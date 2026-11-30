@@ -1,0 +1,108 @@
+from __future__ import annotations
+
+import time
+from dataclasses import dataclass
+from typing import Callable
+
+from fastapi import APIRouter
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+
+
+router = APIRouter(prefix="/api", tags=["运行外设"])
+
+
+class ConfigureVideoStreamRequest(BaseModel):
+    preset: str = "balanced"
+
+
+class ConfigureSensorRequest(BaseModel):
+    sensor_type: str = "camera"
+    enabled: bool = True
+    noise: float = 0.0
+    dropout: float = 0.0
+    fault: str = "none"
+
+
+@dataclass
+class PeripheralControllerDependencies:
+    """运行外设控制器依赖。
+
+    运行外设域负责视频流、相机和传感器配置。
+    """
+
+    configure_stream: Callable[[str], dict]
+    configure_sensor: Callable[[dict], dict]
+    ensure_camera_operation: Callable[[], None]
+    get_last_frame: Callable[[], bytes | None]
+    get_h264_chunk: Callable[[], bytes | None] | None = None
+
+
+peripheral_controller_dependencies: PeripheralControllerDependencies | None = None
+
+
+def configure_dependencies(value: PeripheralControllerDependencies):
+    """由启动入口注入运行外设依赖。"""
+
+    global peripheral_controller_dependencies
+    peripheral_controller_dependencies = value
+
+
+def require_peripheral_controller_dependencies() -> PeripheralControllerDependencies:
+    if peripheral_controller_dependencies is None:
+        raise RuntimeError("运行外设控制器依赖未初始化")
+    return peripheral_controller_dependencies
+
+
+@router.post("/stream")
+def configure_video_stream(command: ConfigureVideoStreamRequest):
+    return require_peripheral_controller_dependencies().configure_stream(command.preset)
+
+
+@router.post("/sensor")
+def configure_sensor(command: ConfigureSensorRequest):
+    return require_peripheral_controller_dependencies().configure_sensor(command.model_dump())
+
+
+@router.get("/camera.mjpg")
+def camera_stream():
+    controller_dependencies = require_peripheral_controller_dependencies()
+    controller_dependencies.ensure_camera_operation()
+
+    def stream():
+        boundary = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
+        last_frame = None
+        while True:
+            frame = controller_dependencies.get_last_frame()
+            if frame and frame is not last_frame:
+                last_frame = frame
+                yield boundary + frame + b"\r\n"
+            else:
+                time.sleep(0.04)
+
+    return StreamingResponse(stream(), media_type="multipart/x-mixed-replace; boundary=frame")
+
+
+@router.get("/camera.h264")
+def camera_h264_stream():
+    """H.264 硬编码视频流（MPEG-TS 封装），供 <video> 标签低延迟高清播放。
+
+    相比 /camera.mjpg（逐帧 JPEG），H.264 帧间压缩带宽降低一个数量级，
+    浏览器用硬件解码，2K 也能流畅。需要 PyAV + Intel QSV 支持。
+    """
+    controller_dependencies = require_peripheral_controller_dependencies()
+    controller_dependencies.ensure_camera_operation()
+
+    def stream():
+        while True:
+            chunk = controller_dependencies.get_h264_chunk()
+            if chunk:
+                yield chunk
+            else:
+                time.sleep(0.02)
+
+    return StreamingResponse(
+        stream(),
+        media_type="video/mp2t",
+        headers={"Cache-Control": "no-cache"},
+    )
