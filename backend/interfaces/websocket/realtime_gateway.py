@@ -50,7 +50,14 @@ async def send_realtime_status_to_websocket(websocket: WebSocket, stop_event: as
 async def receive_realtime_command_from_websocket(websocket: WebSocket, stop_event: asyncio.Event):
     gateway_dependencies = require_realtime_gateway_dependencies()
     while not stop_event.is_set():
-        message = await websocket.receive_json()
+        try:
+            # 加超时：客户端若只是接收状态、长时间不发消息，receive_json
+            # 会永久阻塞；用 wait_for 周期检查 stop_event，避免任务泄漏。
+            message = await asyncio.wait_for(websocket.receive_json(), timeout=10.0)
+        except asyncio.TimeoutError:
+            continue
+        except (WebSocketDisconnect, RuntimeError):
+            break
         message_type = message.get("type")
         if message_type == "control":
             result = gateway_dependencies.apply_vehicle_control_payload(message.get("payload") or {})
@@ -76,7 +83,13 @@ async def websocket_endpoint(websocket: WebSocket):
     for task in done:
         try:
             task.result()
-        except (WebSocketDisconnect, RuntimeError):
+        except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError):
             pass
         except Exception as exc:
             gateway_dependencies.set_last_error(f"WebSocket error: {exc}")
+    # 兜底：确保 pending 任务被取消并回收，避免异常路径下任务悬挂。
+    for task in pending:
+        try:
+            task.result()
+        except (WebSocketDisconnect, RuntimeError, asyncio.CancelledError, Exception):
+            pass

@@ -312,6 +312,9 @@ class CarlaState:
     emergency_stop_active: bool = False
     emergency_stop_reason: str = ""
     state_lock: threading.RLock = field(default_factory=threading.RLock)
+    # 连接生命周期锁：串行化 connect/disconnect，避免 CARLA 崩溃时
+    # 多线程（HTTP/重连守护/AI闭环）并发读写 state.client/state.world 竞态。
+    connection_lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 state = CarlaState()
@@ -537,8 +540,9 @@ def apply_sensor_configuration(sensor_type: str):
 def inject_bsm_value(payload: dict):
     payload["timestamp"] = payload["timestamp"] or time.time()
     payload["id"] = f"bsm-{now_ms()}-{len(state.bsm_events) + 1}"
-    state.bsm_events.insert(0, payload)
-    state.bsm_events[:] = state.bsm_events[:200]
+    with state.state_lock:
+        state.bsm_events.insert(0, payload)
+        state.bsm_events[:] = state.bsm_events[:200]
     record_event("bsm", f"已为 {payload['target']} 注入 BSM，速度={payload['speed']} x={payload['x']} y={payload['y']}", payload)
     save_persistent_state()
     return {"ok": True, "bsm": payload, "events": state.event_log[:20]}
@@ -546,11 +550,12 @@ def inject_bsm_value(payload: dict):
 
 def upsert_ai_endpoint_value(item: dict):
     item["id"] = f"ai-{item['protocol'].lower()}-{abs(hash(item['endpoint'])) % 100000}"
-    existing = next((idx for idx, row in enumerate(state.ai_endpoints) if row["id"] == item["id"]), None)
-    if existing is None:
-        state.ai_endpoints.append(item)
-    else:
-        state.ai_endpoints[existing] = item
+    with state.state_lock:
+        existing = next((idx for idx, row in enumerate(state.ai_endpoints) if row["id"] == item["id"]), None)
+        if existing is None:
+            state.ai_endpoints.append(item)
+        else:
+            state.ai_endpoints[existing] = item
     record_event("ai", f"AI 接口 {item['name']} 已配置，协议={item['protocol']}", item)
     save_persistent_state()
     return {"ok": True, "ai_endpoints": state.ai_endpoints}
@@ -637,8 +642,14 @@ def ai_closed_loop_worker():
             log_backend_exception("ai_closed_loop_worker", exc)
             state.ai_loop["last_error"] = str(exc)
             state.last_error = f"AI 闭环执行失败：{exc}"
+        # 按绝对周期限频：下一 tick 时刻 = 本次开始时刻 + interval。
+        # 若本次调用已超时（elapsed >= interval），立即进入下一轮，而不是
+        # 用 max(0.05, 负数) 导致 50ms 疯狂调用打爆 AI 服务。
         interval = 1.0 / max(float(state.ai_loop.get("hz", 5.0)), 1.0)
-        state.ai_loop_stop_event.wait(max(0.05, interval - (time.time() - started_at)))
+        elapsed = time.time() - started_at
+        wait_seconds = interval - elapsed
+        if wait_seconds > 0:
+            state.ai_loop_stop_event.wait(wait_seconds)
     state.ai_loop["enabled"] = False
 
 
@@ -675,8 +686,9 @@ def create_task_value(item: dict):
         "camera_stream": state.last_frame is not None,
         "ai_endpoints": len([row for row in state.ai_endpoints if row.get("enabled")]),
     }
-    state.tasks.insert(0, item)
-    state.tasks[:] = state.tasks[:100]
+    with state.state_lock:
+        state.tasks.insert(0, item)
+        state.tasks[:] = state.tasks[:100]
     record_event("task", f"已创建测试任务 {item['name']}，批次数={item['batch_count']}", item)
     save_persistent_state()
     return {"ok": True, "task": item, "tasks": state.tasks[:20]}
@@ -684,16 +696,18 @@ def create_task_value(item: dict):
 
 def save_scenario_value(item: dict):
     item["id"] = f"scenario-{now_ms()}-{len(state.scenarios) + 1}"
-    state.scenarios.insert(0, item)
-    state.scenarios[:] = state.scenarios[:100]
+    with state.state_lock:
+        state.scenarios.insert(0, item)
+        state.scenarios[:] = state.scenarios[:100]
     record_event("scenario", f"场景模板已保存：{item['name']}", item)
     save_persistent_state()
     return {"ok": True, "scenario": item, "scenarios": state.scenarios}
 
 
 def add_user_value(item: dict):
-    state.users = [row for row in state.users if row["username"] != item["username"]]
-    state.users.append(item)
+    with state.state_lock:
+        state.users = [row for row in state.users if row["username"] != item["username"]]
+        state.users.append(item)
     record_event("user", f"用户 {item['username']} 角色={item['role']} 已配置", item)
     save_persistent_state()
     return {"ok": True, "users": state.users}
@@ -891,8 +905,10 @@ def record_event(kind: str, message: str, payload: dict | None = None):
         "message": message,
         "payload": payload or {},
     }
-    state.event_log.insert(0, item)
-    state.event_log[:] = state.event_log[:300]
+    # event_log 被多个线程（传感器回调、AI 闭环、HTTP）并发读写，必须加锁。
+    with state.state_lock:
+        state.event_log.insert(0, item)
+        state.event_log[:] = state.event_log[:300]
     save_persistent_state()
     return item
 
@@ -913,11 +929,20 @@ def persistent_payload():
 
 
 def save_persistent_state():
+    """原子写持久化状态：先写临时文件再 rename，避免并发写坏 JSON。
+
+    多个线程（CARLA 回调、AI 闭环、HTTP 请求）都可能触发保存，直接
+    write_text 会互相覆盖/写半截。用锁串行化 + 临时文件原子替换。
+    """
     try:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
-        DATA_FILE.write_text(json.dumps(persistent_payload(), ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception:
-        pass
+        payload = json.dumps(persistent_payload(), ensure_ascii=False, indent=2)
+        tmp = DATA_FILE.with_suffix(".json.tmp")
+        tmp.write_text(payload, encoding="utf-8")
+        tmp.replace(DATA_FILE)  # 原子替换
+    except Exception as exc:
+        # 不静默吞掉：记录到日志，便于排障。
+        logger.warning("保存平台状态失败: %s", exc)
 
 
 def load_persistent_state():
@@ -1302,35 +1327,36 @@ threading.Thread(target=carla_worker_loop, name="carla-worker", daemon=True).sta
 
 def connect(timeout: float = 8.0):
     global carla
-    if carla is None:
-        carla = load_carla_module()
-    if carla is None:
-        state.last_error = f"未找到 CARLA Python API。CARLA_ROOT={CARLA_ROOT}"
-        set_phase("连接失败", state.last_error)
-        return False
-    try:
-        set_phase("正在连接世界", f"连接 {CARLA_HOST}:{CARLA_PORT}")
-        client = carla.Client(CARLA_HOST, CARLA_PORT)
-        client.set_timeout(timeout)
-        state.client = client
-        state.world = client.get_world()
-        state.last_map = Path(state.world.get_map().name).stem
-        state.last_maps = sorted({Path(item).stem for item in state.client.get_available_maps()})
-        state.connected_at = time.time()
-        state.last_error = None
-        set_phase("相机创建中", "正在创建 CARLA RGB 摄像机")
-        ensure_camera()
-        with state.frame_lock:
-            has_frame = state.last_frame is not None
-        set_phase("摄像机流已就绪" if has_frame else "等待摄像机帧", "CARLA 世界已连接")
-        return True
-    except Exception as exc:
-        log_backend_exception("connect", exc)
-        state.client = None
-        state.world = None
-        state.last_error = f"无法连接 CARLA {CARLA_HOST}:{CARLA_PORT}：{exc}"
-        set_phase("连接失败", state.last_error)
-        return False
+    with state.connection_lock:
+        if carla is None:
+            carla = load_carla_module()
+        if carla is None:
+            state.last_error = f"未找到 CARLA Python API。CARLA_ROOT={CARLA_ROOT}"
+            set_phase("连接失败", state.last_error)
+            return False
+        try:
+            set_phase("正在连接世界", f"连接 {CARLA_HOST}:{CARLA_PORT}")
+            client = carla.Client(CARLA_HOST, CARLA_PORT)
+            client.set_timeout(timeout)
+            state.client = client
+            state.world = client.get_world()
+            state.last_map = Path(state.world.get_map().name).stem
+            state.last_maps = sorted({Path(item).stem for item in state.client.get_available_maps()})
+            state.connected_at = time.time()
+            state.last_error = None
+            set_phase("相机创建中", "正在创建 CARLA RGB 摄像机")
+            ensure_camera()
+            with state.frame_lock:
+                has_frame = state.last_frame is not None
+            set_phase("摄像机流已就绪" if has_frame else "等待摄像机帧", "CARLA 世界已连接")
+            return True
+        except Exception as exc:
+            log_backend_exception("connect", exc)
+            state.client = None
+            state.world = None
+            state.last_error = f"无法连接 CARLA {CARLA_HOST}:{CARLA_PORT}：{exc}"
+            set_phase("连接失败", state.last_error)
+            return False
 
 
 def ensure_world(timeout: float = 2.0):
@@ -2804,8 +2830,9 @@ def load_map_sync(command: LegacyLoadMapRequest):
         return {"ok": False, "error": state.last_error}
     try:
         set_phase("地图加载中", f"正在加载 {command.town}")
-        cleanup_all()
-        state.world = state.client.load_world(command.town)
+        with state.connection_lock:
+            cleanup_all()
+            state.world = state.client.load_world(command.town)
         state.last_map = command.town
         spawn_camera(attached=False)
         return {"ok": True, "map": command.town}
