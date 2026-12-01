@@ -1,0 +1,473 @@
+<!-- src/modules/evaluation/views/EvaluationView.vue — P17 测评：指标定义、规则版本、
+  测评结果与报告、任务级汇总。判定结果只展示后端算出的真实值；缺失数据
+  一律标“无法判定”，绝不默认通过。 -->
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
+import {
+  AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
+  confirmDialog, toast,
+} from '../../../shared/components'
+import {
+  useEvaluationStore, categoryLabel, dataStatusLabel, metricValueText,
+  resultLabel, resultStatus, ruleText, verdictLabel, verdictStatus,
+} from '../stores/evaluation'
+import DataCenterView from '../../data-center/views/DataCenterView.vue'
+import type { TabItem, TableColumnItem } from '../../../shared/components'
+
+const store = useEvaluationStore()
+const activeTab = ref('results')
+const tabs: TabItem[] = [
+  { name: 'results', label: '测评结果' },
+  { name: 'metrics', label: '指标定义' },
+  { name: 'rules', label: '规则版本' },
+  { name: 'data-center', label: '数据中心' },
+]
+
+const evaluateRunId = ref('')
+const taskQueryId = ref('')
+
+onMounted(async () => {
+  try {
+    await Promise.all([store.loadMetrics(), store.loadRules(), store.loadEvaluations()])
+  } catch {
+    // 加载失败时 store.error 已记，页面保留旧列表（P16 同款语义）。
+  }
+})
+
+// ---- 测评结果 ----
+const evaluationColumns: TableColumnItem[] = [
+  { prop: 'runId', label: 'Run' },
+  { prop: 'ruleVersion', label: '规则版本', width: 90 },
+  { prop: 'verdictLabel', label: '总体结论', width: 100 },
+  { prop: 'counts', label: '通过 / 不通过 / 无法判定', width: 190 },
+  { prop: 'createdAt', label: '测评时间', width: 180 },
+]
+const evaluationRows = computed(() =>
+  store.evaluations.map((e) => ({
+    id: e.id,
+    runId: e.runId,
+    ruleVersion: e.ruleVersion,
+    verdictLabel: verdictLabel(e.verdict),
+    counts: `${e.counts.passed} / ${e.counts.failed} / ${e.counts.inconclusive}`,
+    createdAt: e.createdAt,
+  })),
+)
+const resultMetricColumns: TableColumnItem[] = [
+  { prop: 'category', label: '分类', width: 80 },
+  { prop: 'value', label: '实测值', width: 110 },
+  { prop: 'threshold', label: '阈值', width: 150 },
+  { prop: 'result', label: '判定', width: 90 },
+  { prop: 'dataStatus', label: '数据', width: 80 },
+  { prop: 'detail', label: '说明' },
+]
+const metricRows = computed(() =>
+  (store.selectedEvaluation?.metrics ?? []).map((m) => ({
+    id: m.metricId,
+    name: m.name,
+    category: categoryLabel(m.category),
+    value: `${metricValueText(m.value)} ${m.unit}`,
+    threshold: ruleText(m.rule, m.threshold, m.unit),
+    result: resultLabel(m.result),
+    dataStatus: dataStatusLabel(m.dataStatus),
+    detail: m.detail || m.dataSource,
+  })),
+)
+const completenessRows = computed(() => {
+  const c = store.selectedEvaluation?.completeness ?? {}
+  return Object.entries(c).map(([key, entry]) => ({
+    key,
+    label: ({ runRecord: 'Run 记录', frames: '回放帧', telemetry: '遥测',
+      events: '事件', bsm: 'BSM', liveScan: '终态扫描' })[key] ?? key,
+    status: dataStatusLabel(entry.status),
+    detail: entry.detail || '—',
+  }))
+})
+
+async function doEvaluate(): Promise<void> {
+  const runId = evaluateRunId.value.trim()
+  if (!runId) { toast.error('Run ID：不能为空'); return }
+  const ok = await confirmDialog({
+    title: '测评确认',
+    message: `对 Run ${runId} 测评（按最新规则；重复测评新建记录，不覆盖旧记录）？`,
+  })
+  if (!ok) return
+  try {
+    await store.evaluateRun(runId)
+    toast.success('测评完成')
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function doReevaluate(): Promise<void> {
+  const ev = store.selectedEvaluation
+  if (!ev) return
+  const ok = await confirmDialog({
+    title: '重评确认',
+    message: `对 Run ${ev.runId} 重新测评？将新建一条测评记录，不覆盖当前记录。`,
+  })
+  if (!ok) return
+  try {
+    await store.evaluateRun(ev.runId)
+    toast.success('重评完成')
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e))
+  }
+}
+
+async function doTaskQuery(): Promise<void> {
+  const taskId = taskQueryId.value.trim()
+  if (!taskId) { toast.error('任务 ID：不能为空'); return }
+  try {
+    await store.loadTaskEvaluation(taskId)
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e))
+  }
+}
+
+// ---- 指标定义 ----
+const metricColumns: TableColumnItem[] = [
+  { prop: 'name', label: '指标' },
+  { prop: 'category', label: '分类', width: 90 },
+  { prop: 'threshold', label: '阈值', width: 170 },
+  { prop: 'version', label: '版本', width: 70 },
+  { prop: 'dataSource', label: '数据源' },
+]
+const metricDefRows = computed(() =>
+  store.metrics.map((m) => ({
+    id: m.id,
+    name: m.name,
+    category: categoryLabel(m.category),
+    threshold: ruleText(m.rule, m.threshold, m.unit),
+    version: `v${m.version}`,
+    dataSource: m.dataSource,
+  })),
+)
+
+const metricDialogOpen = ref(false)
+const metricEditingId = ref<string | null>(null)
+const metricFormId = ref('')
+const metricFormCategory = ref('safety')
+const metricFormName = ref('')
+const metricFormType = ref('number')
+const metricFormDescription = ref('')
+const metricFormDataSource = ref('')
+const metricFormFormula = ref('')
+const metricFormUnit = ref('')
+const metricFormThreshold = ref<number | ''>('')
+const metricFormRule = ref('le')
+const metricSaving = ref(false)
+const categoryOptions = [
+  { label: '安全', value: 'safety' }, { label: '轨迹', value: 'trajectory' },
+  { label: '控制', value: 'control' }, { label: '动力学', value: 'dynamics' },
+  { label: '感知', value: 'perception' }, { label: '定位', value: 'localization' },
+  { label: '规划', value: 'planning' }, { label: '执行', value: 'execution' },
+  { label: '传感器', value: 'sensor' }, { label: '系统资源', value: 'system' },
+]
+const ruleOptions = [
+  { label: '等于（=）', value: 'eq' }, { label: '小于等于（≤）', value: 'le' },
+  { label: '大于等于（≥）', value: 'ge' }, { label: '与 1 的偏差 ≤', value: 'abs_dev_le' },
+]
+
+function openMetricCreate(): void {
+  metricEditingId.value = null
+  metricFormId.value = ''
+  metricFormCategory.value = 'safety'
+  metricFormName.value = ''
+  metricFormType.value = 'number'
+  metricFormDescription.value = ''
+  metricFormDataSource.value = ''
+  metricFormFormula.value = ''
+  metricFormUnit.value = ''
+  metricFormThreshold.value = ''
+  metricFormRule.value = 'le'
+  metricDialogOpen.value = true
+}
+
+function openMetricEditThreshold(): void {
+  const m = store.selectedMetric
+  if (!m) return
+  metricEditingId.value = m.id
+  metricFormId.value = m.id
+  metricFormCategory.value = m.category
+  metricFormName.value = m.name
+  metricFormType.value = m.type
+  metricFormDescription.value = m.description
+  metricFormDataSource.value = m.dataSource
+  metricFormFormula.value = m.formula
+  metricFormUnit.value = m.unit
+  metricFormThreshold.value = m.threshold
+  metricFormRule.value = m.rule
+  metricDialogOpen.value = true
+}
+
+async function saveMetric(): Promise<void> {
+  if (metricFormThreshold.value === '') { toast.error('阈值：不能为空'); return }
+  metricSaving.value = true
+  try {
+    if (metricEditingId.value) {
+      await store.updateMetric(metricEditingId.value, {
+        threshold: Number(metricFormThreshold.value),
+        rule: metricFormRule.value as 'eq' | 'le' | 'ge' | 'abs_dev_le',
+      })
+      toast.success('已保存为新版本，旧版保留')
+    } else {
+      if (!metricFormId.value.trim()) { toast.error('指标 ID：不能为空'); return }
+      if (!metricFormName.value.trim()) { toast.error('名称：不能为空'); return }
+      await store.createMetric({
+        id: metricFormId.value.trim(),
+        category: metricFormCategory.value,
+        name: metricFormName.value.trim(),
+        type: metricFormType.value,
+        description: metricFormDescription.value,
+        dataSource: metricFormDataSource.value,
+        formula: metricFormFormula.value,
+        unit: metricFormUnit.value,
+        threshold: Number(metricFormThreshold.value),
+        rule: metricFormRule.value as 'eq' | 'le' | 'ge' | 'abs_dev_le',
+      })
+      toast.success('指标已创建（v1）')
+    }
+    metricDialogOpen.value = false
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    metricSaving.value = false
+  }
+}
+
+// ---- 规则版本 ----
+const ruleColumns: TableColumnItem[] = [
+  { prop: 'version', label: '版本', width: 80 },
+  { prop: 'metrics', label: '指标数', width: 80 },
+  { prop: 'required', label: '必填数', width: 80 },
+  { prop: 'note', label: '说明' },
+  { prop: 'createdAt', label: '创建时间', width: 180 },
+]
+const ruleRows = computed(() =>
+  store.rules.map((r) => ({
+    id: r.id,
+    version: r.version,
+    metrics: String(r.metrics.length),
+    required: String(r.required.length),
+    note: r.note || '—',
+    createdAt: r.createdAt,
+  })),
+)
+const ruleDialogOpen = ref(false)
+const ruleFormMetrics = ref('')
+const ruleFormRequired = ref('')
+const ruleFormNote = ref('')
+const ruleSaving = ref(false)
+
+function openRuleCreate(): void {
+  ruleFormMetrics.value = store.latestRule?.metrics.join(', ') ?? ''
+  ruleFormRequired.value = store.latestRule?.required.join(', ') ?? ''
+  ruleFormNote.value = ''
+  ruleDialogOpen.value = true
+}
+
+function parseIdList(text: string): string[] {
+  return text.split(',').map((s) => s.trim()).filter(Boolean)
+}
+
+async function saveRule(): Promise<void> {
+  const metrics = parseIdList(ruleFormMetrics.value)
+  const required = parseIdList(ruleFormRequired.value)
+  if (metrics.length === 0) { toast.error('指标列表：不能为空'); return }
+  ruleSaving.value = true
+  try {
+    await store.createRule({ metrics, required, note: ruleFormNote.value })
+    toast.success('规则已创建（新版本）')
+    ruleDialogOpen.value = false
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    ruleSaving.value = false
+  }
+}
+</script>
+
+<template>
+  <AdminPageContainer title="测评" data-testid="evaluation-page">
+    <AwTabs v-model="activeTab" :tabs="tabs" />
+    <div class="p17-tab-body">
+      <template v-if="activeTab === 'results'">
+        <div class="p17-toolbar">
+          <AwInput v-model="evaluateRunId" placeholder="输入终态 Run ID" data-testid="evaluation-run-id" />
+          <AwButton variant="primary" data-testid="evaluation-evaluate" @click="doEvaluate">测评</AwButton>
+          <AwButton data-testid="evaluation-refresh" @click="store.loadEvaluations()">刷新</AwButton>
+        </div>
+        <AwPanel title="测评记录" data-testid="evaluation-list-panel">
+          <AwTable
+            :columns="evaluationColumns"
+            :data="evaluationRows"
+            :loading="store.loading"
+            row-key="id"
+            empty-text="尚未测评"
+            @row-click="(row) => store.selectEvaluation(String(row.id))"
+          />
+          <AwEmpty v-if="!store.loading && evaluationRows.length === 0" description="尚未测评" />
+        </AwPanel>
+
+        <AwPanel v-if="store.selectedEvaluation" title="测评报告" data-testid="evaluation-detail">
+          <p>
+            总体结论：
+            <AwStatusTag :status="verdictStatus(store.selectedEvaluation.verdict)" :label="verdictLabel(store.selectedEvaluation.verdict)" />
+            <span class="p17-hint">（规则版本 {{ store.selectedEvaluation.ruleVersion }}；通过 {{ store.selectedEvaluation.counts.passed }} · 不通过 {{ store.selectedEvaluation.counts.failed }} · 无法判定 {{ store.selectedEvaluation.counts.inconclusive }}）</span>
+          </p>
+          <p>Run：{{ store.selectedEvaluation.runId }} · 任务：{{ store.selectedEvaluation.taskId ?? '未关联' }} · 测评时间：{{ store.selectedEvaluation.createdAt }}</p>
+          <p v-if="store.selectedEvaluation.configNotes.length > 0" class="p17-warn">
+            配置说明：{{ store.selectedEvaluation.configNotes.join('；') }}
+          </p>
+          <h4>数据完整性</h4>
+          <AwTable :columns="[{ prop: 'label', label: '检查项', width: 120 }, { prop: 'status', label: '状态', width: 80 }, { prop: 'detail', label: '说明' }]" :data="completenessRows" row-key="key" />
+          <h4>指标明细</h4>
+          <AwTable :columns="resultMetricColumns" :data="metricRows" row-key="id" />
+          <div class="p17-toolbar">
+            <AwButton data-testid="evaluation-reevaluate" @click="doReevaluate">重新测评（新建记录）</AwButton>
+          </div>
+        </AwPanel>
+
+        <AwPanel title="任务级汇总" data-testid="evaluation-task-panel">
+          <div class="p17-toolbar">
+            <AwInput v-model="taskQueryId" placeholder="输入任务 ID" data-testid="evaluation-task-id" />
+            <AwButton data-testid="evaluation-task-query" @click="doTaskQuery">查询汇总</AwButton>
+          </div>
+          <p v-if="store.taskSummary">
+            总体结论：
+            <AwStatusTag :status="verdictStatus(store.taskSummary.verdict)" :label="verdictLabel(store.taskSummary.verdict)" />
+            <span class="p17-hint">（已测评 {{ store.taskSummary.evaluatedRuns }} / 共 {{ store.taskSummary.totalRuns }} 个 Run）</span>
+          </p>
+          <AwTable
+            v-if="store.taskSummary"
+            :columns="[{ prop: 'runId', label: 'Run' }, { prop: 'verdict', label: '结论', width: 100 }, { prop: 'ruleVersion', label: '规则版本', width: 100 }, { prop: 'createdAt', label: '测评时间', width: 180 }]"
+            :data="store.taskSummary.runs.map((r) => ({ id: r.runId, runId: r.runId, verdict: verdictLabel(r.verdict), ruleVersion: r.ruleVersion ?? '—', createdAt: r.createdAt ?? '—' }))"
+            row-key="id"
+          />
+          <AwEmpty v-else description="输入任务 ID 查询其测评汇总" />
+        </AwPanel>
+      </template>
+
+      <template v-if="activeTab === 'metrics'">
+        <div class="p17-toolbar">
+          <AwButton variant="primary" data-testid="metrics-new" @click="openMetricCreate">新建指标</AwButton>
+        </div>
+        <AwPanel title="指标定义列表" data-testid="metrics-panel">
+          <AwTable
+            :columns="metricColumns"
+            :data="metricDefRows"
+            :loading="store.loading"
+            row-key="id"
+            empty-text="暂无指标定义"
+            @row-click="(row) => store.selectMetric(String(row.id))"
+          />
+          <AwEmpty v-if="!store.loading && metricDefRows.length === 0" description="暂无指标定义" />
+        </AwPanel>
+
+        <AwPanel v-if="store.selectedMetric" title="指标详情" data-testid="metrics-detail">
+          <p>名称：{{ store.selectedMetric.name }} · 分类：{{ categoryLabel(store.selectedMetric.category) }} · 版本：v{{ store.selectedMetric.version }}</p>
+          <p>阈值：{{ ruleText(store.selectedMetric.rule, store.selectedMetric.threshold, store.selectedMetric.unit) }}</p>
+          <p>数据源：{{ store.selectedMetric.dataSource }}</p>
+          <p>公式：{{ store.selectedMetric.formula }}</p>
+          <p>描述：{{ store.selectedMetric.description || '—' }}</p>
+          <p class="p17-hint">阈值未在规格书/技术要求书中给出的一律为我方提议，不得引用为规格要求；BSM 至少 4 辆为需求书 §2.4 原文。</p>
+          <div class="p17-toolbar">
+            <AwButton data-testid="metrics-edit-threshold" @click="openMetricEditThreshold">修改阈值（新版本）</AwButton>
+          </div>
+        </AwPanel>
+      </template>
+
+      <template v-if="activeTab === 'rules'">
+        <div class="p17-toolbar">
+          <AwButton variant="primary" data-testid="rules-new" @click="openRuleCreate">新建规则版本</AwButton>
+        </div>
+        <AwPanel title="规则版本列表" data-testid="rules-panel">
+          <AwTable
+            :columns="ruleColumns"
+            :data="ruleRows"
+            :loading="store.loading"
+            row-key="id"
+            empty-text="暂无规则版本"
+            @row-click="(row) => store.selectRule(String(row.id))"
+          />
+          <AwEmpty v-if="!store.loading && ruleRows.length === 0" description="暂无规则版本" />
+        </AwPanel>
+
+        <AwPanel v-if="store.selectedRule" title="规则详情" data-testid="rules-detail">
+          <p>版本：{{ store.selectedRule.version }} · 指标 {{ store.selectedRule.metrics.length }} 项 · 必填 {{ store.selectedRule.required.length }} 项</p>
+          <p>说明：{{ store.selectedRule.note || '—' }}</p>
+          <p>指标：{{ store.selectedRule.metrics.join('、') }}</p>
+          <p>必填：{{ store.selectedRule.required.join('、') || '无' }}</p>
+          <p class="p17-hint">规则不可原地修改；改阈值请到指标定义页（产生新版本），改指标集请新建规则版本。旧测评记录保留当时所用规则版本。</p>
+        </AwPanel>
+      </template>
+
+      <template v-if="activeTab === 'data-center'">
+        <DataCenterView />
+      </template>
+    </div>
+
+    <AwDialog
+      v-model="metricDialogOpen"
+      :title="metricEditingId ? '修改阈值（将产生新版本）' : '新建指标'"
+      :confirm-loading="metricSaving"
+      @confirm="saveMetric"
+    >
+      <div class="p17-form">
+        <template v-if="!metricEditingId">
+          <label>指标 ID</label>
+          <AwInput v-model="metricFormId" placeholder="如 safety.collisions" />
+          <label>分类</label>
+          <AwSelect v-model="metricFormCategory" :options="categoryOptions" />
+          <label>名称</label>
+          <AwInput v-model="metricFormName" placeholder="指标名称" />
+          <label>类型</label>
+          <AwSelect v-model="metricFormType" :options="[{ label: '数值', value: 'number' }, { label: '计数', value: 'count' }]" />
+          <label>描述</label>
+          <AwInput v-model="metricFormDescription" placeholder="指标含义" />
+          <label>数据源</label>
+          <AwInput v-model="metricFormDataSource" placeholder="数据来源" />
+          <label>公式</label>
+          <AwInput v-model="metricFormFormula" placeholder="计算公式" />
+          <label>单位</label>
+          <AwInput v-model="metricFormUnit" placeholder="如 m、s、m/s" />
+        </template>
+        <template v-else>
+          <p>指标：{{ metricFormId }}（当前 v{{ store.selectedMetric?.version }}；保存后产生新版本，旧版保留）</p>
+        </template>
+        <label>阈值</label>
+        <AwInput v-model="metricFormThreshold" placeholder="数值阈值" />
+        <label>判定规则</label>
+        <AwSelect v-model="metricFormRule" :options="ruleOptions" />
+      </div>
+    </AwDialog>
+
+    <AwDialog
+      v-model="ruleDialogOpen"
+      title="新建规则版本"
+      :confirm-loading="ruleSaving"
+      @confirm="saveRule"
+    >
+      <div class="p17-form">
+        <label>指标列表（逗号分隔的指标 ID）</label>
+        <AwInput v-model="ruleFormMetrics" placeholder="如 safety.collisions, safety.min_ttc" />
+        <label>必填指标（逗号分隔，须在指标列表内）</label>
+        <AwInput v-model="ruleFormRequired" placeholder="如 safety.collisions" />
+        <label>说明</label>
+        <AwInput v-model="ruleFormNote" placeholder="版本说明（可选）" />
+        <p class="p17-hint">可用指标：{{ store.metrics.map((m) => m.id).join('、') }}</p>
+      </div>
+    </AwDialog>
+  </AdminPageContainer>
+</template>
+
+<style scoped>
+.p17-tab-body { padding: var(--aw-space-md); }
+.p17-toolbar { display: flex; gap: var(--aw-space-md); margin-bottom: var(--aw-space-md); align-items: center; }
+.p17-hint { color: var(--aw-color-text-secondary); font-size: 12px; }
+.p17-warn { color: var(--aw-color-warning); }
+.p17-form { display: flex; flex-direction: column; gap: var(--aw-space-sm); }
+.p17-form label { font-size: 12px; color: var(--aw-color-text-secondary); }
+</style>

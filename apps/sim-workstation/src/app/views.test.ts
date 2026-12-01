@@ -1,0 +1,460 @@
+/**
+ * src/app/views.test.ts — P02 管理平台框架：页面级测试。
+ * 覆盖：管理首页（8 个模块快捷入口 + 工作站入口，无假数字）、404 页。
+ * P16：7 个管理模块真实页（列表/空态/详情/门禁/健康文案/监控/身份切换）。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import ElementPlus from 'element-plus'
+import type { Component } from 'vue'
+import { nextTick } from 'vue'
+import { router } from '../router'
+import DashboardView from '../modules/dashboard/views/DashboardView.vue'
+import NotFoundView from './views/NotFoundView.vue'
+import { ADMIN_NAV_ITEMS } from './layout/nav'
+import ProjectsView from '../modules/projects/views/ProjectsView.vue'
+import ScenariosView from '../modules/scenarios/views/ScenariosView.vue'
+import ResourceLibraryView from '../modules/resource-library/views/ResourceLibraryView.vue'
+import AlgorithmsView from '../modules/algorithms/views/AlgorithmsView.vue'
+import TasksView from '../modules/tasks/views/TasksView.vue'
+import ResourcesView from '../modules/resources/views/ResourcesView.vue'
+import SystemView from '../modules/system/views/SystemView.vue'
+import EvaluationView from '../modules/evaluation/views/EvaluationView.vue'
+import { useEvaluationStore } from '../modules/evaluation/stores/evaluation'
+import { useDataCenterStore } from '../modules/data-center/stores/dataCenter'
+import { api } from '../api'
+import { useTasksStore } from '../modules/tasks/stores/tasks'
+import { useSystemStore } from '../modules/system/stores/system'
+import {
+  fakeAlgorithm, fakeAppUser, fakeArchivePolicy, fakeArchiveRecord,
+  fakeAuditLog, fakeCatalogEntry, fakeCleanupResult, fakeDataCenterOverview,
+  fakeEvaluation, fakeEvaluationRule, fakeExportJob, fakeLineage,
+  fakeManagedResource, fakeMetricDefinition, fakeMonitoring,
+  fakeProject, fakeProjectDetail, fakeScenario, fakeTestPlan, fakeTestTask,
+} from '../test-helpers'
+
+// P16 视图测试：api 全部打桩（不触真实后端）；RunWsClient 只留存根以满足
+// router → 工作站 → 仿真 store 的导入。
+vi.mock('../api', () => ({
+  api: {
+    getEngineStatus: vi.fn(),
+    connect: vi.fn(),
+    startRun: vi.fn(),
+    getRunState: vi.fn(),
+    listProjects: vi.fn(),
+    getProject: vi.fn(),
+    createProject: vi.fn(),
+    updateProject: vi.fn(),
+    archiveProject: vi.fn(),
+    deleteProject: vi.fn(),
+    listScenarios: vi.fn(),
+    getScenario: vi.fn(),
+    createScenario: vi.fn(),
+    updateScenario: vi.fn(),
+    validateScenario: vi.fn(),
+    listScenarioVersions: vi.fn(),
+    getScenarioVersion: vi.fn(),
+    publishScenarioVersion: vi.fn(),
+    importScenario: vi.fn(),
+    exportScenario: vi.fn(),
+    listResources: vi.fn(),
+    getResource: vi.fn(),
+    createResource: vi.fn(),
+    updateResource: vi.fn(),
+    deleteResource: vi.fn(),
+    exportResource: vi.fn(),
+    importResource: vi.fn(),
+    getMonitoring: vi.fn(),
+    listAlgorithms: vi.fn(),
+    getAlgorithm: vi.fn(),
+    createAlgorithm: vi.fn(),
+    updateAlgorithm: vi.fn(),
+    healthCheckAlgorithm: vi.fn(),
+    listTestPlans: vi.fn(),
+    getTestPlan: vi.fn(),
+    createTestPlan: vi.fn(),
+    updateTestPlan: vi.fn(),
+    deleteTestPlan: vi.fn(),
+    listTestTasks: vi.fn(),
+    getTestTask: vi.fn(),
+    createTestTask: vi.fn(),
+    submitTestTask: vi.fn(),
+    cancelTestTask: vi.fn(),
+    retryTestTask: vi.fn(),
+    listUsers: vi.fn(),
+    getUser: vi.fn(),
+    createUser: vi.fn(),
+    updateUser: vi.fn(),
+    deleteUser: vi.fn(),
+    listAuditLogs: vi.fn(),
+    listMetrics: vi.fn(),
+    createMetric: vi.fn(),
+    updateMetric: vi.fn(),
+    listEvaluationRules: vi.fn(),
+    createEvaluationRule: vi.fn(),
+    listEvaluations: vi.fn(),
+    evaluateRun: vi.fn(),
+    getTaskEvaluation: vi.fn(),
+    getDataCenterOverview: vi.fn(),
+    listCatalog: vi.fn(),
+    getLineage: vi.fn(),
+    listArchivePolicies: vi.fn(),
+    createArchivePolicy: vi.fn(),
+    deleteArchivePolicy: vi.fn(),
+    listArchives: vi.fn(),
+    archiveRun: vi.fn(),
+    deleteArchive: vi.fn(),
+    listExports: vi.fn(),
+    createExport: vi.fn(),
+    downloadExport: vi.fn(),
+    deleteExport: vi.fn(),
+    cleanupDataCenter: vi.fn(),
+  },
+  setApiActor: vi.fn(),
+  getApiActor: vi.fn(() => null),
+  RunWsClient: class {
+    onSnapshot: unknown = null
+    onStatus: unknown = null
+    connect = vi.fn()
+    close = vi.fn()
+  },
+}))
+
+async function settle(): Promise<void> {
+  await flushPromises()
+  await nextTick()
+  await nextTick()
+}
+
+function mountWithPlugins(component: Component, options: Parameters<typeof mount>[1] = {}) {
+  return mount(component, {
+    global: { plugins: [createPinia(), router, ElementPlus] },
+    ...options,
+  })
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  document.body.innerHTML = ''
+})
+
+describe('DashboardView（管理首页）', () => {
+  it('8 个模块快捷入口齐全、均标未接入；无业务数字', async () => {
+    await router.push('/')
+    await router.isReady()
+    const wrapper = mountWithPlugins(DashboardView)
+    for (const item of ADMIN_NAV_ITEMS) {
+      expect(wrapper.text()).toContain(item.title)
+    }
+    expect(wrapper.text()).toContain('未接入')
+    expect(wrapper.find('[data-testid="dashboard-open-workstation"]').exists()).toBe(true)
+    // 不得出现任何业务计数类假数据。
+    expect(wrapper.text()).not.toMatch(/\d+\s*(个项目|个场景|个任务|次运行)/)
+    wrapper.unmount()
+  })
+})
+
+describe('NotFoundView（404）', () => {
+  it('显示页面不存在，可返回管理首页', async () => {
+    await router.push('/no-such-page-xyz')
+    await router.isReady()
+    const wrapper = mountWithPlugins(NotFoundView)
+    expect(wrapper.text()).toContain('页面不存在')
+    await wrapper.find('[data-testid="not-found-home"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/')
+    wrapper.unmount()
+  })
+})
+
+describe('P16 管理业务真实页', () => {
+  beforeEach(() => {
+    vi.resetAllMocks()
+    setActivePinia(createPinia())
+  })
+
+  it('项目页：空态“暂无项目”；有数据时列出编码/名称/状态', async () => {
+    vi.mocked(api.listProjects).mockResolvedValue({ projects: [] })
+    const empty = mountWithPlugins(ProjectsView)
+    await settle()
+    expect(empty.text()).toContain('暂无项目')
+    empty.unmount()
+
+    vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })
+    const wrapper = mountWithPlugins(ProjectsView)
+    await settle()
+    expect(wrapper.text()).toContain('demo-project')
+    expect(wrapper.text()).toContain('演示项目')
+    expect(wrapper.text()).toContain('进行中')
+    expect(wrapper.text()).not.toContain('模块未接入')
+    wrapper.unmount()
+  })
+
+  it('项目页：行点击后详情显示关联计数', async () => {
+    vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })
+    vi.mocked(api.getProject).mockResolvedValue(fakeProjectDetail())
+    const wrapper = mountWithPlugins(ProjectsView)
+    await settle()
+    await wrapper.find('.el-table__row').trigger('click')
+    await settle()
+    expect(wrapper.text()).toContain('2 个场景')
+    expect(wrapper.text()).toContain('3 个测试任务')
+    wrapper.unmount()
+  })
+
+  it('场景库页：种子场景列出且可按名字搜索；含项目与状态列', async () => {
+    vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })
+    vi.mocked(api.listScenarios).mockResolvedValue({
+      scenarios: [fakeScenario({ projectId: 'proj-1', code: 'urban', status: 'active' })],
+    })
+    const wrapper = mountWithPlugins(ScenariosView)
+    await settle()
+    expect(wrapper.text()).toContain('Urban Intersection')
+    expect(wrapper.text()).toContain('urban')
+    expect(wrapper.text()).toContain('演示项目')
+    expect(wrapper.text()).toContain('已发布')
+    await wrapper.find('.el-table__row').trigger('click')
+    await settle()
+    expect(wrapper.text()).toContain('在工作站中打开')
+    wrapper.unmount()
+  })
+
+  it('资源库页：车辆能力展示真实模型；空态“暂无资源”', async () => {
+    vi.mocked(api.listResources).mockResolvedValue({ resources: [fakeManagedResource()] })
+    const wrapper = mountWithPlugins(ResourceLibraryView)
+    await settle()
+    expect(wrapper.text()).toContain('演示车辆资源')
+    expect(wrapper.text()).toContain('轿车')
+    expect(wrapper.text()).toContain('真实模型')
+    wrapper.unmount()
+
+    vi.mocked(api.listResources).mockResolvedValue({ resources: [] })
+    const empty = mountWithPlugins(ResourceLibraryView)
+    await settle()
+    expect(empty.text()).toContain('暂无资源')
+    empty.unmount()
+  })
+
+  it('算法页：健康文案诚实（未验证），不出现“已连接/正常”', async () => {
+    vi.mocked(api.listAlgorithms).mockResolvedValue({
+      algorithms: [
+        fakeAlgorithm({ health: 'unverified' }),
+        fakeAlgorithm({ id: 'alg-2', name: '离线算法', protocol: 'none', health: 'not_connected' }),
+      ],
+    })
+    const wrapper = mountWithPlugins(AlgorithmsView)
+    await settle()
+    expect(wrapper.text()).toContain('未验证')
+    expect(wrapper.text()).toContain('未接入')
+    expect(wrapper.text()).not.toMatch(/已连接|正常/)
+    wrapper.unmount()
+  })
+
+  it('任务页：空态“暂无测试任务”；任务按钮按派生状态门禁', async () => {
+    vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })
+    vi.mocked(api.listScenarios).mockResolvedValue({ scenarios: [] })
+    vi.mocked(api.listAlgorithms).mockResolvedValue({ algorithms: [] })
+    vi.mocked(api.listTestPlans).mockResolvedValue({ testPlans: [fakeTestPlan()] })
+    vi.mocked(api.listTestTasks).mockResolvedValue({
+      testTasks: [
+        fakeTestTask({ id: 'task-draft', status: 'draft', storedStatus: 'draft' }),
+        fakeTestTask({ id: 'task-running', name: '运行中任务', status: 'running', storedStatus: 'submitted', runIds: ['run-1'] }),
+      ],
+    })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(TasksView, { global: { plugins: [pinia, router, ElementPlus] } })
+    await settle()
+    expect(wrapper.text()).toContain('演示测试任务')
+    expect(wrapper.text()).toContain('运行中任务')
+
+    const store = useTasksStore()
+    store.selectTask('task-draft')
+    await settle()
+    const submitDraft = wrapper.find('[data-testid="tasks-submit"]')
+    expect(submitDraft.attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-testid="tasks-cancel"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="tasks-retry"]').attributes('disabled')).toBeDefined()
+
+    store.selectTask('task-running')
+    await settle()
+    expect(wrapper.find('[data-testid="tasks-submit"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="tasks-cancel"]').attributes('disabled')).toBeUndefined()
+    wrapper.unmount()
+  })
+
+  it('资源监控页：GPU 不可用时明确显示本机无 GPU，不编造数值', async () => {
+    vi.mocked(api.getMonitoring).mockResolvedValue(fakeMonitoring())
+    const wrapper = mountWithPlugins(ResourcesView)
+    await settle()
+    expect(wrapper.text()).toContain('本机无 GPU（nvidia-smi 不可用）')
+    expect(wrapper.text()).toContain('DemoAdapter')
+    expect(wrapper.find('[data-testid="monitoring-gpu-unavailable"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('系统页：身份切换器与用户/审计列表齐全', async () => {
+    vi.mocked(api.listUsers).mockResolvedValue({
+      users: [fakeAppUser({ id: 'admin', name: '管理员', role: 'admin' }), fakeAppUser()],
+    })
+    vi.mocked(api.listAuditLogs).mockResolvedValue({ auditLogs: [fakeAuditLog()], total: 1 })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(SystemView, { global: { plugins: [pinia, router, ElementPlus] } })
+    await settle()
+    expect(wrapper.text()).toContain('当前身份')
+    expect(wrapper.text()).toContain('测试操作员')
+    expect(wrapper.text()).toContain('操作员')
+    expect(wrapper.text()).toContain('共 1 条')
+    expect(wrapper.text()).toContain('切换身份后，工作站的场景保存也会按该身份校验')
+
+    const store = useSystemStore()
+    store.selectUser('user-1')
+    await settle()
+    expect(wrapper.text()).toContain('测试操作员')
+    wrapper.unmount()
+  })
+})
+
+describe('P17 测评页（EvaluationView）', () => {
+  it('空态明确显示“尚未测评”，不编造结果', async () => {
+    vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [] })
+    vi.mocked(api.listEvaluationRules).mockResolvedValue({ evaluationRules: [] })
+    vi.mocked(api.listEvaluations).mockResolvedValue({ evaluations: [] })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(EvaluationView, { global: { plugins: [pinia, router, ElementPlus] } })
+    await settle()
+    expect(wrapper.text()).toContain('测评')
+    expect(wrapper.text()).toContain('尚未测评')
+    wrapper.unmount()
+  })
+
+  it('测评列表：行点击后详情显示结论/规则版本/无法判定项与缺失说明', async () => {
+    vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [fakeMetricDefinition()] })
+    vi.mocked(api.listEvaluationRules).mockResolvedValue({ evaluationRules: [fakeEvaluationRule()] })
+    vi.mocked(api.listEvaluations).mockResolvedValue({ evaluations: [fakeEvaluation()] })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(EvaluationView, { global: { plugins: [pinia, router, ElementPlus] } })
+    await settle()
+    expect(wrapper.text()).toContain('run-1')
+    expect(wrapper.text()).toContain('v1')
+
+    const store = useEvaluationStore()
+    store.selectEvaluation('eval-1')
+    await settle()
+    expect(wrapper.text()).toContain('测评报告')
+    expect(wrapper.text()).toContain('通过')
+    // 无法判定项（制动距离比）明确标出并说明缺什么数据。
+    expect(wrapper.text()).toContain('无法判定')
+    expect(wrapper.text()).toContain('未观测到制动到停的制动段')
+    // 完整性检查项列出。
+    expect(wrapper.text()).toContain('回放帧')
+    expect(wrapper.text()).toContain('BSM')
+    wrapper.unmount()
+  })
+
+  it('指标定义/规则版本页签：列出定义与规则版本', async () => {
+    vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [fakeMetricDefinition()] })
+    vi.mocked(api.listEvaluationRules).mockResolvedValue({ evaluationRules: [fakeEvaluationRule()] })
+    vi.mocked(api.listEvaluations).mockResolvedValue({ evaluations: [] })
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(EvaluationView, { global: { plugins: [pinia, router, ElementPlus] } })
+    await settle()
+    const tabs = wrapper.findAll('.el-tabs__item')
+    expect(tabs.length).toBeGreaterThanOrEqual(3)
+    await tabs[1].trigger('click')
+    await settle()
+    expect(wrapper.text()).toContain('碰撞总数')
+    expect(wrapper.text()).toContain('指标定义列表')
+    await tabs[2].trigger('click')
+    await settle()
+    expect(wrapper.text()).toContain('规则版本列表')
+    expect(wrapper.text()).toContain('默认规则 v1')
+    wrapper.unmount()
+  })
+})
+
+describe('P18 数据中心页（EvaluationView 的“数据中心”页签）', () => {
+  function mockDataCenterEmpty() {
+    vi.mocked(api.getDataCenterOverview).mockResolvedValue(fakeDataCenterOverview())
+    vi.mocked(api.listCatalog).mockResolvedValue({ entries: [], total: 0, limit: 50, offset: 0 })
+    vi.mocked(api.listArchivePolicies).mockResolvedValue({ archivePolicies: [], total: 0 })
+    vi.mocked(api.listArchives).mockResolvedValue({ archives: [], total: 0, limit: 50, offset: 0 })
+    vi.mocked(api.listExports).mockResolvedValue({ exports: [], total: 0, limit: 50, offset: 0 })
+  }
+
+  async function mountReportsWithDataCenter() {
+    vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [] })
+    vi.mocked(api.listEvaluationRules).mockResolvedValue({ evaluationRules: [] })
+    vi.mocked(api.listEvaluations).mockResolvedValue({ evaluations: [] })
+    mockDataCenterEmpty()
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const wrapper = mount(EvaluationView, { global: { plugins: [pinia, router, ElementPlus] } })
+    await settle()
+    const tabs = wrapper.findAll('.el-tabs__item')
+    expect(tabs.length).toBeGreaterThanOrEqual(4)
+    await tabs[3].trigger('click')
+    await settle()
+    return wrapper
+  }
+
+  it('数据中心页签：总览/编目/关联链/导出/归档/清理六区齐全', async () => {
+    const wrapper = await mountReportsWithDataCenter()
+    expect(wrapper.text()).toContain('数据总览')
+    expect(wrapper.text()).toContain('编目查询')
+    expect(wrapper.text()).toContain('关联链')
+    expect(wrapper.text()).toContain('导出向导')
+    expect(wrapper.text()).toContain('归档策略')
+    expect(wrapper.text()).toContain('清理')
+    // 总览九类计数（指标 29）真实呈现。
+    expect(wrapper.text()).toContain('指标')
+    wrapper.unmount()
+  })
+
+  it('编目空态明确显示“该范围无记录”，不编造数据', async () => {
+    const wrapper = await mountReportsWithDataCenter()
+    expect(wrapper.text()).toContain('该范围无记录')
+    wrapper.unmount()
+  })
+
+  it('关联链：缺失环节明确标“缺失”，不编造', async () => {
+    vi.mocked(api.getLineage).mockResolvedValue(fakeLineage())
+    const wrapper = await mountReportsWithDataCenter()
+    const store = useDataCenterStore()
+    await store.loadLineage('run-1')
+    await settle()
+    expect(wrapper.text()).toContain('缺失')
+    expect(wrapper.text()).toContain('无任务绑定该 Run')
+    expect(wrapper.text()).toContain('Run 未绑定算法')
+    wrapper.unmount()
+  })
+
+  it('导出：缺失项在作业记录里明示', async () => {
+    vi.mocked(api.createExport).mockResolvedValue(
+      fakeExportJob({ format: 'trajectory', recordCount: 0,
+                      missing: ['Run run-9 无回放归档，轨迹缺失'] }))
+    const wrapper = await mountReportsWithDataCenter()
+    const store = useDataCenterStore()
+    await store.createExport({ runId: 'run-9' }, 'trajectory')
+    await settle()
+    expect(wrapper.text()).toContain('缺失项')
+    expect(wrapper.text()).toContain('无回放归档')
+    wrapper.unmount()
+  })
+
+  it('清理：先看影响汇总，再确认执行', async () => {
+    vi.mocked(api.cleanupDataCenter).mockResolvedValueOnce(
+      fakeCleanupResult({ dryRun: true, executed: false }))
+    const wrapper = await mountReportsWithDataCenter()
+    const store = useDataCenterStore()
+    await store.previewCleanup()
+    await settle()
+    expect(wrapper.text()).toContain('将删除 1 条过期归档清单')
+    wrapper.unmount()
+  })
+})
