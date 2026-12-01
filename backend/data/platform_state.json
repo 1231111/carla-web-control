@@ -123,6 +123,93 @@
   ],
   "scenarios": [
     {
+      "id": "scenario-run-1796127526424",
+      "name": "连接后自动同步场景",
+      "map_name": "Town10HD_Opt",
+      "weather": "ClearNoon",
+      "friction": 0.8,
+      "entities": [
+        {
+          "entity_type": "pedestrian",
+          "blueprint_filter": "",
+          "label": "前方行人",
+          "distance_ahead": 35.0,
+          "lateral_offset": 3.2,
+          "z_offset": 0.2,
+          "yaw_offset": -90.0,
+          "count": 1,
+          "spacing": 8.0,
+          "behavior": "static",
+          "speed": 0.0
+        },
+        {
+          "entity_type": "obstacle",
+          "blueprint_filter": "",
+          "label": "前方障碍物",
+          "distance_ahead": 55.0,
+          "lateral_offset": 0.8,
+          "z_offset": 0.2,
+          "yaw_offset": 0.0,
+          "count": 1,
+          "spacing": 8.0,
+          "behavior": "static",
+          "speed": 0.0
+        },
+        {
+          "entity_type": "traffic_sign",
+          "blueprint_filter": "",
+          "label": "前方交通标志",
+          "distance_ahead": 80.0,
+          "lateral_offset": 4.2,
+          "z_offset": 0.2,
+          "yaw_offset": -90.0,
+          "count": 1,
+          "spacing": 8.0,
+          "behavior": "static",
+          "speed": 0.0
+        },
+        {
+          "entity_type": "npc_vehicle",
+          "blueprint_filter": "",
+          "label": "前方NPC车辆",
+          "distance_ahead": 70.0,
+          "lateral_offset": 0.0,
+          "z_offset": 0.2,
+          "yaw_offset": 0.0,
+          "count": 1,
+          "spacing": 8.0,
+          "behavior": "static",
+          "speed": 0.0
+        }
+      ],
+      "actors": [
+        {
+          "label": "前方行人",
+          "ok": true,
+          "id": 711,
+          "type": "walker.pedestrian.0007"
+        },
+        {
+          "label": "前方障碍物",
+          "ok": true,
+          "id": 712,
+          "type": "static.prop.constructioncone"
+        },
+        {
+          "label": "前方交通标志",
+          "ok": true,
+          "id": 713,
+          "type": "static.prop.trafficwarning"
+        },
+        {
+          "label": "前方NPC车辆",
+          "ok": true,
+          "id": 714,
+          "type": "vehicle.audi.a2"
+        }
+      ]
+    },
+    {
       "id": "scenario-run-1796046759336",
       "name": "连接后自动同步场景",
       "map_name": "Town10HD_Opt",
@@ -3725,6 +3812,108 @@
     }
   ],
   "event_log": [
+    {
+      "id": "evt-1796127526426-175",
+      "time": "2026-12-01 20:18:46",
+      "kind": "scenario",
+      "message": "参数化场景已生成：连接后自动同步场景，实体=4",
+      "payload": {
+        "id": "scenario-run-1796127526424",
+        "name": "连接后自动同步场景",
+        "map_name": "Town10HD_Opt",
+        "weather": "ClearNoon",
+        "friction": 0.8,
+        "entities": [
+          {
+            "entity_type": "pedestrian",
+            "blueprint_filter": "",
+            "label": "前方行人",
+            "distance_ahead": 35.0,
+            "lateral_offset": 3.2,
+            "z_offset": 0.2,
+            "yaw_offset": -90.0,
+            "count": 1,
+            "spacing": 8.0,
+            "behavior": "static",
+            "speed": 0.0
+          },
+          {
+            "entity_type": "obstacle",
+            "blueprint_filter": "",
+            "label": "前方障碍物",
+            "distance_ahead": 55.0,
+            "lateral_offset": 0.8,
+            "z_offset": 0.2,
+            "yaw_offset": 0.0,
+            "count": 1,
+            "spacing": 8.0,
+            "behavior": "static",
+            "speed": 0.0
+          },
+          {
+            "entity_type": "traffic_sign",
+            "blueprint_filter": "",
+            "label": "前方交通标志",
+            "distance_ahead": 80.0,
+            "lateral_offset": 4.2,
+            "z_offset": 0.2,
+            "yaw_offset": -90.0,
+            "count": 1,
+            "spacing": 8.0,
+            "behavior": "static",
+            "speed": 0.0
+          },
+          {
+            "entity_type": "npc_vehicle",
+            "blueprint_filter": "",
+            "label": "前方NPC车辆",
+            "distance_ahead": 70.0,
+            "lateral_offset": 0.0,
+            "z_offset": 0.2,
+            "yaw_offset": 0.0,
+            "count": 1,
+            "spacing": 8.0,
+            "behavior": "static",
+            "speed": 0.0
+          }
+        ],
+        "actors": [
+          {
+            "label": "前方行人",
+            "ok": true,
+            "id": 711,
+            "type": "walker.pedestrian.0007"
+          },
+          {
+            "label": "前方障碍物",
+            "ok": true,
+            "id": 712,
+            "type": "static.prop.constructioncone"
+          },
+          {
+            "label": "前方交通标志",
+            "ok": true,
+            "id": 713,
+            "type": "static.prop.trafficwarning"
+          },
+          {
+            "label": "前方NPC车辆",
+            "ok": true,
+            "id": 714,
+            "type": "vehicle.audi.a2"
+          }
+        ]
+      }
+    },
+    {
+      "id": "evt-1796127518210-174",
+      "time": "2026-12-01 20:18:38",
+      "kind": "environment",
+      "message": "道路附着系数已设置为 0.8",
+      "payload": {
+        "friction": 0.8
+      }
+    },
     {
       "id": "evt-1796088184245-173",
       "time": "2026-12-01 09:23:04",
