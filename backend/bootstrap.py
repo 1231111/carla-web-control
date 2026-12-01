@@ -271,12 +271,14 @@ class CarlaState:
     ])
     event_log: list[dict] = field(default_factory=list)
     stream_config: dict = field(default_factory=lambda: {
-        "preset": "balanced",
-        "width": 1280,
-        "height": 720,
-        "fps": 20,
-        "quality": 74,
-        "fov": 86,
+        # 默认用 fast 档（960x540@15fps）：相机渲染与编码开销最小，普通电脑
+        # 也能流畅跑；页面上的视频流档位可随时切到 balanced/sharp。
+        "preset": "fast",
+        "width": 960,
+        "height": 540,
+        "fps": 15,
+        "quality": 66,
+        "fov": 82,
     })
     last_frame_time: float = 0.0
     frame_count: int = 0
@@ -284,6 +286,13 @@ class CarlaState:
     fps_window_started: float = field(default_factory=time.time)
     # 编码进行中标志：防止 CARLA 传感器线程里 CPU 编码堆积，丢帧降延迟。
     encoding_in_progress: bool = False
+    # 视频流订阅时间戳：MJPEG / H.264 消费者最近一次取帧的时间。
+    # camera_callback 只在有人在看时才做 JPEG / H.264 编码，无人观看
+    # 时跳过编码，避免每帧双份编码白白烧 CPU（尤其无 QSV 的软编）。
+    mjpg_last_pull: float = 0.0
+    h264_last_pull: float = 0.0
+    # 是否收到过相机帧（不依赖 last_frame 是否存有 JPEG，H.264 模式下也成立）。
+    has_frame: bool = False
     # H.264 硬编码推流（PyAV + QSV）。h264_encoder 由 stream 线程持有；
     # h264_packet_queue 缓存 TS 分片（有界），供 /api/camera.h264 消费。
     h264_enabled: bool = False
@@ -353,12 +362,16 @@ def set_last_error(message: str | None):
 
 
 def get_last_frame():
+    # MJPEG 消费者在取帧：记下时间，供 camera_callback 判断是否需要 JPEG 编码。
+    state.mjpg_last_pull = time.time()
     with state.frame_lock:
         return state.last_frame
 
 
 def get_h264_chunk() -> bytes | None:
     """从 H.264 队列取一个 TS 分片，供 /api/camera.h264 消费。"""
+    # H.264 消费者在取帧：记下时间，供 camera_callback 判断是否需要 H.264 编码。
+    state.h264_last_pull = time.time()
     if not state.h264_enabled or state.h264_encoder is None:
         return None
     try:
@@ -1408,7 +1421,7 @@ def connect(timeout: float = 8.0):
             except Exception as exc:
                 log_backend_exception("connect:apply_sensor_configuration(lidar)", exc)
             with state.frame_lock:
-                has_frame = state.last_frame is not None
+                has_frame = state.has_frame
             set_phase("摄像机流已就绪" if has_frame else "等待摄像机帧", "CARLA 世界已连接")
             return True
         except Exception as exc:
@@ -1487,6 +1500,15 @@ def cleanup_camera():
     state.camera = None
     state.camera_anchor = None
     state.frozen_camera_frame = None
+    state.has_frame = False
+    # 关闭旧的 H.264 编码器，避免每次重建相机都泄漏一个 PyAV 编解码上下文。
+    if state.h264_encoder is not None:
+        try:
+            state.h264_encoder.close()
+        except Exception:
+            pass
+        state.h264_encoder = None
+    state.h264_enabled = False
     with state.frame_lock:
         state.last_frame = None
 
@@ -1615,37 +1637,47 @@ def camera_callback(image):
             fault = str(config.get("fault", "none") or "none").lower()
             if dropout > 0 and random.random() < dropout:
                 return
-            if fault in {"offline", "失灵", "断开", "black", "黑屏", "遮挡"}:
-                frame = Image.new("RGB", (image.width, image.height), (2, 4, 6))
-            elif fault in {"freeze", "冻结"} and state.frozen_camera_frame is not None:
-                with state.frame_lock:
-                    state.last_frame = state.frozen_camera_frame
+            # 按需编码：没人看 MJPEG 就不做 JPEG 编码，没人看 H.264 就不做
+            # H.264 编码；两者都没人看时直接跳过（只记一帧到达）。
+            # 故障注入（黑屏/冻结/噪声）时仍走 JPEG 路径，保证故障画面正确。
+            jpeg_needed = (now - state.mjpg_last_pull < 3.0) or fault != "none"
+            h264_needed = bool(state.h264_enabled and _HAS_AV and (now - state.h264_last_pull < 3.0))
+            state.has_frame = True
+            if not jpeg_needed and not h264_needed:
                 return
-            else:
-                # CARLA RGB 相机 raw_data 是 BGRA 排列，直接一步转成 RGB，
-                # 省掉原来 frombytes("RGBA") + convert("RGB") 的二次拷贝。
-                raw = bytes(image.raw_data)
-                frame = Image.frombytes("RGB", (image.width, image.height), raw, "raw", "BGRX")
-                if fault in {"noise", "噪声"}:
-                    # 用轻量像素扰动表达相机噪声，避免引入高开销图像处理库。
-                    frame = frame.effect_spread(max(1, int(float(config.get("noise", 0.05) or 0.05) * 12)))
+            if jpeg_needed:
+                if fault in {"offline", "失灵", "断开", "black", "黑屏", "遮挡"}:
+                    frame = Image.new("RGB", (image.width, image.height), (2, 4, 6))
+                elif fault in {"freeze", "冻结"} and state.frozen_camera_frame is not None:
+                    with state.frame_lock:
+                        state.last_frame = state.frozen_camera_frame
+                    return
+                else:
+                    # CARLA RGB 相机 raw_data 是 BGRA 排列，直接一步转成 RGB，
+                    # 省掉原来 frombytes("RGBA") + convert("RGB") 的二次拷贝。
+                    raw = bytes(image.raw_data)
+                    frame = Image.frombytes("RGB", (image.width, image.height), raw, "raw", "BGRX")
+                    if fault in {"noise", "噪声"}:
+                        # 用轻量像素扰动表达相机噪声，避免引入高开销图像处理库。
+                        frame = frame.effect_spread(max(1, int(float(config.get("noise", 0.05) or 0.05) * 12)))
 
-            out = io.BytesIO()
-            frame.save(
-                out,
-                format="JPEG",
-                quality=int(state.stream_config.get("quality", 82)),
-                subsampling=2,
-                optimize=False,
-            )
-            encoded = out.getvalue()
-            if fault in {"freeze", "冻结"}:
-                state.frozen_camera_frame = encoded
-            with state.frame_lock:
-                state.last_frame = encoded
-            # H.264 硬编码推流：QSV 硬编码开销极小（~3ms），始终随帧编码。
+                out = io.BytesIO()
+                frame.save(
+                    out,
+                    format="JPEG",
+                    quality=int(state.stream_config.get("quality", 82)),
+                    subsampling=2,
+                    optimize=False,
+                )
+                encoded = out.getvalue()
+                if fault in {"freeze", "冻结"}:
+                    state.frozen_camera_frame = encoded
+                with state.frame_lock:
+                    state.last_frame = encoded
+            # H.264 推流：只在有人看 /api/camera.h264 时编码；QSV 硬编码开销极小
+            # （~3ms），无 QSV 时 libx264 软编很贵，更不能无人观看还每帧编码。
             # 分片入有界队列，无消费者时队列满会自动丢旧帧，不会内存泄漏。
-            if state.h264_enabled and _HAS_AV:
+            if h264_needed:
                 try:
                     ts_chunk = state.h264_encoder.encode(image)
                     if ts_chunk:
@@ -2044,7 +2076,7 @@ def status_snapshot(include_world_details: bool = True):
             state.last_error = str(exc)
             connected = False
     with state.frame_lock:
-        has_frame = state.last_frame is not None
+        has_frame = state.has_frame
     return {
         "connected": connected,
         "host": CARLA_HOST,
@@ -2083,7 +2115,7 @@ def status_snapshot(include_world_details: bool = True):
 def realtime_status_snapshot():
     runtime = runtime_status()
     with state.frame_lock:
-        has_frame = state.last_frame is not None
+        has_frame = state.has_frame
         frame_bytes = len(state.last_frame or b"")
     return {
         "connected": state.world is not None and runtime["rpc_port_open"],

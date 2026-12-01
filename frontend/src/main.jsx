@@ -551,6 +551,9 @@ function RvizView({ connected, actors, ego }) {
   const canvasRef = useRef(null);
   const pointsRef = useRef([]);
   const trailRef = useRef([]);
+  // 重绘脏标记：只有点云/actor/自车数据变化时才重画，避免 60fps 空转烧 CPU。
+  const dirtyRef = useRef(true);
+  const lastDrawRef = useRef(0);
   const [lidarMeta, setLidarMeta] = useState({ count: 0, frame: 0, ok: false });
   const [demoMode, setDemoMode] = useState(true);
   const dataRef = useRef({ actors: [], ego: null, demoMode: true });
@@ -573,6 +576,7 @@ function RvizView({ connected, actors, ego }) {
         if (stopped) return;
         if (data.ok && Array.isArray(data.points)) {
           pointsRef.current = data.points;
+          dirtyRef.current = true;
           setLidarMeta({ count: data.count || data.points.length, frame: data.frame || 0, ok: true });
           setDemoMode(false);
         }
@@ -594,8 +598,14 @@ function RvizView({ connected, actors, ego }) {
     const last = trailRef.current[trailRef.current.length - 1];
     if (!last || Math.hypot(ego.location.x - last.x, ego.location.y - last.y) > 1.5) {
       trailRef.current = [...trailRef.current.slice(-119), { x: ego.location.x, y: ego.location.y }];
+      dirtyRef.current = true;
     }
   }, [ego]);
+
+  // 场景 actor 变化时重绘检测框。
+  useEffect(() => {
+    dirtyRef.current = true;
+  }, [actors]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -603,6 +613,19 @@ function RvizView({ connected, actors, ego }) {
     const ctx = canvas.getContext("2d");
     let raf = 0;
     const draw = (now) => {
+      const isDemo = dataRef.current.demoMode;
+      // 无数据更新时跳过所有 canvas 工作（含 getBoundingClientRect 的布局计算），
+      // 不再 60fps 空转；Demo 模式的旋转扫描是动画，节流到约 11fps 即可。
+      if (!isDemo && !dirtyRef.current) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      if (isDemo && now - lastDrawRef.current < 90) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      dirtyRef.current = false;
+      lastDrawRef.current = now;
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const width = Math.max(rect.width, 1);

@@ -2,13 +2,33 @@
 
 本项目提供一个本地 Web 控制台，用浏览器操控 CARLA Server。
 
-## 启动顺序
+## 启动：一个脚本
 
-1. 解压 CARLA 到 `D:\CARLA\CARLA_0.9.16`
-2. 运行 `start_carla.bat`
-3. 运行 `start_backend.bat`
-4. 运行 `start_frontend.bat`
-5. 打开 `http://127.0.0.1:5174`
+1. 解压 CARLA 到 `D:\CARLA\CARLA_0.9.16`（已解压可跳过）
+2. 双击 `start_all.bat`，它会自动完成：检查 CARLA → 启动后端（后端自动拉起 CARLA 并连接）→ 启动前端 → 打开 `http://127.0.0.1:5174`
+
+脚本会等后端 8001 与前端 5174 就绪后再开浏览器；三个服务各开一个独立窗口，关闭对应窗口即停止该服务；已经在运行的服务会自动跳过，不会重复启动。CARLA 不在默认位置时，设置 `CARLA_ROOT` 环境变量再运行即可。
+
+### 手动启动（备用）
+
+1. 运行 `start_carla.bat`
+2. 运行 `start_backend.bat`
+3. 运行 `start_frontend.bat`
+4. 打开 `http://127.0.0.1:5174`
+
+### CARLA 画质档位
+
+- 一键启动 / `start_carla.bat`：Low + 离屏渲染 1280×720（默认，普通电脑也能跑；传感器画面是独立渲染的，不受服务器画质影响）
+- `start_carla_performance.bat`：Low + 离屏 1600×1000
+- `start_carla_balanced.bat`：Epic + 窗口 1920×1200（需要独立显卡）
+- `start_carla_sharp.bat`：Epic + 窗口 2560×1600（需要高端独立显卡）
+
+> 注意：不要在核显 / Intel Arc 等弱显卡上用 Epic 窗口模式跑 CARLA，GPU 会被占满导致整机卡死。卡顿时先换回默认的 `start_all.bat`。
+
+### 性能说明
+
+- 视频编码按需进行：没人看 MJPEG 就不做 JPEG 编码，没人看 H.264 就不做 H.264 编码；默认视频流为 fast 档（960×540@15fps），页面上的档位可随时切到 balanced/sharp。
+- 右屏 RViz 点云视图只在数据变化时重绘，不再 60fps 空转。
 
 ## 端口
 
