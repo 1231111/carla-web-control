@@ -1,0 +1,20 @@
+[Unit]
+Description=AW-HIL sim workstation (vite preview) on :4173
+After=network-online.target aw-hil-platform-api.service
+Wants=network-online.target
+Requires=aw-hil-platform-api.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/hatch/workspace/aw-hil/apps/sim-workstation
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/hatch-image/bin
+Environment=VITE_BACKEND_URL=http://localhost:8000
+ExecStart=/opt/hatch-image/bin/npm run preview -- --port 4173 --host
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

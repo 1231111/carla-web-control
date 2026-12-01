@@ -1,0 +1,53 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "evaluation-rules",
+  "record": {
+    "id": "bf8f81d5-e343-4f03-ae5a-36aa90aa92ee",
+    "version": "v1",
+    "metrics": [
+      "safety.collisions",
+      "safety.near_misses",
+      "safety.min_ttc",
+      "safety.min_nearest_distance",
+      "trajectory.participants_finished_ratio",
+      "control.steer_smoothness",
+      "control.accel_smoothness",
+      "control.max_accel",
+      "dynamics.yaw_gain_ratio",
+      "dynamics.braking_distance",
+      "perception.lidar_range_rmse",
+      "perception.radar_range_rmse",
+      "perception.radar_velocity_rmse",
+      "perception.camera_bearing_rmse",
+      "localization.gnss_position_rmse",
+      "localization.imu_accel_rmse",
+      "localization.ultrasonic_range_rmse",
+      "execution.sim_rate_hz",
+      "execution.step_time_mean_ms",
+      "execution.closed_loop_latency_ms",
+      "execution.bsm_vut_count",
+      "sensor.lidar_completeness",
+      "sensor.radar_completeness",
+      "sensor.camera_completeness",
+      "sensor.gnss_completeness",
+      "sensor.imu_completeness",
+      "sensor.ultrasonic_completeness",
+      "system.memory_usage_pct",
+      "system.cpu_load_ratio"
+    ],
+    "required": [
+      "safety.collisions",
+      "safety.near_misses",
+      "safety.min_ttc",
+      "safety.min_nearest_distance",
+      "control.steer_smoothness",
+      "control.accel_smoothness",
+      "control.max_accel",
+      "execution.sim_rate_hz"
+    ],
+    "note": "默认规则 v1（我方提议，A117）",
+    "createdAt": "2026-12-01T09:04:26.051180+00:00",
+    "updatedAt": "2026-12-01T09:04:26.051180+00:00"
+  }
+}

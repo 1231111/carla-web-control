@@ -1,0 +1,44 @@
+# AW-HIL — deploy/docker-compose.yml
+# Run from the repo root:  docker compose -f deploy/docker-compose.yml up --build
+# Then open http://localhost:4173/sim-workstation (backend on :8000).
+# Both Dockerfiles were added 2026-11-28; `docker compose up` itself has NOT
+# been run yet — this VM has no Docker binary — so run it on a machine with
+# Docker and report the result. Local (non-Docker) runs are verified; see
+# docs/progress.md.
+
+services:
+  platform-api:
+    build:
+      context: ../services/platform-api
+      dockerfile: Dockerfile
+    container_name: aw-hil-platform-api
+    ports:
+      - "8000:8000"
+    environment:
+      - AW_HIL_ADAPTER=demo
+      - PYTHONUNBUFFERED=1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  sim-workstation:
+    build:
+      context: ../apps/sim-workstation
+      dockerfile: Dockerfile
+    container_name: aw-hil-sim-workstation
+    ports:
+      - "4173:4173"
+    environment:
+      # Tells vite preview where to proxy /api and /ws (see vite.config.ts).
+      # The browser only talks same-origin to :4173; the proxy forwards to
+      # the platform-api container. Do not point this at localhost here —
+      # inside the container, localhost is the workstation itself.
+      - VITE_BACKEND_URL=http://platform-api:8000
+    depends_on:
+      platform-api:
+        condition: service_healthy
+    restart: unless-stopped
