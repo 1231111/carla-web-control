@@ -3726,6 +3726,25 @@
   ],
   "event_log": [
     {
+      "id": "evt-1796088184245-173",
+      "time": "2026-12-01 09:23:04",
+      "kind": "runtime",
+      "message": "CARLA 后台服务已启动",
+      "payload": {
+        "exe": "D:\\CARLA\\CARLA_0.9.16\\CarlaUE4.exe",
+        "args": [
+          "-quality-level=Low",
+          "-carla-rpc-port=2000",
+          "-RenderOffScreen",
+          "-nosound",
+          "-benchmark",
+          "-fps=30",
+          "-ResX=640",
+          "-ResY=360"
+        ]
+      }
+    },
+    {
       "id": "evt-1796046759338-172",
       "time": "2026-11-30 21:52:39",
       "kind": "scenario",

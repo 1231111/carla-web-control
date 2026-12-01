@@ -381,11 +381,16 @@ def get_h264_chunk() -> bytes | None:
 
 
 def lidar_callback(data):
-    """CARLA 激光雷达回调：缓存最新一帧点云（传感器局部坐标）。
+    """CARLA 激光雷达回调：缓存最新一帧点云（自车局部坐标，右手系）。
 
     只做轻量工作：解析原始字节 + 等间隔下采样到 4000 点。
     回调运行在 CARLA 传感器线程里，绝不能抛异常、不能做重型计算，
-    否则会拖慢传感器回调甚至丢帧。点为 [x, y, z]：x 前向、y 横向、z 向上。
+    否则会拖慢传感器回调甚至丢帧。
+
+    坐标系约定：CARLA 传感器局部坐标是 UE 左手系（x 前向、y 左向、z 向上）。
+    前端 RViz 俯视图用的是右手系（forward 前向、right 右向、up 向上），
+    因此这里把 y 取负，输出 [x, y, z] = [前向, 右向, 向上]，与前端
+    toScreen(forward, right) 的语义一致，避免点云左右镜像。
     """
     try:
         raw = getattr(data, "raw_data", None)
@@ -409,7 +414,7 @@ def lidar_callback(data):
             base = index * 4
             points.append([
                 round(float(floats[base]), 2),
-                round(float(floats[base + 1]), 2),
+                round(-float(floats[base + 1]), 2),  # y 左向 → 右向（取负）
                 round(float(floats[base + 2]), 2),
             ])
         with state.lidar_lock:
@@ -2164,7 +2169,7 @@ def status_full():
 
 @app.get("/api/lidar")
 def lidar_points():
-    """返回最新一帧激光雷达点云（传感器局部坐标：x 前向、y 横向、z 向上）。
+    """返回最新一帧激光雷达点云（自车局部坐标，右手系：x 前向、y 右向、z 向上）。
 
     双屏 RViz 视图轮询本接口。无数据时返回 ok:false 而不是 500，
     前端据此显示模拟点云（明确标注 Demo）。
