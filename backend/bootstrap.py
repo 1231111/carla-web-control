@@ -1,5 +1,6 @@
 ﻿from __future__ import annotations
 
+import array
 import asyncio
 import glob
 import io
@@ -311,6 +312,12 @@ class CarlaState:
     frozen_camera_frame: bytes | None = None
     emergency_stop_active: bool = False
     emergency_stop_reason: str = ""
+    # 激光雷达点云缓存（双屏 RViz 视图用）。lidar_callback 在 CARLA 传感器
+    # 线程里写入，GET /api/lidar 读取；只缓存最新一帧，下采样到 4000 点。
+    lidar_points: list = field(default_factory=list)
+    lidar_lock: threading.Lock = field(default_factory=threading.Lock)
+    lidar_updated_at: float = 0.0
+    lidar_frame: int = 0
     state_lock: threading.RLock = field(default_factory=threading.RLock)
     # 连接生命周期锁：串行化 connect/disconnect，避免 CARLA 崩溃时
     # 多线程（HTTP/重连守护/AI闭环）并发读写 state.client/state.world 竞态。
@@ -358,6 +365,46 @@ def get_h264_chunk() -> bytes | None:
         return state.h264_packet_queue.get(timeout=0.5)
     except queue.Empty:
         return None
+
+
+def lidar_callback(data):
+    """CARLA 激光雷达回调：缓存最新一帧点云（传感器局部坐标）。
+
+    只做轻量工作：解析原始字节 + 等间隔下采样到 4000 点。
+    回调运行在 CARLA 传感器线程里，绝不能抛异常、不能做重型计算，
+    否则会拖慢传感器回调甚至丢帧。点为 [x, y, z]：x 前向、y 横向、z 向上。
+    """
+    try:
+        raw = getattr(data, "raw_data", None)
+        if raw is None:
+            raw = getattr(data, "data", None)
+        if raw is None:
+            return
+        if isinstance(raw, (bytes, bytearray)):
+            floats = array.array("f")
+            floats.frombytes(bytes(raw))
+            if sys.byteorder == "big":
+                floats.byteswap()
+        else:
+            floats = array.array("f", [float(v) for v in raw])
+        point_count = len(floats) // 4
+        if point_count == 0:
+            return
+        step = max(1, point_count // 4000)
+        points = []
+        for index in range(0, point_count, step):
+            base = index * 4
+            points.append([
+                round(float(floats[base]), 2),
+                round(float(floats[base + 1]), 2),
+                round(float(floats[base + 2]), 2),
+            ])
+        with state.lidar_lock:
+            state.lidar_points = points
+            state.lidar_updated_at = time.time()
+            state.lidar_frame += 1
+    except Exception as exc:
+        log_backend_exception("lidar_callback", exc)
 
 
 def configure_stream_value(preset: str):
@@ -527,7 +574,10 @@ def apply_sensor_configuration(sensor_type: str):
         attach_to = state.ego if state.ego is not None else None
         transform = sensor_mount_transform(sensor_type)
         actor = world.spawn_actor(blueprint, transform, attach_to=attach_to) if attach_to else world.spawn_actor(blueprint, transform)
-        actor.listen(lambda data: None)
+        if sensor_type == "lidar":
+            actor.listen(lidar_callback)
+        else:
+            actor.listen(lambda data: None)
         state.sensor_actors[sensor_type] = actor
         state.actors.append(actor)
         return {"ok": True, "sensor": config, "actor": {"id": actor.id, "type": actor.type_id}}
@@ -1193,6 +1243,10 @@ def clear_runtime_session():
     state.fps_window_started = time.time()
     with state.frame_lock:
         state.last_frame = None
+    with state.lidar_lock:
+        state.lidar_points = []
+        state.lidar_updated_at = 0.0
+        state.lidar_frame = 0
     if not is_rpc_port_open(timeout=0.08):
         set_phase("未启动", "CARLA RPC 端口未开放")
 
@@ -1297,7 +1351,7 @@ def ensure_defaults():
     if not state.sensors:
         state.sensors.update({
             "camera": {"sensor_type": "camera", "enabled": True, "noise": 0.0, "dropout": 0.0, "fault": "none"},
-            "lidar": {"sensor_type": "lidar", "enabled": False, "noise": 0.02, "dropout": 0.0, "fault": "not_configured"},
+            "lidar": {"sensor_type": "lidar", "enabled": True, "range": 80, "channels": 32, "fps": 10, "noise": 0.02, "dropout": 0.0, "fault": "none"},
             "radar": {"sensor_type": "radar", "enabled": False, "noise": 0.02, "dropout": 0.0, "fault": "not_configured"},
             "gnss": {"sensor_type": "gnss", "enabled": True, "noise": 0.01, "dropout": 0.0, "fault": "none"},
             "imu": {"sensor_type": "imu", "enabled": False, "noise": 0.01, "dropout": 0.0, "fault": "not_configured"},
@@ -1346,6 +1400,13 @@ def connect(timeout: float = 8.0):
             state.last_error = None
             set_phase("相机创建中", "正在创建 CARLA RGB 摄像机")
             ensure_camera()
+            # 双屏 RViz 视图需要激光雷达：连接成功后同步创建；失败只记日志，
+            # 不影响连接。场景运行后 apply_sensor_configuration 还会按自车
+            # 重新挂载一次（run_parameterized_scenario 里已有该循环）。
+            try:
+                apply_sensor_configuration("lidar")
+            except Exception as exc:
+                log_backend_exception("connect:apply_sensor_configuration(lidar)", exc)
             with state.frame_lock:
                 has_frame = state.last_frame is not None
             set_phase("摄像机流已就绪" if has_frame else "等待摄像机帧", "CARLA 世界已连接")
@@ -1996,6 +2057,7 @@ def status_snapshot(include_world_details: bool = True):
         "current_map": current_map or state.last_map,
         "maps": sorted(set(maps)) or state.last_maps,
         "ego": actor_snapshot(state.ego),
+        "actors": [item for item in (actor_snapshot(a) for a in state.scenario_actors) if item is not None],
         "camera_online": camera_online,
         "has_frame": has_frame,
         "connected_at": state.connected_at,
@@ -2035,6 +2097,7 @@ def realtime_status_snapshot():
         "current_map": state.last_map,
         "maps": state.last_maps,
         "ego": actor_snapshot(state.ego),
+        "actors": [item for item in (actor_snapshot(a) for a in state.scenario_actors) if item is not None],
         "camera_online": state.camera is not None,
         "has_frame": has_frame,
         "connected_at": state.connected_at,
@@ -2065,6 +2128,22 @@ def status():
 @app.get("/api/legacy/status/full")
 def status_full():
     return status_snapshot(include_world_details=True)
+
+
+@app.get("/api/lidar")
+def lidar_points():
+    """返回最新一帧激光雷达点云（传感器局部坐标：x 前向、y 横向、z 向上）。
+
+    双屏 RViz 视图轮询本接口。无数据时返回 ok:false 而不是 500，
+    前端据此显示模拟点云（明确标注 Demo）。
+    """
+    with state.lidar_lock:
+        points = list(state.lidar_points)
+        updated_at = state.lidar_updated_at
+        frame = state.lidar_frame
+    if not points:
+        return {"ok": False, "error": "暂无激光雷达数据", "points": [], "count": 0, "updated_at": updated_at, "frame": frame, "ego": actor_snapshot(state.ego)}
+    return {"ok": True, "points": points, "count": len(points), "updated_at": updated_at, "frame": frame, "ego": actor_snapshot(state.ego)}
 
 
 @app.post("/api/scenario/run")
