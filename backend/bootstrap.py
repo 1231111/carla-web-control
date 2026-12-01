@@ -40,6 +40,7 @@ except Exception:  # pragma: no cover - PyAV 未安装时优雅降级到 MJPEG
 from application.ego_vehicle_control_service import EgoVehicleControlService
 from application.task_app_service import TaskAppService
 from domain.simulation_entity.models import ManualEgoVehicleControlCommand
+from infrastructure.carla.opendrive_geometry import OpenDriveGeometry
 from infrastructure.carla.traffic_manager_adapter import CarlaTrafficManagerAdapter
 from interfaces.http import ego_vehicle_controller
 from interfaces.http.ego_vehicle_controller import EgoVehicleControllerDependencies
@@ -392,10 +393,14 @@ def lidar_callback(data):
     回调运行在 CARLA 传感器线程里，绝不能抛异常、不能做重型计算，
     否则会拖慢传感器回调甚至丢帧。
 
-    坐标系约定：CARLA 传感器局部坐标是 UE 左手系（x 前向、y 左向、z 向上）。
-    前端 RViz 俯视图用的是右手系（forward 前向、right 右向、up 向上），
-    因此这里把 y 取负，输出 [x, y, z] = [前向, 右向, 向上]，与前端
-    toScreen(forward, right) 的语义一致，避免点云左右镜像。
+    坐标系约定：CARLA 用的是 UE 坐标系 x 前向、**y 右向**、z 向上，激光雷达点云
+    位于 sensor 局部坐标系，方向与车辆坐标系一致。这一点用俯视相机做过实测校验：
+    把点云按 `y > 0 → 车身右侧` 叠到自车正上方 45m 的俯视相机画面里，点正好落在
+    右侧树冠上，所以 y 本身就是「右向」，**不能取负**。
+
+    前端 three.js 是右手系（x 前、y 右、z 上），其俯视相机沿 +x 看时屏幕右对应 -y，
+    因此在渲染层用 `worldGroup.scale.y = -1` 统一做一次镜像。数据层保持 CARLA 原始
+    语义，与 /api/lidar/road 的道路几何、/api/legacy/status 的 actor 位置一致。
     """
     try:
         raw = getattr(data, "raw_data", None)
@@ -403,7 +408,10 @@ def lidar_callback(data):
             raw = getattr(data, "data", None)
         if raw is None:
             return
-        if isinstance(raw, (bytes, bytearray)):
+        # CARLA 的 raw_data 在 Python 3.12 下是 memoryview（字节视图），
+        # 必须按字节解析成 float32 数组，不能逐元素 float()——
+        # 否则会把单个字节（0~255）当成坐标，点云全部变成乱码整数。
+        if isinstance(raw, (bytes, bytearray, memoryview)):
             floats = array.array("f")
             floats.frombytes(bytes(raw))
             if sys.byteorder == "big":
@@ -413,13 +421,14 @@ def lidar_callback(data):
         point_count = len(floats) // 4
         if point_count == 0:
             return
-        step = max(1, point_count // 4000)
+        # 下采样目标 20000 点：128通道 lidar 每帧约 1.5万点，道路/建筑/车辆形态清晰。
+        step = max(1, point_count // 20000)
         points = []
         for index in range(0, point_count, step):
             base = index * 4
             points.append([
                 round(float(floats[base]), 2),
-                round(-float(floats[base + 1]), 2),  # y 左向 → 右向（取负）
+                round(float(floats[base + 1]), 2),  # y 即右向，保持原值
                 round(float(floats[base + 2]), 2),
             ])
         with state.lidar_lock:
@@ -547,8 +556,8 @@ def configure_sensor_blueprint(blueprint, sensor_type: str, config: dict):
         set_if_exists("sensor_tick", 1.0 / max(float(state.stream_config.get("fps", 15)), 1.0))
     elif sensor_type == "lidar":
         set_if_exists("range", config.get("range", 80))
-        set_if_exists("channels", config.get("channels", 32))
-        set_if_exists("points_per_second", config.get("points_per_second", 56000))
+        set_if_exists("channels", config.get("channels", 128))
+        set_if_exists("points_per_second", config.get("points_per_second", 560000))
         set_if_exists("rotation_frequency", config.get("fps", 10))
         set_if_exists("noise_stddev", config.get("noise", 0.02))
     elif sensor_type == "radar":
@@ -1374,7 +1383,7 @@ def ensure_defaults():
     if not state.sensors:
         state.sensors.update({
             "camera": {"sensor_type": "camera", "enabled": True, "noise": 0.0, "dropout": 0.0, "fault": "none"},
-            "lidar": {"sensor_type": "lidar", "enabled": True, "range": 80, "channels": 32, "fps": 10, "noise": 0.02, "dropout": 0.0, "fault": "none"},
+            "lidar": {"sensor_type": "lidar", "enabled": True, "range": 80, "channels": 128, "points_per_second": 560000, "fps": 10, "noise": 0.02, "dropout": 0.0, "fault": "none"},
             "radar": {"sensor_type": "radar", "enabled": False, "noise": 0.02, "dropout": 0.0, "fault": "not_configured"},
             "gnss": {"sensor_type": "gnss", "enabled": True, "noise": 0.01, "dropout": 0.0, "fault": "none"},
             "imu": {"sensor_type": "imu", "enabled": False, "noise": 0.01, "dropout": 0.0, "fault": "not_configured"},
@@ -2129,7 +2138,7 @@ def status_snapshot(include_world_details: bool = True):
         "current_map": current_map or state.last_map,
         "maps": sorted(set(maps)) or state.last_maps,
         "ego": actor_snapshot(state.ego),
-        "actors": [item for item in (actor_snapshot(a) for a in state.scenario_actors) if item is not None],
+        "actors": detection_snapshot(),
         "camera_online": camera_online,
         "has_frame": has_frame,
         "connected_at": state.connected_at,
@@ -2153,6 +2162,61 @@ def status_snapshot(include_world_details: bool = True):
     }
 
 
+def detection_snapshot(radius: float = 140.0):
+    """右屏检测框用的 actor 列表：世界里所有车辆 / 行人 / 信号灯，排除自车与传感器。
+
+    之前的实现只返回 `state.scenario_actors`（场景编辑器生成的那几个 actor），
+    地图自带的车、行人和红绿灯完全不在列表里 —— 左屏看得见、右屏没有，这就是
+    「道具车对不上」的直接原因。这里改为遍历世界 actor，并按自车半径裁剪。
+
+    同时补上 `size`（来自 `actor.bounding_box` 的真实长宽高），前端不再写死 4.6×2.0×1.6。
+    """
+    world = state.world
+    if world is None:
+        return []
+    ego = state.ego
+    try:
+        ego_loc = ego.get_transform().location if ego is not None else None
+    except Exception:
+        ego_loc = None
+    radius_sq = radius * radius
+    out = []
+    try:
+        for actor in world.get_actors():
+            type_id = getattr(actor, "type_id", "") or ""
+            if not (type_id.startswith("vehicle.")
+                    or type_id.startswith("walker.")
+                    or type_id.startswith("traffic.")):
+                continue
+            if ego is not None and actor.id == ego.id:
+                continue
+            try:
+                transform = actor.get_transform()
+            except Exception:
+                continue
+            if ego_loc is not None:
+                dx = transform.location.x - ego_loc.x
+                dy = transform.location.y - ego_loc.y
+                if dx * dx + dy * dy > radius_sq:
+                    continue
+            item = actor_snapshot(actor)
+            if item is None:
+                continue
+            try:
+                box = actor.bounding_box
+                item["size"] = {
+                    "length": round(box.extent.x * 2.0, 2),
+                    "width": round(box.extent.y * 2.0, 2),
+                    "height": round(box.extent.z * 2.0, 2),
+                }
+            except Exception:
+                pass
+            out.append(item)
+    except Exception as exc:
+        log_backend_exception("detection_snapshot", exc)
+    return out
+
+
 def realtime_status_snapshot():
     runtime = runtime_status()
     with state.frame_lock:
@@ -2170,7 +2234,7 @@ def realtime_status_snapshot():
         "current_map": state.last_map,
         "maps": state.last_maps,
         "ego": actor_snapshot(state.ego),
-        "actors": [item for item in (actor_snapshot(a) for a in state.scenario_actors) if item is not None],
+        "actors": detection_snapshot(),
         "camera_online": state.camera is not None,
         "has_frame": has_frame,
         "connected_at": state.connected_at,
@@ -2218,6 +2282,94 @@ def lidar_points():
     if not points:
         return {"ok": False, "error": "暂无激光雷达数据", "points": [], "count": 0, "updated_at": updated_at, "frame": frame, "ego": actor_snapshot(state.ego)}
     return {"ok": True, "points": points, "count": len(points), "updated_at": updated_at, "frame": frame, "ego": actor_snapshot(state.ego)}
+
+
+@app.get("/api/lidar/road")
+def lidar_road_geometry():
+    """返回自车周围的道路真值几何（来自 OpenDRIVE），供右屏点云视图叠加世界地图。
+
+    数据源是 `world.get_map().to_opendrive()`，即当前地图的 OpenDRIVE 描述本身：
+      `<road>` 的 planView + `<lane>` 宽度  → 路面多边形（沥青 / 人行道分色，含路口连接路）
+      `<lane><roadMark>`                    → 车道标线（实线 / 虚线 / 双黄线 / 路缘）
+      `get_crosswalks()` 的角点             → 斑马线四边形
+      `traffic.traffic_light` actor         → 信号灯位置与实时灯色
+
+    为什么不用 waypoint API：`get_waypoint()` 在路口内的 waypoint 没有相邻车道链
+    （`get_left_lane()` / `get_right_lane()` 一律返回 None），会把一条多车道马路
+    画成单条 3.5m 带；车道标线也只能反推 ego 所在车道那两条。
+
+    坐标约定：全部输出 ego 局部坐标 [前向, 右向, 向上]，与 /api/lidar 的点云、
+    /api/legacy/status 的 actor 位置同一套变换，前端可直接叠加。
+    """
+    world = ensure_world()
+    ego = state.ego
+    if not world or carla is None or ego is None:
+        return {
+            "ok": False, "error": "CARLA 世界或自车未就绪",
+            "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": [],
+        }
+    try:
+        carla_map = world.get_map()
+        geometry = OpenDriveGeometry.for_map(carla_map)
+        if geometry is None:
+            return {
+                "ok": False, "error": "当前地图没有可用的 OpenDRIVE 描述",
+                "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": [],
+            }
+        ego_transform = ego.get_transform()
+        try:
+            crosswalk_points = carla_map.get_crosswalks()
+        except Exception:
+            crosswalk_points = None
+
+        data = geometry.snapshot(
+            ego_transform.location.x,
+            ego_transform.location.y,
+            ego_transform.rotation.yaw,
+            max_ahead=90.0,
+            max_behind=45.0,
+            max_lateral=60.0,
+            crosswalk_world_points=crosswalk_points,
+        )
+
+        # 信号灯：世界里带实时灯色的 traffic_light actor，全向返回（前后左右都要画，
+        # 之前只取 `-10 < fwd < 85`，把车尾和侧方的灯全滤掉了）。
+        yaw = math.radians(ego_transform.rotation.yaw)
+        cos_y, sin_y = math.cos(yaw), math.sin(yaw)
+        ego_loc = ego_transform.location
+        traffic_lights = []
+        try:
+            for tl in world.get_actors().filter("traffic.traffic_light*"):
+                loc = tl.get_transform().location
+                dx, dy = loc.x - ego_loc.x, loc.y - ego_loc.y
+                fwd = dx * cos_y + dy * sin_y
+                right = -dx * sin_y + dy * cos_y
+                if abs(fwd) > 130.0 or abs(right) > 90.0:
+                    continue
+                state_val = str(getattr(tl, "state", "Unknown"))
+                color = {"Red": "red", "Yellow": "yellow", "Green": "green"}.get(state_val, "off")
+                traffic_lights.append({
+                    "fwd": round(fwd, 1),
+                    "right": round(right, 1),
+                    "up": round(loc.z, 1),
+                    "state": state_val,
+                    "color": color,
+                })
+            traffic_lights.sort(key=lambda item: -item["fwd"])
+        except Exception:
+            traffic_lights = []
+
+        data["ok"] = True
+        data["traffic_lights"] = traffic_lights
+        data["ego_yaw"] = round(ego_transform.rotation.yaw, 2)
+        data["ego"] = actor_snapshot(ego)
+        return data
+    except Exception as exc:
+        log_backend_exception("lidar_road_geometry", exc)
+        return {
+            "ok": False, "error": str(exc),
+            "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": [],
+        }
 
 
 @app.post("/api/scenario/run")
@@ -2772,6 +2924,69 @@ def connect_sync(timeout: float = 30):
     return {"ok": connected, "connected": connected, "last_error": state.last_error}
 
 
+def _pick_best_spawn_point(world, spawn_points):
+    """从所有 spawn point 里选一个「前方道路笔直 + 有斑马线 + 有红绿灯」的最佳点。
+
+    这样 ego 会停在一条清晰可见的道路上，右侧点云视图能还原出道路/标线/斑马线，
+    而不是随机停在弯道或没有标线的地方。
+    """
+    try:
+        carla_map = world.get_map()
+        crosswalks = carla_map.get_crosswalks()
+        tl_actors = world.get_actors().filter("traffic.traffic_light*")
+        tls = [t.get_transform().location for t in tl_actors]
+        best = None
+        best_score = -1.0
+        for point in spawn_points:
+            loc = point.location
+            yaw = math.radians(point.rotation.yaw)
+            cos_y, sin_y = math.cos(yaw), math.sin(yaw)
+
+            def _to_ego(wx, wy):
+                dx = wx - loc.x
+                dy = wy - loc.y
+                fwd = dx * cos_y + dy * sin_y
+                right = -dx * sin_y + dy * cos_y
+                return fwd, right
+
+            wp = carla_map.get_waypoint(loc, project_to_road=True, lane_type=carla.LaneType.Driving)
+            if wp is None:
+                continue
+            # 前方 60m 中心线横向漂移（越小越直）
+            rights = []
+            cur = wp
+            for _ in range(40):
+                _, r = _to_ego(cur.transform.location.x, cur.transform.location.y)
+                rights.append(r)
+                nxt = cur.next(1.5)
+                if not nxt:
+                    break
+                cur = nxt[0]
+            if len(rights) < 10:
+                continue
+            max_dev = max(rights) - min(rights)
+            # 前方 60m 内斑马线数量
+            cw_cnt = 0
+            for c in crosswalks:
+                fwd, r = _to_ego(c.x, c.y)
+                if 0 < fwd < 60 and abs(r) < 15:
+                    cw_cnt += 1
+            # 前方 80m 内红绿灯数量
+            tl_cnt = 0
+            for t in tls:
+                fwd, r = _to_ego(t.x, t.y)
+                if -5 < fwd < 80 and abs(r) < 20:
+                    tl_cnt += 1
+            # 评分：道路笔直（漂移小）最优先，其次斑马线和红绿灯
+            score = (60.0 - max_dev) + cw_cnt * 8.0 + tl_cnt * 8.0
+            if score > best_score:
+                best_score = score
+                best = point
+        return best
+    except Exception:
+        return None
+
+
 @app.post("/api/legacy/spawn")
 def spawn_vehicle(command: LegacySpawnEgoVehicleRequest):
     world = ensure_world()
@@ -2790,11 +3005,18 @@ def spawn_vehicle(command: LegacySpawnEgoVehicleRequest):
             blueprint.set_attribute("role_name", "hero")
         spawn_points = world.get_map().get_spawn_points()
         ego = None
-        for offset in range(len(spawn_points)):
-            point = spawn_points[(int(time.time()) + offset) % len(spawn_points)]
-            ego = world.try_spawn_actor(blueprint, point)
-            if ego is not None:
-                break
+        # 优先选择「前方道路笔直 + 有斑马线 + 有红绿灯」的 spawn point，
+        # 让右侧点云视图能清晰还原 CARLA 世界的道路结构（而非随机停在弯道/无标线处）。
+        best_point = _pick_best_spawn_point(world, spawn_points)
+        if best_point is not None:
+            ego = world.try_spawn_actor(blueprint, best_point)
+        if ego is None:
+            # 回退：按时间轮询随机 spawn point
+            for offset in range(len(spawn_points)):
+                point = spawn_points[(int(time.time()) + offset) % len(spawn_points)]
+                ego = world.try_spawn_actor(blueprint, point)
+                if ego is not None:
+                    break
         if ego is None:
             return {"ok": False, "error": "娌℃湁鍙敤鐨勮溅杈嗙敓鎴愮偣"}
         if command.autopilot:

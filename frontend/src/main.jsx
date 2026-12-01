@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import {
   Activity,
   AlertTriangle,
@@ -517,104 +519,65 @@ function buildScenarioEntitiesFromEditor(entities) {
 }
 
 const RVIZ_RANGE_M = 80;
+// 检测框配色（参照图：车辆青、行人紫、交通灯黄、障碍橙、标志蓝）
 const actorBoxStyle = {
-  pedestrian: { color: "#facc15", label: "行人", length: 0.7, width: 0.7 },
-  npc_vehicle: { color: "#fb923c", label: "NPC", length: 4.6, width: 2.0 },
-  obstacle: { color: "#f87171", label: "障碍物", length: 1.2, width: 1.2 },
-  traffic_sign: { color: "#93c5fd", label: "标志", length: 0.5, width: 0.5 },
-  traffic_light: { color: "#4ade80", label: "红绿灯", length: 0.5, width: 0.5 }
+  pedestrian: { color: "#d946ef", label: "行人", length: 0.7, width: 0.7, height: 1.8 },
+  npc_vehicle: { color: "#00e5ff", label: "NPC", length: 4.6, width: 2.0, height: 1.6 },
+  obstacle: { color: "#f97316", label: "障碍物", length: 1.2, width: 1.2, height: 1.2 },
+  traffic_sign: { color: "#38bdf8", label: "标志", length: 0.6, width: 0.3, height: 1.8 },
+  traffic_light: { color: "#facc15", label: "红绿灯", length: 0.5, width: 0.5, height: 2.2 }
 };
 
-// 世界坐标偏移 → 自车坐标系（forward 前向，right 右向）。
-// CARLA 世界坐标为 UE 左手系：x 东、y 南，yaw 为绕 Z 轴的角度（度）。
-// 自车前向向量 = (cos yaw, sin yaw)，右向向量 = (-sin yaw, cos yaw)，
-// 所以 forward = dx*cos + dy*sin，right = -dx*sin + dy*cos。
-function worldToEgo(dx, dy, egoYawRad) {
-  const cos = Math.cos(egoYawRad);
-  const sin = Math.sin(egoYawRad);
-  return [dx * cos + dy * sin, -dx * sin + dy * cos];
+// 把 CARLA 的完整 type_id（如 vehicle.audi.a2、walker.pedestrian.0007）归一成
+// actorBoxStyle 里的短分类。避免直接用 actor.type 查字典永远落空、全部回退成灰色。
+function classifyActorType(typeId) {
+  const id = String(typeId || "").toLowerCase();
+  if (id.startsWith("walker") || id.startsWith("pedestrian")) return "pedestrian";
+  if (id.startsWith("vehicle")) return "npc_vehicle";
+  if (id.startsWith("traffic") && id.includes("light")) return "traffic_light";
+  if (id.startsWith("traffic")) return "traffic_sign";
+  if (id.startsWith("static") || id.startsWith("prop")) return "obstacle";
+  return "obstacle";
 }
 
-// 在俯视图上画一个带朝向的检测框：length 沿 actor 前向，width 沿横向。
-// relYaw 为 actor 朝向相对自车的夹角（弧度）；屏上 x 向右、y 向下，forward 对应屏上。
-function drawActorBox(ctx, sx, sy, style, relYaw, scale) {
-  const hl = (style.length / 2) * scale;
-  const hw = (style.width / 2) * scale;
-  const cos = Math.cos(relYaw);
-  const sin = Math.sin(relYaw);
-  const corners = [
-    [hl, hw],
-    [hl, -hw],
-    [-hl, -hw],
-    [-hl, hw]
-  ].map(([a, b]) => {
-    // actor 系（前向 a，横向 b）→ 自车系（前向，横向）→ 屏幕（x 右，y 下）
-    const f = a * cos - b * sin;
-    const r = a * sin + b * cos;
-    return [sx + r * scale, sy - f * scale];
-  });
-  ctx.strokeStyle = style.color;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  corners.forEach(([x, y], index) => {
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.closePath();
-  ctx.stroke();
-  ctx.lineWidth = 1;
-}
-
-// 未连接 CARLA 时的模拟点云：旋转扫描环 + 几个模拟目标簇。
-// 仅用于占位展示，右上角明确标注 Demo，绝不冒充真实数据。
-function drawDemoPoints(ctx, toScreen, now) {
-  const t = now / 1000;
-  for (let ring = 0; ring < 5; ring += 1) {
-    const radius = 8 + ring * 15;
-    const count = 70 + ring * 36;
-    for (let i = 0; i < count; i += 1) {
-      const angle = (i / count) * Math.PI * 2 + t * 0.12 * (ring % 2 === 0 ? 1 : -1);
-      const r = radius + Math.sin(angle * 3 + ring * 1.7) * 1.4;
-      const [sx, sy] = toScreen(Math.cos(angle) * r, Math.sin(angle) * r);
-      ctx.fillStyle = "rgba(120, 220, 255, 0.55)";
-      ctx.fillRect(sx, sy, 1.6, 1.6);
-    }
-  }
-  const clusters = [
-    { f: 26, r: -5, n: 26 },
-    { f: 42, r: 7, n: 34 },
-    { f: -18, r: 12, n: 22 },
-    { f: 12, r: -22, n: 18 }
-  ];
-  clusters.forEach((cluster) => {
-    for (let i = 0; i < cluster.n; i += 1) {
-      const a = (i / cluster.n) * Math.PI * 2;
-      const rr = 1.6 + (i % 3) * 0.7;
-      const [sx, sy] = toScreen(cluster.f + Math.cos(a) * rr, cluster.r + Math.sin(a) * rr);
-      ctx.fillStyle = "rgba(232, 251, 255, 0.85)";
-      ctx.fillRect(sx, sy, 1.8, 1.8);
-    }
-  });
-}
-
-// RViz 风格激光雷达俯视图：2D canvas 实现，不依赖 WebGL。
-// 自车居中、朝上为前方；点按高度着色；场景 actor 画检测框；自车轨迹拖尾。
-function RvizView({ connected, actors, ego }) {
-  const canvasRef = useRef(null);
+// RViz 风格 3D 激光雷达点云视图：Three.js 渲染，不依赖 2D canvas。
+// 点云来自后端 /api/lidar 真实数据（[前向, 右向, 向上] 右手系），按高度着色；
+// 支持旋转/缩放/平移（OrbitControls），叠加网格地面、自车线框与场景 actor 检测框。
+function RvizView({ connected, actors, ego, autopilot, speedKmh, emergencyStop, aiLoop, currentMap, phase }) {
+  const mountRef = useRef(null);
+  const rendererRef = useRef(null);
+  const sceneRef = useRef(null);
+  const cameraRef = useRef(null);
+  const controlsRef = useRef(null);
+  const pointsCloudRef = useRef(null);
+  const egoMeshRef = useRef(null);
+  const actorGroupRef = useRef(null);
   const pointsRef = useRef([]);
-  const trailRef = useRef([]);
-  // 重绘脏标记：只有点云/actor/自车数据变化时才重画，避免 60fps 空转烧 CPU。
-  const dirtyRef = useRef(true);
-  const lastDrawRef = useRef(0);
+  const accumulatedRef = useRef([]); // 累积最近多帧点云，消除闪烁
+  const roadRef = useRef(null); // 道路几何（车道中心线/边界/斑马线）
+  const roadGroupRef = useRef(null); // 道路几何的 Three.js 容器
   const [lidarMeta, setLidarMeta] = useState({ count: 0, frame: 0, ok: false });
   const [demoMode, setDemoMode] = useState(true);
-  const dataRef = useRef({ actors: [], ego: null, demoMode: true });
-  dataRef.current = { actors: actors || [], ego: ego || null, demoMode };
+  const dataRef = useRef({ actors: [], ego: null, demoMode: true, connected: false });
+  // 性能优化：只在点云帧号变化时才重建 geometry，避免 60fps 每帧重建 4000 点。
+  const lastFrameRef = useRef(-1);
+  const lastActorsRef = useRef(null);
+  const lastRoadRef = useRef(null);
+  const frameRef = useRef(0);
+  const carModelReadyRef = useRef(null);
+  const needsActorRebuildRef = useRef(true);
+
+  // 将最新 props 同步进 ref，供渲染循环读取，避免闭包读到旧值。
+  useEffect(() => {
+    dataRef.current = { actors: actors || [], ego: ego || null, demoMode, connected };
+  }, [actors, ego, demoMode, connected]);
 
   // 每 500ms 轮询激光雷达（仅已连接时）；失败静默，保留上一帧。
+  // 累积最近多帧点云，消除单帧噪声导致的「闪烁跳动」，同时让静态环境更密更清晰。
   useEffect(() => {
     if (!connected) {
       pointsRef.current = [];
+      accumulatedRef.current = [];
       setLidarMeta({ count: 0, frame: 0, ok: false });
       setDemoMode(true);
       return undefined;
@@ -626,10 +589,26 @@ function RvizView({ connected, actors, ego }) {
         if (!response.ok || stopped) return;
         const data = await response.json();
         if (stopped) return;
-        if (data.ok && Array.isArray(data.points)) {
-          pointsRef.current = data.points;
-          dirtyRef.current = true;
-          setLidarMeta({ count: data.count || data.points.length, frame: data.frame || 0, ok: true });
+        if (data.ok && Array.isArray(data.points) && data.points.length > 0) {
+          // 累积：保留最近 2 帧（约 1 秒），轻微平滑又不过密，避免噪点糊成一片。
+          const acc = accumulatedRef.current;
+          acc.push(data.points);
+          if (acc.length > 2) acc.shift();
+          // 拍平累积点云，若总点数过大则等间隔抽样，控制渲染开销。
+          const total = acc.reduce((sum, f) => sum + f.length, 0);
+          const maxPts = 30000;
+          const stride = total > maxPts ? Math.ceil(total / maxPts) : 1;
+          const merged = [];
+          let k = 0;
+          for (const frame of acc) {
+            for (let i = 0; i < frame.length; i += 1) {
+              if (k % stride === 0) merged.push(frame[i]);
+              k += 1;
+            }
+          }
+          pointsRef.current = merged;
+          frameRef.current = data.frame || 0;
+          setLidarMeta({ count: merged.length, frame: data.frame || 0, ok: true });
           setDemoMode(false);
         }
       } catch (error) {
@@ -644,154 +623,825 @@ function RvizView({ connected, actors, ego }) {
     };
   }, [connected]);
 
-  // 自车轨迹拖尾：世界坐标下每移动 1.5m 记一个点，最多 120 个。
+  // 每 2s 轮询道路几何（车道中心线/边界/斑马线），叠加到点云视图地面。
   useEffect(() => {
-    if (!ego) return;
-    const last = trailRef.current[trailRef.current.length - 1];
-    if (!last || Math.hypot(ego.location.x - last.x, ego.location.y - last.y) > 1.5) {
-      trailRef.current = [...trailRef.current.slice(-119), { x: ego.location.x, y: ego.location.y }];
-      dirtyRef.current = true;
+    if (!connected) {
+      roadRef.current = null;
+      return undefined;
     }
-  }, [ego]);
-
-  // 场景 actor 变化时重绘检测框。
-  useEffect(() => {
-    dirtyRef.current = true;
-  }, [actors]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-    const ctx = canvas.getContext("2d");
-    let raf = 0;
-    const draw = (now) => {
-      const isDemo = dataRef.current.demoMode;
-      // 无数据更新时跳过所有 canvas 工作（含 getBoundingClientRect 的布局计算），
-      // 不再 60fps 空转；Demo 模式的旋转扫描是动画，节流到约 11fps 即可。
-      if (!isDemo && !dirtyRef.current) {
-        raf = requestAnimationFrame(draw);
-        return;
+    let stopped = false;
+    const pollRoad = async () => {
+      try {
+        const response = await fetch(`${API}/lidar/road`);
+        if (!response.ok || stopped) return;
+        const data = await response.json();
+        if (stopped) return;
+        if (data.ok) {
+          roadRef.current = data;
+        }
+      } catch (error) {
+        // 静默
       }
-      if (isDemo && now - lastDrawRef.current < 90) {
-        raf = requestAnimationFrame(draw);
-        return;
-      }
-      dirtyRef.current = false;
-      lastDrawRef.current = now;
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const width = Math.max(rect.width, 1);
-      const height = Math.max(rect.height, 1);
-      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "#04090f";
-      ctx.fillRect(0, 0, width, height);
-      const cx = width / 2;
-      const cy = height / 2;
-      const scale = Math.min(width, height) / 2 / (RVIZ_RANGE_M + 6);
-      const toScreen = (forward, right) => [cx + right * scale, cy - forward * scale];
-      const { actors: actorList, ego: egoNow, demoMode: demo } = dataRef.current;
-      const egoYaw = egoNow ? (egoNow.rotation.yaw * Math.PI) / 180 : 0;
-      // 距离圆环与中心十字线
-      ctx.strokeStyle = "rgba(77, 248, 255, 0.14)";
-      ctx.fillStyle = "rgba(160, 200, 220, 0.55)";
-      ctx.font = "10px sans-serif";
-      [10, 20, 40, 80].forEach((radius) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius * scale, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillText(`${radius}m`, cx + 4, cy - radius * scale - 3);
-      });
-      ctx.strokeStyle = "rgba(77, 248, 255, 0.07)";
-      ctx.beginPath();
-      ctx.moveTo(cx, 8);
-      ctx.lineTo(cx, height - 8);
-      ctx.moveTo(8, cy);
-      ctx.lineTo(width - 8, cy);
-      ctx.stroke();
-      // 朝向前方指示线（虚线，30m）
-      ctx.strokeStyle = "rgba(74, 222, 128, 0.5)";
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx, cy - 30 * scale);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      // 激光雷达点：按高度着色（低处偏青、高处偏白）
-      if (demo) {
-        drawDemoPoints(ctx, toScreen, now);
-      } else {
-        pointsRef.current.forEach(([px, py, pz]) => {
-          const [sx, sy] = toScreen(px, py);
-          if (sx < 0 || sx > width || sy < 0 || sy > height) return;
-          const heightRatio = Math.max(0, Math.min(1, (pz + 1) / 4));
-          ctx.fillStyle = `rgba(${Math.round(120 + heightRatio * 135)}, ${Math.round(210 + heightRatio * 45)}, 255, ${0.55 + heightRatio * 0.4})`;
-          ctx.fillRect(sx, sy, 1.6, 1.6);
-        });
-      }
-      // 自车轨迹拖尾（世界坐标 → 自车坐标）
-      if (egoNow && trailRef.current.length > 1) {
-        ctx.strokeStyle = "rgba(34, 197, 94, 0.75)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        trailRef.current.forEach((point, index) => {
-          const [f, r] = worldToEgo(point.x - egoNow.location.x, point.y - egoNow.location.y, egoYaw);
-          const [sx, sy] = toScreen(f, r);
-          if (index === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
-        });
-        ctx.stroke();
-        ctx.lineWidth = 1;
-      }
-      // 场景 actor 检测框
-      if (egoNow) {
-        actorList.forEach((actor) => {
-          const [f, r] = worldToEgo(actor.location.x - egoNow.location.x, actor.location.y - egoNow.location.y, egoYaw);
-          const [sx, sy] = toScreen(f, r);
-          if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) return;
-          const style = actorBoxStyle[actor.type] || { color: "#e2e8f0", label: actor.type, length: 1, width: 1 };
-          const relYaw = ((actor.rotation.yaw - egoNow.rotation.yaw) * Math.PI) / 180;
-          drawActorBox(ctx, sx, sy, style, relYaw, scale);
-          const distance = Math.hypot(f, r);
-          ctx.fillStyle = style.color;
-          ctx.font = "11px sans-serif";
-          ctx.fillText(`${style.label} ${distance.toFixed(0)}m`, sx + 8, sy - 8);
-        });
-      }
-      // 自车（居中三角形，朝上为前方）
-      ctx.fillStyle = "#4df8ff";
-      ctx.strokeStyle = "#e9fbff";
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 10);
-      ctx.lineTo(cx - 7, cy + 8);
-      ctx.lineTo(cx + 7, cy + 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      raf = requestAnimationFrame(draw);
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    pollRoad();
+    const timer = window.setInterval(pollRoad, 2000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+    };
+  }, [connected]);
+
+  // 初始化 Three.js 场景、相机、渲染器、轨道控制器与静态物体（网格/自车）。
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return undefined;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070b16); // 深蓝黑背景（参照图风格）
+
+    // 光照：让车模有明暗立体感（MeshLambertMaterial 需要光照才能体现体积）
+    const ambientLight = new THREE.AmbientLight(0x8899aa, 1.2);
+    scene.add(ambientLight);
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.5);
+    dirLight.position.set(20, 30, 40);
+    scene.add(dirLight);
+    const fillLight = new THREE.DirectionalLight(0x8899cc, 0.7);
+    fillLight.position.set(-20, 10, -20);
+    scene.add(fillLight);
+
+    const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 300);
+    // 默认视角：车后上方跟车视角（与左侧第三人称相机一致），车头 +X 朝屏幕深处，
+    // 让右侧点云视图的车头朝向、道路走向与左侧仿真画面一致。
+    camera.position.set(-16, 0, 12);
+    camera.up.set(0, 0, 1); // Z 轴向上
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(mount.clientWidth || 1, mount.clientHeight || 1);
+    mount.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.target.set(6, 0, 0); // 看向车头前方，与左侧跟车视角一致
+    controls.maxPolarAngle = Math.PI * 0.62; // 限制到略高于水平，避免翻到地下
+    controls.minDistance = 3;
+    controls.maxDistance = 80;
+    controls.update();
+
+    // 世界容器：做一次 y 轴镜像，把右手系点云转回 CARLA 的左手系（y 左向），
+    // 消除「左侧仿真道路右弯、右侧点云左弯」的左右镜像问题。
+    const worldGroup = new THREE.Group();
+    worldGroup.scale.y = -1;
+    scene.add(worldGroup);
+
+    // 网格地面（暗蓝灰，弱化存在感，突出点云与扫描波纹）
+    const grid = new THREE.GridHelper(RVIZ_RANGE_M * 2, RVIZ_RANGE_M, 0x1c2a40, 0x0d1420);
+    grid.material.transparent = true;
+    grid.material.opacity = 0.35;
+    worldGroup.add(grid);
+
+    // 青色扫描波纹：同心圆从自车向外扩散（参照图核心特征），带距离衰减辉光感。
+    const ringMaterial = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.55 });
+    [10, 20, 30, 40, 50, 60, 70].forEach((radius) => {
+      const ringGeo = new THREE.BufferGeometry();
+      const pts = [];
+      for (let i = 0; i <= 96; i += 1) {
+        const a = (i / 96) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0.02));
+      }
+      ringGeo.setFromPoints(pts);
+      worldGroup.add(new THREE.Line(ringGeo, ringMaterial));
+    });
+
+    // 自车真实车模（朝向 +X 前向，因为点云 x 是前向）。
+    // 先放一个占位，GLB 车模异步加载完成后替换。
+    const egoMesh = new THREE.Group();
+    egoMesh.position.set(0, 0, 0);
+    egoMesh.visible = false;
+    worldGroup.add(egoMesh);
+
+    // 用 GLTFLoader 加载真实车辆模型（public/models/car.glb）。
+    // 加载成功后克隆给 ego 和 NPC 车辆用，替换掉占位。
+    let carTemplate = null;
+    const loader = new GLTFLoader();
+    loader.load(
+      "/models/car.glb",
+      (gltf) => {
+        carTemplate = gltf.scene;
+        // 归一化模型（朝向对齐点云坐标系 [前向=X, 右向=Y, 向上=Z]）：
+        //   sedan 模型是标准 glTF 右手系（+Y 向上），车头 +Z（低引擎盖端）、车宽 +X、车顶 +Y，
+        //   真实米制尺寸（长 4.7m、宽 1.86m、高 1.49m），无 scale 0.0001。
+        //   目标点云右手系要求 车头 +X、车宽 +Y、车顶 +Z。标准右手系，纯旋转即可，
+        //   无需镜像（无负缩放副作用）。经矩阵穷举验证唯一简洁解：
+        //     rotation.set(+90°, +90°, 0) → 车头 +Z→+X、车宽 +X→+Y、车顶 +Y→+Z。
+        const normalize = new THREE.Group();
+        normalize.add(carTemplate);
+        carTemplate.rotation.set(Math.PI / 2, Math.PI / 2, 0);
+        // 计算包围盒确定缩放（旋转后长轴在 X）
+        const box = new THREE.Box3().setFromObject(normalize);
+        const size = box.getSize(new THREE.Vector3());
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const targetLen = 4.6;
+        const scale = targetLen / maxDim;
+        normalize.scale.setScalar(scale);
+        // 底部对齐地面 z=0（旋转后原 +Y 高度变成 +Z 高度）
+        const box2 = new THREE.Box3().setFromObject(normalize);
+        normalize.position.z = -box2.min.z;
+        // worldGroup 做了 y 轴镜像（scale.y=-1），会翻转面法线，
+        // 给车模所有材质设双面渲染，避免「里外颠倒」。
+        normalize.traverse((node) => {
+          if (node.isMesh && node.material) {
+            if (Array.isArray(node.material)) node.material.forEach((m) => { m.side = THREE.DoubleSide; });
+            else node.material.side = THREE.DoubleSide;
+          }
+        });
+        // 把归一化后的模型作为模板
+        const readyModel = normalize;
+        // 用克隆替换 ego 占位（保留模型原色：天蓝车身+米色车顶，清晰可辨）。
+        // sedan 车身带 2K 纹理，material.color.set 无效，故不染色。
+        if (egoMeshRef.current) {
+          const egoClone = readyModel.clone();
+          egoMeshRef.current.visible = dataRef.current.connected;
+          egoMeshRef.current.add(egoClone);
+          // 自车标记：车底加青色光圈（参照图自车周围的青色扫描波纹）
+          const marker = new THREE.Mesh(
+            new THREE.RingGeometry(1.1, 1.4, 48),
+            new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })
+          );
+          marker.rotation.x = -Math.PI / 2; // 平铺地面
+          marker.position.z = 0.02;
+          egoMeshRef.current.add(marker);
+        }
+        // 标记模型已就绪，触发 actor 重建
+        carModelReadyRef.current = readyModel;
+        needsActorRebuildRef.current = true;
+      },
+      undefined,
+      () => {
+        // 加载失败：回退到简单几何体车模，保证功能可用
+        carModelReadyRef.current = null;
+      }
+    );
+
+    // 点云对象（初始为空，后续每帧更新 geometry）
+    const pointsGeometry = new THREE.BufferGeometry();
+    // 用圆形渐变纹理做发光粒子（参照图辉光点效果），替代默认方块点。
+    const glowCanvas = document.createElement("canvas");
+    glowCanvas.width = 64;
+    glowCanvas.height = 64;
+    const gctx = glowCanvas.getContext("2d");
+    const grad = gctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, "rgba(255,255,255,1)");
+    grad.addColorStop(0.4, "rgba(255,255,255,0.8)");
+    grad.addColorStop(1, "rgba(255,255,255,0)");
+    gctx.fillStyle = grad;
+    gctx.fillRect(0, 0, 64, 64);
+    const glowTexture = new THREE.CanvasTexture(glowCanvas);
+    const pointsMaterial = new THREE.PointsMaterial({
+      size: 0.4,
+      map: glowTexture,
+      vertexColors: true,
+      sizeAttenuation: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending, // 叠加发光，粒子辉光感
+      opacity: 0.9
+    });
+    const pointsCloud = new THREE.Points(pointsGeometry, pointsMaterial);
+    worldGroup.add(pointsCloud);
+
+    // 道路几何容器（车道面/中心虚线/斑马线，叠加在 z=0 地面，与左侧仿真公路对齐）
+    const roadGroup = new THREE.Group();
+    worldGroup.add(roadGroup);
+
+    // 场景 actor 检测框容器
+    const actorGroup = new THREE.Group();
+    worldGroup.add(actorGroup);
+
+    sceneRef.current = scene;
+    cameraRef.current = camera;
+    controlsRef.current = controls;
+    pointsCloudRef.current = pointsCloud;
+    egoMeshRef.current = egoMesh;
+    actorGroupRef.current = actorGroup;
+    roadGroupRef.current = roadGroup;
+    rendererRef.current = renderer;
+
+    let raf = 0;
+    const loop = () => {
+      // 仅在点云帧号变化时重建 geometry（poll 每 500ms 更新一次），
+      // 其余帧只做 renderer.render，避免 60fps 每帧重建 4000 点 + computeBoundingSphere。
+      const cloud = pointsCloudRef.current;
+      const currentFrame = frameRef.current;
+      if (cloud && lastFrameRef.current !== currentFrame) {
+        lastFrameRef.current = currentFrame;
+        const points = pointsRef.current;
+        if (points.length > 0) {
+          const positions = new Float32Array(points.length * 3);
+          const colors = new Float32Array(points.length * 3);
+          const color = new THREE.Color();
+          for (let i = 0; i < points.length; i += 1) {
+            const [x, y, z] = points[i];
+            positions[i * 3] = x;
+            positions[i * 3 + 1] = y;
+            positions[i * 3 + 2] = z;
+            // 距离衰减：越远越暗（参照图「远处点云变暗融入黑色背景」）。
+            const dist = Math.sqrt(x * x + y * y);
+            const fade = Math.max(0.15, 1.0 - dist / (RVIZ_RANGE_M * 1.2));
+            // 按高度着色（高饱和发光色，参照图风格）：
+            //   地面(z<0.5) → 深蓝，隐约勾出道路
+            //   低障碍(0.5~1.5) → 青色，车身/路沿
+            //   中障碍(1.5~4) → 黄绿/橙，车辆/行人/标牌
+            //   高处(>=4) → 品红/紫，建筑/树冠
+            if (z < 0.5) {
+              color.setHSL(0.6, 0.75, 0.32 * fade + 0.05); // 深蓝地面
+            } else if (z < 1.5) {
+              color.setHSL(0.52, 0.95, 0.55 * fade + 0.08); // 青色低障碍（发光）
+            } else if (z < 4.0) {
+              color.setHSL(0.16, 0.9, 0.55 * fade + 0.08); // 黄绿中障碍
+            } else {
+              color.setHSL(0.85, 0.85, 0.6 * fade + 0.08); // 品红高处
+            }
+            colors[i * 3] = color.r;
+            colors[i * 3 + 1] = color.g;
+            colors[i * 3 + 2] = color.b;
+          }
+          cloud.geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+          cloud.geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+          cloud.visible = true;
+        } else {
+          cloud.visible = false;
+        }
+      }
+
+      // 仅在 actor 引用变化或车模加载完成时重建检测框。
+      const currentActors = dataRef.current.actors;
+      if (lastActorsRef.current !== currentActors || needsActorRebuildRef.current) {
+        lastActorsRef.current = currentActors;
+        needsActorRebuildRef.current = false;
+        updateActorBoxes3D(actorGroupRef.current, currentActors, dataRef.current.ego, carModelReadyRef.current);
+      }
+
+      // 仅在道路几何数据变化时重建道路面/车道线/斑马线。
+      const currentRoad = roadRef.current;
+      if (lastRoadRef.current !== currentRoad) {
+        lastRoadRef.current = currentRoad;
+        updateRoadGeometry(roadGroupRef.current, currentRoad);
+      }
+
+      // 更新自车可见性
+      if (egoMeshRef.current) egoMeshRef.current.visible = dataRef.current.connected;
+
+      if (controlsRef.current) controlsRef.current.update();
+      if (rendererRef.current && sceneRef.current && cameraRef.current) {
+        rendererRef.current.render(sceneRef.current, cameraRef.current);
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+
+    const onResize = () => {
+      if (!mount || !rendererRef.current || !cameraRef.current) return;
+      const w = mount.clientWidth || 1;
+      const h = mount.clientHeight || 1;
+      rendererRef.current.setSize(w, h);
+      cameraRef.current.aspect = w / h;
+      cameraRef.current.updateProjectionMatrix();
+    };
+    window.addEventListener("resize", onResize);
+
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      controls.dispose();
+      renderer.dispose();
+      if (renderer.domElement && renderer.domElement.parentNode === mount) {
+        mount.removeChild(renderer.domElement);
+      }
+      rendererRef.current = null;
+      sceneRef.current = null;
+      cameraRef.current = null;
+      controlsRef.current = null;
+      pointsCloudRef.current = null;
+      egoMeshRef.current = null;
+      actorGroupRef.current = null;
+      roadGroupRef.current = null;
+    };
   }, []);
 
   return (
     <div className="rviz">
-      <canvas ref={canvasRef} className="rviz-canvas" />
+      <div ref={mountRef} className="rviz-mount" />
       <div className="rviz-topbar">
-        <strong>RViz · LiDAR / BEV</strong>
+        <strong>RViz · LiDAR 3D</strong>
         <span>量程 {RVIZ_RANGE_M}m</span>
         <span>点数 {demoMode ? "—" : lidarMeta.count}</span>
         <em className={demoMode ? "demo" : "live"}>{demoMode ? "Demo 模拟点云" : `● 实时 · 帧 ${lidarMeta.frame}`}</em>
       </div>
       <div className="rviz-legend">
-        <span><i style={{ background: "#facc15" }} />行人</span>
-        <span><i style={{ background: "#fb923c" }} />NPC 车辆</span>
-        <span><i style={{ background: "#f87171" }} />障碍物</span>
-        <span><i style={{ background: "#4ade80" }} />红绿灯</span>
+        <span><i style={{ background: "#d946ef" }} />行人</span>
+        <span><i style={{ background: "#00e5ff" }} />NPC 车辆</span>
+        <span><i style={{ background: "#f97316" }} />障碍物</span>
+        <span><i style={{ background: "#facc15" }} />红绿灯</span>
       </div>
+      <AutowareStatePanel
+        connected={connected}
+        autopilot={autopilot}
+        speedKmh={speedKmh}
+        emergencyStop={emergencyStop}
+        aiLoop={aiLoop}
+        currentMap={currentMap}
+        phase={phase}
+      />
+    </div>
+  );
+}
+
+// 用 Three.js 几何体拼一个近似轿车的 3D 模型（车身 + 车窗 + 车轮 + 车顶）。
+// 朝向约定：+X 为车头前向（匹配点云坐标 x=前向）。colorHex 是车身高亮色。
+// 用 Lambert 材质 + 光照，让车身/车窗/车轮有明暗对比，体现立体车形。
+function createCarModel(colorHex = 0x3b82f6) {
+  const car = new THREE.Group();
+  const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
+  const glassMat = new THREE.MeshLambertMaterial({ color: 0x101820 });
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x0a0c10 });
+  const accentMat = new THREE.MeshLambertMaterial({ color: 0x202830 });
+
+  // 车身（长 4.6，宽 1.8，高 0.9），略抬高
+  const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 1.8, 0.9), bodyMat);
+  body.position.set(0, 0, 0.65);
+  car.add(body);
+
+  // 车顶座舱（前移形成轿车轮廓），深色玻璃
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.55, 0.55), glassMat);
+  cabin.position.set(-0.3, 0, 1.38);
+  car.add(cabin);
+
+  // 前挡风（斜置感：用稍窄的深色块）
+  const windshield = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.5, 0.5), glassMat);
+  windshield.position.set(1.2, 0, 1.25);
+  car.add(windshield);
+
+  // 引擎盖/后备箱装饰条
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 0.12), accentMat);
+  hood.position.set(1.6, 0, 0.95);
+  car.add(hood);
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.7, 0.12), accentMat);
+  trunk.position.set(-1.6, 0, 0.95);
+  car.add(trunk);
+
+  // 四个车轮
+  const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 16);
+  [[1.45, 0.95], [1.45, -0.95], [-1.45, 0.95], [-1.45, -0.95]].forEach(([wx, wy]) => {
+    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(wx, wy, 0.36);
+    car.add(wheel);
+  });
+
+  return car;
+}
+
+// 后端 /api/lidar/road 返回的是 OpenDRIVE 真值几何（ego 局部坐标 [前向, 右向]）：
+//   surfaces        路面多边形（asphalt 沥青 / walk 人行道，含路口连接路）
+//   markings        车道标线折线（solid / broken / solid solid / curb × white / yellow）
+//   crosswalks      斑马线四边形（carla.Map.get_crosswalks() 的四个角点）
+//   traffic_lights  信号灯位置与实时灯色
+// 这里只负责把这四类几何画到 z=0 地面，不做任何「按 ego 车道反推整条路」的推测。
+const ROAD_RENDER_ORDER = 10; // 点云默认 0，道路几何提升到 10，保证叠加可见
+const MARK_COLOR_WHITE = 0xf2f5fa;
+const MARK_COLOR_YELLOW = 0xffcc33;
+const BROKEN_DASH_M = 4.0; // 白虚线段长（CARLA 城市道路实测约 4m 线 / 4m 空）
+const BROKEN_GAP_M = 4.0;
+
+function updateRoadGeometry(roadGroup, road) {
+  if (!roadGroup) return;
+  const disposeRec = (obj) => {
+    obj.traverse((node) => {
+      if (node.geometry) node.geometry.dispose();
+      if (node.material) {
+        if (Array.isArray(node.material)) node.material.forEach((m) => m.dispose());
+        else node.material.dispose();
+      }
+    });
+  };
+  while (roadGroup.children.length > 0) {
+    const child = roadGroup.children[0];
+    disposeRec(child);
+    roadGroup.remove(child);
+  }
+  if (!road || !Array.isArray(road.surfaces)) return;
+
+  const surfaces = road.surfaces || [];
+  const markings = road.markings || [];
+  const crosswalks = road.crosswalks || [];
+
+  // 1) 路面：每个多边形一个 ShapeGeometry 平铺在 z=0。
+  //    沥青与硬质铺装分色，路口连接路（junction=true）稍亮，便于识别路口范围。
+  surfaces.forEach((surface) => {
+    const poly = surface.polygon;
+    if (!Array.isArray(poly) || poly.length < 3) return;
+    const shape = new THREE.Shape();
+    poly.forEach((p, index) => {
+      if (index === 0) shape.moveTo(p[0], p[1]);
+      else shape.lineTo(p[0], p[1]);
+    });
+    shape.closePath();
+    const geo = new THREE.ShapeGeometry(shape);
+    const isWalk = surface.kind === "walk";
+    let color = isWalk ? 0x46536a : 0x2b3444;
+    let opacity = isWalk ? 0.5 : 0.92;
+    if (!isWalk && surface.junction) {
+      color = 0x333d52;
+      opacity = 0.88;
+    }
+    const mat = new THREE.MeshBasicMaterial({
+      color, transparent: true, opacity,
+      depthWrite: false, depthTest: false, side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = ROAD_RENDER_ORDER;
+    roadGroup.add(mesh);
+  });
+
+  // 2) 车道标线：按 roadMark 的 type/color 逐条还原。
+  //    solid=实线、broken=虚线、solid solid=双线（双黄线/双白线）、curb=路缘。
+  const lineMaterial = (colorHex) => new THREE.LineBasicMaterial({
+    color: colorHex, transparent: true, opacity: 0.95, depthWrite: false, depthTest: false
+  });
+
+  // 沿折线法向偏移生成平行线（双线用），方向取相邻点连线。
+  const offsetPolyline = (pts, offset) => {
+    const out = [];
+    for (let i = 0; i < pts.length; i += 1) {
+      const prev = pts[Math.max(0, i - 1)];
+      const next = pts[Math.min(pts.length - 1, i + 1)];
+      let dx = next[0] - prev[0];
+      let dy = next[1] - prev[1];
+      const len = Math.hypot(dx, dy) || 1;
+      dx /= len; dy /= len;
+      out.push([pts[i][0] - dy * offset, pts[i][1] + dx * offset]);
+    }
+    return out;
+  };
+
+  const addSolidLine = (pts, colorHex, z, renderOrder) => {
+    const vecs = pts.map((p) => new THREE.Vector3(p[0], p[1], z));
+    const geo = new THREE.BufferGeometry().setFromPoints(vecs);
+    const line = new THREE.Line(geo, lineMaterial(colorHex));
+    line.renderOrder = renderOrder;
+    roadGroup.add(line);
+  };
+
+  const addDashedLine = (pts, colorHex, z, renderOrder) => {
+    const segs = [];
+    for (let i = 0; i < pts.length - 1; i += 1) {
+      const p0 = new THREE.Vector2(pts[i][0], pts[i][1]);
+      const p1 = new THREE.Vector2(pts[i + 1][0], pts[i + 1][1]);
+      const len = p0.distanceTo(p1);
+      if (len < 1e-4) continue;
+      let t = 0;
+      while (t < len) {
+        const t1 = Math.min(t + BROKEN_DASH_M, len);
+        segs.push(
+          new THREE.Vector3(p0.x + (p1.x - p0.x) * (t / len), p0.y + (p1.y - p0.y) * (t / len), z),
+          new THREE.Vector3(p0.x + (p1.x - p0.x) * (t1 / len), p0.y + (p1.y - p0.y) * (t1 / len), z)
+        );
+        t += BROKEN_DASH_M + BROKEN_GAP_M;
+      }
+    }
+    if (segs.length < 2) return;
+    const geo = new THREE.BufferGeometry().setFromPoints(segs);
+    const line = new THREE.LineSegments(geo, lineMaterial(colorHex));
+    line.renderOrder = renderOrder;
+    roadGroup.add(line);
+  };
+
+  markings.forEach((mark) => {
+    const pts = mark.points;
+    if (!Array.isArray(pts) || pts.length < 2) return;
+    const type = String(mark.type || "none").toLowerCase();
+    const color = String(mark.color || "white").toLowerCase();
+    const width = Number(mark.width) || 0.125;
+    if (type === "none" || type === "edge") return;
+    if (type === "curb") {
+      // 路缘石：灰色单线，画在人行道边界上
+      addSolidLine(pts, 0x8894a8, 0.055, ROAD_RENDER_ORDER + 1);
+      return;
+    }
+    const colorHex = color.indexOf("yellow") >= 0 ? MARK_COLOR_YELLOW : MARK_COLOR_WHITE;
+    const z = 0.06;
+    if (type === "solid solid") {
+      const gap = width / 2 + 0.06;
+      addSolidLine(offsetPolyline(pts, gap), colorHex, z, ROAD_RENDER_ORDER + 1);
+      addSolidLine(offsetPolyline(pts, -gap), colorHex, z, ROAD_RENDER_ORDER + 1);
+      return;
+    }
+    if (type === "broken") {
+      addDashedLine(pts, colorHex, z, ROAD_RENDER_ORDER + 1);
+      return;
+    }
+    // 其余（solid / double / 未识别的）一律按实线画，不做臆测
+    addSolidLine(pts, colorHex, z, ROAD_RENDER_ORDER + 1);
+  });
+
+  // 3) 斑马线：四边形成员按「长边方向排列条纹」还原黑白条纹。
+  //    后端给的是 4 个角点，这里找最长边作为条纹排列方向，
+  //    条纹沿四边形短边方向延伸，条宽 0.55m、间隔 0.9m，与真实斑马线一致。
+  const STRIPE_WIDTH = 0.55;
+  const STRIPE_PITCH = 0.9;
+  crosswalks.forEach((crosswalk) => {
+    const quad = crosswalk.polygon;
+    if (!Array.isArray(quad) || quad.length < 3) return;
+    if (quad.length === 3) {
+      const shape = new THREE.Shape();
+      quad.forEach((p, index) => {
+        if (index === 0) shape.moveTo(p[0], p[1]);
+        else shape.lineTo(p[0], p[1]);
+      });
+      shape.closePath();
+      const mesh = new THREE.Mesh(
+        new THREE.ShapeGeometry(shape),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false, side: THREE.DoubleSide })
+      );
+      mesh.renderOrder = ROAD_RENDER_ORDER + 2;
+      roadGroup.add(mesh);
+      return;
+    }
+    // 找最长边
+    const edges = [[0, 1], [1, 2], [2, 3], [3, 0]];
+    let bestIdx = 0;
+    let bestLen = -1;
+    edges.forEach(([a, b], index) => {
+      const len = Math.hypot(quad[b][0] - quad[a][0], quad[b][1] - quad[a][1]);
+      if (len > bestLen) { bestLen = len; bestIdx = index; }
+    });
+    if (bestLen < 1.0) return;
+    const [aIdx, bIdx] = edges[bestIdx];
+    const cIdx = (bestIdx + 2) % 4;
+    const dIdx = (bestIdx + 3) % 4;
+    const lerp2 = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    const count = Math.max(2, Math.floor(bestLen / STRIPE_PITCH));
+    const positions = [];
+    const indices = [];
+    let vertexIndex = 0;
+    for (let i = 0; i < count; i += 1) {
+      const t0 = (i * STRIPE_PITCH) / bestLen;
+      const t1 = Math.min(1, (i * STRIPE_PITCH + STRIPE_WIDTH) / bestLen);
+      if (t1 - t0 < 0.02) continue;
+      const s0 = lerp2(quad[aIdx], quad[bIdx], t0);
+      const e0 = lerp2(quad[dIdx], quad[cIdx], t0);
+      const s1 = lerp2(quad[aIdx], quad[bIdx], t1);
+      const e1 = lerp2(quad[dIdx], quad[cIdx], t1);
+      positions.push(s0[0], s0[1], 0.08, e0[0], e0[1], 0.08, e1[0], e1[1], 0.08, s1[0], s1[1], 0.08);
+      indices.push(vertexIndex, vertexIndex + 1, vertexIndex + 2, vertexIndex, vertexIndex + 2, vertexIndex + 3);
+      vertexIndex += 4;
+    }
+    if (indices.length === 0) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.92,
+      depthWrite: false, depthTest: false, side: THREE.DoubleSide
+    }));
+    mesh.renderOrder = ROAD_RENDER_ORDER + 2;
+    roadGroup.add(mesh);
+  });
+
+  // 4) 红绿灯：竖杆 + 三色灯珠，位置与灯色都来自真实 traffic_light actor。
+  if (Array.isArray(road.traffic_lights)) {
+    road.traffic_lights.forEach((tl) => {
+      const g = new THREE.Group();
+      const fx = tl.fwd || 0, ry = tl.right || 0;
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.15, 0.15, 3.2, 8),
+        new THREE.MeshBasicMaterial({ color: 0x8899aa, depthWrite: false, depthTest: false })
+      );
+      pole.position.set(fx, ry, 1.6);
+      pole.renderOrder = ROAD_RENDER_ORDER + 2;
+      g.add(pole);
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(0.65, 0.65, 1.3),
+        new THREE.MeshBasicMaterial({ color: 0x151515, depthWrite: false, depthTest: false })
+      );
+      box.position.set(fx, ry, 3.0);
+      box.renderOrder = ROAD_RENDER_ORDER + 2;
+      g.add(box);
+      const states = [["red", 3.5], ["yellow", 3.0], ["green", 2.5]];
+      states.forEach(([col, z]) => {
+        const isOn = tl.color === col;
+        const dot = new THREE.Mesh(
+          new THREE.SphereGeometry(0.24, 12, 12),
+          new THREE.MeshBasicMaterial({ color: isOn ? 0xffffff : 0x333333, depthWrite: false, depthTest: false })
+        );
+        dot.position.set(fx, ry, z);
+        dot.renderOrder = ROAD_RENDER_ORDER + 3;
+        g.add(dot);
+        if (isOn) {
+          const glowColor = col === "red" ? 0xff3b30 : col === "yellow" ? 0xfacc15 : 0x34c759;
+          const glow = new THREE.Mesh(
+            new THREE.SphereGeometry(0.4, 12, 12),
+            new THREE.MeshBasicMaterial({ color: glowColor, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false })
+          );
+          glow.position.set(fx, ry, z);
+          glow.renderOrder = ROAD_RENDER_ORDER + 3;
+          g.add(glow);
+        } else {
+          const offColor = col === "red" ? 0x5a1a18 : col === "yellow" ? 0x554d1a : 0x1a4a24;
+          dot.material.color.set(offColor);
+        }
+      });
+      roadGroup.add(g);
+    });
+  }
+}
+
+// 创建半透明彩色线框包围盒（参照图：物体用彩色线框 + 角点标记勾勒）。
+function createWireframeBox(length, width, height, colorHex, opacity = 0.7) {
+  const group = new THREE.Group();
+  const geo = new THREE.BoxGeometry(length, width, height);
+  const edges = new THREE.EdgesGeometry(geo);
+  const line = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({
+    color: colorHex, transparent: true, opacity, depthWrite: false
+  }));
+  line.position.z = height / 2; // 底部对齐地面
+  group.add(line);
+  // 角点小方块，增强"检测框"识别度
+  const cornerGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+  const cornerMat = new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: Math.min(1, opacity + 0.2) });
+  const hs = [length / 2, width / 2, height];
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      for (const sz of [0, 1]) {
+        const corner = new THREE.Mesh(cornerGeo, cornerMat);
+        corner.position.set(sx * hs[0], sy * hs[1], sz * hs[2]);
+        group.add(corner);
+      }
+    }
+  }
+  return group;
+}
+
+// 把场景 actor 渲染成「彩色线框包围盒 + 内部实体模型」（自车局部坐标系：x 前向、y 右向、z 向上）。
+// 车辆内部用真实 GLB 车模，行人/障碍物/标志用简化几何体；外层统一套彩色线框盒（参照图风格）。
+function updateActorBoxes3D(actorGroup, actors, ego, carModel) {
+  if (!actorGroup) return;
+  // 清空旧模型，重建
+  const disposeRec = (obj) => {
+    obj.traverse((node) => {
+      if (node.geometry) node.geometry.dispose();
+      if (node.material) {
+        if (Array.isArray(node.material)) node.material.forEach((m) => m.dispose());
+        else node.material.dispose();
+      }
+    });
+  };
+  while (actorGroup.children.length > 0) {
+    const child = actorGroup.children[0];
+    disposeRec(child);
+    actorGroup.remove(child);
+  }
+  if (!ego || !Array.isArray(actors)) return;
+  actors.forEach((actor) => {
+    const type = classifyActorType(actor.type);
+    const style = actorBoxStyle[type] || { color: "#e2e8f0", label: actor.type, length: 1, width: 1, height: 1 };
+    const colorHex = parseInt(style.color.slice(1), 16);
+    // 尺寸优先用后端 actor_snapshot 附带的 bounding_box（真实长宽高），
+    // 拿不到时才回退到分类默认值 —— 之前一律写死 4.6×2.0×1.6，SUV、小轿车、行人全一个大小。
+    const boxSize = actor.size || {};
+    const L = Number(boxSize.length) || style.length || 1;
+    const W = Number(boxSize.width) || style.width || 1;
+    const H = Number(boxSize.height) || style.height || 1;
+
+    const group = new THREE.Group();
+
+    // 内部实体模型（勾勒物体形状）
+    let inner;
+    if (type === "npc_vehicle" && carModel) {
+      inner = carModel.clone(); // 真实 GLB 车模（天蓝车身）
+    } else if (type === "npc_vehicle") {
+      inner = createCarModel(colorHex);
+    } else if (type === "pedestrian") {
+      inner = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.2, 12), new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 }));
+      body.position.set(0, 0, 0.6);
+      inner.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), new THREE.MeshBasicMaterial({ color: colorHex }));
+      head.position.set(0, 0, 1.3);
+      inner.add(head);
+    } else if (type === "traffic_light") {
+      // 红绿灯：竖杆 + 三色灯珠
+      inner = new THREE.Group();
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.2, 8), new THREE.MeshBasicMaterial({ color: 0x8899aa }));
+      pole.position.set(0, 0, 1.1);
+      inner.add(pole);
+      const lampGeo = new THREE.BoxGeometry(0.4, 0.4, 0.9);
+      const lamp = new THREE.Mesh(lampGeo, new THREE.MeshBasicMaterial({ color: 0x1a1a1a }));
+      lamp.position.set(0, 0, 2.0);
+      inner.add(lamp);
+      [["#ff3b30", 0.3], ["#facc15", 0], ["#34c759", -0.3]].forEach(([c, dz]) => {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshBasicMaterial({ color: c }));
+        dot.position.set(0.21, 0, 2.0 + dz);
+        inner.add(dot);
+      });
+    } else {
+      // 障碍物/标志：锥形或方块（实体）
+      const geo = type === "traffic_sign"
+        ? new THREE.BoxGeometry(0.5, 0.2, 1.6)
+        : new THREE.ConeGeometry(0.4, 1.0, 12);
+      inner = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.85 }));
+    }
+    group.add(inner);
+
+    // 外层彩色线框包围盒
+    const box = createWireframeBox(L, W, H, colorHex, 0.65);
+    group.add(box);
+
+    // 世界偏移 → 自车局部坐标（右手系，yaw 绕 Z 轴）
+    const dx = actor.location.x - ego.location.x;
+    const dy = actor.location.y - ego.location.y;
+    const yaw = (ego.rotation.yaw * Math.PI) / 180;
+    const forward = dx * Math.cos(yaw) + dy * Math.sin(yaw);
+    const right = -dx * Math.sin(yaw) + dy * Math.cos(yaw);
+    group.position.set(forward, right, 0);
+    const relYaw = ((actor.rotation.yaw - ego.rotation.yaw) * Math.PI) / 180;
+    // 注意：worldGroup 已做 y 轴镜像（scale.y=-1），绕 Z 轴旋转会被镜像反转，
+    // 因此这里用 +relYaw，经过镜像后视觉上还原为正确朝向。
+    group.rotation.z = relYaw;
+    actorGroup.add(group);
+  });
+}
+
+// Autoware 式状态浮窗：叠加在 RViz 右上角，模仿 AutowareStatePanel 的深灰扁平风。
+// 状态行用黄/绿/红/粉小圆点标注，主操作按钮用青色。数据来自后端实时 status。
+function AutowareStatePanel({ connected, autopilot, speedKmh, emergencyStop, aiLoop, currentMap, phase }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const speed = speedKmh === null || speedKmh === undefined ? "0.0" : Number(speedKmh).toFixed(1);
+  const motionState = emergencyStop ? "紧急停车" : (autopilot ? "运行中" : "已停止");
+  const motionTone = emergencyStop ? "danger" : (autopilot ? "ok" : "warn");
+  const locTone = connected ? "ok" : "idle";
+  const routeTone = currentMap ? "warn" : "idle";
+  return (
+    <div className={collapsed ? "autoware-panel collapsed" : "autoware-panel"}>
+      <div className="aw-head" onClick={() => setCollapsed((value) => !value)} title="点击折叠/展开">
+        <span className="aw-title-dot" />
+        <strong>AutowareState</strong>
+        <em>{connected ? "● 在线" : "○ 离线"}</em>
+        <button className="aw-collapse" type="button" aria-label="折叠">{collapsed ? "▾" : "▴"}</button>
+      </div>
+      {!collapsed && (
+        <div className="aw-body">
+          <div className="aw-toggle-row">
+            <span>控制使能</span>
+            <i className={connected ? "aw-switch on" : "aw-switch"}><b /></i>
+          </div>
+          <div className="aw-tabs">
+            <span className="active">Local</span>
+            <span>Remote</span>
+            <span>Shop</span>
+          </div>
+          <div className="aw-status-list">
+            <div className="aw-row">
+              <i className={`aw-dot ${routeTone}`} />
+              <span>Routing</span>
+              <em>{currentMap ? "已设定" : "未设定"}</em>
+              <button type="button" className="aw-mini">清除路线</button>
+            </div>
+            <div className="aw-row">
+              <i className={`aw-dot ${locTone}`} />
+              <span>Localization</span>
+              <em>{connected ? "已初始化" : "未初始化"}</em>
+              <button type="button" className="aw-mini">GNSS 初始化</button>
+            </div>
+            <div className="aw-row">
+              <i className={`aw-dot ${motionTone}`} />
+              <span>Motion</span>
+              <em>{motionState}</em>
+              <button type="button" className="aw-mini">{autopilot ? "停止" : "启动"}</button>
+            </div>
+            <div className="aw-row muted">
+              <i className="aw-dot idle" />
+              <span>AI 闭环</span>
+              <em>{aiLoop?.enabled ? `${aiLoop.last_latency_ms ?? "--"} ms` : "未运行"}</em>
+            </div>
+            <div className="aw-row muted">
+              <i className="aw-dot idle" />
+              <span>阶段</span>
+              <em>{phase || "--"}</em>
+            </div>
+          </div>
+          <div className="aw-velocity">
+            <span>速度上限</span>
+            <input type="range" min="0" max="100" defaultValue="30" disabled={!connected} />
+            <em>{speed} km/h</em>
+          </div>
+          <button type="button" className={emergencyStop ? "aw-emergency active" : "aw-emergency"} disabled={!connected}>
+            紧急停车
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -801,17 +1451,17 @@ function SteeringGauge({ steer, speedKmh }) {
   const angle = (steer || 0) * 135; // steer -1..1 → -135°..135°
   return (
     <svg className="steering-gauge" viewBox="0 0 120 120" aria-label="方向盘与速度">
-      <circle cx="60" cy="60" r="52" fill="rgba(5, 14, 22, 0.72)" stroke="rgba(77, 248, 255, 0.35)" strokeWidth="1.5" />
-      <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(77, 248, 255, 0.18)" strokeWidth="1" />
+      <circle cx="60" cy="60" r="52" fill="rgba(28, 31, 38, 0.9)" stroke="#3a3f4a" strokeWidth="1.5" />
+      <circle cx="60" cy="60" r="38" fill="none" stroke="#2f353e" strokeWidth="1" />
       <g transform={`rotate(${angle} 60 60)`}>
-        <line x1="60" y1="60" x2="60" y2="16" stroke="#4df8ff" strokeWidth="3" strokeLinecap="round" />
-        <line x1="24" y1="76" x2="96" y2="76" stroke="#4df8ff" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="60" cy="60" r="7" fill="#0b1825" stroke="#4df8ff" strokeWidth="1.5" />
+        <line x1="60" y1="60" x2="60" y2="16" stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" />
+        <line x1="24" y1="76" x2="96" y2="76" stroke="#3b82f6" strokeWidth="3" strokeLinecap="round" />
+        <circle cx="60" cy="60" r="7" fill="#1c1f26" stroke="#3b82f6" strokeWidth="1.5" />
       </g>
-      <text x="60" y="98" textAnchor="middle" fill="#e9fbff" fontSize="13" fontWeight="700">
+      <text x="60" y="98" textAnchor="middle" fill="#f5f7fa" fontSize="13" fontWeight="700">
         {speedKmh === null || speedKmh === undefined ? "--" : `${speedKmh}`}
       </text>
-      <text x="60" y="110" textAnchor="middle" fill="#9db6c9" fontSize="9">km/h</text>
+      <text x="60" y="110" textAnchor="middle" fill="#8a9099" fontSize="9">km/h</text>
     </svg>
   );
 }
@@ -1279,7 +1929,17 @@ function App() {
           <i />
         </div>
         <section className="screen right-screen" aria-label="激光雷达俯视图">
-          <RvizView connected={status?.connected} actors={status?.actors || []} ego={status?.ego || null} />
+          <RvizView
+            connected={status?.connected}
+            actors={status?.actors || []}
+            ego={status?.ego || null}
+            autopilot={status?.autopilot_enabled}
+            speedKmh={egoSpeed}
+            emergencyStop={status?.safety?.emergency_stop}
+            aiLoop={aiLoopState}
+            currentMap={status?.current_map}
+            phase={phaseText}
+          />
         </section>
       </div>
       <footer className="bottombar">
