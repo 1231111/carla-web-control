@@ -25,6 +25,15 @@ npm run preview -- --port 4173 --host
 # 打开 http://localhost:4173/sim-workstation
 ```
 
+## 一键启动（Windows）
+
+```bat
+start_all.bat        :: Demo 模式（默认，不用 GPU）
+start_all.bat carla  :: CARLA 模式（先起本机 CARLA 0.9.16，再起后端自动连接）
+```
+
+双击即用：自动检查 Python 3.12 / Node 24，首次自动建虚拟环境、装后端依赖和前端依赖；后端 :8000、前端 :5173 各开一个窗口，跑起来后自动打开浏览器。CARLA 模式默认找 `D:\CARLA\CARLA_0.9.16\CarlaUE4.exe`（可用 `CARLA_ROOT` 环境变量改位置）。停止请关闭对应的窗口。
+
 ## Docker 运行（2026-11-28 新增）
 
 ```bash
