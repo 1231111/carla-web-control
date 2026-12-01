@@ -11,6 +11,6 @@ if not exist "%CARLA_ROOT%\CarlaUE4.exe" (
   exit /b 1
 )
 cd /d "%CARLA_ROOT%"
-rem 默认用轻量配置：Low 画质 + 离屏渲染。Epic + 窗口 1920x1200 在核显/Intel Arc
-rem 等弱显卡上会把 GPU 占满导致整机卡死；要高画质请用 start_carla_balanced.bat。
-start "CARLA 0.9.16" "%CARLA_ROOT%\CarlaUE4.exe" -quality-level=Low -carla-rpc-port=2000 -RenderOffScreen -nosound -benchmark -fps=20 -ResX=1280 -ResY=720
+rem 画质保持 Epic（传感器画面清晰度不降），离屏渲染去掉无用的主窗口渲染开销。
+rem 之前 Epic + 窗口 1920x1200 会把 GPU 占满导致整机卡死；弱显卡请用 start_carla_performance.bat（Low 离屏）。
+start "CARLA 0.9.16" "%CARLA_ROOT%\CarlaUE4.exe" -quality-level=Epic -carla-rpc-port=2000 -RenderOffScreen -nosound -benchmark -fps=30 -ResX=1280 -ResY=720

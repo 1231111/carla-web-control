@@ -25,7 +25,7 @@ if not exist "%CARLA_ROOT%\CarlaUE4.exe" (
   exit /b 1
 )
 echo [1/4] CARLA 位置：%CARLA_ROOT%
-echo       CARLA 将由后端自动启动（Low 画质 + 离屏渲染 1280x720，普通电脑也能跑）。
+echo       CARLA 将由后端自动启动（Epic 画质 + 离屏渲染，清晰度不降，只是不渲染无用的主窗口）。
 echo.
 
 rem ---- 2. 选择 Python ----

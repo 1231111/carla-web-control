@@ -25,13 +25,14 @@ import {
   X
 } from "lucide-react";
 import "./styles.css";
+import mpegts from "mpegts.js";
 
 const API_ORIGIN = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
   ? "http://127.0.0.1:8001"
   : "";
 const API = `${API_ORIGIN}/api`;
 const CAMERA = `${API}/camera.mjpg`;
-// H.264 硬编码流（MPEG-TS），带宽比 MJPEG 低一个数量级，高清更流畅。
+// H.264 硬编码流（MPEG-TS）：浏览器经 mpegts.js 走 MSE 硬解，带宽比 MJPEG 低一个数量级，高清更流畅。
 const CAMERA_H264 = `${API}/camera.h264`;
 const WS_URL = `${API_ORIGIN ? "ws://127.0.0.1:8001" : `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`}/ws`;
 const weatherOptions = ["ClearNoon", "CloudyNoon", "WetNoon", "HardRainNoon", "ClearSunset", "SoftRainSunset"];
@@ -184,7 +185,7 @@ function CameraFeed({ cameraKey, hasFrame, mjpgSrc, h264Src }) {
   const [mode, setMode] = useState("h264"); // "h264" | "mjpg"
   const videoRef = useRef(null);
 
-  // H.264 播放失败（后端未装 PyAV / 浏览器不支持 mp2t）时降级到 MJPEG。
+  // H.264 播放失败（后端未装 PyAV / 浏览器不支持 MSE）时降级到 MJPEG。
   const fallbackToMjpg = () => {
     if (mode !== "h264") return;
     setMode("mjpg");
@@ -194,16 +195,67 @@ function CameraFeed({ cameraKey, hasFrame, mjpgSrc, h264Src }) {
     if (mode !== "h264") return undefined;
     const video = videoRef.current;
     if (!video) return undefined;
-    const onError = () => fallbackToMjpg();
-    // MPEG-TS 流用低延迟播放，自动播放。
-    video.src = `${h264Src}?t=${cameraKey}`;
     video.autoplay = true;
     video.muted = true;
     video.playsInline = true;
+    let player = null;
+    let stopped = false;
+    let watchdog = 0;
+    const giveUp = () => {
+      if (stopped) return;
+      stopped = true;
+      window.clearTimeout(watchdog);
+      try {
+        if (player) player.destroy();
+      } catch (error) {
+        // 忽略销毁时的异常
+      }
+      player = null;
+      setMode("mjpg");
+    };
+    const onPlaying = () => window.clearTimeout(watchdog);
+    const onError = () => giveUp();
     video.addEventListener("error", onError);
-    const playPromise = video.play();
-    if (playPromise && playPromise.catch) playPromise.catch(onError);
-    return () => video.removeEventListener("error", onError);
+    video.addEventListener("playing", onPlaying);
+    const url = `${h264Src}?t=${cameraKey}`;
+    if (mpegts.isSupported()) {
+      // Chrome/Edge/Firefox 原生播不了 MPEG-TS：用 mpegts.js 解 TS 走 MSE，
+      // 浏览器硬解 H.264，高清才流畅；直接给 <video> 设 TS 地址只会静默失败再回落 MJPEG。
+      try {
+        player = mpegts.createPlayer(
+          { type: "mse", isLive: true, url, hasAudio: false, hasVideo: true },
+          {}
+        );
+        player.attachMediaElement(video);
+        player.on(mpegts.Events.ERROR, giveUp);
+        player.load();
+        const playPromise = player.play();
+        if (playPromise && playPromise.catch) playPromise.catch(giveUp);
+      } catch (error) {
+        giveUp();
+      }
+    } else {
+      // Safari 等原生支持 MPEG-TS 的浏览器直接播；失败则降级 MJPEG。
+      video.src = url;
+      const playPromise = video.play();
+      if (playPromise && playPromise.catch) playPromise.catch(giveUp);
+    }
+    // 5 秒还没播起来（后端无编码器 / 流中断），降级 MJPEG。
+    watchdog = window.setTimeout(() => {
+      if (video.readyState < 2 || video.paused) giveUp();
+    }, 5000);
+    return () => {
+      stopped = true;
+      window.clearTimeout(watchdog);
+      video.removeEventListener("error", onError);
+      video.removeEventListener("playing", onPlaying);
+      try {
+        if (player) player.destroy();
+      } catch (error) {
+        // 忽略销毁时的异常
+      }
+      player = null;
+    };
   }, [mode, h264Src, cameraKey]);
 
   if (mode === "h264") {
@@ -776,6 +828,8 @@ function App() {
   const [weather, setWeather] = useState("ClearNoon");
   const [selectedMap, setSelectedMap] = useState("Town10HD_Opt");
   const [cameraKey, setCameraKey] = useState(Date.now());
+  const [leftWidth, setLeftWidth] = useState(55);
+  const [tickerOpen, setTickerOpen] = useState(false);
   const [streamPreset, setStreamPreset] = useState("balanced");
   const [platform, setPlatform] = useState(null);
   const [runtimeBusy, setRuntimeBusy] = useState(false);
@@ -838,6 +892,22 @@ function App() {
         return actors.length ? { ...item, actor_ids: actors.map((actor) => actor.id), actor_types: actors.map((actor) => actor.type), sync_status: "已生成" } : item;
       }));
     }
+  };
+  const beginSplitDrag = (event) => {
+    event.preventDefault();
+    const container = event.currentTarget.parentElement;
+    if (!container) return;
+    const onMove = (moveEvent) => {
+      const rect = container.getBoundingClientRect();
+      const pct = ((moveEvent.clientX - rect.left) / rect.width) * 100;
+      setLeftWidth(Math.max(30, Math.min(75, pct)));
+    };
+    const onUp = () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
   };
   const refresh = async () => {
     try {
@@ -1153,32 +1223,85 @@ function App() {
   const entityModelAssets = platform?.entity_model_assets || [];
   const selectedEntityAssets = selectedEntity ? entityModelAssets.filter((asset) => asset.entity_type === selectedEntity.entity_type) : [];
   const phaseText = status?.phase || simulationHint(status).title;
+  const streamLabel = streamLabels[status?.stream?.preset || streamPreset] || "--";
+  const egoSpeed = status?.ego ? status.ego.speed_kmh : null;
 
   return (
     <main className="app">
-      <SimulationStage
-        connected={status?.connected}
-        status={status}
-        selectedMap={selectedMap}
-        cameraKey={cameraKey}
-        editableEntities={editorEntities}
-        selectedEntityId={selectedEntity?.id}
-        sceneEditing={panelOpen && activePanel === "scene"}
-        onSelectEntity={setSelectedEntityId}
-        onMoveEntity={(id, position) => updateEditorEntity(id, position)}
-        onDropModel={dropModelToScene}
-      />
-      <section className="telemetry">
-        <Stat icon={Map} label="地图" value={status?.current_map || "--"} />
-        <Stat icon={Gauge} label="速度" value={speed} />
-        <Stat icon={Route} label="位置" value={location} />
-      </section>
-      <nav className="quick-dock" aria-label="快捷控制">
-        <button title="启动 CARLA" disabled={runtimeBusy || runtime.running} onClick={() => runtimeAction("start")}><Power size={18} /></button>
-        <button title="停止 CARLA" disabled={runtimeBusy || !runtime.running} onClick={() => runtimeAction("stop")}><Pause size={18} /></button>
-        <button title="连接 CARLA" onClick={connect}><Server size={18} /></button>
-        <button title="重置场景" onClick={reset}><RefreshCw size={18} /></button>
-      </nav>
+      <header className="topbar">
+        <div className="topbar-brand">
+          <Car size={18} />
+          <strong>AI-STAR CARLA 三维仿真舱</strong>
+          <span>AWSIM · RViz 双屏</span>
+        </div>
+        <div className="topbar-status">
+          <span className={status?.connected ? "conn online" : "conn offline"}>{status?.connected ? "● 已连接 CARLA" : "○ 未连接"}</span>
+          <span>地图 {status?.current_map || "--"}</span>
+          <span>视频流 {streamLabel}</span>
+          <span>WebSocket {wsState}</span>
+        </div>
+      </header>
+      <div className="dual-stage" style={{ "--left-w": `${leftWidth}%` }}>
+        <section className="screen left-screen" aria-label="驾驶画面">
+          <SimulationStage
+            connected={status?.connected}
+            status={status}
+            selectedMap={selectedMap}
+            cameraKey={cameraKey}
+            editableEntities={editorEntities}
+            selectedEntityId={selectedEntity?.id}
+            sceneEditing={panelOpen && activePanel === "scene"}
+            onSelectEntity={setSelectedEntityId}
+            onMoveEntity={(id, position) => updateEditorEntity(id, position)}
+            onDropModel={dropModelToScene}
+          />
+          <div className="hud-top-left">
+            <strong>AWSIM · Camera</strong>
+            <span>{status?.current_map || "--"}</span>
+            <em className={status?.connected ? "live" : "offline"}>{status?.connected ? "● LIVE" : "○ 离线"}</em>
+          </div>
+          <div className="hud-vehicle-card">
+            <div><span>速度</span><strong>{egoSpeed === null ? "--" : `${egoSpeed} km/h`}</strong></div>
+            <div><span>控制模式</span><strong>{status?.autopilot_enabled ? "AUTONOMOUS" : "MANUAL"}</strong></div>
+            <div><span>安全状态</span><strong>{status?.safety?.emergency_stop ? "紧急停车" : "正常"}</strong></div>
+          </div>
+          <div className="hud-gauge">
+            <SteeringGauge steer={steer} speedKmh={egoSpeed} />
+          </div>
+          <nav className="quick-dock" aria-label="快捷控制">
+            <button title="启动 CARLA" disabled={runtimeBusy || runtime.running} onClick={() => runtimeAction("start")}><Power size={18} /></button>
+            <button title="停止 CARLA" disabled={runtimeBusy || !runtime.running} onClick={() => runtimeAction("stop")}><Pause size={18} /></button>
+            <button title="连接 CARLA" onClick={connect}><Server size={18} /></button>
+            <button title="重置场景" onClick={reset}><RefreshCw size={18} /></button>
+          </nav>
+        </section>
+        <div className="splitter" role="separator" aria-label="调整左右屏比例" onPointerDown={beginSplitDrag}>
+          <i />
+        </div>
+        <section className="screen right-screen" aria-label="激光雷达俯视图">
+          <RvizView connected={status?.connected} actors={status?.actors || []} ego={status?.ego || null} />
+        </section>
+      </div>
+      <footer className="bottombar">
+        <div className="telemetry">
+          <Stat icon={Map} label="地图" value={status?.current_map || "--"} />
+          <Stat icon={Gauge} label="速度" value={speed} />
+          <Stat icon={Route} label="位置" value={location} />
+          <Stat icon={Activity} label="视频帧率" value={status?.stream?.encoded_fps ? `${status.stream.encoded_fps} fps` : "--"} />
+          <Stat icon={Bot} label="AI 闭环" value={aiLoopState.enabled ? "运行中" : "未运行"} />
+        </div>
+        <div className={tickerOpen ? "event-ticker open" : "event-ticker"} onClick={() => setTickerOpen((value) => !value)} title="点击展开事件日志">
+          <Activity size={14} />
+          <span>{logs[0] || "暂无事件"}</span>
+          <em>{tickerOpen ? "收起 ▲" : "展开 ▼"}</em>
+          {tickerOpen && (
+            <div className="event-ticker-pop">
+              <h2><Activity size={14} /> 事件日志</h2>
+              <ul>{[...logs.map((message) => ({ message })), ...platformEvents].slice(0, 8).map((item, index) => <li key={`${item.message}-${index}`}>{item.message}</li>)}</ul>
+            </div>
+          )}
+        </div>
+      </footer>
       <button
         className={panelOpen ? "menu-toggle active" : "menu-toggle"}
         title={panelOpen ? "收起功能菜单" : "展开功能菜单"}
@@ -1400,10 +1523,6 @@ function App() {
           </section>
         )}
       </aside>
-      <section className="event-console">
-        <h2><Activity size={15} /> 事件日志</h2>
-        <ul>{[...logs.map((message) => ({ message })), ...platformEvents].slice(0, 8).map((item, index) => <li key={`${item.message}-${index}`}>{item.message}</li>)}</ul>
-      </section>
     </main>
   );
 }

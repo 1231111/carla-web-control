@@ -18,16 +18,20 @@
 
 ### CARLA 画质档位
 
-- 一键启动 / `start_carla.bat`：Low + 离屏渲染 1280×720（默认，普通电脑也能跑；传感器画面是独立渲染的，不受服务器画质影响）
-- `start_carla_performance.bat`：Low + 离屏 1600×1000
-- `start_carla_balanced.bat`：Epic + 窗口 1920×1200（需要独立显卡）
+- 一键启动 / `start_carla.bat`：Epic + 离屏渲染（默认，清晰度不降；离屏只是不渲染没人看的主窗口，传感器画面不受影响）
+- `start_carla_performance.bat`：Low + 离屏 1600×1000（弱显卡兜底，画质会下降，仅在 Epic 离屏仍卡时用）
+- `start_carla_balanced.bat`：Epic + 窗口 1920×1200（需要独立显卡，且想看服务器窗口时用）
 - `start_carla_sharp.bat`：Epic + 窗口 2560×1600（需要高端独立显卡）
 
-> 注意：不要在核显 / Intel Arc 等弱显卡上用 Epic 窗口模式跑 CARLA，GPU 会被占满导致整机卡死。卡顿时先换回默认的 `start_all.bat`。
+> 注意：不要在核显 / Intel Arc 等弱显卡上用 Epic 窗口模式跑 CARLA，主窗口渲染会把 GPU 占满导致整机卡死；用默认的一键启动（Epic 离屏）即可。
 
-### 性能说明
+### 高清流畅说明（不降清晰度）
 
-- 视频编码按需进行：没人看 MJPEG 就不做 JPEG 编码，没人看 H.264 就不做 H.264 编码；默认视频流为 fast 档（960×540@15fps），页面上的档位可随时切到 balanced/sharp。
+卡顿从编码与播放链路解决，不靠降分辨率、不靠加显卡：
+
+- **硬件编码自动探测**：后端按 Intel QSV → NVIDIA NVENC → AMD AMF 的顺序选硬件编码器，都没有才回退 libx264 软编；码率随分辨率缩放（720p 约 4.6Mbps，2K 约 14Mbps）。当前编码器显示在状态接口的 `stream.codec` 里（`h264_nvenc` / `h264_qsv` / `h264_amf` 为硬编，`libx264` 为软编）。
+- **浏览器硬解播放**：Chrome/Edge/Firefox 原生播不了 MPEG-TS，以前是静默失败再回落到 MJPEG——卡的那路正是 MJPEG。现在前端用 mpegts.js 解 TS 走 MSE，浏览器硬解 H.264；播不起来（后端无编码器 / 流中断）5 秒内自动降级 MJPEG。
+- **按需编码**：没人看视频流时不编码；重建相机时关闭旧编码器。
 - 右屏 RViz 点云视图只在数据变化时重绘，不再 60fps 空转。
 
 ## 端口

@@ -81,10 +81,12 @@ ASSET_DIR = DATA_DIR / "assets"
 PEDESTRIAN_ASSET_DIR = ASSET_DIR / "pedestrians"
 ENTITY_MODEL_ASSET_DIR = ASSET_DIR / "entity-models"
 CARLA_SERVER_ARGS = [
-    # 画质档：Epic 在离屏渲染（尤其 Intel Arc 等非 NVIDIA GPU）下极慢，
-    # 用 Low 能大幅提升服务器渲染帧率；传感器 RGB 相机的输出画质不受
-    # 服务器画面质量影响（传感器独立渲染），因此推流清晰度不受损。
-    "-quality-level=Low",
+    # 画质保持 Epic：传感器画面（光影/反射）不受损，清晰度不降。
+    # 卡顿不靠降画质解决，靠离屏渲染去掉无用的主窗口渲染开销——
+    # 没人看服务器窗口，GPU 只渲染传感器画面；再配合硬件编码与
+    # 浏览器硬解推流，高清也能流畅。若弱显卡上 Epic 离屏仍吃力，
+    # 再用 start_carla_performance.bat（Low 离屏）兜底。
+    "-quality-level=Epic",
     f"-carla-rpc-port={CARLA_PORT}",
     "-RenderOffScreen",
     "-nosound",
@@ -271,14 +273,14 @@ class CarlaState:
     ])
     event_log: list[dict] = field(default_factory=list)
     stream_config: dict = field(default_factory=lambda: {
-        # 默认用 fast 档（960x540@15fps）：相机渲染与编码开销最小，普通电脑
-        # 也能流畅跑；页面上的视频流档位可随时切到 balanced/sharp。
-        "preset": "fast",
-        "width": 960,
-        "height": 540,
-        "fps": 15,
-        "quality": 66,
-        "fov": 82,
+        # 默认 balanced 档（1280x720@20fps）：高清不降质。卡顿从编码与
+        # 播放链路解决，不靠降分辨率；页面上的视频流档位可随时切换。
+        "preset": "balanced",
+        "width": 1280,
+        "height": 720,
+        "fps": 20,
+        "quality": 74,
+        "fov": 86,
     })
     last_frame_time: float = 0.0
     frame_count: int = 0
@@ -299,6 +301,9 @@ class CarlaState:
     h264_lock: threading.Lock = field(default_factory=threading.Lock)
     h264_packet_queue: queue.Queue = field(default_factory=lambda: queue.Queue(maxsize=8))
     h264_encoder: Any | None = None
+    # 当前 H.264 编码器（h264_qsv / h264_nvenc / h264_amf / libx264 / "" 未创建），
+    # 供状态接口展示，方便确认高清走的是硬编还是软编。
+    h264_codec: str = ""
     runtime_cache: dict = field(default_factory=dict)
     runtime_cache_at: float = 0.0
     phase: str = "未启动"
@@ -381,16 +386,11 @@ def get_h264_chunk() -> bytes | None:
 
 
 def lidar_callback(data):
-    """CARLA 激光雷达回调：缓存最新一帧点云（自车局部坐标，右手系）。
+    """CARLA 激光雷达回调：缓存最新一帧点云（传感器局部坐标）。
 
     只做轻量工作：解析原始字节 + 等间隔下采样到 4000 点。
     回调运行在 CARLA 传感器线程里，绝不能抛异常、不能做重型计算，
-    否则会拖慢传感器回调甚至丢帧。
-
-    坐标系约定：CARLA 传感器局部坐标是 UE 左手系（x 前向、y 左向、z 向上）。
-    前端 RViz 俯视图用的是右手系（forward 前向、right 右向、up 向上），
-    因此这里把 y 取负，输出 [x, y, z] = [前向, 右向, 向上]，与前端
-    toScreen(forward, right) 的语义一致，避免点云左右镜像。
+    否则会拖慢传感器回调甚至丢帧。点为 [x, y, z]：x 前向、y 横向、z 向上。
     """
     try:
         raw = getattr(data, "raw_data", None)
@@ -414,7 +414,7 @@ def lidar_callback(data):
             base = index * 4
             points.append([
                 round(float(floats[base]), 2),
-                round(-float(floats[base + 1]), 2),  # y 左向 → 右向（取负）
+                round(float(floats[base + 1]), 2),
                 round(float(floats[base + 2]), 2),
             ])
         with state.lidar_lock:
@@ -1514,6 +1514,7 @@ def cleanup_camera():
             pass
         state.h264_encoder = None
     state.h264_enabled = False
+    state.h264_codec = ""
     with state.frame_lock:
         state.last_frame = None
 
@@ -1537,8 +1538,9 @@ class H264StreamEncoder:
     """H.264 硬件编码 + MPEG-TS 封装，用于高清流畅推流。
 
     相比原来的 MJPEG（每帧独立 JPEG），H.264 帧间压缩能把带宽降一个
-    数量级，配合浏览器 <video> 标签硬解，2K 也能流畅。优先用 Intel
-    QSV（h264_qsv）硬编码，失败则回退 libx264 软编。
+    数量级，配合浏览器 <video> 标签硬解，2K 也能流畅。编码器按顺序
+    自动探测：Intel QSV → NVIDIA NVENC → AMD AMF，三个硬件编码都
+    不可用才回退 libx264 软编——高清下软编是卡顿主因，必须优先硬编。
     """
 
     def __init__(self, width: int, height: int, fps: int, bitrate: int = 4_000_000):
@@ -1552,28 +1554,43 @@ class H264StreamEncoder:
         self._container = None
         self._pts = 0
         self._pix_fmt = "nv12"
+        # 实际选中的编码器名（_open 探测后填入）。
+        self.codec_name = ""
 
     def _open(self):
         if self._encoder is not None:
             return
-        # 优先 Intel QSV 硬编码，失败回退 libx264。
-        codec_name = "h264_qsv"
-        try:
-            enc = av.CodecContext.create(codec_name, "w")
-        except Exception:
-            codec_name = "libx264"
-            enc = av.CodecContext.create(codec_name, "w")
-        self._pix_fmt = "nv12" if codec_name == "h264_qsv" else "yuv420p"
-        enc.width = self.width
-        enc.height = self.height
-        enc.pix_fmt = self._pix_fmt
-        enc.bit_rate = self.bitrate
-        enc.framerate = self.fps
-        enc.gop_size = self.fps  # 每秒一个关键帧，便于快速起播/断线恢复
-        enc.open()
+        # 按顺序试硬件编码：创建 + 打开都成功才算可用。只测 create 不够，
+        # 有的机器上 create 能成功但 open 会失败（例如 FFmpeg 编了 QSV
+        # 但本机无 Intel GPU），那时必须继续往下试，不能直接判死刑。
+        # 全部失败才用 libx264 软编。
+        pix_fmt_for = lambda name: "nv12" if name in ("h264_qsv", "h264_nvenc") else "yuv420p"
+        enc = None
+        for candidate in ("h264_qsv", "h264_nvenc", "h264_amf", "libx264"):
+            try:
+                trial = av.CodecContext.create(candidate, "w")
+                trial.width = self.width
+                trial.height = self.height
+                trial.pix_fmt = pix_fmt_for(candidate)
+                trial.bit_rate = self.bitrate
+                trial.framerate = self.fps
+                trial.gop_size = self.fps  # 每秒一个关键帧，便于快速起播/断线恢复
+                if candidate == "libx264":
+                    # 软编用最低延迟配置：去掉 B 帧与前瞻，首帧立刻出包，
+                    # 否则前几帧 encode() 都返回空，直播起播慢且延迟大。
+                    trial.options = {"preset": "ultrafast", "tune": "zerolatency"}
+                trial.open()
+                enc = trial
+                self.codec_name = candidate
+                break
+            except Exception:
+                continue
+        if enc is None:
+            raise RuntimeError("无可用的 H.264 编码器")
+        self._pix_fmt = pix_fmt_for(self.codec_name)
         self._buf = io.BytesIO()
         self._container = av.open(self._buf, mode="w", format="mpegts")
-        stream = self._container.add_stream(codec_name, rate=self.fps)
+        stream = self._container.add_stream(self.codec_name, rate=self.fps)
         stream.width = self.width
         stream.height = self.height
         stream.pix_fmt = self._pix_fmt
@@ -1620,6 +1637,7 @@ class H264StreamEncoder:
             pass
         self._container = None
         self._encoder = None
+        self.codec_name = ""
 
 
 def camera_callback(image):
@@ -1751,17 +1769,29 @@ def spawn_camera(attached: bool = False):
         state.camera.listen(camera_callback)
         state.actors.append(state.camera)
         # 初始化 H.264 硬编码器（分辨率与相机一致）。
+        # 码率随分辨率缩放：720p 约 4.6Mbps，2K 约 14Mbps，固定 4Mbps 在高清下会糊。
         if _HAS_AV:
             try:
+                sw = int(state.stream_config.get("width", 1280))
+                sh = int(state.stream_config.get("height", 720))
+                sfps = max(1, int(state.stream_config.get("fps", 20)))
+                bitrate = max(4_000_000, min(20_000_000, int(sw * sh * sfps * 0.25)))
                 state.h264_encoder = H264StreamEncoder(
-                    width=int(state.stream_config.get("width", 1280)),
-                    height=int(state.stream_config.get("height", 720)),
-                    fps=max(1, int(state.stream_config.get("fps", 20))),
-                    bitrate=4_000_000,
+                    width=sw,
+                    height=sh,
+                    fps=sfps,
+                    bitrate=bitrate,
                 )
+                # 立即打开编码器做硬件探测，失败当场回退，编码器名写入状态供页面展示。
+                state.h264_encoder._open()
+                state.h264_codec = state.h264_encoder.codec_name
                 state.h264_enabled = True
-            except Exception:
+                logger.info("H.264 编码器：%s，%dx%d@%dfps，码率 %d bps", state.h264_codec, sw, sh, sfps, bitrate)
+            except Exception as exc:
+                state.h264_encoder = None
+                state.h264_codec = ""
                 state.h264_enabled = False
+                logger.warning("H.264 编码器初始化失败，将只有 MJPEG 可用：%s", exc)
         set_phase("等待摄像机帧", "摄像机已创建，等待第一帧图像")
         return True
     except Exception as exc:
@@ -2112,6 +2142,7 @@ def status_snapshot(include_world_details: bool = True):
             **state.stream_config,
             "encoded_fps": round(state.encoded_fps, 1),
             "frame_bytes": len(state.last_frame or b""),
+            "codec": state.h264_codec,
         },
         "platform": platform_snapshot(),
     }
@@ -2152,6 +2183,7 @@ def realtime_status_snapshot():
             **state.stream_config,
             "encoded_fps": round(state.encoded_fps, 1),
             "frame_bytes": frame_bytes,
+            "codec": state.h264_codec,
         },
         "platform": platform_snapshot(),
     }
@@ -2169,7 +2201,7 @@ def status_full():
 
 @app.get("/api/lidar")
 def lidar_points():
-    """返回最新一帧激光雷达点云（自车局部坐标，右手系：x 前向、y 右向、z 向上）。
+    """返回最新一帧激光雷达点云（传感器局部坐标：x 前向、y 横向、z 向上）。
 
     双屏 RViz 视图轮询本接口。无数据时返回 ok:false 而不是 500，
     前端据此显示模拟点云（明确标注 Demo）。

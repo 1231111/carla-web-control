@@ -85,10 +85,11 @@ def camera_stream():
 
 @router.get("/camera.h264")
 def camera_h264_stream():
-    """H.264 硬编码视频流（MPEG-TS 封装），供 <video> 标签低延迟高清播放。
+    """H.264 硬编码视频流（MPEG-TS 封装），供浏览器 MSE 硬解播放。
 
     相比 /camera.mjpg（逐帧 JPEG），H.264 帧间压缩带宽降低一个数量级，
-    浏览器用硬件解码，2K 也能流畅。需要 PyAV + Intel QSV 支持。
+    浏览器用硬件解码，高清也流畅。编码器后端自动探测 QSV/NVENC/AMF，
+    需要 PyAV；无 PyAV 时本接口无数据，前端会降级到 MJPEG。
     """
     controller_dependencies = require_peripheral_controller_dependencies()
     controller_dependencies.ensure_camera_operation()
