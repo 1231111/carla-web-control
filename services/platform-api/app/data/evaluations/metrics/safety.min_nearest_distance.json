@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "safety.min_nearest_distance",
+    "category": "safety",
+    "name": "最近 NPC 最小距离",
+    "type": "number",
+    "description": "全程自车与最近 NPC 的最小距离。",
+    "dataSource": "回放帧（自车与 NPC 位姿）",
+    "formula": "min(最近 NPC 距离)",
+    "unit": "m",
+    "threshold": 2.0,
+    "rule": "ge",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "trajectory.participants_finished_ratio",
+    "category": "trajectory",
+    "name": "参与者轨迹完成率",
+    "type": "number",
+    "description": "已触发参与者中走完轨迹（finished）的比例；无已触发参与者时无法判定。",
+    "dataSource": "回放帧（参与者 active/finished）",
+    "formula": "finished 数 / 已触发数",
+    "unit": "比率",
+    "threshold": 1.0,
+    "rule": "ge",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

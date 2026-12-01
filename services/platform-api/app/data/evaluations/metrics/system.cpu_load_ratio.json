@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "system.cpu_load_ratio",
+    "category": "system",
+    "name": "CPU 负载比",
+    "type": "number",
+    "description": "测评时刻 1 分钟平均负载 / CPU 核数；为测评时刻的节点快照，非 Run 全程统计。读不到时无法判定。",
+    "dataSource": "测评时刻节点信息",
+    "formula": "loadavg(1min) / cpuCount",
+    "unit": "比率",
+    "threshold": 1.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

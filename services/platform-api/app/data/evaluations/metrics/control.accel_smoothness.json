@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "control.accel_smoothness",
+    "category": "control",
+    "name": "加加速度均方根",
+    "type": "number",
+    "description": "纵向加速度变化率（jerk）的均方根。",
+    "dataSource": "回放帧（ego.accel）",
+    "formula": "RMS(d(accel)/dt)",
+    "unit": "m/s³",
+    "threshold": 5.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

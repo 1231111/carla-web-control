@@ -1,0 +1,11 @@
+fastapi==0.165.0
+uvicorn[standard]
+websockets
+pydantic
+# CARLA client (only needed for the real CARLA adapter, Phase 5).
+# The backend starts without it; /engine/connect {"adapter": "carla"}
+# reports a clear error instead. Install on the platform machine only.
+carla==0.9.16
+# JPEG encoding for the CARLA RGB camera stream (dev-grade polling;
+# production video path is WebRTC — see docs/architecture-carla.md).
+pillow==13.0.0

@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "localization.gnss_position_rmse",
+    "category": "localization",
+    "name": "GNSS 定位 RMSE",
+    "type": "number",
+    "description": "终态时刻实时扫描的 GNSS 位置误差统计；仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "终态时刻实时传感器扫描 errorStats.gnssPosition",
+    "formula": "扫描 RMSE",
+    "unit": "m",
+    "threshold": 0.5,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

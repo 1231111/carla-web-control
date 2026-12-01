@@ -1,0 +1,132 @@
+"""P15 回放记录的文件 JSON 存储。
+
+复用 P12 的存储抽象思路（JsonFileScenarioStorage）：每 Run 一个文件，
+原子写（tmp + os.replace），目录 services/platform-api/data/replays/，
+环境变量 AW_HIL_REPLAY_DIR 可覆盖。
+
+文件格式：{"format": "aw-hil-replay-file", "formatVersion": 1, "record": {...}}
+record 即 ReplayRecord（runId/scenarioId/version/snapshotHash/sampleRateHz/
+frames/events/gaps/createdAt 等）。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any, Protocol
+
+logger = logging.getLogger(__name__)
+
+REPLAY_FILE_FORMAT = "aw-hil-replay-file"
+REPLAY_FILE_FORMAT_VERSION = 1
+
+# P15：回放列表只读记录头，不读帧数组时仍需解析整个 JSON（单文件上限
+# 约 3 MB，列表规模可控），故 list() 直接 load 全记录后取摘要字段。
+
+
+def default_replay_dir() -> Path:
+    env = os.environ.get("AW_HIL_REPLAY_DIR")
+    if env:
+        return Path(env)
+    return Path(__file__).resolve().parent.parent / "data" / "replays"
+
+
+class ReplayStore(Protocol):
+    """回放记录存储抽象（P12 ScenarioStorage 的同款思路）。"""
+
+    def save(self, record: dict) -> None: ...
+
+    def load(self, run_id: str) -> dict: ...
+
+    def list(self) -> list[dict]: ...
+
+    def delete(self, run_id: str) -> bool: ...
+
+
+def replay_summary(record: dict) -> dict:
+    """从完整记录抽取列表摘要（不含 frames/events，体积小）。"""
+    return {
+        "runId": record.get("runId"),
+        "recordId": record.get("recordId"),
+        "scenarioId": record.get("scenarioId"),
+        "scenarioName": record.get("scenarioName"),
+        "version": record.get("version"),
+        "engine": record.get("engine"),
+        "terminalState": record.get("terminalState"),
+        "terminalReason": record.get("terminalReason"),
+        "sampleRateHz": record.get("sampleRateHz"),
+        "frameCount": len(record.get("frames") or []),
+        "durationSec": record.get("durationSec"),
+        "truncated": bool(record.get("truncated")),
+        "gapCount": len(record.get("gaps") or []),
+        # P18（additive）：事件数，供数据中心编目 Event 类别计数；
+        # list() 本来就全量加载记录，不新增 IO。
+        "eventCount": len(record.get("events") or []),
+        "createdAt": record.get("createdAt"),
+    }
+
+
+class JsonFileReplayStore:
+    """文件 JSON 回放存储：每 Run 一个 <runId>.json。"""
+
+    def __init__(self, directory: str | Path | None = None):
+        self.directory = Path(directory) if directory else default_replay_dir()
+
+    def _path(self, run_id: str) -> Path:
+        safe = run_id.replace("/", "_").replace("\\", "_")
+        return self.directory / f"{safe}.json"
+
+    def save(self, record: dict) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "format": REPLAY_FILE_FORMAT,
+            "formatVersion": REPLAY_FILE_FORMAT_VERSION,
+            "record": record,
+        }
+        path = self._path(str(record.get("runId")))
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+
+    def load(self, run_id: str) -> dict:
+        path = self._path(run_id)
+        if not path.exists():
+            raise FileNotFoundError(f"replay record not found: {run_id}")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            raise ValueError(f"replay record is corrupt: {run_id}") from exc
+        if not isinstance(data, dict) or data.get("format") != REPLAY_FILE_FORMAT:
+            raise ValueError(f"replay record is corrupt: {run_id}")
+        record = data.get("record")
+        if not isinstance(record, dict) or record.get("runId") != run_id:
+            raise ValueError(f"replay record is corrupt: {run_id}")
+        return record
+
+    def list(self) -> list[dict]:
+        if not self.directory.exists():
+            return []
+        summaries: list[dict] = []
+        for path in sorted(self.directory.glob("*.json")):
+            try:
+                record = self.load(path.stem)
+            except (FileNotFoundError, ValueError) as exc:
+                # 损坏文件跳过并记日志，不破坏列表（与 P12 场景存储同款）。
+                logger.warning("Skipping replay file %s: %s", path.name, exc)
+                continue
+            summaries.append(replay_summary(record))
+        summaries.sort(key=lambda s: s.get("createdAt") or "", reverse=True)
+        return summaries
+
+    def delete(self, run_id: str) -> bool:
+        path = self._path(run_id)
+        if not path.exists():
+            return False
+        path.unlink()
+        return True
+
+
+def make_replay_store(directory: str | Path | None = None) -> JsonFileReplayStore:
+    return JsonFileReplayStore(directory)

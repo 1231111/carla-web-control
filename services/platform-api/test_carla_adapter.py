@@ -1,0 +1,171 @@
+"""Tests for the real CARLA adapter (Phase 5).
+
+No CARLA server is needed: the mapping helpers are pure functions, and the
+connection test only asserts the *failure* path (nothing listens on the
+test port) is clean and structured. End-to-end runs against a real server
+are covered by deploy/carla/README.md, not here.
+Run:  cd services/platform-api && ../../.venv/bin/python -m unittest test_carla_adapter -v
+"""
+
+import asyncio
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from app.carla_adapter import (  # noqa: E402
+    CARLA_DEFAULT_PORT,
+    control_to_carla,
+    carla_to_sim_xy,
+    carla_yaw_to_sim_deg,
+    npc_type_from_blueprint,
+    norm_deg,
+    sim_yaw_to_carla_deg,
+    traffic_light_phase,
+    CARLAAdapter,
+)
+
+
+class TestMapping(unittest.TestCase):
+    def test_xy_north_flip(self):
+        # CARLA +Y is south; platform +Y is north.
+        self.assertEqual(carla_to_sim_xy(10.0, 20.0), (10.0, -20.0))
+        self.assertEqual(carla_to_sim_xy(-3.5, -70.0), (-3.5, 70.0))
+
+    def test_yaw_sign_flip(self):
+        # CARLA yaw is clockwise from +X; platform yaw is CCW from +X.
+        self.assertAlmostEqual(carla_yaw_to_sim_deg(0.0), 0.0)
+        self.assertAlmostEqual(carla_yaw_to_sim_deg(90.0), -90.0)
+        self.assertAlmostEqual(carla_yaw_to_sim_deg(-90.0), 90.0)
+        self.assertAlmostEqual(carla_yaw_to_sim_deg(180.0), 180.0)
+        self.assertAlmostEqual(carla_yaw_to_sim_deg(270.0), 90.0)
+
+    def test_yaw_roundtrip(self):
+        for deg in (-180.0, -135.5, -90.0, 0.0, 45.0, 90.0, 179.9):
+            got = carla_yaw_to_sim_deg(sim_yaw_to_carla_deg(deg))
+            # -180 and +180 are the same heading; compare angular difference.
+            self.assertAlmostEqual(norm_deg(got - deg), 0.0)
+
+    def test_norm_deg(self):
+        self.assertAlmostEqual(norm_deg(360.0), 0.0)
+        self.assertAlmostEqual(norm_deg(-270.0), 90.0)
+        self.assertAlmostEqual(norm_deg(540.0), 180.0)
+
+    def test_npc_types(self):
+        self.assertEqual(
+            npc_type_from_blueprint("vehicle.mercedes.bus", 12.0), "bus")
+        self.assertEqual(
+            npc_type_from_blueprint("vehicle.mercedes.sprinter", 5.9),
+            "van")
+        self.assertEqual(
+            npc_type_from_blueprint("vehicle.mini.cooper_s", 3.8),
+            "hatchback")
+        self.assertEqual(
+            npc_type_from_blueprint("vehicle.tesla.model3", 4.7), "sedan")
+        self.assertEqual(
+            npc_type_from_blueprint("vehicle.jeep.wrangler", 5.2), "suv")
+
+    def test_traffic_light(self):
+        self.assertEqual(traffic_light_phase("Red"), "red")
+        self.assertEqual(traffic_light_phase("Yellow"), "yellow")
+        self.assertEqual(traffic_light_phase("Green"), "green")
+        self.assertEqual(traffic_light_phase("Off"), "green")
+
+    def test_control_clamping(self):
+        c = control_to_carla({"throttle": 2.0, "steer": -3.0,
+                              "brake": 0.5, "reverse": True})
+        self.assertEqual(c, {"throttle": 1.0, "steer": -1.0, "brake": 0.5,
+                             "reverse": True, "hand_brake": False})
+        c = control_to_carla({})
+        self.assertEqual(c["throttle"], 0.0)
+        self.assertEqual(c["steer"], 0.0)
+
+
+class TestAdapterNoServer(unittest.TestCase):
+    def test_status_disconnected(self):
+        a = CARLAAdapter()
+        st = asyncio.run(a.get_status())
+        self.assertFalse(st["connected"])
+        self.assertEqual(st["adapter"], "carla")
+        self.assertFalse(st["capabilities"]["available"])
+
+    def test_connect_refused_is_structured(self):
+        # Nothing listens on this port: connect must fail cleanly and the
+        # adapter must stay disconnected (no exception, no false claim).
+        a = CARLAAdapter()
+        res = asyncio.run(a.connect(
+            {"host": "127.0.0.1", "port": 29999, "timeout": 2.0}))
+        self.assertFalse(res["connected"])
+        self.assertIn("127.0.0.1:29999", res["reason"])
+        self.assertFalse(a.connected)
+
+    def test_ops_without_connection_raise(self):
+        a = CARLAAdapter()
+        with self.assertRaises(RuntimeError):
+            asyncio.run(a.start_run({"npcCount": 4}))
+        with self.assertRaises(RuntimeError):
+            asyncio.run(a.load_map("Town03"))
+
+    def test_idle_snapshot_shape(self):
+        # The idle snapshot must carry every key the frontend/WS expects.
+        a = CARLAAdapter()
+        snap = a.snapshot()
+        for key in ("runId", "status", "frameId", "simulationTime", "ego",
+                    "npcs", "trafficLight", "ttc", "collisions", "events",
+                    "environment", "bsmCount", "sensors"):
+            self.assertIn(key, snap)
+        for key in ("x", "y", "yaw", "speed", "steer", "throttle",
+                    "brake", "gear", "accel"):
+            self.assertIn(key, snap["ego"])
+
+    def test_sim_view_for_precision_endpoints(self):
+        # precision_report / WS read adapter.sim.* — the view must exist
+        # and answer even before any run.
+        a = CARLAAdapter()
+        self.assertEqual(a.sim.bsm_records, [])
+        self.assertEqual(a.sim.environment["friction"], 0.8)
+        self.assertEqual(a.sim.dynamics_model, "carla")
+        stats = a.sim.step_time_stats()
+        self.assertEqual(stats["count"], 0)
+
+    def test_latest_lidar_empty(self):
+        a = CARLAAdapter()
+        self.assertEqual(a.latest_lidar(), {"frame": -1, "count": 0,
+                                            "points": []})
+
+
+class TestAutoConnect(unittest.TestCase):
+    """AW_HIL_ADAPTER=carla startup retry (app/main.py).
+
+    No server is involved: the task must retry in the background without
+    blocking startup, and must stop once the user explicitly picks Demo.
+    """
+
+    def test_stops_when_user_picks_demo(self):
+        import os
+        from app import main as app_main
+        manager = app_main.manager
+        manager.connected = False
+        manager.adapter_name = "demo"
+        manager.adapter = manager.demo
+        os.environ["CARLA_HOST"] = "127.0.0.1"
+        os.environ["CARLA_PORT"] = "29999"  # nothing listens here
+
+        async def _run():
+            task = asyncio.create_task(app_main._autoconnect_carla_task())
+            await asyncio.sleep(2)
+            # User explicitly connects Demo while retries are pending.
+            manager.connected = True
+            manager.adapter_name = "demo"
+            manager.adapter = manager.demo
+            await asyncio.wait_for(task, timeout=15)
+            self.assertTrue(task.done())
+            self.assertEqual(manager.adapter_name, "demo")
+            manager.connected = False
+
+        asyncio.run(_run())
+
+
+if __name__ == "__main__":
+    unittest.main()

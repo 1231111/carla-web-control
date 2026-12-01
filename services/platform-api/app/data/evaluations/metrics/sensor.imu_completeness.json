@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "sensor.imu_completeness",
+    "category": "sensor",
+    "name": "IMU 数据完整率",
+    "type": "number",
+    "description": "终态时刻实时扫描的 IMU 分区有数据且状态正常为 1，否则为 0。仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "终态时刻实时传感器扫描 imu 分区",
+    "formula": "有数据且 ok ? 1 : 0",
+    "unit": "比率",
+    "threshold": 1.0,
+    "rule": "eq",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

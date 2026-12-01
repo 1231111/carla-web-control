@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "localization.ultrasonic_range_rmse",
+    "category": "localization",
+    "name": "超声波测距 RMSE",
+    "type": "number",
+    "description": "终态时刻实时扫描的超声波测距误差统计；仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "终态时刻实时传感器扫描 errorStats.ultrasonicRange",
+    "formula": "扫描 RMSE",
+    "unit": "m",
+    "threshold": 0.15,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

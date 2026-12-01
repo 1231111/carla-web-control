@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "perception.radar_velocity_rmse",
+    "category": "perception",
+    "name": "雷达径向速度 RMSE",
+    "type": "number",
+    "description": "终态时刻实时扫描的雷达径向速度误差统计；阈值沿用 A14（≤0.60 m/s）。仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "终态时刻实时传感器扫描 errorStats.radarRadialVelocity",
+    "formula": "扫描 RMSE",
+    "unit": "m/s",
+    "threshold": 0.6,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

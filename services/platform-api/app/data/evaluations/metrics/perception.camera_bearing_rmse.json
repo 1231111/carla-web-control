@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "perception.camera_bearing_rmse",
+    "category": "perception",
+    "name": "摄像头方位角 RMSE",
+    "type": "number",
+    "description": "终态时刻实时扫描的摄像头方位角误差统计；阈值沿用 A14（≤1.0°）。仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "终态时刻实时传感器扫描 errorStats.cameraBearingDeg",
+    "formula": "扫描 RMSE",
+    "unit": "°",
+    "threshold": 1.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

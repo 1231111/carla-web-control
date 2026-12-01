@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "dynamics.yaw_gain_ratio",
+    "category": "dynamics",
+    "name": "横摆增益比（实测/理论）",
+    "type": "number",
+    "description": "稳态段实测横摆增益（偏航角速度/前轮转角）中位数与线性自行车模型理论稳态增益之比；阈值沿用 A14（偏差 ≤5%，10 m/s 工况）——此处按每帧速度逐帧算理论值。运动学模型或稳态样本不足时无法判定。",
+    "dataSource": "回放帧（偏航角/速度/转向）+ Run 绑定动力学参数",
+    "formula": "median(实测增益 / 理论增益)",
+    "unit": "比率",
+    "threshold": 0.05,
+    "rule": "abs_dev_le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

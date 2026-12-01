@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "execution.sim_rate_hz",
+    "category": "execution",
+    "name": "仿真帧率",
+    "type": "number",
+    "description": "回放帧数 / 时长；缺回放时取 Run 历史 frames / simulationTime。标称 20 Hz，允许定时抖动。",
+    "dataSource": "回放帧 / Run 历史",
+    "formula": "帧数 / 仿真时长",
+    "unit": "Hz",
+    "threshold": 19.0,
+    "rule": "ge",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

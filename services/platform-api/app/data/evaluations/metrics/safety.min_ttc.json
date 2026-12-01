@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "safety.min_ttc",
+    "category": "safety",
+    "name": "最小碰撞时间",
+    "type": "number",
+    "description": "全程最小 TTC：逐帧按最近 NPC 的接近速度计算，与仿真 _update_ttc 同法（速度由位姿速度与偏航角还原）。无接近 encounter 时无法判定。",
+    "dataSource": "回放帧（自车与 NPC 位姿/速度）",
+    "formula": "min(dist / closing)，closing > 0.1 m/s 的帧",
+    "unit": "s",
+    "threshold": 2.0,
+    "rule": "ge",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

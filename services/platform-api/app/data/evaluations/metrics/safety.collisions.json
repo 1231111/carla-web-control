@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "safety.collisions",
+    "category": "safety",
+    "name": "碰撞总数",
+    "type": "count",
+    "description": "Run 全程累计碰撞次数（回放末帧累计值，缺回放时取 Run 历史）。",
+    "dataSource": "回放帧 collisions / Run 历史",
+    "formula": "末帧 collisions",
+    "unit": "次",
+    "threshold": 0,
+    "rule": "eq",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

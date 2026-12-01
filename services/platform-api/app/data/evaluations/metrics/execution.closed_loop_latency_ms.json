@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "execution.closed_loop_latency_ms",
+    "category": "execution",
+    "name": "闭环指令延迟均值",
+    "type": "number",
+    "description": "实时闭环指令延迟统计均值；仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "实时延迟统计 latency_stats",
+    "formula": "最近 1000 条延迟均值",
+    "unit": "ms",
+    "threshold": 10.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

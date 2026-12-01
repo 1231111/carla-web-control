@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "execution.bsm_vut_count",
+    "category": "execution",
+    "name": "BSM 网联车辆数",
+    "type": "count",
+    "description": "参与 BSM 生成的网联车辆数；阈值 4 为需求书 §2.4 原文（至少 4 辆网联车）。",
+    "dataSource": "Run 历史 bsmVutCount",
+    "formula": "bsmVutCount",
+    "unit": "辆",
+    "threshold": 4,
+    "rule": "ge",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

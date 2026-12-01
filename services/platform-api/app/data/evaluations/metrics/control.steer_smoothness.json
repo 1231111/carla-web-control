@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "control.steer_smoothness",
+    "category": "control",
+    "name": "转向角速度均方根",
+    "type": "number",
+    "description": "前轮转角变化率的均方根（回放 steer 为归一化值，×0.55 rad 换算为前轮转角）。",
+    "dataSource": "回放帧（ego.steer）",
+    "formula": "RMS(d(steerDeg)/dt)",
+    "unit": "°/s",
+    "threshold": 60.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

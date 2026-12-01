@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "system.memory_usage_pct",
+    "category": "system",
+    "name": "内存占用率",
+    "type": "number",
+    "description": "测评时刻节点内存占用率（/proc/meminfo）；为测评时刻的节点快照，非 Run 全程统计。读不到时无法判定。",
+    "dataSource": "测评时刻节点信息",
+    "formula": "(MemTotal - MemAvailable) / MemTotal × 100",
+    "unit": "%",
+    "threshold": 90.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

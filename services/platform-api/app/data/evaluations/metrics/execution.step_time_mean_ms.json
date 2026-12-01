@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "execution.step_time_mean_ms",
+    "category": "execution",
+    "name": "平均单步耗时",
+    "type": "number",
+    "description": "实时步耗时统计均值；阈值沿用 A14（<5 ms，即 impliedMaxFps >60，为 §2.9.1 单场景 ≥60fps 的代码侧代理指标）。统计窗口为最近 1000 步（跨 Run 共享），仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "实时步耗时统计 step_time_stats",
+    "formula": "最近 1000 步耗时均值",
+    "unit": "ms",
+    "threshold": 5.0,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

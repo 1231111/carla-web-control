@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "perception.radar_range_rmse",
+    "category": "perception",
+    "name": "雷达测距 RMSE",
+    "type": "number",
+    "description": "终态时刻实时扫描的雷达测距误差统计；阈值沿用 A14（≤0.30 m）。仅当实时状态仍属本 Run 时有效。",
+    "dataSource": "终态时刻实时传感器扫描 errorStats.radarRange",
+    "formula": "扫描 RMSE",
+    "unit": "m",
+    "threshold": 0.3,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}

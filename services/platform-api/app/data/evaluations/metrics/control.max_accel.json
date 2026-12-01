@@ -1,0 +1,21 @@
+{
+  "format": "aw-hil-evaluation-file",
+  "formatVersion": 1,
+  "kind": "metrics",
+  "record": {
+    "id": "control.max_accel",
+    "category": "control",
+    "name": "最大加速度幅值",
+    "type": "number",
+    "description": "全程 |加速度| 的最大值。",
+    "dataSource": "回放帧（ego.accel）",
+    "formula": "max(|accel|)",
+    "unit": "m/s²",
+    "threshold": 3.5,
+    "rule": "le",
+    "validity": "valid",
+    "version": 1,
+    "createdAt": "2026-12-01T09:04:26.044456+00:00",
+    "updatedAt": "2026-12-01T09:04:26.044456+00:00"
+  }
+}
