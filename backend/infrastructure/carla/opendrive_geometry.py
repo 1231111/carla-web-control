@@ -1,0 +1,666 @@
+"""OpenDRIVE 真值几何：把 CARLA 地图的 OpenDRIVE 描述解析成可直接绘制的路面/标线/斑马线。
+
+为什么不用 waypoint API
+-----------------------
+`carla.Map.get_waypoint()` 给的是"离散采样的车道中心点"，它有两个硬伤：
+
+1. 路口内（`waypoint.is_junction is True`）没有相邻车道链，`get_left_lane()` /
+   `get_right_lane()` 一律返回 `None`。自车一旦落在路口连接的 road 上，
+   就只能拿到 1 条 3.5m 宽的带，整条多车道路 + 路口全部丢失。
+2. 车道标线类型只能从 ego 所在车道的 `left_lane_marking` / `right_lane_marking`
+   反推，同一条路上的其它分隔线（双黄线、白实线）拿不到。
+
+OpenDRIVE（xodr）才是 CARLA 场景真正的数据源：路面由 `<road>` 的参考线 +
+左右 `<lane>` 宽度还原，标线由 `<lane><roadMark>` 给出 type/color/width，
+斑马线是 `<object type="crosswalk">` 的 `<outline>` 多边形，都是世界真值。
+
+坐标约定
+--------
+OpenDRIVE：x 东、y 北、hdg 从 +x 逆时针，`t > 0` 在参考线左侧。
+CARLA / 前端：x 前、y 右、z 上（ego 局部）。
+本模块对外只输出 **ego 局部坐标 [前向, 右向]**，与点云、检测框同一坐标系。
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
+from typing import Any
+
+
+# 路面（沥青）与硬质铺装分开：driving/shoulder 涂沥青，sidewalk 涂浅灰。
+ASPHALT_LANE_TYPES = frozenset({
+    "driving", "shoulder", "parking", "biking", "bidirectional",
+    "entry", "exit", "onramp", "offramp", "connectingRamp", "slipLane",
+})
+WALK_LANE_TYPES = frozenset({"sidewalk", "walking", "crosswalk"})
+
+# 采样步长（米）。1.0m 在半径 15m 的弯道上弦高约 2cm，屏幕上看不出来。
+SAMPLE_STEP = 1.0
+# 标线折线单独加密：虚线要看清 2m 段长，0.5m 采样才不抖。
+MARK_SAMPLE_STEP = 0.5
+
+
+def _num(el: ET.Element, name: str, default: float = 0.0) -> float:
+    raw = el.get(name)
+    if raw is None:
+        return default
+    try:
+        return float(raw)
+    except (TypeError, ValueError):
+        return default
+
+
+@dataclass
+class _Geometry:
+    """一条 road 的 planView 单段（line / arc / spiral / poly3）。"""
+
+    s: float
+    x: float
+    y: float
+    hdg: float
+    length: float
+    kind: str
+    curvature: float = 0.0
+    curv_start: float = 0.0
+    curv_end: float = 0.0
+    poly: tuple[float, float, float, float] = (0.0, 0.0, 0.0, 0.0)
+    _table: list[tuple[float, float, float]] | None = None  # spiral 预积分表 (s, x, y, hdg)
+
+    def point(self, ds: float) -> tuple[float, float, float]:
+        """返回该段内 ds（0..length）处的世界坐标与航向角。"""
+        if ds <= 0.0:
+            return self.x, self.y, self.hdg
+        if self.kind == "line":
+            return (self.x + ds * math.cos(self.hdg),
+                    self.y + ds * math.sin(self.hdg),
+                    self.hdg)
+        if self.kind == "arc":
+            k = self.curvature
+            if abs(k) < 1e-9:
+                return (self.x + ds * math.cos(self.hdg),
+                        self.y + ds * math.sin(self.hdg),
+                        self.hdg)
+            h = self.hdg + k * ds
+            return (self.x + (math.sin(h) - math.sin(self.hdg)) / k,
+                    self.y - (math.cos(h) - math.cos(self.hdg)) / k,
+                    h)
+        if self.kind == "poly3":
+            a, b, c, d = self.poly
+            v = a + b * ds + c * ds * ds + d * ds ** 3
+            return (self.x + ds * math.cos(self.hdg) - v * math.sin(self.hdg),
+                    self.y + ds * math.sin(self.hdg) + v * math.cos(self.hdg),
+                    self.hdg)
+        # spiral：曲率线性变化，按 0.25m 数值积分后查表。
+        if self._table is None:
+            self._build_spiral()
+        table = self._table or []
+        if not table:
+            return self.x, self.y, self.hdg
+        idx = min(len(table) - 1, max(0, int(ds / 0.25)))
+        return table[idx]
+
+    def _build_spiral(self) -> None:
+        step = 0.25
+        n = max(1, int(math.ceil(self.length / step)))
+        x, y, h = self.x, self.y, self.hdg
+        table = [(0.0, x, y, h)]
+        for i in range(n):
+            ds = min(step, self.length - i * step)
+            if ds <= 0:
+                break
+            k = self.curv_start + (self.curv_end - self.curv_start) * ((i * step + ds / 2) / max(self.length, 1e-6))
+            h_mid = h + k * ds / 2
+            x += ds * math.cos(h_mid)
+            y += ds * math.sin(h_mid)
+            h += k * ds
+            table.append((i * step + ds, x, y, h))
+        self._table = table
+
+
+@dataclass
+class _LaneDef:
+    """某 laneSection 内的一条车道。"""
+
+    lane_id: int
+    lane_type: str
+    widths: list[tuple[float, float, float, float, float]]  # (sOffset, a, b, c, d) 相对 section 起点
+    marks: list[dict[str, Any]]  # 该车道外侧边界的标线定义（按 sOffset 分段）
+
+    def width_at(self, ds: float) -> float:
+        """ds = 距 laneSection 起点的距离。"""
+        total = 0.0
+        for s_off, a, b, c, d in self.widths:
+            if ds + 1e-9 >= s_off:
+                u = ds - s_off
+                total = a + b * u + c * u * u + d * u * u * u
+        if not self.widths:
+            return 0.0
+        return total
+
+
+@dataclass
+class _LaneSection:
+    s: float
+    left: list[_LaneDef]
+    right: list[_LaneDef]
+    center_marks: list[dict[str, Any]]  # 参考线上的标线（双黄线等）
+    lane_offsets: list[tuple[float, float, float, float, float]]  # 相对 road 起点的 laneOffset
+
+    def lane_offset_at(self, s_abs: float) -> float:
+        total = 0.0
+        for s_off, a, b, c, d in self.lane_offsets:
+            if s_abs + 1e-9 >= s_off:
+                u = s_abs - s_off
+                total = a + b * u + c * u * u + d * u * u * u
+        return total
+
+
+@dataclass
+class _Crosswalk:
+    road_id: int
+    s: float
+    t: float
+    hdg: float
+    width: float
+    length: float
+    corners: list[tuple[float, float]]  # cornerLocal (u, v)
+
+
+@dataclass
+class _Road:
+    road_id: int
+    junction_id: int
+    length: float
+    geoms: list[_Geometry]
+    sections: list[_LaneSection]
+    crosswalks: list[_Crosswalk]
+    bbox: tuple[float, float, float, float]
+
+    def frame_at(self, s_abs: float) -> tuple[float, float, float]:
+        """参考线在 s 处的位置与航向。"""
+        s = min(max(s_abs, 0.0), self.length)
+        geom = self.geoms[0] if self.geoms else None
+        for g in self.geoms:
+            if s + 1e-9 >= g.s:
+                geom = g
+            else:
+                break
+        if geom is None:
+            return 0.0, 0.0, 0.0
+        return geom.point(s - geom.s)
+
+    def section_at(self, s_abs: float) -> _LaneSection | None:
+        chosen = None
+        for sec in self.sections:
+            if s_abs + 1e-9 >= sec.s:
+                chosen = sec
+            else:
+                break
+        return chosen
+
+
+def _parse_mark(el: ET.Element) -> dict[str, Any]:
+    return {
+        "type": (el.get("type") or "none").strip().lower(),
+        "color": (el.get("color") or "white").strip().lower(),
+        "width": _num(el, "width", 0.125),
+        "s_offset": _num(el, "sOffset", 0.0),
+    }
+
+
+def _parse_road(el: ET.Element) -> _Road | None:
+    road_id = int(el.get("id", "-1"))
+    junction_id = int(el.get("junction", "-1") or "-1")
+    length = _num(el, "length", 0.0)
+    geoms: list[_Geometry] = []
+    for g in el.findall("planView/geometry"):
+        kind = "line"
+        curvature = 0.0
+        curv_start = curv_end = 0.0
+        poly = (0.0, 0.0, 0.0, 0.0)
+        child = None
+        for c in g:
+            child = c
+            break
+        if child is not None:
+            tag = child.tag
+            if tag == "arc":
+                kind = "arc"
+                curvature = _num(child, "curvature", 0.0)
+            elif tag == "spiral":
+                kind = "spiral"
+                curv_start = _num(child, "curvStart", 0.0)
+                curv_end = _num(child, "curvEnd", 0.0)
+            elif tag == "poly3":
+                kind = "poly3"
+                poly = (_num(child, "a"), _num(child, "b"), _num(child, "c"), _num(child, "d"))
+        geoms.append(_Geometry(
+            s=_num(g, "s"), x=_num(g, "x"), y=_num(g, "y"), hdg=_num(g, "hdg"),
+            length=_num(g, "length"), kind=kind, curvature=curvature,
+            curv_start=curv_start, curv_end=curv_end, poly=poly,
+        ))
+    if not geoms:
+        return None
+    geoms.sort(key=lambda item: item.s)
+
+    lane_offsets: list[tuple[float, float, float, float, float]] = []
+    for lo in el.findall("lanes/laneOffset"):
+        lane_offsets.append((_num(lo, "s"), _num(lo, "a"), _num(lo, "b"), _num(lo, "c"), _num(lo, "d")))
+
+    sections: list[_LaneSection] = []
+    for sec in el.findall("lanes/laneSection"):
+        left: list[_LaneDef] = []
+        right: list[_LaneDef] = []
+        center_marks: list[dict[str, Any]] = []
+        for side_tag, bucket in (("left", left), ("right", right)):
+            side = sec.find(side_tag)
+            if side is None:
+                continue
+            for ln in side.findall("lane"):
+                widths = []
+                for w in ln.findall("width"):
+                    widths.append((_num(w, "sOffset", 0.0), _num(w, "a", 0.0),
+                                   _num(w, "b", 0.0), _num(w, "c", 0.0), _num(w, "d", 0.0)))
+                marks = [_parse_mark(m) for m in ln.findall("roadMark")]
+                bucket.append(_LaneDef(
+                    lane_id=int(ln.get("id", "0")),
+                    lane_type=(ln.get("type") or "driving").strip().lower(),
+                    widths=widths or [(0.0, 0.0, 0.0, 0.0, 0.0)],
+                    marks=marks,
+                ))
+        center = sec.find("center")
+        if center is not None:
+            for ln in center.findall("lane"):
+                for m in ln.findall("roadMark"):
+                    center_marks.append(_parse_mark(m))
+        # 左侧 lane id 递增（1,2,3... 越靠外越大），右侧递减（-1,-2,-3...）
+        left.sort(key=lambda item: item.lane_id)
+        right.sort(key=lambda item: item.lane_id, reverse=True)
+        sections.append(_LaneSection(
+            s=_num(sec, "s", 0.0), left=left, right=right,
+            center_marks=center_marks, lane_offsets=lane_offsets,
+        ))
+    if not sections:
+        return None
+    sections.sort(key=lambda item: item.s)
+
+    crosswalks: list[_Crosswalk] = []
+    for obj in el.findall("objects/object"):
+        if (obj.get("type") or "").strip().lower() != "crosswalk":
+            continue
+        corners = []
+        for c in obj.findall("outline/cornerLocal"):
+            corners.append((_num(c, "u"), _num(c, "v")))
+        if len(corners) < 3:
+            continue
+        crosswalks.append(_Crosswalk(
+            road_id=road_id, s=_num(obj, "s"), t=_num(obj, "t"), hdg=_num(obj, "hdg"),
+            width=_num(obj, "width", 3.0), length=_num(obj, "length", 6.0), corners=corners,
+        ))
+
+    # 包围盒（用参考线端点粗估，够做查询预筛）
+    xs, ys = [], []
+    for g in geoms:
+        for ds in (0.0, g.length):
+            px, py, _ = g.point(ds)
+            xs.append(px)
+            ys.append(py)
+    pad = 40.0  # 路宽 + 人行道 + 余量
+    bbox = (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
+
+    return _Road(road_id=road_id, junction_id=junction_id, length=length,
+                 geoms=geoms, sections=sections, crosswalks=crosswalks, bbox=bbox)
+
+
+def _sample_marks(marks: list[dict[str, Any]], sec_span: float) -> list[dict[str, Any]]:
+    """把一条边界上的 roadMark 按 sOffset 分段，返回 [(s_from, s_to, mark)]。"""
+    if not marks:
+        return []
+    ordered = sorted(marks, key=lambda m: m["s_offset"])
+    out = []
+    for idx, m in enumerate(ordered):
+        start = m["s_offset"]
+        end = ordered[idx + 1]["s_offset"] if idx + 1 < len(ordered) else sec_span
+        if end <= start + 1e-6:
+            continue
+        out.append({"from": start, "to": end, "mark": m})
+    return out
+
+
+class OpenDriveGeometry:
+    """按地图缓存解析结果；`snapshot()` 输出 ego 局部坐标的绘制数据。"""
+
+    _cache: dict[str, "OpenDriveGeometry"] = {}
+    _cache_lock = threading.Lock()
+
+    def __init__(self, xodr_text: str, map_name: str):
+        self.map_name = map_name
+        root = ET.fromstring(xodr_text)
+        self.roads: list[_Road] = []
+        for el in root.findall("road"):
+            road = _parse_road(el)
+            if road is not None:
+                self.roads.append(road)
+        self.junctions = sorted({r.junction_id for r in self.roads if r.junction_id >= 0})
+
+    @classmethod
+    def for_map(cls, carla_map: Any) -> "OpenDriveGeometry | None":
+        try:
+            name = str(carla_map.name)
+        except Exception:
+            return None
+        with cls._cache_lock:
+            cached = cls._cache.get(name)
+        if cached is not None:
+            return cached
+        try:
+            xodr = carla_map.to_opendrive()
+        except Exception:
+            return None
+        if not xodr:
+            return None
+        geom = cls(xodr, name)
+        with cls._cache_lock:
+            cls._cache[name] = geom
+            if len(cls._cache) > 4:
+                for key in list(cls._cache)[:-4]:
+                    cls._cache.pop(key, None)
+        return geom
+
+    # ------------------------------------------------------------------
+    # 主查询
+    # ------------------------------------------------------------------
+    def snapshot(self, ego_x: float, ego_y: float, yaw_deg: float, *,
+                 max_ahead: float = 90.0, max_behind: float = 40.0,
+                 max_lateral: float = 55.0,
+                 crosswalk_world_points: list[Any] | None = None) -> dict[str, Any]:
+        yaw = math.radians(yaw_deg)
+        cos_y, sin_y = math.cos(yaw), math.sin(yaw)
+
+        def to_ego(wx: float, wy: float) -> tuple[float, float]:
+            dx, dy = wx - ego_x, wy - ego_y
+            return (dx * cos_y + dy * sin_y, -dx * sin_y + dy * cos_y)
+
+        def in_range(fwd: float, right: float) -> bool:
+            return (-max_behind - 6.0) <= fwd <= (max_ahead + 6.0) and abs(right) <= (max_lateral + 8.0)
+
+        surfaces: list[dict[str, Any]] = []
+        markings: list[dict[str, Any]] = []
+        crosswalks: list[dict[str, Any]] = []
+
+        reach = max(max_ahead, max_behind) + max_lateral
+        x_min, x_max = ego_x - reach, ego_x + reach
+        y_min, y_max = ego_y - reach, ego_y + reach
+
+        for road in self.roads:
+            bx0, by0, bx1, by1 = road.bbox
+            if bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max:
+                continue
+            self._emit_road(road, to_ego, in_range, surfaces, markings)
+
+        for road in self.roads:
+            if not road.crosswalks:
+                continue
+            bx0, by0, bx1, by1 = road.bbox
+            if bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max:
+                continue
+            for cw in road.crosswalks:
+                poly = self._crosswalk_polygon(road, cw, to_ego)
+                if len(poly) >= 3:
+                    crosswalks.append({"polygon": poly})
+
+        # 斑马线以 `carla.Map.get_crosswalks()` 为准（实测它返回的是每条斑马线的
+        # 四个角点：两端各两点，端边长约 2.5~3.2m），xodr 的 <object type="crosswalk">
+        # 的 s/t 与场景里实际摆放的斑马线 mesh 相差 4~7m，不可用，只作兜底。
+        if crosswalk_world_points:
+            quads = self._crosswalk_quads(crosswalk_world_points, to_ego, in_range)
+            if quads:
+                crosswalks = quads
+
+        return {
+            "map": self.map_name,
+            "surfaces": surfaces,
+            "markings": markings,
+            "crosswalks": crosswalks,
+            "junctions": self.junctions,
+        }
+
+    # ------------------------------------------------------------------
+    def _emit_road(self, road: _Road, to_ego, in_range, surfaces, markings) -> None:
+        """逐 laneSection 生成路面多边形与标线折线（ego 局部坐标）。"""
+        for sec_idx, sec in enumerate(road.sections):
+            s_start = sec.s
+            s_end = road.sections[sec_idx + 1].s if sec_idx + 1 < len(road.sections) else road.length
+            span = s_end - s_start
+            if span <= 0.1:
+                continue
+
+            steps = max(2, int(math.ceil(span / SAMPLE_STEP)) + 1)
+            samples = []  # (s_abs, x, y, hdg)
+            for i in range(steps):
+                s_abs = s_start + span * i / (steps - 1)
+                x, y, h = road.frame_at(s_abs)
+                samples.append((s_abs, x, y, h))
+
+            ego_pts = [to_ego(x, y) for _, x, y, _ in samples]
+            if not any(in_range(f, r) for f, r in ego_pts):
+                continue
+
+            # 每条车道的横向区间（相对参考线的 t），从内到外累加宽度
+            def lane_spans(defs: list[_LaneDef], sign: int) -> list[tuple[_LaneDef, float, float]]:
+                out = []
+                acc = 0.0
+                for lane in defs:
+                    inner = acc
+                    acc += lane.width_at(s_start - s_start)  # 宽度在 section 内基本恒定，用起点值
+                    out.append((lane, inner * sign, acc * sign))
+                return out
+
+            left_spans = lane_spans(sec.left, +1)
+            right_spans = lane_spans(sec.right, -1)
+
+            # 逐采样点算各路面的左右 t，形成多边形条带
+            def strip(defs: list[tuple[_LaneDef, float, float]], kinds: frozenset[str],
+                      kind_name: str) -> None:
+                picked = [(lane, t0, t1) for lane, t0, t1 in defs if lane.lane_type in kinds]
+                if not picked:
+                    return
+
+                def t_bounds(s_abs: float, lane_sel: list) -> tuple[float, float]:
+                    lo = min(p[1] for p in lane_sel)
+                    hi = max(p[2] for p in lane_sel)
+                    offset = sec.lane_offset_at(s_abs)
+                    return lo + offset, hi + offset
+
+                left_edge, right_edge = [], []
+                for s_abs, x, y, h in samples:
+                    nx, ny = -math.sin(h), math.cos(h)
+                    t_lo, t_hi = t_bounds(s_abs, picked)
+                    # t 正 = 参考线左侧
+                    p_hi = to_ego(x + nx * t_hi, y + ny * t_hi)
+                    p_lo = to_ego(x + nx * t_lo, y + ny * t_lo)
+                    left_edge.append([round(p_hi[0], 2), round(p_hi[1], 2)])
+                    right_edge.append([round(p_lo[0], 2), round(p_lo[1], 2)])
+                polygon = left_edge + list(reversed(right_edge))
+                if len(polygon) >= 3:
+                    surfaces.append({
+                        "kind": kind_name,
+                        "junction": road.junction_id >= 0,
+                        "road": road.road_id,
+                        "polygon": polygon,
+                    })
+
+            strip(left_spans, ASPHALT_LANE_TYPES, "asphalt")
+            strip(right_spans, ASPHALT_LANE_TYPES, "asphalt")
+            strip(left_spans, WALK_LANE_TYPES, "walk")
+            strip(right_spans, WALK_LANE_TYPES, "walk")
+
+            # ---- 标线：参考线上的 center roadMark ----
+            for seg in _sample_marks(sec.center_marks, span):
+                self._emit_mark_line(road, samples, to_ego, sec,
+                                     t_const=0.0, seg=seg, markings=markings, sec_start=s_start)
+
+            # ---- 标线：每条车道的外侧边界（roadMark 挂在该车道上）----
+            for defs, sign in ((sec.left, +1), (sec.right, -1)):
+                acc = 0.0
+                for lane in defs:
+                    acc += lane.width_at(0.0)
+                    if not lane.marks:
+                        continue
+                    for seg in _sample_marks(lane.marks, span):
+                        self._emit_mark_line(road, samples, to_ego, sec,
+                                             t_const=acc * sign, seg=seg,
+                                             markings=markings, sec_start=s_start)
+
+    def _emit_mark_line(self, road, samples, to_ego, sec, t_const: float, seg: dict,
+                        markings: list, sec_start: float) -> None:
+        mark = seg["mark"]
+        mtype = mark["type"]
+        if mtype in ("none", "curb", "edge"):
+            if mtype != "curb":
+                return
+        s_from = sec_start + seg["from"]
+        s_to = sec_start + seg["to"]
+        pts = []
+        # 标线折线加密采样，保证虚线段长准确
+        n = max(2, int(math.ceil((s_to - s_from) / MARK_SAMPLE_STEP)) + 1)
+        for i in range(n):
+            s_abs = s_from + (s_to - s_from) * i / (n - 1)
+            x, y, h = road.frame_at(s_abs)
+            offset = sec.lane_offset_at(s_abs)
+            nx, ny = -math.sin(h), math.cos(h)
+            t = t_const + offset
+            pts.append(list(to_ego(x + nx * t, y + ny * t)))
+        if len(pts) < 2:
+            return
+        markings.append({
+            "type": mtype,
+            "color": mark["color"],
+            "width": mark["width"],
+            "points": [[round(p[0], 2), round(p[1], 2)] for p in pts],
+        })
+
+    def _crosswalk_polygon(self, road: _Road, cw: _Crosswalk, to_ego) -> list[list[float]]:
+        x0, y0, h0 = road.frame_at(cw.s)
+        nx, ny = -math.sin(h0), math.cos(h0)
+        ox, oy = x0 + nx * cw.t, y0 + ny * cw.t
+        oh = h0 + cw.hdg
+        cos_h, sin_h = math.cos(oh), math.sin(oh)
+        out = []
+        for u, v in cw.corners:
+            wx = ox + u * cos_h - v * sin_h
+            wy = oy + u * sin_h + v * cos_h
+            f, r = to_ego(wx, wy)
+            out.append([round(f, 2), round(r, 2)])
+        return out
+
+    # ------------------------------------------------------------------
+    # 斑马线：从 get_crosswalks() 的角点还原四边形
+    # ------------------------------------------------------------------
+    def _crosswalk_quads(self, world_points, to_ego, in_range) -> list[dict[str, Any]]:
+        """把 `carla.Map.get_crosswalks()` 的角点按「端边配对」还原成四边形。
+
+        实测每个斑马线给出 4 个角点：道路两侧各 2 点，端边长 2.5~3.2m；
+        同一条斑马线的两条端边互相平行、间距 15~25m（路宽）。
+        返回 ego 局部坐标的四边形顶点（绕质心排序，保证不自交）。
+        """
+        pts = []
+        for item in world_points:
+            try:
+                wx = float(item.x)
+                wy = float(item.y)
+            except AttributeError:
+                try:
+                    wx = float(item[0])
+                    wy = float(item[1])
+                except Exception:
+                    continue
+            except Exception:
+                continue
+            f, r = to_ego(wx, wy)
+            if abs(f) > 130 or abs(r) > 110:
+                continue
+            dedup = False
+            for q in pts:
+                if abs(q[0] - f) < 0.4 and abs(q[1] - r) < 0.4:
+                    dedup = True
+                    break
+            if not dedup:
+                pts.append((f, r))
+        if len(pts) < 4:
+            return []
+
+        def dist(a, b):
+            return math.hypot(a[0] - b[0], a[1] - b[1])
+
+        # 1) 端边配对：两点相距 1.0~5.0m 视为同一条斑马线的一个端边
+        edges = []
+        used = set()
+        for i in range(len(pts)):
+            if i in used:
+                continue
+            best = None
+            for j in range(i + 1, len(pts)):
+                if j in used:
+                    continue
+                d = dist(pts[i], pts[j])
+                if 1.0 <= d <= 5.0 and (best is None or d < best[0]):
+                    best = (d, j)
+            if best is not None:
+                edges.append((i, best[1]))
+                used.add(i)
+                used.add(best[1])
+
+        def edge_dir(e):
+            a, b = pts[e[0]], pts[e[1]]
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            n = math.hypot(dx, dy) or 1.0
+            return dx / n, dy / n
+
+        def edge_mid(e):
+            a, b = pts[e[0]], pts[e[1]]
+            return ((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0)
+
+        # 2) 端边配对成四边形：中线 8~30m、两段端边近似平行、中线垂直于端边
+        quads = []
+        e_used = set()
+        for a in range(len(edges)):
+            if a in e_used:
+                continue
+            ea = edges[a]
+            da = edge_dir(ea)
+            ma = edge_mid(ea)
+            best = None
+            for b in range(a + 1, len(edges)):
+                if b in e_used:
+                    continue
+                eb = edges[b]
+                db = edge_dir(eb)
+                mb = edge_mid(eb)
+                gap = dist(ma, mb)
+                if not (6.0 <= gap <= 32.0):
+                    continue
+                if abs(da[0] * db[0] + da[1] * db[1]) < 0.7:  # 两条端边必须近似平行（同向或反向）
+                    continue
+                cx, cy = (mb[0] - ma[0]) / gap, (mb[1] - ma[1]) / gap
+                if abs(da[0] * cx + da[1] * cy) > 0.5:  # 中线必须垂直于端边
+                    continue
+                if best is None or gap < best[0]:
+                    best = (gap, b)
+            if best is None:
+                continue
+            eb = edges[best[1]]
+            corners = [pts[ea[0]], pts[ea[1]], pts[eb[1]], pts[eb[0]]]
+            # 绕质心排序，保证多边形不自交
+            gx = sum(p[0] for p in corners) / 4.0
+            gy = sum(p[1] for p in corners) / 4.0
+            corners.sort(key=lambda p: math.atan2(p[1] - gy, p[0] - gx))
+            if not any(in_range(p[0], p[1]) for p in corners):
+                continue
+            quads.append({"polygon": [[round(p[0], 2), round(p[1], 2)] for p in corners]})
+            e_used.add(a)
+            e_used.add(best[1])
+        return quads
