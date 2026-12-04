@@ -1,0 +1,168 @@
+// Isolated verification of the user's actual image, async texture lifecycle,
+// measured display anchor and unmodified recorded LiDAR. No live API requests.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { createHash } = require('node:crypto');
+const { spawn } = require('node:child_process');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright');
+const frontend = path.resolve(__dirname, '..');
+const output = path.resolve(__dirname, '../../docs/verification/ego-reference-image-2026-12-03');
+const sourcePath = path.resolve(__dirname, '../../docs/verification/lidar-presentation-2026-12-03/recorded-lidar.json');
+const sourceImage = 'C:/Users/abc/AppData/Local/Temp/codex-clipboard-b24a7c33-3f20-487c-8e20-f456a760e09f.png';
+const originalPath = path.join(frontend, 'public/images/ego-reference-original.png');
+const cutoutPath = path.join(frontend, 'public/images/ego-reference-cutout.png');
+const provenance = JSON.parse(fs.readFileSync(path.join(frontend, 'public/images/ego-reference.json'), 'utf8'));
+const raw = fs.readFileSync(sourcePath, 'utf8'), recorded = JSON.parse(raw);
+const sha = value => createHash('sha256').update(value).digest('hex');
+const base = 'http://127.0.0.1:5186';
+const near = (actual, expected, tolerance = 1e-6) => {
+  assert.equal(actual.length, expected.length);
+  actual.forEach((v, i) => assert.ok(Math.abs(v - expected[i]) < tolerance, `${v} != ${expected[i]} at ${i}`));
+};
+// Sequential Euler calculation independent from production poseOf/buildCloud.
+function rotate([x, y, z], r = {}) {
+  const [roll, pitch, yaw] = ['roll', 'pitch', 'yaw'].map(key => (r[key] || 0) * Math.PI / 180);
+  const yr = Math.cos(roll) * y + Math.sin(roll) * z, zr = -Math.sin(roll) * y + Math.cos(roll) * z;
+  const xp = Math.cos(pitch) * x - Math.sin(pitch) * zr, zp = Math.sin(pitch) * x + Math.cos(pitch) * zr;
+  return [Math.cos(yaw) * xp - Math.sin(yaw) * yr, Math.sin(yaw) * xp + Math.cos(yaw) * yr, zp];
+}
+function expectedCloud() {
+  const source = recorded.metadata.measurement_pose, target = recorded.ego;
+  const basis = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(axis => rotate(axis, target.rotation));
+  return recorded.points.flatMap(point => {
+    const world = rotate(point, source.rotation).map((value, i) => value + source.location[['x', 'y', 'z'][i]] - target.location[['x', 'y', 'z'][i]]);
+    const local = basis.map(axis => axis.reduce((sum, value, i) => sum + value * world[i], 0));
+    return Math.hypot(...local) < 1 || Math.hypot(...local) > 80 ? [] : [Math.fround(local[1]), Math.fround(local[2]), Math.fround(-local[0])];
+  });
+}
+async function startFrontend() {
+  const child = spawn(process.execPath, [path.join(frontend, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '5186', '--strictPort'],
+    { cwd: frontend, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  let log = ''; child.stdout.on('data', v => { log += v; }); child.stderr.on('data', v => { log += v; });
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline && child.exitCode === null) {
+    try { if ((await fetch(base)).ok) return child; } catch {}
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  child.kill(); throw new Error('Isolated Vite failed: ' + log);
+}
+async function main() {
+  fs.mkdirSync(output, { recursive: true });
+  const originalHash = sha(fs.readFileSync(originalPath)), cutoutHash = sha(fs.readFileSync(cutoutPath)), pointHash = sha(raw);
+  assert.equal(originalHash, 'efffc5682a64eee3652d56a945d6c0d8c26f815af125df002c4fba702b31b7c2');
+  assert.equal(originalHash, provenance.source_sha256); assert.equal(cutoutHash, provenance.cutout_sha256);
+  assert.equal(sha(fs.readFileSync(sourceImage)), originalHash);
+  const positions = expectedCloud(); assert.equal(positions.length / 3, 37087);
+  const server = await startFrontend(); let browser;
+  const errors = [], forbidden = [], modelRequests = [], results = [];
+  try {
+    browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
+    const page = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', m => { if (m.type() === 'error' && /THREE|shader|WebGL|GL_INVALID/i.test(m.text())) errors.push(m.text()); });
+    page.on('request', r => { if (/\/models\//.test(r.url())) modelRequests.push(r.url()); });
+    await page.route('**/api/**', route => { forbidden.push(route.request().url()); return route.abort(); });
+    await page.route('**/__recorded_lidar__', route => route.fulfill({ contentType: 'application/json', body: raw }));
+    await page.route('**/__ego_image_qa__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html><head><meta charset="utf-8"><style>
+      body{margin:0;background:#03070b;color:#dbe9ed;font:13px system-ui}#label{position:absolute;inset:0 0 auto;height:42px;box-sizing:border-box;padding:12px 18px;background:#172126}#scene{position:absolute;inset:42px 0 0}#caption{position:absolute;bottom:16px;left:18px;color:#8298a2;pointer-events:none}canvas{display:block}
+      </style></head><body><div id="label">录制真实点云 · 帧54046 · 原始37087点 · 非实时 · 自车采用用户提供原图</div><div id="scene"></div><div id="caption">图片仅为自车位置示意 · 非三维重建或传感器回波</div><script type="module">
+      const {LidarScene}=await import('/src/modules/simulation/lidar/LidarScene.js');
+      const {buildCloud,normalizeFrame}=await import('/src/modules/simulation/lidar/pointCloud.mjs');
+      const THREE=await import('/node_modules/.vite/deps/three.js');window.THREE=THREE;window.sceneErrors=[];
+      const data=await(await fetch('/__recorded_lidar__')).json(),scene=new LidarScene(document.getElementById('scene'),e=>window.sceneErrors.push(e));window.imageScene=scene;
+      const cloud=buildCloud([normalizeFrame(data)],'height',80,data.ego);scene.setCloud(cloud);scene.setActors([],data.ego);scene.setOverlayVisible(false);scene.setEgoVisible(true);
+      window.initialArray=scene.cloud.geometry.getAttribute('position').array;
+      window.snapshot=()=>({mode:scene.renderer.domElement.dataset.egoReferenceMode,loaded:scene.renderer.domElement.dataset.egoModelLoaded,
+        visible:scene.ego.visible,imageVisible:scene.egoImage.visible,isSprite:scene.egoImage.isSprite,center:scene.egoImage.center.toArray(),scale:scene.egoImage.scale.toArray(),
+        anchor:scene.egoVisual.position.toArray(),quaternion:scene.egoVisual.quaternion.toArray(),fit:scene.egoVisual.userData.displayFit,source:scene.ego.userData.source,
+        material:{transparent:scene.egoImage.material.transparent,depthTest:scene.egoImage.material.depthTest,depthWrite:scene.egoImage.material.depthWrite,toneMapped:scene.egoImage.material.toneMapped,alphaTest:scene.egoImage.material.alphaTest},
+        texture:scene.egoImage.material.map?{width:scene.egoImage.material.map.image.width,height:scene.egoImage.material.map.image.height,colorSpace:scene.egoImage.material.map.colorSpace,url:scene.egoImage.material.map.image.src}:null,
+        count:scene.cloud.geometry.drawRange.count,uploaded:scene.cloud.geometry.getAttribute('position').version,stableArray:scene.cloud.geometry.getAttribute('position').array===window.initialArray,
+        preset:scene.renderer.domElement.dataset.viewPreset,cameraAligned:scene.renderer.domElement.dataset.cameraAligned,rendered:scene.renderer.info.render.points,errors:window.sceneErrors});window.ready=true;
+      </script></body></html>` }));
+    await page.goto(base + '/__ego_image_qa__', { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.ready && window.imageScene.renderer.domElement.dataset.egoModelLoaded === 'reference-image' && window.imageScene.renderer.info.render.points > 0);
+    const initial = await page.evaluate(() => window.snapshot());
+    near(await page.evaluate(() => Array.from(window.imageScene.cloud.geometry.getAttribute('position').array.slice(0, window.imageScene.cloud.geometry.drawRange.count * 3))), positions, 1e-5);
+    assert.equal(initial.count, 37087); assert.equal(initial.rendered, 37087); assert.equal(initial.isSprite, true);
+    assert.equal(initial.mode, 'image'); assert.equal(initial.loaded, 'reference-image'); assert.equal(initial.visible, true); assert.equal(initial.imageVisible, true);
+    assert.equal(initial.texture.width, 277); assert.equal(initial.texture.height, 210); assert.equal(initial.texture.colorSpace, 'srgb');
+    near(initial.center, [.5, 0]); near(initial.anchor, [0, .04, 0]); assert.equal(initial.scale[0] / initial.scale[1], 277 / 210);
+    assert.equal(initial.material.transparent, true); assert.equal(initial.material.depthTest, true); assert.equal(initial.material.depthWrite, false); assert.equal(initial.material.toneMapped, false);
+    assert.match(initial.source, /User-provided reference image/); assert.equal(initial.preset, 'pointcloud'); assert.equal(initial.cameraAligned, 'false');
+    results.push({ check: 'actual user image texture with original aspect/transparency/depth, independent oracle verifies all 37087 uploaded points', passed: true, snapshot: initial });
+    const pixels = await page.evaluate(async crop => {
+      const load = src => new Promise((resolve, reject) => { const i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src; });
+      const [original, cutout] = await Promise.all([load('/images/ego-reference-original.png'),load('/images/ego-reference-cutout.png')]);
+      const c=document.createElement('canvas');c.width=original.width;c.height=original.height;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(original,0,0);
+      const a=ctx.getImageData(crop[0],crop[1],cutout.width,cutout.height).data;ctx.clearRect(0,0,c.width,c.height);ctx.drawImage(cutout,0,0);const b=ctx.getImageData(0,0,cutout.width,cutout.height).data;
+      let opaque=0,transparent=0,antialiased=0,rgbDifferences=0;
+      for(let i=0;i<b.length;i+=4){if(b[i+3]===255){opaque++;if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2])rgbDifferences++;}else if(b[i+3]===0)transparent++;else antialiased++;}
+      return {original:[original.width,original.height],cutout:[cutout.width,cutout.height],opaque,transparent,antialiased,rgbDifferences};
+    }, provenance.crop_xyxy);
+    assert.deepEqual(pixels.original, [400, 300]); assert.equal(pixels.rgbDifferences, 0); assert.ok(pixels.opaque > 30000); assert.ok(pixels.transparent > 20000); assert.ok(pixels.antialiased > 0);
+    results.push({ check: 'source file is byte-identical to attachment; canvas verifies opaque cutout RGB pixels preserved and real transparent boundary', passed: true, originalHash, cutoutHash, pixels });
+    await page.screenshot({ path: path.join(output, 'renderer-recorded-reference-image.png') });
+    await page.evaluate(() => window.imageScene.resetView('top')); await page.waitForTimeout(100);
+    await page.screenshot({ path: path.join(output, 'renderer-recorded-reference-top.png') });
+    await page.setViewportSize({ width: 960, height: 640 }); await page.evaluate(() => window.imageScene.resetView('pointcloud')); await page.waitForTimeout(100);
+    const resized = await page.evaluate(() => window.snapshot());
+    assert.equal(resized.count, initial.count); assert.equal(resized.uploaded, initial.uploaded); assert.equal(resized.stableArray, true);
+    results.push({ check: 'orbit presets, idle render and resize keep point count and reuse the uploaded scan buffer', passed: true });
+    const anchored = await page.evaluate(() => {
+      const s=window.imageScene,T=window.THREE,box={location:{x:.4,y:-.2,z:.8},extent:{x:2.1,y:.9,z:.75},rotation:{yaw:37,pitch:-8,roll:11}};
+      s.updateEgoReference({id:'mathematical-anchor',bounding_box:box});s.egoOutline.updateMatrix();
+      const corner=new T.Vector3(.5,.5,.5).applyMatrix4(s.egoOutline.matrix).toArray(),anchor=s.egoVisual.position.toArray();
+      const result={box,corner,anchor,mode:s.renderer.domElement.dataset.egoReferenceMode,scale:s.egoImage.scale.toArray(),rotation:s.egoVisual.quaternion.toArray(),fit:s.egoVisual.userData.displayFit};
+      s.updateEgoReference({id:'no-bounds'});result.reset=s.egoVisual.position.toArray();return result;
+    });
+    const b=anchored.box,corner=rotate([-b.extent.x,b.extent.y,b.extent.z],b.rotation).map((v,i)=>v+b.location[['x','y','z'][i]]);
+    const bottom=rotate([0,0,-b.extent.z],b.rotation).map((v,i)=>v+b.location[['x','y','z'][i]]);
+    near(anchored.corner,[corner[1],corner[2],-corner[0]],1e-8);near(anchored.anchor,[bottom[1],bottom[2],-bottom[0]],1e-8);
+    near(anchored.rotation,[0,0,0,1]);near(anchored.reset,[0,.04,0]);assert.equal(anchored.mode,'measured-image');assert.equal(anchored.fit.kind,'measured-bottom-anchor');
+    results.push({ check: 'independent full Euler bbox/bottom oracle verifies measured anchor; picture preserves proportions and billboard orientation', passed:true,anchored });
+    // Gate only the image asset for deterministic loading/failure/dispose tests.
+    let assetMode='normal';const held=[];
+    await page.route('**/images/ego-reference-cutout.png*',route=>{if(assetMode==='hold'){held.push(route);return;}return assetMode==='fail'?route.abort('failed'):route.continue();});
+    const waitHeld=async()=>{const end=Date.now()+5000;while(!held.length&&Date.now()<end)await new Promise(r=>setTimeout(r,10));assert.ok(held.length);};
+    const auxiliary=async()=>page.evaluate(async()=>{
+      const {LidarScene}=await import('/src/modules/simulation/lidar/LidarScene.js');const c=document.createElement('div');c.style.cssText='position:absolute;left:-2000px;width:400px;height:300px';document.body.append(c);
+      window.auxErrors=[];
+      // A unique test-only URL prevents the browser's decoded-image memory cache from bypassing the explicit network gate.
+      window.auxSequence=(window.auxSequence||0)+1;window.THREE.DefaultLoadingManager.setURLModifier(url=>url.includes('/images/ego-reference-cutout.png')?url+'?isolated-case='+window.auxSequence:url);
+      const s=new LidarScene(c,e=>window.auxErrors.push(e));window.THREE.DefaultLoadingManager.setURLModifier(url=>url);window.auxScene=s;window.auxContainer=c;
+      s.updateEgoReference({id:'load-anchor',bounding_box:{location:{x:.3,y:-.1,z:.9},extent:{x:2.2,y:1,z:.8},rotation:{yaw:12,pitch:2,roll:-3}}});s.setEgoVisible(false);
+      return {anchor:s.egoVisual.position.toArray(),loaded:s.renderer.domElement.dataset.egoModelLoaded,imageVisible:s.egoImage.visible};
+    });
+    assetMode='hold';const before=await auxiliary();await waitHeld();assert.equal(before.loaded,'loading-image');assert.equal(before.imageVisible,false);
+    assetMode='normal';for(const route of held.splice(0))await route.continue();await page.waitForFunction(()=>window.auxScene.renderer.domElement.dataset.egoModelLoaded==='reference-image');
+    const after=await page.evaluate(()=>({anchor:window.auxScene.egoVisual.position.toArray(),visible:window.auxScene.ego.visible,scale:window.auxScene.egoImage.scale.toArray()}));
+    near(after.anchor,before.anchor);assert.equal(after.visible,false);assert.equal(after.scale[0]/after.scale[1],277/210);
+    await page.evaluate(()=>{window.auxScene.dispose();window.auxContainer.remove();});
+    results.push({check:'delayed image load preserves latest measured anchor, hidden state and natural aspect',passed:true});
+    assetMode='fail';await auxiliary();await page.waitForFunction(()=>window.auxScene.renderer.domElement.dataset.egoModelLoaded==='image-error');
+    const failed=await page.evaluate(()=>({visible:window.auxScene.egoImage.visible,map:!!window.auxScene.egoImage.material.map,errors:window.auxErrors}));
+    assert.equal(failed.visible,false);assert.equal(failed.map,false);assert.equal(failed.errors.length,1);
+    await page.evaluate(()=>{window.auxScene.dispose();window.auxContainer.remove();});
+    results.push({check:'image failure reports honest error and never substitutes a generated vehicle',passed:true,failed});
+    assetMode='hold';await auxiliary();await waitHeld();
+    await page.evaluate(()=>{window.lateTextureDisposals=0;const T=window.THREE,previous=T.Texture.prototype.dispose;window.restoreTextureDispose=()=>T.Texture.prototype.dispose=previous;
+      T.Texture.prototype.dispose=function(){if(this.image?.src?.includes('/images/ego-reference-cutout.png'))window.lateTextureDisposals++;return previous.call(this);};
+      window.auxScene.dispose();window.auxContainer.remove();});
+    assetMode='normal';for(const route of held.splice(0))await route.continue();await page.waitForFunction(()=>window.lateTextureDisposals===1);
+    const late=await page.evaluate(()=>{window.restoreTextureDispose();return {map:!!window.auxScene.egoImage.material.map,attached:window.auxScene.renderer.domElement.isConnected,disposed:window.auxScene.disposed};});
+    assert.equal(late.map,false);assert.equal(late.attached,false);assert.equal(late.disposed,true);
+    results.push({check:'texture arriving after dispose is freed once and never installed or reattached',passed:true,late});
+    await page.setViewportSize({width:1200,height:900});await page.evaluate(()=>{const s=window.imageScene;s.cloud.visible=false;s.controls.enableDamping=false;s.controls.target.set(0,1.2,0);s.camera.position.set(0,2,5);s.controls.update();s.renderer.setClearColor(0x202932,1);document.getElementById('label').textContent='用户提供原图的透明裁切 · 图片示意 · 不是三维重建';});
+    await page.waitForTimeout(100);await page.screenshot({path:path.join(output,'renderer-reference-image-closeup.png')});
+    const disposal=await page.evaluate(()=>{const s=window.imageScene,gs=new Set(),ms=new Set(),ts=new Set();s.scene.traverse(o=>{if(o.geometry)gs.add(o.geometry);for(const m of(Array.isArray(o.material)?o.material:o.material?[o.material]:[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}});
+      const result={geometries:gs.size,materials:ms.size,textures:ts.size,geometryDisposals:0,materialDisposals:0,textureDisposals:0};gs.forEach(v=>v.addEventListener('dispose',()=>result.geometryDisposals++));ms.forEach(v=>v.addEventListener('dispose',()=>result.materialDisposals++));ts.forEach(v=>v.addEventListener('dispose',()=>result.textureDisposals++));s.dispose();s.dispose();return {...result,attached:s.renderer.domElement.isConnected};});
+    assert.equal(disposal.geometries,disposal.geometryDisposals);assert.equal(disposal.materials,disposal.materialDisposals);assert.equal(disposal.textures,disposal.textureDisposals);assert.equal(disposal.attached,false);
+    assert.deepEqual(errors,[]);assert.deepEqual(forbidden,[]);assert.deepEqual(modelRequests,[]);assert.equal(sha(fs.readFileSync(sourcePath)),pointHash);
+    results.push({check:'idempotent cleanup frees all geometries, materials and image textures; source points unchanged',passed:true,disposal});
+    const report={source:'Offline unmodified recorded real LiDAR and actual user image; no live backend/engine requests',frame:recorded.frame,points:37087,originalHash,cutoutHash,pointHash,results,browserErrors:errors,apiRequests:forbidden,modelRequests};
+    fs.writeFileSync(path.join(output,'renderer-results.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify({output,groups:results.length,points:37087,errors,disposal}));
+  } finally {await browser?.close();server.kill();}
+}
+main().catch(error=>{console.error(error);process.exitCode=1;});
