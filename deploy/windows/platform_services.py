@@ -1,0 +1,183 @@
+"""Process arguments and readiness checks for the local management API and workstation."""
+from __future__ import annotations
+
+from http.client import HTTPConnection, HTTPException
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from urllib.parse import urlsplit
+
+
+MANAGEMENT = "http://127.0.0.1:8000"
+GATEWAY = "http://127.0.0.1:8001"
+WORKSTATION = "http://127.0.0.1:5173"
+
+
+def management_spec(root: Path, python: Path, mode: str, key: str):
+    if mode not in ("carla", "demo"):
+        raise ValueError("Unsupported management mode")
+    if mode == "carla" and not (32 <= len(key) <= 4096 and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key)):
+        raise ValueError("CARLA startup requires a valid local execution key")
+    return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+            root / "services/platform-api", {
+                "AW_HIL_ADAPTER": "demo",  # Only the gateway owns the CARLA connection.
+                "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
+                "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1" if mode == "carla" else "0",
+                "AW_HIL_CARLA_EXECUTION_KEY": key if mode == "carla" else "",
+            })
+
+
+def frontend_spec(root: Path, node: Path):
+    directory = root / "apps/sim-workstation"
+    return ([str(node), str(directory / "node_modules/vite/bin/vite.js"),
+             "--host", "127.0.0.1", "--port", "5173", "--strictPort"], directory,
+            {"VITE_BACKEND_URL": MANAGEMENT, "VITE_ENGINE_BACKEND_URL": GATEWAY})
+
+
+def prepare_frontend(root: Path, node: Path):
+    command, directory, _ = frontend_spec(root, node)
+    if Path(command[1]).is_file() and (directory / "node_modules/@vitejs/plugin-vue/package.json").is_file():
+        return
+    npm = shutil.which("npm.cmd") or shutil.which("npm")
+    candidates = [node.resolve().parent / "node_modules/npm/bin/npm-cli.js"]
+    if npm:
+        candidates.append(Path(npm).resolve().parent / "node_modules/npm/bin/npm-cli.js")
+    script = next((path for path in candidates if path.is_file()), None)
+    if not script:
+        raise RuntimeError("Local Vite dependencies are missing. Install Node.js with npm, then retry.")
+    print("[frontend] Installing dependencies from package-lock.json ...", flush=True)
+    subprocess.run([str(node), str(script), "ci", "--include=dev", "--no-audit", "--no-fund"],
+                   cwd=directory, check=True)
+
+
+def prepare_management(root: Path, python: Path):
+    directory = root / "services/platform-api"
+    # Do not import app.main as a check; it loads persistent state at import time.
+    result = subprocess.run([str(python), "-c", "import fastapi, uvicorn, websockets; from pydantic import field_validator"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if result.returncode:
+        print("[management] Installing Python dependencies ...", flush=True)
+        subprocess.run([str(python), "-m", "pip", "install", "-r", str(directory / "requirements.txt")], check=True)
+
+
+def _request(origin: str, path: str, *, body=None, html=False):
+    # Direct loopback HTTP: never follow redirects, use HTTP proxies, or send deployment credentials.
+    url = urlsplit(origin)
+    if url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1"):
+        raise ValueError("Launcher checks require a loopback HTTP origin")
+    conn = HTTPConnection(url.hostname, url.port, timeout=2.5)
+    limit = 128 * 1024
+    try:
+        payload = json.dumps(body).encode("utf-8") if body is not None else None
+        conn.request("POST" if body is not None else "GET", path, body=payload,
+                     headers={"Content-Type": "application/json"} if body is not None else {})
+        response = conn.getresponse()
+        if response.status != 200:
+            return None
+        expected = "text/html" if html else "application/json"
+        if response.headers.get_content_type() != expected:
+            return None
+        raw = response.read(limit + 1)
+        if len(raw) > limit:
+            return None
+        if html:
+            return raw.decode("utf-8")
+        value = json.loads(raw)
+        return value if isinstance(value, dict) else None
+    except (OSError, HTTPException, ValueError, RecursionError):
+        return None
+    finally:
+        conn.close()
+
+
+def _data(response):
+    if isinstance(response, dict) and response.get("code") == 0 and isinstance(response.get("data"), dict):
+        return response["data"]
+    return {}
+
+
+def management_identity(origin: str = MANAGEMENT) -> bool:
+    return (_data(_request(origin, "/")).get("service") == "aw-hil-platform-api"
+            and (_request(origin, "/health") or {}).get("status") == "ok")
+
+
+def _preflight(origin, target):
+    # The platform implements this POST as a read-only diagnostic: no Run, lease, or world command.
+    return _data(_request(origin, "/api/v1/engine/preflight", body={"executionTarget": target}))
+
+
+def _checks(report):
+    rows = report.get("checks")
+    if not isinstance(rows, list):
+        return {}
+    return {row["name"]: row.get("passed") for row in rows if isinstance(row, dict) and isinstance(row.get("name"), str)}
+
+
+def management_ready(origin: str = MANAGEMENT, mode: str = "carla") -> bool:
+    if not management_identity(origin):
+        return False
+    caps = _data(_request(origin, "/api/v1/engine/capabilities"))
+    if caps.get("adapter") != "demo":
+        return False
+    report = _preflight(origin, "demo")  # Inspect the deployment flag independently of gateway availability.
+    enabled = _checks(report).get("platform_execution_transport")
+    return (report.get("executionTarget") == "demo" and type(enabled) is bool
+            and (mode == "available" or enabled is (mode == "carla")))
+
+
+def frontend_ready(origin: str = WORKSTATION) -> bool:
+    page = _request(origin, "/sim-workstation", html=True)
+    if not page or "<title>AW-HIL Sim Workstation" not in page or not re.search(r'src="/src/main\.ts(?:\?[^"]*)?"', page):
+        return False
+    return (_request(origin, "/contracts/aw-hil-braking-1.0.schema.json") or {}).get("$id") == "urn:aw-hil:braking:1.0"
+
+
+def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WORKSTATION,
+                  require_ego: bool = True) -> str | None:
+    """Check the frontend's actual same-origin requests. Return the failing link for diagnostics."""
+    target = "carla-gateway" if mode == "carla" else "demo"
+    report = _preflight(ui_origin, target)
+    checks = _checks(report)
+    if report.get("executionTarget") != target:
+        return "5173 -> 8000: management preflight did not return the requested execution target"
+    enabled = checks.get("platform_execution_transport")
+    if type(enabled) is not bool or (mode == "carla" and not enabled):
+        return "5173 -> 8000: management execution mode does not match the requested mode"
+    if mode == "demo":
+        return None
+    required = ["gateway_available", "gateway_run_lifecycle"]
+    if require_ego:
+        required.append("gateway_connected")
+    for name in required:
+        if checks.get(name) is not True:
+            return f"5173 -> 8000 -> 8001: {name} was not confirmed"
+    binding = report.get("binding")
+    observed = binding.get("gateway") if isinstance(binding, dict) else None
+    if not require_ego and observed is None:
+        # The engine can be up before its first ego exists. Preflight purposely only binds an
+        # ego-confirmed session. The caller separately verifies 2000 and the gateway's RPC connection.
+        reply = _data(_request(ui_origin, "/api/v1/engine/gateway"))
+        observed = reply.get("session") if reply.get("status") == "available" else None
+    if not gateway_id or not isinstance(observed, dict) or observed.get("gatewayId") != gateway_id:
+        return "5173 -> 8000 -> 8001: gateway identity differs from the local gateway"
+    session = _request(ui_origin, "/engine-api/engine/session") or {}
+    caps = session.get("capabilities")
+    if (session.get("schemaVersion") != "1.0" or session.get("engine") != "carla"
+            or type(session.get("connected")) is not bool or (require_ego and not session["connected"])
+            or not isinstance(caps, dict)
+            or caps.get("runLifecycle") is not True or caps.get("synchronousStep") is not True):
+        return "5173 -> 8001: connected CARLA execution gateway was not confirmed"
+    source = session.get("source")
+    if (session.get("gatewayId") != gateway_id or not isinstance(source, dict)
+            or set(source) != {"worldId", "egoId", "cameraId"}
+            or (require_ego and (not source.get("worldId") or not source.get("egoId")))
+            or (not session["connected"] and source.get("egoId") is not None)
+            or observed.get("source") != source):
+        return "5173 -> 8001: gateway/world/ego/camera identities differ from the management route"
+    return None
+
+
+def verify_routes(mode: str, gateway_id: str | None = None, ui_origin: str = WORKSTATION, require_ego: bool = True) -> bool:
+    return route_problem(mode, gateway_id, ui_origin, require_ego) is None

@@ -1,0 +1,66 @@
+import type { LiveObject } from '../models/merge'
+
+export interface ManualControl { throttle: number; steer: number; brake: number; reverse?: boolean; hand_brake?: boolean }
+export type ExpectedSource = LiveObject | string | null
+const source = (value: LiveObject) => ({
+  world: value.world_id ?? value.sensor_session?.world_id ?? value.connection_health?.world_id ?? null,
+  ego: value.ego_id ?? value.ego?.id ?? value.sensor_session?.ego_id ?? null,
+  camera: value.camera_id ?? value.camera_geometry?.camera_id ?? value.sensor_session?.camera_id ?? null,
+  connection: value.connected_at ?? null,
+})
+export function liveSourceKey(value: LiveObject | null): string { return value ? JSON.stringify(source(value)) : '' }
+export function assertSameLiveSource(expected: ExpectedSource | undefined, actual: LiveObject) {
+  if (actual.connected !== true || actual.ego?.id === null || actual.ego?.id === undefined) throw new Error('真实引擎或被测车辆尚未就绪')
+  if (!expected) return
+  if (typeof expected === 'string') { if (expected !== liveSourceKey(actual)) throw new Error('车辆来源已变化，请刷新后重试'); return }
+  const before = source(expected), now = source(actual)
+  for (const key of ['world', 'ego', 'camera', 'connection'] as const) {
+    if (before[key] !== null && (now[key] === null || String(before[key]) !== String(now[key]))) throw new Error('车辆来源已变化或无法核验，请刷新后重试')
+  }
+  if (before.ego === null) throw new Error('操作缺少已确认的车辆来源')
+}
+
+export async function liveRequest(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<LiveObject> {
+  const controller = new AbortController(), outside = init.signal
+  const abort = () => controller.abort()
+  if (outside?.aborted) controller.abort()
+  else outside?.addEventListener('abort', abort, { once: true })
+  const timeout = setTimeout(abort, timeoutMs)
+  try {
+    const response = await fetch(`/engine-api${path}`, { ...init, signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } })
+    let value: any
+    try { value = await response.json() } catch { throw new Error(`真实引擎接口返回非JSON（HTTP ${response.status}）`) }
+    if (!response.ok) throw new Error(value?.error || value?.detail || value?.message || `HTTP ${response.status}`)
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('真实引擎接口返回结构无效')
+    if (value.ok === false) throw new Error(value.error || value.message || '真实引擎拒绝操作')
+    if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+    return value
+  } catch (error) {
+    if (controller.signal.aborted && !outside?.aborted) throw new Error('真实引擎请求超时；操作结果未知，请刷新确认，不会自动重发')
+    throw error
+  } finally { clearTimeout(timeout); outside?.removeEventListener('abort', abort) }
+}
+
+let controlBusy = false
+async function control(path: string, payload: LiveObject, expectedSource?: ExpectedSource, signal?: AbortSignal) {
+  if (controlBusy) throw new Error('上一条车辆指令仍在处理，请等待结果；未将新指令排队')
+  controlBusy = true
+  try {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    const latest = await liveRequest('/status', { signal })
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+    assertSameLiveSource(expectedSource, latest)
+    return await liveRequest(path, { method: 'POST', body: JSON.stringify(payload), signal })
+  } finally { controlBusy = false }
+}
+export const liveEngineApi = {
+  getStatus: (signal?: AbortSignal) => liveRequest('/status', { signal }),
+  manualControl: (payload: ManualControl, expectedSource?: ExpectedSource, signal?: AbortSignal) => {
+    if (!payload || !['throttle', 'steer', 'brake'].every(key => typeof payload[key as keyof ManualControl] === 'number' && Number.isFinite(payload[key as keyof ManualControl]))
+      || payload.throttle < 0 || payload.throttle > 1 || payload.brake < 0 || payload.brake > 1 || payload.steer < -1 || payload.steer > 1) return Promise.reject(new Error('油门/制动需为0–1，转向需为-1–1的有限数值'))
+    return control('/control', { ...payload, reverse: payload.reverse ?? false, hand_brake: payload.hand_brake ?? false }, expectedSource, signal)
+  },
+  setAutopilot: (enabled: boolean, expectedSource?: ExpectedSource, signal?: AbortSignal) => typeof enabled !== 'boolean'
+    ? Promise.reject(new Error('自动驾驶开关必须为布尔值')) : control(`/autopilot/${enabled}`, {}, expectedSource, signal),
+}

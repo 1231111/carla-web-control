@@ -1,0 +1,109 @@
+/* src/shared/theme/tokens.css — P01 设计系统：平台主题 token（总规格 §4）
+ *
+ * 规则：
+ * - 本文件只定义 CSS 变量，不写任何全局元素选择器，不改变现有页面外观。
+ * - 11 个颜色基线必须与总规格 §4 完全一致；语义 token（间距/圆角/字号）为 P01 扩展。
+ * - Element Plus 覆盖写在 html.dark 下（Element Plus 深色 css-vars 只在
+ *   html.dark 下生效）；main.ts 负责给 <html> 加 dark 类。
+ * - light-3/5/7/8/9 与 dark-2 为对应主色与白/黑的混合值（见 tokens.ts 注释），
+ *   供 Element Plus 的 plain/hover/disabled 等状态使用。
+ */
+
+:root {
+  /* ---- 颜色基线（总规格 §4，11 色） ---- */
+  --aw-color-background: #0b1120;
+  --aw-color-panel: #111827;
+  --aw-color-panel-secondary: #1e293b;
+  --aw-color-border: #334155;
+  --aw-color-text-primary: #f8fafc;
+  --aw-color-text-secondary: #94a3b8;
+  --aw-color-primary: #3b82f6;
+  --aw-color-success: #22c55e;
+  --aw-color-warning: #f59e0b;
+  --aw-color-danger: #ef4444;
+  --aw-color-info: #38bdf8;
+
+  /* ---- 语义 token：间距 ---- */
+  --aw-space-xs: 4px;
+  --aw-space-sm: 8px;
+  --aw-space-md: 12px;
+  --aw-space-lg: 16px;
+  --aw-space-xl: 24px;
+
+  /* ---- 语义 token：圆角 ---- */
+  --aw-radius-sm: 4px;
+  --aw-radius-md: 6px;
+  --aw-radius-lg: 8px;
+  --aw-radius-xl: 10px;
+
+  /* ---- 语义 token：字号 / 字重 / 行高 ---- */
+  --aw-font-size-xs: 11px;
+  --aw-font-size-sm: 12px;
+  --aw-font-size-md: 13px;
+  --aw-font-size-lg: 14px;
+  --aw-font-size-xl: 16px;
+  --aw-font-weight-normal: 400;
+  --aw-font-weight-medium: 600;
+  --aw-font-weight-bold: 700;
+  --aw-line-height: 1.5;
+}
+
+/* ---- Element Plus 深色主题覆盖（html.dark 下生效） ---- */
+html.dark {
+  --el-color-primary: #3b82f6;
+  --el-color-primary-light-3: #76a8f9;
+  --el-color-primary-light-5: #9dc1fb;
+  --el-color-primary-light-7: #c4dafc;
+  --el-color-primary-light-8: #d8e6fd;
+  --el-color-primary-light-9: #ebf3fe;
+  --el-color-primary-dark-2: #2f68c5;
+  --el-color-success: #22c55e;
+  --el-color-success-light-3: #64d68e;
+  --el-color-success-light-5: #91e2af;
+  --el-color-success-light-7: #bdeecf;
+  --el-color-success-light-8: #d3f3df;
+  --el-color-success-light-9: #e9f9ef;
+  --el-color-success-dark-2: #1b9e4b;
+  --el-color-warning: #f59e0b;
+  --el-color-warning-light-3: #f8bb54;
+  --el-color-warning-light-5: #facf85;
+  --el-color-warning-light-7: #fce2b6;
+  --el-color-warning-light-8: #fdecce;
+  --el-color-warning-light-9: #fef5e7;
+  --el-color-warning-dark-2: #c47e09;
+  --el-color-danger: #ef4444;
+  --el-color-danger-light-3: #f47c7c;
+  --el-color-danger-light-5: #f7a2a2;
+  --el-color-danger-light-7: #fac7c7;
+  --el-color-danger-light-8: #fcdada;
+  --el-color-danger-light-9: #fdecec;
+  --el-color-danger-dark-2: #bf3636;
+  --el-color-info: #38bdf8;
+  --el-color-info-light-3: #74d1fa;
+  --el-color-info-light-5: #9cdefc;
+  --el-color-info-light-7: #c3ebfd;
+  --el-color-info-light-8: #d7f2fe;
+  --el-color-info-light-9: #ebf8fe;
+  --el-color-info-dark-2: #2d97c6;
+
+  --el-bg-color: #111827;
+  --el-bg-color-page: #0b1120;
+  --el-bg-color-overlay: #1e293b;
+  --el-text-color-primary: #f8fafc;
+  --el-text-color-regular: #f8fafc;
+  --el-text-color-secondary: #94a3b8;
+  --el-text-color-placeholder: #94a3b8;
+  --el-text-color-disabled: #64748b;
+  --el-border-color: #334155;
+  --el-border-color-light: #334155;
+  --el-border-color-lighter: #1e293b;
+  --el-border-color-extra-light: #1e293b;
+  --el-border-color-dark: #475569;
+  --el-fill-color-blank: #111827;
+  --el-fill-color: #1e293b;
+  --el-fill-color-light: #1e293b;
+  --el-fill-color-lighter: #111827;
+  --el-fill-color-extra-light: #0b1120;
+  --el-fill-color-dark: #334155;
+  --el-mask-color: rgba(0, 0, 0, 0.6);
+}

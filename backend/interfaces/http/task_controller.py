@@ -3,6 +3,8 @@ from __future__ import annotations
 import logging
 import time
 from dataclasses import dataclass
+from functools import wraps
+import inspect
 from typing import Any, Callable
 
 from fastapi import APIRouter
@@ -46,6 +48,7 @@ class TaskControllerDependencies:
     cleanup_actor: Callable[[Any | None], None]
     cleanup_scenario_actors: Callable[[], None]
     attach_ego_collision_sensor: Callable[[], bool]
+    reattach_runtime_sensors: Callable[[], None]
     get_traffic_manager: Callable[[], Any | None]
     get_traffic_manager_port: Callable[[], int]
     set_autopilot_enabled: Callable[[bool], None]
@@ -58,6 +61,7 @@ class TaskControllerDependencies:
     record_event: Callable[[str, str, dict | None], None]
     set_last_error: Callable[[str | None], None]
     get_last_error: Callable[[], str | None]
+    mutation_gate: Any
 
 
 task_controller_dependencies: TaskControllerDependencies | None = None
@@ -76,7 +80,17 @@ def require_task_controller_dependencies() -> TaskControllerDependencies:
     return task_controller_dependencies
 
 
+def _world_mutation(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        with require_task_controller_dependencies().mutation_gate.legacy(allow_safety=True):
+            return function(*args, **kwargs)
+    wrapped.__signature__ = inspect.signature(function, eval_str=True)
+    return wrapped
+
+
 @router.post("/spawn")
+@_world_mutation
 def spawn_ego_vehicle(command: SpawnEgoVehicleRequest):
     """生成被测车辆。"""
 
@@ -116,6 +130,7 @@ def spawn_ego_vehicle(command: SpawnEgoVehicleRequest):
         controller_dependencies.set_ego_vehicle(ego_vehicle)
         controller_dependencies.append_actor(ego_vehicle)
         controller_dependencies.attach_ego_collision_sensor()
+        controller_dependencies.reattach_runtime_sensors()
         controller_dependencies.spawn_camera(True)
         controller_dependencies.set_last_error(None)
         return {"ok": True, "ego": controller_dependencies.build_actor_snapshot(ego_vehicle)}
@@ -126,6 +141,7 @@ def spawn_ego_vehicle(command: SpawnEgoVehicleRequest):
 
 
 @router.post("/demo/road")
+@_world_mutation
 def create_standard_road_test_scenario(command: CreateRoadTestScenarioRequest):
     """生成标准道路测试演示场景。"""
 

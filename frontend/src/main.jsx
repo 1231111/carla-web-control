@@ -1,13 +1,14 @@
+import { engineUi } from './modules/simulation/runtime/engineUi.jsx';
+import { displayEngineText } from './modules/simulation/runtime/displayEngineText.mjs';
+import { normalizeDeliveredMessage } from './modules/simulation/runtime/deliveryAge.mjs';
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import {
-  Activity,
   AlertTriangle,
   Bot,
   Car,
   Database,
-  Gauge,
   Gamepad2,
   Map,
   Menu,
@@ -26,15 +27,30 @@ import {
 } from "lucide-react";
 import "./styles.css";
 import mpegts from "mpegts.js";
+import LidarViewport from "./modules/simulation/lidar/LidarViewport";
+import SensorTelemetryPanel from "./modules/simulation/telemetry/SensorTelemetryPanel";
+import ConnectionBadge from "./modules/simulation/telemetry/ConnectionBadge";
+import { connectionObservation } from "./modules/simulation/telemetry/connectionHealth.mjs";
+import DrivingDetectionView from "./modules/simulation/telemetry/DrivingDetectionView";
+import { mergeSensorChannel } from "./modules/simulation/runtime/sensorChannel.mjs";
+import { drivingMetrics, formatDrivingValue, RetainedDrivingMetrics, steeringDisplayAngle } from "./modules/simulation/runtime/drivingMetrics.mjs";
 
-const API_ORIGIN = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
+// 统一走同源相对路径：开发环境由 vite proxy（/api、/ws → 127.0.0.1:8001）转发，
+// 生产环境前后端同源直连。之前开发时直连 http://127.0.0.1:8001 属于跨源请求，
+// 浏览器要对每个请求走 CORS 预检、且不复用页面已建立的连接，慢后端下会把
+// 6 条并发连接占满，点云/道路数据直接排不上队（画面一直是空的）。
+const API_ORIGIN = "";
+const API = `${API_ORIGIN}/api`;
+// 视频流不能走同源代理：MJPEG(multipart/x-mixed-replace) 和 H.264(MPEG-TS 长连接)
+// 经 vite/http-proxy 转发会被缓冲截断，<img>/<video> 拿到的是空流（左屏全黑）。
+// 这两条走直连；普通接口仍走同源相对路径，避免跨源预检压满连接。
+const STREAM_ORIGIN = window.location.hostname === "127.0.0.1" || window.location.hostname === "localhost"
   ? "http://127.0.0.1:8001"
   : "";
-const API = `${API_ORIGIN}/api`;
-const CAMERA = `${API}/camera.mjpg`;
+const CAMERA = `${STREAM_ORIGIN}/api/camera.mjpg`;
 // H.264 硬编码流（MPEG-TS）：浏览器经 mpegts.js 走 MSE 硬解，带宽比 MJPEG 低一个数量级，高清更流畅。
-const CAMERA_H264 = `${API}/camera.h264`;
-const WS_URL = `${API_ORIGIN ? "ws://127.0.0.1:8001" : `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`}/ws`;
+const CAMERA_H264 = `${STREAM_ORIGIN}/api/camera.h264`;
+const WS_URL = `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}/ws`;
 const weatherOptions = ["ClearNoon", "CloudyNoon", "WetNoon", "HardRainNoon", "ClearSunset", "SoftRainSunset"];
 const weatherLabels = {
   ClearNoon: "晴天正午",
@@ -97,15 +113,15 @@ function displayError(message) {
   if (!message) return "";
   const text = String(message);
   if (text.includes("time-out") && text.includes("simulator")) {
-    return "连接 CARLA 超时：请确认后台服务已启动，RPC 端口 2000 可访问，并等待仿真世界加载完成。";
+    return "连接 仿真引擎 超时：请确认后台服务已启动，RPC 端口 2000 可访问，并等待仿真世界加载完成。";
   }
   if (text.includes("Connection refused")) {
-    return "无法连接 CARLA：后台服务未启动或端口不可访问。";
+    return "无法连接 仿真引擎：后台服务未启动或端口不可访问。";
   }
   if (text.includes("failed to connect")) {
-    return "连接 CARLA 失败：请检查 CARLA 进程和 RPC 端口。";
+    return "连接 仿真引擎 失败：请检查 仿真引擎 进程和 RPC 端口。";
   }
-  return text;
+  return displayEngineText(text);
 }
 
 async function request(path, options = {}) {
@@ -132,32 +148,22 @@ async function request(path, options = {}) {
   }
 }
 
-function Stat({ label, value, icon: Icon }) {
-  return (
-    <div className="stat">
-      {Icon && <Icon size={15} />}
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
 function Field({ label, children }) {
   return (
-    <label className="field">
+    engineUi(<label className="field">
       <span>{label}</span>
       {children}
-    </label>
+    </label>)
   );
 }
 
 function simulationHint(status) {
-  if (!status?.runtime?.running) return { title: "CARLA 后台未启动", detail: "请先启动 CARLA 后台服务。" };
-  if (!status?.runtime?.rpc_port_open) return { title: "等待 CARLA RPC 端口", detail: "后台进程正在加载地图和渲染服务。" };
-  if (!status?.connected) return { title: status?.phase || "等待连接 CARLA 世界", detail: status?.phase_detail || "点击连接后由后台任务建立 CARLA Python SDK 会话。" };
-  if (!status?.camera_online) return { title: "正在创建摄像机", detail: "CARLA 世界已连接，正在准备 RGB 摄像机。" };
+  if (!status?.runtime?.running) return { title: "仿真引擎 后台未启动", detail: "请先启动 仿真引擎 后台服务。" };
+  if (!status?.runtime?.rpc_port_open) return { title: "等待 仿真引擎 RPC 端口", detail: "后台进程正在加载地图和渲染服务。" };
+  if (!status?.connected) return { title: status?.phase || "等待连接 仿真引擎 世界", detail: status?.phase_detail || "点击连接后由后台任务建立 仿真引擎 Python SDK 会话。" };
+  if (!status?.camera_online) return { title: "正在创建摄像机", detail: "仿真引擎 世界已连接，正在准备 RGB 摄像机。" };
   if (!status?.has_frame) return { title: status?.phase || "等待摄像机第一帧", detail: status?.phase_detail || "摄像机已创建，等待图像帧返回。" };
-  return { title: "CARLA 摄像机流已就绪", detail: "实时画面正在由后台推送。" };
+  return { title: "仿真引擎 摄像机流已就绪", detail: "实时画面正在由后台推送。" };
 }
 
 function editorPointToEntityPosition(clientX, clientY, rect) {
@@ -260,28 +266,28 @@ function CameraFeed({ cameraKey, hasFrame, mjpgSrc, h264Src }) {
 
   if (mode === "h264") {
     return (
-      <video
+      engineUi(<video
         ref={videoRef}
         className={hasFrame ? "camera-feed online" : "camera-feed"}
         muted
         playsInline
         autoPlay
         onError={fallbackToMjpg}
-      />
+      />)
     );
   }
 
   return (
-    <img
+    engineUi(<img
       key={cameraKey}
       className={hasFrame ? "camera-feed online" : "camera-feed"}
       src={`${mjpgSrc}?t=${cameraKey}`}
-      alt="CARLA 摄像机视频流"
-    />
+      alt="仿真引擎 摄像机视频流"
+    />)
   );
 }
 
-function SimulationStage({ connected, status, selectedMap, cameraKey, editableEntities = [], selectedEntityId, sceneEditing, onSelectEntity, onMoveEntity, onDropModel }) {
+function SimulationStage({ connected, status, selectedMap, cameraKey, cameraEnabled = true, editableEntities = [], selectedEntityId, sceneEditing, onSelectEntity, onMoveEntity, onDropModel }) {
   const mountRef = useRef(null);
   const editorRef = useRef(null);
   const hasFrame = Boolean(status?.has_frame);
@@ -289,7 +295,7 @@ function SimulationStage({ connected, status, selectedMap, cameraKey, editableEn
   const dragRef = useRef(null);
 
   useEffect(() => {
-    if (hasFrame) return undefined;
+    if (!cameraEnabled || hasFrame) return undefined;
     const mount = mountRef.current;
     if (!mount) return undefined;
     const scene = new THREE.Scene();
@@ -395,7 +401,7 @@ function SimulationStage({ connected, status, selectedMap, cameraKey, editableEn
         if (item.material) item.material.dispose();
       });
     };
-  }, [connected, hasFrame]);
+  }, [connected, hasFrame, cameraEnabled]);
 
   const beginDrag = (event, entity) => {
     event.preventDefault();
@@ -424,17 +430,17 @@ function SimulationStage({ connected, status, selectedMap, cameraKey, editableEn
   };
 
   return (
-    <section className="stage">
+    engineUi(<section className="stage">
       <div className="stage-sky" />
-      <CameraFeed
+      {cameraEnabled && <CameraFeed
         cameraKey={cameraKey}
         hasFrame={hasFrame}
         mjpgSrc={CAMERA}
         h264Src={CAMERA_H264}
-      />
+      />}
       {sceneEditing && (
         <div
-          className={hasFrame ? "scene-drag-layer edit-over-camera" : "scene-drag-layer"}
+          className={hasFrame || !cameraEnabled ? "scene-drag-layer edit-over-camera" : "scene-drag-layer"}
           ref={editorRef}
           onDragOver={(event) => event.preventDefault()}
           onDrop={dropLibraryModel}
@@ -467,14 +473,14 @@ function SimulationStage({ connected, status, selectedMap, cameraKey, editableEn
           })}
         </div>
       )}
-      {!hasFrame && (
+      {cameraEnabled && !hasFrame && (
         <div className="stream-note">
           <Video size={18} />
           <strong>{hint.title}</strong>
           <span>{hint.detail}</span>
         </div>
       )}
-    </section>
+    </section>)
   );
 }
 
@@ -516,308 +522,164 @@ function buildScenarioEntitiesFromEditor(entities) {
   }));
 }
 
-const RVIZ_RANGE_M = 80;
-const actorBoxStyle = {
-  pedestrian: { color: "#facc15", label: "行人", length: 0.7, width: 0.7 },
-  npc_vehicle: { color: "#fb923c", label: "NPC", length: 4.6, width: 2.0 },
-  obstacle: { color: "#f87171", label: "障碍物", length: 1.2, width: 1.2 },
-  traffic_sign: { color: "#93c5fd", label: "标志", length: 0.5, width: 0.5 },
-  traffic_light: { color: "#4ade80", label: "红绿灯", length: 0.5, width: 0.5 }
-};
-
-// 世界坐标偏移 → 自车坐标系（forward 前向，right 右向）。
-// CARLA 世界坐标为 UE 左手系：x 东、y 南，yaw 为绕 Z 轴的角度（度）。
-// 自车前向向量 = (cos yaw, sin yaw)，右向向量 = (-sin yaw, cos yaw)，
-// 所以 forward = dx*cos + dy*sin，right = -dx*sin + dy*cos。
-function worldToEgo(dx, dy, egoYawRad) {
-  const cos = Math.cos(egoYawRad);
-  const sin = Math.sin(egoYawRad);
-  return [dx * cos + dy * sin, -dx * sin + dy * cos];
+// Real XYZ point cloud renderer. Controls remain in the function panel.
+function RvizView(props) {
+  return engineUi(<LidarViewport connected={props.connected} actors={props.actors} ego={props.ego} currentMap={props.currentMap} cameraGeometry={props.cameraGeometry} />);
 }
 
-// 在俯视图上画一个带朝向的检测框：length 沿 actor 前向，width 沿横向。
-// relYaw 为 actor 朝向相对自车的夹角（弧度）；屏上 x 向右、y 向下，forward 对应屏上。
-function drawActorBox(ctx, sx, sy, style, relYaw, scale) {
-  const hl = (style.length / 2) * scale;
-  const hw = (style.width / 2) * scale;
-  const cos = Math.cos(relYaw);
-  const sin = Math.sin(relYaw);
-  const corners = [
-    [hl, hw],
-    [hl, -hw],
-    [-hl, -hw],
-    [-hl, hw]
-  ].map(([a, b]) => {
-    // actor 系（前向 a，横向 b）→ 自车系（前向，横向）→ 屏幕（x 右，y 下）
-    const f = a * cos - b * sin;
-    const r = a * sin + b * cos;
-    return [sx + r * scale, sy - f * scale];
-  });
-  ctx.strokeStyle = style.color;
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  corners.forEach(([x, y], index) => {
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  });
-  ctx.closePath();
-  ctx.stroke();
-  ctx.lineWidth = 1;
+// Autoware 式状态浮窗：叠加在 RViz 右上角，模仿 AutowareStatePanel 的深灰扁平风。
+// 状态行用黄/绿/红/粉小圆点标注，主操作按钮用青色。数据来自后端实时 status。
+function AutowareStatePanel({ connected, autopilot, speedKmh, emergencyStop, aiLoop, currentMap, phase, initiallyCollapsed = false }) {
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
+  const speed = speedKmh === null || speedKmh === undefined ? "0.0" : Number(speedKmh).toFixed(1);
+  const motionState = emergencyStop ? "紧急停车" : (autopilot ? "运行中" : "已停止");
+  const motionTone = emergencyStop ? "danger" : (autopilot ? "ok" : "warn");
+  const locTone = connected ? "ok" : "idle";
+  const routeTone = currentMap ? "warn" : "idle";
+  return (
+    engineUi(<div className={collapsed ? "autoware-panel collapsed" : "autoware-panel"}>
+      <div className="aw-head" onClick={() => setCollapsed((value) => !value)} title="点击折叠/展开">
+        <span className="aw-title-dot" />
+        <strong>车辆状态</strong>
+        <em>{connected ? "● 在线" : "○ 离线"}</em>
+        <button className="aw-collapse" type="button" aria-label="折叠">{collapsed ? "▾" : "▴"}</button>
+      </div>
+      {!collapsed && (
+        <div className="aw-body">
+          <div className="aw-toggle-row">
+            <span>控制使能</span>
+            <i className={connected ? "aw-switch on" : "aw-switch"}><b /></i>
+          </div>
+          <div className="aw-tabs">
+            <span className="active">Local</span>
+            <span>Remote</span>
+            <span>Shop</span>
+          </div>
+          <div className="aw-status-list">
+            <div className="aw-row">
+              <i className={`aw-dot ${routeTone}`} />
+              <span>Routing</span>
+              <em>{currentMap ? "已设定" : "未设定"}</em>
+              <button type="button" className="aw-mini">清除路线</button>
+            </div>
+            <div className="aw-row">
+              <i className={`aw-dot ${locTone}`} />
+              <span>Localization</span>
+              <em>{connected ? "已初始化" : "未初始化"}</em>
+              <button type="button" className="aw-mini">GNSS 初始化</button>
+            </div>
+            <div className="aw-row">
+              <i className={`aw-dot ${motionTone}`} />
+              <span>Motion</span>
+              <em>{motionState}</em>
+              <button type="button" className="aw-mini">{autopilot ? "停止" : "启动"}</button>
+            </div>
+            <div className="aw-row muted">
+              <i className="aw-dot idle" />
+              <span>AI 闭环</span>
+              <em>{aiLoop?.enabled ? `${aiLoop.last_latency_ms ?? "--"} ms` : "未运行"}</em>
+            </div>
+            <div className="aw-row muted">
+              <i className="aw-dot idle" />
+              <span>阶段</span>
+              <em>{phase || "--"}</em>
+            </div>
+          </div>
+          <div className="aw-velocity">
+            <span>速度上限</span>
+            <input type="range" min="0" max="100" defaultValue="30" disabled={!connected} />
+            <em>{speed} km/h</em>
+          </div>
+          <button type="button" className={emergencyStop ? "aw-emergency active" : "aw-emergency"} disabled={!connected}>
+            紧急停车
+          </button>
+        </div>
+      )}
+    </div>)
+  );
 }
 
-// 未连接 CARLA 时的模拟点云：旋转扫描环 + 几个模拟目标簇。
-// 仅用于占位展示，右上角明确标注 Demo，绝不冒充真实数据。
-function drawDemoPoints(ctx, toScreen, now) {
-  const t = now / 1000;
-  for (let ring = 0; ring < 5; ring += 1) {
-    const radius = 8 + ring * 15;
-    const count = 70 + ring * 36;
-    for (let i = 0; i < count; i += 1) {
-      const angle = (i / count) * Math.PI * 2 + t * 0.12 * (ring % 2 === 0 ? 1 : -1);
-      const r = radius + Math.sin(angle * 3 + ring * 1.7) * 1.4;
-      const [sx, sy] = toScreen(Math.cos(angle) * r, Math.sin(angle) * r);
-      ctx.fillStyle = "rgba(120, 220, 255, 0.55)";
-      ctx.fillRect(sx, sy, 1.6, 1.6);
-    }
-  }
-  const clusters = [
-    { f: 26, r: -5, n: 26 },
-    { f: 42, r: 7, n: 34 },
-    { f: -18, r: 12, n: 22 },
-    { f: 12, r: -22, n: 18 }
-  ];
-  clusters.forEach((cluster) => {
-    for (let i = 0; i < cluster.n; i += 1) {
-      const a = (i / cluster.n) * Math.PI * 2;
-      const rr = 1.6 + (i % 3) * 0.7;
-      const [sx, sy] = toScreen(cluster.f + Math.cos(a) * rr, cluster.r + Math.sin(a) * rr);
-      ctx.fillStyle = "rgba(232, 251, 255, 0.85)";
-      ctx.fillRect(sx, sy, 1.8, 1.8);
-    }
-  });
+// A visual of the current control input, not a measured steering-wheel angle.
+function SteeringGauge({ steer, source = "local", retained = false }) {
+  const angle = steeringDisplayAngle(steer);
+  const actual = source === "carla_vehicle_control";
+  const label = actual ? retained ? "仿真引擎 控制 · 延迟" : "仿真引擎 转向控制" : "本地控制示意";
+  return (
+    engineUi(<figure className="steering-instrument" data-steering-source={actual ? source : "local"} data-steering-retained={retained}
+      title={`${actual ? "当前自车 仿真引擎 VehicleControl.steer 回读" : "本地转向滑杆输入，不代表引擎已执行"}；±1映射为示意±135°，非实测方向盘机械角。正值顺时针对应右转。`}>
+      <svg className="steering-gauge" viewBox="0 0 160 160" role="img" aria-label="三辐方向盘转向示意">
+        <defs>
+          <linearGradient id="steering-leather" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#42474c" /><stop offset=".24" stopColor="#15191e" /><stop offset=".65" stopColor="#090c11" /><stop offset="1" stopColor="#34393f" /></linearGradient>
+          <linearGradient id="steering-metal" x1="0" y1="0" x2=".85" y2="1"><stop offset="0" stopColor="#e2e7e9" /><stop offset=".32" stopColor="#939da4" /><stop offset=".52" stopColor="#49535d" /><stop offset=".8" stopColor="#c6cdd0" /><stop offset="1" stopColor="#69747e" /></linearGradient>
+          <radialGradient id="steering-hub" cx=".4" cy=".25" r=".8"><stop offset="0" stopColor="#3b4149" /><stop offset="1" stopColor="#10151b" /></radialGradient>
+        </defs>
+        <ellipse cx="80" cy="83" rx="74" ry="73" fill="#05090e" fillOpacity=".55" />
+        <g className="steering-wheel-rotation" style={{ transform: `rotate(${angle}deg)` }} data-steering-input={steer ?? ""} data-steering-angle={angle}>
+          <circle cx="80" cy="80" r="60" fill="none" stroke="#070a0e" strokeWidth="24" />
+          <circle cx="80" cy="80" r="60" fill="none" stroke="url(#steering-leather)" strokeWidth="20" />
+          <circle cx="80" cy="80" r="69" fill="none" stroke="#6e747c" strokeOpacity=".36" strokeWidth="1" />
+          <circle cx="80" cy="80" r="51.5" fill="none" stroke="#80858a" strokeOpacity=".45" strokeWidth=".8" strokeDasharray="1.2 3.8" />
+          <path d="M22 62 L62 70 L66 89 L21 82 Z M138 62 L98 70 L94 89 L139 82 Z M65 98 L95 98 L91 140 L69 140 Z" fill="url(#steering-metal)" stroke="#10151c" strokeWidth="2" strokeLinejoin="round" />
+          <path d="M28 67 L58 73 L59 80 L28 76 Z M132 67 L102 73 L101 80 L132 76 Z" fill="#151c24" stroke="#424d58" strokeWidth=".6" />
+          <path d="M73 107 L87 107 L85 132 L75 132 Z" fill="#17212a" stroke="#404b56" strokeWidth=".8" />
+          <rect x="35" y="71" width="12" height="2" rx="1" fill="#7c8791" /><circle cx="117" cy="73" r="2.1" fill="#7c8791" />
+          <path d="M56 61 Q80 50 104 61 L105 88 Q100 105 80 109 Q60 105 55 88 Z" fill="url(#steering-hub)" stroke="#454d57" strokeWidth="1.2" />
+          <path d="M63 65 Q80 59 97 65" fill="none" stroke="#7a828a" strokeOpacity=".3" strokeWidth="1" />
+          <circle cx="80" cy="79" r="9" fill="#18232e" stroke="#727e88" strokeWidth="1" />
+          <path d="M75 83 L80 74 L85 83 M77 80 L83 80" fill="none" stroke="#c2cbd2" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <text x="80" y="98" textAnchor="middle" fill="#757f89" fontSize="4.5" letterSpacing="1">AIRBAG</text>
+          <path d="M76 10 L84 10 L83 22 L77 22 Z" fill="#69c5e8" fillOpacity=".8" />
+        </g>
+      </svg>
+      <figcaption><strong>方向盘示意</strong><span>{label}</span></figcaption>
+    </figure>)
+  );
 }
 
-// RViz 风格激光雷达俯视图：2D canvas 实现，不依赖 WebGL。
-// 自车居中、朝上为前方；点按高度着色；场景 actor 画检测框；自车轨迹拖尾。
-function RvizView({ connected, actors, ego }) {
-  const canvasRef = useRef(null);
-  const pointsRef = useRef([]);
-  const trailRef = useRef([]);
-  // 重绘脏标记：只有点云/actor/自车数据变化时才重画，避免 60fps 空转烧 CPU。
-  const dirtyRef = useRef(true);
-  const lastDrawRef = useRef(0);
-  const [lidarMeta, setLidarMeta] = useState({ count: 0, frame: 0, ok: false });
-  const [demoMode, setDemoMode] = useState(true);
-  const dataRef = useRef({ actors: [], ego: null, demoMode: true });
-  dataRef.current = { actors: actors || [], ego: ego || null, demoMode };
-
-  // 每 500ms 轮询激光雷达（仅已连接时）；失败静默，保留上一帧。
+function DrivingHud({ status, statusObservedAtMs, telemetry, connected, parentId, worldId, steer }) {
+  const localStatusReceivedAtMs = useMemo(() => performance.now(), [status]);
+  const statusReceivedAtMs = typeof statusObservedAtMs === "number" && Number.isFinite(statusObservedAtMs)
+    ? statusObservedAtMs : localStatusReceivedAtMs;
+  const telemetryReceivedAtMs = useMemo(() => performance.now(), [telemetry]);
+  const latest = useRef(null);
+  latest.current = { status, telemetry, connected, parentId, worldId, statusReceivedAtMs, telemetryReceivedAtMs };
+  const [metrics, setMetrics] = useState(() => drivingMetrics(status, {
+    connected, telemetry, parentId, now: performance.now(), statusReceivedAtMs, telemetryReceivedAtMs
+  }));
   useEffect(() => {
-    if (!connected) {
-      pointsRef.current = [];
-      setLidarMeta({ count: 0, frame: 0, ok: false });
-      setDemoMode(true);
-      return undefined;
-    }
-    let stopped = false;
-    const poll = async () => {
-      try {
-        const response = await fetch(`${API}/lidar`);
-        if (!response.ok || stopped) return;
-        const data = await response.json();
-        if (stopped) return;
-        if (data.ok && Array.isArray(data.points)) {
-          pointsRef.current = data.points;
-          dirtyRef.current = true;
-          setLidarMeta({ count: data.count || data.points.length, frame: data.frame || 0, ok: true });
-          setDemoMode(false);
-        }
-      } catch (error) {
-        // 静默：保留上一帧点云
-      }
-    };
-    poll();
-    const timer = window.setInterval(poll, 500);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
-  }, [connected]);
-
-  // 自车轨迹拖尾：世界坐标下每移动 1.5m 记一个点，最多 120 个。
-  useEffect(() => {
-    if (!ego) return;
-    const last = trailRef.current[trailRef.current.length - 1];
-    if (!last || Math.hypot(ego.location.x - last.x, ego.location.y - last.y) > 1.5) {
-      trailRef.current = [...trailRef.current.slice(-119), { x: ego.location.x, y: ego.location.y }];
-      dirtyRef.current = true;
-    }
-  }, [ego]);
-
-  // 场景 actor 变化时重绘检测框。
-  useEffect(() => {
-    dirtyRef.current = true;
-  }, [actors]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-    const ctx = canvas.getContext("2d");
-    let raf = 0;
-    const draw = (now) => {
-      const isDemo = dataRef.current.demoMode;
-      // 无数据更新时跳过所有 canvas 工作（含 getBoundingClientRect 的布局计算），
-      // 不再 60fps 空转；Demo 模式的旋转扫描是动画，节流到约 11fps 即可。
-      if (!isDemo && !dirtyRef.current) {
-        raf = requestAnimationFrame(draw);
-        return;
-      }
-      if (isDemo && now - lastDrawRef.current < 90) {
-        raf = requestAnimationFrame(draw);
-        return;
-      }
-      dirtyRef.current = false;
-      lastDrawRef.current = now;
-      const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const width = Math.max(rect.width, 1);
-      const height = Math.max(rect.height, 1);
-      if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = "#04090f";
-      ctx.fillRect(0, 0, width, height);
-      const cx = width / 2;
-      const cy = height / 2;
-      const scale = Math.min(width, height) / 2 / (RVIZ_RANGE_M + 6);
-      const toScreen = (forward, right) => [cx + right * scale, cy - forward * scale];
-      const { actors: actorList, ego: egoNow, demoMode: demo } = dataRef.current;
-      const egoYaw = egoNow ? (egoNow.rotation.yaw * Math.PI) / 180 : 0;
-      // 距离圆环与中心十字线
-      ctx.strokeStyle = "rgba(77, 248, 255, 0.14)";
-      ctx.fillStyle = "rgba(160, 200, 220, 0.55)";
-      ctx.font = "10px sans-serif";
-      [10, 20, 40, 80].forEach((radius) => {
-        ctx.beginPath();
-        ctx.arc(cx, cy, radius * scale, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillText(`${radius}m`, cx + 4, cy - radius * scale - 3);
+    const retained = new RetainedDrivingMetrics();
+    const update = () => {
+      const current = latest.current;
+      const now = performance.now();
+      const actual = drivingMetrics(current.status, { ...current, now });
+      const next = retained.update(actual, { ...current, now,
+        imuId: current.telemetry?.sensors?.imu?.sensor_id, imuGeneration: current.telemetry?.sensors?.imu?.generation });
+      setMetrics(previous => {
+        return ['worldFresh', 'imuFresh', 'speedKmh', 'yawDegrees', 'longitudinalAccelerationMps2', 'displayStatus', 'steeringInput', 'steeringRetained']
+          .some(key => next[key] !== previous[key]) ? next : previous;
       });
-      ctx.strokeStyle = "rgba(77, 248, 255, 0.07)";
-      ctx.beginPath();
-      ctx.moveTo(cx, 8);
-      ctx.lineTo(cx, height - 8);
-      ctx.moveTo(8, cy);
-      ctx.lineTo(width - 8, cy);
-      ctx.stroke();
-      // 朝向前方指示线（虚线，30m）
-      ctx.strokeStyle = "rgba(74, 222, 128, 0.5)";
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(cx, cy - 30 * scale);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      // 激光雷达点：按高度着色（低处偏青、高处偏白）
-      if (demo) {
-        drawDemoPoints(ctx, toScreen, now);
-      } else {
-        pointsRef.current.forEach(([px, py, pz]) => {
-          const [sx, sy] = toScreen(px, py);
-          if (sx < 0 || sx > width || sy < 0 || sy > height) return;
-          const heightRatio = Math.max(0, Math.min(1, (pz + 1) / 4));
-          ctx.fillStyle = `rgba(${Math.round(120 + heightRatio * 135)}, ${Math.round(210 + heightRatio * 45)}, 255, ${0.55 + heightRatio * 0.4})`;
-          ctx.fillRect(sx, sy, 1.6, 1.6);
-        });
-      }
-      // 自车轨迹拖尾（世界坐标 → 自车坐标）
-      if (egoNow && trailRef.current.length > 1) {
-        ctx.strokeStyle = "rgba(34, 197, 94, 0.75)";
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        trailRef.current.forEach((point, index) => {
-          const [f, r] = worldToEgo(point.x - egoNow.location.x, point.y - egoNow.location.y, egoYaw);
-          const [sx, sy] = toScreen(f, r);
-          if (index === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
-        });
-        ctx.stroke();
-        ctx.lineWidth = 1;
-      }
-      // 场景 actor 检测框
-      if (egoNow) {
-        actorList.forEach((actor) => {
-          const [f, r] = worldToEgo(actor.location.x - egoNow.location.x, actor.location.y - egoNow.location.y, egoYaw);
-          const [sx, sy] = toScreen(f, r);
-          if (sx < -40 || sx > width + 40 || sy < -40 || sy > height + 40) return;
-          const style = actorBoxStyle[actor.type] || { color: "#e2e8f0", label: actor.type, length: 1, width: 1 };
-          const relYaw = ((actor.rotation.yaw - egoNow.rotation.yaw) * Math.PI) / 180;
-          drawActorBox(ctx, sx, sy, style, relYaw, scale);
-          const distance = Math.hypot(f, r);
-          ctx.fillStyle = style.color;
-          ctx.font = "11px sans-serif";
-          ctx.fillText(`${style.label} ${distance.toFixed(0)}m`, sx + 8, sy - 8);
-        });
-      }
-      // 自车（居中三角形，朝上为前方）
-      ctx.fillStyle = "#4df8ff";
-      ctx.strokeStyle = "#e9fbff";
-      ctx.beginPath();
-      ctx.moveTo(cx, cy - 10);
-      ctx.lineTo(cx - 7, cy + 8);
-      ctx.lineTo(cx + 7, cy + 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      raf = requestAnimationFrame(draw);
     };
-    raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    update();
+    const timer = window.setInterval(update, 100);
+    return () => window.clearInterval(timer);
   }, []);
-
-  return (
-    <div className="rviz">
-      <canvas ref={canvasRef} className="rviz-canvas" />
-      <div className="rviz-topbar">
-        <strong>RViz · LiDAR / BEV</strong>
-        <span>量程 {RVIZ_RANGE_M}m</span>
-        <span>点数 {demoMode ? "—" : lidarMeta.count}</span>
-        <em className={demoMode ? "demo" : "live"}>{demoMode ? "Demo 模拟点云" : `● 实时 · 帧 ${lidarMeta.frame}`}</em>
-      </div>
-      <div className="rviz-legend">
-        <span><i style={{ background: "#facc15" }} />行人</span>
-        <span><i style={{ background: "#fb923c" }} />NPC 车辆</span>
-        <span><i style={{ background: "#f87171" }} />障碍物</span>
-        <span><i style={{ background: "#4ade80" }} />红绿灯</span>
-      </div>
-    </div>
-  );
-}
-
-// 方向盘仪表：圆盘随 steer 旋转，中间显示速度。
-function SteeringGauge({ steer, speedKmh }) {
-  const angle = (steer || 0) * 135; // steer -1..1 → -135°..135°
-  return (
-    <svg className="steering-gauge" viewBox="0 0 120 120" aria-label="方向盘与速度">
-      <circle cx="60" cy="60" r="52" fill="rgba(5, 14, 22, 0.72)" stroke="rgba(77, 248, 255, 0.35)" strokeWidth="1.5" />
-      <circle cx="60" cy="60" r="38" fill="none" stroke="rgba(77, 248, 255, 0.18)" strokeWidth="1" />
-      <g transform={`rotate(${angle} 60 60)`}>
-        <line x1="60" y1="60" x2="60" y2="16" stroke="#4df8ff" strokeWidth="3" strokeLinecap="round" />
-        <line x1="24" y1="76" x2="96" y2="76" stroke="#4df8ff" strokeWidth="3" strokeLinecap="round" />
-        <circle cx="60" cy="60" r="7" fill="#0b1825" stroke="#4df8ff" strokeWidth="1.5" />
-      </g>
-      <text x="60" y="98" textAnchor="middle" fill="#e9fbff" fontSize="13" fontWeight="700">
-        {speedKmh === null || speedKmh === undefined ? "--" : `${speedKmh}`}
-      </text>
-      <text x="60" y="110" textAnchor="middle" fill="#9db6c9" fontSize="9">km/h</text>
-    </svg>
-  );
+  return engineUi(<div className="driving-hud" aria-label="车辆驾驶指标">
+    <div className="hud-gauge"><SteeringGauge steer={metrics.steeringInput ?? steer}
+      source={metrics.steeringInput !== null && metrics.steeringInput !== undefined ? "carla_vehicle_control" : "local"}
+      retained={metrics.steeringRetained ?? false} /></div>
+    <dl className="hud-vehicle-metrics">
+      <div data-driving-metric="speed"><dt>速度</dt><dd>{formatDrivingValue(metrics.speedKmh)}<small>km/h</small></dd></div>
+      <div data-driving-metric="acceleration" title="仿真引擎 IMU 原始 x 分量，车辆纵向加速度"><dt>加速度 <em>纵向</em></dt><dd>{formatDrivingValue(metrics.longitudinalAccelerationMps2, 2)}<small>m/s²</small></dd></div>
+      <div data-driving-metric="heading" title="仿真引擎 自车 rotation.yaw，车身航向角"><dt>车角度 <em>航向角</em></dt><dd>{formatDrivingValue(metrics.yawDegrees)}<small>°</small></dd></div>
+    </dl>
+    {metrics.displayStatus && <div className="driving-retained-status" role="status">{metrics.displayStatus}</div>}
+  </div>);
 }
 
 function App() {
   const [status, setStatus] = useState(null);
+  const [sensorFeed, setSensorFeed] = useState(null);
+  const [detectionImageReady, setDetectionImageReady] = useState(false);
   const [logs, setLogs] = useState(["网页仿真舱已就绪"]);
   const [wsState, setWsState] = useState("连接中");
   const [activePanel, setActivePanel] = useState("runtime");
@@ -829,7 +691,6 @@ function App() {
   const [selectedMap, setSelectedMap] = useState("Town10HD_Opt");
   const [cameraKey, setCameraKey] = useState(Date.now());
   const [leftWidth, setLeftWidth] = useState(55);
-  const [tickerOpen, setTickerOpen] = useState(false);
   const [streamPreset, setStreamPreset] = useState("balanced");
   const [platform, setPlatform] = useState(null);
   const [runtimeBusy, setRuntimeBusy] = useState(false);
@@ -874,9 +735,18 @@ function App() {
   const [modelAssetForm, setModelAssetForm] = useState({ entity_type: "pedestrian", name: "自定义行人", blueprint_id: "" });
   const wsRef = useRef(null);
   const autoConnectRef = useRef(false);
+  const statusReceivedRef = useRef(false);
+  const latestStatusRef = useRef(null);
+  const connectPromiseRef = useRef(null);
   const draggingLibraryModelRef = useRef(false);
-  const addLog = (line) => setLogs((items) => [line, ...items].slice(0, 12));
+  const addLog = (line) => setLogs((items) => [displayEngineText(line), ...items].slice(0, 12));
   const applyStatus = (data) => {
+    const receivedAtMs = performance.now();
+    setSensorFeed(current => mergeSensorChannel(current, data, { receivedAtMs }));
+    if (typeof data?.connected === "boolean") {
+      statusReceivedRef.current = true;
+      latestStatusRef.current = data;
+    }
     setStatus(data);
     setPlatform(data?.platform || null);
     if (data?.current_map) setSelectedMap(data.current_map);
@@ -927,9 +797,13 @@ function App() {
       socket.onopen = () => setWsState("已连接");
       socket.onmessage = (event) => {
         try {
-          const message = JSON.parse(event.data);
+          const message = normalizeDeliveredMessage(JSON.parse(event.data));
           if ((message.type === "state" || message.type === "hello") && message.status) {
             applyStatus(message.status);
+          }
+          if (message.type === "sensor_telemetry") {
+            const receivedAtMs = performance.now();
+            setSensorFeed(current => mergeSensorChannel(current, message, { receivedAtMs }));
           }
           if (message.type === "control_ack" && message.result && !message.result.ok) {
             addLog(`控制失败：${displayError(message.result.error)}`);
@@ -972,27 +846,43 @@ function App() {
     return result;
   };
   const connect = async () => {
-    const result = await request("/connect", { method: "POST" });
-    addLog(result.accepted ? "已提交后台连接任务" : result.connected ? "已连接 CARLA" : `连接任务未提交：${displayError(result.message || result.last_error || result.error || "未知错误")}`);
-    if (result.accepted || result.connected) {
-      addLog("正在把当前拖拽布置同步到 CARLA 世界，真实行人/障碍物/标志/车辆将由后端生成...");
-      await submitScenarioPayload(buildCurrentScenarioPayload("连接后自动同步场景"), "当前拖拽场景");
+    if (connectPromiseRef.current) return connectPromiseRef.current;
+    if (latestStatusRef.current?.connected) {
+      addLog("仿真引擎 已连接，保留当前地图、车辆和场景");
+      return;
     }
-    setCameraKey(Date.now());
-    refresh();
+    // Connecting must never execute a scene draft or respawn ego. Only the
+    // explicit scenario action below may rebuild the world/participants.
+    const pending = (async () => {
+      try {
+        const result = await request("/connect", { method: "POST" });
+        addLog(result.accepted ? "已提交后台连接任务，保留当前场景" : result.connected ? "已连接 仿真引擎，保留当前场景" : `连接任务未提交：${displayError(result.message || result.last_error || result.error || "未知错误")}`);
+        if (result.accepted || result.connected) setCameraKey(Date.now());
+        await refresh();
+        return result;
+      } catch (error) {
+        addLog(`连接失败：${displayError(error)}`);
+        return null;
+      } finally {
+        connectPromiseRef.current = null;
+      }
+    })();
+    connectPromiseRef.current = pending;
+    return pending;
   };
   useEffect(() => {
-    if (autoConnectRef.current || status?.connected || status?.operation) return undefined;
+    // Wait for a real initial HTTP/WS status; initial null is not disconnected.
+    if (!statusReceivedRef.current || autoConnectRef.current) return;
+    if (!connectionObservation(status).canAutoConnect && !status?.connected) return;
+    if (status?.connected) { autoConnectRef.current = true; return; }
+    if (["queued", "running"].includes(status?.operation?.status)) return;
     autoConnectRef.current = true;
-    addLog("页面已自动发起 CARLA 连接，正在准备真实道路画面...");
-    const timer = window.setTimeout(() => {
-      connect();
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [status?.connected, status?.operation]);
+    addLog("页面正在连接现有 仿真引擎 世界，保留当前地图与场景");
+    void connect();
+  }, [status?.connected, status?.operation, status?.status_freshness]);
   const runtimeAction = async (action) => {
     setRuntimeBusy(true);
-    addLog(`${action === "start" ? "正在启动" : action === "stop" ? "正在停止" : "正在重启"} CARLA 后台服务...`);
+    addLog(`${action === "start" ? "正在启动" : action === "stop" ? "正在停止" : "正在重启"} 仿真引擎 后台服务...`);
     try {
       const result = await request(`/runtime/${action}`, { method: "POST" });
       addLog(result.ok ? result.message || "运行服务操作完成" : `运行服务操作失败：${displayError(result.error)}`);
@@ -1073,7 +963,7 @@ function App() {
         }
       }
     } else {
-      addLog(selected?.sync_status === "生成中" ? "实体仍在生成队列中，已先从页面移除；若后台已生成，请稍后在 CARLA 中清理场景。" : "该实体还没有绑定 CARLA actor id，仅从页面移除。");
+      addLog(selected?.sync_status === "生成中" ? "实体仍在生成队列中，已先从页面移除；若后台已生成，请稍后在 仿真引擎 中清理场景。" : "该实体还没有绑定 仿真引擎 actor id，仅从页面移除。");
     }
     setEditorEntities((items) => items.filter((item) => item.id !== selectedEntityId));
     setSelectedEntityId(null);
@@ -1210,9 +1100,6 @@ function App() {
   };
   const maps = useMemo(() => status?.maps || [], [status]);
   const runtime = status?.runtime || {};
-  const platformEvents = platform?.events || [];
-  const speed = status?.ego ? `${status.ego.speed_kmh} km/h` : "--";
-  const location = status?.ego ? `${status.ego.location.x}, ${status.ego.location.y}, ${status.ego.location.z}` : "--";
   const runtimeText = runtime.running ? (runtime.rpc_port_open ? (status?.connected ? "运行中" : "待连接") : "启动中") : "已停止";
   const operation = status?.operation;
   const queue = status?.operation_queue || {};
@@ -1223,22 +1110,23 @@ function App() {
   const entityModelAssets = platform?.entity_model_assets || [];
   const selectedEntityAssets = selectedEntity ? entityModelAssets.filter((asset) => asset.entity_type === selectedEntity.entity_type) : [];
   const phaseText = status?.phase || simulationHint(status).title;
-  const streamLabel = streamLabels[status?.stream?.preset || streamPreset] || "--";
   const egoSpeed = status?.ego ? status.ego.speed_kmh : null;
+  const sensorConnected = wsState === "已连接" && (sensorFeed?.session?.active ?? status?.connected) === true;
+  const currentParentId = sensorFeed?.session?.ego_id ?? status?.ego?.id ?? null;
+  const hasVehicleChannel = sensorFeed !== null && Object.hasOwn(sensorFeed, "vehicle");
 
   return (
-    <main className="app">
+    engineUi(<main className="app">
       <header className="topbar">
         <div className="topbar-brand">
           <Car size={18} />
-          <strong>AI-STAR CARLA 三维仿真舱</strong>
-          <span>AWSIM · RViz 双屏</span>
+          <strong>AI-STAR 三维仿真舱</strong>
+          <span>驾驶视图 · 点云视图</span>
         </div>
         <div className="topbar-status">
-          <span className={status?.connected ? "conn online" : "conn offline"}>{status?.connected ? "● 已连接 CARLA" : "○ 未连接"}</span>
-          <span>地图 {status?.current_map || "--"}</span>
-          <span>视频流 {streamLabel}</span>
-          <span>WebSocket {wsState}</span>
+          <ConnectionBadge status={status} health={sensorFeed?.engineHealth}
+            worldId={sensorFeed?.session?.world_id ?? status?.world_id ?? null}
+            healthReceivedAtMs={sensorFeed?.engineHealthReceivedAtMs} channelConnected={wsState === "已连接"} />
         </div>
       </header>
       <div className="dual-stage" style={{ "--left-w": `${leftWidth}%` }}>
@@ -1248,6 +1136,7 @@ function App() {
             status={status}
             selectedMap={selectedMap}
             cameraKey={cameraKey}
+            cameraEnabled={!detectionImageReady}
             editableEntities={editorEntities}
             selectedEntityId={selectedEntity?.id}
             sceneEditing={panelOpen && activePanel === "scene"}
@@ -1255,53 +1144,41 @@ function App() {
             onMoveEntity={(id, position) => updateEditorEntity(id, position)}
             onDropModel={dropModelToScene}
           />
-          <div className="hud-top-left">
-            <strong>AWSIM · Camera</strong>
-            <span>{status?.current_map || "--"}</span>
-            <em className={status?.connected ? "live" : "offline"}>{status?.connected ? "● LIVE" : "○ 离线"}</em>
-          </div>
-          <div className="hud-vehicle-card">
-            <div><span>速度</span><strong>{egoSpeed === null ? "--" : `${egoSpeed} km/h`}</strong></div>
-            <div><span>控制模式</span><strong>{status?.autopilot_enabled ? "AUTONOMOUS" : "MANUAL"}</strong></div>
-            <div><span>安全状态</span><strong>{status?.safety?.emergency_stop ? "紧急停车" : "正常"}</strong></div>
-          </div>
-          <div className="hud-gauge">
-            <SteeringGauge steer={steer} speedKmh={egoSpeed} />
-          </div>
-          <nav className="quick-dock" aria-label="快捷控制">
-            <button title="启动 CARLA" disabled={runtimeBusy || runtime.running} onClick={() => runtimeAction("start")}><Power size={18} /></button>
-            <button title="停止 CARLA" disabled={runtimeBusy || !runtime.running} onClick={() => runtimeAction("stop")}><Pause size={18} /></button>
-            <button title="连接 CARLA" onClick={connect}><Server size={18} /></button>
-            <button title="重置场景" onClick={reset}><RefreshCw size={18} /></button>
-          </nav>
+          <DrivingDetectionView detection={sensorFeed?.detection}
+            connected={sensorConnected}
+            worldId={sensorFeed?.session?.world_id ?? status?.world_id ?? null}
+            cameraId={sensorFeed?.session?.camera_id ?? status?.camera_geometry?.camera_id ?? null}
+            parentId={currentParentId}
+            onAvailabilityChange={setDetectionImageReady} />
+          <DrivingHud status={hasVehicleChannel ? sensorFeed.vehicle : status}
+            statusObservedAtMs={hasVehicleChannel ? sensorFeed.vehicleReceivedAtMs : undefined}
+            telemetry={sensorFeed?.telemetry ?? status?.sensor_telemetry}
+            connected={sensorConnected} parentId={currentParentId} worldId={sensorFeed?.session?.world_id ?? status?.world_id}
+            steer={steer} />
         </section>
         <div className="splitter" role="separator" aria-label="调整左右屏比例" onPointerDown={beginSplitDrag}>
           <i />
         </div>
-        <section className="screen right-screen" aria-label="激光雷达俯视图">
-          <RvizView connected={status?.connected} actors={status?.actors || []} ego={status?.ego || null} />
+        <section className="screen right-screen" aria-label="激光雷达三维点云">
+          <RvizView
+            connected={status?.connected}
+            actors={status?.actors || []}
+            ego={status?.ego || null}
+            autopilot={status?.autopilot_enabled}
+            speedKmh={egoSpeed}
+            emergencyStop={status?.safety?.emergency_stop}
+            aiLoop={aiLoopState}
+            currentMap={status?.current_map}
+            cameraGeometry={status?.camera_geometry}
+            phase={phaseText}
+          />
         </section>
       </div>
-      <footer className="bottombar">
-        <div className="telemetry">
-          <Stat icon={Map} label="地图" value={status?.current_map || "--"} />
-          <Stat icon={Gauge} label="速度" value={speed} />
-          <Stat icon={Route} label="位置" value={location} />
-          <Stat icon={Activity} label="视频帧率" value={status?.stream?.encoded_fps ? `${status.stream.encoded_fps} fps` : "--"} />
-          <Stat icon={Bot} label="AI 闭环" value={aiLoopState.enabled ? "运行中" : "未运行"} />
-        </div>
-        <div className={tickerOpen ? "event-ticker open" : "event-ticker"} onClick={() => setTickerOpen((value) => !value)} title="点击展开事件日志">
-          <Activity size={14} />
-          <span>{logs[0] || "暂无事件"}</span>
-          <em>{tickerOpen ? "收起 ▲" : "展开 ▼"}</em>
-          {tickerOpen && (
-            <div className="event-ticker-pop">
-              <h2><Activity size={14} /> 事件日志</h2>
-              <ul>{[...logs.map((message) => ({ message })), ...platformEvents].slice(0, 8).map((item, index) => <li key={`${item.message}-${index}`}>{item.message}</li>)}</ul>
-            </div>
-          )}
-        </div>
-      </footer>
+      <SensorTelemetryPanel telemetry={sensorFeed?.telemetry ?? status?.sensor_telemetry}
+        detection={sensorFeed?.detection} connected={sensorConnected}
+        sourceKey={sensorFeed?.session?.world_id != null || status?.world_id != null
+          ? `${sensorFeed?.session?.world_id ?? status?.world_id}:${currentParentId ?? ""}` : null}
+        currentMap={status?.current_map} />
       <button
         className={panelOpen ? "menu-toggle active" : "menu-toggle"}
         title={panelOpen ? "收起功能菜单" : "展开功能菜单"}
@@ -1332,7 +1209,7 @@ function App() {
               <button className="primary" onClick={executeSafetyTest}><Play size={16} /> 执行安全测试</button>
             </div>
             <div className={runtime.running ? "runtime-card online" : "runtime-card offline"}>
-              <div><span>CARLA 服务</span><strong>{runtimeText}</strong></div>
+              <div><span>仿真引擎 服务</span><strong>{runtimeText}</strong></div>
               <div><span>被测设备</span><strong>{deviceConfig.type}</strong></div>
               <div><span>闭环状态</span><strong>{aiLoopState.enabled ? "运行中" : "未运行"}</strong></div>
               <div><span>当前阶段</span><strong>{phaseText}</strong></div>
@@ -1400,7 +1277,7 @@ function App() {
                     if (draggingLibraryModelRef.current) return;
                     dropModelToScene(item.type);
                   }}
-                  title="点击立即在 CARLA 中生成，也可拖拽到主屏幕道路上指定位置"
+                  title="点击立即在 仿真引擎 中生成，也可拖拽到主屏幕道路上指定位置"
                 >
                   <span className={`entity-model ${item.type}`} aria-hidden="true"><i /><b /><em /></span>
                   <strong>{item.name}</strong>
@@ -1414,7 +1291,7 @@ function App() {
                 <button key={entity.id} className={selectedEntity?.id === entity.id ? "entity-list-row active" : "entity-list-row"} onClick={() => setSelectedEntityId(entity.id)}>
                   <span>{entityTypeLabels[entity.entity_type] || entity.entity_type}</span>
                   <strong>{entity.distance_ahead}m</strong>
-                  <strong>{entity.actor_ids?.length ? `CARLA ${entity.actor_ids.join(",")}` : (entity.sync_status || `${entity.lateral_offset}m`)}</strong>
+                  <strong>{entity.actor_ids?.length ? `仿真引擎 ${entity.actor_ids.join(",")}` : (entity.sync_status || `${entity.lateral_offset}m`)}</strong>
                 </button>
               ))}
             </div>
@@ -1423,13 +1300,13 @@ function App() {
                 <h3><Route size={15} /> 选中实体参数</h3>
                 <Field label="实体类型"><select value={selectedEntity.entity_type} onChange={(e) => updateEditorEntity(selectedEntity.id, { ...createEditorEntity(e.target.value), id: selectedEntity.id, distance_ahead: selectedEntity.distance_ahead, lateral_offset: selectedEntity.lateral_offset })}>{Object.entries(entityTypeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
                 <Field label="实体名称"><input value={selectedEntity.label} onChange={(e) => updateEditorEntity(selectedEntity.id, { label: e.target.value })} /></Field>
-                <div className="stream-meta"><span>CARLA状态</span><span>{selectedEntity.actor_ids?.length ? `已生成 actor=${selectedEntity.actor_ids.join(",")}` : (selectedEntity.sync_status || "未生成")}</span></div>
+                <div className="stream-meta"><span>仿真引擎状态</span><span>{selectedEntity.actor_ids?.length ? `已生成 actor=${selectedEntity.actor_ids.join(",")}` : (selectedEntity.sync_status || "未生成")}</span></div>
                 <div className="form-grid"><input type="number" value={selectedEntity.distance_ahead} onChange={(e) => updateEditorEntity(selectedEntity.id, { distance_ahead: Number(e.target.value) })} placeholder="前方距离m" /><input type="number" value={selectedEntity.lateral_offset} onChange={(e) => updateEditorEntity(selectedEntity.id, { lateral_offset: Number(e.target.value) })} placeholder="横向偏移m" /></div>
                 <div className="form-grid"><input type="number" value={selectedEntity.yaw_offset} onChange={(e) => updateEditorEntity(selectedEntity.id, { yaw_offset: Number(e.target.value) })} placeholder="朝向偏移" /><select value={selectedEntity.behavior} onChange={(e) => updateEditorEntity(selectedEntity.id, { behavior: e.target.value })}><option value="static">静态</option><option value="crossing">横穿</option><option value="autopilot">自动行驶</option><option value="signal">信号控制</option></select></div>
                 {modelAssetEntityTypes.includes(selectedEntity.entity_type) && (
                   <Field label="真实模型">
                     <select value={selectedEntity.blueprint_filter || ""} onChange={(e) => updateEditorEntity(selectedEntity.id, { blueprint_filter: e.target.value })}>
-                      <option value="">CARLA 默认模型</option>
+                      <option value="">仿真引擎 默认模型</option>
                       {(defaultBlueprintOptions[selectedEntity.entity_type] || []).map((blueprintId) => <option key={blueprintId} value={blueprintId}>{blueprintId}</option>)}
                       {selectedEntityAssets.map((asset) => <option key={asset.id} value={asset.blueprint_id || ""}>{asset.name} {asset.blueprint_id ? `(${asset.blueprint_id})` : "(待打包)"}</option>)}
                     </select>
@@ -1444,10 +1321,10 @@ function App() {
                   {modelAssetEntityTypes.map((key) => <option key={key} value={key}>{entityTypeLabels[key]}</option>)}
                 </select>
                 <input value={modelAssetForm.name} onChange={(e) => setModelAssetForm({ ...modelAssetForm, name: e.target.value })} placeholder="模型名称" />
-                <input value={modelAssetForm.blueprint_id} onChange={(e) => setModelAssetForm({ ...modelAssetForm, blueprint_id: e.target.value })} placeholder="CARLA Blueprint ID，可选" />
+                <input value={modelAssetForm.blueprint_id} onChange={(e) => setModelAssetForm({ ...modelAssetForm, blueprint_id: e.target.value })} placeholder="仿真引擎 Blueprint ID，可选" />
               </div>
               <input type="file" accept=".fbx,.obj,.glb,.gltf,.uasset,.zip" onChange={(e) => uploadEntityModelAsset(e.target.files?.[0])} />
-              <small>上传会保存模型文件；要在 CARLA 中真实显示自定义外观，需要先打包进 Unreal/CARLA 并绑定 Blueprint ID。车辆、行人、障碍物生成时会优先使用这里选择的 Blueprint。</small>
+              <small>上传会保存模型文件；要在 仿真引擎 中真实显示自定义外观，需要先打包进 Unreal/仿真引擎 并绑定 Blueprint ID。车辆、行人、障碍物生成时会优先使用这里选择的 Blueprint。</small>
             </div>
             <button className="wide primary" onClick={runParameterizedScenario}><Route size={16} /> 加入队列并生成场景</button>
             <button className="wide" onClick={createRoadDemo}><Workflow size={16} /> 标准道路场景入队</button>
@@ -1523,7 +1400,7 @@ function App() {
           </section>
         )}
       </aside>
-    </main>
+    </main>)
   );
 }
 

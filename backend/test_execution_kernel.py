@@ -1,0 +1,432 @@
+"""Isolated execution-core tests: no CARLA, bootstrap import, or server startup."""
+from __future__ import annotations
+
+import asyncio
+from copy import deepcopy
+import threading
+import time
+import unittest
+from unittest.mock import patch
+import uuid
+
+from backend.application.runtime.execution_kernel import ExecutionError, ExecutionKernel, TRANSITIONS
+
+
+def session():
+    return {"gatewayId": str(uuid.uuid4()), "connected": True,
+        "source": {"worldId": "18446744073709551615", "egoId": 34, "cameraId": 42},
+        "sensors": [{"kind": "camera", "sensorId": 42, "parentId": 34, "generation": 3,
+                     "frame": 100, "ageMs": 10, "status": "live"}],
+        "clock": {"frame": 100, "simulationTime": 500., "ageMs": 10.},
+        "capabilities": {"runLifecycle": True, "pause": True, "synchronousStep": True}}
+
+
+def binding(value):
+    return {"runRecordId": "platform-record", "runId": "platform-execution",
+        "scenarioVersionId": "scene-version-1", "sceneSnapshotHash": "a" * 64,
+        "algorithmVersionId": "algorithm-id@v2", "algorithmSnapshotHash": "b" * 64,
+        "gatewayId": value["gatewayId"], "source": deepcopy(value["source"]),
+        "sensors": [{key: row[key] for key in ("kind", "sensorId", "parentId", "generation")}
+                    for row in value["sensors"]]}
+
+
+class Clock:
+    def __init__(self):
+        self.wall, self.mono = 1000., 10.
+
+
+class Provider:
+    def __init__(self):
+        self.calls, self.writes = [], []
+        self.entered, self.resume = threading.Event(), threading.Event()
+        self.block = False
+        self.failure = None
+
+    def capabilities(self):
+        return {"runLifecycle": True, "pause": True, "synchronousStep": True}
+
+    def execute(self, *, binding, action, payload, guard):
+        self.calls.append((deepcopy(binding), action, deepcopy(payload)))
+        self.entered.set()
+        if self.block and not self.resume.wait(2):
+            raise AssertionError("Test did not release its isolated provider")
+        guard()  # The real provider must check at the actual mutation boundary.
+        if self.failure:
+            raise self.failure
+        self.writes.append(action)
+        return {"state": TRANSITIONS[action][1], "frame": 101}
+
+
+class KernelTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.data, self.provider, self.clock = session(), Provider(), Clock()
+        self.kernel = self.make_kernel()
+        self.bound = binding(self.data)
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+
+    async def asyncSetUp(self):
+        await self.ready()
+        self.provider.calls.clear(); self.provider.writes.clear(); self.provider.entered.clear()
+
+    async def ready(self):
+        result = await self.kernel.execute(self.envelope("initialize", "initialize", deadlineAt=time.time() + 1
+            if self.kernel._wall is time.time else self.clock.wall + 1))
+        self.assertEqual(result["status"], "succeeded")
+
+    def make_kernel(self, **kwargs):
+        return ExecutionKernel(lambda: self.data, self.provider, wall_clock=lambda: self.clock.wall,
+            monotonic=lambda: self.clock.mono, **kwargs)
+
+    def envelope(self, action="start", command_id="command-1", **changes):
+        state = self.kernel.snapshot()["lease"]["phase"]
+        return {"commandId": command_id, "leaseId": self.lease["leaseId"], "fence": self.lease["fence"],
+            "binding": deepcopy(self.bound), "action": action, "expectedState": state,
+            "deadlineAt": self.clock.wall + 1, "payload": {}, **changes}
+
+    def assert_error(self, code, callback):
+        with self.assertRaises(ExecutionError) as caught:
+            callback()
+        self.assertEqual(caught.exception.code, code)
+
+    async def assert_command_error(self, code, command):
+        with self.assertRaises(ExecutionError) as caught:
+            await self.kernel.execute(command)
+        self.assertEqual(caught.exception.code, code)
+
+    async def test_platform_ids_and_binding_are_deep_copied_without_business_run_creation(self):
+        self.bound["source"]["egoId"] = 999
+        saved = self.kernel.snapshot()["lease"]["binding"]
+        self.assertEqual(saved["source"]["egoId"], 34)
+        self.bound = saved
+        command = self.envelope()
+        response = await self.kernel.execute(command)
+        self.assertEqual((response["runRecordId"], response["runId"]), ("platform-record", "platform-execution"))
+        response["result"]["state"] = "FAKE"
+        self.assertEqual(self.kernel.receipt("command-1")["result"]["state"], "RUNNING")
+        self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "RUNNING")
+
+    async def test_single_lease_concurrent_claims_have_one_owner_and_monotonic_fence(self):
+        self.kernel.release(self.lease["leaseId"], self.lease["fence"])
+        def acquire():
+            try:
+                return self.kernel.acquire(self.bound)["lease"]
+            except ExecutionError as exc:
+                return exc.code
+        results = await asyncio.gather(*[asyncio.to_thread(acquire) for _ in range(8)])
+        winners = [item for item in results if isinstance(item, dict)]
+        self.assertEqual(len(winners), 1)
+        self.assertEqual(results.count("lease_conflict"), 7)
+        self.assertGreater(winners[0]["fence"], self.lease["fence"])
+
+    async def test_duplicate_same_body_replays_once_and_changed_body_is_conflict(self):
+        command = self.envelope()
+        first = await self.kernel.execute(command)
+        second = await self.kernel.execute(deepcopy(command))
+        self.assertEqual(second["status"], "succeeded")
+        self.assertTrue(second["replayed"])
+        self.assertEqual(first["result"], second["result"])
+        self.assertEqual(self.provider.writes, ["start"])
+        await self.assert_command_error("idempotency_conflict", {**command, "payload": {"new": 1}})
+        self.data["connected"] = False
+        self.assertTrue((await self.kernel.execute(command))["replayed"], "A historical receipt does not reexecute")
+        self.assertEqual(len(self.provider.calls), 1)
+
+    async def test_capacity_is_bounded_without_evicting_ids_and_reserves_stop(self):
+        self.kernel = self.make_kernel(receipt_capacity=4)
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+        await self.ready()
+        command = self.envelope()
+        await self.kernel.execute(command)
+        await self.kernel.execute(self.envelope("pause", "pause"))
+        await self.assert_command_error("receipt_capacity", self.envelope("resume", "resume"))
+        stop = await self.kernel.execute(self.envelope("stop", "stop"))
+        self.assertEqual(stop["status"], "succeeded")
+        self.assertEqual(self.kernel.snapshot()["receiptCount"], 4)
+        self.assertTrue((await self.kernel.execute(command))["replayed"])
+
+    async def test_illegal_state_and_unsupported_capability_never_call_provider(self):
+        await self.assert_command_error("illegal_state", self.envelope("pause"))
+        await self.assert_command_error("illegal_state", self.envelope(expectedState="RUNNING"))
+        self.data["capabilities"]["runLifecycle"] = False
+        await self.assert_command_error("unsupported", self.envelope())
+        self.assertEqual(self.provider.calls, [])
+
+    async def test_stale_fence_run_binding_and_bad_identity_are_rejected(self):
+        await self.assert_command_error("binding_mismatch", self.envelope(fence=True))
+        await self.assert_command_error("binding_mismatch", self.envelope(fence=2))
+        wrong = self.envelope(); wrong["binding"]["runId"] = "another-run"
+        await self.assert_command_error("binding_mismatch", wrong)
+        wrong = self.envelope(); wrong["binding"]["source"]["egoId"] = True
+        await self.assert_command_error("invalid_identity", wrong)
+        wrong = self.envelope(); wrong["binding"]["algorithmSnapshotHash"] = "not-a-hash"
+        await self.assert_command_error("invalid_binding", wrong)
+        self.assertEqual(self.provider.writes, [])
+
+    async def test_source_change_invalidates_lease_even_when_original_source_returns(self):
+        self.data["sensors"][0]["generation"] += 1
+        await self.assert_command_error("source_changed", self.envelope())
+        self.data["sensors"][0]["generation"] -= 1
+        await self.assert_command_error("lease_invalid", self.envelope())
+        self.assertEqual(self.provider.calls, [])
+
+    async def test_gateway_restart_world_reuse_or_disconnect_is_not_the_old_owner(self):
+        for mutate in (
+            lambda value: value.update(gatewayId=str(uuid.uuid4())),
+            lambda value: value["source"].update(worldId="100"),
+            lambda value: value["source"].update(egoId=35),
+            lambda value: value.update(connected=False),
+        ):
+            self.data = session(); self.bound = binding(self.data); self.kernel = self.make_kernel()
+            self.lease = self.kernel.acquire(self.bound)["lease"]
+            await self.ready()
+            mutate(self.data)
+            expected = ("disconnected" if not self.data["connected"] else
+                        "invalid_identity" if self.data["source"]["egoId"] != 34 else "source_changed")
+            await self.assert_command_error(expected, self.envelope())
+        self.assertTrue(all(action == "initialize" for action in self.provider.writes))
+
+    async def test_lease_expiry_uses_monotonic_and_cannot_be_renewed_after_expiry(self):
+        self.clock.wall = 500.  # Wall clock rollback cannot renew an expired world lease.
+        self.clock.mono += 6
+        self.assert_error("lease_expired", lambda: self.kernel.renew(self.lease["leaseId"], self.lease["fence"]))
+        await self.assert_command_error("lease_invalid", self.envelope())
+
+    async def test_deadline_is_admission_bounded_and_callback_guard_rechecks_actual_time(self):
+        await self.assert_command_error("deadline_expired", self.envelope(deadlineAt=self.clock.wall))
+        await self.assert_command_error("deadline_expired", self.envelope(deadlineAt=self.clock.wall + 100))
+        self.provider.block = True
+        task = asyncio.create_task(self.kernel.execute(self.envelope()))
+        await self.wait_entered()
+        self.clock.mono += 2
+        self.provider.resume.set()
+        result = await task
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["code"], "deadline_expired")
+        self.assertEqual(self.provider.writes, [])
+
+    async def wait_entered(self):
+        for _ in range(100):
+            if self.provider.entered.is_set():
+                return
+            await asyncio.sleep(.001)
+        self.fail("Isolated provider did not enter")
+
+    async def test_single_inflight_duplicate_pending_and_source_guard_before_actual_write(self):
+        self.provider.block = True
+        command = self.envelope()
+        task = asyncio.create_task(self.kernel.execute(command))
+        await self.wait_entered()
+        replay = await self.kernel.execute(command)
+        self.assertEqual(replay["status"], "pending")
+        self.assertTrue(replay["replayed"])
+        await self.assert_command_error("busy", self.envelope(command_id="other"))
+        self.assert_error("busy", lambda: self.kernel.release(self.lease["leaseId"], self.lease["fence"]))
+        self.data["source"]["worldId"] = "99"
+        self.provider.resume.set()
+        result = await task
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(result["code"], "source_changed")
+        self.assertEqual(self.provider.writes, [])
+
+    async def test_actual_write_guard_rejects_capability_revoked_during_native_preparation(self):
+        self.provider.block = True
+        task = asyncio.create_task(self.kernel.execute(self.envelope()))
+        await self.wait_entered()
+        self.data["capabilities"]["runLifecycle"] = False
+        self.provider.resume.set()
+        result = await task
+        self.assertEqual((result["status"], result["code"]), ("unknown", "unsupported"))
+        self.assertEqual(self.provider.writes, [])
+
+    async def test_waiter_timeout_keeps_native_slot_and_unknown_ownership_until_actual_exit(self):
+        self.kernel = ExecutionKernel(lambda: self.data, self.provider)
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+        await self.ready()
+        self.provider.calls.clear(); self.provider.writes.clear(); self.provider.entered.clear()
+        self.provider.block = True
+        command = self.envelope(deadlineAt=time.time() + .03)
+        result = await self.kernel.execute(command)
+        self.assertEqual(result["status"], "unknown")
+        self.assertTrue(self.kernel.snapshot()["inFlight"])
+        self.assertTrue(self.kernel.snapshot()["lease"]["recoveryRequired"])
+        self.assert_error("busy", lambda: self.kernel.acquire(self.bound))
+        await self.assert_command_error("busy", self.envelope(command_id="other", deadlineAt=time.time() + 1))
+        self.assertTrue((await self.kernel.execute(command))["replayed"])
+        self.provider.resume.set()
+        await self.wait_idle()
+        self.assertEqual(self.provider.writes, [])
+        self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "UNKNOWN")
+        self.assert_error("stop_required", lambda: self.kernel.release(self.lease["leaseId"], self.lease["fence"]))
+
+    async def wait_idle(self):
+        for _ in range(100):
+            if not self.kernel.snapshot()["inFlight"]:
+                return
+            await asyncio.sleep(.002)
+        self.fail("Isolated native task did not complete")
+
+    async def test_cancelled_waiter_cannot_cancel_native_or_open_a_second_slot(self):
+        self.provider.block = True
+        task = asyncio.create_task(self.kernel.execute(self.envelope()))
+        await self.wait_entered()
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        self.assertTrue(self.kernel.snapshot()["inFlight"])
+        self.assertEqual(self.kernel.receipt("command-1")["code"], "waiter_cancelled")
+        self.provider.resume.set()
+        await self.wait_idle()
+        self.assertEqual(self.provider.writes, ["start"])
+        self.assertEqual(self.kernel.receipt("command-1")["status"], "succeeded")
+
+    async def test_native_failure_is_unknown_not_a_fake_stopped_run(self):
+        self.provider.failure = RuntimeError("Native outcome is unknown")
+        result = await self.kernel.execute(self.envelope())
+        self.assertEqual(result["status"], "unknown")
+        self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "UNKNOWN")
+        self.assert_error("stop_required", lambda: self.kernel.release(self.lease["leaseId"], self.lease["fence"]))
+
+    async def test_provider_base_exception_after_write_cannot_leave_ready_or_allow_another_start(self):
+        for failure in (SystemExit("provider exited"), KeyboardInterrupt("provider interrupted")):
+            with self.subTest(failure=type(failure).__name__):
+                class FatalProvider(Provider):
+                    def execute(self, *, binding, action, payload, guard):
+                        guard()
+                        self.writes.append(action)
+                        if action == "start":
+                            raise failure
+                        return {"state": TRANSITIONS[action][1]}
+                self.provider = FatalProvider()
+                self.kernel = self.make_kernel()
+                self.lease = self.kernel.acquire(self.bound)["lease"]
+                await self.ready()
+                self.provider.writes.clear()
+                result = await self.kernel.execute(self.envelope())
+                self.assertEqual((result["status"], result["code"]), ("unknown", "provider_failed"))
+                snapshot = self.kernel.snapshot()
+                self.assertFalse(snapshot["inFlight"], "Actual provider thread has finished")
+                self.assertEqual(snapshot["lease"]["phase"], "UNKNOWN")
+                self.assertTrue(snapshot["lease"]["recoveryRequired"])
+                self.assertEqual(self.provider.writes, ["start"])
+                await self.assert_command_error("illegal_state", self.envelope(command_id="new-start"))
+                self.assert_error("stop_required", lambda: self.kernel.release(self.lease["leaseId"], self.lease["fence"]))
+                self.assertEqual(self.provider.writes, ["start"])
+
+    async def test_actual_native_completion_after_waiter_timeout_can_confirm_late_outcome_without_reexecution(self):
+        class NativeProvider(Provider):
+            def execute(self, *, binding, action, payload, guard):
+                guard()
+                self.entered.set()
+                if not self.resume.wait(2):
+                    raise AssertionError("Test native call was not released")
+                self.writes.append(action)
+                return {"state": TRANSITIONS[action][1]}
+        provider = NativeProvider()
+        self.kernel = ExecutionKernel(lambda: self.data, provider)
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+        command = self.envelope("initialize", deadlineAt=time.time() + .03)
+        response = await self.kernel.execute(command)
+        self.assertEqual(response["status"], "unknown")
+        self.assertTrue(self.kernel.snapshot()["inFlight"])
+        provider.resume.set()
+        await self.wait_idle()
+        completed = self.kernel.receipt(command["commandId"])
+        self.assertEqual(completed["status"], "succeeded")
+        self.assertTrue(completed["completedAfterDeadline"])
+        self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "READY")
+        self.assertTrue((await self.kernel.execute(command))["replayed"])
+        self.assertEqual(provider.writes, ["initialize"])
+
+    async def test_clock_deduplicates_real_frame_and_sim_time_without_polling_dt(self):
+        observe = lambda: self.kernel.observe_clock(self.lease["leaseId"], self.lease["fence"])
+        first = observe()
+        self.assertEqual((first["status"], first["elapsedSimulationTime"]), ("advanced", 0.))
+        for _ in range(10):
+            self.assertEqual(observe()["elapsedSimulationTime"], 0.)
+        self.data["clock"].update(frame=102, simulationTime=500.7)
+        self.assertAlmostEqual(observe()["elapsedSimulationTime"], .7)
+        self.data["clock"].update(frame=101, simulationTime=500.8)
+        self.assertEqual(observe()["status"], "regression")
+        self.data["clock"].update(frame=103, simulationTime=499.)
+        self.assertEqual(observe()["status"], "regression")
+        self.data["clock"].update(frame=103, simulationTime=500.7)
+        self.assertEqual(observe()["status"], "duplicate")
+        self.data["clock"] = {"frame": None, "simulationTime": None, "ageMs": None}
+        missing = observe()
+        self.assertEqual(missing["status"], "missing")
+        self.assertAlmostEqual(missing["elapsedSimulationTime"], .7)
+        self.data["clock"] = {"frame": 200, "simulationTime": 600., "ageMs": 5000.}
+        self.assertEqual(observe()["status"], "stale")
+
+    async def test_clock_source_cannot_change_between_guard_and_observation(self):
+        reads = [0]
+        def reader():
+            reads[0] += 1
+            value = deepcopy(self.data)
+            if reads[0] == 4:
+                value["source"]["worldId"] = "99"
+            return value
+        self.kernel = ExecutionKernel(reader, self.provider)
+        self.lease = self.kernel.acquire(self.bound)["lease"]  # read 1
+        # Authorized read is 2; actual clock read is 3.
+        reads[0] = 2
+        self.assert_error("source_changed", lambda: self.kernel.observe_clock(self.lease["leaseId"], self.lease["fence"]))
+
+    async def test_mutating_provider_arguments_cannot_rewrite_bound_platform_versions(self):
+        class MutatingProvider(Provider):
+            def execute(self, *, binding, action, payload, guard):
+                guard()
+                binding["sceneSnapshotHash"] = "c" * 64
+                payload["edited"] = True
+                return {"state": TRANSITIONS[action][1]}
+        self.kernel = self.make_kernel()
+        self.kernel._provider = MutatingProvider()
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+        await self.ready()
+        command = self.envelope()
+        await self.kernel.execute(command)
+        self.assertEqual(self.kernel.snapshot()["lease"]["binding"]["sceneSnapshotHash"], "a" * 64)
+        self.assertEqual(command["payload"], {})
+
+    async def test_lease_is_not_ready_until_provider_initialization_confirms(self):
+        self.kernel = self.make_kernel()
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+        self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "LEASED")
+        await self.assert_command_error("illegal_state", self.envelope("start"))
+        await self.ready()
+        self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "READY")
+
+    async def test_worker_start_failure_keeps_rejected_idempotent_receipt_and_releases_slot(self):
+        command = self.envelope()
+        with patch("threading.Thread.start", side_effect=RuntimeError("thread unavailable")):
+            result = await self.kernel.execute(command)
+        self.assertEqual((result["status"], result["code"]), ("rejected", "worker_unavailable"))
+        self.assertFalse(self.kernel.snapshot()["inFlight"])
+        self.assertTrue((await self.kernel.execute(command))["replayed"])
+        self.assertEqual(self.provider.writes, [])
+
+
+class UnsupportedAndValidationTests(unittest.TestCase):
+    def test_default_provider_never_admits_execution_or_reads_real_session(self):
+        def forbidden():
+            self.fail("Unsupported provider must reject before reading a session")
+        kernel = ExecutionKernel(forbidden)
+        with self.assertRaises(ExecutionError) as caught:
+            kernel.acquire(binding(session()))
+        self.assertEqual(caught.exception.code, "unsupported")
+        self.assertIsNone(kernel.snapshot()["lease"])
+
+    def test_invalid_ttl_and_binding_are_rejected_without_new_entities(self):
+        value, provider = session(), Provider()
+        kernel = ExecutionKernel(lambda: value, provider)
+        for ttl in (True, 0, -1, 100, float("inf")):
+            with self.assertRaises(ExecutionError):
+                kernel.acquire(binding(value), ttl=ttl)
+        for change in ({"runId": None}, {"algorithmSnapshotHash": "a"}, {"newRun": {}}):
+            with self.assertRaises(ExecutionError):
+                kernel.acquire({**binding(value), **change})
+        self.assertIsNone(kernel.snapshot()["lease"])
+
+
+if __name__ == "__main__":
+    unittest.main()

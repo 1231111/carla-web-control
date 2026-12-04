@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from functools import wraps
 from typing import Any, Callable
 
 from domain.simulation_entity.models import ManualEgoVehicleControlCommand
@@ -8,6 +9,14 @@ from shared.result import AppResult
 
 
 logger = logging.getLogger("aistar.backend.ego_vehicle_control_service")
+
+
+def _guarded(method):
+    @wraps(method)
+    def guarded(self, *args, **kwargs):
+        with self._mutation_gate.legacy():
+            return method(self, *args, **kwargs)
+    return guarded
 
 
 class EgoVehicleControlService:
@@ -25,6 +34,8 @@ class EgoVehicleControlService:
         set_autopilot_state: Callable[[bool], None],
         get_autopilot_state: Callable[[], bool],
         get_emergency_stop: Callable[[], dict] | None = None,
+        *, mutation_gate,
+        enforce_emergency_stop: Callable[[str], Any] | None = None,
     ):
         self._get_traffic_manager = get_traffic_manager
         self._get_traffic_manager_port = get_traffic_manager_port
@@ -32,7 +43,10 @@ class EgoVehicleControlService:
         self._set_autopilot_state = set_autopilot_state
         self._get_autopilot_state = get_autopilot_state
         self._get_emergency_stop = get_emergency_stop or (lambda: {"active": False, "reason": ""})
+        self._mutation_gate = mutation_gate
+        self._enforce_emergency_stop = enforce_emergency_stop
 
+    @_guarded
     def enable_ego_vehicle_autopilot(self) -> AppResult[dict]:
         ego_vehicle = self._get_ego_vehicle()
         if ego_vehicle is None:
@@ -52,6 +66,7 @@ class EgoVehicleControlService:
             logger.exception("开启被测车辆自动驾驶失败")
             return AppResult.failure(str(exc))
 
+    @_guarded
     def disable_ego_vehicle_autopilot(self) -> AppResult[dict]:
         ego_vehicle = self._get_ego_vehicle()
         if ego_vehicle is None:
@@ -59,17 +74,18 @@ class EgoVehicleControlService:
         try:
             emergency_stop = self._get_emergency_stop()
             if emergency_stop.get("active"):
-                carla_control = carla_module.VehicleControl(throttle=0.0, steer=0.0, brake=1.0, hand_brake=True)
-                ego_vehicle.apply_control(carla_control)
+                if self._enforce_emergency_stop is not None:
+                    self._enforce_emergency_stop(emergency_stop.get("reason") or "安全停车已触发")
                 return AppResult.failure(emergency_stop.get("reason") or "安全停车已触发，请重置场景后继续")
             if self._get_autopilot_state():
-                ego_vehicle.set_autopilot(False)
+                ego_vehicle.set_autopilot(False, self._get_traffic_manager_port())
             self._set_autopilot_state(False)
             return AppResult.success({"enabled": False})
         except Exception as exc:
             logger.exception("关闭被测车辆自动驾驶失败")
             return AppResult.failure(str(exc))
 
+    @_guarded
     def apply_manual_ego_vehicle_control(
         self,
         command: ManualEgoVehicleControlCommand,
@@ -80,9 +96,14 @@ class EgoVehicleControlService:
         ego_vehicle = self._get_ego_vehicle()
         if ego_vehicle is None:
             return AppResult.failure("请先生成被测车辆")
+        emergency_stop = self._get_emergency_stop()
+        if emergency_stop.get("active"):
+            if self._enforce_emergency_stop is not None:
+                self._enforce_emergency_stop(emergency_stop.get("reason") or "安全停车已触发")
+            return AppResult.failure(emergency_stop.get("reason") or "安全停车已触发，请重置场景后继续")
         try:
             if self._get_autopilot_state():
-                ego_vehicle.set_autopilot(False)
+                ego_vehicle.set_autopilot(False, self._get_traffic_manager_port())
                 self._set_autopilot_state(False)
             carla_control = carla_module.VehicleControl(
                 throttle=command.throttle,

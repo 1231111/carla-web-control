@@ -1,0 +1,281 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aistar:engine-session:1.0",
+  "title": "CARLA engine session observation contract",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "gatewayId",
+    "engine",
+    "connected",
+    "observedAt",
+    "source",
+    "clock",
+    "sensors",
+    "detector",
+    "capabilities",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0"
+    },
+    "gatewayId": {
+      "type": "string",
+      "minLength": 1,
+      "format": "uuid"
+    },
+    "engine": {
+      "const": "carla"
+    },
+    "connected": {
+      "type": "boolean"
+    },
+    "observedAt": {
+      "type": "number",
+      "minimum": 0
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "worldId",
+        "egoId",
+        "cameraId"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "worldId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(0|[1-9][0-9]*)$",
+          "maxLength": 20
+        },
+        "egoId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "cameraId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "clock": {
+      "type": "object",
+      "required": [
+        "frame",
+        "simulationTime",
+        "ageMs"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "simulationTime": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "ageMs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "sensors": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "sensorId",
+          "parentId",
+          "generation",
+          "frame",
+          "ageMs",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sensorId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "parentId": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "generation": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "frame": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "ageMs": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "detector": {
+      "type": "object",
+      "required": [
+        "model",
+        "modelId",
+        "inputWidth",
+        "inputHeight",
+        "confidenceThreshold",
+        "inferenceMs",
+        "measuredHz"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "modelId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "inputWidth": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "inputHeight": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "confidenceThreshold": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "inferenceMs": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "measuredHz": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "required": [
+        "observe",
+        "runLifecycle",
+        "synchronousStep",
+        "pause",
+        "rawRecording",
+        "algorithmExecution"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observe": {
+          "type": "boolean"
+        },
+        "runLifecycle": {
+          "type": "boolean"
+        },
+        "synchronousStep": {
+          "type": "boolean"
+        },
+        "pause": {
+          "type": "boolean"
+        },
+        "rawRecording": {
+          "type": "boolean"
+        },
+        "algorithmExecution": {
+          "type": "boolean"
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

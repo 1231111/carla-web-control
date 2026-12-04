@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { api } from '../../../api'
+import { fetchEngineGateway } from '../services/engineGateway'
+import CarlaRunPanel from './CarlaRunPanel.vue'
+
+vi.mock('../../../api', () => ({ api: { nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
+  reconcileGatewayRun: vi.fn(), advanceGatewayRun: vi.fn(), releaseGatewayRun: vi.fn(), gatewayRunAction: vi.fn(),
+  runBaselineLoop: vi.fn(), getGatewayRun: vi.fn(), getGatewayEngineStatus: vi.fn(), listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn() } }))
+vi.mock('../services/engineGateway', async original => ({ ...await original<any>(), fetchEngineGateway: vi.fn() }))
+const source = { worldId: '13359419336507122940', egoId: 34, cameraId: 42 }
+const observation = () => ({ status: 'available', checkedAt: 100, roundTripMs: 2, executionReady: false,
+  session: { schemaVersion: '1.0', gatewayId: 'b3ee9f33-e440-454c-9e4a-630d2c04c15b', engine: 'carla', connected: true,
+    observedAt: 100, source, clock: { frame: 100, simulationTime: 5, ageMs: 10 }, sensors: [],
+    detector: { model: null, modelId: null, inputWidth: null, inputHeight: null, confidenceThreshold: null, inferenceMs: null, measuredHz: null },
+    capabilities: { observe: true, runLifecycle: true, synchronousStep: true, pause: true, rawRecording: false, algorithmExecution: false }, limitations: [] } })
+const props = () => ({ status: null, statusReceivedAtMs: 0, sensorFeed: { session: { world_id: source.worldId, ego_id: 34, camera_id: 42, active: true },
+  engineHealth: { connected: true, world_id: source.worldId }, engineHealthReceivedAtMs: performance.now() } })
+const algorithm = () => ({ id: 'pid', name: 'CARLA PID基准', version: 1, params: { runtime: 'carla-pid-baseline/v1' } })
+const record = (state = 'CREATED', leased = false) => ({ id: 'record', runId: state === 'RUNNING' ? 'run' : null, executionTarget: 'carla-gateway', state,
+  stateReason: 'actual confirmation', executionBinding: { algorithm: { snapshot: { params: { runtime: 'carla-pid-baseline/v1' } } } },
+  gatewayExecution: { lease: leased ? { leaseId: 'lease', phase: state } : null, pending: null, clock: { frame: 123, simulationTime: 50.75 } } })
+const stubs = {
+  AwPanel: { template: '<section><slot /></section>' },
+  AwButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled || loading"><slot /></button>' },
+  AwInput: { props: ['modelValue'], emits: ['update:modelValue'], template: '<input :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />' },
+  AwSelect: { props: ['modelValue', 'options', 'disabled'], emits: ['update:modelValue'], template: '<select :value="modelValue" :disabled="disabled" @change="$emit(\'update:modelValue\', $event.target.value)"><option value="">选择</option><option v-for="o in options" :value="o.value">{{o.label}}</option></select>' },
+}
+const wrappers: ReturnType<typeof mount>[] = []
+async function setup(current: any = null) {
+  vi.mocked(api.getGatewayEngineStatus).mockResolvedValue({ runRecord: current } as any)
+  const wrapper = mount(CarlaRunPanel, { props: props(), global: { stubs } }); wrappers.push(wrapper)
+  await flushPromises(); return wrapper
+}
+beforeEach(() => {
+  vi.resetAllMocks()
+  vi.mocked(fetchEngineGateway).mockResolvedValue(observation() as any)
+  vi.mocked(api.listRunAlgorithms).mockResolvedValue({ algorithms: [algorithm()] } as any)
+  vi.mocked(api.nativeCapture).mockResolvedValue({ id: 'scene', name: 'captured', currentVersionId: 'v1', snapshot: { schemaVersion: 'carla-native-bind-existing/1.0' } } as any)
+})
+afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers() })
+
+describe('统一CARLA Run真实确认工作流', () => {
+  it('绑定历史制动版本和已导入同源场景，换源时禁止选入', async () => {
+    const w = await setup()
+    const identity = {gatewayId: observation().session.gatewayId, source, sensors: []}
+    const imported = { id: 'imported', name: '导入版本', currentVersionId: 'import-v1',
+      snapshot: {schemaVersion: 'carla-native-bind-existing/1.0', identity} }
+    await w.setProps({configuredAlgorithm: {...algorithm(),version: 2,history: [{...algorithm(), contract: {}, environment: {}}]},
+      importedScene: imported} as any)
+    const pick = w.findAll('button').find(item => item.text() === '使用导入的原生版本')!
+    expect(w.get('select').element.value).toBe('pid@v2')
+    await pick.trigger('click')
+    await w.get('select').setValue('pid@v1')
+    vi.mocked(api.createGatewayRun).mockResolvedValue(record() as any)
+    await w.get('[data-testid="run-create"]').trigger('click')
+    expect(api.createGatewayRun).toHaveBeenCalledWith(expect.objectContaining({
+      scenarioId: 'imported', versionId: 'import-v1', algorithmVersionId: 'pid@v1'}), expect.any(AbortSignal))
+    await w.setProps({importedScene: {...imported, snapshot:{...imported.snapshot, identity:{...identity, source:{...source,egoId:35}}}}} as any)
+    expect(pick.attributes('disabled')).toBeDefined()
+  })
+  it('挂载仅观察；捕获和算法显式选择后才能创建真实目标Run', async () => {
+    const w = await setup()
+    expect(api.createGatewayRun).not.toHaveBeenCalled(); expect(api.nativeCapture).not.toHaveBeenCalled()
+    expect(w.get('[data-testid="run-create"]').attributes('disabled')).toBeDefined()
+    await w.get('[data-testid="run-capture"]').trigger('click'); await flushPromises()
+    expect(api.nativeCapture).toHaveBeenCalledWith(expect.objectContaining({ expectedGateway: { gatewayId: observation().session.gatewayId, source, sensors: [] } }), expect.any(AbortSignal))
+    await w.get('select').setValue('pid@v1')
+    vi.mocked(api.createGatewayRun).mockResolvedValue(record() as any)
+    await w.get('[data-testid="run-create"]').trigger('click'); await flushPromises()
+    expect(api.createGatewayRun).toHaveBeenCalledWith(expect.objectContaining({ scenarioId: 'scene', versionId: 'v1', algorithmVersionId: 'pid@v1' }), expect.any(AbortSignal))
+    expect(w.get('[data-testid="run-initialize"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-testid="run-start"]').attributes('disabled')).toBeDefined()
+  })
+  it('初始化/开始/暂停/单步只接受后台状态和真实时钟，不在浏览器tick', async () => {
+    const w = await setup(record())
+    vi.mocked(api.initializeGatewayRun).mockResolvedValue(record('READY', true) as any)
+    await w.get('[data-testid="run-initialize"]').trigger('click'); await flushPromises()
+    const emitted = w.emitted('ownership') ?? []
+    expect(emitted[emitted.length - 1]).toEqual([true])
+    vi.mocked(api.gatewayRunAction).mockResolvedValueOnce(record('RUNNING', true) as any).mockResolvedValueOnce(record('PAUSED', true) as any).mockResolvedValueOnce(record('PAUSED', true) as any)
+    await w.get('[data-testid="run-start"]').trigger('click'); await flushPromises()
+    expect(api.gatewayRunAction).toHaveBeenLastCalledWith('start', expect.any(AbortSignal))
+    await w.get('[data-testid="run-pause"]').trigger('click'); await flushPromises()
+    await w.get('[data-testid="run-step"]').trigger('click'); await flushPromises()
+    expect(api.gatewayRunAction).toHaveBeenLastCalledWith('step', expect.any(AbortSignal))
+    expect(w.get('[data-testid="carla-run-state"]').text()).toContain('123 / 50.75 s')
+    expect(api.advanceGatewayRun).not.toHaveBeenCalled(); expect(api.runBaselineLoop).not.toHaveBeenCalled()
+  })
+  it('写响应未知时禁用重发，只读对账才解锁；并发点击不排队', async () => {
+    const w = await setup(record('READY', true))
+    let fail!: (value: unknown) => void
+    vi.mocked(api.gatewayRunAction).mockReturnValue(new Promise((_, no) => { fail = no }))
+    await w.get('[data-testid="run-start"]').trigger('click')
+    await w.get('[data-testid="run-start"]').trigger('click')
+    expect(api.gatewayRunAction).toHaveBeenCalledTimes(1)
+    fail(new Error('结果未知')); await flushPromises()
+    expect(w.emitted('ownership')?.slice(-1)[0]).toEqual([true])
+    expect(w.text()).toContain('只允许读取对账')
+    expect(w.get('[data-testid="run-start"]').attributes('disabled')).toBeDefined()
+    vi.mocked(api.reconcileGatewayRun).mockResolvedValue(record('RUNNING', true) as any)
+    await w.get('[data-testid="run-reconcile"]').trigger('click'); await flushPromises()
+    expect(api.reconcileGatewayRun).toHaveBeenCalledWith('record', expect.any(AbortSignal))
+    expect(w.get('[data-testid="run-pause"]').attributes('disabled')).toBeUndefined()
+  })
+  it('换源与卸载阻止迟到结果回写和重复动作', async () => {
+    const w = await setup(record('READY', true))
+    let finish!: (value: any) => void
+    vi.mocked(api.gatewayRunAction).mockReturnValue(new Promise(yes => { finish = yes }))
+    await w.get('[data-testid="run-start"]').trigger('click')
+    await w.setProps({ sensorFeed: { ...props().sensorFeed, session: { ...props().sensorFeed.session, ego_id: 99 } } })
+    const signal = vi.mocked(api.gatewayRunAction).mock.calls[0][1]!
+    expect(signal.aborted).toBe(true)
+    finish(record('RUNNING', true)); await flushPromises()
+    expect(w.get('[data-testid="carla-run-state"]').text()).toContain('READY')
+    expect(w.text()).toContain('来源已变化')
+    w.unmount(); wrappers.splice(wrappers.indexOf(w), 1)
+    expect(api.gatewayRunAction).toHaveBeenCalledTimes(1)
+  })
+  it('PID登记需点击，基准循环由后台执行；释放仅停止确认后开放', async () => {
+    const w = await setup(record('RUNNING', true))
+    expect(api.registerCarlaPidBaseline).not.toHaveBeenCalled()
+    vi.mocked(api.runBaselineLoop).mockResolvedValue({ ...record('RUNNING', true), baselineLoop: { state: 'running', completedSteps: 0 } } as any)
+    await w.get('[data-testid="run-baseline-loop"]').trigger('click'); await flushPromises()
+    expect(api.runBaselineLoop).toHaveBeenCalledWith('record', 40, expect.any(AbortSignal))
+    expect(w.get('[data-testid="run-release"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-testid="run-pause"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
+  })
+  it('后台长循环超过10秒仍可暂停/停止，同源健康断线则禁止写入', async () => {
+    vi.useFakeTimers()
+    const running = { ...record('RUNNING', true), baselineLoop: { state: 'running', completedSteps: 4 } }
+    vi.mocked(api.getGatewayRun).mockResolvedValue(running as any)
+    const w = await setup(running)
+    for (let elapsed = 0; elapsed < 12; elapsed++) {
+      await w.setProps(props())
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-testid="run-pause"]').attributes('disabled')).toBeUndefined()
+    expect(api.gatewayRunAction).not.toHaveBeenCalled()
+    await w.setProps({ sensorFeed: { ...props().sensorFeed, engineHealth: { connected: false, world_id: source.worldId } } })
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-pause"]').attributes('disabled')).toBeDefined()
+  })
+  it('暂停/停止不被慢只读轮询阻塞；终止读后迟到结果不能回滚停止确认', async () => {
+    vi.useFakeTimers()
+    let finishRead!: (value: any) => void
+    vi.mocked(api.getGatewayRun).mockReturnValue(new Promise(yes => { finishRead = yes }))
+    const running = { ...record('RUNNING', true), baselineLoop: { state: 'running', completedSteps: 4 } }
+    const w = await setup(running)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(api.getGatewayRun).toHaveBeenCalledTimes(1)
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+    vi.mocked(api.gatewayRunAction).mockResolvedValue(record('STOPPED', true) as any)
+    await w.get('[data-testid="run-stop"]').trigger('click'); await flushPromises()
+    expect(api.gatewayRunAction).toHaveBeenCalledWith('stop', expect.any(AbortSignal))
+    expect(vi.mocked(api.getGatewayRun).mock.calls[0][1]?.aborted).toBe(true)
+    finishRead(running); await flushPromises()
+    expect(w.get('[data-testid="carla-run-state"]').text()).toContain('STOPPED')
+  })
+  it('停止后租约释放超过10秒仍可用，恢复/创建仍要求重新核验', async () => {
+    vi.useFakeTimers()
+    const w = await setup(record('STOPPED', true))
+    for (let elapsed = 0; elapsed < 12; elapsed++) {
+      await w.setProps(props())
+      await vi.advanceTimersByTimeAsync(1000)
+    }
+    expect(w.get('[data-testid="run-release"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-testid="run-capture"]').attributes('disabled')).toBeDefined()
+    vi.mocked(api.releaseGatewayRun).mockResolvedValue(record('STOPPED') as any)
+    await w.get('[data-testid="run-release"]').trigger('click'); await flushPromises()
+    expect(api.releaseGatewayRun).toHaveBeenCalledWith('record', expect.any(AbortSignal))
+  })
+  it('初次管理观察失败不虚构租约，已确认持有租约后读取失败继续保锁', async () => {
+    vi.mocked(fetchEngineGateway).mockRejectedValueOnce(new Error('管理服务不可用'))
+    const empty = await setup()
+    expect(empty.emitted('ownership')?.slice(-1)[0]).toEqual([false])
+    const owned = await setup(record('RUNNING', true))
+    vi.mocked(fetchEngineGateway).mockRejectedValueOnce(new Error('管理服务不可用'))
+    await owned.get('[data-testid="run-refresh"]').trigger('click'); await flushPromises()
+    expect(owned.emitted('ownership')?.slice(-1)[0]).toEqual([true])
+    expect(owned.get('[data-testid="carla-run-state"]').text()).toContain('RUNNING')
+  })
+})

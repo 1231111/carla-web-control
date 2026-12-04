@@ -1,0 +1,156 @@
+from functools import partial
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+from deploy.windows import platform_services as services
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def respond(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        self.server.seen.append((self.command, self.path, json.loads(body) if body else None))
+        content = self.server.replies.get(self.path)
+        self.send_response(404 if content is None else 200)
+        media = "text/html" if isinstance(content, str) else "application/json"
+        self.send_header("Content-Type", media)
+        self.end_headers()
+        self.wfile.write((content if isinstance(content, str) else json.dumps(content)).encode())
+
+    do_GET = do_POST = respond
+
+
+class PlatformStartupTests(unittest.TestCase):
+    def setUp(self):
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=partial(server.serve_forever, poll_interval=.02), daemon=True)
+        thread.start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(thread.join, 2)
+        self.addCleanup(server.shutdown)
+        self.server = server
+        self.server.seen = []
+        self.server.replies = {}
+        self.origin = "http://127.0.0.1:%d" % server.server_port
+
+    def preflight(self, mode="carla", enabled=True):
+        self.source = {"worldId": "18446744073709551615", "cameraId": 42, "egoId": 34}
+        gateway = {"gatewayId": "gateway-A", "source": self.source}
+        target = "carla-gateway" if mode == "carla" else "demo"
+        self.server.replies["/api/v1/engine/preflight"] = {"code": 0, "data": {
+            "executionTarget": target, "binding": {"gateway": gateway},
+            "checks": [{"name": name, "passed": value} for name, value in (
+                ("gateway_available", True), ("gateway_connected", True), ("gateway_run_lifecycle", True),
+                ("platform_execution_transport", enabled))]}}
+        self.server.replies["/engine-api/engine/session"] = {
+            "schemaVersion": "1.0", "engine": "carla", "connected": True, **gateway,
+            "capabilities": {"runLifecycle": True, "synchronousStep": True}}
+
+    def test_management_identity_health_and_actual_transport_mode(self):
+        self.server.replies["/health"] = {"status": "ok"}
+        self.assertFalse(services.management_ready(self.origin))
+        self.server.replies["/"] = {"code": 0, "data": {"service": "aw-hil-platform-api"}}
+        self.server.replies["/api/v1/engine/capabilities"] = {"code": 0, "data": {"adapter": "demo"}}
+        self.preflight(mode="demo")
+        self.assertTrue(services.management_ready(self.origin))
+        self.assertFalse(services.management_ready(self.origin, "demo"))
+        self.assertTrue(services.management_ready(self.origin, "available"))
+        self.preflight(mode="demo", enabled=False)
+        self.assertTrue(services.management_ready(self.origin, "demo"))
+        self.assertTrue(services.management_ready(self.origin, "available"))
+        self.server.replies["/api/v1/engine/capabilities"]["data"]["adapter"] = "carla"
+        self.assertFalse(services.management_ready(self.origin, "demo"))
+
+    def test_declines_an_unrelated_frontend_and_prevents_vite_port_fallback(self):
+        self.server.replies["/sim-workstation"] = "<title>Different UI</title>"
+        self.assertFalse(services.frontend_ready(self.origin))
+        self.server.replies["/sim-workstation"] = '<title>AW-HIL Sim Workstation</title><script src="/src/main.ts?t=123"></script>'
+        self.assertFalse(services.frontend_ready(self.origin))
+        self.server.replies["/contracts/aw-hil-braking-1.0.schema.json"] = {"$id": "urn:aw-hil:braking:1.0"}
+        self.assertTrue(services.frontend_ready(self.origin))
+        args, cwd, env = services.frontend_spec(Path("root dir"), Path("node.exe"))
+        self.assertIn("--strictPort", args)
+        self.assertEqual(args[1], str(cwd / "node_modules/vite/bin/vite.js"))
+        self.assertEqual(env["VITE_BACKEND_URL"], services.MANAGEMENT)
+
+    def test_crosschecks_same_origin_routes_against_actual_gateway_and_its_world(self):
+        self.preflight()
+        self.assertTrue(services.verify_routes("carla", "gateway-A", self.origin))
+        self.assertEqual(self.server.seen, [
+            ("POST", "/api/v1/engine/preflight", {"executionTarget": "carla-gateway"}),
+            ("GET", "/engine-api/engine/session", None)])
+        direct = self.server.replies["/engine-api/engine/session"]
+        direct["source"] = {**self.source, "egoId": 1}
+        self.assertIn("identities differ", services.route_problem("carla", "gateway-A", self.origin))
+        direct["capabilities"]["synchronousStep"] = False
+        self.assertIn("not confirmed", services.route_problem("carla", "gateway-A", self.origin))
+        self.assertIn("gateway identity differs", services.route_problem("carla", "gateway-B", self.origin))
+        self.server.replies["/api/v1/engine/preflight"]["data"]["checks"][1]["passed"] = False
+        self.assertIn("gateway_connected", services.route_problem("carla", "gateway-A", self.origin))
+
+    def test_demo_never_contacts_gateway(self):
+        self.preflight(mode="demo", enabled=False)
+        self.assertTrue(services.verify_routes("demo", ui_origin=self.origin))
+        self.assertEqual(self.server.seen, [("POST", "/api/v1/engine/preflight", {"executionTarget": "demo"})])
+        self.preflight(mode="demo", enabled=True)
+        self.assertTrue(services.verify_routes("demo", ui_origin=self.origin))
+        command, cwd, overrides = services.management_spec(Path("repo"), Path("Python Dir/python"), "demo", "")
+        self.assertEqual(command[:3], [str(Path("Python Dir/python")), "-m", "uvicorn"])
+        self.assertEqual(cwd, Path("repo/services/platform-api"))
+        self.assertEqual((overrides["AW_HIL_ADAPTER"], overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"]), ("demo", "0"))
+        secret = "x" * 32
+        command, _, overrides = services.management_spec(Path("repo"), Path("py"), "carla", secret)
+        self.assertNotIn(secret, command)
+        self.assertEqual(overrides["AW_HIL_CARLA_EXECUTION_KEY"], secret)
+        self.assertEqual((overrides["AW_HIL_ADAPTER"], overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"]), ("demo", "1"))
+        with self.assertRaises(ValueError):
+            services.management_spec(Path("repo"), Path("py"), "carla", "")
+
+    def test_empty_engine_checks_proxy_identity_without_claiming_ego_bound_run(self):
+        self.preflight()
+        report = self.server.replies["/api/v1/engine/preflight"]["data"]
+        report["binding"]["gateway"] = None
+        report["checks"][1]["passed"] = False
+        session = self.server.replies["/engine-api/engine/session"]
+        session.update(connected=False, source={"worldId": None, "egoId": None, "cameraId": None})
+        self.server.replies["/api/v1/engine/gateway"] = {"code": 0, "data": {"status": "available", "session": session}}
+        self.assertFalse(services.verify_routes("carla", "gateway-A", self.origin))
+        self.assertTrue(services.verify_routes("carla", "gateway-A", self.origin, require_ego=False))
+        self.assertFalse(services.verify_routes("carla", "other", self.origin, require_ego=False))
+        session["source"]["egoId"] = 34
+        self.assertFalse(services.verify_routes("carla", "gateway-A", self.origin, require_ego=False))
+
+    def test_dependency_prepare_installs_from_lock_only_when_needed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            node = root / "installed/node.exe"
+            npm = node.parent / "node_modules/npm/bin/npm-cli.js"
+            npm.parent.mkdir(parents=True)
+            npm.touch()
+            assets = root / "apps/sim-workstation"
+            assets.mkdir(parents=True)
+            with patch.object(services.subprocess, "run") as run:
+                services.prepare_frontend(root, node)
+                cmd = run.call_args.args[0]
+                self.assertEqual(cmd[:3], [str(node), str(npm), "ci"])
+                self.assertIn("--include=dev", cmd)
+                self.assertEqual(run.call_args.kwargs["cwd"], assets)
+                self.assertTrue(run.call_args.kwargs["check"])
+                run.reset_mock()
+                for name in ["node_modules/vite/bin/vite.js", "node_modules/@vitejs/plugin-vue/package.json"]:
+                    path = assets / name
+                    path.parent.mkdir(parents=True)
+                    path.touch()
+                services.prepare_frontend(root, node)
+                run.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

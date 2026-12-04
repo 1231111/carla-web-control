@@ -2,6 +2,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 5174",
     "build": "vite build",
+    "test:lidar": "node --test src/modules/simulation/lidar/*.test.mjs",
+    "test:telemetry": "node --test src/modules/simulation/telemetry/*.test.mjs src/modules/simulation/runtime/*.test.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4174"
   },
   "dependencies": {

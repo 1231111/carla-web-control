@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia } from 'pinia'
+import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { api } from '../../../api'
+import { fakeProject, fakeTestPlan, fakeTestTask } from '../../../test-helpers'
+import { AwDialog, AwInput, AwSelect } from '../../../shared/components'
+import { useTasksStore } from '../stores/tasks'
+import TasksView from './TasksView.vue'
+
+vi.mock('../../../api', () => ({ api: {
+  listProjects: vi.fn(), listScenarios: vi.fn(), listAlgorithms: vi.fn(),
+  listTestPlans: vi.fn(), listTestTasks: vi.fn(), listScenarioVersions: vi.fn(),
+  createTestPlan: vi.fn(), updateTestPlan: vi.fn(), deleteTestPlan: vi.fn(), createTestTask: vi.fn(),
+  getTestTask: vi.fn(), submitTestTask: vi.fn(), cancelTestTask: vi.fn(), retryTestTask: vi.fn(),
+  getTestTaskPreflight: vi.fn(),
+} }))
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })
+  vi.mocked(api.listScenarios).mockResolvedValue({ scenarios: [] })
+  vi.mocked(api.listAlgorithms).mockResolvedValue({ algorithms: [] })
+  vi.mocked(api.listTestPlans).mockResolvedValue({ testPlans: [fakeTestPlan()] })
+  vi.mocked(api.listTestTasks).mockResolvedValue({ testTasks: [fakeTestTask()] })
+})
+afterEach(() => { document.body.innerHTML = '' })
+
+describe('测试计划与任务独立页面', () => {
+  it('计划页只取计划及项目，不拉任务/算法，不出现任务执行入口', async () => {
+    const wrapper = mount(TasksView, { props: { section: 'plans' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.find('.page-title').text()).toBe('测试计划')
+    expect(wrapper.find('[data-testid="plans-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="tasks-panel"]').exists()).toBe(false)
+    expect(wrapper.find('.el-tabs').exists()).toBe(false)
+    expect(api.listTestPlans).toHaveBeenCalledTimes(1)
+    expect(api.listTestTasks).not.toHaveBeenCalled()
+    expect(api.listAlgorithms).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('计划切到任务清除选择和表单，任务页加载其必需引用但不展示计划面板', async () => {
+    const wrapper = mount(TasksView, { props: { section: 'plans' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    const store = useTasksStore()
+    store.selectPlan('plan-1')
+    await wrapper.find('[data-testid="plans-new"]').trigger('click')
+    await wrapper.setProps({ section: 'tasks' })
+    await flushPromises()
+    expect(wrapper.find('.page-title').text()).toBe('测试任务')
+    expect(store.selectedPlanId).toBeNull()
+    expect(wrapper.findAllComponents(AwDialog).every(d => d.props('modelValue') === false)).toBe(true)
+    expect(wrapper.find('[data-testid="tasks-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="plans-panel"]').exists()).toBe(false)
+    expect(api.listAlgorithms).toHaveBeenCalledTimes(1)
+    expect(api.listTestTasks).toHaveBeenCalledTimes(1)
+    store.selectTask('task-1')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="tasks-submit"]').exists()).toBe(true)
+    expect(api.submitTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('新任务默认CARLA，显式DEMO可选；保存目标与版本参数，挂载不预检/提交', async () => {
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises(); expect(api.getTestTaskPreflight).not.toHaveBeenCalled(); expect(api.submitTestTask).not.toHaveBeenCalled()
+    vi.mocked(api.listScenarioVersions).mockResolvedValue({ versions: [{ id: 'ver-1', version: 'v2' }] } as any)
+    vi.mocked(api.createTestTask).mockResolvedValue(fakeTestTask())
+    await wrapper.get('[data-testid="tasks-new"]').trigger('click'); await flushPromises()
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
+    const target = dialog.findAllComponents(AwSelect).find(s => s.props('ariaLabel') === '测试任务执行目标')!
+    expect(target.props('modelValue')).toBe('carla-gateway')
+    const selects = dialog.findAllComponents(AwSelect)
+    await selects[0].vm.$emit('update:modelValue', 'proj-1')
+    await selects[1].vm.$emit('update:modelValue', 'scenario-1'); await selects[1].vm.$emit('change', 'scenario-1'); await flushPromises()
+    await selects[2].vm.$emit('update:modelValue', 'ver-1')
+    await selects[3].vm.$emit('update:modelValue', 'algorithm-1')
+    const versionInput = dialog.findAllComponents(AwInput).find(i => i.props('placeholder') === '算法版本号（可选，如 2）')!
+    await versionInput.vm.$emit('update:modelValue', '2')
+    await dialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.createTestTask).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'proj-1', scenarioVersionId: 'ver-1', algorithmVersionId: 'algorithm-1@v2', executionConfig: expect.objectContaining({ executionTarget: 'carla-gateway', seed: 42, timeScale: 1 }) }))
+    await wrapper.get('[data-testid="tasks-new"]').trigger('click'); await flushPromises()
+    const nextDialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
+    const nextSelects = nextDialog.findAllComponents(AwSelect)
+    await nextSelects[0].vm.$emit('update:modelValue', 'proj-1'); await nextSelects[1].vm.$emit('update:modelValue', 'scenario-1'); await nextSelects[1].vm.$emit('change', 'scenario-1'); await flushPromises()
+    await nextSelects[2].vm.$emit('update:modelValue', 'ver-1')
+    await nextSelects.find(s => s.props('ariaLabel') === '测试任务执行目标')!.vm.$emit('update:modelValue', 'demo')
+    await nextDialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.createTestTask).toHaveBeenLastCalledWith(expect.objectContaining({ executionConfig: expect.objectContaining({ executionTarget: 'demo' }) }))
+    wrapper.unmount()
+  })
+  it('旧任务标未声明，预检只读显示逐项检查与候选，不称已运行；切任务清结果', async () => {
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises(); const store = useTasksStore(); store.selectTask('task-1'); await flushPromises()
+    expect(wrapper.get('[data-testid="task-execution-target"]').text()).toContain('未声明（兼容旧管理引擎）')
+    vi.mocked(api.getTestTaskPreflight).mockResolvedValue({ executionTarget: null, executionReady: false, checkedAt: 100, checks: [{ name: 'execution_target', passed: false, detail: '请声明目标' }, { name: 'gateway_identity', passed: true, detail: 'source matched' }, { name: 'future_check', passed: false, detail: 'future detail' }], binding: { scene: null, algorithm: null, gateway: null } })
+    await wrapper.get('[data-testid="tasks-preflight"]').trigger('click'); await flushPromises()
+    expect(api.getTestTaskPreflight).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('[data-testid="task-preflight-result"]').text()).toContain('请声明目标')
+    expect(wrapper.get('[data-testid="task-preflight-result"]').text()).toContain('执行目标')
+    expect(wrapper.get('[data-testid="task-preflight-result"]').text()).toContain('世界与传感器来源')
+    expect(wrapper.get('[data-testid="task-preflight-result"]').text()).toContain('source matched')
+    expect(wrapper.get('[data-testid="task-preflight-result"]').text()).toContain('future_check')
+    expect(wrapper.get('[data-testid="task-preflight-verdict"]').text()).toContain('未创建或启动 Run')
+    expect(wrapper.text()).toContain('没有已核验的真实网关候选')
+    expect(api.submitTestTask).not.toHaveBeenCalled()
+    store.selectTask(null); await flushPromises(); expect(wrapper.find('[data-testid="task-preflight-result"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+  it('切换场景时较早版本响应不得覆盖当前场景版本', async () => {
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises(); await wrapper.get('[data-testid="tasks-new"]').trigger('click'); await flushPromises()
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
+    const selects = dialog.findAllComponents(AwSelect)
+    let finishOld!: (value: any) => void
+    vi.mocked(api.listScenarioVersions).mockImplementationOnce(() => new Promise(yes => { finishOld = yes }))
+      .mockResolvedValueOnce({ versions: [{ id: 'ver-new', version: 'v3' }] } as any)
+    await selects[1].vm.$emit('update:modelValue', 'old-scene'); await selects[1].vm.$emit('change', 'old-scene'); await flushPromises()
+    await selects[1].vm.$emit('update:modelValue', 'new-scene'); await selects[1].vm.$emit('change', 'new-scene'); await flushPromises()
+    finishOld({ versions: [{ id: 'ver-old', version: 'v2' }] }); await flushPromises()
+    expect(selects[2].props('options')).toEqual([{ label: 'v3（ver-new）', value: 'ver-new' }])
+    wrapper.unmount()
+  })
+})

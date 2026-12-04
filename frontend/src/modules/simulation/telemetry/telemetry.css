@@ -1,0 +1,187 @@
+.sensor-telemetry-panel {
+  flex: 0 0 auto;
+  min-width: 0;
+  color: #c8d4e3;
+  background: #0c1421;
+  border-top: 1px solid #2a4056;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sensor-telemetry-header,
+.sensor-telemetry-heading,
+.sensor-telemetry-summary,
+.sensor-card-header,
+.sensor-card-header > div,
+.sensor-card-footer,
+.sensor-event-label {
+  display: flex;
+  align-items: center;
+}
+
+.sensor-telemetry-header {
+  height: 33px;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid #243347;
+}
+
+.sensor-telemetry-heading { min-width: 0; gap: 7px; color: #76dfed; }
+.sensor-telemetry-heading h2 { margin: 0; color: #ecf3fa; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.sensor-telemetry-heading h2 span { color: #a6b5c7; font-weight: 400; }
+.sensor-display-cadence { color: #7794ad; font-size: 10px; white-space: nowrap; }
+.sensor-telemetry-source { border: 1px solid #2b4659; color: #89bbce; padding: 1px 5px; border-radius: 3px; font-size: 9px; letter-spacing: .5px; }
+.sensor-telemetry-summary { min-width: 0; gap: 16px; color: #8eacc3; }
+.sensor-telemetry-summary > span { min-width: 68px; text-align: right; white-space: nowrap; }
+.sensor-telemetry-summary > span:first-child { color: #8eacc3; }
+.sensor-telemetry-summary > span.sensor-telemetry-backend-wait { color: #e1ba67; }
+
+.sensor-telemetry-panel button {
+  min-height: 22px;
+  height: 22px;
+  padding: 0 6px;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  color: #9cb0c4;
+  background: transparent;
+  font-size: 10px;
+}
+
+.sensor-telemetry-panel button:hover { border-color: #3c5b74; color: #d9effa; background: #172537; }
+.sensor-telemetry-panel button:focus-visible { outline: 2px solid #6bc5ec; outline-offset: 1px; }
+.sensor-telemetry-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; padding: 8px 10px; }
+
+.sensor-telemetry-card {
+  min-width: 0;
+  height: 155px;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 6px;
+  border: 1px solid #2b4157;
+  border-radius: 4px;
+  background: #0d1827;
+}
+
+.sensor-card-header { flex: 0 0 22px; min-width: 0; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
+.sensor-card-header > div { min-width: 0; gap: 6px; color: #6cdeee; }
+.sensor-card-header svg { flex-shrink: 0; }
+.sensor-card-header h3 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1; }
+.sensor-card-subtitle { color: #7794ad; font-size: 10px; white-space: nowrap; }
+.sensor-status { display: inline-flex; align-items: center; justify-content: flex-end; gap: 4px; flex: 0 0 64px; width: 64px; height: 14px; overflow: hidden; line-height: 14px; font-size: 9px; color: #8ca0b4; white-space: nowrap; }
+.sensor-status i { width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
+.sensor-status-live { color: #52d5a3; }
+.sensor-status-delayed { color: #e1ba67; }
+.sensor-status-stale, .sensor-status-waiting { color: #e1ba67; }
+.sensor-status-fault { color: #f17f83; }
+.sensor-delay-badge { flex-basis: 98px; width: 98px; gap: 5px; color: #9cb0c4; font-size: 8px; }
+.sensor-delay-badge b { font-size: 9px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.sensor-card-body { position: relative; flex: 1; min-height: 0; padding-top: 14px; overflow: hidden; }
+.sensor-retained-note { position: absolute; top: 0; left: 0; right: 0; height: 11px; overflow: hidden; color: #e1ba67; font-size: 9px; line-height: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.sensor-retained-note[aria-hidden="true"] { visibility: hidden; }
+.sensor-data-row { display: flex; justify-content: space-between; gap: 6px; margin-bottom: 5px; line-height: 1.25; }
+.sensor-data-row > span { color: #8b9fb5; white-space: nowrap; }
+.sensor-data-row > strong { min-width: 0; color: #dfeaf4; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.sensor-primary-value { align-items: center; margin-bottom: 5px; }
+.sensor-primary-value > span { color: #acbcd0; }
+.sensor-primary-value > strong { font-size: 19px; font-weight: 600; line-height: 1.1; color: #f0f7fd; }
+.sensor-resolution > strong { font-size: 17px; }
+.sensor-card-footer { min-width: 0; flex: 0 0 16px; justify-content: space-between; gap: 8px; margin-top: 4px; border-top: 1px solid #1d3044; padding-top: 4px; font-size: 9px; line-height: 1; color: #6f879e; }
+.sensor-card-footer > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sensor-card-footer > span:last-child { white-space: nowrap; }
+.sensor-telemetry-card[data-status="stale"] .sensor-card-footer { color: #e1ba67; }
+.sensor-telemetry-card[data-status="delayed"] .sensor-card-footer { color: #e1ba67; }
+.sensor-camera-values .sensor-data-row { margin-bottom: 4px; }
+.sensor-camera-values .sensor-resolution > strong { font-size: 15px; }
+.sensor-detection-status { font-size: 9px; font-weight: 400; color: #8ca0b4; }
+.sensor-camera-detections { display: flex; flex-wrap: wrap; gap: 2px 8px; min-height: 13px; font-size: 9px; color: #a4d5cf; line-height: 1.3; }
+.sensor-model-note { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 8px; }
+.sensor-proximity-readings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; margin: 2px 0 5px; line-height: 1.15; }
+.sensor-proximity-readings > div { display: flex; align-items: center; justify-content: space-between; gap: 3px; font-size: 10px; }
+.sensor-proximity-readings span { color: #8b9fb5; }
+.sensor-proximity-readings strong { white-space: nowrap; color: #dfeaf4; font-size: 10px; font-weight: 500; }
+.sensor-proximity-readings [data-proximity-state="below_min_range"] strong { color: #f17f83; }
+.sensor-proximity-readings [data-proximity-state="origin_overlap"] strong { color: #e1ba67; font-size: 9px; }
+.sensor-proximity-note { margin: 2px 0 4px; font-size: 9px; }
+
+.camera-detection-preview { position: absolute; right: 12px; top: 58px; width: min(300px, 42%); z-index: 4; background: #0b1420ed; border: 1px solid #33526b; border-radius: 4px; overflow: hidden; color: #a9c7dc; font-size: 10px; }
+.camera-detection-preview header { display: flex; align-items: center; gap: 5px; height: 29px; padding: 0 7px; color: #73d8e8; }
+.camera-detection-preview header strong { font-size: 10px; color: #cfe2ef; }
+.camera-detection-preview header > span { margin-left: auto; font-size: 8px; }
+.camera-detection-preview button { min-height: 20px; height: 20px; width: 20px; padding: 0; border: 0; background: transparent; }
+.camera-detection-image { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: #060d16; }
+.camera-detection-image img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.camera-detection-image > p { display: grid; place-items: center; height: 100%; margin: 0; padding: 12px; color: #819db1; text-align: center; font-size: 10px; }
+.camera-detection-box { position: absolute; box-sizing: border-box; border: 1px solid #4be0bd; pointer-events: none; }
+.camera-detection-box > span { position: absolute; top: 0; left: 0; max-width: 180px; white-space: nowrap; padding: 1px 3px; background: #072e2bdf; color: #a5ffdf; font-size: 8px; }
+.camera-detection-preview footer { display: flex; justify-content: space-between; gap: 6px; padding: 5px 7px 2px; font-size: 9px; }
+.camera-detection-preview > small { display: block; color: #708ca1; padding: 2px 7px 5px; font-size: 8px; }
+.sensor-histogram { color: #58c2da; margin-top: -1px; }
+.sensor-histogram svg { display: block; width: 100%; height: 27px; fill: currentColor; }
+.sensor-histogram > div { display: flex; justify-content: space-between; color: #7794ad; font-size: 8px; line-height: 1; margin-top: 2px; }
+.sensor-histogram-empty { height: 31px; border-bottom: 1px solid #20374b; display: flex; align-items: flex-end; padding-bottom: 4px; color: #6a849d; font-size: 9px; }
+.sensor-telemetry-card[data-sensor="lidar"] .sensor-card-body { display: flex; flex-direction: column; }
+.sensor-telemetry-card[data-sensor="lidar"] .sensor-data-row { flex: 0 0 auto; margin-bottom: 4px; }
+.sensor-telemetry-card[data-sensor="lidar"] .sensor-histogram { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sensor-telemetry-card[data-sensor="lidar"] .sensor-histogram svg { flex: 1; min-height: 0; height: auto; }
+.sensor-telemetry-card[data-sensor="lidar"] .sensor-histogram > div { flex: 0 0 8px; }
+.sensor-telemetry-card[data-sensor="lidar"] .sensor-histogram-empty { flex: 1; min-height: 0; height: auto; }
+.sensor-capability-note { color: #7c94aa; font-size: 10px; line-height: 1.5; margin-top: 4px; }
+.sensor-radar-returns { min-height: 47px; }
+.sensor-radar-returns .sensor-data-row { margin-bottom: 3px; }
+.sensor-vector-values .sensor-data-row { display: block; margin-bottom: 7px; }
+.sensor-vector-values .sensor-data-row > span { display: block; font-size: 9px; margin-bottom: 2px; }
+.sensor-vector-values .sensor-data-row > strong { font-size: 10px; }
+.sensor-vector-values .sensor-data-row:last-child { display: flex; margin-bottom: 0; }
+.sensor-not-connected { display: flex; height: 100%; flex-direction: column; justify-content: center; align-items: center; gap: 5px; color: #5c7791; }
+.sensor-not-connected svg { opacity: .7; }
+.sensor-not-connected strong { color: #91a7ba; font-size: 13px; font-weight: 500; }
+.sensor-not-connected span { color: #698197; font-size: 10px; }
+
+.sensor-event-timeline { display: flex; min-height: 43px; max-height: 43px; border-top: 1px solid #263a50; position: relative; }
+.sensor-event-label { flex: 0 0 128px; gap: 6px; padding: 0 8px 0 12px; color: #7bd6e9; background: #0e1b2b; border-right: 1px solid #263a50; }
+.sensor-event-label strong { font-size: 11px; font-weight: 500; white-space: nowrap; }
+.sensor-event-label button { padding: 0; min-width: 16px; }
+.sensor-event-list { list-style: none; padding: 0 8px; margin: 0; display: flex; flex: 1; min-width: 0; overflow: auto hidden; align-items: stretch; scrollbar-width: thin; scrollbar-color: #36536b transparent; }
+.sensor-event-list li { position: relative; flex: 1 0 130px; min-width: 0; max-width: 255px; display: flex; align-items: center; padding: 5px 9px 5px 12px; border-bottom: 1px solid #30495f; }
+.sensor-event-list li::before { content: ""; position: absolute; top: 20px; left: 0; bottom: 0; width: 1px; background: #2b4358; }
+.sensor-event-list li > i { position: absolute; left: -2px; top: 17px; width: 5px; height: 5px; border-radius: 50%; background: #59b5df; }
+.sensor-event-list li[data-kind="safety"] > i { background: #f17f83; }
+.sensor-event-list li[data-kind="sensor"] > i { background: #63d3c3; }
+.sensor-event-list li[data-kind="environment"] > i { background: #e1ba67; }
+.sensor-event-list li > div { min-width: 0; width: 100%; }
+.sensor-event-list time { color: #67c4e4; margin-right: 6px; font-size: 10px; }
+.sensor-event-list li > div > span { color: #7692aa; font-size: 9px; }
+.sensor-event-list p { margin: 3px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #b9c9d8; font-size: 10px; line-height: 1.2; }
+.sensor-event-empty { display: flex; align-items: center; margin: 0; padding-left: 16px; color: #6e879e; font-size: 10px; }
+.sensor-event-timeline.is-expanded { max-height: 110px; min-height: 90px; }
+.sensor-event-timeline.is-expanded .sensor-event-list { overflow-y: auto; }
+.sensor-event-timeline.is-expanded .sensor-event-list li { align-items: flex-start; padding-top: 8px; min-width: 190px; }
+.sensor-event-timeline.is-expanded .sensor-event-list p { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+
+@media (max-width: 1650px) {
+  .sensor-card-subtitle { display: none; }
+  .sensor-telemetry-card { padding: 7px 8px 6px; }
+  .sensor-data-row > strong { font-size: 10px; }
+  .sensor-primary-value > strong { font-size: 18px; }
+  .sensor-resolution > strong { font-size: 15px; }
+  .sensor-card-header h3 { font-size: 13px; }
+  .sensor-card-header > div { gap: 4px; }
+  .sensor-card-header svg { width: 15px; height: 15px; }
+  .sensor-proximity-readings { gap: 4px 6px; }
+  .sensor-proximity-readings > div { flex-direction: column; align-items: flex-start; gap: 1px; }
+}
+
+@media (max-width: 1199px) {
+  .sensor-telemetry-grid { grid-template-columns: repeat(6, minmax(190px, 1fr)); overflow-x: auto; scrollbar-width: thin; scrollbar-color: #36536b transparent; }
+  .sensor-telemetry-clock { display: none; }
+}
+
+@media (max-height: 720px) {
+  .sensor-telemetry-card { height: 139px; }
+  .sensor-card-header { margin-bottom: 2px; }
+  .sensor-data-row { margin-bottom: 3px; }
+  .sensor-histogram svg { height: 21px; }
+  .sensor-vector-values .sensor-data-row { margin-bottom: 4px; }
+}

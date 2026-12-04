@@ -1,0 +1,36 @@
+{
+  "timestamp": "2026-12-03T01:51:08.270969+00:00",
+  "input_source": "http://127.0.0.1:8001/api/camera.mjpg",
+  "input_sha256": "6435eefd2130beedf76d418efc60f9ad4c8cc9704387128ea0474bdc982dc8f1",
+  "source_note": "Single real existing CARLA RGB MJPEG image; transport does not expose exact CARLA frame ID",
+  "model": "YOLOX Nano COCO",
+  "model_sha256": "c789161ed43c8269fcd4e67c67eeeb4e80c622da2eb296a20bc6007bd18a0b7d",
+  "provider": "CPUExecutionProvider",
+  "input_size": [
+    416,
+    416
+  ],
+  "image_width": 2560,
+  "image_height": 1440,
+  "inference_ms": 183.66,
+  "detections": [
+    {
+      "class_id": 2,
+      "label": "car",
+      "confidence": 0.772068,
+      "bbox": [
+        1051.12,
+        661.68,
+        1507.14,
+        1112.85
+      ],
+      "distance_m": null
+    }
+  ],
+  "limits": [
+    "No Actor truth used",
+    "No distance estimated",
+    "No accuracy validation from this single frame",
+    "Preprocessing scales model input only; camera/video resolution is unchanged"
+  ]
+}

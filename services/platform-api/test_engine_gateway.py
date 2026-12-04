@@ -1,0 +1,277 @@
+"""R01 contract + bounded TCP/ASGI fixtures; never contacts CARLA or live APIs."""
+from __future__ import annotations
+
+import asyncio
+import copy
+import json
+import socket
+import time
+import unittest
+import uuid
+from unittest.mock import patch
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
+
+from app.engine_gateway import (
+    EngineGatewayClient, EngineGatewayError, MAX_RESPONSE_BYTES, validate_session,
+)
+from app.engine_gateway_controller import create_engine_gateway_router
+
+
+def descriptor():
+    return {"schemaVersion": "1.0", "gatewayId": str(uuid.uuid4()), "engine": "carla",
+        "connected": True, "observedAt": time.time(),
+        "source": {"worldId": "13359419336507122940", "egoId": 34, "cameraId": 42},
+        "clock": {"frame": 101, "simulationTime": 5.05, "ageMs": 25.5},
+        "sensors": [{"kind": "camera", "sensorId": 42, "parentId": 34,
+            "generation": 11, "frame": 101, "ageMs": 26, "status": "live"}],
+        "detector": {"model": "YOLOX-S COCO", "modelId": "yolox_s",
+            "inputWidth": 640, "inputHeight": 640, "confidenceThreshold": .35,
+            "inferenceMs": 280.5, "measuredHz": 3.1},
+        "capabilities": {"observe": True, "runLifecycle": False, "synchronousStep": False,
+            "pause": False, "rawRecording": False, "algorithmExecution": False},
+        "limitations": ["Observation only; no Run lifecycle."]}
+
+
+class ContractTests(unittest.TestCase):
+    def test_precise_world_identity_and_nullable_measurements_are_preserved(self):
+        value = descriptor()
+        self.assertIs(validate_session(value), value)
+        self.assertEqual(value["source"]["worldId"], "13359419336507122940")
+        value["connected"] = False
+        value["source"] = dict.fromkeys(value["source"])
+        value["clock"] = dict.fromkeys(value["clock"])
+        value["detector"] = dict.fromkeys(value["detector"])
+        value["sensors"][0].update(sensorId=None, parentId=None, generation=None, frame=None, ageMs=None, status="waiting")
+        validate_session(value)
+
+    def test_invalid_types_versions_capabilities_and_nonfinite_values_are_rejected(self):
+        mutations = [
+            ("numeric uint64 world", lambda v: v["source"].update(worldId=13359419336507122940)),
+            ("world overflow", lambda v: v["source"].update(worldId="18446744073709551616")),
+            ("world leading zero", lambda v: v["source"].update(worldId="01")),
+            ("boolean ego", lambda v: v["source"].update(egoId=True)),
+            ("unsafe camera", lambda v: v["source"].update(cameraId=2**53)),
+            ("boolean sensor", lambda v: v["sensors"][0].update(sensorId=False)),
+            ("negative generation", lambda v: v["sensors"][0].update(generation=-1)),
+            ("boolean frame", lambda v: v["clock"].update(frame=True)),
+            ("nan time", lambda v: v["clock"].update(simulationTime=float("nan"))),
+            ("infinite age", lambda v: v["sensors"][0].update(ageMs=float("inf"))),
+            ("huge observed time", lambda v: v.update(observedAt=10**500)),
+            ("invalid threshold", lambda v: v["detector"].update(confidenceThreshold=1.1)),
+            ("boolean detector size", lambda v: v["detector"].update(inputWidth=True)),
+            ("wrong version", lambda v: v.update(schemaVersion="2.0")),
+            ("non-carla source", lambda v: v.update(engine="demo")),
+            ("invalid uuid", lambda v: v.update(gatewayId="cached-instance")),
+            ("connected number", lambda v: v.update(connected=1)),
+            ("capability coercion", lambda v: v["capabilities"].update(observe=1)),
+            ("connected without world", lambda v: v["source"].update(worldId=None)),
+            ("connected without ego", lambda v: v["source"].update(egoId=None)),
+            ("missing capability", lambda v: v["capabilities"].pop("pause")),
+            ("duplicate sensor", lambda v: v["sensors"].append(copy.deepcopy(v["sensors"][0]))),
+            ("unexpected field", lambda v: v.update(map="Town10")),
+        ]
+        for name, mutate in mutations:
+            with self.subTest(name=name):
+                value = descriptor(); mutate(value)
+                with self.assertRaises(EngineGatewayError): validate_session(value)
+
+
+class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.requests = []
+        self.mode = "good"
+        self.value = descriptor()
+        self.accepted = asyncio.Event()
+        self.gate = asyncio.Event()
+        self.handlers = set()
+        self.disconnected = asyncio.Event()
+        self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
+        self.port = self.server.sockets[0].getsockname()[1]
+        self.client = EngineGatewayClient(f"http://127.0.0.1:{self.port}", timeout=.2)
+
+    async def asyncTearDown(self):
+        self.gate.set()
+        self.server.close(); await self.server.wait_closed()
+        for task in list(self.handlers): task.cancel()
+        if self.handlers: await asyncio.gather(*self.handlers, return_exceptions=True)
+
+    async def handle(self, reader, writer):
+        task = asyncio.current_task(); self.handlers.add(task)
+        try:
+            self.requests.append((await reader.readuntil(b"\r\n\r\n")).decode())
+            self.accepted.set()
+            mode = self.mode
+            if mode == "blocked":
+                await self.gate.wait()
+            if mode == "disconnect":
+                await reader.read(); self.disconnected.set(); return
+            if mode == "404":
+                writer.write(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
+            elif mode == "redirect":
+                writer.write(b"HTTP/1.1 302 Found\r\nLocation: /api/connect\r\nContent-Length: 0\r\n\r\n")
+            elif mode == "oversize":
+                writer.write(f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {MAX_RESPONSE_BYTES + 1}\r\n\r\n".encode())
+            elif mode == "headers":
+                writer.write(b"HTTP/1.1 200 OK\r\nX-Huge: " + b"x" * 17000 + b"\r\n\r\n")
+            elif mode == "slow_chunk":
+                writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n")
+                await writer.drain()
+                for _ in range(100):
+                    writer.write(b"1\r\n \r\n"); await writer.drain(); await asyncio.sleep(.025)
+            else:
+                body = json.dumps(self.value).encode()
+                if mode == "nan": body = body.replace(b"280.5", b"NaN")
+                if mode == "duplicate": body = body.replace(b'"connected": true', b'"connected": false, "connected": true')
+                if mode == "broken": body = b"not JSON"
+                if mode == "chunked":
+                    writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n")
+                    writer.write(f"{len(body):x}\r\n".encode() + body + b"\r\n0\r\n\r\n")
+                elif mode == "oversize_close":
+                    writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n" + b"x" * (MAX_RESPONSE_BYTES + 1))
+                elif mode == "oversize_chunk":
+                    writer.write(b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n50000\r\n")
+                else:
+                    writer.write(f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
+            await writer.drain()
+        except (OSError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+            try: await writer.wait_closed()
+            except OSError: pass
+            self.handlers.discard(task)
+
+    async def test_real_tcp_get_preserves_contract_and_never_claims_execution(self):
+        result = await self.client.observe()
+        self.assertEqual(result["session"], self.value)
+        self.assertEqual(result["status"], "available")
+        self.assertIs(result["executionReady"], False)
+        self.assertGreater(result["checkedAt"], 0)
+        self.assertGreaterEqual(result["roundTripMs"], 0)
+        self.assertEqual(len(self.requests), 1)
+        self.assertTrue(self.requests[0].startswith("GET /api/engine/session HTTP/1.1\r\n"))
+        self.mode = "chunked"
+        self.assertEqual((await self.client.observe())["session"], self.value)
+        # Independently upgraded gateways may truthfully advertise new
+        # capabilities. Observation still never implies platform execution.
+        self.value["capabilities"].update(runLifecycle=True, algorithmExecution=True)
+        updated = await self.client.observe()
+        self.assertTrue(updated["session"]["capabilities"]["runLifecycle"])
+        self.assertIs(updated["executionReady"], False)
+
+    async def test_busy_has_no_queue_and_timeout_recovers_without_old_cache(self):
+        self.mode = "blocked"
+        pending = asyncio.create_task(self.client.observe())
+        await self.accepted.wait()
+        for _ in range(20):
+            with self.assertRaisesRegex(EngineGatewayError, "gateway_busy"):
+                await self.client.observe()
+        with self.assertRaisesRegex(EngineGatewayError, "gateway_timeout"):
+            await pending
+        self.assertEqual(len(self.requests), 1)
+        self.gate.set(); self.mode = "good"
+        self.value["clock"]["frame"] = 999
+        self.assertEqual((await self.client.observe())["session"]["clock"]["frame"], 999)
+        self.mode = "404"
+        with self.assertRaisesRegex(EngineGatewayError, "gateway_unsupported_contract"):
+            await self.client.observe()
+        self.assertEqual(len(self.requests), 3)  # no legacy/fallback retries
+
+    async def test_total_deadline_covers_slow_chunks_and_event_loop_keeps_running(self):
+        self.mode = "slow_chunk"
+        ticks = 0
+        async def heartbeat():
+            nonlocal ticks
+            for _ in range(15): ticks += 1; await asyncio.sleep(.01)
+        began = time.monotonic()
+        observation = asyncio.create_task(self.client.observe())
+        await heartbeat()
+        with self.assertRaisesRegex(EngineGatewayError, "gateway_timeout"): await observation
+        self.assertEqual(ticks, 15)
+        self.assertLess(time.monotonic() - began, .6)
+
+    async def test_cancellation_closes_socket_releases_slot_and_returns_no_result(self):
+        self.mode = "disconnect"
+        pending = asyncio.create_task(self.client.observe())
+        await self.accepted.wait(); pending.cancel()
+        with self.assertRaises(asyncio.CancelledError): await pending
+        await asyncio.wait_for(self.disconnected.wait(), .3)
+        self.mode = "good"
+        self.assertEqual((await self.client.observe())["session"], self.value)
+
+    async def test_pending_dns_keeps_slot_after_timeout_instead_of_stacking_resolvers(self):
+        self.client.url = f"http://fixture.invalid:{self.port}"
+        dns = asyncio.get_running_loop().create_future()
+        async def resolve(*args, **kwargs): return await dns
+        loop = asyncio.get_running_loop()
+        with patch.object(loop, "getaddrinfo", side_effect=resolve) as resolver:
+            with self.assertRaisesRegex(EngineGatewayError, "gateway_timeout"): await self.client.observe()
+            for _ in range(5):
+                with self.assertRaisesRegex(EngineGatewayError, "gateway_busy"): await self.client.observe()
+            self.assertEqual(resolver.call_count, 1)
+            dns.set_result([(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", self.port))])
+            await self.client._resolver
+        self.client.url = f"http://127.0.0.1:{self.port}"
+        self.assertEqual((await self.client.observe())["session"], self.value)
+
+    async def test_bad_http_json_and_size_fail_without_fallback_or_cached_success(self):
+        await self.client.observe()
+        for mode, reason in [("404", "unsupported_contract"), ("redirect", "http_error"),
+                ("oversize", "invalid_response"), ("headers", "unreachable"),
+                ("nan", "invalid_response"), ("duplicate", "invalid_response"),
+                ("broken", "invalid_response"), ("oversize_close", "invalid_response"),
+                ("oversize_chunk", "invalid_response")]:
+            with self.subTest(mode=mode):
+                self.mode = mode
+                with self.assertRaisesRegex(EngineGatewayError, reason): await self.client.observe()
+        self.assertEqual(len(self.requests), 10)
+
+    async def test_unreachable_and_invalid_configuration_fail_without_requests(self):
+        bad = ["http://user:pass@127.0.0.1", "http://127.0.0.1?connect=1",
+            "http://127.0.0.1?", "http://127.0.0.1/#", "file:///tmp/session",
+            "http://127.0.0.1/api/connect", "http://127.0.0.1:0", "http://127.0.0.1\r\nX:yes"]
+        for url in bad:
+            with self.subTest(url=url), self.assertRaisesRegex(EngineGatewayError, "gateway_configuration"):
+                await EngineGatewayClient(url).observe()
+        with socket.socket() as closed:
+            closed.bind(("127.0.0.1", 0)); port = closed.getsockname()[1]
+        with self.assertRaisesRegex(EngineGatewayError, "gateway_(unreachable|timeout)"):
+            await EngineGatewayClient(f"http://127.0.0.1:{port}", timeout=.1).observe()
+        self.assertEqual(self.requests, [])
+
+    async def test_asgi_route_envelope_503_recovery_and_main_wiring(self):
+        app = FastAPI()
+        app.include_router(create_engine_gateway_router(lambda data: {
+            "code": 0, "message": "success", "data": data, "traceId": "fixture"}, client=self.client))
+        @app.exception_handler(HTTPException)
+        async def errors(request, exc):
+            return JSONResponse(status_code=exc.status_code, content={"code": exc.status_code,
+                "message": exc.detail, "data": {}, "traceId": "fixture"})
+        async def call():
+            sent = []
+            async def receive(): return {"type": "http.request", "body": b"", "more_body": False}
+            async def send(value): sent.append(value)
+            await app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
+                "method": "GET", "scheme": "http", "path": "/api/v1/engine/gateway",
+                "raw_path": b"/api/v1/engine/gateway", "query_string": b"", "headers": [],
+                "client": ("127.0.0.1", 1), "server": ("fixture", 80)}, receive, send)
+            return sent[0]["status"], json.loads(b"".join(v.get("body", b"") for v in sent[1:]))
+        status, value = await call()
+        self.assertEqual(status, 200); self.assertEqual(value["code"], 0)
+        self.assertFalse(value["data"]["executionReady"])
+        self.mode = "404"
+        status, value = await call()
+        self.assertEqual(status, 503); self.assertEqual(value["code"], 503)
+        self.assertIn("gateway_unsupported_contract", value["message"])
+        self.assertEqual(value["data"], {})
+        self.mode = "good"
+        self.assertEqual((await call())[0], 200)
+        from app.main import app as business_app
+        route = next(r for r in business_app.routes if getattr(r, "path", None) == "/api/v1/engine/gateway")
+        self.assertEqual(route.methods, {"GET"})
+
+
+if __name__ == "__main__":
+    unittest.main()

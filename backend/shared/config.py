@@ -23,11 +23,14 @@ class CarlaSettings:
 def load_carla_settings() -> CarlaSettings:
     root = Path(os.environ.get("CARLA_ROOT", r"D:\CARLA\CARLA_0.9.16")).resolve()
     rpc_port = int(os.environ.get("CARLA_PORT", "2000"))
+    traffic_manager_port = int(os.environ.get("CARLA_TM_PORT", "8100"))
+    if not 1 <= traffic_manager_port <= 65535 or traffic_manager_port in {8000, 8001}:
+        raise ValueError("CARLA_TM_PORT must be a valid port other than platform 8000 and gateway 8001")
     return CarlaSettings(
         root=root,
         host=os.environ.get("CARLA_HOST", "127.0.0.1"),
         rpc_port=rpc_port,
-        traffic_manager_port=int(os.environ.get("CARLA_TM_PORT", "8100")),
+        traffic_manager_port=traffic_manager_port,
         executable=root / "CarlaUE4.exe",
         server_args=(
             "-quality-level=Low",

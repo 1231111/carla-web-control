@@ -47,6 +47,8 @@ class CarlaTrafficManagerAdapter:
         last_error: Exception | None = None
         start_port = self.settings.traffic_manager_port
         for port in range(start_port, start_port + port_span):
+            if port in {8000, 8001} or not 1 <= port <= 65535:
+                continue
             if self._is_port_open(port):
                 logger.info("Traffic Manager 端口 %s 已被占用，尝试下一个端口", port)
                 continue

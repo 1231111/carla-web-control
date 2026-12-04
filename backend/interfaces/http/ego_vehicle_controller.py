@@ -8,6 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from application.ego_vehicle_control_service import EgoVehicleControlService
+from application.runtime.mutation_gate import MutationDenied
 from domain.simulation_entity.models import ManualEgoVehicleControlCommand
 
 
@@ -83,6 +84,8 @@ def control_ego_vehicle_manually(command: ManualEgoVehicleControlRequest):
             "ok": True,
             "ego": controller_dependencies.build_actor_snapshot(controller_dependencies.get_ego_vehicle()),
         }
+    except MutationDenied:
+        raise
     except Exception as exc:
         logger.exception("被测车辆手动控制失败")
         controller_dependencies.set_last_error(str(exc))
@@ -110,6 +113,8 @@ def set_ego_vehicle_autopilot(enabled: bool):
             "enabled": controller_dependencies.is_ego_vehicle_autopilot_enabled(),
             "traffic_manager_port": controller_dependencies.get_traffic_manager_port(),
         }
+    except MutationDenied:
+        raise
     except Exception as exc:
         logger.exception("被测车辆自动驾驶设置失败")
         controller_dependencies.set_last_error(str(exc))

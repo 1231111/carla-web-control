@@ -1,0 +1,224 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { api, type Algorithm, type GatewayRunAction, type NativeScenarioCapture, type RunRecord } from '../../../api'
+import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
+import type { LiveObject } from '../models/merge'
+import { currentGatewaySource, fetchEngineGateway, sameGatewaySource, type EngineGatewaySession } from '../services/engineGateway'
+
+const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
+  configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null }>()
+const emit = defineEmits<{ (event: 'ownership', value: boolean): void }>()
+const session = shallowRef<EngineGatewaySession | null>(null), run = shallowRef<RunRecord | null>(null)
+const captured = shallowRef<NativeScenarioCapture | null>(null), algorithms = shallowRef<Algorithm[]>([])
+const selectedAlgorithm = ref<string | number | null>(null), sceneName = ref('当前CARLA场景快照')
+const busy = ref(false), error = ref(''), message = ref(''), uncertain = ref(false), sourceChanged = ref(false)
+const now = ref(performance.now()), checkedAt = ref<number | null>(null)
+let disposed = false, generation = 0, controller: AbortController | null = null, readController: AbortController | null = null
+let timer: ReturnType<typeof setInterval> | undefined, readTimer: ReturnType<typeof setTimeout> | undefined
+const source = computed(() => currentGatewaySource(props.status, props.sensorFeed, props.statusReceivedAtMs, now.value))
+const sourceKey = computed(() => source.value ? JSON.stringify(source.value) : '')
+const sourceConfirmed = computed(() => !!(session.value?.connected && source.value && sameGatewaySource(session.value.source, source.value) && !sourceChanged.value))
+const known = computed(() => sourceConfirmed.value && checkedAt.value !== null && now.value - checkedAt.value < 10000)
+const available = computed(() => known.value && session.value?.capabilities.runLifecycle === true)
+const lease = computed(() => run.value?.gatewayExecution?.lease ?? null)
+const runSourceMatches = computed(() => {
+  const bound = run.value?.executionBinding?.gateway
+  return !bound || !!(session.value && bound.gatewayId === session.value.gatewayId && sameGatewaySource(bound.source, session.value.source))
+})
+const pending = computed(() => uncertain.value || run.value?.gatewayOutcomeUnknown === true || !!run.value?.gatewayExecution?.pending)
+const loopRunning = computed(() => ['running', 'starting', 'stopping'].includes(String(run.value?.baselineLoop?.state ?? run.value?.baselineLoop?.status)))
+const ownsWorld = computed(() => !!lease.value || pending.value || loopRunning.value || ['INITIALIZING', 'READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(run.value?.state ?? ''))
+// Management availability is not a lease. Confirmed ownership and unknown
+// submitted writes remain locked; the engine MutationGate is the final guard.
+watch(ownsWorld, value => emit('ownership', value), { immediate: true })
+const baseBlocked = computed(() => busy.value || !available.value || pending.value || sourceChanged.value || !runSourceMatches.value)
+// Keeping control of an existing lease must not depend on the age of the initial
+// capability read. The live source still has to be fresh; the backend checks the
+// bound gateway/source and lease again before every pause, stop or release.
+const ownerBlocked = computed(() => busy.value || !sourceConfirmed.value || !ownsWorld.value
+  || session.value?.capabilities.runLifecycle !== true || pending.value || !runSourceMatches.value)
+const options = computed(() => algorithms.value.flatMap(item => {
+  const versions = [item, ...(item.history ?? []).filter(row => row.id === item.id && typeof row.version === 'number'
+    && Number.isInteger(row.version) && row.version < item.version && row.params && row.contract && row.environment)]
+  return versions.map(row => {
+    const params = row.params as Record<string, unknown>
+    const transport = (params?.brakePlugin as { transport?: string } | undefined)?.transport
+    const adapter = transport === 'wasm' ? 'WASM 文件制动' : transport === 'rest' ? 'REST 制动'
+      : params?.runtime === 'carla-pid-baseline/v1' && !params?.brakePlugin ? '道路真值 PID' : '适配待核验'
+    return { value: `${item.id}@v${row.version}`, label: `${item.name} · v${row.version} · ${adapter}` }
+  })
+}))
+const selected = computed(() => options.value.some(item => item.value === selectedAlgorithm.value))
+watch(() => props.configuredAlgorithm, item => {
+  if (!item || ownsWorld.value) return
+  algorithms.value = [...algorithms.value.filter(old => old.id !== item.id), item]
+  selectedAlgorithm.value = `${item.id}@v${item.version}`
+})
+const importMatches = computed(() => {
+  const identity = props.importedScene?.snapshot.identity as typeof session.value | undefined
+  const current = session.value
+  if (!current || !identity?.source || identity.gatewayId !== current.gatewayId || !sameGatewaySource(identity.source, current.source)
+    || !Array.isArray(identity.sensors) || identity.sensors.length !== current.sensors.length) return false
+  return current.sensors.every(row => identity.sensors.some(other => other.kind === row.kind && other.sensorId === row.sensorId
+    && other.parentId === row.parentId && other.generation === row.generation))
+})
+function selectImport() {
+  if (!baseBlocked.value && !ownsWorld.value && importMatches.value && props.importedScene?.currentVersionId) captured.value = props.importedScene
+}
+const pidSelected = computed(() => (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.runtime === 'carla-pid-baseline/v1')
+const stepLimit = computed(() => {
+  const steps = (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.maxSteps
+  return typeof steps === 'number' && Number.isInteger(steps) && steps >= 1 && steps <= 60 ? steps : 40
+})
+const canCreate = computed(() => !baseBlocked.value && !ownsWorld.value && !!captured.value?.currentVersionId && !!selected.value
+  && (!run.value || ['CREATED', 'FAILED', 'STOPPED', 'COMPLETED'].includes(run.value.state)))
+const canInitialize = computed(() => !baseBlocked.value && !!run.value && run.value.state === 'CREATED')
+const canRelease = computed(() => !ownerBlocked.value && !!run.value && !!lease.value
+  && (run.value.state === 'STOPPED' || lease.value.phase === 'LEASED'))
+const can = (action: GatewayRunAction | 'advance' | 'baseline') => {
+  if ((['pause', 'stop'].includes(action) ? ownerBlocked.value : baseBlocked.value) || !run.value) return false
+  if (loopRunning.value && !['pause', 'stop'].includes(action)) return false
+  const state = run.value.state
+  if (action === 'start') return state === 'READY'
+  if (action === 'pause') return state === 'RUNNING' && session.value?.capabilities.pause === true
+  if (action === 'resume') return state === 'PAUSED' && session.value?.capabilities.pause === true
+  if (action === 'step') return state === 'PAUSED' && session.value?.capabilities.synchronousStep === true
+  if (action === 'advance') return state === 'RUNNING' && session.value?.capabilities.synchronousStep === true
+  if (action === 'baseline') return state === 'RUNNING' && pidSelected.value
+  return ['READY', 'RUNNING', 'PAUSED'].includes(state)
+}
+function acceptRun(value: RunRecord) {
+  if (!value || value.executionTarget !== 'carla-gateway' || !value.id) throw new Error('响应不是当前CARLA Run，未接受状态')
+  run.value = value
+}
+async function perform(operation: (signal: AbortSignal) => Promise<void>, writing = false) {
+  if (disposed || busy.value) return
+  readController?.abort(); readController = null
+  const version = generation, owned = new AbortController()
+  controller = owned; busy.value = true; error.value = ''; message.value = ''
+  try { await operation(owned.signal) }
+  catch (cause) {
+    if (!disposed && generation === version && !owned.signal.aborted) {
+      error.value = cause instanceof Error ? cause.message : String(cause)
+      if (writing) uncertain.value = true
+    }
+  } finally { if (controller === owned) controller = null; if (!disposed) busy.value = false }
+}
+function current(signal: AbortSignal, version: number) { return !disposed && !signal.aborted && generation === version }
+async function refresh() {
+  const version = generation
+  await perform(async signal => {
+    const observed = await fetchEngineGateway(signal)
+    if (!current(signal, version)) return
+    if (session.value && JSON.stringify({ id: session.value.gatewayId, source: session.value.source,
+      sensors: session.value.sensors.map(({ kind, sensorId, parentId, generation }) => ({ kind, sensorId, parentId, generation })) })
+      !== JSON.stringify({ id: observed.session.gatewayId, source: observed.session.source,
+        sensors: observed.session.sensors.map(({ kind, sensorId, parentId, generation }) => ({ kind, sensorId, parentId, generation })) })) {
+      captured.value = null
+      if (ownsWorld.value) uncertain.value = true
+    }
+    session.value = observed.session; checkedAt.value = performance.now()
+    sourceChanged.value = false
+    const list = await api.listRunAlgorithms(signal)
+    if (!current(signal, version)) return
+    algorithms.value = list.algorithms
+    const state = await api.getGatewayEngineStatus(signal)
+    if (!current(signal, version)) return
+    if (state.runRecord?.executionTarget === 'carla-gateway') acceptRun(state.runRecord)
+    else if (!lease.value) { run.value = null; uncertain.value = false }
+  })
+}
+async function capture() {
+  if (baseBlocked.value || ownsWorld.value || !session.value) return
+  const version = generation, expectedGateway = { gatewayId: session.value.gatewayId, source: session.value.source,
+    sensors: session.value.sensors.map(({ kind, sensorId, parentId, generation }) => ({ kind, sensorId, parentId, generation })) }
+  await perform(async signal => {
+    const value = await api.nativeCapture({ name: sceneName.value.trim() || '当前CARLA场景快照', expectedGateway }, signal)
+    if (!current(signal, version)) return
+    if (value.snapshot.schemaVersion !== 'carla-native-bind-existing/1.0' || !value.currentVersionId) throw new Error('捕获响应缺少原生快照或已保存版本')
+    captured.value = value; message.value = '已保存当前世界的原生场景版本；未改变地图或参与者。'
+  })
+}
+async function registerBaseline() {
+  const version = generation
+  await perform(async signal => {
+    const value = await api.registerCarlaPidBaseline(signal)
+    if (!current(signal, version)) return
+    algorithms.value = [...algorithms.value.filter(item => item.id !== value.id), value]
+    selectedAlgorithm.value = `${value.id}@v${value.version}`
+    message.value = '已登记CARLA官方PID基准。它使用道路真值，不代表被测AI感知或规划能力。'
+  })
+}
+async function create() {
+  if (!canCreate.value || !captured.value || typeof selectedAlgorithm.value !== 'string') return
+  const version = generation, input = { scenarioId: captured.value.id, versionId: captured.value.currentVersionId!,
+    algorithmVersionId: selectedAlgorithm.value, expectedGateway: { gatewayId: session.value!.gatewayId,
+      source: session.value!.source, sensors: session.value!.sensors.map(({ kind, sensorId, parentId, generation }) => ({ kind, sensorId, parentId, generation })) } }
+  await perform(async signal => { const value = await api.createGatewayRun(input, signal); if (current(signal, version)) acceptRun(value) }, true)
+}
+async function act(action: GatewayRunAction | 'initialize' | 'advance' | 'release' | 'baseline' | 'reconcile') {
+  if (!run.value || busy.value || action === 'initialize' && !canInitialize.value || action === 'release' && !canRelease.value
+      || !['initialize', 'release', 'reconcile'].includes(action) && !can(action as GatewayRunAction | 'advance' | 'baseline')) return
+  const version = generation, id = run.value.id
+  await perform(async signal => {
+    const value = action === 'initialize' ? await api.initializeGatewayRun(id, signal)
+      : action === 'advance' ? await api.advanceGatewayRun(id, undefined, signal)
+      : action === 'release' ? await api.releaseGatewayRun(id, signal)
+      : action === 'baseline' ? await api.runBaselineLoop(id, stepLimit.value, signal)
+      : action === 'reconcile' ? await api.reconcileGatewayRun(id, signal)
+      : await api.gatewayRunAction(action, signal)
+    if (!current(signal, version)) return
+    acceptRun(value); uncertain.value = false
+  }, action !== 'reconcile')
+}
+function scheduleRead() {
+  if (disposed) return
+  readTimer = setTimeout(async () => {
+    if (run.value && loopRunning.value && !busy.value) {
+      const version = generation, id = run.value.id, owned = new AbortController()
+      readController = owned
+      try {
+        const value = await api.getGatewayRun(id, owned.signal)
+        if (current(owned.signal, version) && readController === owned && !busy.value) acceptRun(value)
+      } catch (cause) {
+        if (current(owned.signal, version) && readController === owned && !busy.value) error.value = cause instanceof Error ? cause.message : String(cause)
+      } finally { if (readController === owned) readController = null }
+    }
+    scheduleRead()
+  }, 2000)
+}
+watch(sourceKey, (next, previous) => {
+  if (!previous || next === previous) return
+  generation++; controller?.abort(); readController?.abort(); checkedAt.value = null; captured.value = null; session.value = null
+  sourceChanged.value = true
+  if (ownsWorld.value) uncertain.value = true
+  error.value = '真实来源已变化或断线；已禁止继续写入，请刷新会话并对账原Run。'
+}, { flush: 'sync' })
+onMounted(() => { void refresh(); scheduleRead(); timer = setInterval(() => { now.value = performance.now() }, 500) })
+onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); readController?.abort(); if (timer) clearInterval(timer); if (readTimer) clearTimeout(readTimer) })
+</script>
+
+<template>
+  <AwPanel title="CARLA 统一运行" subtitle="捕获现有场景并绑定管理Run；所有状态以网关真实回执为准">
+    <div class="run-panel" data-testid="carla-run-panel">
+      <div class="actions"><strong>{{ available ? '当前来源已核对 · 运行能力已声明' : '等待当前来源与运行能力确认' }}</strong><AwButton :disabled="busy" data-testid="run-refresh" @click="refresh">刷新会话与算法</AwButton></div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
+      <p v-if="pending" class="warning">存在未确认的执行结果；只允许读取对账，不会自动重发命令或释放所有权。</p>
+      <p v-if="!runSourceMatches" class="warning">原Run绑定的网关或世界来源与当前会话不符，执行已禁用；请只读对账。</p>
+      <div class="setup"><AwInput v-model="sceneName" aria-label="捕获场景名称" :disabled="busy || ownsWorld" /><AwButton :disabled="baseBlocked || ownsWorld" data-testid="run-capture" @click="capture">捕获并保存当前场景</AwButton><span data-testid="captured-scene">{{ captured ? `${captured.name} · ${captured.currentVersionId}` : '尚未捕获原生场景版本' }}</span></div>
+      <div v-if="importedScene" class="setup"><AwButton :disabled="baseBlocked || ownsWorld || !importMatches" @click="selectImport">使用导入的原生版本</AwButton><span>{{ importedScene.name }} · {{ importMatches ? '来源一致' : '网关、世界或传感器身份尚未匹配' }}</span></div>
+      <div class="setup"><AwSelect v-model="selectedAlgorithm" :options="options" :disabled="busy || ownsWorld" placeholder="明确选择算法版本" aria-label="真实Run算法版本" data-testid="run-algorithm" /><AwButton :disabled="busy || ownsWorld" data-testid="run-register-baseline" @click="registerBaseline">登记CARLA PID基准（非被测AI）</AwButton><AwButton :disabled="!canCreate" data-testid="run-create" @click="create">创建CARLA Run</AwButton></div>
+      <p class="hint">在「制动算法」上传 WASM 文件或配置 REST、内置制动，再选择已保存的版本创建 Run。PID 的道路与参与者输入来自 CARLA 真值。</p>
+      <dl v-if="run?.lastBrakeDecision"><dt>制动输入帧</dt><dd>{{ run.lastBrakeDecision.frame }}</dd>
+        <dt>插件返回 / 实际施加</dt><dd>{{ run.lastBrakeDecision.requested?.brake ?? '无外部输出' }} / {{ run.lastBrakeDecision.applied.brake }}</dd>
+        <dt>控制策略</dt><dd>{{ run.lastBrakeDecision.policy.state }} · {{ run.lastBrakeDecision.policy.reason }}</dd></dl>
+      <dl v-if="run" data-testid="carla-run-state"><dt>Run记录</dt><dd>{{ run.id }} · {{ run.state }}</dd><dt>已确认执行</dt><dd>{{ run.runId ?? '尚未开始' }}</dd><dt>状态原因</dt><dd>{{ run.stateReason }}</dd><dt>真实帧 / 仿真时间</dt><dd>{{ run.gatewayExecution?.clock?.frame ?? '—' }} / {{ run.gatewayExecution?.clock?.simulationTime ?? '—' }} s</dd><dt>租约</dt><dd>{{ lease ? `${lease.phase} · ${lease.leaseId}` : '未持有世界租约' }}</dd><dt v-if="run.baselineLoop">基准循环</dt><dd v-if="run.baselineLoop">{{ run.baselineLoop.state ?? run.baselineLoop.status }} · {{ run.baselineLoop.completedSteps ?? run.baselineLoop.steps ?? '—' }} 步<template v-if="run.baselineLoop.lastError"> · {{ run.baselineLoop.lastError }}</template></dd></dl>
+      <div class="actions"><AwButton :disabled="!canInitialize" data-testid="run-initialize" @click="act('initialize')">初始化</AwButton><AwButton :disabled="!can('start')" data-testid="run-start" @click="act('start')">开始</AwButton><AwButton :disabled="!can('pause')" data-testid="run-pause" @click="act('pause')">暂停</AwButton><AwButton :disabled="!can('resume')" data-testid="run-resume" @click="act('resume')">恢复</AwButton><AwButton :disabled="!can('step')" data-testid="run-step" @click="act('step')">暂停单步</AwButton><AwButton :disabled="!can('advance')" data-testid="run-advance" @click="act('advance')">运行推进一步</AwButton><AwButton :disabled="!can('baseline')" data-testid="run-baseline-loop" @click="act('baseline')">运行{{ stepLimit }}步并停车</AwButton><AwButton variant="danger" :disabled="!can('stop')" data-testid="run-stop" @click="act('stop')">停止并恢复设置</AwButton><AwButton :disabled="!canRelease" data-testid="run-release" @click="act('release')">释放世界租约</AwButton><AwButton :disabled="busy || !run" data-testid="run-reconcile" @click="act('reconcile')">只读对账</AwButton></div>
+      <p class="hint">页面不运行仿真计时或tick循环。离开页面不会停止真实执行或释放租约；响应未知时先对账。</p>
+    </div>
+  </AwPanel>
+</template>
+
+<style scoped>
+.run-panel { display: flex; flex-direction: column; gap: 12px; }.actions,.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.setup :deep(.aw-input),.setup :deep(.aw-select) { max-width: 380px; }.hint { font-size: 12px; color: var(--aw-color-text-secondary); line-height: 1.7; }.error { color: var(--aw-color-danger); }.warning { color: var(--aw-color-warning); }dl { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 8px; font-size: 13px; }dd { margin: 0; overflow-wrap: anywhere; }dt { color: var(--aw-color-text-secondary); }
+</style>

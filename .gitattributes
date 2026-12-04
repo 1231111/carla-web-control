@@ -1,0 +1,7 @@
+# Preserve the upstream bytes used by the vehicle model checksum checks.
+docs/models/research-suv-source/* -text
+
+# Git must copy the runtime model and plugin binaries byte for byte.
+*.glb binary
+*.onnx binary
+*.wasm binary

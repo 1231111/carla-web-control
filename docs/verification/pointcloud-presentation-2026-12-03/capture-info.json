@@ -1,0 +1,16 @@
+{
+  "mode": "read-only recorded real response snapshots; requests are not strict simultaneous frames",
+  "captured_at": 1796284750.664119,
+  "ego_ids": [
+    34,
+    34,
+    34
+  ],
+  "map": "Town10HD_Opt",
+  "raw_lidar_count": 37247,
+  "display_points": 37247,
+  "frame": 53805,
+  "road_surfaces": 75,
+  "crosswalks": 6,
+  "actors": 9
+}

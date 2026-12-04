@@ -1,0 +1,371 @@
+"""Bounded, observation-only client for the CARLA gateway's versioned contract.
+
+This module never imports a CARLA adapter, stores a session, follows redirects,
+or sends engine commands. Native asyncio sockets keep a slow gateway out of the
+business event loop; there is one request slot and no waiting queue.
+"""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import math
+import os
+import re
+import socket
+import ssl
+import time
+import uuid
+from urllib.parse import urlsplit
+
+
+MAX_RESPONSE_BYTES = 256 * 1024
+MAX_EXECUTION_REQUEST_BYTES = 64 * 1024
+MAX_HEADER_BYTES = 16 * 1024
+MAX_SAFE_INTEGER = 2**53 - 1
+CAPABILITIES = {"observe", "runLifecycle", "synchronousStep", "pause",
+                "rawRecording", "algorithmExecution"}
+
+
+class EngineGatewayError(Exception):
+    """A failed observation, never a request to switch to a fallback engine."""
+
+    def __init__(self, reason: str, message: str):
+        super().__init__(f"{reason}: {message}")
+        self.reason = reason
+
+
+class GatewayOutcomeUnknown(EngineGatewayError):
+    """An execution write may have reached its owner; never retry it blindly."""
+
+    def __init__(self):
+        super().__init__("gateway_outcome_unknown", "execution request was sent but no trustworthy receipt was confirmed; use read-only reconciliation")
+
+
+def encode_execution_body(payload):
+    try:
+        body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (ValueError, TypeError, RecursionError):
+        raise EngineGatewayError("gateway_execution_body", "execution body must be finite JSON") from None
+    if len(body) > MAX_EXECUTION_REQUEST_BYTES:
+        raise EngineGatewayError("gateway_execution_body", "execution request exceeds 64 KiB")
+    return body
+
+
+def _invalid(message):
+    raise EngineGatewayError("gateway_invalid_response", message)
+
+
+def _object(value, fields, path):
+    if not isinstance(value, dict) or set(value) != set(fields):
+        _invalid(f"{path}: expected exactly {', '.join(sorted(fields))}")
+
+
+def _text(value, path, *, nullable=False, max_length=1024):
+    if nullable and value is None:
+        return
+    if not isinstance(value, str) or not value.strip() or len(value) > max_length:
+        _invalid(f"{path}: expected a nonempty bounded string")
+
+
+def _number(value, path, *, nullable=True, integer=False, minimum=0, maximum=None):
+    if nullable and value is None:
+        return
+    ceiling = maximum if maximum is not None else MAX_SAFE_INTEGER
+    if (type(value) not in ((int,) if integer else (int, float))
+            or value < minimum or value > ceiling or not math.isfinite(value)):
+        _invalid(f"{path}: expected a finite {'integer' if integer else 'number'} in range")
+
+
+def validate_session(value):
+    """Validate without coercion: notably bool IDs and numeric world IDs fail."""
+    _object(value, {"schemaVersion", "gatewayId", "engine", "connected", "observedAt",
+                    "source", "clock", "sensors", "detector", "capabilities", "limitations"}, "session")
+    if value["schemaVersion"] != "1.0":
+        raise EngineGatewayError("gateway_unsupported_contract", "schemaVersion must be 1.0")
+    if value["engine"] != "carla" or type(value["connected"]) is not bool:
+        _invalid("engine must be carla and connected must be boolean")
+    try:
+        identity = value["gatewayId"]
+        if not isinstance(identity, str) or str(uuid.UUID(identity)) != identity.lower():
+            raise ValueError
+    except (ValueError, AttributeError):
+        _invalid("gatewayId must be a UUID string")
+    _number(value["observedAt"], "observedAt", nullable=False)
+    source = value["source"]
+    _object(source, {"worldId", "egoId", "cameraId"}, "source")
+    world = source["worldId"]
+    if world is not None and (not isinstance(world, str)
+            or not re.fullmatch(r"(?:0|[1-9][0-9]{0,19})", world)
+            or int(world) > 2**64 - 1):
+        _invalid("source.worldId must be a decimal uint64 string or null")
+    for key in ("egoId", "cameraId"):
+        _number(source[key], f"source.{key}", integer=True, maximum=MAX_SAFE_INTEGER)
+    if value["connected"] and (source["worldId"] is None or source["egoId"] is None):
+        _invalid("connected session requires a worldId and egoId")
+    clock = value["clock"]
+    _object(clock, {"frame", "simulationTime", "ageMs"}, "clock")
+    _number(clock["frame"], "clock.frame", integer=True, maximum=MAX_SAFE_INTEGER)
+    for key in ("simulationTime", "ageMs"):
+        _number(clock[key], f"clock.{key}")
+    sensors = value["sensors"]
+    if not isinstance(sensors, list) or len(sensors) > 32:
+        _invalid("sensors must be an array of at most 32 rows")
+    kinds = set()
+    for row in sensors:
+        _object(row, {"kind", "sensorId", "parentId", "generation", "frame", "ageMs", "status"}, "sensor")
+        _text(row["kind"], "sensor.kind", max_length=64)
+        _text(row["status"], "sensor.status", max_length=64)
+        if row["kind"] in kinds:
+            _invalid("sensor kinds must be unique")
+        kinds.add(row["kind"])
+        for key in ("sensorId", "parentId", "generation", "frame"):
+            _number(row[key], f"sensor.{key}", integer=True, maximum=MAX_SAFE_INTEGER)
+        _number(row["ageMs"], "sensor.ageMs")
+    detector = value["detector"]
+    _object(detector, {"model", "modelId", "inputWidth", "inputHeight", "confidenceThreshold",
+                       "inferenceMs", "measuredHz"}, "detector")
+    for key in ("model", "modelId"):
+        _text(detector[key], f"detector.{key}", nullable=True)
+    for key in ("inputWidth", "inputHeight"):
+        _number(detector[key], f"detector.{key}", integer=True, minimum=1, maximum=MAX_SAFE_INTEGER)
+    _number(detector["confidenceThreshold"], "detector.confidenceThreshold", maximum=1)
+    for key in ("inferenceMs", "measuredHz"):
+        _number(detector[key], f"detector.{key}")
+    capabilities = value["capabilities"]
+    _object(capabilities, CAPABILITIES, "capabilities")
+    if any(type(flag) is not bool for flag in capabilities.values()):
+        _invalid("capabilities must contain strict booleans")
+    limitations = value["limitations"]
+    if not isinstance(limitations, list) or len(limitations) > 64:
+        _invalid("limitations must be an array of at most 64 strings")
+    for text in limitations:
+        _text(text, "limitation")
+    return value
+
+
+def _unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            _invalid(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def _origin(url):
+    try:
+        if not isinstance(url, str) or any(char.isspace() or ord(char) < 32 for char in url):
+            raise ValueError
+        parsed = urlsplit(url)
+        if (parsed.scheme not in ("http", "https") or not parsed.hostname
+                or parsed.username is not None or parsed.password is not None
+                or "?" in url or "#" in url or parsed.path not in ("", "/")):
+            raise ValueError
+        host = parsed.hostname.encode("idna").decode("ascii")
+        port = parsed.port if parsed.port is not None else (443 if parsed.scheme == "https" else 80)
+        if not 1 <= port <= 65535 or "%" in host:
+            raise ValueError
+        return parsed.scheme, host, port
+    except (ValueError, UnicodeError):
+        raise EngineGatewayError("gateway_configuration", "AW_HIL_CARLA_GATEWAY_URL must be an HTTP(S) origin without credentials, path, query or fragment") from None
+
+
+def _execution_key():
+    key = os.environ.get("AW_HIL_CARLA_EXECUTION_KEY", "")
+    if not 32 <= len(key) <= 4096 or not key.isascii() or any(ord(char) < 33 or ord(char) > 126 for char in key):
+        raise EngineGatewayError("gateway_execution_key", "a valid deployment execution key is required")
+    return key
+
+
+class EngineGatewayClient:
+    def __init__(self, url=None, *, timeout=2.0):
+        # Fixed deployment configuration, never a request-supplied URL.
+        self.url = url if url is not None else os.environ.get("AW_HIL_CARLA_GATEWAY_URL", "http://127.0.0.1:8001")
+        self.timeout = timeout
+        self._busy = False
+        self._resolver = None
+
+    async def _addresses(self, host, port):
+        try:
+            ipaddress.ip_address(host)
+            return [(host, port)]
+        except ValueError:
+            # Shield only DNS, retaining its slot until getaddrinfo really
+            # completes. Cancellation cannot accumulate resolver threads.
+            loop = asyncio.get_running_loop()
+            self._resolver = asyncio.create_task(loop.getaddrinfo(host, port, type=socket.SOCK_STREAM))
+            self._resolver.add_done_callback(lambda task: None if task.cancelled() else task.exception())
+            rows = await asyncio.shield(self._resolver)
+            return list(dict.fromkeys((row[4][0], row[4][1]) for row in rows))
+
+    async def _read_body(self, reader, headers):
+        if "content-encoding" in headers and headers["content-encoding"].lower() != "identity":
+            _invalid("compressed responses are unsupported")
+        transfer = headers.get("transfer-encoding", "").lower()
+        length = headers.get("content-length")
+        if transfer:
+            if transfer != "chunked" or length is not None:
+                _invalid("unsupported or ambiguous response framing")
+            body = bytearray()
+            chunks = 0
+            while True:
+                line = await reader.readuntil(b"\r\n")
+                chunks += 1
+                if len(line) > 128 or chunks > 4096:
+                    _invalid("excessive chunk metadata")
+                token = line[:-2].split(b";", 1)[0]
+                if not re.fullmatch(rb"[0-9a-fA-F]{1,8}", token):
+                    _invalid("invalid chunk size")
+                size = int(token, 16)
+                if len(body) + size > MAX_RESPONSE_BYTES:
+                    _invalid("response exceeds 256 KiB")
+                if size == 0:
+                    # No trailers are needed by this JSON contract. Reject
+                    # rather than read an unbounded trailer section.
+                    if await reader.readexactly(2) != b"\r\n":
+                        _invalid("response trailers are unsupported")
+                    return bytes(body)
+                body.extend(await reader.readexactly(size))
+                if await reader.readexactly(2) != b"\r\n":
+                    _invalid("invalid chunk delimiter")
+        if length is not None:
+            if not re.fullmatch(r"[0-9]{1,9}", length) or int(length) > MAX_RESPONSE_BYTES:
+                _invalid("invalid content-length or response exceeds 256 KiB")
+            return await reader.readexactly(int(length))
+        body = bytearray()
+        while True:
+            part = await reader.read(min(65536, MAX_RESPONSE_BYTES + 1 - len(body)))
+            if not part:
+                return bytes(body)
+            body.extend(part)
+            if len(body) > MAX_RESPONSE_BYTES:
+                _invalid("response exceeds 256 KiB")
+
+    async def _request(self, scheme, host, port, *, method="GET", path="/api/engine/session", body=None, execution=False, sent=None):
+        writer = None
+        try:
+            addresses = await self._addresses(host, port)
+            last_error = None
+            for address, address_port in addresses:
+                try:
+                    reader, writer = await asyncio.open_connection(address, address_port,
+                        ssl=ssl.create_default_context() if scheme == "https" else None,
+                        server_hostname=host if scheme == "https" else None,
+                        limit=MAX_HEADER_BYTES)
+                    break
+                except OSError as exc:
+                    last_error = exc
+            if writer is None:
+                raise last_error or OSError("gateway host has no addresses")
+            authority = f"[{host}]" if ":" in host else host
+            key_header = ""
+            if execution:
+                key = _execution_key()
+                key_header = f"X-AIStar-Execution-Key: {key}\r\n"
+            payload = body or b""
+            body_header = f"Content-Type: application/json\r\nContent-Length: {len(payload)}\r\n" if method == "POST" else ""
+            request = (f"{method} {path} HTTP/1.1\r\nHost: {authority}:{port}\r\n"
+                       f"Accept: application/json\r\nAccept-Encoding: identity\r\n{key_header}{body_header}Connection: close\r\n\r\n")
+            if sent is not None and method == "POST":
+                sent["value"] = True
+            writer.write(request.encode("ascii") + payload)
+            await writer.drain()
+            header = await reader.readuntil(b"\r\n\r\n")
+            if len(header) > MAX_HEADER_BYTES:
+                _invalid("response headers exceed 16 KiB")
+            lines = header.decode("iso-8859-1").split("\r\n")
+            status_line = lines[0].split(" ", 2)
+            if len(status_line) < 2 or status_line[0] not in ("HTTP/1.0", "HTTP/1.1") or not re.fullmatch(r"[0-9]{3}", status_line[1]):
+                _invalid("invalid HTTP status")
+            status = int(status_line[1])
+            if status == 404:
+                raise EngineGatewayError("gateway_unsupported_contract", f"gateway has no {path}; deployed backend may be older")
+            if status != 200:
+                raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
+            headers = {}
+            for line in lines[1:-2]:
+                if ":" not in line or line[:1].isspace():
+                    _invalid("malformed response header")
+                key, value = line.split(":", 1)
+                key = key.lower()
+                if key in headers:
+                    _invalid("duplicate response header")
+                headers[key] = value.strip()
+            if headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/json":
+                _invalid("content-type must be application/json")
+            body = await self._read_body(reader, headers)
+            try:
+                value = json.loads(body.decode("utf-8"), object_pairs_hook=_unique_object,
+                    parse_constant=lambda _: _invalid("nonfinite JSON number"))
+            except (ValueError, UnicodeError, RecursionError):
+                _invalid("response is not valid bounded UTF-8 JSON")
+            return validate_session(value) if not execution else value
+        finally:
+            if writer is not None:
+                # Abort is synchronous and cannot leave wait_closed hanging
+                # after cancellation or a response deadline.
+                writer.close()
+                writer.transport.abort()
+
+    async def observe(self):
+        if self._busy or (self._resolver is not None and not self._resolver.done()):
+            raise EngineGatewayError("gateway_busy", "one observation is already in flight; no request was queued")
+        scheme, host, port = _origin(self.url)
+        self._busy = True
+        started = time.perf_counter()
+        try:
+            async with asyncio.timeout(self.timeout):
+                session = await self._request(scheme, host, port)
+            return {"status": "available", "session": session, "checkedAt": time.time(),
+                    "roundTripMs": round((time.perf_counter() - started) * 1000, 3),
+                    "executionReady": False}
+        except TimeoutError:
+            raise EngineGatewayError("gateway_timeout", "observation exceeded its total deadline; no cached session or fallback was returned") from None
+        except EngineGatewayError:
+            raise
+        except (OSError, EOFError, asyncio.IncompleteReadError, asyncio.LimitOverrunError, ValueError):
+            raise EngineGatewayError("gateway_unreachable", "could not read a complete valid gateway response") from None
+        finally:
+            self._busy = False
+
+    async def execute_request(self, method, path, payload=None):
+        """Fixed deployment-origin execution routes, one flight and no retries."""
+        fixed_post = {"/api/engine/execution/lease", "/api/engine/execution/lease/renew",
+                      "/api/engine/execution/lease/release", "/api/engine/execution/command",
+                      "/api/engine/execution/capture"}
+        fixed_get = {"/api/engine/execution/status"}
+        uuid_path = re.fullmatch(r"/api/engine/execution/(?:receipt|lease-request)/([0-9a-f-]{36})", path) if isinstance(path, str) else None
+        try:
+            allowed_get = path in fixed_get or uuid_path is not None and str(uuid.UUID(uuid_path[1])) == uuid_path[1]
+        except ValueError:
+            allowed_get = False
+        if (method == "POST" and path not in fixed_post or method == "GET" and not allowed_get
+                or method not in {"GET", "POST"}):
+            raise EngineGatewayError("gateway_execution_route", "execution route is not allowlisted")
+        body = encode_execution_body(payload) if method == "POST" else None
+        _execution_key()
+        if self._busy or (self._resolver is not None and not self._resolver.done()):
+            raise EngineGatewayError("gateway_busy", "one gateway request is already in flight; nothing was queued")
+        scheme, host, port = _origin(self.url)
+        self._busy = True
+        sent = {"value": False}
+        try:
+            async with asyncio.timeout(self.timeout):
+                return await self._request(scheme, host, port, method=method, path=path,
+                    body=body, execution=True, sent=sent)
+        except BaseException as exc:
+            if sent["value"]:
+                raise GatewayOutcomeUnknown() from None
+            if isinstance(exc, (EngineGatewayError, asyncio.CancelledError)):
+                raise
+            if isinstance(exc, (OSError, EOFError, ValueError, TimeoutError, asyncio.IncompleteReadError, asyncio.LimitOverrunError)):
+                raise EngineGatewayError("gateway_execution_unreachable", "execution request did not receive a response before its deadline") from None
+            raise
+        finally:
+            self._busy = False
+
+
+# One deployment-scoped client is shared by observation and execution
+# preflight. Creating a new client per request would bypass its flight limit.
+gateway_client = EngineGatewayClient()

@@ -1,0 +1,333 @@
+# 需求映射表 (docs/requirements-matrix.md)
+
+> 当前依据：根目录`PRODUCT_SPEC.md` V1.1.0及用户2026-12-03提供的招标DOCX。下方旧阶段记录保留原验证范围，不代表招标全项验收。状态：✅ 已实现并验证 / 🟡 部分实现 / ❌ 未实现（后续阶段）。
+> “证据”指本次交付中可复现的检查点；Demo 数据一律标注 DEMO，不得作为真实测试结果。
+
+## 规格 §3 — 产品界面
+
+| 规格条款 | 模块 | 状态 | 说明 / 证据 |
+|---|---|---|---|
+| §3.1 屏幕分工：管理端与工作站分离 | apps/sim-workstation | ✅ | 工作站为独立 Vue 应用，路由 `/sim-workstation`，无管理端侧栏；管理端（Screen A）不在本次范围 |
+| §3.2 工作站严格参照 AWsim 布局：左驾驶视口 ~50%、中控制区 ~20%、右 LiDAR ~30%，宽度可调并保存 | Workstation.vue | ✅ | 三栏网格 + 顶部布局比例滑杆（左栏 40–60%）；各栏可折叠；布局保存未实现（刷新后恢复默认）🟡 |
+| §3.3 顶部工具条：场景/引擎状态/Connect/Disconnect/保存/Undo/Redo/视角/全屏/FPS/仿真时间 | Workstation.vue | 🟡 | 场景名、引擎状态、Connect/Disconnect、Run/Pause/Step/Stop/Restart、全屏、FPS、仿真时间已实现并接后端；Undo/Redo、2D Pose/Goal、Actor 创建、Measure 未实现——按规格要求未显示为可用按钮 |
+| §3.4 左侧驾驶视口：Demo 画面明确标识；视角 Follow/Third/Top/Free；HUD 可隐藏；Camera、车辆信息、Traffic、Time scale、控制模式、输入设备；截图 | driverView.ts | ✅ | Three.js 城市路口 + 程序化自车/NPC + 红色激光线 + Camera PiP（真实二次渲染）；HUD 含车辆信息/Time scale/Traffic/控制模式；键盘输入（Local 模式）；截图按钮；DEMO 标识 |
+| §3.5 中央控制区：Auto/Local/Remote/Stop、Routing、Localization、Motion、MRM、速度上限、Emergency（确认+审计） | ControlPanel.vue | ✅ | 全部状态行已实现并接后端；Emergency 需确认，触发后 MRM Active；审计日志为后端事件列表（未做独立审计表）🟡 |
+| §3.6 右侧点云视口：Three.js 独立场景；旋转/平移/缩放/复位；点大小/颜色；坐标系/车辆叠加；帧率/延迟；BufferGeometry 复用；数据源标记 | lidarView.ts | ✅ | 正交 BEV、单 BufferGeometry 原地更新 ~4000 点、绿规划轨迹、自车标记、拖拽旋转/平移、滚轮缩放、复位、点大小/颜色模式；“DEMO LiDAR”标记 |
+| §3.7 视口联动和编辑 | — | ❌ | 对象树/属性同步、场景编辑、JSON 导入导出为 Phase 4，未实现 |
+| §3.8 环境/交通/车辆/传感器配置 | 后端 + 前端 HUD | ✅ | 环境（天气/雨/雾/昼夜/摩擦 0.1–0.9）可配置并生效；交通数量/种子可配；Phase 4：传感器参数（LiDAR 线数/测距/噪声/故障、雷达/摄像头）可配并生效，车辆动力学参数（质量/轴距/轮胎刚度）可在 `BicycleParams` 中配置；前端配置界面未做（仅 API）🟡 |
+| §3.9 时间轴：Run/Pause/Resume/Stop/Step/Restart、倍率、仿真时间/帧号、事件标记、回放 | 后端 + 前端 | 🟡 | 运行控制与事件标记已实现；数据回放/事件跳转未实现 |
+
+## 规格 §5 — 数据模型
+
+| 条款 | 状态 | 说明 |
+|---|---|---|
+| Scenario / Actor / Sensor / Algorithm / Task-Run 模型 | 🟡 | 后端内存模型覆盖 Scenario、Task、Run、Actor（NPC）、环境；Sensor/Algorithm 为最小字段（DemoAlgorithm、camera/lidar/radar 状态）；无数据库持久化 |
+
+## 规格 §6 — 算法接口和闭环
+
+| 条款 | 状态 | 说明 |
+|---|---|---|
+| Run 状态机 CREATED→PRECHECK→READY→RUNNING→PAUSED→STOPPING→COMPLETED/ERROR | 🟡 | 后端实现 idle/running/paused/stopped + precheck；ERROR/RECOVERING 未实现 |
+| 预检查（引擎/地图/场景/Actor/传感器/算法/存储/资源） | 🟡 | `/tasks/{id}/precheck` 返回 6 项检查；失败逐项解释，未实现资源/存储检查 |
+| 固定步长/同步、延迟记录 | ✅ | dt=0.05 s；延迟以 WS/轮询 RTT 近似显示，未做分阶段延迟测量 |
+| 指令校验（范围/频率/超时/NaN/过期） | ❌ | Phase 6，未实现 |
+
+## 规格 §9 — API 规范
+
+| 条款 | 状态 | 证据 |
+|---|---|---|
+| 统一前缀 `/api/v1`，响应 `{code,message,data,traceId}` | ✅ | 全部端点同信封；错误同信封 code≠0（404/400/501 已验证） |
+| Scenarios 列表/创建/详情/更新/校验/发布/导入 | 🟡 | 列表/创建/详情/校验/发布已验证；导入为占位（未实现文件解析） |
+| Engine 状态/连接/断开/地图/加载地图 | ✅ | 已验证；Demo 连接通过；CARLA 连接在无服务器时返回 501 结构化失败（test_carla_adapter） |
+| Run start/pause/resume/stop/step/restart | ✅ | Demo 已验证；CARLA 适配器实现同接口，端到端待 GPU 机器验证 |
+| Actors 创建/删除 | ❌ | 未实现（NPC 由 run/start 的 npcCount/seed 生成） |
+| Environment / Vehicle control | ✅ | 已验证；摩擦越界返回 400 |
+| Algorithms 列表/配置/上传/启停/健康/日志 | ❌ | 仅返回 DemoAlgorithm 占位信息；Phase 6 |
+| Tasks 列表/创建/precheck/start/pause/stop/retry/runs | ✅ | 已验证 precheck/start/runs/pause/retry |
+| WebSocket `/ws/v1/run/{runId}`（snapshot、~10 Hz state、event、重连） | ✅ | 已验证 snapshot + 61 条 state/6 s；重连退避在前端实现 |
+
+## 规格 §10 — Demo 与真实引擎隔离
+
+| 条款 | 状态 | 证据 |
+|---|---|---|
+| Demo Adapter 固定可复现数据，全部标 DEMO | ✅ | 种子 42 默认；界面多处 DEMO 标识；后端 `source:"demo"` |
+| CARLA Adapter 能力矩阵、版本/地址配置、断连重连 | 🟡 | Phase 5 已实现：真实连接（同步模式 0.05 s）、Tesla Model 3 自车、TrafficManager NPC、LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算、断连清理；`carla==0.9.16` 客户端已装；13 个单元测试通过；**端到端实跑待 GPU 机器验证**，见 `deploy/carla/README.md` |
+
+## 规格 §2 / §7 / §8 / §11 — 其余
+
+| 条款 | 状态 | 说明 |
+|---|---|---|
+| 测评指标、报告、数据导出 | 🟡 | Phase 4：精度报告 `/api/v1/precision/report`、BSM JSON/CSV 导出已实现；通用测评/报告仍为 Phase 8 |
+| 云控协同（4 VUT、BSM 注入） | 🟡 | Phase 4：BSM 生成与记录（ego + 前 4 NPC，共 5 VUT，每步记录）已实现；真实云控对接、BSM 注入、调度指令捕获未实现（Phase 9） |
+| 资源监控、RBAC、审计、备份恢复 | ❌ | Phase 10 |
+| 部署与验收文档 | 🟡 | README + Compose + 两份 Dockerfile（2026-11-28）；`docker compose up` 仍未验证（本机无 Docker） |
+
+## Phase 4 — 精度升级（2026-11-30，需求书 §2.1.2 / §2.4 / §2.6 / §2.9.1）
+
+“来源”列区分：**原文** = 需求书原文有数值或明确要求；**我方提议** = 需求书只定性要求、阈值为我方设定（见 assumptions.md A13–A16），不得引用为需求书要求。
+
+| 需求书条款 | 精度项 | 来源 | 状态 | 说明 / 证据 |
+|---|---|---|---|---|
+| §2.4 路面摩擦系数 0.1–0.9 可调 | 摩擦边界 0.1/0.9 接受、越界 400 | 原文 | ✅ | `PUT /engine/environment`；测试覆盖 0.1/0.9 通过、0.09/0.91 返回 400 |
+| §2.4 传感器参数可配置（分辨率/帧率/测距/噪声），支持故障遮挡/失灵 | LiDAR/雷达/摄像头配置接口 + 故障模式 | 原文（定性） | ✅ | `POST /api/v1/precision/sensors/config`；fault=blocked/failed 时零回波；配置越界返回 400 |
+| §2.4 至少 4 辆网联车，BSM 时间戳/坐标/速度可精确控制，可捕获云控调度指令 | BSM 生成与记录、JSON/CSV 导出 | 原文（部分） | 🟡 | 每步 5 个 VUT（ego + 4 NPC）记录，时间戳取仿真时钟；真实云控对接与指令捕获未实现 |
+| §2.9.1 单场景仿真帧率 ≥60fps | 步耗时统计接口（impliedMaxFps） | 原文（硬件要求） | 🟡 | 代码侧提供单步耗时统计；浏览器渲染帧率与目标硬件实测未做 |
+| §2.6 闭环延迟、数据传输速率实时监控 | 步耗时 + 指令到执行延迟统计 | 原文（定性） | 🟡 | `/api/v1/precision/report` 含 stepComputeMs 与 commandLatencyMs；WS 状态带 simTime/frameId；传输速率未单独统计 |
+| §2.4 精准模拟加速/制动/转向/侧滑 | 3 自由度自行车模型（1 ms 子步），可切换回运动学模型 | 我方提议 | ✅ | 稳态横摆增益与解析值偏差 0.0%（实测 ratio 1.000）；制动距离与理论值偏差 ≤0.1%（μ=0.8/0.3）；侧滑角可输出 |
+| §2.1.2 感知距离/速度/航向角估测 | 传感器模型 + 真值/测量值 + 误差统计 | 我方提议 | ✅ | 零噪声时误差全为 0；默认噪声下 20 次扫描平均 RMSE：LiDAR 0.048 m、雷达测距 0.090 m、雷达径向速度 0.183 m/s、摄像头方位角 0.28°，均在提议阈值内 |
+| 确定性/可复现（规格隐含） | 同种子同配置逐帧状态哈希一致 | 我方提议 | ✅ | 200 帧逐帧哈希一致（kinematic 与 bicycle 均测）；`/api/v1/precision/determinism` 接口 |
+
+## 总规格 V1.0.1 §21 — 用户授权 LiDAR 窗口专项（2026-12-02）
+
+本节只追踪截图对应 `frontend/` 窗口，前文Vue工作站证据不与本次混用；P19/P20/P21状态不因此改变。
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-LIDAR-3D-01 | XYZ透视点云、斜后方视角、真实空间高度、车辆示意 | ✅ | `frontend/src/modules/simulation/lidar/LidarScene.js`、`pointCloud.mjs`；真实CARLA XYZ浏览器截图 `docs/verification/lidar-3d-2026-12-02/live-lidar.png` |
+| SEN-LIDAR-3D-02 | 连续高度/距离色带、范围过滤、点大小、旋转平移缩放和复位 | ✅ | `LidarViewport.jsx`；9项前端数据测试 + 浏览器控件交互；1920×1080/1366×768 |
+| SEN-LIDAR-3D-03 | 真实强度/采集位姿与时间、旧XYZ兼容、有界数据 | 🟡 | `backend/bootstrap.py` + `backend/test_lidar_payload.py` 9/9；前端强度fixture验证通过；当前8001旧进程未加载新代码，新增字段的真实端到端需下次重启验证 |
+| SEN-LIDAR-3D-04 | 缺帧/HTTP错误/空数据/断线标记、资源释放 | ✅ | 浏览器隔离回归共9组通过，`browser-results.json`；冻结帧3秒标过期、断线清空；无伪造点 |
+| SEN-LIDAR-3D-05 | 保持左右屏外壳、既有状态窗和真实引擎控制 | ✅ | `frontend/src/main.jsx`仅替换雷达视图接线和默认折叠状态窗；其他控制不变；无新依赖，无CARLA进程/服务重启 |
+
+## 总规格 V1.0.2 §22 — 场景内容回归（2026-12-02，更新上述专项状态）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-LIDAR-3D-06 | 恢复道路/车道线/斑马线/信号灯/行人车辆三维真值 | ✅ | `WorldOverlay.js`、`worldOverlay.mjs`与8项叠加测试；真实浏览器61路面/487标线/3斑马线/3信号灯/10Actor，截图中可见行人文字及紫色标记 |
+| SEN-LIDAR-3D-07 | 地图与ego重投影、切图清空、接口恢复、开关 | ✅ | 隔离浏览器7组通过，`overlay-browser-results.json`；fixture截图明确测试数据，不计真实CARLA证据；真实浏览器新增直接核对绘制对象 |
+| SEN-LIDAR-3D-08 | 提升建筑实测轮廓可辨识度与旧XYZ静止合并 | ✅ | 真实截图 `live-lidar.png`见立面彩色点；前端数据测试包含严格静止条件/移动清空/上限；不声称完整建筑/完整360° |
+| SEN-LIDAR-3D-09 | 修复世界原点无父LiDAR与自车错源 | 🟡 | 当前通过既有API重挂修好，实际采集pose与ego水平偏差约6mm；永久源码与后端17项测试通过，生命周期新增代码需下次后端加载后端到端复核 |
+| SEN-LIDAR-3D-10 | 前端错源提示与兼容真实强度/采集位姿 | ✅ | 前端19/19测试，新增parent/世界原点错源检查；运行接口真实intensities与points同数，measurement_pose有效；当前snapshot约27786点，不再仅fixture |
+
+## 总规格 V1.0.3 §23 — Vue LiDAR 全量管线（2026-12-02）
+
+本节仅针对Vue工作站，不与前述React真实场景验证混用。
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-LIDAR-PIPE-01 | 原始全量XYZI二进制推送、采集位姿/时间、旧REST兼容 | ✅ | `carla_adapter.py`、`lidar_stream.py`、`lidarBinary.ts`；126842点payload逐字节保真与前端视图首尾校验；正常路径无JSON点数组 |
+| SEN-LIDAR-PIPE-02 | typed buffer复用、精确drawRange、GPU着色/变换、新帧才上传 | ✅ | `lidarView.ts`；9项渲染器测试及浏览器真实WebGL；正常200k缓冲120帧不变、250k增长完整，无降采样 |
+| SEN-LIDAR-PIPE-03 | 单in-flight ACK背压、慢端只发最新、旧源/错ACK隔离 | ✅ | 后端15项二进制/WS聚焦测试；前端18项协议/客户端测试，旧源generation与reset、ACK超时/取消接收任务 |
+| SEN-LIDAR-PIPE-04 | 视口替换/卸载、断线重连、回放与运行时重启 | ✅ | `stores/lidar-stream.test.ts`11项；CARLA等待或断开隐藏Demo；空帧清云ACK；停止重试与迟到消息隔离 |
+| SEN-LIDAR-PIPE-05 | FPS/实际接收Hz/最新到达/CPU提交/跳帧等真实遥测 | ✅ | `LidarViewport.vue`紧凑角落性能栏；CPU值明确非GPU完成，统计区分过时测量与坏帧 |
+| SEN-LIDAR-PIPE-06 | 126842点约10Hz刷新与完整点数性能证据 | 🟡 | 隔离真实本地WS120帧全量提交、接收10.021Hz、稳态FPS中位59.99、CPU P95=1.40ms；`docs/verification/lidar-binary-2026-12-02/browser-performance.json`；真实CARLA新链路和整应用并发性能仍待加载后实测，不代表P19验收 |
+
+## 总规格 V1.0.4 §24 — 双屏世界与真值对齐（2026-12-02）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-LIDAR-ALIGN-01 | 道路/标线OpenDRIVE→CARLA坐标与完整路宽 | ✅ | `opendrive_geometry.py`；226个真实waypoint对照修正Y后最大误差约0.00001266m；三车道10.5m边界测试 |
+| SEN-LIDAR-ALIGN-02 | 斑马线按原生闭合环分组不串接 | ✅ | 80真实角点16环保真，12项道路/斑马线聚焦测试；原生坐标不再次翻Y、成功空查询不伪造fallback |
+| SEN-LIDAR-ALIGN-03 | 点云、道路、参与者统一到当前ego完整姿态 | ✅ | `pointCloud.mjs`/`worldOverlay.mjs`、12项独立oracle与CARLA矩阵fixture测试；旧帧随ego更新，33项前端总回归 |
+| SEN-LIDAR-ALIGN-04 | Actor真实bbox中心/旋转/尺寸与同帧状态 | ✅ | status/WS一次world snapshot，新增frame_id/simulation_time/local bounding_box；后端11项truth/camera测试，前端bbox中心/basis与缺元数据测试 |
+| SEN-LIDAR-ALIGN-05 | 真实灯头world boxes、实时灯色、origin示意降级 | ✅ | `traffic_light_geometry.py`9项；真实近3Actor12头；前端使用真实高度/尺寸、去重杆根框并随status灯色更新 |
+| SEN-LIDAR-ALIGN-06 | 默认跟车视角使用实际相机mount/宽高/FOV | ✅ | `camera_geometry.py`、LidarScene；真实2560×1440/hFOV90→vFOV58.7155°，浏览器top→follow/Resize通过；画幅裁剪仍独立 |
+| SEN-LIDAR-ALIGN-07 | 修正后真实世界两屏端到端核对 | 🟡 | 真实世界只读坐标/几何取证 + 离线浏览器4组通过，JS/GL错误0；`docs/verification/lidar-alignment-2026-12-02/`；对应服务新源码尚待加载后的实时RGB/LiDAR同场景复核，非P19验收 |
+
+## 总规格 V1.0.5 §25 — 连接保留当前场景（2026-12-02）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| WS-CONNECT-01 | 刷新/连接/WS重连不自动生成场景或改变出生点 | ✅ | `frontend/src/main.jsx`移除connect附带scenario/run，等待首次实际状态、请求合并；隔离浏览器6组通过，当前Vite返回源码已核对 |
+| WS-CONNECT-02 | 健康后端连接复用world/ego/相机/LiDAR | ✅ | `backend/bootstrap.py`幂等保护；新增8项函数测试，真实失联仍走重连。源代码完成，当前进程未由本次任务重启 |
+| WS-CONNECT-03 | 保留显式场景生成操作、真实错误和运行态边界 | ✅ | 浏览器明确场景生成唯一1次scenario POST、JS错误0；后端相关36项通过，构建通过；外部进程重启/Actor销毁变化单独记录，不宣称长时稳定 |
+
+## 总规格 V1.0.6 §26 — 传感器数据与事件时间轴（2026-12-02）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-TELEM-01 | 当前双屏下方六类传感器卡片，可折叠、视口最大 | ✅ | `SensorTelemetryPanel.jsx`、telemetry.css及main接线；隔离1920×1080/1366×768无全页滚动，观察区249px，双视口743/431px；直方图caption和卡片内容不裁剪 |
+| SEN-TELEM-02 | LiDAR/Camera/Radar/GNSS/IMU实际回调摘要 | ✅ | `sensor_telemetry.py`、bootstrap；LiDAR原始点数+真实样本16桶、camera真实尺寸/到达Hz、radar距离/径向速度、GNSS定位、IMU SI单位；未捏造检测/RTK/超声测量 |
+| SEN-TELEM-03 | 只读摘要接口及复用原状态WS，无重复点云消费 | ✅ | 新GET `/api/sensors/telemetry`，HTTP/WS兼容新增sensor_telemetry；浏览器0遥测poll，完整点云请求仍仅来自原LidarViewport，0变更API调用 |
+| SEN-TELEM-04 | 来源generation/parent、清理、错误、3秒过期和合法零值 | ✅ | 新后端19项摘要与回调测试，相关总76通过；前端11项摘要测试；浏览器覆盖source替换、disabled、stale含本地timer、fault、offline与旧后端，悬停可查来源及采集时间 |
+| SEN-TELEM-05 | 真实事件时间轴、排序去重、完整消息和空态 | ✅ | 复用platform.events的id/time/kind/message；浏览器排序/去重/展开/空态，未生成参考图中的感知/红灯/变道事件 |
+| SEN-TELEM-06 | 当前CARLA会话新遥测端到端展示 | 🟡 | 5174已提供新UI；8001旧进程无摘要且新GET404，界面明确“等待后端遥测”；保留Town10HD_Opt/ego26，不为加载回调重启或改变场景。真实数据展示待后台加载后复核，非P19验收 |
+
+## 总规格 V1.0.7 §27 — CARLA 状态隔离与恢复（2026-12-03）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| RUN-STABLE-01 | 单一状态采集，HTTP/WS不在事件循环发同步RPC | ✅ | LatestSnapshotCache + gateway/bootstrap接线；隔离阻塞>3s时7WS共用一collector，health/status/ping仍响应；真实后台7772已加载 |
+| RUN-STABLE-02 | 状态/测量老化，首次等待/过期不自动重连 | ✅ | status_freshness、connection_health年龄随缓存读取累加；前端ConnectionBadge/自动连接守卫；浏览器新增2组、Node新增4项，等待/冻结/stalled明确显示 |
+| RUN-STABLE-03 | 控制阻塞不冻WS、单槽有界、超时明确未知 | ✅ | gateway SingleFlightControl，0排队，timeout不提前释放native槽，socket退出回收ack；隔离10组与单元测试覆盖 |
+| RUN-STABLE-04 | 连续失败、单一恢复、换world拒用旧Actor | ✅ | ConnectionHealth门槛3、15s冷却；world变化仅失效本地引用/cache，不destroy旧ID；14项恢复/manifest聚焦测试。真实故障world重启未破坏当前场景去验证 |
+| RUN-STABLE-05 | 大点云/地图JSON保持数据且移出事件循环递归编码 | ✅ | serialized_json.py + sync路由Response；60000点/强度字节与SHA一致，3项线格式/路由/ASGI测试及隔离A/B。仍为ReactJSON传输，不声称GPU零拷贝 |
+| RUN-STABLE-06 | 显式manifest安全加载且保留实际世界/ID/参数 | ✅ | capture_existing_session.py、existing_session.py；实际world1569278665705814404/ego26/camera32/lidar31/gnss29/collision27前后完全匹配，CARLA PID12344未变。API7772已运行，真实传感器出帧 |
+| RUN-STABLE-07 | 业务存活和引擎健康分别可查 | ✅ | 新/health无引擎查询；connection_health区分transport/RPC/frame/sensors；真实短测无请求错误，最后8GET状态median284.49ms但仍有波动 |
+| RUN-STABLE-08 | GPU/驱动原生崩溃及长时稳定性 | 🟡 | 本轮未改变驱动/渲染后端或重启CARLA，未承诺消除ucrtbase/D3D12崩溃；需独立受控对照与长跑，非P19验收 |
+
+补充SEN-TELEM-06：2026-12-03后台加载新源码后，Camera/LiDAR/GNSS真实遥测已在当前会话恢复并通过HTTP/WS读取；Radar/IMU仍按真实配置disabled，Ultrasonic未接入。原12-02加载边界记录保留作为历史证据，不再代表当前进程状态。
+
+## 总规格 V1.0.8 §28 — 独立传感器新鲜度（2026-12-03）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-FRESH-01 | 最新回调摘要不被慢world缓存延迟 | ✅ | LatestSnapshotCache.read_telemetry纯内存overlay，WS/HTTP共用；原world单采集和2秒发送保留。真实7消息sensor最大age375ms，全live且帧前进 |
+| SEN-FRESH-02 | 真停更3秒仍过期，缺读失败不显示live | ✅ | 测试world快照5秒stale时最新sensor仍live；冻结回调到3.1秒转stale，读取故障转fault；无延长阈值或重写测量时刻 |
+| SEN-FRESH-03 | 关闭/未接入原因明确且不自动启用 | ✅ | Radar/IMU卡片正文改“传感器未启用，启用并挂载后显示真实测量”；Ultrasonic仍未接入，14组浏览器回归通过，未改变引擎配置 |
+| SEN-FRESH-04 | 无额外RPC与场景保留加载 | ✅ | local-only helper显式connected，测试runtime_status禁止调用；106后端相关通过。后台29208实际加载，CARLA12344与原world/ego/sensors不变；证据在telemetry-freshness-2026-12-03 |
+
+## 总规格V1.0.9 §29 — 六类传感器与Camera检测补齐（2026-12-03，现场证据已补）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SEN-COMP-01 | Radar/IMU启用并产生原生CARLA回调测量 | ✅ | 新world13359419336507122940中Radar29/IMU31父26，live-runtime 5样本真实出帧；末样本各9.07/9.14Hz、282/297ms；0gyro/纵向加速度合法，Radar该次96回波 |
+| SEN-COMP-02 | 六向0.2–5m近距真实几何测量与近似来源标识 | 🟡 | 几何/边界/隔离实现已加载；当前扫描2078ms、0.44Hz/age2485ms stale，目标5Hz未达标；六向clear为无量程内命中，非声学 |
+| SEN-COMP-03 | Camera真实图像检测class/confidence/bbox | ✅ | live-detection frame38045/camera32/generation6实际car0.774147、48.89ms/3.97Hz、distance=null；模型SHA/许可证有效，实际道路领域精度另验 |
+| SEN-COMP-04 | 精确camera/generation/frame的同帧图像显示 | 🟡 | 旧API精确图175720B存在，但旧live-page等待图且0框；§30修复后首次live-main frame49798已显示原2K/car框，持续性与最终现场复核待补 |
+| SEN-COMP-05 | 配置周期相关更新/延迟/停止与旧state防倒灌 | ✅ | 周期阈值、未知配置、断流/source、独立轻量WS与fixtures通过；现场近距不足实际标stale，未用低Hz放宽阈值 |
+| SEN-COMP-06 | 桌面双屏布局、同帧预览交互与源分辨率保持 | ✅ | 当前布局由用户§30替代六卡/独立预览；新16组fixture、原图2560×1440 worker及live-main实际尺寸；完整并发稳定性能另验 |
+| SEN-COMP-07 | 模型真实性与近似/未知能力准确声明 | ✅ | 无Actor真值感知/单目距离，ray非声学、0目标与故障分开；§30白名单不冒充通用障碍能力 |
+| SEN-COMP-08 | 当前新CARLA实例的全链路运行验收 | 🟡 | 新world/ego/sensor父子manifest及API已核验，后台22784已加载；近距5Hz不通过、首次主画面取图/世界延迟仍有波动，未宣称P19/P21通过 |
+
+§29原153后端/61前端/14浏览器fixtures是旧版本验证，真实运行依据live-runtime、live-detection与live-page分别判断，不将旧预览失败改写成通过。最新变更及回归见§30。
+
+## 总规格V1.0.10 §30 — 驾驶主画面与可读指标（2026-12-03）
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| DRIVE-01 | 移除底部卡片/时间轴/footer及旧左侧浮层，只留紧凑四项HUD | ✅ | main/styles/SimulationStage接线，新10+6组fixture；live-main bottom=0、ageText/previewHeader=false，功能入口仍可开关 |
+| DRIVE-02 | 真实速度/IMU x/yaw，500ms数值与独立失效检查 | ✅ | drivingMetrics 7项及HUD100ms输入夹具通过，可见变化559/517/474ms；速度1/加速度2/yaw1位，world与IMU分别失效，live中的--如实保留 |
+| DRIVE-03 | 主画面精确帧JPEG+框，单inflight+最新pending防饥饿 | ✅ | 主画面10组fixture与新增配对响应测试；live-paired-main中4个图片请求全部200且带配套元数据，实际显示58486/58504/58562/58568四个帧与car框。35次观察7次ready，功能可用，持续流畅未达标 |
+| DRIVE-04 | 保持原图尺寸及有界缓存、图就绪无重复直播消费者 | ✅ | 实际worker原2K JPEG、12图/2秒、source/frame严格guard及latest原子图框响应；fixture证实ready移除CameraFeed、失效恢复恰好一条视频 |
+| DRIVE-05 | 八个道路COCO类别白名单，能力边界正确 | ✅ | 24项Camera专项含8类、unsupported最高类不重标，label/class_id保留，category/display_label兼容新增；无锥桶/隔离栏/通用障碍声明 |
+| DRIVE-06 | GNSS地理参考与小经纬度原因正确说明 | ✅ | 主代理只读geoReference tmerc/lat_0=lon_0=0，worldorigin0/0及ego位置与实际GNSS一致，未造城市经纬度 |
+| DRIVE-07 | 最新后台保留当前会话加载、回归与现场证据分开 | 🟡 | 最终后台23184/launcher14060显式manifest接管同world/ego/sensors，CARLA13404不变；后端162项整组回归及24项相机专项、前端52遥测+33LiDAR、构建通过。实机主画面可更新但仍间歇过期，近距5Hz未达，不宣称P19/P21通过 |
+
+## 总规格V1.0.12 §31 — 显示连续性与驾驶HUD（2026-12-03）
+
+本节以最新用户澄清替代DRIVE-01六卡删除、DRIVE-02过期立即--和DRIVE-04过期立即切回视频的展示规则，保留来源及实际新鲜度要求。
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| CONT-01 | 恢复六卡，去接收距今/帧号正文，1秒数字且固定提示/状态槽 | ✅ | readable采样/身份测试与8组隔离浏览器；live90观察始终6卡，无溢出/旧时间行，stale/fault/offline数值行坐标不变 |
+| CONT-02 | 同源末次真实读数保留，换源清理、独立延迟/离线标识 | ✅ | 前端76项相关回归；真实HUD三项首值后0次缺失；不改年龄或强制live |
+| CONT-03 | 同源过期/断线保真实图无框、不重挂直播 | ✅ | drivingFrames15项及黑屏9组；实机首图后0次缺图/过期旧框、20个原2K帧、H264消费者0；仍有真实过期，非实时吞吐达标 |
+| CONT-04 | 指标左上，实车风格方向盘随转向平滑旋转 | ✅ | main/styles/drivingMetrics与HUD8组，两桌面尺寸；正值右转/回正、180ms旋转、真实控制优先与保留来源，机械角仅示意；现场目前为本地控制示意 |
+| CONT-05 | 快本地健康与业务快照时钟分离，旧包不续命、真停帧告警 | 🟡 | 后台/前端测试与独立审查通过，主页面已接线；自动策略拦截后台加载，旧现场无engine_health仍有黄绿，未标实机完成 |
+| CONT-06 | ego缓存真实control与原生generation、保留现有世界加载 | 🟡 | 新5control+相关后端共172通过，缓存getter不加RPC，manifest身份复核一致；后台重载blocked by policy，仍API23184/CARLA13404，新契约待实机加载 |
+| CONT-07 | 视频判断与真实源性能边界 | ✅ | video-review/repair-report及live-stability证据：视频两次顶栏切换，未复现黑屏/--/明确重排；近距目标5Hz仍未达，不宣称持续流畅/P19通过 |
+
+## 总规格V1.0.13 §32–36 — 迟滞、页面与延迟展示
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| LAT-01 | 真帧自车与慢整包分离，重复旧帧不续命、切源守卫 | 🟡 | 组件/故障/来源竞争测试通过，真实快采集60秒P95age266ms及双WS219.8ms；新8001未加载，整体验收待补 |
+| LAT-02 | 有界独立直播编码、显式订阅、来源/超时/父死亡清理 | 🟡 | video17项及其它回归通过，2K真实JPEG worker、H264双缓存/关键帧/overflow明确断开；现场双硬件解码未验 |
+| LAT-03 | WS共享producer/单writer/latest槽/可靠优先/慢端隔离 | 🟡 | WS28项、8网络clients5组、真源双WS60秒通过；delivery_age保真实等待，legacy也复用；主服务未加载，间隔350ms目标未过 |
+| LAT-04 | O(1)health、锁外copy、阶段诊断、点云原契约提速 | 🟡 | 224后端相关回归；同126842原始/60000兼容输出与原precision，fixture269.3→28.77ms；临时healthP9525.6ms，非部署负载验收 |
+| LAT-05 | 原质量并发/近距5Hz及长期真实验收 | 🟡 | 当前后台未加载；近距中位1883ms/0.39–0.57Hz未达5Hz，源不降，30分钟与GPU长期待验，不宣称根治 |
+| UI-NEUTRAL-01 | 中性可见文案、保留协议/身份/许可证 | ✅ | neutral UI9组和前端显示函数测试，option原value/source不变；真实车牌贴图仍有，非法律授权保证 |
+| UI-HUD-01 | 透明紧凑指标与三次真实失败后连接改态 | ✅ | alpha.44、248×48/214×46px；真实probe计数/旧包/成功重置/首次第三次异常/换world测试和浏览器通过，hover原始诊断 |
+| DET-EGO-01 | 排除本车预测、保外车/非车，来源/歧义安全 | 🟡 | ego10项+camera回归；当前真图几何2→1、JPEG未改；主服务未加载，不宣称页面本车框已去除 |
+| UI-DELAY-01 | 六卡去状态切换，仅中性更新延迟每3秒显示 | ✅ | 遥测97项/浏览器10组/1731模块构建通过；当前真实页面105观察，六中性徽标、旧状态0/彩色徽标0，间隔约3066/3032/2959ms；完整采集→页面时钟仍未打通，不冒称端到端 |
+
+## 总规格V1.0.14 §37–38 — 点云视觉与车模
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| PC-UI-01 | 顶栏仅保留引擎连接徽标 | ✅ | full-app与当前页面两尺寸均单徽标，无地图/视频/WS常驻文字，三次失败及配置入口保留 |
+| PC-VIS-01 | 细点/黑底/深度层次、真实回波数量与位置不变 | ✅ | 34LiDAR回归/独立XYZ oracle/录制SHA与range计数、renderer8组；不画假点/扫描线、不变源Hz/精度 |
+| PC-VIS-02 | 恢复实体示意车模，降低占比而非删除 | ✅ | 实际GLTF14mesh、fallback6mesh、默认完整页面投影面积约1.24%/1.09%；有bbox真实fit/缺bbox示意尺寸，异步来源/显隐/释放验证 |
+| PC-VIS-03 | 真值辅助弱化仍可辨道路/斑马线/行人/灯头 | ✅ | 默认on，75路面/551标线/6斑马线/12灯头保留，参与者thin outline/source明确；真值浏览器2组及当前图目检 |
+| PC-VIEW-01 | 默认点云斜俯视，保留相机标定/交互/两尺寸 | ✅ | full-app8组、严格相机矩阵4组、俯视/鼠标/复位/Resize均过；默认cameraAligned=false，真实camera入口true，不宣称默认逐像素一致 |
+| PC-LAYOUT-01 | 收拢设置/移重复浮窗，保留六卡和透明HUD | ✅ | toolbar约1.26%/2.86%，设置在右上且不遮车模；两尺寸无溢出/当前caption不重叠，GLTF/geometry/material/轮询释放，无写请求 |
+
+## 总规格V1.0.17 §41 — 类似外观真实三维SUV
+
+| 编号 | 需求 | 状态 | 证据与边界 |
+|---|---|---|---|
+| SUV-ASSET-01 | 自行寻找类似白色SUV的真实网格，保留来源/许可/修改记录 | ✅ | 官方Autoware sample_vehicle_description；原DAE/JPG/Apache2.0/NOTICE及SHA归档，GLB5,334,328B、21mesh149712tri；源143748tri保留，非参考图同款/非法律权利保证 |
+| SUV-VIEW-01 | 三维车头-Z/Y上，旋转展示对应面，替换固定贴图 | ✅ | renderer11组独立四面源车体ray和前侧/侧/后图、0Sprite；车顶设备/辐条示意，bbox fullpose及宽长等比/底对齐，不挤压SUV高度 |
+| SUV-LIFE-01 | 异步最新bbox/隐藏/失败/卸载晚返回及资源释放 | ✅ | 成功/404/延迟加载/晚返回/重复dispose；24/24geometry、8/8material、1/1texture释放，错误无图片/程序车冒充 |
+| SUV-DATA-01 | 点云/地图/相机/实际引擎数据不变 | ✅ | 131前端回归、37087点独立Euler逐点oracle/录制SHA、4相机矩阵、2地图真值组；75路面551标线6斑马线12灯头保持，未修改后台/实际Actor/传感器 |
+| SUV-PAGE-01 | 两桌面尺寸、设置不遮挡、实际页面加载与方向正确 | ✅ | fullapp11组/现场16GET4响应、0写或WS控制；1920/1366模型面积1.41%/1.24%，settings重叠0，无溢出/JS或WebGL错；原地图/ego/camera/LiDAR身份保持 |
+
+
+## 招标原文与Vue多页面 V1.1.0 §42
+
+逐条原文清单在`apps/sim-workstation/src/modules/requirements/models/catalog.ts`和`/requirements`，源段落/表格提取在`docs/tender/2026-12-03/source-extract.json`。100条原文记录中86条要求、14条背景说明，含32条硬件记录；22条要求带直接或继承★标记。下表仅追踪本轮软件改造，不取代原文清单，不将未接入接口标完整符合。
+
+| 编号 | 原文依据/用户要求 | 本轮结果 | 证据与边界 |
+|---|---|---|---|
+| TENDER-SOURCE | 原DOCX第五章B1081–1201/B1236–1238 | 已提取追踪 | SHA699af97455ca7164903bb181cdd26e5231c29b341f01f39b400ef906847ecc9a；100quote逐字校验；来源/原文与实现解释分开 |
+| VUE-PAGES | 用户明确Vue多页；B1085模块化 | 本轮实现 | 根管理页+18独立模块+legacy兼容页，工作站standalone；车辆/传感器/环境/计划/任务/测评/规则/报告/数据各职责独立 |
+| VUE-REUSE | 复用已有P01–P18模型/API | 本轮实现 | 无新框架/依赖/服务/重复业务实体；资源type双层过滤与旧响应拒收；报告复用Run范围导出 |
+| VUE-RUN | B1149–1151状态观察和显式运行 | 部分实现 | 真实后端Run状态机READY→RUNNING→PAUSED→RUNNING→STOPPED通过；缺真实外部AI协议/完整端到端测量不能说完整闭环达标 |
+| VUE-BSM | B1140至少四VUT/BSM注入/指令捕获 | 部分实现 | 适配器缓冲报文观察/JSONCSV导出；未提供Run归属，当前Run仅上下文，不冒称当前四车覆盖；外部云控/注入/下行捕获未接入 |
+| VUE-DATA | B1155/B1159测评报告/数据导出 | 部分实现 | 隔离Demo终态自动测评+PDF下载真实HTTP通过；缺数据明示，现规则必填结论不等于所有指标通过或招标验收 |
+| VUE-LIFECYCLE | B1130–1131连续性/模块隔离 | 本轮缺陷修复 | 运行观察epoch/source/单inflight、旧WS和卸载晚返回拒绝；Windows无getloadavg不500，CPU缺测null/无法判定，非长时稳定性验收 |
+| VUE-UI | 用户多页职责与正常可用控件 | 本轮通过 | 20管理路由直达/刷新、两桌面尺寸、source/错误/空态、全局CSS恢复；mounted无写、工作站3次同SPA重挂载0写/0错误 |
+| TENDER-PENDING | B1126/B1132/B1139/B1142–1147/B1154/B1158等 | 未完成项保留 | 真算法ROS/TCP/UDP/离线执行、标准交换、定时并发、测试/开发分权、认证/加密尚须实现与独立验证，不用页面入口抵充 |
+| TENDER-HARDWARE | B1162–1201 | 待目标硬件实测 | 单场景60fps、存储/网络各1ms、算力/容量/安全与显示硬件不是本机Demo可以验收；B1206模板“VSOC等5平台”待澄清 |
+
+## Vue真实仿真融合 V1.1.1 §43（2026-12-04）
+
+| 编号 | 用户要求 | 本轮结果 | 证据与边界 |
+|---|---|---|---|
+| VUE-LIVE-ENTRY | 管理与真实工作站同一Vue平台 | 已实现 | 5173原生Vue；/simulation→/sim-workstation、/closed-loop真实控制；无iframe/React子树/5174 UI依赖，管理数据仍8000 |
+| VUE-LIVE-SOURCE | 首页/运行/工作站同一现有真实会话 | 已实现 | 共享Pinia/单WS、同源代理8001；只观察不自动connect/spawn/load/tick，世界/ego34/camera42及配置前后相同 |
+| VUE-LIVE-VIEW | 真实驾驶图、同帧检测、点云/SUV/真值和六卡 | 已实现 | 原生Vue组件，原2560×1440帧与配套框；Three0.167独立oracle/模型/释放；六卡数字1秒/中性延迟3秒，旧自车框/近距低Hz仍如实保留 |
+| VUE-LIVE-CONTROL | 显式控制当前实际车辆 | 接口/隔离测试通过 | 8001原control/autopilot，参数/来源检查、单在途/8秒截止、不自动重发；现场未执行行驶或控制，不冒称实际闭环/运动已验 |
+| VUE-LIVE-EDIT | 场景草稿与真实观察分清 | 已实现 | 编辑器/scenario-editor；Demo /demo-run-control；B1134/B1135/B1139入口修正，原quote与硬件判断保持；草稿不自动作用真实世界 |
+| VUE-LIVE-CHECK | 类型/构建/业务及两桌面回归 | 通过 | 全量713/713，类型和构建通过；真实GET/WS只读及独立LiDAR11+6组验证，见vue-live-integration-2026-12-04与vue-live-lidar-2026-12-04 |
+| VUE-LIVE-BOOT | 统一冷启动/会话恢复 | 未完成 | 启动脚本自动改写被安全审查拒绝（未给原因），未执行/绕过；当前真实UI使用已运行8001，README明确旧脚本不能替代该服务 |
+| VUE-LIVE-RUN | 管理Run/测评与真实会话绑定、完整AI/硬件达标 | 未完成 | 未制造新Run归属或真实记录；不由页面融合推定原招标、后台部署、长期性能或P19/P21通过 |
+
+## 技术评分设计重构 V1.2.0 §45（2026-12-04）
+
+设计原文及56条逐项迁移索引位于`docs/technical-design/2026-12-04/`；投标“满足”与实施证据分开。用户裁决保留真实断线不转Demo、不降画质、29指标/8必过项（执行类4项）。
+
+| 编号 | 设计依据 | 本轮状态 | 证据与限制 |
+|---|---|---|---|
+| TD-SOURCE | B0012/图1–4，四层架构与八阶段主闭环 | R00完成 | 180块/20图/56响应逐项提取，源SHA a04b8099bf2eee120bf59a53c7f524fc0dcd832e9adde993db64b5d36a84fc37；迁移计划及两项用户裁决记录 |
+| TD-GATEWAY | B0012/B0112，适配边界与标准接口 | R01软件通过，未部署 | 只读8001 session→8000 gateway→Vue核验；257后端/163管理相关/724Vue回归通过，类型构建通过；启动被策略拒绝，待手动恢复实测 |
+| TD-SOURCE-GUARD | 图9，传感器来源/时钟/实时性 | 软件通过 | uint64字符串、parent/generation、旧源清理、独立年龄、错误/取消/2秒总截止，非20Hz或原始无损归档证明 |
+| TD-RUN | B0091/B0102，统一Run/不可变快照/同步六步 | R02c软件实接，现场未过 | 原EngineManager→单一网关client→controller/service/kernel/gate/provider接线；显式生命周期及同步step/advance隔离通过，默认关闭，真实场景准备受限，非自动算法/20Hz闭环 |
+| TD-ALGORITHM | B0075/图10–11，四方式同契约及隔离/超时 | 待R03 | 实际被测算法/硬件/协议/样例需补；原REST摘要环不能冒充完整原始传感器算法输入 |
+| TD-DATA-EVAL | B0022/图5–6，九类采集和29指标 | 待R04 | 保留29/8必过；当前真实Run归档未接通，不用SensorSuite模拟scan评真实CARLA |
+| TD-DEPLOY | B0124/图19，独立部署与硬件性能 | 门禁未过 | 新后台启动blocked by policy，8000/8001当前无监听、CARLA仍在；manual-recovery.md给用户手动恢复步骤，不宣称已上线/P19/P21通过 |
+
+## R02离线运行目标与执行内核 V1.2.1 §46
+
+| 编号 | 需求 | 本轮结果 | 证据与限制 |
+|---|---|---|---|
+| R02-TARGET | 显式目标，真实不落Demo | 软件通过 | Task→Run目标/算法传递、null/legacy标识、新任务默认CARLA、未知adapter拒绝；终态缺目标及所有初始化/快照/录制/测评旁路有隔离测试 |
+| R02-BIND | 场景/算法版本和源身份不可变 | 软件通过 | 完整算法历史、参数/环境版本化，中文hash同规范；旧版本缺配置拒绝，重试不重绑source/补缺项 |
+| R02-PREFLIGHT | 只读检查与候选报告 | 软件通过，未部署 | POST engine/preflight、GET task/preflight；共用R01有界client；页面单在途/取消/换任务拒晚回，executionReady恒false |
+| R02-KERNEL | 租约/幂等/截止/真实时钟 | 独立内核通过，未激活 | 24项内核隔离测试；LEASED→initialize确认READY，fence/UNKNOWN保槽/provider fatal防重写；没有生产provider或控制路由 |
+| R02-REGRESSION | 旧业务和前端回归 | 通过 | backend281、管理进程内/ASGI125、Vue733；类型/构建通过；离线cross-module fixture不作实机证据 |
+| R02-LIVE | 现场Run执行/20Hz/实物HIL | 未完成 | 8000/8001未恢复，真实provider/统一全部写入口/算法与硬件接口/原始归档仍未接；不以软件检查代替现场能力 |
+
+## R02c统一写入门禁 V1.2.2 §47
+
+| 编号 | 需求 | 本轮结果 | 证据与限制 |
+|---|---|---|---|
+| R02C-OWNER | 本进程单世界控制权 | 软件接线通过 | bootstrap实际共享gate、排队epoch/source/deadline、HTTP/WS/AI/旧入口拒绕行；持续autopilot/AI和安全状态阻止claim，native在途计数到实际结束 |
+| R02C-PROTOCOL | 租约/幂等/期限/对账 | 软件通过 | request与command拒绝均留ID/指纹；同ID不重执行、异body冲突；gate先释放成功再清kernel lease，未知只GET |
+| R02C-PROVIDER | bind-existing+原生同步执行 | 隔离正例通过，真实准备未过 | 无load/spawn/destroy，保存settings、真实tick确认、stop制动并恢复；当前原生字段/地图缺项导致规范化场景prepare拒绝，默认collector零写负例 |
+| R02C-PLATFORM | 唯一业务Run与确认态 | 软件实接通过 | initialize确认READY、start确认runId/RUNNING，pause/resume/step/advance/stop/release/reconcile；无Demo计时/归档/测评旁路，总executionReady=false |
+| R02C-FRESHNESS | 暂停与旧帧真实性 | 软件通过 | 同步冻结帧不以age增长判断线；新init要求新鲜；native profile只继承同源同帧实测年龄+经过时间，getter不续命 |
+| R02C-REGRESSION | 回归与构建 | 通过 | backend/platform最终准确数量/命令见r02c日志；Vue733/733及类型/生产构建通过，未启动任何验收监听服务 |
+| R02C-LIVE | 当前CARLA/硬件/完整20Hz闭环 | 未完成 | 8000/8001无监听，准备映射受限，算法/原始归档未接；30秒活动租约过期/UNKNOWN恢复未实现，P19/P21门禁保持 |
+
+## R02d原生场景与PID功能基准 V1.2.3 §48–49
+
+| 编号 | 需求 | 本轮结果 | 证据与限制 |
+|---|---|---|---|
+| R02D-RESTORE | 自行恢复真实工作站服务 | 8001成功，后续部署受阻 | PID21224/原world+ego+camera/实际S640/真实帧；8000启动和新8001重载工具审批拒绝，未执行/未绕过，当前仍旧观察版本 |
+| R02D-NATIVE | 当前真实CARLA场景可捕获/核对 | 现场只读通过 | 新native判别快照，同Scenario/Version保存；Town10/5native+1aux/70check，0世界写，旧1.0不放宽 |
+| R02D-CYCLE | 可执行功能基准闭环 | 实际模块隔离链通过，未正式加载 | 官方PID基准→控制→实际形态tick→真实回执，后台1–60步结束stop/restoresettings/release；非外部AI/20Hz验收 |
+| R02D-OWNERSHIP | 暂停/停止/未知及资源保护 | 软件通过 | stop意图优先、丢stop回执GET对账，capture取消/超时保原读slot，native settings独立本地克隆，单世界gate保持 |
+| R02D-INPAGE | CARLA控制留在工作站内 | 已实现 | 页内可收起共享控制面板，不导航回平台；旧closed-loop兼容，驾驶/LiDAR源画质不变，显式操作才写 |
+| R02D-HIL | 外部AI/实物HIL/原始归档 | 未完成 | 官方PID使用地图/Actor真值，不能代替被测AI；正式新服务未加载，无现场执行闭环或20Hz证据 |
+
+| R02E-ERROR | 项目/场景500分类与端口隔离 | 软件修复，管理服务未恢复 | transport503/真实500透传/无假列表；TM默认8100且显式port/跳8000与8001；前端26、backend23、platform9定向通过，现场项目代理503，启动审批阻断未绕过 |
+
+| TD-BRAKE-API | B0075/81/87/89，图10–11，标准制动插件与版本切换 | 内置与REST软件链通过，正式服务未加载 | 可下载 Schema；注册/版本冻结/真实HTTP/帧回显/超时/停车恢复；同场景v1和v2分开Run，详见 workstation-config-report.md |
+| TD-PARTICIPANTS | 交通流、行人剧本；场景导入 | 同页配置，软件链通过 | TM批量投放、按仿真时钟的分段行人，JSON版本保存及XOSC/XODR原件归档；标准XML实例化和现场写入未验证 |
+
+| TD-BRAKE-FILE | CARLA 页上传、试跑并绑定新算法文件 | 工作站页与示例在线可读，隔离软件链通过 | Worker 执行示例二进制；算法版本持久化及回读、旧 Run 冻结、网关独立子进程、两帧控制回执及停车释放；当前管理代理 503，现场网关 runLifecycle=false，现场闭环待部署。 |
+
+| WIN-START-ALL | Windows 双击一次启动或复用所有服务 | 现场恢复、重复启动与同源核验通过 | 2000 / 8001 / 8000 / 5173 均健康。原世界、自车、相机身份一致。默认启动与第二次运行共用 PID，详见进展记录。 |
+| TD-BRAKE-FILE 现场复验 | 已保存的 WASM 插件进入真实 CARLA Run | 现场 2 步、STOPPED、已释放 | 执行 ID `6d5401e7-53a5-4283-86b9-8180f7a3784b`。末帧请求/施加制动均为 1。同一 ID 回放 404、测评 0 条。 |

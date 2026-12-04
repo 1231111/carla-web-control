@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import time
+import asyncio
 from dataclasses import dataclass
 from typing import Callable
 
@@ -35,10 +35,22 @@ class PeripheralControllerDependencies:
     configure_sensor: Callable[[dict], dict]
     ensure_camera_operation: Callable[[], None]
     get_last_frame: Callable[[], bytes | None]
-    get_h264_chunk: Callable[[], bytes | None] | None = None
+    get_h264_chunk: Callable[[int], bytes | None] | None = None
+    subscribe_video: Callable[[str], int] | None = None
+    unsubscribe_video: Callable[[int], None] | None = None
 
 
 peripheral_controller_dependencies: PeripheralControllerDependencies | None = None
+
+
+class VideoStreamingResponse(StreamingResponse):
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            # A disconnect may cancel send() while the generator is suspended
+            # at yield. Close explicitly rather than wait for async-generator GC.
+            await self.body_iterator.aclose()
 
 
 def configure_dependencies(value: PeripheralControllerDependencies):
@@ -69,18 +81,23 @@ def camera_stream():
     controller_dependencies = require_peripheral_controller_dependencies()
     controller_dependencies.ensure_camera_operation()
 
-    def stream():
+    async def stream():
         boundary = b"--frame\r\nContent-Type: image/jpeg\r\n\r\n"
         last_frame = None
-        while True:
-            frame = controller_dependencies.get_last_frame()
-            if frame and frame is not last_frame:
-                last_frame = frame
-                yield boundary + frame + b"\r\n"
-            else:
-                time.sleep(0.04)
+        subscription = controller_dependencies.subscribe_video('mjpg') if controller_dependencies.subscribe_video else None
+        try:
+            while True:
+                frame = controller_dependencies.get_last_frame()
+                if frame and frame is not last_frame:
+                    last_frame = frame
+                    yield boundary + frame + b"\r\n"
+                else:
+                    await asyncio.sleep(0.04)
+        finally:
+            if subscription is not None:
+                controller_dependencies.unsubscribe_video(subscription)
 
-    return StreamingResponse(stream(), media_type="multipart/x-mixed-replace; boundary=frame")
+    return VideoStreamingResponse(stream(), media_type="multipart/x-mixed-replace; boundary=frame")
 
 
 @router.get("/camera.h264")
@@ -94,15 +111,21 @@ def camera_h264_stream():
     controller_dependencies = require_peripheral_controller_dependencies()
     controller_dependencies.ensure_camera_operation()
 
-    def stream():
-        while True:
-            chunk = controller_dependencies.get_h264_chunk()
-            if chunk:
-                yield chunk
-            else:
-                time.sleep(0.02)
+    async def stream():
+        subscription = controller_dependencies.subscribe_video('h264') if controller_dependencies.subscribe_video else None
+        try:
+            while True:
+                reader = controller_dependencies.get_h264_chunk
+                chunk = reader(subscription) if reader and subscription is not None else None
+                if chunk:
+                    yield chunk
+                else:
+                    await asyncio.sleep(0.02)
+        finally:
+            if subscription is not None:
+                controller_dependencies.unsubscribe_video(subscription)
 
-    return StreamingResponse(
+    return VideoStreamingResponse(
         stream(),
         media_type="video/mp2t",
         headers={"Cache-Control": "no-cache"},

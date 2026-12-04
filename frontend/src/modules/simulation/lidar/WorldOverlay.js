@@ -1,0 +1,203 @@
+import * as THREE from 'three';
+import { ACTOR_STYLES, actorPlacement, crosswalkTriangles, markingTriangles, planarPose, roadTransform, surfaceTriangles } from './worldOverlay.mjs';
+
+function releaseGeometry(root) {
+  const geometries = new Set();
+  root.traverse(object => { if (object.geometry && !object.isSprite) geometries.add(object.geometry); });
+  geometries.forEach(geometry => geometry.dispose());
+  root.clear();
+}
+
+// Every object in this group is map/Actor truth, never an inferred LiDAR detection.
+export class WorldOverlay {
+  constructor(scene) {
+    this.root = new THREE.Group(); this.root.name = 'CARLA-map-actor-ground-truth';
+    this.road = new THREE.Group(); this.road.name = 'OpenDRIVE-ground-truth';
+    this.actors = new THREE.Group(); this.actors.name = 'CARLA-Actor-ground-truth';
+    this.root.add(this.road, this.actors);
+    this.materials = new Map(); this.actorObjects = new Map();
+    this.signalActorIds = new Set();
+    this.signalObjects = [];
+    this.ego = null; this.anchor = null; this.disposed = false;
+    this.counts = { surfaces: 0, markings: 0, crosswalks: 0, trafficLights: 0, actors: 0 };
+    if (scene) this.attach(scene);
+  }
+  attach(scene) { scene.add(this.root); return this; }
+  material(color, opacity = 1, wireframe = false) {
+    const key = `mesh:${color}:${opacity}:${wireframe}`;
+    if (!this.materials.has(key)) this.materials.set(key, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide,
+      transparent: opacity < 1, opacity, wireframe, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    return this.materials.get(key);
+  }
+  lineMaterial(color, opacity) {
+    const key = `line:${color}:${opacity}`;
+    if (!this.materials.has(key)) this.materials.set(key, new THREE.LineBasicMaterial({ color,
+      transparent: true, opacity, depthWrite: false }));
+    return this.materials.get(key);
+  }
+  mesh(vertices, color, opacity = 1) {
+    if (!vertices.length) return null;
+    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    const mesh = new THREE.Mesh(geometry, this.material(color, opacity)); mesh.renderOrder = -2; this.road.add(mesh); return mesh;
+  }
+  setRoad(data) {
+    releaseGeometry(this.road);
+    this.signalActorIds.clear();
+    this.signalObjects = [];
+    this.anchor = data?.ok && planarPose(data.ego) ? data.ego : null;
+    Object.assign(this.counts, { surfaces: 0, markings: 0, crosswalks: 0, trafficLights: 0 });
+    if (!this.anchor) { this.road.visible = false; return; }
+    for (const surface of (Array.isArray(data.surfaces) ? data.surfaces : []).slice(0, 800)) {
+      const mesh = this.mesh(surfaceTriangles(surface), surface.kind === 'walk' ? 0x43536a : surface.junction ? 0x24354b : 0x17283f, 0.1);
+      if (mesh) this.counts.surfaces += 1;
+    }
+    for (const mark of (Array.isArray(data.markings) ? data.markings : []).slice(0, 1600)) {
+      const mesh = this.mesh(markingTriangles(mark), String(mark.color || '').toLowerCase().includes('yellow') ? 0xffd74f : 0xc8e4ff, 0.28);
+      if (mesh) this.counts.markings += 1;
+    }
+    for (const crossing of (Array.isArray(data.crosswalks) ? data.crosswalks : []).slice(0, 200)) {
+      if (this.mesh(crosswalkTriangles(crossing), 0xd9ecff, 0.36)) this.counts.crosswalks += 1;
+    }
+    for (const light of (Array.isArray(data.traffic_lights) ? data.traffic_lights : []).slice(0, 300)) {
+      if (![light.fwd, light.right].every(Number.isFinite)) continue;
+      const color = { red: 0xff514c, yellow: 0xffd54f, green: 0x47ef9c }[light.color] || 0x8491a4;
+      const measured = light.position_source === 'carla_light_box' &&
+        [light.up, light.size?.width, light.size?.height, light.size?.length].every(Number.isFinite);
+      // The real head box is already in CARLA world coordinates, converted by
+      // the backend. Origins from older APIs remain explicit schematic glyphs.
+      const glyph = new THREE.Mesh(measured ? new THREE.BoxGeometry(light.size.width, light.size.height, light.size.length)
+        : new THREE.OctahedronGeometry(0.22), this.material(color, measured ? 0.07 : 0.36, !measured));
+      if (measured) {
+        const outline = new THREE.LineSegments(new THREE.EdgesGeometry(glyph.geometry), this.lineMaterial(color, 0.58));
+        outline.name = 'traffic-light-truth-outline'; glyph.add(outline);
+      }
+      glyph.position.set(light.right, Number.isFinite(light.up) ? light.up : 0, -light.fwd);
+      glyph.rotation.y = Number.isFinite(light.yaw) ? -light.yaw * Math.PI / 180 : 0;
+      glyph.name = measured ? 'traffic-light-measured-head' : 'traffic-light-actor-origin-schematic';
+      glyph.userData.source = light.position_source || 'legacy_actor_origin';
+      glyph.userData.actorId = light.actor_id; glyph.userData.boxId = light.id;
+      glyph.userData.measured = measured;
+      glyph.userData.tooltip = `信号灯 #${light.actor_id ?? light.id ?? '—'} · 地图 / Actor 真值，非点云感知结果`;
+      this.road.add(glyph);
+      this.signalObjects.push(glyph);
+      if (light.actor_id !== undefined) this.signalActorIds.add(String(light.actor_id));
+      this.counts.trafficLights += 1;
+    }
+    this.setEgo(this.ego || this.anchor);
+  }
+  setEgo(ego) {
+    this.ego = ego;
+    this.updateRoadTransform();
+    this.syncActors();
+    this.updateSignalStates();
+  }
+  updateRoadTransform() {
+    const transform = roadTransform(this.anchor, this.ego);
+    this.road.visible = !!transform;
+    if (transform) {
+      this.road.position.fromArray(transform.position);
+      const [x, y, z] = transform.basis;
+      this.road.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z)));
+    }
+  }
+  setActors(actors, ego) {
+    this.actorData = Array.isArray(actors) ? actors.slice(0, 512) : [];
+    if (ego !== undefined) this.ego = ego;
+    this.syncActors();
+    this.updateSignalStates();
+    if (ego !== undefined) this.updateRoadTransform();
+  }
+  createActor(actor, placement) {
+    const group = new THREE.Group(); group.name = `${placement.style.label} ${actor.id} · 真值位置`;
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    const geometry = new THREE.EdgesGeometry(box); box.dispose();
+    const edges = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: placement.style.color,
+      transparent: true, opacity: placement.kind === 'pedestrian' ? 0.5 : 0.4, depthWrite: false }));
+    edges.name = 'truth-extent'; group.add(edges);
+    // Pedestrian glyph remains visible even when a sparse scan misses the silhouette.
+    if (placement.kind === 'pedestrian') {
+      const person = new THREE.Group(); person.name = 'pedestrian-truth-glyph';
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.14, 0.55, 4, 8), this.material(ACTOR_STYLES.pedestrian.color, 0.48, true));
+      body.position.y = 1; person.add(body);
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), this.material(ACTOR_STYLES.pedestrian.color, 0.58, true));
+      head.position.y = 1.55; person.add(head); group.add(person);
+    }
+    if (placement.kind === 'pedestrian' && typeof document !== 'undefined') {
+      const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 48;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.fillStyle = 'rgba(5, 15, 32, 0.24)'; ctx.fillRect(0, 0, 256, 48);
+        ctx.font = '24px "Microsoft YaHei", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = `#${new THREE.Color(placement.style.color).getHexString()}`;
+        ctx.fillText(`${placement.style.label} #${actor.id}`, 128, 24);
+        const texture = new THREE.CanvasTexture(canvas);
+        const material = new THREE.SpriteMaterial({ map: texture, transparent: true, opacity: 0.72,
+          depthTest: true, depthWrite: false, sizeAttenuation: false });
+        const label = new THREE.Sprite(material); label.name = 'truth-label'; label.scale.set(0.075, 0.014, 1);
+        group.add(label);
+      }
+    }
+    this.actors.add(group); return group;
+  }
+  updateSignalStates() {
+    const states = new Map((this.actorData || []).filter(actor => typeof actor.traffic_light_state === 'string')
+      .map(actor => [String(actor.id), actor.traffic_light_state.toLowerCase()]));
+    for (const head of this.signalObjects) {
+      const state = states.get(String(head.userData.actorId));
+      if (state !== undefined) {
+        const color = { red: 0xff514c, yellow: 0xffd54f, green: 0x47ef9c }[state] || 0x8491a4;
+        head.material = this.material(color, head.userData.measured ? 0.07 : 0.36, !head.userData.measured);
+        const outline = head.getObjectByName('traffic-light-truth-outline');
+        if (outline) outline.material = this.lineMaterial(color, 0.58);
+      }
+    }
+  }
+  syncActors() {
+    const active = new Set();
+    for (const actor of this.actorData || []) {
+      const placement = actorPlacement(actor, this.ego);
+      if (!placement || actor.id === undefined) continue;
+      // Real lamp heads already represent this traffic-light Actor. Do not add
+      // a second oversized box at its pole origin.
+      if (placement.kind === 'trafficLight' && this.road.visible && this.signalActorIds.has(String(actor.id))) continue;
+      const id = String(actor.id); active.add(id);
+      let group = this.actorObjects.get(id);
+      if (group && group.userData.kind !== placement.kind) { this.removeActor(id); group = null; }
+      if (!group) { group = this.createActor(actor, placement); group.userData.kind = placement.kind; this.actorObjects.set(id, group); }
+      group.position.fromArray(placement.position);
+      if (placement.basis) {
+        const [x, y, z] = placement.basis;
+        const matrix = new THREE.Matrix4().makeBasis(new THREE.Vector3(...x), new THREE.Vector3(...y), new THREE.Vector3(...z));
+        group.quaternion.setFromRotationMatrix(matrix);
+      } else group.rotation.set(0, placement.rotationY, 0);
+      const edges = group.children[0]; edges.scale.fromArray(placement.size);
+      const centerY = placement.measuredCenter ? 0 : placement.size[1] / 2;
+      edges.position.y = centerY;
+      const person = group.getObjectByName('pedestrian-truth-glyph');
+      if (person) person.position.y = centerY - placement.size[1] / 2;
+      const label = group.getObjectByName('truth-label'); if (label) label.position.y = centerY + placement.size[1] / 2 + 0.7;
+      group.userData.measuredSize = placement.measuredSize;
+      group.userData.measuredCenter = placement.measuredCenter;
+      group.userData.source = 'CARLA Actor truth; not a perception result';
+      group.userData.actorId = actor.id;
+      group.userData.tooltip = `${placement.style.label} #${actor.id} · Actor 真值位置，非点云感知结果`;
+    }
+    for (const id of this.actorObjects.keys()) if (!active.has(id)) this.removeActor(id);
+    this.counts.actors = this.actorObjects.size;
+  }
+  removeActor(id) {
+    const group = this.actorObjects.get(id); if (!group) return;
+    group.traverse(object => {
+      if (object.isLineSegments) object.material.dispose();
+      if (object.isSprite) { object.material.map?.dispose(); object.material.dispose(); }
+    });
+    releaseGeometry(group); group.removeFromParent(); this.actorObjects.delete(id);
+  }
+  setVisible(on) { this.root.visible = !!on; }
+  dispose() {
+    if (this.disposed) return; this.disposed = true;
+    for (const id of this.actorObjects.keys()) this.removeActor(id);
+    releaseGeometry(this.road); this.materials.forEach(material => material.dispose()); this.materials.clear();
+    this.root.removeFromParent(); this.root.clear();
+  }
+}

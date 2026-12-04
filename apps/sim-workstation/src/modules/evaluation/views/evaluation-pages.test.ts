@@ -1,0 +1,93 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia } from 'pinia'
+import { flushPromises, mount } from '@vue/test-utils'
+import ElementPlus from 'element-plus'
+import { api } from '../../../api'
+import { fakeEvaluation, fakeEvaluationRule, fakeExportJob, fakeMetricDefinition } from '../../../test-helpers'
+import { AwDialog } from '../../../shared/components'
+import { useEvaluationStore } from '../stores/evaluation'
+import EvaluationView from './EvaluationView.vue'
+import ReportsView from '../../reports/views/ReportsView.vue'
+
+vi.mock('../../../api', () => ({ api: {
+  listMetrics: vi.fn(), listEvaluationRules: vi.fn(), listEvaluations: vi.fn(),
+  createMetric: vi.fn(), updateMetric: vi.fn(), createEvaluationRule: vi.fn(),
+  evaluateRun: vi.fn(), getTaskEvaluation: vi.fn(), createExport: vi.fn(), downloadExport: vi.fn(),
+} }))
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [fakeMetricDefinition()] })
+  vi.mocked(api.listEvaluationRules).mockResolvedValue({ evaluationRules: [fakeEvaluationRule()] })
+  vi.mocked(api.listEvaluations).mockResolvedValue({ evaluations: [fakeEvaluation()] })
+})
+afterEach(() => { document.body.innerHTML = '' })
+
+describe('测评独立页面', () => {
+  it('结果页只加载记录，不夹带指标/规则编辑或数据中心', async () => {
+    const wrapper = mount(EvaluationView, { props: { section: 'results' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(api.listEvaluations).toHaveBeenCalledTimes(1)
+    expect(api.listMetrics).not.toHaveBeenCalled()
+    expect(api.listEvaluationRules).not.toHaveBeenCalled()
+    expect(wrapper.find('.page-title').text()).toBe('测评结果')
+    expect(wrapper.find('.el-tabs').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="metrics-panel"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('数据中心')
+    wrapper.unmount()
+  })
+
+  it('指标切到规则页按需取数据并关闭旧表单、清除选中', async () => {
+    const wrapper = mount(EvaluationView, { props: { section: 'metrics' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(api.listMetrics).toHaveBeenCalledTimes(1)
+    expect(api.listEvaluations).not.toHaveBeenCalled()
+    const store = useEvaluationStore()
+    store.selectMetric('safety.collisions')
+    await flushPromises()
+    await wrapper.find('[data-testid="metrics-edit-threshold"]').trigger('click')
+    await wrapper.setProps({ section: 'rules' })
+    await flushPromises()
+    expect(store.selectedMetricId).toBeNull()
+    expect(wrapper.findAllComponents(AwDialog).every(d => d.props('modelValue') === false)).toBe(true)
+    expect(api.listEvaluationRules).toHaveBeenCalledTimes(1)
+    expect(api.listMetrics).toHaveBeenCalledTimes(2)
+    expect(wrapper.find('.page-title').text()).toBe('测评规则')
+    expect(wrapper.find('[data-testid="rules-panel"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="metrics-panel"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('独立测试报告页', () => {
+  it('共享测评记录及详情，没有测评/重评/指标规则修改操作', async () => {
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation('eval-1')
+    await flushPromises()
+    expect(wrapper.find('.page-title').text()).toBe('测试报告')
+    expect(wrapper.find('[data-testid="evaluation-detail"]').text()).toContain('无法判定')
+    expect(wrapper.find('[data-testid="evaluation-evaluate"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="evaluation-reevaluate"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="evaluation-task-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="report-export-pdf"]').exists()).toBe(true)
+    expect(api.evaluateRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('按Run调用真实导出契约并显示缺失项，不把缺失判为通过', async () => {
+    const job = fakeExportJob({ missing: ['缺少某传感器归档'] })
+    vi.mocked(api.createExport).mockResolvedValue(job)
+    vi.mocked(api.downloadExport).mockResolvedValue(undefined)
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation('eval-1')
+    await flushPromises()
+    await wrapper.find('[data-testid="report-export-pdf"]').trigger('click')
+    await flushPromises()
+    expect(api.createExport).toHaveBeenCalledWith({ scope: { runId: 'run-1' }, format: 'pdf' })
+    expect(api.downloadExport).toHaveBeenCalledWith(job)
+    expect(wrapper.find('[data-testid="report-export-notice"]').text()).toContain('缺少某传感器归档')
+    expect(wrapper.text()).toContain('不是单条测评版本的导出')
+    wrapper.unmount()
+  })
+})

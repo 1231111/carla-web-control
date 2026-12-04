@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "image_root": "images",
+  "annotation_source": "human",
+  "review_status": "pending",
+  "group_by": "scene",
+  "splits": {
+    "train": { "annotations": "annotations/train.json" },
+    "val": { "annotations": "annotations/val.json" },
+    "test": { "annotations": "annotations/test.json" }
+  }
+}

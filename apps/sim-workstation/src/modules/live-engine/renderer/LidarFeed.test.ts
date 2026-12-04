@@ -1,0 +1,117 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LidarFeed } from './LidarFeed'
+import type { LidarContext, LiveLidarRenderer } from './LidarFeed'
+
+const ego = { id: 34, speed_mps: 0, location: { x: 0, y: 0, z: 0 }, rotation: { yaw: 0, pitch: 0, roll: 0 } }
+const context: LidarContext = { connected: true, actors: [], ego, currentMap: 'Town10HD_Opt', cameraGeometry: null }
+const measured = (frame = 1) => ({ ok: true, ego, frame, updated_at: frame, points: [[5, 1, 2], [8, 2, 0]],
+  intensities: [0.6, 0.4], metadata: { parent_actor_id: 34, measurement_pose: ego, measurement_timestamp: frame } })
+const road = { ok: true, map: 'Town10HD_Opt', ego, surfaces: [], crosswalks: [] }
+function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done }); return { promise, resolve } }
+const response = (data: unknown) => ({ ok: true, json: async () => data } as Response)
+async function flush() { for (let i = 0; i < 12; i++) await Promise.resolve() }
+let feed: LidarFeed
+let scene: LiveLidarRenderer
+let request: ReturnType<typeof vi.fn>
+const callbacks = { meta: vi.fn(), feed: vi.fn(), road: vi.fn(), overlay: vi.fn() }
+beforeEach(() => {
+  vi.useFakeTimers(); vi.resetAllMocks()
+  scene = { setCloud: vi.fn(), setEgoVisible: vi.fn(), setActors: vi.fn(), setCameraGeometry: vi.fn(), setRoad: vi.fn(),
+    renderer: { domElement: document.createElement('canvas') }, overlay: { counts: { surfaces: 0, crosswalks: 0, actors: 0 }, setEgo: vi.fn() } }
+  request = vi.fn(async (path: string) => response(path.endsWith('/road') ? road : measured()))
+  feed = new LidarFeed(scene, callbacks, request as typeof fetch)
+})
+afterEach(() => { feed.dispose(); vi.clearAllTimers(); vi.useRealTimers(); vi.unstubAllGlobals() })
+
+describe('native live LiDAR observation', () => {
+  it('binds the default native fetch to the browser global instead of invoking it as a class member', async () => {
+    feed.dispose()
+    const browserFetch = vi.fn(function(this: unknown, path: RequestInfo | URL) {
+      expect(this).toBe(globalThis)
+      return Promise.resolve(response(String(path).endsWith('/road') ? road : measured()))
+    })
+    vi.stubGlobal('fetch', browserFetch)
+    feed = new LidarFeed(scene, callbacks)
+    feed.setContext(context); await flush()
+    expect(browserFetch).toHaveBeenCalledTimes(2)
+    expect(callbacks.meta.mock.lastCall![0].count).toBe(2)
+  })
+  it('uses only the live engine proxy reads and submits unchanged measured count once per new frame', async () => {
+    feed.setContext(context); await flush()
+    expect(request.mock.calls.map(call => call[0])).toEqual(['/engine-api/lidar', '/engine-api/lidar/road'])
+    expect(request.mock.calls.every(call => !('method' in (call[1] as object)))).toBe(true)
+    expect(callbacks.meta).toHaveBeenLastCalledWith({ count: 2, frame: 1, intensity: true, scans: 1 })
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length
+    await vi.advanceTimersByTimeAsync(200)
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
+    expect(scene.renderer.domElement.dataset.scanFrame).toBe('1')
+  })
+  it('does not overlap a slow endpoint and aborts both requests on dispose, ignoring late results', async () => {
+    const cloud = deferred<Response>(), map = deferred<Response>()
+    request.mockImplementation((path: string) => path.endsWith('/road') ? map.promise : cloud.promise)
+    feed.setContext(context); const signals = request.mock.calls.map(call => (call[1] as RequestInit).signal!)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(request).toHaveBeenCalledTimes(2)
+    feed.dispose(); expect(signals.every(signal => signal.aborted)).toBe(true)
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length, roads = vi.mocked(scene.setRoad).mock.calls.length
+    cloud.resolve(response(measured())); map.resolve(response(road)); await flush()
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads); expect(scene.setRoad).toHaveBeenCalledTimes(roads)
+    await vi.advanceTimersByTimeAsync(10000); expect(request).toHaveBeenCalledTimes(2)
+  })
+  it('clears wrong sensor parents and wrong current ego instead of translating their points', async () => {
+    request.mockImplementation(async (path: string) => response(path.endsWith('/road') ? road : { ...measured(), metadata: { parent_actor_id: 999 } }))
+    feed.setContext(context); await flush()
+    expect(callbacks.meta).toHaveBeenLastCalledWith({ count: 0, frame: null, intensity: false, scans: 0 })
+    expect(callbacks.feed).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'waiting', message: expect.stringContaining('来源与自车不一致') }))
+    request.mockImplementation(async (path: string) => response(path.endsWith('/road') ? road : { ...measured(2), ego: { ...ego, id: 55 }, metadata: {} }))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(callbacks.feed).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'waiting', message: expect.stringContaining('等待场景就绪') }))
+  })
+  it('preserves a frozen last real frame and labels it stale without renewing receipt time', async () => {
+    feed.setContext(context); await flush(); const received = callbacks.feed.mock.lastCall![0].received
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length
+    await vi.advanceTimersByTimeAsync(3500)
+    expect(callbacks.feed).toHaveBeenLastCalledWith({ state: 'stale', message: '点云未更新 · 保留最后一帧', received })
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
+    expect(scene.renderer.domElement.dataset.pointCount ?? callbacks.meta.mock.lastCall![0].count).toBe(2)
+  })
+  it('reprojects the same scan when the actual ego pose changes, without refetching the scene', async () => {
+    feed.setContext(context); await flush()
+    const before = vi.mocked(scene.setCloud).mock.lastCall![0].positions.slice()
+    feed.setContext({ ...context, ego: { ...ego, location: { x: 1, y: 0, z: 0 }, rotation: { yaw: 20, pitch: 3, roll: 2 } } })
+    const after = vi.mocked(scene.setCloud).mock.lastCall![0].positions
+    expect([...after]).not.toEqual([...before]); expect(request).toHaveBeenCalledTimes(2)
+  })
+  it('a source change aborts old requests and rejects their late scan/map values', async () => {
+    const pending = deferred<Response>()
+    request.mockImplementationOnce(() => pending.promise)
+    feed.setContext(context)
+    const signal = (request.mock.calls[0][1] as RequestInit).signal!
+    feed.setContext({ ...context, currentMap: 'Town03', ego: { ...ego, id: 56 } }); await flush()
+    expect(signal.aborted).toBe(true)
+    const count = vi.mocked(scene.setCloud).mock.calls.length
+    pending.resolve(response(measured())); await flush()
+    expect(scene.setCloud).toHaveBeenCalledTimes(count)
+    expect(callbacks.feed).not.toHaveBeenLastCalledWith(expect.objectContaining({ state: 'live' }))
+  })
+  it('road errors preserve existing truth geometry while mismatch explicitly clears it', async () => {
+    feed.setContext(context); await flush()
+    const count = vi.mocked(scene.setRoad).mock.calls.length
+    request.mockImplementation(async (path: string) => { if (path.endsWith('/road')) throw new Error('offline'); return response(measured()) })
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(scene.setRoad).toHaveBeenCalledTimes(count)
+    expect(callbacks.road).toHaveBeenLastCalledWith('error', expect.stringContaining('offline'))
+    request.mockImplementation(async (path: string) => response(path.endsWith('/road') ? { ...road, map: 'Town03' } : measured()))
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(scene.setRoad).toHaveBeenLastCalledWith(null)
+    expect(callbacks.road).toHaveBeenLastCalledWith('missing', expect.stringContaining('来源已改变'))
+  })
+  it('settings change only display filters; disconnected observations make no engine request', async () => {
+    feed.setContext({ ...context, connected: false }); await flush()
+    expect(request).not.toHaveBeenCalled(); expect(callbacks.road).toHaveBeenLastCalledWith('offline', '')
+    feed.setContext(context); await flush()
+    feed.setRange(40); feed.setColor('distance')
+    expect(callbacks.meta.mock.lastCall![0].count).toBe(2)
+    expect(request).toHaveBeenCalledTimes(2)
+  })
+})

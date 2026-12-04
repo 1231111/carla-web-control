@@ -1,0 +1,428 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:aw-hil:braking:1.0",
+  "title": "AW-HIL simulation braking API 1.0",
+  "description": "Input request or output response (oneOf) for CARLA map/Actor ground truth. Shared built-in records permit null unbound identities. REST and uploaded WASM in a gateway Run require a bound algorithmVersionId, gatewayId, worldId and runRecordId. Runtime checks frame and source equality, elapsed deadlines, unique actor IDs and authority against the immutable Run binding and local clock.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/input"
+    },
+    {
+      "$ref": "#/$defs/output"
+    }
+  ],
+  "$defs": {
+    "textIdentity": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "pattern": "^[^\\s\\u0000-\\u001f](?:[^\\u0000-\\u001f]*[^\\s\\u0000-\\u001f])?$"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "gatewayId",
+        "worldId",
+        "egoId",
+        "cameraId",
+        "runRecordId",
+        "inputSource"
+      ],
+      "properties": {
+        "engine": {
+          "const": "carla",
+          "type": "string"
+        },
+        "gatewayId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\s\\u0000-\\u001f](?:[^\\u0000-\\u001f]*[^\\s\\u0000-\\u001f])?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "worldId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|18446744073709550[0-9]{3}|18446744073709551[0-5][0-9]{2}|1844674407370955160[0-9]{1}|1844674407370955161[0-4]|18446744073709551615)$",
+              "description": "Canonical decimal uint64 string, 0..18446744073709551615. JSON numbers are forbidden."
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "egoId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cameraId": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "runRecordId": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "pattern": "^[^\\s\\u0000-\\u001f](?:[^\\u0000-\\u001f]*[^\\s\\u0000-\\u001f])?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "inputSource": {
+          "type": "string",
+          "const": "native-map-and-actor-ground-truth"
+        }
+      }
+    },
+    "position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x",
+        "y",
+        "z"
+      ],
+      "properties": {
+        "x": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000,
+          "x-unit": "m"
+        },
+        "y": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000,
+          "x-unit": "m"
+        },
+        "z": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000,
+          "x-unit": "m"
+        }
+      }
+    },
+    "vehicle": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "speedMps",
+        "positionM",
+        "headingDeg"
+      ],
+      "properties": {
+        "speedMps": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 150,
+          "x-unit": "m/s"
+        },
+        "positionM": {
+          "$ref": "#/$defs/position"
+        },
+        "headingDeg": {
+          "type": "number",
+          "minimum": -360,
+          "maximum": 360,
+          "x-unit": "deg"
+        }
+      }
+    },
+    "participant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "actorId",
+        "typeId",
+        "forwardM",
+        "lateralM",
+        "verticalM"
+      ],
+      "properties": {
+        "actorId": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "typeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^(?:vehicle\\.|walker\\.)(?:[^\\u0000-\\u001f]*[^\\s\\u0000-\\u001f])?$"
+        },
+        "forwardM": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000,
+          "x-unit": "m"
+        },
+        "lateralM": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000,
+          "x-unit": "m"
+        },
+        "verticalM": {
+          "type": "number",
+          "minimum": -10000000,
+          "maximum": 10000000,
+          "x-unit": "m"
+        }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "throttle",
+        "steer",
+        "brake"
+      ],
+      "properties": {
+        "throttle": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "x-unit": "normalized"
+        },
+        "steer": {
+          "type": "number",
+          "minimum": -1,
+          "maximum": 1,
+          "x-unit": "normalized"
+        },
+        "brake": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "x-unit": "normalized"
+        }
+      }
+    },
+    "brakingConfiguration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "minimumDistanceM",
+        "reactionTimeSec",
+        "comfortableDecelMps2",
+        "lateralMarginM",
+        "brakeStrength"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "minimumDistanceM": {
+          "type": "number",
+          "minimum": 6,
+          "maximum": 30,
+          "x-unit": "m"
+        },
+        "reactionTimeSec": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 3,
+          "x-unit": "s"
+        },
+        "comfortableDecelMps2": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 6,
+          "x-unit": "m/s^2"
+        },
+        "lateralMarginM": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 5,
+          "x-unit": "m"
+        },
+        "brakeStrength": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1,
+          "x-unit": "normalized"
+        }
+      }
+    },
+    "input": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "algorithmVersionId",
+        "source",
+        "frame",
+        "simulationTime",
+        "observedAt",
+        "deadlineAt",
+        "vehicle",
+        "participants",
+        "trafficLightState",
+        "candidateControl",
+        "mandatoryBrake",
+        "braking"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "aw-hil.braking/1.0"
+        },
+        "requestId": {
+          "$ref": "#/$defs/textIdentity"
+        },
+        "algorithmVersionId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/textIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "simulationTime": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "s"
+        },
+        "observedAt": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "unix-s"
+        },
+        "deadlineAt": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "unix-s",
+          "description": "Runtime requires observedAt < deadlineAt <= observedAt+2s and rejects late/future input. PID driver budget is currently 0.05s."
+        },
+        "vehicle": {
+          "$ref": "#/$defs/vehicle"
+        },
+        "participants": {
+          "type": "array",
+          "maxItems": 4096,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/participant"
+          },
+          "description": "CARLA Actor truth. Each actorId is unique and differs from egoId; runtime enforces cross-field rules. May be empty, including a mandatory signal stop that skips participant scan."
+        },
+        "trafficLightState": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "pattern": "^[^\\s\\u0000-\\u001f](?:[^\\u0000-\\u001f]*[^\\s\\u0000-\\u001f])?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "candidateControl": {
+          "$ref": "#/$defs/control"
+        },
+        "mandatoryBrake": {
+          "type": "boolean"
+        },
+        "braking": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/brakingConfiguration"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "title": "Braking input (request)"
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schemaVersion",
+        "requestId",
+        "algorithmVersionId",
+        "source",
+        "frame",
+        "simulationTime",
+        "brake",
+        "reason"
+      ],
+      "properties": {
+        "schemaVersion": {
+          "type": "string",
+          "const": "aw-hil.braking/1.0"
+        },
+        "requestId": {
+          "$ref": "#/$defs/textIdentity"
+        },
+        "algorithmVersionId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/textIdentity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "simulationTime": {
+          "type": "number",
+          "minimum": 0,
+          "x-unit": "s"
+        },
+        "brake": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "x-unit": "normalized"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "pattern": "^[^\\s\\u0000-\\u001f](?:[^\\u0000-\\u001f]*[^\\s\\u0000-\\u001f])?$"
+        }
+      },
+      "title": "Braking output (response)"
+    }
+  }
+}

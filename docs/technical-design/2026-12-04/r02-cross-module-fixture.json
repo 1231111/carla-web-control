@@ -1,0 +1,273 @@
+{
+  "checkedAt": 1796360809.7218676,
+  "source": "Explicit offline fixture; actual engine-session producer, gateway validator and preflight modules; no CARLA/RPC or listening service",
+  "results": {
+    "producerConsumerContract": "passed",
+    "uint64Identity": "passed",
+    "immutableAlgorithmSnapshot": "passed",
+    "normalFrameAdvance": "passed",
+    "sensorGenerationChangeRejected": "passed",
+    "productionExecutionBlocked": "passed"
+  },
+  "gatewayObservations": 3,
+  "firstPreflight": {
+    "executionTarget": "carla-gateway",
+    "executionReady": false,
+    "checks": [
+      {
+        "name": "execution_target",
+        "passed": true,
+        "detail": "explicit target: carla-gateway"
+      },
+      {
+        "name": "scene_binding",
+        "passed": true,
+        "detail": "scene snapshot bound"
+      },
+      {
+        "name": "algorithm_binding",
+        "passed": true,
+        "detail": "complete algorithm version bound"
+      },
+      {
+        "name": "algorithm_contract",
+        "passed": true,
+        "detail": "declared input/output structure is valid; no live connection is implied"
+      },
+      {
+        "name": "algorithm_runtime",
+        "passed": false,
+        "detail": "external algorithm runtime is not integrated by this read-only preflight"
+      },
+      {
+        "name": "gateway_available",
+        "passed": true,
+        "detail": "versioned CARLA gateway observed; this does not start a Run"
+      },
+      {
+        "name": "gateway_connected",
+        "passed": true,
+        "detail": "gateway connection is confirmed"
+      },
+      {
+        "name": "gateway_identity",
+        "passed": true,
+        "detail": "gateway/source/sensor generations match"
+      },
+      {
+        "name": "gateway_clock",
+        "passed": true,
+        "detail": "observed frame=101, simulationTime=5.05, ageMs=12; no timing performance is certified"
+      },
+      {
+        "name": "gateway_run_lifecycle",
+        "passed": false,
+        "detail": "gateway Run lifecycle is not implemented"
+      },
+      {
+        "name": "platform_execution_transport",
+        "passed": false,
+        "detail": "R02a has no production execution transport/provider; no initialize/start/step/control/recording request will be sent"
+      }
+    ],
+    "binding": {
+      "scene": {
+        "scenarioId": "fixture-scene",
+        "scenarioName": "cross-module fixture",
+        "versionId": "fixture-v1",
+        "version": "v1",
+        "snapshotId": "fixture-snapshot",
+        "snapshot": {
+          "schemaVersion": "1.0",
+          "sceneId": "fixture-snapshot",
+          "metadata": {
+            "name": "中文离线场景"
+          }
+        },
+        "draftBinding": false,
+        "snapshotHash": "fe4511f310e04788b7379b8365fe7ce6299b57d408a2a56de0673eaedfa10c79"
+      },
+      "algorithm": {
+        "reference": "fixture-algorithm@v1",
+        "snapshot": {
+          "id": "fixture-algorithm",
+          "version": 1,
+          "type": "control",
+          "protocol": "http",
+          "contract": {
+            "input": {
+              "ego": {
+                "type": "object"
+              }
+            },
+            "output": {
+              "control": {
+                "type": "object"
+              }
+            }
+          },
+          "params": {
+            "gain": 0.5
+          },
+          "environment": {
+            "endpoint": "http://fixture.invalid/infer"
+          }
+        },
+        "snapshotHash": "9ca7979a36661174899907e2df9a2a3ec8e9f8ab6b2e8ccc6a38898bd6596788"
+      },
+      "gateway": {
+        "gatewayId": "13354351-f575-4168-bbdd-b89e7017a2ea",
+        "source": {
+          "worldId": "18446744073709551615",
+          "egoId": 34,
+          "cameraId": 42
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": 42,
+            "parentId": 34,
+            "generation": 7
+          }
+        ],
+        "clock": {
+          "frame": 101,
+          "simulationTime": 5.05,
+          "ageMs": 12
+        },
+        "observedAt": 1796360809.7208695
+      }
+    },
+    "checkedAt": 1796360809.7218676
+  },
+  "changedGenerationPreflight": {
+    "executionTarget": "carla-gateway",
+    "executionReady": false,
+    "checks": [
+      {
+        "name": "execution_target",
+        "passed": true,
+        "detail": "explicit target: carla-gateway"
+      },
+      {
+        "name": "scene_binding",
+        "passed": true,
+        "detail": "retained immutable scene binding"
+      },
+      {
+        "name": "algorithm_binding",
+        "passed": true,
+        "detail": "retained immutable algorithm binding"
+      },
+      {
+        "name": "algorithm_contract",
+        "passed": true,
+        "detail": "declared input/output structure is valid; no live connection is implied"
+      },
+      {
+        "name": "algorithm_runtime",
+        "passed": false,
+        "detail": "external algorithm runtime is not integrated by this read-only preflight"
+      },
+      {
+        "name": "gateway_available",
+        "passed": true,
+        "detail": "versioned CARLA gateway observed; this does not start a Run"
+      },
+      {
+        "name": "gateway_connected",
+        "passed": true,
+        "detail": "gateway connection is confirmed"
+      },
+      {
+        "name": "gateway_identity",
+        "passed": false,
+        "detail": "gateway/source identity changed or the original Run had no bound gateway; create a new Run"
+      },
+      {
+        "name": "gateway_clock",
+        "passed": true,
+        "detail": "observed frame=102, simulationTime=5.1, ageMs=12; no timing performance is certified"
+      },
+      {
+        "name": "gateway_run_lifecycle",
+        "passed": false,
+        "detail": "gateway Run lifecycle is not implemented"
+      },
+      {
+        "name": "platform_execution_transport",
+        "passed": false,
+        "detail": "R02a has no production execution transport/provider; no initialize/start/step/control/recording request will be sent"
+      }
+    ],
+    "binding": {
+      "scene": {
+        "scenarioId": "fixture-scene",
+        "scenarioName": "cross-module fixture",
+        "versionId": "fixture-v1",
+        "version": "v1",
+        "snapshotId": "fixture-snapshot",
+        "snapshot": {
+          "schemaVersion": "1.0",
+          "sceneId": "fixture-snapshot",
+          "metadata": {
+            "name": "中文离线场景"
+          }
+        },
+        "draftBinding": false,
+        "snapshotHash": "fe4511f310e04788b7379b8365fe7ce6299b57d408a2a56de0673eaedfa10c79"
+      },
+      "algorithm": {
+        "reference": "fixture-algorithm@v1",
+        "snapshot": {
+          "id": "fixture-algorithm",
+          "version": 1,
+          "type": "control",
+          "protocol": "http",
+          "contract": {
+            "input": {
+              "ego": {
+                "type": "object"
+              }
+            },
+            "output": {
+              "control": {
+                "type": "object"
+              }
+            }
+          },
+          "params": {
+            "gain": 0.5
+          },
+          "environment": {
+            "endpoint": "http://fixture.invalid/infer"
+          }
+        },
+        "snapshotHash": "9ca7979a36661174899907e2df9a2a3ec8e9f8ab6b2e8ccc6a38898bd6596788"
+      },
+      "gateway": {
+        "gatewayId": "13354351-f575-4168-bbdd-b89e7017a2ea",
+        "source": {
+          "worldId": "18446744073709551615",
+          "egoId": 34,
+          "cameraId": 42
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": 42,
+            "parentId": 34,
+            "generation": 7
+          }
+        ],
+        "clock": {
+          "frame": 101,
+          "simulationTime": 5.05,
+          "ageMs": 12
+        },
+        "observedAt": 1796360809.7208695
+      }
+    },
+    "checkedAt": 1796360809.7218676
+  }
+}

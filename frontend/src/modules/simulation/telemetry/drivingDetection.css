@@ -1,0 +1,50 @@
+.driving-detection-view {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.driving-detection-view > img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #03070b;
+}
+
+.driving-detection-box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid #53edbb;
+  pointer-events: none;
+}
+
+.driving-detection-box > span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 2px 5px;
+  color: #caffeb;
+  background: #073b31e8;
+  white-space: nowrap;
+  font-size: 11px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+}
+
+.driving-detection-stale {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 8px;
+  border: 1px solid #a57934;
+  border-radius: 3px;
+  color: #f3cc80;
+  background: #20180ee6;
+  font-size: 11px;
+  line-height: 1.4;
+}

@@ -1,0 +1,278 @@
+"""Connection fault and explicit handoff tests; never import live bootstrap."""
+from __future__ import annotations
+
+import ast
+from copy import deepcopy
+import json
+from pathlib import Path
+import queue
+import tempfile
+import threading
+from types import SimpleNamespace as NS
+import unittest
+from unittest.mock import Mock
+
+from backend.infrastructure.carla.connection_health import ConnectionHealth
+from backend.infrastructure.carla.existing_session import resolve_existing_session
+from backend.test_connection_preservation import namespace
+
+
+def load(names, ns):
+    path = Path(__file__).with_name("bootstrap.py")
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+    nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+    for node in nodes:
+        node.decorator_list = []
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), ns)
+    return ns
+
+
+class HealthTests(unittest.TestCase):
+    def setUp(self):
+        self.now = 1.0
+        self.health = ConnectionHealth(clock=lambda: self.now)
+
+    def snapshot(self, **options):
+        return self.health.snapshot(transport_open=True, session_present=True, world_id=9, **options)
+
+    def test_open_port_alone_is_never_healthy(self):
+        item = self.snapshot()
+        self.assertFalse(item["connected"])
+        self.assertEqual(item["status"], "waiting")
+        self.assertFalse(item["frame_progressing"])
+
+    def test_one_or_two_failures_do_not_admit_reconnect(self):
+        self.health.observe_rpc(True, world_id=9)
+        self.health.observe_frame(10, world_id=9)
+        for _ in range(2):
+            self.health.observe_rpc(False, error="slow RPC")
+            self.assertFalse(self.health.begin_reconnect())
+            self.assertEqual(self.snapshot()["status"], "degraded")
+        self.health.observe_rpc(True, world_id=9)
+        self.assertEqual(self.snapshot()["consecutive_failures"], 0)
+
+    def test_single_inflight_and_cooldown_bound_reconnects(self):
+        for _ in range(3):
+            self.health.observe_rpc(False)
+        self.assertTrue(self.health.begin_reconnect())
+        self.assertFalse(self.health.begin_reconnect())
+        self.assertFalse(self.snapshot()["connected"])
+        self.health.finish_reconnect()
+        self.assertFalse(self.health.begin_reconnect())
+        self.now += 15
+        self.assertTrue(self.health.begin_reconnect())
+
+    def test_rpc_freshness_and_world_identity_are_independent_of_port(self):
+        self.health.observe_rpc(True, world_id=8)
+        self.assertFalse(self.snapshot()["connected"])
+        self.health.observe_rpc(True, world_id=9)
+        self.assertTrue(self.snapshot()["connected"])
+        self.now += 30
+        self.assertFalse(self.snapshot()["connected"])
+
+    def test_stalled_world_frames_do_not_trigger_reconnect_or_invent_progress(self):
+        self.health.observe_rpc(True, world_id=9)
+        self.health.observe_frame(10, world_id=9)
+        self.now += 8
+        self.health.observe_frame(10, world_id=9)
+        item = self.snapshot(sensor_statuses={"camera": "stale", "lidar": "live"})
+        self.assertEqual(item["status"], "stalled")
+        self.assertEqual(item["sensors"], {"camera": "stale", "lidar": "live"})
+        self.assertFalse(self.health.begin_reconnect())
+        self.health.observe_frame(11, world_id=9)
+        self.assertEqual(self.snapshot()["status"], "healthy")
+
+    def test_older_frame_cannot_refresh_world_progress(self):
+        self.health.observe_rpc(True, world_id=9)
+        self.health.observe_frame(10, world_id=9)
+        self.now += 8
+        self.health.observe_frame(9, world_id=9)
+        self.assertEqual(self.snapshot()["frame"], 10)
+        self.assertEqual(self.snapshot()["status"], "stalled")
+
+
+def manifest_fixture():
+    cfg = {"camera": {"enabled": True}, "lidar": {"enabled": True},
+           "gnss": {"enabled": True}, "radar": {"enabled": False}}
+    stream = {"preset": "balanced", "width": 1280, "height": 720, "fps": 20, "quality": 74, "fov": 86}
+    ego = NS(id=26, type_id="vehicle.tesla.model3", is_alive=True, attributes={}, destroy=Mock(), listen=Mock())
+    attributes = {"image_size_x": "1280", "image_size_y": "720", "fov": "86", "sensor_tick": "0.05"}
+    camera = NS(id=30, type_id="sensor.camera.rgb", is_alive=True, parent=ego, attributes=attributes, destroy=Mock(), listen=Mock())
+    lidar = NS(id=31, type_id="sensor.lidar.ray_cast", is_alive=True, parent=ego, attributes={"range": "80"}, destroy=Mock(), listen=Mock())
+    gnss = NS(id=29, type_id="sensor.other.gnss", is_alive=True, parent=ego, attributes={}, destroy=Mock(), listen=Mock())
+    actors = {a.id: a for a in (ego, camera, lidar, gnss)}
+    world = NS(id=9, get_actor=Mock(side_effect=lambda actor_id: actors.get(actor_id)),
+               get_map=Mock(return_value=NS(name="/Game/Carla/Maps/Town10HD_Opt")),
+               spawn_actor=Mock(side_effect=AssertionError("resume must not spawn")))
+    manifest = {"version": 1, "world_id": 9,
+        "ego": {"id": 26, "type_id": ego.type_id},
+        "camera": {"id": 30, "type_id": camera.type_id, "parent_id": 26, "attributes": dict(attributes)},
+        "sensors": {"lidar": {"id": 31, "type_id": lidar.type_id, "parent_id": 26, "attributes": {"range": "80"}},
+                    "gnss": {"id": 29, "type_id": gnss.type_id, "parent_id": 26}},
+        "collision": None, "stream_config": deepcopy(stream), "sensor_configs": deepcopy(cfg)}
+    return world, actors, manifest, cfg, stream
+
+
+class ManifestTests(unittest.TestCase):
+    def test_exact_manifest_resolves_without_engine_mutation(self):
+        world, actors, manifest, cfg, stream = manifest_fixture()
+        result = resolve_existing_session(world, manifest, sensor_configs=cfg, stream_config=stream)
+        self.assertIs(result["ego"], actors[26])
+        self.assertIs(result["camera"], actors[30])
+        self.assertIs(result["sensors"]["lidar"], actors[31])
+        world.spawn_actor.assert_not_called()
+        for actor in actors.values():
+            actor.destroy.assert_not_called(); actor.listen.assert_not_called()
+
+    def test_wrong_world_type_parent_alive_and_duplicate_are_rejected(self):
+        for defect in ("world", "type", "parent", "dead", "duplicate"):
+            world, actors, manifest, cfg, stream = manifest_fixture()
+            if defect == "world": manifest["world_id"] = 10
+            elif defect == "type": manifest["camera"]["type_id"] = "sensor.other.gnss"
+            elif defect == "parent": actors[31].parent = NS(id=999)
+            elif defect == "dead": actors[30].is_alive = False
+            else: manifest["sensors"]["gnss"]["id"] = 31
+            with self.subTest(defect=defect), self.assertRaises(ValueError):
+                resolve_existing_session(world, manifest, sensor_configs=cfg, stream_config=stream)
+            world.spawn_actor.assert_not_called()
+            for actor in actors.values(): actor.listen.assert_not_called()
+
+    def test_actual_attributes_and_all_enabled_sensor_configs_must_match(self):
+        for defect in ("attributes", "resolution", "config", "missing", "disabled"):
+            world, actors, manifest, cfg, stream = manifest_fixture()
+            if defect == "attributes": actors[31].attributes["range"] = "120"
+            elif defect == "resolution": actors[30].attributes["image_size_x"] = "1920"
+            elif defect == "config": manifest["sensor_configs"]["camera"]["enabled"] = False
+            elif defect == "missing": del manifest["sensors"]["gnss"]
+            else: manifest["sensors"]["radar"] = manifest["sensors"]["gnss"]
+            with self.subTest(defect=defect), self.assertRaises(ValueError):
+                resolve_existing_session(world, manifest, sensor_configs=cfg, stream_config=stream)
+
+
+class BootstrapRecoveryTests(unittest.TestCase):
+    def test_replaced_world_drops_old_actors_without_destroying_any_id(self):
+        ns, state, _, existing, fresh, _, _ = namespace()
+        replacement = NS(id=10, get_map=Mock(return_value=NS(name="Town10HD_Opt")))
+        existing.get_world.return_value = fresh.get_world.return_value = replacement
+        old_ego = state.ego
+        old_ego.destroy = Mock(side_effect=AssertionError("old ID must not destroy in new world"))
+        old_camera = state.camera
+        old_camera.destroy = Mock(side_effect=AssertionError("do not destroy old camera"))
+        state.actors = [old_ego, old_camera]
+        state.scenario_actors = [old_ego]
+        state.h264_packet_queue = queue.Queue()
+        state.h264_packet_queue.put(b"old TS packet")
+        ns.update(queue=queue)
+        load({"discard_previous_world_session"}, ns)
+        self.assertTrue(ns["connect"]())
+        self.assertIsNone(state.ego)
+        self.assertNotEqual(state.camera, old_camera)
+        self.assertEqual(state.sensor_actors, {})
+        self.assertEqual(state.actors, [])
+        self.assertFalse(state.has_frame)
+        self.assertTrue(state.h264_packet_queue.empty())
+        old_ego.destroy.assert_not_called(); old_camera.destroy.assert_not_called()
+
+    def test_failed_connect_cannot_hide_old_world_identity_on_next_attempt(self):
+        ns, state, _, existing, fresh, _, _ = namespace()
+        existing.get_world.side_effect = RuntimeError("lost server")
+        fresh.get_world.side_effect = RuntimeError("server still loading")
+        self.assertFalse(ns["connect"]())
+        self.assertEqual(state.session_world_id, 9)
+        fresh.get_world.side_effect = None
+        fresh.get_world.return_value = NS(id=10, get_map=Mock(return_value=NS(name="Town10HD_Opt")))
+        self.assertTrue(ns["connect"]())
+        self.assertIsNone(state.ego)
+
+    def test_dead_camera_is_recovered_even_with_non_none_proxy(self):
+        ns, state, _, _, _, _, _ = namespace()
+        state.camera.is_alive = False
+        ns["spawn_camera"] = Mock(return_value=True)
+        load({"ensure_camera"}, ns)
+        self.assertTrue(ns["ensure_camera"]())
+        ns["spawn_camera"].assert_called_once_with(attached=True)
+
+    def test_failed_manifest_resume_blocks_connect_and_no_listener_mutates(self):
+        ns, state, _, _, fresh, _, _ = namespace(connected=False)
+        world, actors, manifest, cfg, stream = manifest_fixture()
+        manifest["world_id"] = 999
+        state.sensors, state.stream_config = cfg, stream
+        fresh.get_world.return_value = world
+        ns.update(json=json, resolve_existing_session=resolve_existing_session,
+                  discard_previous_world_session=Mock(), _connection_health=ConnectionHealth(),
+                  initialize_camera_encoder=Mock())
+        load({"resume_existing_session"}, ns)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "resume.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertFalse(ns["resume_existing_session"](path))
+        self.assertTrue(state.resume_failed)
+        self.assertFalse(ns["connect"]())
+        ns["initialize_camera_encoder"].assert_not_called()
+        for actor in actors.values(): actor.listen.assert_not_called()
+
+    def test_successful_explicit_resume_rebinds_same_ids_without_spawn_or_destroy(self):
+        ns, state, _, _, fresh, _, _ = namespace(connected=False)
+        world, actors, manifest, cfg, stream = manifest_fixture()
+        state.sensors, state.stream_config = cfg, stream
+        state.lidar_lock = threading.Lock()
+        state.lidar_generation = 5
+        state.lidar_source = None
+        state.phase = "未启动"
+        fresh.get_world.return_value = world
+        cache = Mock()
+        ns.update(json=json, resolve_existing_session=resolve_existing_session,
+            discard_previous_world_session=Mock(), _connection_health=ConnectionHealth(),
+            _sensor_telemetry=cache, initialize_camera_encoder=Mock(),
+            invalidate_lidar_source=Mock(),
+            register_sensor_telemetry=Mock(side_effect=lambda kind, actor, parent: (actor.id, parent.id, 1, True)),
+            camera_callback=Mock(), lidar_callback=Mock(), sensor_telemetry_callback=Mock(),
+            logger=Mock())
+        load({"resume_existing_session"}, ns)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "resume.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertTrue(ns["resume_existing_session"](path))
+        self.assertIs(state.ego, actors[26])
+        self.assertIs(state.camera, actors[30])
+        self.assertIs(state.sensor_actors["lidar"], actors[31])
+        self.assertEqual(state.lidar_source, (31, 26, 5))
+        self.assertFalse(state.resume_failed)
+        self.assertEqual(state.session_world_id, 9)
+        for actor in actors.values(): actor.destroy.assert_not_called()
+        for actor_id in (30, 31, 29): actors[actor_id].listen.assert_called_once()
+        world.spawn_actor.assert_not_called()
+        ns["initialize_camera_encoder"].assert_called_once()
+
+
+    def test_spectator_manifest_resumes_exact_camera_and_anchor_without_ego(self):
+        ns, state, _, _, fresh, _, _ = namespace(connected=False)
+        world, actors, manifest, cfg, stream = manifest_fixture()
+        anchor, camera = actors[29], actors[30]
+        anchor.parent, camera.parent = None, anchor
+        manifest.update(mode="spectator", ego=None, sensors={},
+                        camera_anchor={"id": anchor.id, "type_id": anchor.type_id, "parent_id": None})
+        manifest["camera"]["parent_id"] = anchor.id
+        state.sensors, state.stream_config = cfg, stream
+        fresh.get_world.return_value = world
+        ns.update(json=json, resolve_existing_session=resolve_existing_session,
+            discard_previous_world_session=Mock(), _connection_health=ConnectionHealth(),
+            _sensor_telemetry=Mock(), initialize_camera_encoder=Mock(), invalidate_lidar_source=Mock(),
+            register_sensor_telemetry=Mock(return_value=("camera", camera.id, anchor.id)),
+            camera_callback=Mock(), logger=Mock())
+        load({"resume_existing_session"}, ns)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "spectator.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            self.assertTrue(ns["resume_existing_session"](path))
+        self.assertIsNone(state.ego)
+        self.assertIs(state.camera_anchor, anchor)
+        self.assertIs(state.camera, camera)
+        self.assertEqual(state.actors, [anchor, camera])
+        ns["register_sensor_telemetry"].assert_called_once_with("camera", camera, anchor, requires_ego=False)
+        camera.listen.assert_called_once()
+        world.spawn_actor.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
