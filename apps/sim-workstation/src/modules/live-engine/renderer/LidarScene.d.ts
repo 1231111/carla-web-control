@@ -23,6 +23,8 @@ export class LidarScene {
   setEgoVisible(visible: boolean): void
   setRoad(data: any): void
   setActors(actors: any[], ego: any): void
+  setAnchorPose(ego: any, t?: number): void
+  setPoseSamples(samples: { t: number; ego: any }[], lag?: number): void
   setOverlayVisible(visible: boolean): void
   resize(): void
   dispose(): void

@@ -1462,3 +1462,15 @@ cd apps/sim-workstation && npm run build && npm run preview -- --port 4173 --hos
 - 修复（本轮，前端）：`LidarFeed.renderEgo()` 统一用 Actor 通道的自车位姿（`actorEgo ?? ego`，且必须与 telemetry 的 ego id 一致，防止拿别人的位姿重投影）；`setContext` 的 poseKey 与 `buildCloud` 的 target 都改用这个位姿。点云、绿框、路面从此只有一个自车时钟，相对滑动消失；重建仍只在新帧或位姿变化时触发（单次 `buildCloud` 实测 6.5 ms，8.9 Hz 约 58 ms/s）。
 - 测试：`LidarFeed.test.ts` 新增 2 项（只有 telemetry 动不重建、Actor 车姿动才重建；快通道报的是别的车时回退 telemetry），11 项通过；`live-engine` 166/167（`brakeWasm` 50 ms 试运行在并发下偶发超时，单独复跑 5 项通过）；`vue-tsc --noEmit` 通过。
 - 边界：本修复只消除“层与层错位”。世界仍按 8.9 Hz 台阶推进（自车模型固定在原点，周围世界一跳一跳）。要 60 fps 连续滚动，需要把点云钉在扫描帧、世界根节点按自车位姿每帧插值平移（约 100 行，改 LidarScene + LidarFeed），未做。盲区本身可改 `lower_fov`（−30° → −40° 时半径 2.92 m，−45° 时 2.45 m）或降低安装高度，会改变传感器模型与点分布，未动。
+
+## 方案 1：世界根节点按自车位姿逐帧滚动（2026-12-07 上午）
+
+- 问题：整圈点云 8–10 Hz 到达，画面 60 fps 期间完全不更新、到点整帧替换。7.4 m/s 时一帧行程 0.9 m，观感是「定格几帧再跳一下」；黑圈边缘对比最强，最先被看出来。
+- 方案：把点云、路面、标线、Actor 框收进一个 `measured-world-scroll` 组，自车固定在场景原点。每帧只改这个组的矩阵，点云不再随车姿重建：
+  `world.matrix = inv(T(renderTime)) · T(anchorTime)`，两端都来自同一条插值时间轴的同一函数，换帧瞬间恰为单位矩阵。
+- 时间轴：样本按**到达时刻**入队；渲染时刻取 `now - lag`，`lag = 中位通道周期 × 1.2`（钳制 0.10–0.25 s），保证渲染时刻始终落在最新两个样本之间。不外推——外推会在下一个样本边界自我校正，那次校正就是一次可见的台阶。
+- 扫描时刻：后端 `/api/lidar` 的 metadata 新增 `measurement_age_s`（当前仿真时间 − `measurement_timestamp`，实测 0.03–0.24 s）。前端把锚点时刻再回退该年龄，点云才落在它真正对应的世界位置；否则会被贴到比自己新 0.1–0.24 s 的车位姿上，整体前移 1–2 m 并与 Actor 真值错位。
+- 修掉一个自己引入的崩溃：`samplePose` 在只有 1 个样本时去读 `samples[-1].t` 抛 TypeError，Three 的动画循环因此停在第 5 帧——页面不报错、画面静止、数据仍在后台更新。已修并补单样本用例。
+- 实测（headless Chrome + CDP，真实渲染循环，注入 10 m/s 直线轨迹）：偏移 0 → 10.000 m 连续推进，每帧步长中位 **0.167 m**（理论 10 m/s × 17 ms = 0.17），无 120 ms 平台；真实 Actor 通道下偏移步长中位 0.061 m、帧间隔中位 17 ms。
+- 测试：`worldPose.test.ts` 8 项（坐标系映射、恒等、纯旋转、与既有 `reprojectPoint` 的交叉校验、插值跨 ±180°、帧间连续性、单样本不崩）；`LidarFeed.test.ts` 12 项（位姿变化只推进时间轴不重建、新帧重锚、别的车不抢占、换源清锚）；前端 857 通过、`vue-tsc` 无错；后端 457 通过（`test_proximity_sensor` 1 条计时用例在负载下超时，单独复跑 30 项全过）。
+- 边界：画面比真实晚 100–250 ms（内部自洽，但与真实时刻有差）；点云**内容**仍按扫描频率更新，只有位置是连续的；点云只含静态几何，动态目标仍靠 Actor 框；旧 React 副本已同步 `LidarScene.js` / `worldPose.mjs` / `pointCloud.mjs`。

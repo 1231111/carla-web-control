@@ -12,6 +12,7 @@ export interface NormalizedFrame {
   measurementPose: any
   frame: number
   updatedAt: number
+  age?: number | null
   timestamp: number
   height: number
   mount: any

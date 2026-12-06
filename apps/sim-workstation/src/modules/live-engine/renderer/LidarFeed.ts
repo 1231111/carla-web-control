@@ -1,4 +1,5 @@
-import { appendFrame, buildCloud, normalizeFrame, sourceMismatch, STALE_AFTER_MS } from './pointCloud.mjs'
+import { appendFrame, buildCloud, normalizeFrame, poseOf, sourceMismatch, STALE_AFTER_MS } from './pointCloud.mjs'
+import { samplePose } from './worldPose.mjs'
 import type { CloudData, NormalizedFrame } from './pointCloud.mjs'
 
 export interface LidarContext { connected: boolean; actors: any[]; ego: any; actorEgo?: any; currentMap: string; cameraGeometry: any }
@@ -9,6 +10,8 @@ export interface LiveLidarRenderer {
   setCloud(data: CloudData): void
   setEgoVisible(on: boolean): void
   setActors(actors: any[], ego: any): void
+  setAnchorPose(ego: any, t: number): void
+  setPoseSamples(samples: { t: number; ego: any }[], lag: number): void
   setCameraGeometry(profile: any): void
   setRoad(data: any): void
   renderer: { domElement: HTMLElement }
@@ -30,7 +33,10 @@ export class LidarFeed {
   private context: LidarContext = { connected: false, actors: [], ego: null, currentMap: '', cameraGeometry: null }
   private history: NormalizedFrame[] = []
   private sourceKey = ''
-  private poseKey = ''
+  // The scan and the overlay are placed in this pose's frame; the scene slides
+  // that frame to the interpolated present every animation frame.
+  private anchor: any = null
+  private poseSamples: { t: number; ego: any; signature?: string }[] = []
   private epoch = 0
   private disposed = false
   private cloudTimer: ReturnType<typeof setTimeout> | null = null
@@ -52,29 +58,27 @@ export class LidarFeed {
     if (this.disposed) return
     const key = JSON.stringify([value.connected, value.currentMap, value.ego?.id])
     this.context = value
-    // Boxes, their anchor and the cloud's reprojection all use the Actor lane's
-    // ego pose, so the two layers never disagree about where the car is.
-    this.scene.setActors(value.connected ? value.actors : [], value.actorEgo ?? value.ego)
+    if (key !== this.sourceKey) {
+      // A new world or a new vehicle invalidates the scan frame and the timeline
+      // before anything new is recorded; otherwise the fresh pose would be wiped.
+      this.sourceKey = key
+      this.stopRequests()
+      const epoch = ++this.epoch
+      this.scene.setRoad(null)
+      this.clearCloud()
+      this.callbacks.feed({ state: 'waiting', message: value.connected ? '等待仿真引擎 LiDAR 数据' : '未连接仿真引擎', received: 0 })
+      this.callbacks.road(value.connected ? 'loading' : 'offline', '')
+      this.callbacks.overlay({ ...this.scene.overlay.counts })
+      if (value.connected) { void this.pollCloud(epoch); void this.pollRoad(epoch) }
+    }
+    // One clock for everything measured: the Actor lane's pose feeds both the
+    // reprojection anchor and the per-frame scroll, so the cloud, the road and
+    // the Actor boxes can never disagree about where the car is.
+    this.pushPose(this.renderEgo())
+    if (!this.anchor) this.adoptAnchor()
+    else this.scene.setActors(value.connected ? value.actors : [], this.anchor)
     this.scene.setCameraGeometry(value.cameraGeometry)
-    // Reprojection must use the freshest ego pose, not the 4 Hz telemetry one:
-    // a 250 ms stale anchor at walking speed slides the whole cloud (and the
-    // near-field blind zone's edge) up to a metre against the car and the road
-    // overlay, which is exactly the reported "black ring stutters" look.
-    const anchor = this.renderEgo()
-    const pose = JSON.stringify([anchor?.id, anchor?.location, anchor?.rotation])
-    if (pose !== this.poseKey && this.history.length) this.refreshCloud()
-    this.poseKey = pose
     this.callbacks.overlay({ ...this.scene.overlay.counts })
-    if (key === this.sourceKey) return
-    this.sourceKey = key
-    this.stopRequests()
-    const epoch = ++this.epoch
-    this.scene.setRoad(null)
-    this.clearCloud()
-    this.callbacks.feed({ state: 'waiting', message: value.connected ? '等待仿真引擎 LiDAR 数据' : '未连接仿真引擎', received: 0 })
-    this.callbacks.road(value.connected ? 'loading' : 'offline', '')
-    this.callbacks.overlay({ ...this.scene.overlay.counts })
-    if (value.connected) { void this.pollCloud(epoch); void this.pollRoad(epoch) }
   }
   setColor(color: string) { this.settings.color = color; this.refreshCloud() }
   setRange(range: number) { this.settings.range = range; this.refreshCloud() }
@@ -86,13 +90,68 @@ export class LidarFeed {
     if (fast.id !== undefined && slow?.id !== undefined && String(fast.id) !== String(slow.id)) return slow
     return fast
   }
+  /** Freeze the measured world in this pose's frame and move the overlay with it.
+   * Called when a new scan arrives, so the cloud is rebuilt in exactly the frame
+   * the scene is about to slide forward from. The pose is the interpolated one
+   * at render time, not the raw props object: that object was sampled up to a
+   * channel period ago, and anchoring on it would jump the world by a metre as
+   * soon as the scan lands. */
+  private adoptAnchor(ego?: any, age = 0) {
+    const shell = ego ?? this.renderEgo()
+    // A scan describes the world when it was captured, not when it landed, so
+    // its frame is that much earlier than the arrival stamp. Anchoring on the
+    // arrival pose leaves the whole cloud ahead of its real position and makes
+    // every new scan jump forward by the pipeline latency.
+    const t = this.renderTime() - Math.min(.5, Math.max(0, age))
+    const pose = samplePose(this.poseSamples, t) ?? shell
+    if (!pose || !poseOf(pose)) { this.setAnchor(null, t); return }
+    const anchor = shell && shell !== pose ? { ...shell, location: pose.location, rotation: pose.rotation } : pose
+    this.setAnchor(anchor, t)
+  }
+  private setAnchor(anchor: any, t: number) {
+    const changed = anchor !== this.anchor
+    this.anchor = anchor
+    this.scene.setAnchorPose(anchor, t)
+    if (changed && anchor) this.scene.setActors(this.context.connected ? this.context.actors : [], anchor)
+  }
+  /** Feed the scroll timeline. The pose that was already current only renews its
+   * timestamp: a parked car must not stretch the interpolation window. */
+  private pushPose(ego: any) {
+    if (!ego || !poseOf(ego)) return
+    // Observability: which lane actually drives the scroll (Actor vs telemetry).
+    this.scene.renderer.domElement.dataset.poseLane = ego === this.context.actorEgo ? 'actor' : 'telemetry'
+    const t = performance.now() / 1000, tail = this.poseSamples[this.poseSamples.length - 1]
+    if (tail && String(tail.ego?.id) !== String(ego?.id)) this.poseSamples = []
+    const signature = JSON.stringify([ego.location, ego.rotation])
+    const last = this.poseSamples[this.poseSamples.length - 1]
+    if (last && last.signature === signature) last.t = t
+    else {
+      this.poseSamples.push({ t, ego, signature })
+      if (this.poseSamples.length > 4) this.poseSamples.shift()
+    }
+    this.scene.setPoseSamples(this.poseSamples, this.renderLag())
+  }
+  /** Render this far behind real time so the newest interpolation window always
+   * contains the render instant: samples are stamped on arrival, so "now" is
+   * already past the last one. One median channel period plus a margin. */
+  private renderLag() {
+    const samples = this.poseSamples, gaps: number[] = []
+    for (let i = 1; i < samples.length; i += 1) gaps.push(samples[i].t - samples[i - 1].t)
+    if (!gaps.length) return 0
+    gaps.sort((a, b) => a - b)
+    return Math.min(.25, Math.max(.1, gaps[Math.floor(gaps.length / 2)] * 1.2))
+  }
+  private renderTime() { return performance.now() / 1000 - this.renderLag() }
+  private poseAtRender() { return samplePose(this.poseSamples, this.renderTime()) }
   private clearCloud() {
     this.history = []; this.lastFrame = null; this.lastUpdatedAt = null; this.lastNewAt = 0
+    this.anchor = null; this.poseSamples = []
+    this.scene.setAnchorPose(null, 0); this.scene.setPoseSamples([], 0)
     this.refreshCloud()
   }
   private refreshCloud() {
     if (this.disposed) return
-    const cloud = buildCloud(this.history, this.settings.color, this.settings.range, this.renderEgo())
+    const cloud = buildCloud(this.history, this.settings.color, this.settings.range, this.anchor ?? this.renderEgo())
     this.scene.setCloud(cloud)
     this.scene.setEgoVisible(this.history.length > 0)
     const latest = this.history[this.history.length - 1]
@@ -138,6 +197,10 @@ export class LidarFeed {
       if (frame.frame !== this.lastFrame || frame.updatedAt !== this.lastUpdatedAt) {
         this.lastNewAt = Date.now(); this.lastFrame = frame.frame; this.lastUpdatedAt = frame.updatedAt
         this.history = appendFrame(this.history, frame)
+        // Restart the scroll from where the car is when this scan lands: the
+        // cloud is rebuilt in that frame, so the group transform goes back to
+        // identity and the previous slide is accounted for by the new scan.
+        this.adoptAnchor(this.renderEgo(), frame.age ?? 0)
         this.refreshCloud()
         this.callbacks.feed({ state: 'live', message: '仿真引擎 LiDAR · 实时', received: this.lastNewAt })
       }

@@ -3503,6 +3503,24 @@ def lidar_points():
         measurement_pose = None
         measurement_timestamp = None
         sweep_report = None
+    # How old the published sweep is in simulation time. A whole revolution takes
+    # ~0.11 s and the decode/publish pipeline adds its own latency, so the cloud
+    # describes the world a moment before it arrives. Clients that place a scan in
+    # the world need this, otherwise they anchor it on a pose the car had already
+    # left and the whole cloud sits ~1 m ahead of where it belongs.
+    measurement_age_s = None
+    if measurement_timestamp is not None:
+        snapshot, metadata_of = globals().get("truth_frame_snapshot"), globals().get("truth_frame_metadata")
+        simulated = None
+        if callable(snapshot) and callable(metadata_of):
+            try:
+                simulated = metadata_of(snapshot()).get("simulation_time")
+            except Exception:
+                simulated = None
+        if simulated is not None:
+            age = float(simulated) - float(measurement_timestamp)
+            if -0.5 <= age <= 5.0:
+                measurement_age_s = round(age, 3)
     payload = {
         "points": points, "intensities": intensities, "count": len(points),
         "raw_count": raw_count, "updated_at": updated_at, "frame": frame,
@@ -3516,6 +3534,7 @@ def lidar_points():
                              "roll": 0.0, "pitch": 0.0, "yaw": 0.0},
             "measurement_pose": measurement_pose,
             "measurement_timestamp": measurement_timestamp,
+            "measurement_age_s": measurement_age_s,
             "sensor_id": source[0] if source else None,
             "parent_actor_id": source[1] if source else None,
             "max_points": LIDAR_MAX_POINTS, "wire_points": LIDAR_WIRE_POINTS,

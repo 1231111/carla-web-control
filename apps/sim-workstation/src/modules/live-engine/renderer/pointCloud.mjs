@@ -139,7 +139,9 @@ export function normalizeFrame(data) {
   // second, near-identical copy on top of the first: the doubled dots z-fight
   // and the count pulses every time the oldest copy expires.
   const sweep = data.metadata?.sweep;
+  const age = data.metadata?.measurement_age_s;
   return { points, intensities, ego: data.ego, measurementPose: data.metadata?.measurement_pose, frame: data.frame, updatedAt: data.updated_at,
+    age: typeof age === 'number' && Number.isFinite(age) && age >= 0 ? age : null,
     mount: data.metadata?.sensor_mount,
     timestamp: Number.isFinite(data.metadata?.measurement_timestamp) ? data.metadata.measurement_timestamp : data.updated_at,
     height: Number.isFinite(sensorHeight) ? sensorHeight : SENSOR_HEIGHT, hasIntensity: points.length > 0 && intensities.every(v => v !== null),

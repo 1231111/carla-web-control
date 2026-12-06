@@ -16,7 +16,7 @@ let request: ReturnType<typeof vi.fn>
 const callbacks = { meta: vi.fn(), feed: vi.fn(), road: vi.fn(), overlay: vi.fn() }
 beforeEach(() => {
   vi.useFakeTimers(); vi.resetAllMocks()
-  scene = { setCloud: vi.fn(), setEgoVisible: vi.fn(), setActors: vi.fn(), setCameraGeometry: vi.fn(), setRoad: vi.fn(),
+  scene = { setCloud: vi.fn(), setEgoVisible: vi.fn(), setActors: vi.fn(), setAnchorPose: vi.fn(), setPoseSamples: vi.fn(), setCameraGeometry: vi.fn(), setRoad: vi.fn(),
     renderer: { domElement: document.createElement('canvas') }, overlay: { counts: { surfaces: 0, crosswalks: 0, actors: 0 }, setEgo: vi.fn() } }
   request = vi.fn(async (path: string) => response(path.endsWith('/road') ? road : measured()))
   feed = new LidarFeed(scene, callbacks, request as typeof fetch)
@@ -75,31 +75,47 @@ describe('native live LiDAR observation', () => {
     expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
     expect(scene.renderer.domElement.dataset.pointCount ?? callbacks.meta.mock.lastCall![0].count).toBe(2)
   })
-  it('reprojects the same scan when the actual ego pose changes, without refetching the scene', async () => {
+  it('keeps the scan fixed and feeds the scroll timeline when only the pose moves', async () => {
     feed.setContext(context); await flush()
     const before = vi.mocked(scene.setCloud).mock.lastCall![0].positions.slice()
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length
     feed.setContext({ ...context, ego: { ...ego, location: { x: 1, y: 0, z: 0 }, rotation: { yaw: 20, pitch: 3, roll: 2 } } })
-    const after = vi.mocked(scene.setCloud).mock.lastCall![0].positions
-    expect([...after]).not.toEqual([...before]); expect(request).toHaveBeenCalledTimes(2)
+    // No rebuild: the returned cloud is the scan as captured, and the scene is
+    // told to slide it. Reprojecting here is what used to freeze then jump.
+    expect([...vi.mocked(scene.setCloud).mock.lastCall![0].positions]).toEqual([...before])
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
+    const samples = vi.mocked(scene.setPoseSamples).mock.lastCall![0]
+    expect(samples).toHaveLength(2)
+    expect(samples[1].ego.location.x).toBe(1)
+    expect(request).toHaveBeenCalledTimes(2)
   })
-  it('anchor the cloud on the fast Actor-lane ego, not the slow telemetry pose', async () => {
+  it('anchors a new scan on the fast Actor-lane ego and never on telemetry', async () => {
     const fast = { ...ego, location: { x: 0, y: 0, z: 0 } }
     feed.setContext({ ...context, actorEgo: fast }); await flush()
-    const uploads = vi.mocked(scene.setCloud).mock.calls.length
-    // Same Actor-lane pose, only the 4 Hz telemetry pose moved: no rebuild at all.
-    feed.setContext({ ...context, actorEgo: fast, ego: { ...ego, location: { x: 3, y: 0, z: 0 } } })
-    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
-    // A new Actor-lane pose does rebuild, using that pose as the reprojection target.
-    feed.setContext({ ...context, actorEgo: { ...ego, location: { x: -2, y: 0, z: 0 } } })
-    expect(scene.setCloud).toHaveBeenCalledTimes(uploads + 1)
-    expect([...vi.mocked(scene.setCloud).mock.lastCall![0].positions]).not.toEqual([0, 0, 0])
+    const anchor = vi.mocked(scene.setAnchorPose).mock.lastCall![0]
+    expect(anchor.id).toBe(fast.id)
+    expect(anchor.location).toEqual(fast.location)
+    // The overlay is moved with the cloud, to the very same anchor object.
+    expect(vi.mocked(scene.setActors).mock.lastCall![1]).toBe(anchor)
   })
-  it('never reprojects through another actor when the fast lane reports a different vehicle', async () => {
+  it('never anchors on another actor when the fast lane reports a different vehicle', async () => {
     const foreign = { ...ego, id: 999, location: { x: 40, y: 40, z: 0 } }
     feed.setContext({ ...context, actorEgo: foreign }); await flush()
+    const anchored = vi.mocked(scene.setAnchorPose).mock.lastCall![0]
+    expect(anchored).not.toBe(foreign)
+    expect(anchored.id).toBe(ego.id)
+    // Moving that foreign pose must not rebuild or re-anchor the real scan.
     const uploads = vi.mocked(scene.setCloud).mock.calls.length
-    feed.setContext({ ...context, actorEgo: foreign, ego: { ...ego, location: { x: 0.5, y: 0, z: 0 } } })
-    expect(scene.setCloud).toHaveBeenCalledTimes(uploads + 1)
+    feed.setContext({ ...context, actorEgo: { ...foreign, location: { x: 41, y: 40, z: 0 } }, ego: { ...ego, location: { x: 0.5, y: 0, z: 0 } } })
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
+    expect(vi.mocked(scene.setAnchorPose).mock.lastCall![0].id).toBe(ego.id)
+  })
+  it('clears the anchor and the timeline when the scan source changes', async () => {
+    feed.setContext(context); await flush()
+    feed.setContext({ ...context, currentMap: 'Town03', ego: { ...ego, id: 56 } }); await flush()
+    const anchors = vi.mocked(scene.setAnchorPose).mock.calls.map(call => call[0])
+    expect(anchors).toContain(null)
+    expect(vi.mocked(scene.setPoseSamples).mock.calls.some(call => Array.isArray(call[0]) && call[0].length === 0)).toBe(true)
   })
   it('a source change aborts old requests and rejects their late scan/map values', async () => {
     const pending = deferred<Response>()

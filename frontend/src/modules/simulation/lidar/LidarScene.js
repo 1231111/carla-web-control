@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MAX_POINTS } from './pointCloud.mjs';
 import { WorldOverlay } from './WorldOverlay.js';
 import { poseOf } from './pointCloud.mjs';
+import { relativeTransform, samplePose } from './worldPose.mjs';
 
 function disposeTree(root) {
   const geometries = new Set(), materials = new Set(), textures = new Set();
@@ -28,6 +29,10 @@ export class LidarScene {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.setAnimationLoop(() => {
       if (this.disposed) return;
+      // Scans arrive at ~8 Hz but the display runs at 60: the world group is
+      // re-placed from the interpolated ego pose every frame so the cloud slides
+      // continuously instead of standing still and jumping once per scan.
+      this.scrollWorld();
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
     });
@@ -39,7 +44,15 @@ export class LidarScene {
     this.scene.add(new THREE.HemisphereLight(0xc3d4df, 0x35424e, 2));
     const modelLight = new THREE.DirectionalLight(0xddebf4, 1.5);
     modelLight.position.set(-6, 12, 4); this.scene.add(modelLight);
-    this.overlay = new WorldOverlay(this.scene);
+    // Everything measured about the world lives under one group. The car stays
+    // at the scene origin; this group carries the inverse of its motion, so the
+    // cloud, road, markings and Actor boxes move together and never drift apart.
+    this.world = new THREE.Group(); this.world.name = 'measured-world-scroll';
+    this.world.matrixAutoUpdate = false;
+    this.scene.add(this.world);
+    this.anchorPose = null; this.poseSamples = [];
+    this.scrollBasis = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+    this.overlay = new WorldOverlay(this.world);
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.1, 250);
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.enableDamping = true;
@@ -90,7 +103,7 @@ export class LidarScene {
     });
     this.cloud = new THREE.Points(geometry, material);
     this.cloud.frustumCulled = false;
-    this.scene.add(this.cloud);
+    this.world.add(this.cloud);
     this.ego = this.createEgoReference();
     this.scene.add(this.ego);
     this.ego.visible = false;
@@ -276,6 +289,48 @@ export class LidarScene {
     this.renderer.setSize(w, h, false);
   }
 
+  /** The pose the current cloud and overlay are anchored to. A scan is only
+   * exact in the frame it was captured in; this is that frame's ego pose. */
+  setAnchorPose(ego, t = 0) {
+    this.anchorPose = poseOf(ego) ? ego : null;
+    this.anchorTime = Number.isFinite(t) ? t : 0;
+    if (!this.anchorPose) this.resetWorldTransform();
+  }
+  /** Ascending `{t: seconds, ego}` samples plus the render delay that keeps the
+   * render instant inside the newest interpolation window. */
+  setPoseSamples(samples, lag = 0) {
+    this.poseSamples = Array.isArray(samples) ? samples : [];
+    this.poseLag = Number.isFinite(lag) && lag > 0 ? lag : 0;
+  }
+  resetWorldTransform() {
+    this.world.matrix.identity();
+    this.world.matrixWorldNeedsUpdate = true;
+    if (this.worldOffset !== '0,0') {
+      this.worldOffset = '0,0';
+      this.renderer.domElement.dataset.worldOffset = '0,0';
+    }
+  }
+  /** Re-place the measured world in the car's interpolated frame. */
+  scrollWorld() {
+    const t = performance.now() / 1000 - (this.poseLag || 0);
+    // Both ends come from the same interpolated timeline, so the transform is
+    // exactly identity at the instant a scan is anchored and then grows by one
+    // frame of travel per frame: no start offset, no per-sample correction.
+    const anchor = this.anchorPose ? (samplePose(this.poseSamples, this.anchorTime) || this.anchorPose) : null;
+    const now = samplePose(this.poseSamples, t) || anchor;
+    const relative = relativeTransform(anchor, now);
+    if (!relative) { this.resetWorldTransform(); return; }
+    for (let i = 0; i < 3; i += 1) this.scrollBasis[i].fromArray(relative.basis[i]);
+    this.world.matrix.makeBasis(this.scrollBasis[0], this.scrollBasis[1], this.scrollBasis[2]);
+    this.world.matrix.setPosition(relative.position[0], relative.position[1], relative.position[2]);
+    this.world.matrixWorldNeedsUpdate = true;
+    // Observability hook: metres the held world has slid behind the car.
+    const offset = `${relative.position[0].toFixed(3)},${relative.position[2].toFixed(3)}`;
+    if (offset !== this.worldOffset) {
+      this.worldOffset = offset;
+      this.renderer.domElement.dataset.worldOffset = offset;
+    }
+  }
   setCloud(data) {
     this.positions.set(data.positions); this.colors.set(data.colors);
     if (data.emphasis?.length) this.emphasis.set(data.emphasis);
