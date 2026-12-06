@@ -56,14 +56,28 @@ function retainedSnapshot(previous: LiveObject, incoming: LiveObject, elapsed: n
       age_ms: Math.max(plus(old.age_ms, elapsed) ?? 0, finite(next?.age_ms) ? next.age_ms : 0) } : next }
 }
 
+/** A replaceable lane that stops refreshing must not freeze rendered data.
+ * Three seconds is well beyond the Actor lane's 0.5 s heartbeat, so only a
+ * genuinely stalled publisher triggers the fallback, not a stationary world. */
+export const ACTORS_LANE_STALE_MS = 3000
+export function actorsSnapshotFresh(feed: LiveObject | null, receivedAtMs: number, now: number): boolean {
+  return !!feed && now - receivedAtMs < ACTORS_LANE_STALE_MS
+}
+
 export class LiveMessageReducer {
   status: LiveObject | null = null
   telemetry: LiveObject | null = null
   sensorFeed: LiveObject | null = null
+  /** Actor lane: the surrounding truth boxes at up to 10 Hz, independent of the
+   * two-second world snapshot. `ego` in this frame is the same-frame vehicle
+   * pose so boxes and anchor never come from different ticks. */
+  actorsFeed: LiveObject | null = null
   statusReceivedAtMs = 0
   telemetryReceivedAtMs = 0
+  actorsReceivedAtMs = 0
   source: Identity = { world: null, ego: null, connection: null }
   sourceGeneration = 0
+  private actorsFrame: number | null = null
   private observed: number | null = null
   private retired = new Set<string>()
   private sensorRetired = new Map<string, Set<string>>()
@@ -83,6 +97,7 @@ export class LiveMessageReducer {
       this.retired.add(sourceKey(previous))
       if (this.retired.size > 64) this.retired.delete(this.retired.values().next().value!)
       this.status = null; this.telemetry = null; this.sensorFeed = null
+      this.actorsFeed = null; this.actorsFrame = null; this.actorsReceivedAtMs = 0
       this.sensorRetired.clear(); this.sensorAt.clear(); this.statusReceivedAtMs = this.telemetryReceivedAtMs = 0
       this.sourceGeneration++
     }
@@ -93,6 +108,7 @@ export class LiveMessageReducer {
 
   accept(message: LiveObject, receivedAtMs: number, fromHttp = false): boolean {
     const normalized = normalizeDeliveredMessage(message)
+    if (!fromHttp && normalized.type === 'actors') return this.acceptActors(normalized, receivedAtMs)
     const isStatus = fromHttp || ((normalized.type === 'hello' || normalized.type === 'state') && object(normalized.status))
     const value: LiveObject = isStatus ? (fromHttp ? normalized : normalized.status) : normalized
     if (!isStatus && normalized.type !== 'sensor_telemetry') return false
@@ -109,6 +125,31 @@ export class LiveMessageReducer {
       }
     }
     return this.acceptSensors(value, receivedAtMs) || accepted
+  }
+
+  private acceptActors(value: LiveObject, now: number): boolean {
+    if (!Array.isArray(value.actors) || !finite(now)) throw new Error('Actor 通道格式无效')
+    const previousGeneration = this.sourceGeneration
+    if (!this.acceptSource(value, observationTime(value, value.time))) return false
+    const changedSource = previousGeneration !== this.sourceGeneration
+    const frame = finite(value.frame_id) ? value.frame_id : null
+    // An older frame can still arrive from a slower consumer lane; never let
+    // it pull the boxes back. The same frame repeated by the heartbeat is not a
+    // new observation, but it does keep the lane demonstrably alive.
+    if (frame !== null && this.actorsFrame !== null && frame < this.actorsFrame) return changedSource
+    if (!changedSource && frame !== null && frame === this.actorsFrame && this.actorsFeed) {
+      // Heartbeat on an unchanged frame: nothing to redraw, but the lane is
+      // demonstrably alive, so receipt time must not be counted as rejected.
+      this.actorsReceivedAtMs = now
+      return true
+    }
+    this.actorsFeed = {
+      actors: value.actors, frame_id: frame, simulation_time: finite(value.simulation_time) ? value.simulation_time : null,
+      ego: object(value.ego) ? value.ego : null, world_id: id(value.world_id), ego_id: id(value.ego_id),
+    }
+    this.actorsFrame = frame
+    this.actorsReceivedAtMs = now
+    return true
   }
 
   private acceptSensors(value: LiveObject, now: number): boolean {

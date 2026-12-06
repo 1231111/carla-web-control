@@ -9,7 +9,7 @@ import LiveSensorPanel from '../components/LiveSensorPanel.vue'
 import LiveCarlaControls from '../components/LiveCarlaControls.vue'
 import { controlSections, type ControlSection } from '../models/controlSections'
 const live = useLiveEngineStore()
-const { status, telemetry, sensorFeed, vehicleStatus, connected, statusReceivedAtMs, telemetryReceivedAtMs, vehicleReceivedAtMs } = storeToRefs(live)
+const { status, telemetry, sensorFeed, vehicleStatus, connected, statusReceivedAtMs, telemetryReceivedAtMs, vehicleReceivedAtMs, actors, actorEgo } = storeToRefs(live)
 const sensorsOpen = ref(true)
 const controlsOpen = ref(false), controlsMounted = ref(false)
 const section = ref<ControlSection>('driving')
@@ -39,7 +39,7 @@ onBeforeUnmount(() => live.release())
     <div class="live-viewports">
       <LiveDrivingViewport :status="vehicleStatus || status" :telemetry="telemetry" :sensor-feed="sensorFeed" :connected="connected"
         :status-received-at-ms="vehicleReceivedAtMs || statusReceivedAtMs" :telemetry-received-at-ms="telemetryReceivedAtMs" />
-      <LiveLidarViewport :connected="connected" :actors="status?.actors || []" :ego="status?.ego || null" :current-map="status?.current_map || ''" :camera-geometry="status?.camera_geometry || null" />
+      <LiveLidarViewport :connected="connected" :actors="actors" :ego="vehicleStatus?.ego || status?.ego || null" :actor-ego="actorEgo" :current-map="status?.current_map || ''" :camera-geometry="status?.camera_geometry || null" />
     </div>
     <div class="sensors-toolbar"><strong>传感器数据</strong><span>真实会话数据 · 延迟每3秒更新</span><button type="button" :aria-expanded="sensorsOpen" @click="sensorsOpen = !sensorsOpen">{{ sensorsOpen ? '收起' : '展开' }}</button></div>
     <LiveSensorPanel v-if="sensorsOpen" :status="status" :telemetry="telemetry" :sensor-feed="sensorFeed" :connected="connected"

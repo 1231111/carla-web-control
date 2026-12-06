@@ -63,4 +63,7 @@ export const liveEngineApi = {
   },
   setAutopilot: (enabled: boolean, expectedSource?: ExpectedSource, signal?: AbortSignal) => typeof enabled !== 'boolean'
     ? Promise.reject(new Error('自动驾驶开关必须为布尔值')) : control(`/autopilot/${enabled}`, {}, expectedSource, signal),
+  /** 显式解除安全停车粘性锁：只清锁并回到中性控制，不销毁车辆或场景。 */
+  resetSafety: (expectedSource?: ExpectedSource, signal?: AbortSignal) =>
+    control('/safety/reset', {}, expectedSource, signal),
 }

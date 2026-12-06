@@ -1432,3 +1432,33 @@ cd apps/sim-workstation && npm run build && npm run preview -- --port 4173 --hos
 - 测试：`backend/test_lidar_payload.py` 17 项（新增“半圈永不发布”“迟到分片不能重置当前圈”“按片配额保扇区”等；原 5 项按新语义重写），`test_lidar_lifecycle.py` 把“关圈”改成两片跨两个窗口；`frontend` 新增 `appendFrame` 整圈替换/兼容合并/重复轮询 3 项，`WorldOverlay.test.ts` 断言 `sizeAttenuation === false` 且点径 > 3。`pytest backend -k lidar` 44 passed；`live-engine` renderer 23 passed；`vue-tsc --noEmit` 通过；同源副本 sha256 一致。
 - 生效验证（14:32 重启网关，引擎 13984 未动）：20 帧全部 `complete=true`、`windows=1`、`span_s` 0.083~0.116；发布 **8.3 Hz**（时间戳 2.30 s 内 19 次），点数 **15999~16000** 恒定。
 - 边界：仍有 4/20 帧上线后缺 1~9 个 10° 扇区（`raw_count` 20~23k 的那几帧），这些扇区每格本来只有一两个回波，配额抽样后整格消失；视觉上是零点几个点，未做进一步改动，也没有把 `complete` 的定义收紧到“每格至少 N 个点”，否则稀疏路段会一直等到两个窗口才发布。`merged_bins/wire_bins/raw_bins` 这些诊断字段只在排查期间临时加过，最终版本已删除。
+
+## 前车绿框 2 秒迟滞：Actor 独立 10 Hz 通道（2026-12-06 夜）
+
+- 现象：自车已走 0.25 s 的 `sensor_telemetry`，周围车辆绿框仍挂 2 s 的 `state`，视觉上框被拖住两秒。
+- 后端：`bootstrap.actors_snapshot()` 只读一次客户端缓存的 `world.get_snapshot()`，同帧取全部 Actor 位姿与自车位姿，不逐 Actor RPC；帧里找不到当前自车就返回空，不套旧锚点；采集期间世界/自车变化直接抛错。`realtime_delivery` 新增 `actors` 主题（`interval=0.1`、`heartbeat=0.5`，进 `_REPLACEABLE_KINDS`，慢客户端只留最新帧），无订阅者不采集。
+- 前端：`merge.acceptActors` 用独立槽，旧帧不回退、同帧心跳只续新鲜度、世界/自车切换清空并挡住旧源回灌；`liveEngine` 暴露 `actors/actorEgo/actorsFrame`，通道停推超 3 s 才回退到世界快照；`LidarFeed` 用 `actorEgo` 摆框（与框同帧），点云仍走 4 Hz 车姿，避免 10 Hz 重建 16k 点。
+- 实测（重启网关后）：3 s 收到 26 条 `actors`，间隔 p50 **113 ms**、`frame_id` 严格递增无重复；`actors_snapshot` p50 **0.41 ms**、p95 1.18 ms；单帧 4.7 KB（4 个 Actor），序列化 p50 0.10 ms；投递年龄 2.8–5.8 ms。
+- 测试：后端新增 `test_fast_actor_lane.py` 5 项 + 投递通道 3 项（450 通过）；前端 `merge` / `liveEngine` 各补用例（843 通过）、`vue-tsc` 通过。
+- 边界：`prepared_age_actors` 偶发 59–235 ms，仍受 `state` 那条 400 KB JSON 每 2 s 抢 GIL 影响；点云与自车模型仍是 4 Hz。
+
+## 碰撞后“卡死、车也不能后退”：安全停车锁没有脱离路径（2026-12-06 夜）
+
+- 用户贴图：右侧面板红字 `Safety stop requires an explicit reset`，车辆停在原地，倒车无效。
+- 取证：`/api/status` 的 `safety.emergency_stop=true`、`reason=安全停车：被测车辆发生碰撞，目标=static.car`；`POST /api/control {"reverse":true,...}` 返回 **409 `safety_latched`**，车辆保持 `brake=1`。日志里同一秒内连续 5–9 条“被测车辆安全刹停”，都在每次控制尝试时成串出现。
+- 根因一（后端）：碰撞回调对“持续接触”逐 tick 都会触发；唯一清锁入口 `reset_world` 会 `cleanup_all()` 把 ego 一起销毁，没有“只清锁、保留车辆”的路径。于是解除后车辆还压着 `static.car`，下一次微动立刻重新锁死。
+- 根因二（前端）：`LiveCarlaControls` 手动控制把 `reverse` 硬编码为 `false`，面板没有倒车挡；也没有解除安全停车的按钮；门禁英文原文被 `clean()` 原样显示。
+- 修复（后端 `bootstrap.py`）：新增 `POST /api/safety/reset`（`protect(allow_safety=True)`），顺序固定为“先清平台状态 → `mutation_gate.clear_safety()` → 施加中性控制（throttle 0/brake 0/hand_brake false）”，不销毁车辆、不重建世界；`emergency_stop_actor` 记录触发碰撞的对方 Actor，解除时只给**同一个 Actor** 6 s 脱困宽限（`collision_release_actor/until`），换目标撞上仍立刻锁死；`connect/spawn/cleanup_all` 清空这三个字段。
+- 修复（前端）：`LiveCarlaControls` 新增“挡位：前进/倒车”切换，手动与倒车指令都带 `reverse`；安全停车时显示原因和“解除安全停车并恢复行驶”按钮（`live-safety-reset`）；门禁英文原因映射为中文。`CarlaRunPanel` 同样翻译门禁原因，并在换源锁出现后自动重读一次会话（只读），不再永久停在“已禁止写入”。
+- 实测（重启网关，ego 27 保留）：`/api/safety/reset` → `ok=true`、`active=false`；随后 `reverse=true throttle=0.45` 被接受，位置 (23.30, −55.56) → (32.53, −61.94)，后退 **11.4 m**、速度 5.63 m/s，全程 `emergency_stop=false`；继续后退撞到 `static.vegetation` 时仍正确锁死（不同 Actor 不走宽限）。复位并 `brake=1` 后连续 3.2 s 轮询保持 `false`、速度 0。
+- 测试：新增 `backend/test_safety_reset.py` 8 项（清锁顺序、保车、中性控制、无车拒绝、持续接触不重锁、换目标仍锁、宽限过期再锁、无来源不动作）；后端全量 449 通过（`test_execution_service`/`test_proximity_sensor`/`test_realtime_delivery`/`test_realtime_isolation`/`test_wasm_brake_plugin` 共 9 条在并发跑前端测试时超时，单独复跑 82 项全过）；前端 846 通过、`vue-tsc --noEmit` 通过。
+- 边界：宽限只认同一 Actor 且仅 6 s；超时仍贴着障碍会再锁。`/api/control` 的粘性（apply 一次持续生效）未改，倒车后仍需显式 `brake=1` 才停车。ego 与 `static.car` 的初始贴靠位置未处理（`_pick_best_spawn_point` 不检查占用）。
+
+## 点云“车周围黑圈一卡一卡”：近场盲区 + 三个时钟错位（2026-12-07 凌晨）
+
+- 现象：右屏自车周围一圈黑洞，边缘走动时一跳一跳。
+- 黑圈不是绘制 bug：现场读传感器属性 `channels=128 / lower_fov=-30 / upper_fov=10 / rot=10 Hz`，安装高度 2.454 m → 最低线落到地面的半径 `2.454 / tan(30°) = 4.25 m`。实测 `/api/lidar` 一帧 16000 点里，地面高度带（z≈−2.45）的回波最小半径 3.51 m、1% 分位 3.89 m，3–4 m 只有 169 点；圈内确实没有地面回波，所以看到的是背景色 `#03070b`，不是阴影也不是路面缺失（路面网格在 0.1 透明度下本来就近乎不可见）。
+- “一卡一卡”来自三个时钟：点云整圈发布 8.3 Hz（`state` 2 s、`actors` p50 112 ms / 8.9 Hz、`sensor_telemetry` p50 262 ms / 3.8 Hz，现场 WS 实测）。点云重投影原来用 `sensor_telemetry` 的 4 Hz 自车位姿，最旧可差 262 ms；道路/绿框却用 8.9 Hz 的 Actor 车姿。三层各自按不同节拍推进，速度 5 m/s 时点位与黑圈边缘相对车会跳 1 m 以上，还会与路面标线错开，视觉上就是“边缘一卡一卡”。整圈替换没有插值，8–10 Hz 的台阶在 60 fps 上也是“定格几帧再跳”。
+- 修复（本轮，前端）：`LidarFeed.renderEgo()` 统一用 Actor 通道的自车位姿（`actorEgo ?? ego`，且必须与 telemetry 的 ego id 一致，防止拿别人的位姿重投影）；`setContext` 的 poseKey 与 `buildCloud` 的 target 都改用这个位姿。点云、绿框、路面从此只有一个自车时钟，相对滑动消失；重建仍只在新帧或位姿变化时触发（单次 `buildCloud` 实测 6.5 ms，8.9 Hz 约 58 ms/s）。
+- 测试：`LidarFeed.test.ts` 新增 2 项（只有 telemetry 动不重建、Actor 车姿动才重建；快通道报的是别的车时回退 telemetry），11 项通过；`live-engine` 166/167（`brakeWasm` 50 ms 试运行在并发下偶发超时，单独复跑 5 项通过）；`vue-tsc --noEmit` 通过。
+- 边界：本修复只消除“层与层错位”。世界仍按 8.9 Hz 台阶推进（自车模型固定在原点，周围世界一跳一跳）。要 60 fps 连续滚动，需要把点云钉在扫描帧、世界根节点按自车位姿每帧插值平移（约 100 行，改 LidarScene + LidarFeed），未做。盲区本身可改 `lower_fov`（−30° → −40° 时半径 2.92 m，−45° 时 2.45 m）或降低安装高度，会改变传感器模型与点分布，未动。

@@ -82,6 +82,25 @@ describe('native live LiDAR observation', () => {
     const after = vi.mocked(scene.setCloud).mock.lastCall![0].positions
     expect([...after]).not.toEqual([...before]); expect(request).toHaveBeenCalledTimes(2)
   })
+  it('anchor the cloud on the fast Actor-lane ego, not the slow telemetry pose', async () => {
+    const fast = { ...ego, location: { x: 0, y: 0, z: 0 } }
+    feed.setContext({ ...context, actorEgo: fast }); await flush()
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length
+    // Same Actor-lane pose, only the 4 Hz telemetry pose moved: no rebuild at all.
+    feed.setContext({ ...context, actorEgo: fast, ego: { ...ego, location: { x: 3, y: 0, z: 0 } } })
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
+    // A new Actor-lane pose does rebuild, using that pose as the reprojection target.
+    feed.setContext({ ...context, actorEgo: { ...ego, location: { x: -2, y: 0, z: 0 } } })
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads + 1)
+    expect([...vi.mocked(scene.setCloud).mock.lastCall![0].positions]).not.toEqual([0, 0, 0])
+  })
+  it('never reprojects through another actor when the fast lane reports a different vehicle', async () => {
+    const foreign = { ...ego, id: 999, location: { x: 40, y: 40, z: 0 } }
+    feed.setContext({ ...context, actorEgo: foreign }); await flush()
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length
+    feed.setContext({ ...context, actorEgo: foreign, ego: { ...ego, location: { x: 0.5, y: 0, z: 0 } } })
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads + 1)
+  })
   it('a source change aborts old requests and rejects their late scan/map values', async () => {
     const pending = deferred<Response>()
     request.mockImplementationOnce(() => pending.promise)

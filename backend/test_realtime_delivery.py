@@ -292,6 +292,58 @@ class SharedPreparationTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(hub.world._thread.is_alive())
         self.assertFalse(hub.telemetry._thread.is_alive())
 
+    async def test_actor_lane_updates_between_two_second_world_snapshots(self):
+        actor_reads = []
+        def status():
+            return {"connected": True, "ego": {"id": 7}, "frame_id": 10,
+                    "actors": [{"id": 8, "location": {"x": 0.0}}]}
+        def actors():
+            sample = len(actor_reads) + 1
+            actor_reads.append(sample)
+            # A moving lead vehicle: every read is a new world frame.
+            return {"world_id": "world-a", "ego_id": 7, "frame_id": 100 + sample,
+                    "simulation_time": sample * .1, "ego": {"id": 7, "location": {"x": sample}},
+                    "actors": [{"id": 8, "location": {"x": float(sample)}}]}
+        hub = self.hub(status, None, actors_reader=actors)
+        socket, _writer = self.subscribe(hub)
+        await until(lambda: sum(item["type"] == "actors" for item in socket.sent) >= 3, timeout=2.)
+        frames = [item["frame_id"] for item in socket.sent if item["type"] == "actors"]
+        self.assertEqual(frames, sorted(set(frames)), "Actor frames must never repeat or go backwards")
+        snapshots = [item for item in socket.sent if item["type"] == "state"]
+        self.assertLessEqual(len(snapshots), 1, "the two-second world lane must not be the Actor source")
+        payload = next(item for item in socket.sent if item["type"] == "actors")
+        self.assertEqual(payload["ego"]["id"], 7, "the same-frame vehicle pose must ride along")
+        self.assertEqual(payload["actors"][0]["id"], 8)
+        self.assertIsInstance(payload["delivery_age_ms"], (int, float))
+
+    async def test_actor_lane_reuses_one_message_for_an_unchanged_frame(self):
+        reads = []
+        def actors():
+            reads.append(1)
+            return {"world_id": "world-a", "ego_id": 7, "frame_id": 42, "simulation_time": 1.,
+                    "ego": {"id": 7}, "actors": [{"id": 8}]}
+        hub = self.hub(lambda: {"connected": True, "ego": {"id": 7}}, None, actors_reader=actors)
+        socket, _writer = self.subscribe(hub)
+        await until(lambda: any(item["type"] == "actors" for item in socket.sent), timeout=1.)
+        await asyncio.sleep(.45)
+        sent = sum(item["type"] == "actors" for item in socket.sent)
+        self.assertGreaterEqual(len(reads), 3, "the lane must keep polling a stationary world")
+        self.assertEqual(sent, 1, "an unchanged frame is encoded and sent once, not ten times")
+
+    async def test_actor_lane_pauses_without_subscribers(self):
+        reads = []
+        hub = self.hub(lambda: {"connected": True}, None,
+                       actors_reader=lambda: (reads.append(1), {"world_id": "w", "actors": []})[-1])
+        _socket, writer = self.subscribe(hub)
+        await until(lambda: bool(reads))
+        hub.unsubscribe(writer)
+        await asyncio.sleep(.02)
+        count = len(reads)
+        await asyncio.sleep(.3)
+        self.assertEqual(len(reads), count)
+        self.assertTrue(hub.close())
+        self.assertFalse(hub.actors._thread.is_alive())
+
     async def test_reliable_encoder_is_bounded_and_cancelled_queued_work_is_skipped(self):
         metrics = DeliveryMetrics(); encoder = BoundedEncoder(metrics, capacity=2)
         entered, release = threading.Event(), threading.Event(); self.gates.append(release)

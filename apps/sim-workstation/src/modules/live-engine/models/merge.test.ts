@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LiveMessageReducer, normalizeDeliveredMessage } from './merge'
+import { LiveMessageReducer, actorsSnapshotFresh, normalizeDeliveredMessage } from './merge'
 
 const sensor = (frame = 10, extra = {}) => ({ status: 'live', source: 'carla', frame, received_at: 100 + frame,
   age_ms: 20, measurement_time: frame / 10, sensor_id: 36, parent_id: 34, generation: 1, values: { point_count: 37247 }, ...extra })
@@ -114,5 +114,51 @@ describe('真实引擎原包合并与来源保护', () => {
     expect(merge.telemetry?.sensors.lidar.sensor_id).toBe(36)
     expect(merge.telemetry?.sensors.lidar.generation).toBe(1)
     expect(merge.telemetry?.sensors.lidar.values.point_count).toBe(37247)
+  })
+})
+
+const actorFrame = (frame: number, extra = {}) => ({ type: 'actors', time: 210, world_id: 'world-a', ego_id: 34,
+  frame_id: frame, simulation_time: frame / 20, ego: { id: 34, location: { x: frame, y: 0, z: 0 }, rotation: { yaw: 0 } },
+  actors: [{ id: 50, location: { x: frame, y: 0.5, z: 0 }, size: { length: 4.6, width: 2, height: 1.6 } }], ...extra })
+
+describe('Actor 高频通道', () => {
+  it('Actor 帧带同帧自车位姿，独立于两秒世界快照', () => {
+    const merge = new LiveMessageReducer(); merge.accept(status({ world_id: 'world-a', actors: [{ id: 50, location: { x: 0 } }] }), 1000, true)
+    expect(merge.accept(actorFrame(420), 1100)).toBe(true)
+    expect(merge.actorsFeed?.actors[0].location.x).toBe(420)
+    expect(merge.actorsFeed?.ego.location.x).toBe(420)
+    expect(merge.actorsFeed?.frame_id).toBe(420)
+    expect(merge.actorsReceivedAtMs).toBe(1100)
+    // A two-second world snapshot still carrying old boxes must not rewind them.
+    merge.accept(status({ world_id: 'world-a', frame_id: 167500, actors: [{ id: 50, location: { x: 0 } }] }), 1200, true)
+    expect(merge.actorsFeed?.actors[0].location.x).toBe(420)
+  })
+  it('旧帧不倒退；同帧心跳只续新鲜度不重设数据', () => {
+    const merge = new LiveMessageReducer(); merge.accept(status(), 1000, true)
+    merge.accept(actorFrame(420), 1100)
+    const feed = merge.actorsFeed
+    expect(merge.accept(actorFrame(419), 1150)).toBe(false)
+    expect(merge.actorsFeed).toBe(feed); expect(merge.actorsReceivedAtMs).toBe(1100)
+    expect(merge.accept(actorFrame(420), 1200)).toBe(true)
+    expect(merge.actorsFeed).toBe(feed); expect(merge.actorsReceivedAtMs).toBe(1200)
+  })
+  it('世界或自车切换后不残留旧 Actor 帧，旧源倒灌同 id 也不接', () => {
+    const merge = new LiveMessageReducer(); merge.accept(status({ world_id: 'world-a' }), 1000, true)
+    merge.accept(actorFrame(420), 1100)
+    merge.accept(actorFrame(421, { world_id: 'world-b' }), 1200)
+    expect(merge.actorsFeed?.frame_id).toBe(421); expect(merge.actorsFeed?.world_id).toBe('world-b')
+    expect(merge.accept(actorFrame(422, { world_id: 'world-a' }), 1300)).toBe(false)
+    expect(merge.actorsFeed?.frame_id).toBe(421)
+  })
+  it('Actor 载荷非数组立即报错，不静默清空渲染', () => {
+    const merge = new LiveMessageReducer()
+    expect(() => merge.accept({ type: 'actors', frame_id: 1, actors: null }, 1000)).toThrow('Actor 通道')
+  })
+  it('通道停推三秒算过期，静止世界的 0.5 秒心跳不算', () => {
+    const feed = { actors: [], frame_id: 1 }
+    expect(actorsSnapshotFresh(null, 0, 5000)).toBe(false)
+    expect(actorsSnapshotFresh(feed, 1000, 1499)).toBe(true)
+    expect(actorsSnapshotFresh(feed, 1000, 3500)).toBe(true)
+    expect(actorsSnapshotFresh(feed, 1000, 4000)).toBe(false)
   })
 })

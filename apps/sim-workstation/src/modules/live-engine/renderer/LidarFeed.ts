@@ -1,7 +1,7 @@
 import { appendFrame, buildCloud, normalizeFrame, sourceMismatch, STALE_AFTER_MS } from './pointCloud.mjs'
 import type { CloudData, NormalizedFrame } from './pointCloud.mjs'
 
-export interface LidarContext { connected: boolean; actors: any[]; ego: any; currentMap: string; cameraGeometry: any }
+export interface LidarContext { connected: boolean; actors: any[]; ego: any; actorEgo?: any; currentMap: string; cameraGeometry: any }
 export interface LidarMeta { count: number; frame: number | null; intensity: boolean; scans: number }
 export interface LidarFeedStatus { state: 'waiting' | 'live' | 'stale'; message: string; received: number }
 export interface OverlayCounts { surfaces: number; crosswalks: number; actors: number; markings?: number; trafficLights?: number }
@@ -52,9 +52,16 @@ export class LidarFeed {
     if (this.disposed) return
     const key = JSON.stringify([value.connected, value.currentMap, value.ego?.id])
     this.context = value
-    this.scene.setActors(value.connected ? value.actors : [], value.ego)
+    // Boxes, their anchor and the cloud's reprojection all use the Actor lane's
+    // ego pose, so the two layers never disagree about where the car is.
+    this.scene.setActors(value.connected ? value.actors : [], value.actorEgo ?? value.ego)
     this.scene.setCameraGeometry(value.cameraGeometry)
-    const pose = JSON.stringify([value.ego?.id, value.ego?.location, value.ego?.rotation])
+    // Reprojection must use the freshest ego pose, not the 4 Hz telemetry one:
+    // a 250 ms stale anchor at walking speed slides the whole cloud (and the
+    // near-field blind zone's edge) up to a metre against the car and the road
+    // overlay, which is exactly the reported "black ring stutters" look.
+    const anchor = this.renderEgo()
+    const pose = JSON.stringify([anchor?.id, anchor?.location, anchor?.rotation])
     if (pose !== this.poseKey && this.history.length) this.refreshCloud()
     this.poseKey = pose
     this.callbacks.overlay({ ...this.scene.overlay.counts })
@@ -72,13 +79,20 @@ export class LidarFeed {
   setColor(color: string) { this.settings.color = color; this.refreshCloud() }
   setRange(range: number) { this.settings.range = range; this.refreshCloud() }
   private active(epoch: number) { return !this.disposed && epoch === this.epoch }
+  /** Fast Actor-lane ego when it belongs to the same vehicle; otherwise telemetry. */
+  private renderEgo() {
+    const fast = this.context.actorEgo, slow = this.context.ego
+    if (!fast) return slow
+    if (fast.id !== undefined && slow?.id !== undefined && String(fast.id) !== String(slow.id)) return slow
+    return fast
+  }
   private clearCloud() {
     this.history = []; this.lastFrame = null; this.lastUpdatedAt = null; this.lastNewAt = 0
     this.refreshCloud()
   }
   private refreshCloud() {
     if (this.disposed) return
-    const cloud = buildCloud(this.history, this.settings.color, this.settings.range, this.context.ego)
+    const cloud = buildCloud(this.history, this.settings.color, this.settings.range, this.renderEgo())
     this.scene.setCloud(cloud)
     this.scene.setEgoVisible(this.history.length > 0)
     const latest = this.history[this.history.length - 1]

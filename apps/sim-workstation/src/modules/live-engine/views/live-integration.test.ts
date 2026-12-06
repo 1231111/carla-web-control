@@ -7,7 +7,7 @@ import { liveEngineApi } from '../services/liveEngine'
 import LiveControlView from './LiveControlView.vue'
 import LiveWorkstationView from './LiveWorkstationView.vue'
 vi.mock('../services/liveEngine', async importOriginal => ({ ...await importOriginal<any>(),
-  liveEngineApi: { getStatus: vi.fn(), manualControl: vi.fn(), setAutopilot: vi.fn() },
+  liveEngineApi: { getStatus: vi.fn(), manualControl: vi.fn(), setAutopilot: vi.fn(), resetSafety: vi.fn() },
 }))
 const session = () => ({ connected: true, connected_at: 100, current_map: 'Town10HD_Opt', ego: { id: 34, speed_mps: 0 }, actors: [],
   camera_geometry: { camera_id: 42 }, autopilot_enabled: false, ai_loop: { enabled: false }, safety: { emergency_stop: false } })
@@ -31,7 +31,7 @@ function setup(component: any, realRunPanel = false) {
   } } })
   return { wrapper, live, release }
 }
-beforeEach(() => { vi.resetAllMocks(); vi.mocked(liveEngineApi.manualControl).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.setAutopilot).mockResolvedValue({ ok: true }) })
+beforeEach(() => { vi.resetAllMocks(); vi.mocked(liveEngineApi.manualControl).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.setAutopilot).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.resetSafety).mockResolvedValue({ ok: true }) })
 afterEach(() => vi.unstubAllGlobals())
 describe('Vue统一真实工作站与车辆运行', () => {
   it('顶栏四项配置同页可达，切换保留参与者草稿、租约与双视口', async () => {
@@ -147,6 +147,39 @@ describe('Vue统一真实工作站与车辆运行', () => {
     await wrapper.get('[data-testid="live-manual-send"]').trigger('click'); await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('车辆来源已变化')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+  it('安全停车锁死时给出解除入口，点击只清锁不销毁车辆', async () => {
+    const { wrapper, live } = setup(LiveControlView)
+    live.status = { ...session(), safety: { emergency_stop: true, reason: '安全停车：被测车辆发生碰撞，目标=static.car' } }
+    await flushPromises()
+    expect(wrapper.get('[data-testid="live-manual-send"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="live-autopilot-start"]').attributes('disabled')).toBeDefined()
+    const banner = wrapper.get('[data-testid="live-safety-reset"]')
+    expect(banner.text()).toContain('解除安全停车')
+    expect(wrapper.text()).toContain('目标=static.car')
+    await banner.trigger('click'); await flushPromises()
+    expect(liveEngineApi.resetSafety).toHaveBeenCalledWith(live.status, expect.any(AbortSignal))
+    expect(liveEngineApi.manualControl).not.toHaveBeenCalled()
+    expect(wrapper.get('[role="status"]').text()).toContain('安全停车锁已解除')
+    wrapper.unmount()
+  })
+  it('倒车挡把 reverse=true 交给引擎，制动按钮仍固定为空挡', async () => {
+    const { wrapper, live } = setup(LiveControlView)
+    await wrapper.get('[data-testid="live-reverse-toggle"]').trigger('click')
+    expect(wrapper.get('[data-testid="live-reverse-toggle"]').text()).toContain('倒车')
+    await wrapper.get('[data-testid="live-manual-send"]').trigger('click'); await flushPromises()
+    expect(liveEngineApi.manualControl).toHaveBeenCalledWith({ throttle: 0, steer: 0, brake: 0, reverse: true, hand_brake: false }, live.status, expect.any(AbortSignal))
+    expect(wrapper.get('[role="status"]').text()).toContain('倒车')
+    wrapper.unmount()
+  })
+  it('引擎门禁的英文原因翻成中文，不给操作员裸英文', async () => {
+    vi.mocked(liveEngineApi.manualControl).mockRejectedValue(new Error('Safety stop requires an explicit reset'))
+    const { wrapper } = setup(LiveControlView)
+    await wrapper.get('[data-testid="live-manual-send"]').trigger('click'); await flushPromises()
+    const alert = wrapper.get('[role="alert"]').text()
+    expect(alert).toContain('安全停车锁未解除')
+    expect(alert).not.toContain('Safety stop')
     wrapper.unmount()
   })
 })

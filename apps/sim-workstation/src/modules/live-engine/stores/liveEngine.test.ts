@@ -47,6 +47,21 @@ describe('统一Pinia真实引擎订阅', () => {
     const stop = store.acquire(); stop(); resolve(snapshot()); await Promise.resolve(); await Promise.resolve()
     expect(store.status).toBeNull()
   })
+  it('Actor 通道独立于世界快照，慢状态不回退绿框位置', async () => {
+    const store = make(); store.acquire(); await Promise.resolve(); await Promise.resolve()
+    const socket = FakeSocket.instances[0]
+    expect(store.actors).toEqual([])
+    socket.emit({ type: 'state', status: snapshot({ world_id: 'world-a', frame_id: 100, actors: [{ id: 50, location: { x: 0 } }],
+      status_freshness: { updated_at: 120, sequence: 3, age_ms: 20 } }) })
+    expect(store.actors[0].location.x).toBe(0)
+    socket.emit({ type: 'actors', world_id: 'world-a', ego_id: 34, frame_id: 140,
+      ego: { id: 34, location: { x: 12, y: 0, z: 0 }, rotation: { yaw: 0 } }, actors: [{ id: 50, location: { x: 12 } }] })
+    expect(store.actors[0].location.x).toBe(12); expect(store.actorEgo.location.x).toBe(12); expect(store.actorsFrame).toBe(140)
+    socket.emit({ type: 'state', status: snapshot({ world_id: 'world-a', frame_id: 160, actors: [{ id: 50, location: { x: 0 } }],
+      status_freshness: { updated_at: 121, sequence: 4, age_ms: 20 } }) })
+    expect(store.actors[0].location.x).toBe(12)
+    expect(store.rejectedMessages).toBe(0)
+  })
   it('WS状态与独立telemetry分开推送，坏消息有诊断不伪造离线', async () => {
     const store = make(); store.acquire(); await Promise.resolve(); await Promise.resolve()
     const socket = FakeSocket.instances[0]; socket.onopen?.(); expect(store.wsState).toBe('open')

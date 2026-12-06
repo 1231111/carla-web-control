@@ -15,6 +15,7 @@ const busy = ref(false), error = ref(''), message = ref(''), uncertain = ref(fal
 const now = ref(performance.now()), checkedAt = ref<number | null>(null)
 let disposed = false, generation = 0, controller: AbortController | null = null, readController: AbortController | null = null
 let timer: ReturnType<typeof setInterval> | undefined, readTimer: ReturnType<typeof setTimeout> | undefined
+let recoveryTimer: ReturnType<typeof setTimeout> | undefined
 const source = computed(() => currentGatewaySource(props.status, props.sensorFeed, props.statusReceivedAtMs, now.value))
 const sourceKey = computed(() => source.value ? JSON.stringify(source.value) : '')
 const sourceConfirmed = computed(() => !!(session.value?.connected && source.value && sameGatewaySource(session.value.source, source.value) && !sourceChanged.value))
@@ -91,6 +92,13 @@ function acceptRun(value: RunRecord) {
   if (!value || value.executionTarget !== 'carla-gateway' || !value.id) throw new Error('响应不是当前CARLA Run，未接受状态')
   run.value = value
 }
+const gateMessages: [RegExp, string][] = [
+  [/Safety stop requires an explicit reset/i, '安全停车锁未解除：先在「车辆运行控制 → 引擎自动驾驶」里解除安全停车，再操作Run'],
+  [/Safety stop blocks further execution writes/i, '安全停车锁未解除：Run 写入被拒绝，请先解除安全停车'],
+  [/Safety stop requires explicit reconciliation before execution/i, '安全停车锁未解除：需先解除安全停车再对账执行'],
+]
+const humanize = (value: string) => gateMessages.reduce((text, [pattern, next]) => text.replace(pattern, next),
+  String(value).replace(/carla/gi, '仿真引擎'))
 async function perform(operation: (signal: AbortSignal) => Promise<void>, writing = false) {
   if (disposed || busy.value) return
   readController?.abort(); readController = null
@@ -99,7 +107,7 @@ async function perform(operation: (signal: AbortSignal) => Promise<void>, writin
   try { await operation(owned.signal) }
   catch (cause) {
     if (!disposed && generation === version && !owned.signal.aborted) {
-      error.value = cause instanceof Error ? cause.message : String(cause)
+      error.value = humanize(cause instanceof Error ? cause.message : String(cause))
       if (writing) uncertain.value = true
     }
   } finally { if (controller === owned) controller = null; if (!disposed) busy.value = false }
@@ -193,9 +201,13 @@ watch(sourceKey, (next, previous) => {
   sourceChanged.value = true
   if (ownsWorld.value) uncertain.value = true
   error.value = '真实来源已变化或断线；已禁止继续写入，请刷新会话并对账原Run。'
+  // 换源锁只拦写入，读会话是安全的。来源稳定后自动重读一次，避免面板
+  // 永久停在“已禁止写入”，让操作员误以为必须重开页面。
+  if (recoveryTimer) clearTimeout(recoveryTimer)
+  recoveryTimer = setTimeout(() => { if (!disposed && !busy.value) void refresh() }, 400)
 }, { flush: 'sync' })
 onMounted(() => { void refresh(); scheduleRead(); timer = setInterval(() => { now.value = performance.now() }, 500) })
-onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); readController?.abort(); if (timer) clearInterval(timer); if (readTimer) clearTimeout(readTimer) })
+onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); readController?.abort(); if (timer) clearInterval(timer); if (readTimer) clearTimeout(readTimer); if (recoveryTimer) clearTimeout(recoveryTimer) })
 </script>
 
 <template>

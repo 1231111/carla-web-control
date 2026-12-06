@@ -46,6 +46,7 @@ class RealtimeGatewayDependencies:
     status_cache: LatestSnapshotCache | None = None
     control_timeout: float = 2.0
     sensor_telemetry_snapshot: Callable[[], dict] | None = None
+    actors_snapshot: Callable[[], dict] | None = None
     send_timeout: float = 2.0
     reliable_queue_capacity: int = 16
 
@@ -102,6 +103,7 @@ def delivery_hub():
             # Read through dependencies so a fixture/service can enable the
             # optional channel before its first subscription without rebuilding.
             dependencies.sensor_telemetry_snapshot,
+            actors_reader=dependencies.actors_snapshot,
             revision=getattr(dependencies.status_cache, "revision", None),
             send_timeout=dependencies.send_timeout,
             reliable_capacity=dependencies.reliable_queue_capacity)

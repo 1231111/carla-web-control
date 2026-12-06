@@ -353,6 +353,11 @@ class CarlaState:
     frozen_camera_frame: bytes | None = None
     emergency_stop_active: bool = False
     emergency_stop_reason: str = ""
+    # 触发安全停车的对方 Actor。解除安全停车后，只对“同一个” Actor 给一段
+    # 脱困宽限：车辆还贴着它时每一次微动都会重新上报碰撞，否则倒车会被立刻再锁死。
+    emergency_stop_actor: int | None = None
+    collision_release_actor: int | None = None
+    collision_release_until: float = 0.0
     # 激光雷达点云缓存（双屏 RViz 视图用）。lidar_callback 在 CARLA 传感器
     # 线程里写入，GET /api/lidar 读取；只缓存最新一帧，最多保留 60000 个真实回波。
     lidar_points: list = field(default_factory=list)
@@ -1049,7 +1054,7 @@ def collision_source():
             getattr(state.world, "id", None), getattr(state.ego, "id", None))
 
 
-def apply_ego_emergency_brake(reason: str, source=None):
+def apply_ego_emergency_brake(reason: str, source=None, actor_id: int | None = None):
     """对被测车执行安全刹停，并锁住后续油门指令。
 
     这是仿真测试平台的安全底线：被测车碰撞到行人、车辆或障碍物后，
@@ -1068,6 +1073,9 @@ def apply_ego_emergency_brake(reason: str, source=None):
             ego.apply_control(carla.VehicleControl(throttle=0.0, steer=0.0, brake=1.0, hand_brake=True))
             state.emergency_stop_active = True
             state.emergency_stop_reason = reason
+            # 重新施加刹停时不要丢掉最初触发碰撞的 Actor，否则解除后没有宽限对象。
+            if actor_id is not None:
+                state.emergency_stop_actor = actor_id
             state.last_error = reason
             record_event("safety", reason, {"ego": actor_snapshot(state.ego)})
         logger.warning("被测车辆安全刹停：%s", reason)
@@ -1084,10 +1092,16 @@ def ego_collision_callback(event, source=None):
     try:
         other_actor = getattr(event, "other_actor", None)
         other_type = getattr(other_actor, "type_id", "unknown")
+        other_id = getattr(other_actor, "id", None)
         reason = f"安全停车：被测车辆发生碰撞，目标={other_type}"
         if source is None:
             return
-        apply_ego_emergency_brake(reason, source=source)
+        # 车辆还压着刚解除的那个 Actor 时，每一次细微移动都会重新上报碰撞。
+        # 只对同一个 Actor 给脱困宽限，换一个目标撞上仍然立刻锁死。
+        if other_id is not None and other_id == state.collision_release_actor \
+                and time.monotonic() < state.collision_release_until:
+            return
+        apply_ego_emergency_brake(reason, source=source, actor_id=other_id)
     except Exception as exc:
         log_backend_exception("ego_collision_callback", exc)
 
@@ -1660,6 +1674,7 @@ realtime_gateway.configure_dependencies(RealtimeGatewayDependencies(
     set_last_error=set_last_error,
     status_cache=_realtime_cache,
     sensor_telemetry_snapshot=lambda: sensor_channel_snapshot(),
+    actors_snapshot=lambda: actors_snapshot(),
 ))
 app.include_router(realtime_gateway.router)
 app.add_middleware(
@@ -2021,6 +2036,9 @@ def clear_runtime_session():
     state.frozen_camera_frame = None
     state.emergency_stop_active = False
     state.emergency_stop_reason = ""
+    state.emergency_stop_actor = None
+    state.collision_release_actor = None
+    state.collision_release_until = 0.0
     state.fps_window_started = time.time()
     with state.frame_lock:
         state.last_frame = None
@@ -3333,6 +3351,40 @@ def fast_vehicle_snapshot():
             "ego": actor, **truth_frame_metadata(frame)}
 
 
+def actors_snapshot():
+    """周围 Actor 真值高频通道：一次缓存帧取全部位姿，不做逐 Actor RPC。
+
+    右屏/雷达视图的 Actor 框原先跟着 `state` 主题走，两秒才刷新一次，于是
+    前车明明已经开到前方，绿框还停两秒前的位置。这里只读一帧
+    `world.get_snapshot()`（客户端缓存）与客户端 Actor 名册，把同帧的自车
+    位姿一起带出去 —— 消费端不需要再拿 0.25 s 的自车位姿去配 10 Hz 的
+    Actor 列表。
+    """
+    world, ego = state.world, state.ego
+    world_id = str(getattr(world, "id", ""))
+    empty = {"world_id": world_id, "ego_id": getattr(ego, "id", None),
+             "frame_id": None, "simulation_time": None, "ego": None, "actors": []}
+    if world is None:
+        return empty
+    frame = truth_frame_snapshot()
+    if frame is None:
+        return empty
+    ego_actor, ego_transform = truth_actor_snapshot(ego, frame)
+    if ego is not None and ego_transform is None:
+        # 帧里没有当前自车就无法诚实摆放 Actor 框，宁可空一帧也不套旧锚点。
+        return {**empty, **truth_frame_metadata(frame)}
+    started = time.perf_counter()
+    actors = detection_snapshot(frame_snapshot=frame, ego_transform=ego_transform)
+    metrics = globals().get("_pipeline_metrics")
+    if metrics is not None:
+        metrics.observe("actors_collection", time.perf_counter() - started)
+    # 原生 getter 会释放 GIL，采集期间可能已经换了世界/自车。
+    if state.world is not world or state.ego is not ego:
+        raise ValueError("Fast Actor source changed during collection")
+    return {"world_id": world_id, "ego_id": getattr(ego, "id", None),
+            **truth_frame_metadata(frame), "ego": ego_actor, "actors": actors}
+
+
 def realtime_status_snapshot():
     def measured(stage, callback):
         metrics = globals().get("_pipeline_metrics")
@@ -4161,6 +4213,9 @@ def spawn_vehicle(command: LegacySpawnEgoVehicleRequest):
         state.ego = None
         state.emergency_stop_active = False
         state.emergency_stop_reason = ""
+        state.emergency_stop_actor = None
+        state.collision_release_actor = None
+        state.collision_release_until = 0.0
         mutation_gate.clear_safety()
         blueprints = world.get_blueprint_library().filter(command.blueprint_filter)
         if not blueprints:
@@ -4403,6 +4458,31 @@ def reset_world():
     return {"ok": True}
 
 
+@app.post("/api/safety/reset")
+@mutation_gate.protect(allow_safety=True)
+def clear_ego_safety_stop():
+    """解除安全停车粘性锁，保留当前车辆与场景。
+
+    碰撞回调触发的是粘性锁：只要不清锁，之后每一次油门/倒车都会被门禁拒绝，
+    车辆会保持刹停，看起来就是“卡住了”。显式重置必须能只解除锁、不销毁车辆。
+    """
+
+    if state.ego is None or carla is None:
+        return {"ok": False, "error": "请先生成被测车辆"}
+    ego = state.ego
+    # 顺序不能反：clear_safety 会先核对平台安全状态，未清零就调用会被拒绝。
+    state.collision_release_actor = state.emergency_stop_actor
+    state.collision_release_until = time.monotonic() + 6.0
+    state.emergency_stop_active = False
+    state.emergency_stop_reason = ""
+    state.last_error = None
+    mutation_gate.clear_safety()
+    # 回到中性控制，避免上一帧的 brake=1 继续压着车辆。
+    ego.apply_control(carla.VehicleControl(throttle=0.0, steer=0.0, brake=0.0, reverse=False, hand_brake=False))
+    record_event("safety", "安全停车已由显式操作解除", {"ego": actor_snapshot(ego)})
+    return {"ok": True, "active": state.emergency_stop_active, "ego": actor_snapshot(ego)}
+
+
 @mutation_gate.protect(allow_safety=True)
 def cleanup_all():
     invalidate = globals().get("invalidate_derived_sensors")
@@ -4427,6 +4507,9 @@ def cleanup_all():
     state.frozen_camera_frame = None
     state.emergency_stop_active = False
     state.emergency_stop_reason = ""
+    state.emergency_stop_actor = None
+    state.collision_release_actor = None
+    state.collision_release_until = 0.0
     with state.frame_lock:
         state.last_frame = None
 

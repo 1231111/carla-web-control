@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { LiveMessageReducer, type LiveObject } from '../models/merge'
+import { LiveMessageReducer, actorsSnapshotFresh, type LiveObject } from '../models/merge'
 import { liveEngineApi, liveSourceKey } from '../services/liveEngine'
 
 export type LiveWsState = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'error'
@@ -8,11 +8,25 @@ export const useLiveEngineStore = defineStore('live-engine', () => {
   const status = shallowRef<LiveObject | null>(null), telemetry = shallowRef<LiveObject | null>(null)
   const sensorFeed = shallowRef<LiveObject | null>(null), wsState = ref<LiveWsState>('idle'), lastError = ref('')
   const statusReceivedAtMs = ref(0), telemetryReceivedAtMs = ref(0), subscriberCount = ref(0)
+  // Actor boxes arrive on their own 10 Hz lane; keeping them out of `status`
+  // stops a two-second world snapshot from rewinding them.
+  const actorsFeed = shallowRef<LiveObject | null>(null), actorsReceivedAtMs = ref(0)
   const sourceGeneration = ref(0), rejectedMessages = ref(0), lastMessageAtMs = ref(0)
   const connected = computed(() => status.value?.connected === true)
   const sourceKey = computed(() => liveSourceKey(status.value))
   const vehicleStatus = computed(() => sensorFeed.value?.vehicle ?? status.value)
   const vehicleReceivedAtMs = computed(() => sensorFeed.value?.vehicle ? sensorFeed.value.vehicleReceivedAtMs : statusReceivedAtMs.value)
+  // Fall back to the world snapshot only until the Actor lane delivers (and
+  // while a session switch has cleared it). A lane that stops refreshing for
+  // three seconds must not freeze boxes in place: the two-second snapshot is
+  // slower but honest, so it takes over again.
+  const actors = computed(() => {
+    const feed = actorsFeed.value
+    return actorsSnapshotFresh(feed, actorsReceivedAtMs.value, performance.now())
+      ? feed!.actors : status.value?.actors ?? []
+  })
+  const actorEgo = computed(() => actorsFeed.value?.ego ?? null)
+  const actorsFrame = computed(() => actorsFeed.value?.frame_id ?? null)
   let reducer = new LiveMessageReducer(), socket: WebSocket | null = null, generation = 0, retry = 0
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null, pollTimer: ReturnType<typeof setTimeout> | null = null
   let refreshPromise: Promise<void> | null = null, controller: AbortController | null = null
@@ -24,6 +38,7 @@ export const useLiveEngineStore = defineStore('live-engine', () => {
       if (!reducer.accept(value, at, fromHttp)) { rejectedMessages.value++; return }
       status.value = reducer.status; telemetry.value = reducer.telemetry; sensorFeed.value = reducer.sensorFeed
       statusReceivedAtMs.value = reducer.statusReceivedAtMs; telemetryReceivedAtMs.value = reducer.telemetryReceivedAtMs
+      actorsFeed.value = reducer.actorsFeed; actorsReceivedAtMs.value = reducer.actorsReceivedAtMs
       sourceGeneration.value = reducer.sourceGeneration; lastMessageAtMs.value = at; lastError.value = ''
     } catch (cause) { rejectedMessages.value++; lastError.value = cause instanceof Error ? cause.message : String(cause) }
   }
@@ -66,7 +81,7 @@ export const useLiveEngineStore = defineStore('live-engine', () => {
         if (generation !== sessionGeneration || socket !== current) return
         try {
           const value = JSON.parse(String(event.data))
-          if (value?.type === 'state' || value?.type === 'hello' || value?.type === 'sensor_telemetry') accept(value, false, sessionGeneration)
+          if (value?.type === 'state' || value?.type === 'hello' || value?.type === 'sensor_telemetry' || value?.type === 'actors') accept(value, false, sessionGeneration)
           else if (value?.type === 'error') lastError.value = String(value.error || '真实引擎通道错误')
         } catch (cause) { rejectedMessages.value++; lastError.value = cause instanceof Error ? cause.message : String(cause) }
       }
@@ -102,9 +117,11 @@ export const useLiveEngineStore = defineStore('live-engine', () => {
     // A later consumer must re-observe source and clocks, never inherit a
     // previously subscribed session as if it had just arrived.
     reducer = new LiveMessageReducer(); status.value = telemetry.value = sensorFeed.value = null
+    actorsFeed.value = null; actorsReceivedAtMs.value = 0
     statusReceivedAtMs.value = telemetryReceivedAtMs.value = lastMessageAtMs.value = 0
   }
   onScopeDispose(() => { while (subscriberCount.value) release() })
   return { status, telemetry, sensorFeed, connected, wsState, lastError, statusReceivedAtMs, telemetryReceivedAtMs,
-    vehicleStatus, vehicleReceivedAtMs, sourceKey, sourceGeneration, subscriberCount, rejectedMessages, lastMessageAtMs, acquire, release, refresh }
+    vehicleStatus, vehicleReceivedAtMs, actors, actorEgo, actorsFeed, actorsFrame, actorsReceivedAtMs,
+    sourceKey, sourceGeneration, subscriberCount, rejectedMessages, lastMessageAtMs, acquire, release, refresh }
 })

@@ -9,9 +9,10 @@ const props = withDefaults(defineProps<{
   connected: boolean
   actors?: any[]
   ego?: any
+  actorEgo?: any
   currentMap?: string
   cameraGeometry?: any
-}>(), { actors: () => [], ego: null, currentMap: '', cameraGeometry: null })
+}>(), { actors: () => [], ego: null, actorEgo: null, currentMap: '', cameraGeometry: null })
 const mount = ref<HTMLElement | null>(null)
 let scene: LidarScene | null = null, observer: LidarFeed | null = null
 const color = ref('height'), range = ref(80), size = ref(2), settingsOpen = ref(false), overlayEnabled = ref(true)
@@ -26,7 +27,7 @@ const overlayLabel = computed(() => !overlayEnabled.value ? '已关闭地图 / A
 
 function syncContext() {
   observer?.setContext({ connected: props.connected, actors: props.actors, ego: props.ego,
-    currentMap: props.currentMap, cameraGeometry: props.cameraGeometry })
+    actorEgo: props.actorEgo, currentMap: props.currentMap, cameraGeometry: props.cameraGeometry })
 }
 function setColor(event: Event) { color.value = (event.target as HTMLSelectElement).value; observer?.setColor(color.value) }
 function setRange(event: Event) { range.value = Number((event.target as HTMLSelectElement).value); observer?.setRange(range.value) }
@@ -43,7 +44,9 @@ onMounted(() => {
     syncContext()
   } catch (cause) { error.value = `三维点云初始化失败：${cause instanceof Error ? cause.message : String(cause)}` }
 })
-watch(() => [props.connected, props.actors, props.ego, props.currentMap, props.cameraGeometry], syncContext, { deep: true })
+// Actor boxes update at 10 Hz, so the Actor array reference (never a deep walk
+// of every box) is what triggers a re-sync.
+watch(() => [props.connected, props.actors, props.ego, props.actorEgo, props.currentMap, props.cameraGeometry], syncContext)
 onBeforeUnmount(() => { observer?.dispose(); observer = null; scene?.dispose(); scene = null })
 defineExpose({ getScene: () => scene })
 </script>

@@ -19,6 +19,12 @@ class DeliveryClosed(RuntimeError):
     pass
 
 
+# Replaceable topics keep only the newest prepared message per kind. The Actor
+# lane is replaceable for the same reason as the vehicle lane: a consumer that
+# falls behind must not be fed a backlog of stale actor boxes.
+_REPLACEABLE_KINDS = frozenset({"state", "sensor_telemetry", "actors"})
+
+
 class DeliveryMetrics:
     def __init__(self):
         self._lock = threading.Lock()
@@ -176,8 +182,8 @@ class LatestMessageWriter:
     def offer_latest(self, message):
         if self._closed:
             return False
-        if message.kind not in {"state", "sensor_telemetry"}:
-            raise ValueError("Only state and sensor telemetry are replaceable")
+        if message.kind not in _REPLACEABLE_KINDS:
+            raise ValueError("Only replaceable realtime topics may be coalesced")
         if message.kind in self._latest:
             self.metrics.count("coalesced_" + message.kind)
         self._latest[message.kind] = (message, time.perf_counter())
@@ -363,7 +369,8 @@ class SharedTopicPump:
 
 
 class RealtimeDeliveryHub:
-    def __init__(self, status_reader, telemetry_reader, *, revision=None, send_timeout=2., reliable_capacity=16):
+    def __init__(self, status_reader, telemetry_reader, *, actors_reader=None,
+                 revision=None, send_timeout=2., reliable_capacity=16):
         self.metrics = DeliveryMetrics()
         self.encoder = BoundedEncoder(self.metrics)
         self.send_timeout, self.reliable_capacity = send_timeout, reliable_capacity
@@ -377,6 +384,14 @@ class RealtimeDeliveryHub:
             interval=2., heartbeat=10., revision=revision)
         self.telemetry = SharedTopicPump("sensor_telemetry", telemetry_reader, self._publish, self.active, self.metrics,
             interval=.25, heartbeat=2.) if telemetry_reader is not None else None
+        # Surrounding Actor boxes used to travel inside the two-second world
+        # snapshot, so a moving lead vehicle jumped a full two seconds at a
+        # time. This lane reads one cached frame per tick and only the Actor
+        # list: ten updates per second, replacing the previous sample instead
+        # of queueing it. The heartbeat keeps a stationary world refreshing so
+        # consumers can tell a slow scene from a stopped lane.
+        self.actors = SharedTopicPump("actors", actors_reader, self._publish, self.active, self.metrics,
+            interval=.1, heartbeat=.5) if actors_reader is not None else None
 
     @property
     def closed(self):
@@ -436,6 +451,9 @@ class RealtimeDeliveryHub:
         if self.telemetry is not None:
             self.telemetry.start()
             self.telemetry.wake(force=self.telemetry.latest is None or time.perf_counter() - self.telemetry.latest.prepared_at > .25)
+        if self.actors is not None:
+            self.actors.start()
+            self.actors.wake(force=self.actors.latest is None or time.perf_counter() - self.actors.latest.prepared_at > .1)
 
     def unsubscribe(self, writer):
         with self._lock:
@@ -485,4 +503,6 @@ class RealtimeDeliveryHub:
         stopped = self.world.close(join_timeout)
         if self.telemetry is not None:
             stopped = self.telemetry.close(join_timeout) and stopped
+        if self.actors is not None:
+            stopped = self.actors.close(join_timeout) and stopped
         return self.encoder.close(join_timeout) and stopped
