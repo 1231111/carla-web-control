@@ -7,7 +7,7 @@
 
 | 层 | 选型 | 理由 |
 | --- | --- | --- |
-| 三维仿真底座 | **CARLA 0.9.16**（Unreal Engine） | 城市道路、车辆、行人、交通灯、天气、传感器、交通流、Python API 全套现成；MIT 开源；截图中的 RViz 点云 + YOLO 检测框 + Tesla Model 3 都是 CARLA 原生能力 |
+| 三维仿真底座 | **CARLA 1.0**（Unreal Engine 5.8） | 城市道路、车辆、行人、交通灯、天气、传感器、交通流、Python API 全套现成；MIT 开源；截图中的 RViz 点云 + YOLO 检测框 + Tesla Model 3 都是 CARLA 原生能力 |
 | 工作站 UI | Vue 3 + TypeScript + Three.js（已有） | AWSIM 风格操作界面；左驾驶视口、中间控制台、右 LiDAR 视口 |
 | 车辆动力学增强 | **Project Chrono（按需，二期）** | Chrono::Vehicle 提供悬架/轮胎/驱动系统建模；一期不融合，见 §8 |
 | 后端服务 | FastAPI（已有） | 场景管理、任务、数据接入、精度报告 |
@@ -31,9 +31,9 @@
 │  EngineManager: DemoAdapter / CARLAAdapter (同一快照结构)         │
 │  任务状态机 / 传感器套件(精度扫描) / BSM 记录 / 精度报告            │
 └──────────────┬──────────────────────────────────────────────────┘
-               │ CARLA Python API (carla==0.9.16, 同步模式, 0.05s)
+               │ CARLA Python API (carla 1.0, 同步模式, 0.05s)
 ┌──────────────▼──────────────────────────────────────────────────┐
-│ CARLA 服务器 0.9.16 (Unreal, 独立进程/容器, 需要 NVIDIA GPU)      │
+│ CARLA 服务器 1.0 (UE 5.8, 独立进程/容器, 需要 NVIDIA GPU)         │
 │  Town03 地图 / Tesla Model 3 自车 / TrafficManager NPC / 交通灯   │
 │  RGB 摄像头 / 32 线 LiDAR / 毫米波雷达 / GNSS / 碰撞传感器         │
 └─────────────────────────────────────────────────────────────────┘
@@ -144,7 +144,7 @@ Chrono::Vehicle，建立车辆动力学适配层——Chrono 计算自车动力�
 - 控制交接：油门/转向/制动 → Chrono 轮胎力/悬架 → 位姿回注 CARLA；
 - 碰撞协调：碰撞检测以 CARLA 为准，Chrono 不再算接触；
 - 版本：CARLA-CHRONO 集成历史上有版本与构建条件限制，选型时按
-  0.9.16 + 对应 Chrono 版本实测，不假定“装上就能融”。
+  1.0 + 对应 Chrono 版本实测，不假定“装上就能融”。
 
 三期：对轮胎、悬架、转向、制动、极限工况做模型标定与验证（ISO 3888-2 /
 ISO 4138 实车对照，见技术方案 §3.4 的验证方法）。
@@ -153,7 +153,7 @@ ISO 4138 实车对照，见技术方案 §3.4 的验证方法）。
 
 ```
 GPU 机器 (Linux + NVIDIA 驱动 + Docker + nvidia-container-toolkit)
- ├─ carla:0.9.16            :2000-2002  (Unreal, -RenderOffScreen)
+ ├─ carla:1.0               :2000-2002  (UE 5.8, -RenderOffScreen)
  ├─ platform-api            :8000       (FastAPI, CARLA_HOST=carla)
  └─ sim-workstation         :4173       (Vite preview, 代理 /api /ws)
 启动：docker compose -f deploy/docker-compose.yml \
@@ -163,7 +163,7 @@ GPU 机器 (Linux + NVIDIA 驱动 + Docker + nvidia-container-toolkit)
 
 ## 10. 验收标准（GPU 机器实测）
 
-- 连接返回 version 0.9.16；左视口为 CARLA 城市实景；右视口点云实时更新；
+- 连接返回 version 1.0；左视口为 CARLA 城市实景；右视口点云实时更新；
 - NPC 在 Town03 正常行驶、不穿模；控制面板能控车；精度报告正常；
 - 停止后重开任务能重建车辆；Demo/CARLA 切换不需要改前端代码。
 

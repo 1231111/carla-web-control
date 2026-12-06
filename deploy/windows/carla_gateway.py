@@ -9,15 +9,25 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from infrastructure.carla.existing_session import resolve_existing_session, save_manifest
+from shared.config import DEFAULT_CARLA_ROOT, RENDER_PROFILES, load_render_profile, resolve_carla_executable
+
+__all__ = ["DEFAULT_CARLA_ROOT", "RENDER_PROFILES", "engine_command", "engine_ready", "render_profile"]
+
+
+def render_profile():
+    """本次启动会用到的画质档位，供启动器打印与排障使用。"""
+    return load_render_profile()
 
 
 def engine_command(carla_root: Path) -> list[str]:
-    for base in (carla_root, carla_root / "WindowsNoEditor"):
-        executable = base / "CarlaUE4.exe"
-        if executable.is_file():
-            return [str(executable.resolve()), "-quality-level=Epic", "-carla-rpc-port=2000",
-                    "-RenderOffScreen", "-nosound", "-benchmark", "-fps=30", "-ResX=1280", "-ResY=720"]
-    raise RuntimeError(f"CarlaUE4.exe not found under CARLA_ROOT: {carla_root}")
+    # 1.0 ships Carla-1.0-Win64-Shipping/CarlaUnreal.exe; 0.9.x ships
+    # WindowsNoEditor/CarlaUE4.exe. resolve_carla_executable accepts either layout.
+    executable = resolve_carla_executable(carla_root)
+    if executable.is_file():
+        # 画质级别/离屏分辨率/帧率由 shared.config 的渲染档位统一生成，这里不再
+        # 写死；RPC 端口固定 2000，与 gateway_environment / engine_ready 保持一致。
+        return [str(executable.resolve()), *render_profile().engine_args(2000)]
+    raise RuntimeError(f"{executable.name} not found under CARLA_ROOT: {carla_root}")
 
 
 def _client(timeout):
@@ -43,6 +53,12 @@ def gateway_environment(carla_root, key, manifest):
            "AW_HIL_CARLA_EXECUTION_KEY": key, "AISTAR_RESUME_SESSION_FILE": str(manifest or ""),
            "AISTAR_CAMERA_MODEL": os.environ.get("AISTAR_CAMERA_MODEL", "yolox_s"),
            "AISTAR_CAMERA_INTRA_THREADS": os.environ.get("AISTAR_CAMERA_INTRA_THREADS", "4")}
+    # 画质档位必须一起传下去：网关进程里还有“停止后重启引擎”的入口，
+    # 不继承这一组变量的话，重启出来的引擎会回到默认档位。
+    for name in ("CARLA_RENDER_PROFILE", "CARLA_QUALITY_LEVEL", "CARLA_RENDER_RES", "CARLA_RENDER_FPS",
+                 "CARLA_ENGINE_LOG"):
+        if os.environ.get(name):
+            env[name] = os.environ[name]
     return env
 
 

@@ -1,14 +1,30 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { AwButton, AwInput, AwPanel } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
-import { validateParticipantPlan, type ParticipantKind, type ParticipantPlan, type PedestrianStep } from '../services/carlaParticipants'
+import { carlaParticipantsApi, validateParticipantPlan, type ParticipantBlueprints, type ParticipantKind, type ParticipantPlan, type PedestrianStep } from '../services/carlaParticipants'
 import { useCarlaParticipants } from '../services/useCarlaParticipants'
 const props = withDefaults(defineProps<{ mode: ParticipantKind; status: LiveObject | null; locked: boolean;
   sensorFeed?: LiveObject | null; statusReceivedAtMs?: number }>(), { sensorFeed: null, statusReceivedAtMs: 0 })
 const emit = defineEmits<{ (event: 'changed'): void }>()
 const traffic = reactive({ count: '3', distanceM: '35', spacingM: '12', speedKmh: '20', blueprint: 'vehicle.audi.a2' })
 const pedestrian = reactive({ count: '1', distanceM: '35', spacingM: '3', lateralM: '3.2', blueprint: 'walker.pedestrian.0007' })
+// Engines differ (CARLA 1.0 dropped vehicle.audi.a2 and walker.pedestrian.0007), so the
+// defaults above are only last-resort fallbacks: on mount we read what this world really
+// offers and replace a missing default with an existing id of the same family.
+const blueprintList = ref<ParticipantBlueprints | null>(null)
+const preferBlueprint = (ids: string[], current: string) => ids.includes(current) ? current : (ids.find(id => /audi/i.test(id)) ?? ids[0] ?? current)
+let mounted = true
+onBeforeUnmount(() => { mounted = false })
+onMounted(async () => {
+  try {
+    const list = await carlaParticipantsApi.blueprints()
+    if (!mounted) return
+    blueprintList.value = list
+    traffic.blueprint = preferBlueprint(list.vehicle, traffic.blueprint)
+    pedestrian.blueprint = preferBlueprint(list.pedestrian, pedestrian.blueprint)
+  } catch { /* 引擎未连上时保留默认值；执行阶段会给出候选清单 */ }
+})
 const steps = ref<{ durationS: string; speedMps: string; headingDeg: string }[]>([
   { durationS: '2', speedMps: '0', headingDeg: '0' }, { durationS: '6', speedMps: '1.2', headingDeg: '-90' },
 ])
@@ -30,13 +46,16 @@ const names = { running: '运行中', completed: '剧本完成 · 行人已停',
       <p v-if="blockReason" class="warning">{{ blockReason }}</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="message" class="hint" role="status">{{ message }}</p>
       <p v-if="pending" class="warning" data-testid="participants-pending">请求 {{ pending.requestId }} 结果待确认；仅通过GET核对，禁止再次投放。</p>
-      <div v-if="mode === 'traffic'" class="draft-grid">
+      <template v-if="mode === 'traffic'">
+        <div class="draft-grid">
         <label>车辆数量（1–20）<AwInput v-model="traffic.count" type="number" aria-label="交通车辆数量" data-testid="traffic-count" /></label>
         <label>前方距离（5–150 m）<AwInput v-model="traffic.distanceM" type="number" aria-label="交通投放距离" data-testid="traffic-distance" /></label>
         <label>车辆间距（3–30 m）<AwInput v-model="traffic.spacingM" type="number" aria-label="交通车辆间距" /></label>
         <label>目标速度（1–60 km/h）<AwInput v-model="traffic.speedKmh" type="number" aria-label="交通目标速度" data-testid="traffic-speed" /></label>
         <label class="wide">精确车辆蓝图ID<AwInput v-model="traffic.blueprint" aria-label="交通车辆蓝图" /></label>
       </div>
+        <p v-if="blueprintList?.vehicle.length" class="hint" data-testid="traffic-blueprint-hint">引擎当前提供 {{ blueprintList.vehicle.length }} 个车辆蓝图，例如 {{ blueprintList.vehicle.slice(0, 3).join(' / ') }}</p>
+      </template>
       <template v-else>
         <div class="draft-grid">
           <label>行人数量（1–12）<AwInput v-model="pedestrian.count" type="number" aria-label="剧本行人数量" /></label>
@@ -45,6 +64,7 @@ const names = { running: '运行中', completed: '剧本完成 · 行人已停',
           <label>横向偏移（-15–15 m）<AwInput v-model="pedestrian.lateralM" type="number" aria-label="行人横向偏移" /></label>
           <label class="wide">精确行人蓝图ID<AwInput v-model="pedestrian.blueprint" aria-label="剧本行人蓝图" /></label>
         </div>
+        <p v-if="blueprintList?.pedestrian.length" class="hint" data-testid="pedestrian-blueprint-hint">引擎当前提供 {{ blueprintList.pedestrian.length }} 个行人蓝图，例如 {{ blueprintList.pedestrian.slice(0, 3).join(' / ') }}</p>
         <ol class="script" aria-label="行人剧本分段">
           <li v-for="(step, index) in steps" :key="index" class="script-step" data-testid="pedestrian-step">
             <strong>第{{ index + 1 }}段</strong>

@@ -110,7 +110,7 @@ async function main() {
     near(positions, expectedPositions, 1e-5);
     assert.equal(initial.count, 37087);
     assert.equal(initial.preset, 'pointcloud'); assert.equal(initial.cameraAligned, 'false');
-    assert.equal(initial.pointSize, 1.6); assert.ok(initial.egoMeshes > 0);
+    assert.equal(initial.pointSize, 2.0); assert.ok(initial.egoMeshes > 0);
     assert.equal(initial.egoModel, 'research-suv'); assert.equal(initial.egoMode, 'model');
     assert.match(initial.egoSource, /Illustrative/); assert.match(initial.egoSource, /not measured/);
     assert.ok(initial.chassisDimensions?.every(v => v > 0));

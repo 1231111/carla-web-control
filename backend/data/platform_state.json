@@ -37,10 +37,10 @@
     },
     "radar": {
       "sensor_type": "radar",
-      "enabled": false,
+      "enabled": true,
       "noise": 0.02,
       "dropout": 0.0,
-      "fault": "not_configured"
+      "fault": "none"
     },
     "gnss": {
       "sensor_type": "gnss",
@@ -51,10 +51,10 @@
     },
     "imu": {
       "sensor_type": "imu",
-      "enabled": false,
+      "enabled": true,
       "noise": 0.01,
       "dropout": 0.0,
-      "fault": "not_configured"
+      "fault": "none"
     }
   },
   "pedestrian_assets": [],
@@ -3812,6 +3812,83 @@
     }
   ],
   "event_log": [
+    {
+      "id": "evt-1796490317188-181",
+      "time": "2026-12-06 01:05:17",
+      "kind": "runtime",
+      "message": "Traffic Manager 已绑定端口 8100",
+      "payload": {
+        "port": 8100
+      }
+    },
+    {
+      "id": "evt-1796486304352-180",
+      "time": "2026-12-05 23:58:24",
+      "kind": "runtime",
+      "message": "CARLA 后台服务已停止",
+      "payload": {
+        "processes": []
+      }
+    },
+    {
+      "id": "evt-1796482030329-179",
+      "time": "2026-12-05 22:47:10",
+      "kind": "stream",
+      "message": "视频流模式已设置为 balanced",
+      "payload": {
+        "preset": "balanced",
+        "width": 1280,
+        "height": 720,
+        "fps": 20,
+        "quality": 74,
+        "fov": 86
+      }
+    },
+    {
+      "id": "evt-1796481571660-178",
+      "time": "2026-12-05 22:39:31",
+      "kind": "runtime",
+      "message": "CARLA 后台服务已启动",
+      "payload": {
+        "exe": "U:\\tool\\Carla-1.0-Win64-Shipping\\CarlaUnreal.exe",
+        "args": [
+          "-quality-level=Epic",
+          "-carla-rpc-port=2000",
+          "-RenderOffScreen",
+          "-nosound",
+          "-benchmark",
+          "-fps=30",
+          "-ResX=640",
+          "-ResY=360"
+        ]
+      }
+    },
+    {
+      "id": "evt-1796456902292-177",
+      "time": "2026-12-05 15:48:22",
+      "kind": "sensor",
+      "message": "传感器 imu 已配置，故障=none",
+      "payload": {
+        "sensor_type": "imu",
+        "enabled": true,
+        "noise": 0.01,
+        "dropout": 0.0,
+        "fault": "none"
+      }
+    },
+    {
+      "id": "evt-1796456902263-176",
+      "time": "2026-12-05 15:48:22",
+      "kind": "sensor",
+      "message": "传感器 radar 已配置，故障=none",
+      "payload": {
+        "sensor_type": "radar",
+        "enabled": true,
+        "noise": 0.02,
+        "dropout": 0.0,
+        "fault": "none"
+      }
+    },
     {
       "id": "evt-1796127526426-175",
       "time": "2026-12-01 20:18:46",
@@ -9815,11 +9892,11 @@
     }
   ],
   "stream_config": {
-    "preset": "2k",
-    "width": 2560,
-    "height": 1440,
-    "fps": 15,
-    "quality": 90,
-    "fov": 90
+    "preset": "balanced",
+    "width": 1280,
+    "height": 720,
+    "fps": 20,
+    "quality": 74,
+    "fov": 86
   }
 }

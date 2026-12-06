@@ -61,6 +61,8 @@ const weatherLabels = {
   SoftRainSunset: "小雨日落"
 };
 const streamLabels = { fast: "低延迟", balanced: "均衡", sharp: "高清", ultra: "超清", "2k": "2K超清" };
+// 引擎渲染档位（shared/config.py 的 RENDER_PROFILES），改它要重启引擎，所以这里只读展示。
+const renderLabels = { low: "低", medium: "中", high: "高", epic: "极高", cinematic: "影视级" };
 const sensorLabels = { camera: "相机", lidar: "激光雷达", radar: "毫米波雷达", gnss: "卫星定位", imu: "惯导" };
 const faultLabels = { none: "正常", black: "遮挡黑屏", freeze: "画面冻结", noise: "噪声干扰", offline: "传感器失灵" };
 const entityTypeLabels = { pedestrian: "行人", obstacle: "障碍物", traffic_sign: "交通标志", traffic_light: "红绿灯", npc_vehicle: "NPC车辆" };
@@ -1226,6 +1228,12 @@ function App() {
               </select>
             </Field>
             <div className="stream-meta"><span>{status?.stream?.width || "--"}x{status?.stream?.height || "--"}</span><span>{status?.stream?.fps || "--"} fps</span><span>{Math.round((status?.stream?.frame_bytes || 0) / 1024)} KB/帧</span></div>
+            <div className="stream-meta" title="引擎渲染档位由启动配置决定（start_all.bat --render low|medium|high|epic|cinematic），修改后需重启引擎；不影响上面视频流的分辨率。">
+              <span>引擎画质</span>
+              <span>{status?.runtime?.render
+                ? `${renderLabels[status.runtime.render.profile] || status.runtime.render.profile} ${status.runtime.render.quality_level} ${status.runtime.render.width}x${status.runtime.render.height}@${status.runtime.render.fps}`
+                : "--"}</span>
+            </div>
             <div className="stream-meta realtime-meta"><span>实时状态</span><span>{wsState}</span><span>WebSocket</span></div>
             {status?.safety?.emergency_stop && <p className="error"><AlertTriangle size={14} /> {status.safety.reason || "安全停车已触发"}</p>}
             {operation && <div className="operation-card"><span>后台任务</span><strong>{operation.detail || operation.name}</strong><em>{operation.status}</em></div>}

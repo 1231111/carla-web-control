@@ -18,6 +18,7 @@ from backend.application.runtime.execution_kernel import ExecutionNotApplied
 from backend.application.runtime.pid_baseline import official_pid_factory
 from backend import test_braking_contract as contract_fixture
 from backend import test_pid_baseline as pid_fixture
+from backend.shared.config import DEFAULT_CARLA_ROOT
 
 
 class RemoteBrakeHttpTests(unittest.TestCase):
@@ -141,7 +142,7 @@ class RemoteBrakeHttpTests(unittest.TestCase):
         self.assertEqual([r[0] for r in self.received], ["/wrong-frame", "/late", "/stale"])
 
     def test_installed_official_pid_and_two_real_http_brake_outputs(self):
-        root = Path(os.environ.get("CARLA_ROOT", r"D:\CARLA\CARLA_0.9.16"))
+        root = Path(os.environ.get("CARLA_ROOT", DEFAULT_CARLA_ROOT))
         if not (root / "PythonAPI/carla/agents/navigation/controller.py").is_file():
             self.skipTest("official CARLA PythonAPI source is unavailable")
         try:

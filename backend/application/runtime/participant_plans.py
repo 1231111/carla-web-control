@@ -131,6 +131,20 @@ class ParticipantPlans:
         finally:
             self.lock.release()
 
+    def blueprints(self):
+        """Blueprint ids the current world actually offers, for pre-filling exact ids.
+
+        Read-only: the panel uses it to pick a default that exists on this engine
+        build instead of shipping a hard-coded 0.9.x id.
+        """
+        world = self.runtime()[0]
+        if world is None:
+            return dict(ok=True, vehicle=[], pedestrian=[])
+        library = world.get_blueprint_library()
+        return dict(ok=True,
+                    vehicle=sorted(item.id for item in library.filter("vehicle.*")),
+                    pedestrian=sorted(item.id for item in library.filter("walker.pedestrian.*")))
+
     def _response(self, key):
         return dict(self.status(), planId=key)
 

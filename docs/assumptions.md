@@ -38,8 +38,10 @@
 - **A5（更新）— DemoAdapter 不再是唯一引擎。** CARLAAdapter 已实现为真实
   适配器（`app/carla_adapter.py`），Demo 仍保留用于无 GPU 机器。A5 原文
   “CARLAAdapter 为诚实存根”已作废。
-- **A17 — CARLA 版本锁定 0.9.16。** 服务端 `carlasim/carla:0.9.16` 与客户端
-  `carla==0.9.16` 配套；PyPI 上不存在 0.9.15，不要混用版本。
+- **A17 — CARLA 版本锁定 1.0（UE 5.8）。** 服务端 `carlasim/carla:1.0` 与
+  客户端配套。`carla` 在 PyPI 上只到 0.9.16（UE4 客户端，连不上 1.0），
+  因此客户端不在 `requirements.txt` 里，由启动器从包内 `PythonAPI/carla/dist`
+  的 wheel 安装，版本自动跟随服务器。引擎可执行文件已改名 `CarlaUnreal.exe`。
 - **A18 — 摄像头开发期用 JPEG 轮询（~8 Hz），生产用 WebRTC。** 轮询延迟
   约 150–300 ms，仅用于开发验证；生产级工作站应走 WebRTC（架构文档
   `docs/architecture-carla.md` §4）。LiDAR 点云开发期用 HTTP 轮询 2 Hz。

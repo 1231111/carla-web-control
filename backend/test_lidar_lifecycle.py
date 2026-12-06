@@ -38,6 +38,10 @@ def load_functions(path, names, namespace):
 
 
 FRAME = SimpleNamespace(raw_data=struct.pack("<4f", 12, 3, -2.4, 0.75), timestamp=2.0)
+# CARLA 1.0 每个世界 tick 只投一片。只有一片无法覆盖整圈，所以要跨过两个旋转
+# 窗口才会按现有覆盖兜底发布；这两帧分别落在第 1、第 2 个窗口边界上。
+CLOSE_REVOLUTION = (SimpleNamespace(raw_data=b"", timestamp=2.1),
+                    SimpleNamespace(raw_data=b"", timestamp=2.2))
 
 
 class FakeSensor:
@@ -99,6 +103,8 @@ class LidarMountingTests(unittest.TestCase):
 
     def test_connect_before_ego_defers_lidar_and_clears_previous_cache(self):
         self.ns["lidar_callback"](FRAME, 20, 10, 1)
+        for frame in CLOSE_REVOLUTION:
+            self.ns["lidar_callback"](frame, 20, 10, 1)
         self.assertTrue(self.ns["lidar_points"]()["ok"])
         self.state.ego = None
         result = self.ns["apply_sensor_configuration"]("lidar")
@@ -115,6 +121,8 @@ class LidarMountingTests(unittest.TestCase):
         self.assertIs(current.parent, self.state.ego)
         self.assertEqual(self.configured, [("lidar", previous_config["lidar"])])
         self.assertEqual(self.state.sensors, previous_config)
+        for frame in CLOSE_REVOLUTION:
+            current.callback(frame)
         result = self.ns["lidar_points"]()
         self.assertEqual(result["metadata"]["sensor_id"], current.id)
         self.assertEqual(result["metadata"]["parent_actor_id"], self.state.ego.id)

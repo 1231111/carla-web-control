@@ -1326,3 +1326,109 @@ cd apps/sim-workstation && npm run build && npm run preview -- --port 4173 --hos
 
 - 从 5173 工作站同源接口保存并读回示例 WASM 版本 `2ac36a9c-af21-4d98-ac61-4bc2e6d507a0@v1`，校验文件内容和 SHA-256。捕获原生场景版本 `95fd667b-88ec-4fc3-aea0-08c76b58d208`。执行 ID `4b6d6f8d-42fb-4575-aba1-b767c0c6c8ab`，记录 ID `b443a6fc-e0ff-4b10-844a-1959754a207a`。目标车速为 0。两次受控推进分别为输入帧 1159595→确认帧 1159596、1159596→1159597。两步均收到 succeeded，插件请求制动 1（mandatory-brake），施加制动 1、油门 0。终态 STOPPED，租约已释放，后续同源帧继续更新。
 - 按执行 ID 查回放返回 404，停止后自动测评为 0 条。随后显式发起手动测评，得到 `a8d9d180-093c-4a47-9a66-e25f5e7e1f04`，结论 incomplete。归档帧数 0，遥测及事件缺失，29 项均无法判定，其中 8 项为必过。手动导出 PDF 作业 `c5a46b25-de64-460c-9b00-e30c18a6ccea`，下载 HTTP 200、4360 字节，文件包含本次执行 ID、测评 ID 和 incomplete。控制执行已闭环，真实数据归档至回放与有效测评仍未闭环。
+
+## CARLA 升级到 1.0（2026-12-05）
+
+- 用户要求把 CARLA 从 0.9.16 升级到 1.0。1.0 于 2026-11-17 发布，基于 Unreal Engine 5.8；Windows 包要求 Windows 11，引擎可执行文件由 `CarlaUE4.exe` 改名为 `CarlaUnreal.exe`，解压目录由 `WindowsNoEditor` 改为 `Carla-1.0-Win64-Shipping`，Linux 启动脚本为 `CarlaUnreal.sh`，镜像标签 `carlasim/carla:1.0`。
+- 关键约束：**PyPI 上的 `carla` 只发布到 0.9.16，且那些是 UE4 客户端，无法连接 1.0 服务器**（官方文档虽写 `pip install carla==1.0`，实测 `pip index versions carla` 与 PyPI JSON 均无 1.0）。因此 `services/platform-api/requirements.txt` 移除 `carla==0.9.16`，客户端改由启动器从包内 `PythonAPI/carla/dist` 的 wheel 安装。
+- 引擎定位收敛为 `backend/shared/config.py` 的 `resolve_carla_executable()` / `package_dirs()`：同时接受 1.0 与 0.9.x 两种目录布局和两个可执行名，`CARLA_ROOT` 可指向包目录或父目录。默认根目录改为 `U:\tool\Carla-1.0-Win64-Shipping`，安装包下载到 `U:\tool`。`bootstrap.py` 的进程探测与终止改为同时匹配 `CarlaUnreal*` 和 `CarlaUE4*`。
+- `start_all.py` 的 `prepare_carla` 改为按 wheel 文件名解析目标版本，并与 `importlib.metadata` 读到的已装版本比对后才安装；已装 0.9.16 客户端会在 1.0 包就位时被自动替换，避免出现“能 import 但连不上”的静默失败。同时复用上一轮新增的 `platform.pip_install()`（强制 UTF-8）与 `check_requirements()`（拒非 ASCII 并报行号）。
+- 同步更新 `docker-compose.carla.yml`（镜像与 `CarlaUnreal.sh`）、`carla_adapter.py` 的文档与缺包提示、`proximity_sensor.py` 的源码引用（`Unreal/CarlaUnreal/.../RayTracer.cpp`，已确认 1.0 tag 下路径存在），以及 `README.md`、`docs/architecture-carla.md`、`docs/assumptions.md` A17、`docs/requirements-matrix.md`、`PRODUCT_SPEC.md` 的版本表述。
+- 验证：新增 1.0 布局与缺引擎报错两个测试，启动器 25/25 通过（另有 3 项因 Windows 8.3 短路径与本机无 CARLA 的历史环境问题失败，与本次改动无关，改动前基线完全相同）；`test_proximity_sensor`、`test_brake_service_client` 34 通过 1 跳过；`demo` 模式起 8000/5173 后 `Ready`，测试后已停止 8000。
+- 未完成：本机未安装 CARLA 1.0 包（仅有 `D:\CARLA_0.9.15`），缺少 1.0 引擎与 wheel，`carla` 模式端到端未跑。0.9.16→1.0 的行为差异无法在本机验证：`actor.destroy()` 后 `is_alive` 需等新快照才转 False（项目有 6 处 `actor.is_alive` 判断）、几何类型 pitch/roll 旋转顺序已修正（若此前有补偿逻辑需移除）、Chaos 物理与 World Partition 对坐标和射线查询的影响。待 1.0 包就位后按 `deploy/carla/README.md` §5 清单实跑。
+
+## 引擎画质改为可配置（2026-12-05）
+
+- 用户要求“把画质做成可配置的”。此前同一台机器上存在三份互不一致的引擎参数：启动器 `Epic 1280×720`、后端自带启动 `Epic 640×360`、`CarlaSettings.server_args` `Low 640×360`；`-quality-level` 与 `-ResX/-ResY` 写死在代码里，降画质只能改源码。本轮收敛为单一来源。
+- `backend/shared/config.py` 新增 `RENDER_PROFILES`（low/medium/high/epic/cinematic → UE 画质级别 + 离屏窗口 + 引擎帧率）、`RenderProfile`（`engine_args()` 生成命令行、`as_dict()` 供状态输出）、`load_render_profile()`（读取 `CARLA_RENDER_PROFILE`，并允许 `CARLA_QUALITY_LEVEL` / `CARLA_RENDER_RES` / `CARLA_RENDER_FPS` 单项覆盖，非法值抛 `ValueError` 而非静默回落）。`CarlaSettings.server_args` 改由档位生成。
+- 参数收敛：`deploy/windows/carla_gateway.engine_command()` 不再写死 Epic/1280×720，改用档位生成（RPC 端口保持 2000，与 `gateway_environment`、`engine_ready` 一致）；`backend/bootstrap.py` 删除手写 `CARLA_SERVER_ARGS`，改取 `CARLA_SETTINGS.server_args`；`/api/runtime/status` 增加只读 `render` 字段。`gateway_environment()` 把画质变量一并传给网关子进程，避免“停止后重启引擎”回到默认档位。
+- 启动入口：`start_all.py` 新增 `--render {low,medium,high,epic,cinematic}`，在拉起任何子进程前写入环境；`--check` 与正常启动都会打印生效档位与离屏分辨率。同时把 `backend/bootstrap.py` 里两处重复的 `stream` 档位字典合并为 `STREAM_PRESETS` + `DEFAULT_STREAM_PRESET`（视频流档位仍可热切换，只重建相机，与引擎档位互不替代）。
+- 展示：工作站 `CarlaRuntimePanel.vue` 与旧页面 `frontend/src/main.jsx` 只读显示当前引擎画质（`carlaRuntime.ts` 补 `CarlaRenderProfile` 类型）；改档位仍需重启引擎，界面不提供热切。
+- 验证：`engine_command` 默认输出 `-quality-level=Epic ... -ResX=1280 -ResY=720`，`CARLA_RENDER_PROFILE=medium` 输出 `-quality-level=Medium ... -ResX=960 -ResY=540`；`start_all.py --check` 打印 `Configured render profile: medium / Medium 960x540@30fps`。网关/启动器 19 通过，新增 3 项覆盖默认档位、单项覆盖、非法值拒绝与环境继承。
+- 回归：后端+服务全量 938 通过、8 失败；用 `git stash` 将本次 5 个 Python 文件回退到基线重跑，同样的 5 项（`test_launcher_runtime` 8.3 短路径、`test_platform_services` 依赖安装、`test_engine_gateway`/`test_execution_preflight`/`test_management` 的 asyncio 与 GPU 探测）在基线同样失败，属环境问题；`test_realtime_delivery` 单独与基线均通过，全量时失败为并行顺序引起的 flaky。工作站 `vue-tsc --noEmit` 通过、`vitest` 73 文件 824/824 通过。
+- 边界：本机引擎当前未运行，未实测 Medium 档的显存/帧率下降，也未做 Epic↔Medium 的画面对照；档位与显存的量化关系仍以 3080 上“Epic + 2K 推流爆显存、Epic + balanced 稳定（9.37/10GB）”这一既有观测为依据，不能据此断言别的显卡。
+
+## CARLA 反复停止：定位为显存/内存耗尽并把默认档改为 medium（2026-12-05 深夜）
+
+- 用户报“carla又停了”。检查时 2000/8001/8000 均无监听，仅 5173 存活；`gateway.log` 在 22:52 最后一条正常 200 请求后直接截断，无 shutdown、无 traceback。
+- 取证链：`%LOCALAPPDATA%\CarlaUnreal\Saved\Crashes` 有两份转储。22:38:06 的 `CrashContext.runtime-xml` 写的是 `LowLevelFatalError [D3D12Util.cpp:815] Out of video memory trying to allocate a rendering resource`，`CrashType: OutOfMemory`，命令行 `-quality-level=Epic ... -ResX=1280 -ResY=720`，`AvailablePhysical` 仅 1.6 GB；15:46:51 那份是 `EXCEPTION_ACCESS_VIOLATION`，`AvailablePhysical/AvailableVirtual` 均为 0。Windows Application 日志无 WER 记录，System 日志无 TDR、无掉盘、无待机（无 506/507/42/107），可排除驱动 reset、USB 掉线和睡眠。
+- 实测量化（RTX 3080 10GB / 32GB）：epic 档仅启动引擎、未连世界，`nvidia-smi` 已 9478/10240 MiB（余 576 MiB），引擎工作集 13.18 GB；medium 档同条件 7572 MiB（余 2482 MiB），稳定后工作集约 6.7 GB。受控复现：medium 引擎 spawn 自车后显存 8.0 GB 无压力，紧接着 `/api/connect` 建传感器后 10–20 秒进程消失、显存回落到 2.0 GB。
+- 修复：`DEFAULT_RENDER_PROFILE` 由 `epic` 改为 `medium`，理由写进 `backend/shared/config.py` 注释与 README 档位表；`RENDER_PROFILES`、`--render`、环境变量覆盖机制不变，显存充裕的机器用 `--render epic` 或 `CARLA_RENDER_PROFILE=epic` 切回。测试原先断言默认必须是 Epic，改为按 `render_profile()` 的实际值断言，避免默认值再变时误报。
+- 现场结果：以 `start_all.bat carla --render medium` 重启，42 秒内 2000/8001/8000 就绪并复用 5173；`/api/spawn` 得到 ego 27，`/api/sensors/telemetry` 显示 lidar/camera/radar/gnss/imu 全部 `live`（ultrasonic 仍 `fault`，属既有 proximity worker 缺陷），`/api/status` 的 `render` 为 `Medium 960x540`，frame 持续推进；满载 5 路传感器 + balanced 推流下连续观测 105 秒，显存 7.0–8.9 GB（峰值剩 1161 MiB），进程未退出。
+- 未解释的残留：22:52 那次和本轮 medium 的两次静默退出都没有生成转储，也没有 stdout（该 shipping 构建不写 `carla.log`，`-log` 无效，已在该文件头注释与 README 说明）。因此“静默退出”的确切触发条件仍缺直接证据；目前只能确认 epic 档的显存溢出有转储支撑，medium 档至少能在满载下稳定运行。下一次复发时应先看 `Saved/Crashes` 是否新增 UECC 目录，再看 `MemoryStats.AvailablePhysical`。
+- 未做/边界：未做 Epic 与 Medium 的画面截图对照；`ultrasonic` 的 `Errno 22` 管道缺陷未修；`bootstrap.stop_carla_runtime` 调 `/api/runtime/stop` 返回 ok 但未真正结束 `CarlaUnreal-Win64-Shipping`（本轮靠手工 `Stop-Process` 清理，说明其进程匹配漏掉了带后缀的真实进程名）。
+
+
+
+## 右屏点云近乎空白：CARLA 1.0 分片投递导致只缓存 1/27 圈（2026-12-06 凌晨）
+
+- 用户问“明明有车，为什么右侧雷达没有把车标出来”。先确认右屏两类叠加不是同一数据源：框来自 `/api/status` 的 `detection_snapshot()`（`bootstrap.py:2875`，遍历 `world.get_actors()`、只取 `vehicle.*`/`walker.*`/`traffic.*`、自车 95 m 裁剪、排除自车），点云来自 `/api/lidar` 实测回波。当时 14 个 actor 全为 `traffic.*`（`traffic.traffic_light`/`traffic.stop`/`traffic.yield`/`traffic.unknown`），`vehicle.*` 与 `walker.*` 数量为 0，相机里那辆黑 SUV 是 Town10HD 关卡的静态网格，不属 actor 体系，因此没有框——这是数据源边界，不是漏画。
+- 同时量出真缺陷：`/api/lidar` 每次只返回 194–622 点，而传感器配置是 128 线、80 m、560000 点/秒、10 Hz（每圈应约 2–5 万点）。实测 `world_frame` 267/s、`sim_time` 1× 实时（世界异步自由跑，`DT=0.05` 的同步步进并未生效），雷达回调同样是 267–271 Hz，即**每个世界 tick 只投一片、约 27 片才凑成一圈**；`lidar_callback` 每片都覆盖 `state.lidar_points`，接口永远只剩约 1/27 圈。前端 `appendFrame` 又只保留 3 帧（`slice(-3)`）、250 ms 窗口，两处叠加导致右屏几乎空白。
+- 修复（`backend/bootstrap.py`）：新增 `lidar_sweep_*` 状态与 `accumulate_lidar_slice()`，用测量时间戳按 `rotation_frequency` 切旋转窗口（`int(floor(timestamp*hz + 1e-9))`，乘法避免除 0.1 的浮点截断），窗口翻页时发布上一整圈；`LIDAR_SWEEP_DEFAULT_PERIOD=0.1` 仅用于传感器未上报旋转频率时的兜底。传感器无时间戳时保留旧的“单帧即发布”语义，绝不把不同时刻的片拼成未测得的扫描。`invalidate_lidar_source()` 一并清空未满一圈的分片。前端未改。
+- 运动补偿：一圈 27 片是在不同位姿下测得的，直接拼会在车速下拖影（50 km/h 走完 0.1 s 约 1.4 m）。新增 `merge_lidar_slices()`，按每片自己的 `data.transform` 用 `carla.Transform.get_matrix` 同约定矩阵把它搬到最新一片的位姿下再拼接；任一片缺位姿时原样拼接并保留未补偿的真实测量，不猜测几何。
+- 载荷：整圈约 2–3.4 万点、JSON 约 600 KB，10 Hz 下前端来不及消费。强度原为 float32→float64 全精度（每个数字 17 位有效数字，占约 290 KB），`lidar_decode.py` 与纯 Python 解码路径统一改为 3 位小数（强度只用于 0..1 配色）；再以 `LIDAR_WIRE_POINTS=16000` 均匀抽样发布，`raw_count` 仍报真实回波总数，`metadata` 增 `wire_points` 字段。
+- 实测（ego 27，Town10HD_Opt，medium 档）：单次响应 `count=16000`、`payload≈390 KB`、`raw_count` 18600–34400；方位角 36 个 10° 桶**全部非空**，z 分位 p05=−2.69 / p50=−2.33 / p95=3.90 / max=12.61（地面到树冠）；`/api/sensors/telemetry` 的 `measured_hz` 由改前的 183.67（错值）变为 7.2–9.9（接近 10 Hz 旋转），`point_count` 与 `displayed_point_count` 分别为真实与发布点数。网关 CPU 约 21% 单核，非 CPU 瓶颈。
+- 测试：`backend/test_lidar_payload.py` 新增分片合并、运动补偿（1 m 位移归位到 −1.0）、整圈发布不超 `LIDAR_WIRE_POINTS`、抽样保持 XYZ↔强度配对、替换传感器丢弃未满一圈分片等用例；`test_lidar_lifecycle.py` 两处断言改为“下一窗口的分片才把上一圈发到线上”。`pytest backend deploy/windows` 465 passed，2 项失败为本机既有的 Windows 8.3 短路径与依赖锁安装问题（改动前同失败）。
+- 边界：`measured_hz` 稳定值实测 7.2–9.9 Hz 而非严格 10 Hz，说明仍有整圈未被投递（窗口跳号即丢一圈），原因未定；未做 50 km/h 实车行驶下的拖影对照截图，运动补偿目前只有单元级证据（1 m 位移归位）；`ultrasonic` 的 `Errno 22` 与 `/api/runtime/stop` 假成功仍未修。
+
+## 启动服务弹出黑色控制台窗口：`-log` 在 shipping 包上的唯一副作用（2026-12-06 凌晨）
+
+- 用户贴图问“为什么启动服务会启动这么一个黑框”。截图窗口标题为 `U:/tool/Carla-1.0-Win64-Shipping/CarlaUnreal/Binaries/Win64/CarlaUnreal-Win64-Shipping.exe`，内容全黑。
+- 实证：`Get-CimInstance Win32_Process` 显示 32384 `CarlaUnreal.exe`（引导进程，`MainWindowHandle=0`）在 13984 `CarlaUnreal-Win64-Shipping.exe`（真正引擎）之前；引擎命令行含 `-quality-level=Medium -carla-rpc-port=2000 -RenderOffScreen -nosound -benchmark -log -fps=30 -ResX=960 -ResY=540`。枚举 13984 的窗口只有一个：`class='ConsoleWindowClass'`、`visible=True`、`size=158x26`、标题为 exe 路径。读取 PE 头：`CarlaUnreal-Win64-Shipping.exe` 的 `Subsystem=2`（GUI），因此这个控制台不是 Windows 为 console 子系统自动分配，而是引擎收到 `-log` 后自己 `AllocConsole` 出来的。`%LOCALAPPDATA%\AI-STAR\runtime\logs\carla.log` 仍是 0 字节、时间停在 15:30，说明 `-log` 没有把任何东西写进被重定向的 stdout（启动器 `spawn_service` 的 stdout 指向该文件），窗口里因此全黑。
+- 自相矛盾处：`backend/shared/config.py` 的字段注释写“-log 让引擎把日志写到 stdout，启动器已重定向到 carla.log”，默认 `log=True`；而 README 与上一节已实测“shipping 不写 carla.log，-log 无效”。本轮按实测更正：`RenderProfile.log` 默认 `False`，`CARLA_ENGINE_LOG` 缺省由 `"1"` 改为 `"0"`，语义翻转成“置 1/true/on 才打开”（原先写 `0/false/off` 关闭）。`deploy/windows/test_carla_gateway.py` 补两条断言：默认 argv 不含 `-log`，`CARLA_ENGINE_LOG=1` 时才含；helper 里先把该变量钉成 `0` 再叠加入参，避免外部环境污染。网关测试 12 项通过（含 4 subtests）。
+- 现场处理：对当前引擎的控制台窗口 `hwnd=6363212` 调用 `ShowWindow(SW_HIDE)`，未发 `WM_CLOSE`；随后 `netstat` 确认 13984 仍在 `0.0.0.0:2000` LISTENING 且保留两条 ESTABLISHED，用户正在跑的会话未被打断。注意点窗口右上角 X 等于向引擎发 `CTRL_CLOSE_EVENT`，会直接结束进程，这条已写进 README。
+- 生效范围：本机属于“引擎已启动”状态，配置改动要下次 `start_all.bat` 重启引擎才作用；本次靠隐藏窗口立即消掉视觉干扰。
+- 边界：未做“带 `-log` / 不带 `-log` 各启动一次”的 A/B 重启对照（会打断在跑会话），结论依据是 PE 子系统、窗口类名、参数内容与 0 字节日志四点的组合，而非单变量实验。
+
+## 交通流投放报 `blueprint 'vehicle.audi.a2' not found`：默认蓝图是 0.9.x 旧ID（2026-12-06 凌晨）
+
+- 用户贴图：交通流面板 3 辆车全部“实际创建 0 / 请求 3”，错误原文 `blueprint 'vehicle.audi.a2' not found`，批次 `a1cde63f…`、`53e3263a…` 均为 `failed`。
+- 定位：这句英文不是项目文案，是 CARLA Python API `BlueprintLibrary.find()` 找不到时抛的 `RuntimeError` 原文，被 `ParticipantPlans.apply()` 的 `except Exception as exc: batch.error = str(exc)` 原样带出。`infrastructure/carla/participant_adapter.py` 原来先 `find` 再判 `None`，异常分支根本没机会执行。
+- 实测当前引擎（2000，Town10HD_Opt，medium）：`vehicle.*` 只有 25 个，audi 只有一个 `vehicle.ue4.audi.tt`；`walker.pedestrian.*` 有 37 个但编号不连续，**没有** `walker.pedestrian.0007`。两个前端默认值（`CarlaTrafficPanel.vue` 的 `traffic.blueprint` / `pedestrian.blueprint`）都是 0.9.x 时代的 ID，换到 1.0 必然全失败。
+- 修复（不换一个硬编码顶替，改由引擎回报）：
+  - 后端新增 `GET /api/scenario/participants/blueprints`（`ParticipantPlans.blueprints()`，只读 `world.get_blueprint_library().filter("vehicle.*")` 与 `walker.pedestrian.*`，world 为空时返回空表）。
+  - `participant_adapter.spawn()` 捕获 `RuntimeError/ValueError`，抛中文 `当前地图没有蓝图 <id>；可用示例：<同族前5个>`；精确 ID 语义不变，绝不静默替换用户输入。
+  - 前端 `carlaParticipants.blueprints()` 读该端点；`CarlaTrafficPanel.vue` 挂载时若当前默认值不在清单里，换成同类首选（优先含 audi，否则第一个），并在表单下显示“引擎当前提供 N 个…蓝图，例如 …”；端点不可用时保留默认值、不阻塞编辑。
+- 测试：`backend/test_participant_plans.py` 20 passed（新增蓝图表端点用例；`Library` 补 `filter()`；缺蓝图断言改为“没有蓝图 + 可用示例”）；前端 `CarlaTrafficPanel.test.ts` 11 passed（新增“默认蓝图按引擎清单校正”用例），`live-engine` 目录 144 passed，`vue-tsc --noEmit` 通过。
+- 未生效：正在跑的网关进程（8001，PID 32576）仍是旧代码，`GET /api/scenario/participants/blueprints` 实测 404；要重启网关才加载新路由，引擎（2000）可不动。前端 Vite HMR 已更新，但在旧网关下会走 catch 保留旧默认值。
+- 生效验证（00:05 重启网关：PID 32576 → 32336，引擎 13984 未动，start_all 报告 `[2000] carla already ready` / `[8001] gateway ready` 共 11 秒）：`GET /api/scenario/participants/blueprints` 由 404 转 200；vehicle 25 个（audi 仅 `vehicle.ue4.audi.tt`，lincoln 为 `vehicle.lincoln.mkz`），pedestrian 37 个且确实没有 `walker.pedestrian.0007`。再用真实 API 投放 1 辆 `vehicle.ue4.audi.tt`（“记忆里没有 0.9.x 前缀”）：`apply` 返回 `running / spawned 1 / actor 34`，随后 `stop` 返回 `stopped / actors []`，清理干净。
+- 使用注意：前端默认值校正在组件挂载时执行一次，已打开的工作站页面需要刷新，否则仍拿旧默认值提交；刷新后网关实例号已变，面板会先要求“刷新核对”。
+
+## 点云“显示不明显”：地面阈值吞掉低矮回波 + 点大小上限与 UI 不一致（2026-12-06 上午）
+
+- 用户贴俯视图说“雷达显示不明显”。实测载荷正常（16000 点，raw_count 20377），所以不是数据缺失，是着色与点大小的问题。
+- 三个具体原因（都用代码/数据核实）：
+  1. `pointCloud.mjs` 把 `height <= 0.35 m` 一律写成固定暗色 `(0.055, 0.12, 0.15)`。路沿、车轮、行人腿、护栏底部全在这个高度内，等于把一半“目标”压成近黑点，只剩树/杆的竖直回波有颜色。
+  2. 强度不可用作着色：实测 `intensities` 的 p10/p50/p90 = 0.875/0.956/0.979，几乎没有区分度，所以高度着色是唯一可用维度；“换强度着色”不是解法。
+  3. `LidarScene.js` 的 shader `clamp(pointSize * perspective, 1.2, 3.0)`，而面板滑块允许 1–4：把点大小拉到 3 以上完全无变化，看起来像“设置没反应”。
+- 修复：`GROUND_LEVEL` 0.35 → 0.15（只压真正的路面临界）；地面色降到 `(0.04, 0.09, 0.11)`、亮度 0.25；非地面高度映射起点 0.28 → 0.30、斜率 0.72 → 0.70、亮度 0.9 → 1.0，让 0.15–2.5 m 的路沿/车身直接进入青→绿段；默认点大小 1.6 → 2.0，shader 上限 3.0 → 4.0（与 1–4 滑块对齐）；高度色标图例 16%/32% → 8%/30%。
+- 同源约束：`provenance.test.ts` 用 sha256 校验 `apps/sim-workstation/.../renderer/{LidarScene.js,WorldOverlay.js,pointCloud.mjs,worldOverlay.mjs}` 与 `frontend/src/modules/simulation/lidar/` 逐字节一致，因此两处同步修改；旧副本的 `pointCloud.test.mjs` 11 项通过。
+- 测试：新增 `renderer/pointCloud.test.ts` 2 项（0.05 m 点走地面暗色、0.60 m 点必须进入彩色段；强度模式不被压暗分支吞掉）；`live-engine` 146 项 145 通过，唯一失败为 `brakeWasm` 并行超时、单跑 5/5 通过（环境 flaky）；`vue-tsc --noEmit` 通过。
+- 边界：未做改前/改后同机位截图对照；地面点密度未抽样（保留实测扫描间距），只调了颜色与阈值；若需要“地面更亮”而不是“目标更突出”，改 `GROUND_LEVEL` 与地面 RGB 两个常量即可，不涉及数据结构。
+
+## 车/人轮廓「更亮的点」：竖直面检测 + Actor 真值点阵，并查明点云不含动态 actor（2026-12-06 中午）
+
+- 用户诉求：右屏点云里「把车、人的轮廓用更亮的点描清晰点」。先量数据再动手：实测一帧 15506 点，60.9% 是 `height <= 0.15 m` 的路面，0.15–2.6 m 目标带只占 17.7%；强度 p10/p50/p90 = 0.875/0.956/0.979，**没有区分度**，所以只能用几何而不是强度来描轮廓。
+- 判据（`apps/sim-workstation/src/modules/live-engine/renderer/pointCloud.mjs`）：按水平网格统计每格回波的 `max(height) - min(height)`，跨度 `>= CONTOUR_SPAN (0.4 m)` 且格内点数 `> 1` 即判为竖直面。格边长按距离分三档 `1.2 / 1.8 / 2.6 m`（`LANE_CELL`），因为回波随距离变稀：固定 1.2 m 格在 60–80 m 只命中 25.9%，分档后近中距 92–100%。真机一帧实测（16000 点）：地面 60.9%、目标带竖直 16.9%、高于 `CONTOUR_BAND (2.6 m)` 的立面 20.9%、孤立回波 1.2%；0.15–2.6 m 带内竖直命中 95.4%。
+- 权重与渲染：`buildEmphasis()` 输出每点权重（地面 0 / 孤立 0.5 / 高立面 0.62 / 车·人·路缘 1.0）；`LidarScene.js` 新增 `emphasis` attribute，vertex shader 用 `mix(0.9, 1.55, emphasis)` 放大点径（上限 4.0 → 6.2，与 1–4 滑块解耦），fragment 用 `mix(1.0, 1.5, emphasis)` 提亮并向白色 `mix(..., 0.16 * emphasis)`，同时按权重收窄软边（`soft * mix(1.0, 0.6, emphasis)`）让轮廓更实。高于 2.6 m 的立面只拿一半增益，避免远处墙把车压掉。
+- 关键实测结论（改变了方案）：这套引擎的 **LiDAR 回波里没有动态 actor**。用 `world.get_map().get_spawn_points()` 在自车 14.1 m 外的合法车位 spawn 一辆 `vehicle.ue4.audi.tt`，抓整圈 16000 点（`raw_count` 24804）：该车包围盒内 0 点，距车中心最近的点在 **6.15 m**，即车周围是一个空洞；同时把整圈里 `emphasis == 1` 的 3142 点做网格聚类，最大簇 8.9×2.4×13.4 m、簇顶一律 2.5–2.6 m（被高度带截断的墙面），**没有任何 4–6 m × 1.2–2.2 m 的车形簇**。所以「把车、人轮廓画出来」不能靠点云，只能靠 Actor 真值。
+- 因此 `WorldOverlay.js` 新增 `truth-outline-dots` 与 `truth-outline-corners`：把单位立方体 12 条棱按 12 段采样（156 点）+ 8 个角点（放大 1.9×），作为 `truth-extent` 的子对象，随包围盒一起缩放/定位。车辆亮青 `#a9f6ff`、点径 0.2；行人亮品红 `#ffb2f6`、点径 0.11（避免压过车身）；原线框透明度车辆 0.4 → 0.58、行人 0.5 → 0.62。每个点阵对象都带 `userData.source = 'Actor bounding box sampled dots; not LiDAR returns'`，tooltip 仍是「Actor 真值位置，非点云感知结果」，不冒充感知结果。
+- 测试：`renderer/pointCloud.test.ts` 6 项（新增竖直格→1.0、纯路面→0、高立面→0.62、孤立点→0.5）；新增 `renderer/WorldOverlay.test.ts` 3 项（点阵存在且 `isPoints`、行人点径小于车辆且颜色不同、移除 Actor 后整组脱离 `this.actors`）；`live-engine` 153 项全通过、`vue-tsc --noEmit` 通过。`provenance.test.ts` 的同源 sha256 校验要求 `pointCloud.mjs` / `LidarScene.js` / `WorldOverlay.js` 与 `frontend/src/modules/simulation/lidar/` 逐字节一致，已同步复制。`verify-renderer.cjs` 里过期的 `pointSize 1.6` 断言改为 2.0。
+- 新增类型：`WorldOverlay.d.ts`（此前缺声明，测试 import 触发 TS7016）。
+- 边界：`buildEmphasis()` 每次 `buildCloud()` 都要跑两遍 16000 点的 Map 分桶（主线程，约几毫秒），未做分帧；点阵位置来自真实包围盒但点本身是采样出来的，不代表 LiDAR 命中；点云不含动态 actor 的根因未定位（引擎侧或 `lidar_callback` 侧都有可能，本轮只确认了现象）。
+
+## 雷达区“一直跳闪” + 车/人轮廓看不清：半圈扫描被发布、多圈叠加、轮廓点是亚像素（2026-12-06 下午）
+
+- 用户贴图：右屏 3D 点云里远处车辆只有细线框、轮廓看不出来，并且整屏“一直跳闪”。先量数据再改代码。
+- 跳闪的第一层取证：连续抓 `/api/lidar`（4 s 内 29 帧）按 10° 统计方位覆盖，发现**发布出去的“整圈”覆盖 15/36 ~ 36/36 不等，raw_count 在 11526 ~ 42815 之间乱跳**，连续帧缺失的是**不同**的连续扇区（如 [24..30]、[8..20]、[28..33]）。说明发出去的不是一整圈，而是“这一段扫完就发”，10 Hz 换扇区看起来就是闪烁。
+- 根因：后端只用 `floor(timestamp × rotation_frequency)` 切 0.1 s 旋转窗口，窗口到点就发布。实测 128 线 560k 点/s 的雷达一片约 10~18°，一圈 20~35 片；而 `/api/diagnostics/realtime` 的 `lidar_decode` 阶段 **p95 = 22.7 ms > 分片间隔**，解码跟不上世界 tick 时 CARLA 会丢片，一个窗口里只剩 2~3 片（15/36 扇区），于是每 0.1 s 都在发半圈。
+- 跳闪的第二层（前端）：`appendFrame` 把 250 ms 内的帧合并，整圈载荷下变成 2~3 圈近似重复的点：截图里显示 32,000 点 = 2×16000。每掉一帧点数在 16k/32k/48k 之间跳，叠加的近似点还互相 depth-fight。
+- 后端修复（`backend/bootstrap.py`）：
+  - `LIDAR_AZIMUTH_BINS=36`、`LIDAR_SWEEP_MAX_WINDOWS=2`；新增 `lidar_azimuth_bins()`（每片抽样 ≤512 点压成 10° 覆盖位图）与 `state.lidar_sweep_azimuth/windows/first_timestamp`。
+  - `accumulate_lidar_slice()`：先按时间戳归窗，再用覆盖位图判定整圈；覆盖不足就**继续累积**（最多多等一个窗口），迟到的旧窗口分片直接丢弃（不再把正在累积的圈重置成半圈）。发布时把 `complete/slices/covered_bins/windows/span_s` 写进 `state.lidar_sweep_report`，随 `/api/lidar` 的 `metadata.sweep` 上线。
+  - `merge_lidar_slices(slices, limit)`：按片配额等间隔抽稀（每片至少留一点），替代全局下标抽样——后者会把只有一两个回波的稀疏扇区整段抽掉。上线点数因此稳定（实测 15999~16000，之前是 10895~15581）。
+- 前端修复：`normalizeFrame` 读出 `metadata.sweep`，`appendFrame` 在 `sweepComplete` 时**整圈替换**（只画最新一圈）；缺 `sweep` 的老载荷仍走原来的多帧合并，兼容语义不变。`pointCloud.d.mts` 补 `sweepComplete/sweep` 类型。
+- 轮廓看不清的原因（含量）：`addOutlineDots` 原来用 `sizeAttenuation: true` + 0.2 m（行人 0.11 m）世界尺寸，40 m 外约 1~2 个像素，等于看不见。改为 `sizeAttenuation: false`，按屏幕像素给：车辆 5.0、行人 3.6、角点 ×1.7（渲染器 pixelRatio 上限 1.75，约 2.9 / 2.1 CSS px）。线框透明度维持 0.58 / 0.62。
+- 测试：`backend/test_lidar_payload.py` 17 项（新增“半圈永不发布”“迟到分片不能重置当前圈”“按片配额保扇区”等；原 5 项按新语义重写），`test_lidar_lifecycle.py` 把“关圈”改成两片跨两个窗口；`frontend` 新增 `appendFrame` 整圈替换/兼容合并/重复轮询 3 项，`WorldOverlay.test.ts` 断言 `sizeAttenuation === false` 且点径 > 3。`pytest backend -k lidar` 44 passed；`live-engine` renderer 23 passed；`vue-tsc --noEmit` 通过；同源副本 sha256 一致。
+- 生效验证（14:32 重启网关，引擎 13984 未动）：20 帧全部 `complete=true`、`windows=1`、`span_s` 0.083~0.116；发布 **8.3 Hz**（时间戳 2.30 s 内 19 次），点数 **15999~16000** 恒定。
+- 边界：仍有 4/20 帧上线后缺 1~9 个 10° 扇区（`raw_count` 20~23k 的那几帧），这些扇区每格本来只有一两个回波，配额抽样后整格消失；视觉上是零点几个点，未做进一步改动，也没有把 `complete` 的定义收紧到“每格至少 N 个点”，否则稀疏路段会一直等到两个窗口才发布。`merged_bins/wire_bins/raw_bins` 这些诊断字段只在排查期间临时加过，最终版本已删除。

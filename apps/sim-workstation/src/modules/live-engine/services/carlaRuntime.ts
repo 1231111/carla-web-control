@@ -1,9 +1,18 @@
 import type { LiveObject } from '../models/merge'
 import { liveRequest, liveSourceKey } from './liveEngine'
 
+export interface CarlaRenderProfile {
+  profile: string
+  quality_level: string
+  width: number
+  height: number
+  fps: number
+}
 export interface CarlaRuntimeStatus extends LiveObject {
   running: boolean
   rpc_port_open: boolean
+  // 引擎渲染档位（只读）。改它要重启引擎，不属于页面可写状态。
+  render?: CarlaRenderProfile
 }
 export class CarlaRuntimeNotSubmitted extends Error {}
 const assertActive = (signal?: AbortSignal) => {

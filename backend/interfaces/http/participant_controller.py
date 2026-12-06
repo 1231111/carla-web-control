@@ -9,6 +9,10 @@ def participant_router(service):
     def status():
         return service.status()
 
+    @router.get("/blueprints")
+    def blueprints():
+        return service.blueprints()
+
     @router.post("/apply")
     def apply(command: ApplyParticipants):
         return service.apply(command)

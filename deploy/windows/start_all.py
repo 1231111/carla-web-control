@@ -137,19 +137,45 @@ def migrate_observer(session, python, key, state_dir):
     return manifest
 
 
+def carla_client_wheel(carla_root):
+    """Pick the wheel built for this interpreter, whatever the CARLA release is."""
+    tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    dist = carla_root / "PythonAPI/carla/dist"
+    return ((sorted(dist.glob(f"carla-*{tag}-*.whl")) or sorted(dist.glob("carla-*.whl"))
+             or sorted(dist.glob("carla-*.egg"))) or [None])[0]
+
+
+def installed_carla_version(python):
+    """Read the installed client version, so a stale 0.9.x client cannot silently face a 1.0 server."""
+    probe = "import importlib.metadata as m; print(m.version('carla'))"
+    result = subprocess.run([python, "-c", probe], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
 def prepare_carla(python, carla_root, full):
     def available(imports):
         return subprocess.run([python, "-c", imports], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-    if not available("import carla"):
-        wheels = sorted((carla_root / "PythonAPI/carla/dist").glob("carla-0.9.16-cp312-cp312-win_amd64.whl"))
-        if not wheels:
-            raise RuntimeError(f"CARLA 0.9.16 Python client/wheel was not found under {carla_root}.")
-        subprocess.run([python, "-m", "pip", "install", str(wheels[0])], check=True)
+    wheel = carla_client_wheel(carla_root)
+    if not wheel:
+        raise RuntimeError(f"CARLA Python client wheel was not found under {carla_root}.")
+    # The client and the server must be the same release; an older client connects but
+    # fails on the first RPC, which is far harder to diagnose than reinstalling the wheel.
+    expected = wheel.name.split("-")[1]
+    if installed_carla_version(python) != expected:
+        say(f"[carla] Installing Python client {expected} ...")
+        platform.pip_install(python, str(wheel))
     if full and not available("import fastapi, uvicorn, numpy, onnxruntime, multipart, PIL, websockets; from pydantic import field_validator"):
-        subprocess.run([python, "-m", "pip", "install", "-r", str(ROOT / "backend/requirements.txt")], check=True)
+        requirements = ROOT / "backend/requirements.txt"
+        platform.check_requirements(requirements)
+        platform.pip_install(python, "-r", str(requirements))
 
 
 def carla_stack(mode, python, key, home, state_dir, logs):
+    render = gateway.render_profile()
+    say(f"[carla] Render profile {render.name}: {render.quality_level} "
+        f"{render.width}x{render.height}@{render.fps}fps "
+        f"({'offscreen' if render.offscreen else 'windowed'}). "
+        "Sensor resolution is set separately by the video-stream profile.")
     command = gateway.engine_command(home)
     engine_dir = Path(command[0]).parent
     prepare_carla(python, engine_dir, mode != "carla-only")
@@ -242,6 +268,9 @@ def check(mode, state_dir):
     checks = {}
     session = None
     if mode != "demo":
+        render = gateway.render_profile()
+        say(f"[carla] Configured render profile: {render.name} / {render.quality_level} "
+            f"{render.width}x{render.height}@{render.fps}fps")
         try:
             checks[2000] = gateway.engine_ready()
         except ImportError:
@@ -270,13 +299,19 @@ def main():
     parser.add_argument("mode", nargs="?", choices=("carla", "demo", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
+    parser.add_argument("--render", choices=tuple(gateway.RENDER_PROFILES),
+                        help="engine render profile: low / medium / high / epic / cinematic "
+                             "(overrides CARLA_RENDER_PROFILE; changing it restarts the engine)")
     args = parser.parse_args()
+    # 在启动任何子进程之前把档位写进环境，网关进程会继承，重启引擎时保持一致。
+    if args.render:
+        os.environ["CARLA_RENDER_PROFILE"] = args.render
     state_dir = Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/runtime"
     if args.check:
         return check(args.mode, state_dir)
     python = Path(sys.executable)
     if sys.version_info[:2] != (3, 12):
-        raise RuntimeError("The local CARLA 0.9.16 setup requires Python 3.12.")
+        raise RuntimeError("The local CARLA setup requires Python 3.12 (the interpreter the client wheel is installed for).")
     local_pythons = [ROOT / name / "Scripts/python.exe" for name in (".venv312", ".venv")]
     if python not in local_pythons:
         with runtime.startup_lock(state_dir):
@@ -285,7 +320,7 @@ def main():
                 subprocess.run([python, "-m", "venv", local.parents[1]], check=True)
         return subprocess.call([local, __file__, *sys.argv[1:]])
     with runtime.startup_lock(state_dir):
-        start(args.mode, python, Path(os.environ.get("CARLA_ROOT", r"D:\CARLA\CARLA_0.9.16")),
+        start(args.mode, python, Path(os.environ.get("CARLA_ROOT", gateway.DEFAULT_CARLA_ROOT)),
               state_dir, not args.no_browser)
     return 0
 

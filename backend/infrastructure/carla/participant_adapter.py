@@ -2,6 +2,24 @@
 import math
 
 
+def blueprint_ids(library, pattern):
+    """Every blueprint id matching one pattern, or [] when the library cannot enumerate."""
+    filterer = getattr(library, "filter", None)
+    if filterer is None:
+        return []
+    return sorted(blueprint.id for blueprint in filterer(pattern))
+
+
+def missing_blueprint_message(library, plan):
+    """Name the missing id and show same-family candidates; never substitute behind the user's back."""
+    family = "walker.pedestrian.*" if plan.kind == "pedestrians" else "vehicle.*"
+    ids = blueprint_ids(library, family)
+    stem = ".".join(plan.blueprint.split(".")[:2]) + "."
+    near = [item for item in ids if item.startswith(stem)] or ids
+    sample = "、".join(near[:5]) if near else "网关暂未列出同类蓝图"
+    return f"当前地图没有蓝图 {plan.blueprint}；可用示例：{sample}"
+
+
 class CarlaParticipantAdapter:
     def __init__(self, carla, traffic_manager, port):
         self.carla = carla
@@ -11,9 +29,16 @@ class CarlaParticipantAdapter:
     def spawn(self, batch, guard):
         plan, world = batch.command.plan, batch.world
         guard()
-        blueprint = world.get_blueprint_library().find(plan.blueprint)
+        library = world.get_blueprint_library()
+        try:
+            blueprint = library.find(plan.blueprint)
+        except (RuntimeError, ValueError):
+            # CARLA raises "blueprint 'x' not found" instead of returning None, so the
+            # exact-id contract surfaces as a readable candidate list rather than an
+            # English SDK traceback; the requested id is still never silently swapped.
+            blueprint = None
         if blueprint is None or blueprint.id != plan.blueprint:
-            raise ValueError(f"当前地图没有所选蓝图 {plan.blueprint}")
+            raise ValueError(missing_blueprint_message(library, plan))
         pose = batch.ego.get_transform()
         batch.yaw = pose.rotation.yaw
         origin = world.get_map().get_waypoint(pose.location, project_to_road=False)

@@ -8,6 +8,37 @@ function releaseGeometry(root) {
   root.clear();
 }
 
+// The engine's LiDAR returns in this build carry static world geometry only: a
+// car parked 14 m away on a legal lane left a 6 m hole with no returns at all.
+// Actor outlines therefore cannot come from the scan, so they are drawn as dots
+// on the measured bounding box. Every dot is labelled as Actor truth, never as a
+// LiDAR detection. Sampling the unit cube keeps them in step with the wireframe.
+const OUTLINE_STEPS = 12;
+const OUTLINE_DOT_COLOR = { vehicle: 0xa9f6ff, pedestrian: 0xffb2f6 };
+const CUBE_CORNERS = [-0.5, 0.5];
+function outlineDotPositions(steps) {
+  const values = [];
+  for (let axis = 0; axis < 3; axis += 1) {
+    for (const a of CUBE_CORNERS) {
+      for (const b of CUBE_CORNERS) {
+        for (let s = 0; s <= steps; s += 1) {
+          const v = [0, 0, 0];
+          v[axis] = -0.5 + s / steps;
+          v[(axis + 1) % 3] = a;
+          v[(axis + 2) % 3] = b;
+          values.push(v[0], v[1], v[2]);
+        }
+      }
+    }
+  }
+  return new Float32Array(values);
+}
+function outlineCornerPositions() {
+  const values = [];
+  for (const x of CUBE_CORNERS) for (const y of CUBE_CORNERS) for (const z of CUBE_CORNERS) values.push(x, y, z);
+  return new Float32Array(values);
+}
+
 // Every object in this group is map/Actor truth, never an inferred LiDAR detection.
 export class WorldOverlay {
   constructor(scene) {
@@ -112,8 +143,9 @@ export class WorldOverlay {
     const box = new THREE.BoxGeometry(1, 1, 1);
     const geometry = new THREE.EdgesGeometry(box); box.dispose();
     const edges = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: placement.style.color,
-      transparent: true, opacity: placement.kind === 'pedestrian' ? 0.5 : 0.4, depthWrite: false }));
+      transparent: true, opacity: placement.kind === 'pedestrian' ? 0.62 : 0.58, depthWrite: false }));
     edges.name = 'truth-extent'; group.add(edges);
+    this.addOutlineDots(edges, placement);
     // Pedestrian glyph remains visible even when a sparse scan misses the silhouette.
     if (placement.kind === 'pedestrian') {
       const person = new THREE.Group(); person.name = 'pedestrian-truth-glyph';
@@ -138,6 +170,28 @@ export class WorldOverlay {
       }
     }
     this.actors.add(group); return group;
+  }
+  addOutlineDots(edges, placement) {
+    const color = OUTLINE_DOT_COLOR[placement.kind] || placement.style.color;
+    // Screen-space size, not metres. A 0.2 m world dot is barely one pixel past
+    // ~40 m, which is exactly the distance where the user reported the vehicle
+    // outline as unreadable; annotations must stay legible at every range.
+    // Size is in device pixels (renderer pixel ratio is capped at 1.75).
+    const size = placement.kind === 'pedestrian' ? 3.6 : 5.0;
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(outlineDotPositions(OUTLINE_STEPS), 3));
+    const dots = new THREE.Points(geometry, new THREE.PointsMaterial({ color, size, sizeAttenuation: false,
+      transparent: true, opacity: 0.95, depthWrite: false }));
+    dots.name = 'truth-outline-dots';
+    dots.userData.source = 'Actor bounding box sampled dots; not LiDAR returns';
+    edges.add(dots);
+    const cornerGeometry = new THREE.BufferGeometry();
+    cornerGeometry.setAttribute('position', new THREE.BufferAttribute(outlineCornerPositions(), 3));
+    const corners = new THREE.Points(cornerGeometry, new THREE.PointsMaterial({ color, size: size * 1.7,
+      sizeAttenuation: false, transparent: true, opacity: 0.98, depthWrite: false }));
+    corners.name = 'truth-outline-corners';
+    corners.userData.source = 'Actor bounding box corners; not LiDAR returns';
+    edges.add(corners);
   }
   updateSignalStates() {
     const states = new Map((this.actorData || []).filter(actor => typeof actor.traffic_light_state === 'string')
@@ -188,7 +242,7 @@ export class WorldOverlay {
   removeActor(id) {
     const group = this.actorObjects.get(id); if (!group) return;
     group.traverse(object => {
-      if (object.isLineSegments) object.material.dispose();
+      if (object.isLineSegments || object.isPoints) object.material.dispose();
       if (object.isSprite) { object.material.map?.dispose(); object.material.dispose(); }
     });
     releaseGeometry(group); group.removeFromParent(); this.actorObjects.delete(id);

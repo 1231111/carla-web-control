@@ -75,6 +75,9 @@ class Library:
         if self.after_find:
             self.after_find()
         return NS(id=blueprint) if blueprint in self.ids else None
+    def filter(self, pattern):
+        prefix = pattern[:-1] if pattern.endswith("*") else pattern
+        return [NS(id=item) for item in sorted(self.ids) if item.startswith(prefix)]
 
 
 class Waypoint:
@@ -185,6 +188,13 @@ class ParticipantPlanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(value["plans"], [])
         self.assertEqual((self.world.spawn_calls, self.world.snapshot_reads, self.world.tick_calls), (0, 0, 0))
         self.assertFalse(self.gate.snapshot()["owned"])
+
+    async def test_blueprints_endpoint_lists_only_what_the_world_offers(self):
+        status, value = await request(self.app, "GET", self.prefix + "/blueprints")
+        self.assertEqual(status, 200)
+        self.assertEqual(value["vehicle"], ["vehicle.audi.a2"])
+        self.assertEqual(value["pedestrian"], ["walker.pedestrian.0007"])
+        self.assertEqual((self.world.spawn_calls, self.world.snapshot_reads), (0, 0))
 
     async def test_actual_route_native_traffic_autopilot_explicit_port_speed_and_idempotency(self):
         command, result = await self.apply()
@@ -304,7 +314,8 @@ class ParticipantPlanTests(unittest.IsolatedAsyncioTestCase):
     async def test_missing_blueprint_or_ambiguous_road_no_substitution_or_fallback_location(self):
         command, result = await self.apply(self.command(blueprint="vehicle.missing.precise"))
         self.assertEqual(self.row(result)["state"], "failed")
-        self.assertIn("所选蓝图", self.row(result)["error"])
+        self.assertIn("没有蓝图", self.row(result)["error"])
+        self.assertIn("可用示例：vehicle.audi.a2", self.row(result)["error"])
         self.assertEqual(self.world.spawn_calls, 0)
         self.world.ambiguous_distance = 35.
         _, result = await self.apply()

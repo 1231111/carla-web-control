@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from http.client import HTTPConnection, HTTPException
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -52,14 +53,56 @@ def prepare_frontend(root: Path, node: Path):
                    cwd=directory, check=True)
 
 
+def pip_install(python: Path, *arguments, quiet=False):
+    """Install into the launcher interpreter with UTF-8 forced for pip itself.
+
+    pip decodes requirements files with the platform default codec, which is GBK on a
+    Chinese Windows install. A single UTF-8 character in a comment (for example an
+    em dash) then aborts the install before any package is downloaded. UTF-8 mode
+    makes the launcher independent of the active code page.
+    """
+    argv = [str(python), "-m", "pip", "install", "--disable-pip-version-check"]
+    if quiet:
+        argv.append("--quiet")
+    subprocess.run(argv + list(arguments), check=True,
+                   env={**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"})
+
+
+def check_requirements(path: Path):
+    """Reject non-ASCII bytes beyond a UTF-8 BOM, and name the offending line.
+
+    pip decodes requirements files with the active code page (GBK on Chinese Windows),
+    not UTF-8, so a single UTF-8 character in a comment raises UnicodeDecodeError while
+    parsing and no package is ever downloaded. Keeping these files ASCII makes them
+    readable under every code page.
+    """
+    data = path.read_bytes()
+    if data.startswith(b"\xef\xbb\xbf"):
+        data = data[3:]  # pip strips a UTF-8 BOM before decoding
+    for offset, byte in enumerate(data):
+        if byte > 0x7F:
+            line = data[:offset].count(b"\n") + 1
+            raise RuntimeError(f"{path}:{line} contains non-ASCII byte 0x{byte:02x}. "
+                               "requirements files must stay ASCII: pip decodes them with the "
+                               "active code page and aborts before installing anything.")
+
+
 def prepare_management(root: Path, python: Path):
     directory = root / "services/platform-api"
+    requirements = directory / "requirements.txt"
+    check_requirements(requirements)
     # Do not import app.main as a check; it loads persistent state at import time.
-    result = subprocess.run([str(python), "-c", "import fastapi, uvicorn, websockets; from pydantic import field_validator"],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    if result.returncode:
+    probe = "import fastapi, uvicorn, websockets; from pydantic import field_validator"
+    satisfied = subprocess.run([str(python), "-c", probe],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
+    if not satisfied:
         print("[management] Installing Python dependencies ...", flush=True)
-        subprocess.run([str(python), "-m", "pip", "install", "-r", str(directory / "requirements.txt")], check=True)
+        pip_install(python, "-r", str(requirements))
+        return
+    # The probe only covers the service-critical imports, while requirements.txt also
+    # pins optional clients (pillow, carla). Re-run the file quietly so the installed
+    # set never drifts from the manifest; an already-satisfied run downloads nothing.
+    pip_install(python, "-r", str(requirements), quiet=True)
 
 
 def _request(origin: str, path: str, *, body=None, html=False):

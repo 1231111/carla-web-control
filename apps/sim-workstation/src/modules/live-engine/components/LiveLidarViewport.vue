@@ -14,7 +14,7 @@ const props = withDefaults(defineProps<{
 }>(), { actors: () => [], ego: null, currentMap: '', cameraGeometry: null })
 const mount = ref<HTMLElement | null>(null)
 let scene: LidarScene | null = null, observer: LidarFeed | null = null
-const color = ref('height'), range = ref(80), size = ref(1.6), settingsOpen = ref(false), overlayEnabled = ref(true)
+const color = ref('height'), range = ref(80), size = ref(2), settingsOpen = ref(false), overlayEnabled = ref(true)
 const error = ref(''), roadState = ref('loading'), roadMessage = ref('')
 const meta = ref<LidarMeta>({ count: 0, frame: null, intensity: false, scans: 0 })
 const feed = ref<LidarFeedStatus>({ state: 'waiting', message: '等待仿真引擎点云', received: 0 })
@@ -106,7 +106,7 @@ defineExpose({ getScene: () => scene })
 .lidar-caption .lidar-truth-status { color: #9ab6ce; }
 .lidar-color-key { display: inline-flex; align-items: center; gap: 8px; }
 .lidar-color-key i { display: block; width: 88px; height: 3px; background: linear-gradient(90deg,#0920ff,#007bff,#00f5ef,#33ff21,#fff007,#ff1506); border-radius: 2px; }
-.lidar-color-key i.height { background: linear-gradient(90deg,#42616c 0%,#42616c 16%,#00d8ee 32%,#33ff21 58%,#fff007 80%,#ff1506 100%); }
+.lidar-color-key i.height { background: linear-gradient(90deg,#42616c 0%,#42616c 8%,#00d8ee 30%,#33ff21 58%,#fff007 80%,#ff1506 100%); }
 .lidar-empty { position: absolute; z-index: 4; inset: 35% 8% auto; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #a8bcd6; pointer-events: none; }
 .lidar-empty strong { font-size: 14px; font-weight: 500; }.lidar-empty span { font-size: 11px; color: #7289a6; }
 .lidar-notice { position: absolute; z-index: 5; top: 82px; left: 20px; padding: 6px 10px; border: 1px solid #81623d; border-radius: 4px; background: #302417d9; color: #f1c47d; font-size: 11px; pointer-events: none; }

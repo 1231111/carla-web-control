@@ -1,7 +1,8 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 rem Default: start CARLA, the execution gateway, the management API and the workstation.
-rem Modes: carla (default), demo, carla-only. Options: --check, --no-browser.
+rem Modes: carla (default), demo, carla-only. Options: --check, --no-browser,
+rem --render low|medium|high|epic|cinematic (engine render quality, see README).
 set "ENTRY=%~dp0deploy\windows\start_all.py"
 if exist "%~dp0.venv312\Scripts\python.exe" goto :venv312
 if exist "%~dp0.venv\Scripts\python.exe" goto :venv

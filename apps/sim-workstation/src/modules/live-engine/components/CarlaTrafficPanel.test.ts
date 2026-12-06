@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { carlaParticipantsApi, ParticipantNotSubmitted } from '../services/carlaParticipants'
 import CarlaTrafficPanel from './CarlaTrafficPanel.vue'
 import { participantOperations } from '../services/useCarlaParticipants'
-vi.mock('../services/carlaParticipants', async original => ({ ...await original<any>(), carlaParticipantsApi: { observe: vi.fn(), apply: vi.fn(), stop: vi.fn() } }))
+vi.mock('../services/carlaParticipants', async original => ({ ...await original<any>(), carlaParticipantsApi: { observe: vi.fn(), blueprints: vi.fn(), apply: vi.fn(), stop: vi.fn() } }))
 const gatewayId = 'b3ee9f33-e440-454c-9e4a-630d2c04c15b', requestId = '7db8a3ce-af09-4569-bc77-9259d1635290'
 const source = { worldId: '13359419336507122940', egoId: 34, cameraId: 42 }
 const batch = (kind = 'traffic') => ({ planId: requestId, requestId, lastRequestId: requestId, kind, state: 'running', actorIds: [110], spawned: 1, requested: 1, stepIndex: kind === 'traffic' ? null : 0, error: null })
@@ -22,6 +22,7 @@ async function setup(mode: 'traffic' | 'pedestrians' = 'traffic') {
 beforeEach(() => {
   vi.resetAllMocks(); participantOperations.pending.value = null; vi.spyOn(crypto, 'randomUUID').mockReturnValue(requestId)
   vi.mocked(carlaParticipantsApi.observe).mockResolvedValue(snapshot() as any)
+  vi.mocked(carlaParticipantsApi.blueprints).mockResolvedValue({ vehicle: ['vehicle.audi.a2'], pedestrian: ['walker.pedestrian.0007'] })
 })
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); participantOperations.pending.value = null; vi.restoreAllMocks(); vi.useRealTimers() })
 
@@ -36,6 +37,17 @@ describe('CARLA页交通流与行人剧本分离', () => {
     expect(carlaParticipantsApi.apply).toHaveBeenCalledWith(requestId, { gatewayId, source }, { kind: 'traffic', count: 2, distanceM: 35, spacingM: 12, speedKmh: 15, blueprint: 'vehicle.audi.a2' }, expect.any(AbortSignal))
     expect(w.text()).toContain('实际创建 1 / 请求 2'); expect(w.text()).toContain('Actor ID：110')
     expect(w.emitted('changed')).toHaveLength(1)
+  })
+  it('默认蓝图按当前引擎实际清单校正：缺失时取同类首选，执行不再提交0.9.x旧ID', async () => {
+    vi.mocked(carlaParticipantsApi.blueprints).mockResolvedValue({ vehicle: ['vehicle.ue4.audi.tt', 'vehicle.lincoln.mkz'], pedestrian: ['walker.pedestrian.0037'] })
+    const w = await setup()
+    expect(w.text()).toContain('引擎当前提供 2 个车辆蓝图，例如 vehicle.ue4.audi.tt / vehicle.lincoln.mkz')
+    vi.mocked(carlaParticipantsApi.apply).mockResolvedValue({ ...snapshot([batch()]), planId: requestId } as any)
+    await w.get('[data-testid="participants-apply"]').trigger('click'); await flushPromises()
+    expect(vi.mocked(carlaParticipantsApi.apply).mock.calls[0][2]).toMatchObject({ blueprint: 'vehicle.ue4.audi.tt' })
+    const pedestrian = await setup('pedestrians')
+    expect(pedestrian.text()).toContain('引擎当前提供 1 个行人蓝图，例如 walker.pedestrian.0037')
+    expect((pedestrian.get('[aria-label="剧本行人蓝图"]').element as HTMLInputElement).value).toBe('walker.pedestrian.0037')
   })
   it('行人分段包含等待和横穿，新增停止段按仿真时间发送；交通表单不出现', async () => {
     const w = await setup('pedestrians')

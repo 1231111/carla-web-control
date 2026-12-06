@@ -51,7 +51,7 @@
 | 条款 | 状态 | 证据 |
 |---|---|---|
 | Demo Adapter 固定可复现数据，全部标 DEMO | ✅ | 种子 42 默认；界面多处 DEMO 标识；后端 `source:"demo"` |
-| CARLA Adapter 能力矩阵、版本/地址配置、断连重连 | 🟡 | Phase 5 已实现：真实连接（同步模式 0.05 s）、Tesla Model 3 自车、TrafficManager NPC、LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算、断连清理；`carla==0.9.16` 客户端已装；13 个单元测试通过；**端到端实跑待 GPU 机器验证**，见 `deploy/carla/README.md` |
+| CARLA Adapter 能力矩阵、版本/地址配置、断连重连 | 🟡 | Phase 5 已实现：真实连接（同步模式 0.05 s）、Tesla Model 3 自车、TrafficManager NPC、LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算、断连清理；CARLA 1.0 客户端从包内 wheel 安装；13 个单元测试通过；**端到端实跑待 GPU 机器验证**，见 `deploy/carla/README.md` |
 
 ## 规格 §2 / §7 / §8 / §11 — 其余
 

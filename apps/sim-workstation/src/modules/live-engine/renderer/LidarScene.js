@@ -56,26 +56,34 @@ export class LidarScene {
     this.resetView();
     this.positions = new Float32Array(MAX_POINTS * 3);
     this.colors = new Float32Array(MAX_POINTS * 3);
+    this.emphasis = new Float32Array(MAX_POINTS);
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
     geometry.setAttribute('color', new THREE.BufferAttribute(this.colors, 3).setUsage(THREE.DynamicDrawUsage));
+    geometry.setAttribute('emphasis', new THREE.BufferAttribute(this.emphasis, 1).setUsage(THREE.DynamicDrawUsage));
     geometry.setDrawRange(0, 0);
     // Bounded screen-space dots retain individual returns at every distance.
     // Depth writes avoid blending many surfaces into a saturated ground sheet.
+    // The shader ceiling exceeds the panel's 1–4 slider so a contour boost is not
+    // clipped: vertical structure (cars, pedestrians, poles) gets bigger, brighter
+    // and harder-edged dots, while road dots stay small and dim.
     const material = new THREE.ShaderMaterial({
-      uniforms: { pointSize: { value: 1.6 }, pixelRatio: { value: this.renderer.getPixelRatio() } },
+      uniforms: { pointSize: { value: 2.0 }, pixelRatio: { value: this.renderer.getPixelRatio() } },
       vertexColors: true, transparent: false, depthWrite: true, depthTest: true,
       alphaToCoverage: true,
-      vertexShader: `varying vec3 vColor; uniform float pointSize; uniform float pixelRatio;
-        void main() { vColor = color; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vertexShader: `attribute float emphasis; varying vec3 vColor; varying float vEmphasis;
+        uniform float pointSize; uniform float pixelRatio;
+        void main() { vColor = color; vEmphasis = emphasis; vec4 mv = modelViewMatrix * vec4(position, 1.0);
           float perspective = clamp(24.0 / max(4.0, -mv.z), 0.72, 1.45);
-          gl_PointSize = clamp(pointSize * perspective, 1.2, 3.0) * pixelRatio;
+          gl_PointSize = clamp(pointSize * perspective * mix(0.9, 1.55, emphasis), 1.2, 6.2) * pixelRatio;
           gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: `varying vec3 vColor;
+      fragmentShader: `varying vec3 vColor; varying float vEmphasis;
         void main() { float d = length(gl_PointCoord - vec2(0.5));
-          float coverage = 1.0 - smoothstep(0.5 - clamp(fwidth(d), 0.035, 0.14), 0.5, d);
+          float soft = clamp(fwidth(d), 0.035, 0.14) * mix(1.0, 0.6, vEmphasis);
+          float coverage = 1.0 - smoothstep(0.5 - soft, 0.5, d);
           if (coverage <= 0.01) discard;
-          gl_FragColor = vec4(vColor, coverage);
+          vec3 lit = mix(vColor * mix(1.0, 1.5, vEmphasis), vec3(1.0), 0.16 * vEmphasis);
+          gl_FragColor = vec4(lit, coverage);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }`,
@@ -270,8 +278,11 @@ export class LidarScene {
 
   setCloud(data) {
     this.positions.set(data.positions); this.colors.set(data.colors);
+    if (data.emphasis?.length) this.emphasis.set(data.emphasis);
+    else this.emphasis.fill(0, 0, data.count);
     this.cloud.geometry.getAttribute('position').needsUpdate = true;
     this.cloud.geometry.getAttribute('color').needsUpdate = true;
+    this.cloud.geometry.getAttribute('emphasis').needsUpdate = true;
     this.cloud.geometry.setDrawRange(0, data.count);
     this.renderer.domElement.dataset.pointCount = String(data.count);
   }

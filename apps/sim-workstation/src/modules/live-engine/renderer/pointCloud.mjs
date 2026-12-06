@@ -2,6 +2,20 @@
 export const MAX_POINTS = 120000;
 export const STALE_AFTER_MS = 3000;
 export const SENSOR_HEIGHT = 2.4;
+// Only a true road plane is muted. 0.35 m used to swallow kerbs, wheels, pedestrian
+// legs and every low vertical return into the same near-black dot, which made the
+// scan look like flat fog; 0.15 m keeps the ground recessive and lets those objects
+// reach the colour ramp.
+export const GROUND_LEVEL = 0.15;
+// Cars, pedestrians, poles, kerbs and walls all present a vertical face to the
+// scanner; a road cell has almost no height spread. Measuring that spread per
+// horizontal cell is the one contour cue that comes from real returns instead of
+// guessing semantics. Cells grow with range because returns thin out: a fixed
+// 1.2 m cell already loses vertical detection past 40 m on this hardware.
+export const CONTOUR_BAND = 2.6;
+export const CONTOUR_SPAN = 0.4;
+const LANE_CELL = [1.2, 1.8, 2.6];
+const LANE_KEY = 8192;
 
 const STOPS = [
   [0, 0.035, 0.06, 1], [0.22, 0, 0.48, 1], [0.43, 0, 0.96, 0.94],
@@ -27,6 +41,47 @@ function writeColor(value, output, offset, brightness = 1) {
       return;
     }
   }
+}
+
+// Per-point contour weight, computed from the already assembled render buffer.
+// 0 = road, 0.5 = flat/lone return, 1 = vertical structure. The shader uses it
+// for point size and luminance, so the outline of a car or a pedestrian is drawn
+// with bigger, brighter dots than the road it stands on. Nothing is invented:
+// a cell only qualifies when its own returns span CONTOUR_SPAN vertically.
+export function buildEmphasis(positions, count) {
+  const emphasis = new Float32Array(count);
+  if (count === 0) return emphasis;
+  const low = new Float32Array(count), high = new Float32Array(count), hits = new Int32Array(count);
+  const slotOf = new Int32Array(count);
+  const slots = new Map();
+  let used = 0;
+  for (let i = 0; i < count; i += 1) {
+    const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
+    const distance = Math.hypot(x, z);
+    const lane = distance < 30 ? 0 : distance < 50 ? 1 : 2;
+    const size = LANE_CELL[lane];
+    const key = ((lane * LANE_KEY + Math.floor(x / size) + 4096) * LANE_KEY) + Math.floor(z / size) + 4096;
+    let slot = slots.get(key);
+    if (slot === undefined) {
+      slot = used; slots.set(key, slot); used += 1;
+      low[slot] = y; high[slot] = y;
+    } else if (y < low[slot]) low[slot] = y;
+    else if (y > high[slot]) high[slot] = y;
+    hits[slot] += 1;
+    slotOf[i] = slot;
+  }
+  for (let i = 0; i < count; i += 1) {
+    const y = positions[i * 3 + 1];
+    if (y <= GROUND_LEVEL) continue;
+    const slot = slotOf[i];
+    if (hits[slot] > 1 && high[slot] - low[slot] >= CONTOUR_SPAN) {
+      // Vehicles, pedestrians, kerbs and guard rails live below CONTOUR_BAND;
+      // everything vertical above it is facade/tree mass and only lifts halfway
+      // so a distant wall cannot outshine the car the user is looking at.
+      emphasis[i] = y <= CONTOUR_BAND ? 1 : 0.62;
+    } else emphasis[i] = 0.5;
+  }
+  return emphasis;
 }
 
 export function poseOf(ego) {
@@ -79,10 +134,16 @@ export function normalizeFrame(data) {
     intensities.push(typeof intensity === 'number' && Number.isFinite(intensity) ? Math.max(0, Math.min(1, intensity)) : null);
   }
   const sensorHeight = data.metadata?.sensor_mount?.z;
+  // A single payload already holds a full revolution now that the gateway gates
+  // publication on 36/36 azimuth cells. Merging two of those would stack a
+  // second, near-identical copy on top of the first: the doubled dots z-fight
+  // and the count pulses every time the oldest copy expires.
+  const sweep = data.metadata?.sweep;
   return { points, intensities, ego: data.ego, measurementPose: data.metadata?.measurement_pose, frame: data.frame, updatedAt: data.updated_at,
     mount: data.metadata?.sensor_mount,
     timestamp: Number.isFinite(data.metadata?.measurement_timestamp) ? data.metadata.measurement_timestamp : data.updated_at,
-    height: Number.isFinite(sensorHeight) ? sensorHeight : SENSOR_HEIGHT, hasIntensity: points.length > 0 && intensities.every(v => v !== null) };
+    height: Number.isFinite(sensorHeight) ? sensorHeight : SENSOR_HEIGHT, hasIntensity: points.length > 0 && intensities.every(v => v !== null),
+    sweepComplete: sweep?.complete === true, sweep: sweep || null };
 }
 
 export function sourceMismatch(data) {
@@ -109,6 +170,10 @@ function stationaryTogether(a, b) {
 
 export function appendFrame(history, frame) {
   if (!frame || (frame.frame === history.at(-1)?.frame && frame.updatedAt === history.at(-1)?.updatedAt)) return history;
+  // One complete revolution per payload: render that revolution alone. Older
+  // behaviour stacked up to three near-duplicate scans, so every expiry stepped
+  // the point count 48k -> 32k -> 16k and the overlapping dot layers shivered.
+  if (frame.sweepComplete) return [frame];
   const previous = history.at(-1);
   const sameSession = previous && frame.frame > previous.frame && frame.updatedAt >= previous.updatedAt && frame.timestamp >= previous.timestamp;
   // Capture-pose scans expire at 250 ms. Legacy XYZ may merge up to 500 ms only
@@ -122,7 +187,7 @@ export function appendFrame(history, frame) {
 
 export function buildCloud(history, mode = 'height', range = 80, targetEgo = null) {
   const newest = history.at(-1);
-  if (!newest) return { positions: new Float32Array(0), colors: new Float32Array(0), count: 0, hasIntensity: false };
+  if (!newest) return { positions: new Float32Array(0), colors: new Float32Array(0), emphasis: new Float32Array(0), count: 0, hasIntensity: false };
   const capacity = Math.min(MAX_POINTS, history.reduce((sum, f) => sum + f.points.length, 0));
   const positions = new Float32Array(capacity * 3), colors = new Float32Array(capacity * 3);
   const total = history.reduce((sum, f) => sum + f.points.length, 0);
@@ -155,18 +220,18 @@ export function buildCloud(history, mode = 'height', range = 80, targetEgo = nul
       const intensity = frame.intensities[i];
       const byHeight = mode !== 'distance' && !(mode === 'intensity' && intensity !== null);
       const t = mode === 'distance' ? distance / range : mode === 'intensity' && intensity !== null
-        ? Math.sqrt(intensity) : height <= 0.35 ? Math.max(0, height) * 0.45
-          : 0.28 + Math.sqrt(Math.min(1, (height - 0.35) / 14)) * 0.72;
-      if (byHeight && height <= .35) {
+        ? Math.sqrt(intensity) : height <= GROUND_LEVEL ? Math.max(0, height) * 0.45
+          : 0.3 + Math.sqrt(Math.min(1, (height - GROUND_LEVEL) / 14)) * 0.7;
+      if (byHeight && height <= GROUND_LEVEL) {
         // Muted ground dots keep measured scan spacing visible; the colorful
         // vertical returns then carry the road-edge and facade structure.
-        colors[index * 3] = .055;
-        colors[index * 3 + 1] = .12;
-        colors[index * 3 + 2] = .15;
-      } else writeColor(t, colors, index * 3, height <= .35 && mode !== 'intensity' ? .3 : .9);
+        colors[index * 3] = .04;
+        colors[index * 3 + 1] = .09;
+        colors[index * 3 + 2] = .11;
+      } else writeColor(t, colors, index * 3, height <= GROUND_LEVEL && mode !== 'intensity' ? .25 : 1);
       index += 1;
     }
   }
-  return { positions: positions.subarray(0, index * 3), colors: colors.subarray(0, index * 3), count: index,
-    hasIntensity: history.every(f => f.hasIntensity) };
+  return { positions: positions.subarray(0, index * 3), colors: colors.subarray(0, index * 3),
+    emphasis: buildEmphasis(positions, index), count: index, hasIntensity: history.every(f => f.hasIntensity) };
 }

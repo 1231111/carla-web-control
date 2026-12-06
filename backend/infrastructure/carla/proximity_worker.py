@@ -16,11 +16,12 @@ import importlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from infrastructure.carla.proximity_sensor import BoundedRayPool, scan_proximity, validate_config
+from shared.config import DEFAULT_CARLA_ROOT
 
 
 def carla_api_candidates(root=None):
     """Match the backend bootstrap's CARLA_ROOT egg/wheel search locations."""
-    carla_root = Path(root or os.environ.get("CARLA_ROOT", r"D:\CARLA\CARLA_0.9.16")).resolve()
+    carla_root = Path(root or os.environ.get("CARLA_ROOT", DEFAULT_CARLA_ROOT)).resolve()
     candidates = []
     candidates.extend(glob.glob(str(carla_root / "PythonAPI" / "carla" / "dist" / "carla-*.egg")))
     candidates.extend(glob.glob(str(carla_root / "PythonAPI" / "carla" / "dist" / "carla-*.whl")))

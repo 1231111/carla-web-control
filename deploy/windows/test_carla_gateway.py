@@ -1,5 +1,6 @@
 """Exercise startup and scene handoff without starting or mutating a real world."""
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -150,8 +151,81 @@ class LauncherGatewayTests(TestCase):
         engine.parent.mkdir()
         engine.touch()
         argv = gateway.engine_command(self.root)
-        self.assertEqual(argv[0], str(engine))
-        self.assertIn("-quality-level=Epic", argv)
+        # Windows may hand back an 8.3 short path for the temp directory, so compare
+        # resolved paths rather than the literal string.
+        self.assertEqual(Path(argv[0]).resolve(), engine.resolve())
+        # The quality level comes from the configured default profile, not a literal.
+        self.assertIn(f"-quality-level={gateway.render_profile().quality_level}", argv)
         self.assertTrue(gateway.engine_ready())
         with patch.object(gateway, "_client", side_effect=RuntimeError("RPC timeout")):
             self.assertFalse(gateway.engine_ready())
+
+    def test_engine_executable_layout_for_carla_1_0(self):
+        # CARLA 1.0 extracts to Carla-1.0-Win64-Shipping and ships CarlaUnreal.exe;
+        # CARLA_ROOT may point at the package folder itself or at its parent.
+        package = self.root / "Carla-1.0-Win64-Shipping"
+        package.mkdir()
+        (package / "CarlaUnreal.exe").touch()
+        for root in (self.root, package):
+            argv = gateway.engine_command(root)
+            self.assertEqual(Path(argv[0]).name, "CarlaUnreal.exe")
+            self.assertTrue(Path(argv[0]).is_file())
+            self.assertIn(f"-quality-level={gateway.render_profile().quality_level}", argv)
+
+    def test_missing_engine_names_the_expected_executable(self):
+        with self.assertRaisesRegex(RuntimeError, "CarlaUnreal.exe"):
+            gateway.engine_command(self.root)
+
+    def test_render_profile_drives_engine_quality_and_resolution(self):
+        package = self.root / "Carla-1.0-Win64-Shipping"
+        package.mkdir()
+        (package / "CarlaUnreal.exe").touch()
+
+        def argv(**env):
+            # Force the log switch to a known value first: the default must stay off
+            # (it opens a blank console window and writes nothing on shipping builds).
+            with patch.dict(os.environ, {"CARLA_ENGINE_LOG": "0", **env}, clear=False):
+                return gateway.engine_command(package)
+
+        # No override: whatever DEFAULT_RENDER_PROFILE currently is, the command must
+        # match it exactly (medium is the shipped default after the 2026-12-05 OOM).
+        default_profile = gateway.render_profile()
+        default = argv()
+        self.assertIn(f"-quality-level={default_profile.quality_level}", default)
+        self.assertIn(f"-ResX={default_profile.width}", default)
+        self.assertIn(f"-ResY={default_profile.height}", default)
+
+        medium = argv(CARLA_RENDER_PROFILE="medium")
+        self.assertIn("-quality-level=Medium", medium)
+        self.assertIn("-ResX=960", medium)
+        self.assertIn("-ResY=540", medium)
+
+        # -log only opens a blank ConsoleWindowClass window on shipping builds and
+        # leaves carla.log at 0 bytes (measured 2026-12-06), so it is opt-in.
+        self.assertNotIn("-log", default)
+        self.assertIn("-log", argv(CARLA_ENGINE_LOG="1"))
+
+        # 档位只改一组默认值，单项覆盖不应被档位反过来覆盖。
+        override = argv(CARLA_RENDER_PROFILE="low", CARLA_QUALITY_LEVEL="high", CARLA_RENDER_RES="1920x1080",
+                        CARLA_RENDER_FPS="15")
+        self.assertIn("-quality-level=High", override)
+        self.assertIn("-ResX=1920", override)
+        self.assertIn("-ResY=1080", override)
+        self.assertIn("-fps=15", override)
+
+    def test_invalid_render_profile_is_rejected_instead_of_silently_downgraded(self):
+        package = self.root / "Carla-1.0-Win64-Shipping"
+        package.mkdir()
+        (package / "CarlaUnreal.exe").touch()
+        for env in ({"CARLA_RENDER_PROFILE": "ultra"}, {"CARLA_QUALITY_LEVEL": "Ultra"},
+                    {"CARLA_RENDER_RES": "1600"}, {"CARLA_RENDER_FPS": "0"}):
+            with self.subTest(env=env), patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(ValueError):
+                    gateway.engine_command(package)
+
+    def test_gateway_environment_inherits_render_profile_for_engine_restarts(self):
+        with patch.dict(os.environ, {"CARLA_RENDER_PROFILE": "medium", "CARLA_RENDER_RES": "1024x600"},
+                        clear=False):
+            env = gateway.gateway_environment(self.root, "key", None)
+        self.assertEqual(env["CARLA_RENDER_PROFILE"], "medium")
+        self.assertEqual(env["CARLA_RENDER_RES"], "1024x600")

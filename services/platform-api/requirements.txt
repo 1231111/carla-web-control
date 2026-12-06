@@ -2,10 +2,11 @@ fastapi==0.165.0
 uvicorn[standard]
 websockets
 pydantic
-# CARLA client (only needed for the real CARLA adapter, Phase 5).
-# The backend starts without it; /engine/connect {"adapter": "carla"}
-# reports a clear error instead. Install on the platform machine only.
-carla==0.9.16
+# The CARLA client is deliberately absent from this file.
+# The client must match the server release, and PyPI publishes only the Unreal
+# Engine 4 clients (up to 0.9.16), which cannot connect to a 1.0 server. The
+# launcher installs the wheel shipped inside the CARLA package
+# (PythonAPI/carla/dist) instead, so the client always matches the server.
 # JPEG encoding for the CARLA RGB camera stream (dev-grade polling;
-# production video path is WebRTC — see docs/architecture-carla.md).
+# production video path is WebRTC - see docs/architecture-carla.md).
 pillow==13.0.0

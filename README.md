@@ -60,7 +60,43 @@ start_all.bat carla-only
 
 `--check` 只显示就绪情况和占用进程。`--no-browser` 跳过打开浏览器。`demo` 只启动业务服务和工作站并打开管理首页，`carla-only` 仅启动或复用引擎。
 
-本地需要 Windows、Python 3.12、Node.js 及 CARLA 0.9.16。默认引擎目录为 `D:\CARLA\CARLA_0.9.16`，可通过 `CARLA_ROOT` 指定。每项服务的日志位于 `%LOCALAPPDATA%\AI-STAR\runtime\logs`。启动器在本地运行目录维护服务间凭证和会话恢复清单，可恢复已记录的世界、自车和传感器。遇到身份无法确认的端口占用，控制台会显示占用进程和失败项。
+### 画质档位（可配置）
+
+引擎渲染画质不再写死在代码里，档位表在 `backend/shared/config.py` 的 `RENDER_PROFILES`，三个启动入口（一键启动器、执行网关、后端自带启动）共用同一份参数。
+
+```bat
+:: 启动时选档位，覆盖环境变量；改档位会重启引擎
+start_all.bat --render medium
+start_all.bat carla --render low
+
+:: 等价的常驻环境变量写法
+set CARLA_RENDER_PROFILE=medium
+start_all.bat
+
+:: 只想改其中一项，不必新增档位
+set CARLA_RENDER_PROFILE=epic
+set CARLA_RENDER_RES=1600x900
+set CARLA_QUALITY_LEVEL=high
+set CARLA_RENDER_FPS=25
+```
+
+| 档位 | UE 画质级别 | 离屏窗口 | 引擎帧率 | 适用 |
+| --- | --- | --- | --- | --- |
+| `low` | Low | 640x360 | 30 | 无独显或只跑逻辑，不追求光影 |
+| `medium`（默认） | Medium | 960x540 | 30 | 10GB 显存可稳定跑满 5 路传感器 + 720p 推流 |
+| `high` | High | 1280x720 | 30 | 兼顾画质与开销 |
+| `epic` | Epic | 1280x720 | 30 | 光影/反射完整，需 16GB 以上显存 |
+| `cinematic` | Cinematic | 1280x720 | 30 | 最慢，仅用于出图/录像 |
+
+默认取 `medium` 是本机实测结论（RTX 3080 10GB）：用 `epic` 时空载显存就占 9478/10240 MiB、只剩 576 MiB，一旦连上世界并创建传感器就触发 D3D12 `Out of video memory`（`%LOCALAPPDATA%\CarlaUnreal\Saved\Crashes` 有 OutOfMemory 转储，另一份是 32GB 内存耗尽的 access violation）；`medium` 满载（5 路传感器 + balanced 推流）稳定在 7.0–8.9 GB，引擎工作集约 6 GB。显存更充裕的机器用 `--render epic` 或 `CARLA_RENDER_PROFILE=epic` 切回，命令行的画质级别与离屏分辨率会按档位重新生成。
+
+档位只影响引擎的光影、反射、阴影采样质量（UE5 的 Lumen、Virtual Shadow Maps、Nanite），**不改变传感器出图分辨率**；相机清晰度由工作站里的“视频流质量”单独决定（`fast`/`balanced`/`sharp`/`ultra`/`2k`，可热切换，只重建相机）。两者共同决定显存占用：Epic + 2K 会在 10GB 卡上爆显存，`medium` + `balanced` 是本机可用组合。
+
+引擎已运行时改档位不会热生效，需要 `start_all.bat --render ...` 重启引擎；工作站左侧“CARLA启动与连接”面板和 `/api/runtime/status` 的 `render` 字段会显示当前实际档位（只读）。合法值之外的取值会直接报错退出，不会静默回落到别的档位。
+
+引擎崩溃的取证位置：`%LOCALAPPDATA%\CarlaUnreal\Saved\Crashes\<UECC-*>\CrashContext.runtime-xml`。里面的 `ErrorMessage` / `CrashType` / `MemoryStats.AvailablePhysical` 能区分显存不足、内存不足和访问违例。注意该构建不写 `carla.log`，引擎启动参数里的 `-log` 在 shipping 包里不产生 stdout 或日志文件，所以“停了却没有日志”属于正常现象，要看的是上面的崩溃转储。`-log` 因此默认不传：它在 shipping 包上唯一可见的效果是引擎自己开辟一个空白的控制台窗口（标题是 exe 路径，内容全黑），关掉那个窗口会向引擎发 `CTRL_CLOSE_EVENT` 直接结束进程。需要复现该行为时用 `CARLA_ENGINE_LOG=1` 手动打开。
+
+本地需要 Windows 11、Python 3.12、Node.js 及 CARLA 1.0（Unreal Engine 5.8）。默认引擎目录为 `U:\tool\Carla-1.0-Win64-Shipping`，可通过 `CARLA_ROOT` 指定；1.0 的引擎可执行文件是 `CarlaUnreal.exe`。CARLA 客户端由启动器从包内 `PythonAPI/carla/dist` 的 wheel 安装（PyPI 上的 `carla` 只到 0.9.16，连不上 1.0 服务器）。每项服务的日志位于 `%LOCALAPPDATA%\AI-STAR\runtime\logs`。启动器在本地运行目录维护服务间凭证和会话恢复清单，可恢复已记录的世界、自车和传感器。遇到身份无法确认的端口占用，控制台会显示占用进程和失败项。
 
 ## Docker 运行（2026-11-28 新增）
 
@@ -78,6 +114,10 @@ docker compose -f deploy/docker-compose.yml up --build
 - 预览构建：`http://localhost:4173/sim-workstation`
 - 打开后仅GET现有状态并订阅WebSocket，不重建世界、车辆、相机或其它传感器。
 - 左侧真实驾驶图与同帧检测，右侧真实点云及真值辅助，底部六卡可折叠；详细点云设置、俯视/复位/相机标定入口可用。
+- 右屏两类叠加不是同一数据源：点云来自 `/api/lidar` 的实测回波；红/绿/黄轮廓是 `/api/status` 的世界真值 actor（`vehicle.*`/`walker.*`/`traffic.*`，按自车 95 m 裁剪），**地图关卡自带的静态车辆/摆件不是 actor，不会有轮廓**。要看车辆轮廓，需由场景编辑器或 TrafficManager 生成 `vehicle.*` actor。
+- 轮廓的两种画法都不是「感知结果」：点云里同一水平网格内高度跨度过 `CONTOUR_SPAN`（竖直面）的回波会被判为轮廓点，用更大更亮的点绘制（车辆、行人、路缘、护栏、灯杆、墙面）；actor 则沿真实包围盒棱边撒高亮点阵（`truth-outline-dots` / `truth-outline-corners`），点径按**屏幕像素**给（车辆 5.0、行人 3.6，`sizeAttenuation: false`），40 m 外仍然是清晰的描边而不是看不见的亚像素点。**本机实测这套引擎的 LiDAR 回波不含动态 actor**：把一辆车放到 14 m 外的合法车道，整圈 16000 点里该车周围 6.1 m 一个点都没有，所以车辆与行人的轮廓只能来自 Actor 真值包围盒，不能声称是雷达扫到的。
+
+- CARLA 1.0 按世界 tick 分片投递雷达（本机约 20~35 片/圈），后端先按测量时间戳归窗、再用 36×10° 方位覆盖位图确认**整圈真的扫完**才发布（覆盖不足就继续累积，最多多等一个窗口）：一次请求返回一条完整 360° 扫描，默认按片配额抽样到 16000 点（`LIDAR_WIRE_POINTS`，约 390 KB，每圈点数稳定在 15998~16000），`raw_count` 仍是真实回波总数。`/api/lidar` 的 `metadata.sweep` 给出 `{complete, slices, covered_bins, bins, windows, span_s}`；前端只在 `complete=true` 时用「整圈替换」语义（不再把 2~3 圈近似重复的点叠起来，那正是之前闪烁的来源）。解码 p95 超过分片间隔时 CARLA 会丢片，这是覆盖不足的根因。
 - 点击“车辆运行控制”可在工作站内绑定场景、选择算法并启动 Run。
 
 ## CARLA 工作站与功能基准（R02d 历史记录）
@@ -126,7 +166,7 @@ aw-hil/
   services/platform-api/     # FastAPI 后端
     app/main.py              # /api/v1 + /ws/v1/run/{runId} + /api/v1/precision/*
     app/simulation.py        # SimulatorAdapter / DemoAdapter / DemoSimulation
-    app/carla_adapter.py     # Phase 5: 真实 CARLA 适配器 (carla 0.9.16)
+    app/carla_adapter.py     # Phase 5: 真实 CARLA 适配器 (carla 1.0)
     app/dynamics.py          # Phase 4: 3 自由度自行车模型（1 ms 子步）
     app/sensors.py           # Phase 4: LiDAR/雷达/摄像头模型 + 误差统计
     app/models.py
@@ -149,7 +189,7 @@ aw-hil/
 - **固定步长仿真**：后端 `dt=0.05 s`，种子可复现；自车沿城市路口航向跟随（北向进路口左转），NPC 四车道。
 - **真实碰撞避免**（针对早期原型的穿行缺陷）：NPC 按车道以“车长 + ≥3 m”间距出生；同车道跟驰制动、不超车穿行；红绿灯（24 s 周期）真实停车；路口按相位/到达时间让行；TTC 由真实最近 NPC 距离与相对速度计算；碰撞/近碰记为事件。
 - **摩擦**：路面附着系数 0.1–0.9，最大减速度 = μ·9.81·0.8，低附着制动距离显著变长。
-- **CARLA**：真实适配器已实现（`app/carla_adapter.py`，Phase 5）：同步模式 0.05 s、Tesla Model 3 自车、TrafficManager NPC、32 线 LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算；`POST /engine/connect {"adapter": "carla", "host", "port", "mapId"}`。版本锁定 0.9.16。**端到端实跑待 GPU 机器验证**（本 VM 无 GPU、无 CARLA 服务器），部署与验证清单见 `deploy/carla/README.md`，架构见 `docs/architecture-carla.md`。
+- **CARLA**：真实适配器已实现（`app/carla_adapter.py`，Phase 5）：同步模式 0.05 s、Tesla Model 3 自车、TrafficManager NPC、32 线 LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算；`POST /engine/connect {"adapter": "carla", "host", "port", "mapId"}`。版本锁定 CARLA 1.0（UE 5.8，引擎可执行文件 `CarlaUnreal.exe`），客户端从包内 wheel 安装。**端到端实跑待 GPU 机器验证**（本 VM 无 GPU、无 CARLA 服务器），部署与验证清单见 `deploy/carla/README.md`，架构见 `docs/architecture-carla.md`。
 
 ## 已知限制（详见 docs/progress.md）
 

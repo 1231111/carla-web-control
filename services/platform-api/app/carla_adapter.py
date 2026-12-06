@@ -1,10 +1,12 @@
-"""Real CARLA adapter (Phase 5) — talks to a CARLA server (0.9.15) via the
+"""Real CARLA adapter (Phase 5) — talks to a CARLA 1.0 server via the
 `carla` Python client package.
 
 The client package is imported lazily, so the backend still starts without
 it; :meth:`CARLAAdapter.connect` then reports a clear error instead of
-crashing. Add ``carla==0.9.16`` to ``requirements.txt`` (already listed) and
-``pip install -r requirements.txt`` on the machine that runs the platform.
+crashing. The client is deliberately NOT in ``requirements.txt``: it must match
+the server release, and only Unreal Engine 4 clients (up to 0.9.16) are on
+PyPI. ``deploy/windows/start_all.py`` installs the wheel shipped inside the
+CARLA package (``PythonAPI/carla/dist``) so the two always agree.
 
 Coordinate mapping (CARLA -> platform snapshot, same shape as
 ``DemoSimulation.snapshot`` so the frontend, WebSocket and precision
@@ -253,8 +255,8 @@ class CARLAAdapter(SimulatorAdapter):
                 import carla  # type: ignore
             except ImportError as exc:
                 raise RuntimeError(
-                    "carla client package is not installed; "
-                    "run `pip install -r requirements.txt` (carla==0.9.16) "
+                    "carla client package is not installed; install the wheel from "
+                    "<CARLA_ROOT>\\PythonAPI\\carla\\dist (it must match the server release) "
                     "on the platform machine") from exc
             self._carla = carla
         return self._carla

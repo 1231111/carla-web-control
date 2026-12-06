@@ -412,13 +412,13 @@ class ProximityProcessIsolationTests(unittest.TestCase):
         observed = []
         def resolve(pattern):
             observed.append(pattern)
-            return [pattern.replace("*", "0.9.16-cp312")]
+            return [pattern.replace("*", "1.0-cp312")]
         with patch.dict(os.environ, {"CARLA_ROOT": r"D:\Test CARLA"}), \
                 patch.object(proximity_worker.glob, "glob", side_effect=resolve):
             paths = proximity_worker.carla_api_candidates()
         self.assertEqual(len(paths), 2)
-        self.assertTrue(paths[0].endswith(r"PythonAPI\carla\dist\carla-0.9.16-cp312.egg"))
-        self.assertTrue(paths[1].endswith(r"PythonAPI\carla\dist\carla-0.9.16-cp312.whl"))
+        self.assertTrue(paths[0].endswith(r"PythonAPI\carla\dist\carla-1.0-cp312.egg"))
+        self.assertTrue(paths[1].endswith(r"PythonAPI\carla\dist\carla-1.0-cp312.whl"))
         self.assertEqual(len(observed), 2)
 
     def test_worker_launcher_uses_base_runtime_and_exposes_venv_site_packages(self):

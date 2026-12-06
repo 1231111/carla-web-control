@@ -68,6 +68,25 @@ export function validateParticipantPlan(plan: ParticipantPlan): string[] {
   }
   return errors
 }
+export interface ParticipantBlueprints { vehicle: string[]; pedestrian: string[] }
+const blueprintIds = (value: unknown): string[] => {
+  if (!Array.isArray(value) || value.length > 512 || !value.every(id => typeof id === 'string' && id.length > 0 && id.length <= 128))
+    throw new Error('蓝图清单无效')
+  return value
+}
+async function blueprints(signal?: AbortSignal): Promise<ParticipantBlueprints> {
+  const controller = new AbortController(), abort = () => controller.abort()
+  if (signal?.aborted) controller.abort()
+  else signal?.addEventListener('abort', abort, { once: true })
+  const timer = setTimeout(abort, 8000)
+  try {
+    const result = await fetch('/engine-api/scenario/participants/blueprints', { signal: controller.signal, cache: 'no-store' })
+    if (!result.ok) throw new Error(`蓝图清单读取失败（HTTP ${result.status}）`)
+    const body: unknown = await result.json()
+    if (!object(body) || body.ok !== true) throw new Error('蓝图清单响应无效')
+    return { vehicle: blueprintIds(body.vehicle), pedestrian: blueprintIds(body.pedestrian) }
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort) }
+}
 const unavailable = '当前引擎网关尚未提供交通与行人控制，请更新网关后刷新；草稿已保留。'
 async function request(path = '', init: RequestInit = {}, signal?: AbortSignal): Promise<ParticipantObservation> {
   const controller = new AbortController(), abort = () => controller.abort()
@@ -124,6 +143,7 @@ async function command(action: 'apply' | 'stop', requestId: string, expectedGate
 }
 export const carlaParticipantsApi = {
   observe: (signal?: AbortSignal) => request('', {}, signal),
+  blueprints: (signal?: AbortSignal) => blueprints(signal),
   apply: (requestId: string, expectedGateway: ParticipantGateway, plan: ParticipantPlan, signal?: AbortSignal) => command('apply', requestId, expectedGateway, plan, signal),
   stop: (requestId: string, expectedGateway: ParticipantGateway, planId: string, signal?: AbortSignal) => command('stop', requestId, expectedGateway, planId, signal),
 }

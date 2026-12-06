@@ -24,7 +24,7 @@ import time
 MODEL = "geometric_proximity_approximation"
 SOURCE = "carla_ray_cast"
 MODEL_NOTE = "CARLA 几何射线近距离测距近似；非超声波声学物理仿真"
-QUERY_REFERENCE = "https://github.com/carla-simulator/carla/blob/0.9.16/Unreal/CarlaUE4/Plugins/Carla/Source/Carla/Util/RayTracer.cpp"
+QUERY_REFERENCE = "https://github.com/carla-simulator/carla/blob/1.0/Unreal/CarlaUnreal/Plugins/Carla/Source/Carla/Util/RayTracer.cpp"
 DIRECTIONS = ("FL", "FC", "FR", "RL", "RC", "RR")
 DEFAULT_CONFIG = {"configured_hz": 5.0, "range_m": 5.0, "min_range_m": 0.2,
                   "horizontal_fov_deg": 20.0, "rays_per_direction": 3,

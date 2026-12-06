@@ -76,7 +76,7 @@ from interfaces.http import result_controller
 from interfaces.http.result_controller import ResultControllerDependencies
 from interfaces.websocket import realtime_gateway
 from interfaces.websocket.realtime_gateway import RealtimeGatewayDependencies
-from shared.config import load_carla_settings
+from shared.config import DEFAULT_CARLA_ROOT, load_carla_settings, resolve_carla_executable
 from shared.errors import TrafficManagerBindError
 
 
@@ -87,38 +87,58 @@ logging.basicConfig(
 logger = logging.getLogger("aistar.backend")
 
 
-CARLA_ROOT = Path(os.environ.get("CARLA_ROOT", r"D:\CARLA\CARLA_0.9.16")).resolve()
+CARLA_ROOT = Path(os.environ.get("CARLA_ROOT", DEFAULT_CARLA_ROOT)).resolve()
 CARLA_HOST = os.environ.get("CARLA_HOST", "127.0.0.1")
 CARLA_PORT = int(os.environ.get("CARLA_PORT", "2000"))
 CARLA_TM_PORT = int(os.environ.get("CARLA_TM_PORT", "8100"))
 AUTO_START_CARLA = os.environ.get("AISTAR_AUTO_START_CARLA", "0").lower() in {"1", "true", "yes", "on"}
 AUTO_CONNECT_CARLA = os.environ.get("AISTAR_AUTO_CONNECT_CARLA", "1").lower() in {"1", "true", "yes", "on"}
 _launcher_checkpoint = SessionCheckpoint(os.environ.get("AISTAR_SESSION_CHECKPOINT_FILE"))
-LIDAR_MAX_POINTS = 60000
-CARLA_EXE = CARLA_ROOT / "CarlaUE4.exe"
+# 单次解码（即单个分片）的点数上限，与前端上线预算对齐。解码跑在 CARLA 的
+# 传感器回调线程里，耗时随点数线性增长：实测 11k 点 ≈1.6 ms、56k 点 ≈8.2 ms，
+# 而窗口只有 ~20 ms。上限放到 60000 时，一个积压帧就能解出 5 万个点，回调超时
+# → 下一帧积压更多（正反馈），实测每 tick 只吃下 0.374 片、丢片 62.6%。
+# 卡到 16000 后最坏帧也有界，线上点数本来就只发 16000，视觉密度不受影响。
+LIDAR_MAX_POINTS = 16000
+# 单圈点云发布到前端的抽样预算：一整圈约 3 万个真实回波（≈1.2 MB JSON），
+# 10 Hz 下前端来不及消费。均匀抽样到 16000 点（≈570 KB）视觉上已足够 dense，
+# raw_count 仍报告真实回波总数，不做任何凭空加点。
+LIDAR_WIRE_POINTS = 16000
+# CARLA 1.0 按世界 tick 分片投递雷达；传感器未上报 rotation_frequency 时按 10 Hz 一圈估算。
+LIDAR_SWEEP_DEFAULT_PERIOD = 0.1
+# 整圈判定改为方位覆盖位图（36 × 10°）。实测时间窗口 0.1 s 里经常只有半圈：
+# 解码跟不上时 CARLA 会丢分片，窗口里剩 2~3 片（15/36 个扇区），发布出去就是
+# 一条只亮一半的扫描，10 Hz 换扇区看起来就是“一直跳闪”。覆盖满才发布，
+# 最多多等一个窗口（≤0.2 s），保证每次发布的都是完整一圈。
+LIDAR_AZIMUTH_BINS = 36
+LIDAR_SWEEP_MAX_WINDOWS = 2
+CARLA_EXE = resolve_carla_executable(CARLA_ROOT)
 DATA_DIR = Path(os.environ.get("AISTAR_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 DATA_FILE = DATA_DIR / "platform_state.json"
 ASSET_DIR = DATA_DIR / "assets"
 PEDESTRIAN_ASSET_DIR = ASSET_DIR / "pedestrians"
 ENTITY_MODEL_ASSET_DIR = ASSET_DIR / "entity-models"
-CARLA_SERVER_ARGS = [
-    # 画质保持 Epic：传感器画面（光影/反射）不受损，清晰度不降。
-    # 卡顿不靠降画质解决，靠离屏渲染去掉无用的主窗口渲染开销——
-    # 没人看服务器窗口，GPU 只渲染传感器画面；再配合硬件编码与
-    # 浏览器硬解推流，高清也能流畅。若弱显卡上 Epic 离屏仍吃力，
-    # 再用 start_carla_performance.bat（Low 离屏）兜底。
-    "-quality-level=Epic",
-    f"-carla-rpc-port={CARLA_PORT}",
-    "-RenderOffScreen",
-    "-nosound",
-    "-benchmark",
-    "-fps=30",
-    # 服务器窗口分辨率降到最小，离屏渲染时减少无谓的 UI 渲染开销。
-    "-ResX=640",
-    "-ResY=360",
-]
 CARLA_SETTINGS = load_carla_settings()
+# 渲染档位统一在 shared/config.py 里定义（CARLA_RENDER_PROFILE 或一键启动的
+# --render 选择），这里只取结果，不再写死 -quality-level=Epic。
+# 画质只决定引擎渲染管线（Lumen/VSM/Nanite 采样）与离屏窗口尺寸，传感器
+# 出图分辨率由相机 blueprint 与 stream_config 决定，降档不会降低感知清晰度。
+CARLA_SERVER_ARGS = list(CARLA_SETTINGS.server_args)
+CARLA_RENDER = CARLA_SETTINGS.render
 traffic_manager_adapter = CarlaTrafficManagerAdapter(CARLA_SETTINGS)
+
+# 视频流档位：相机 blueprint 的出图分辨率/FOV/帧率与 JPEG 质量。
+# 这是“画面清晰度”，可以热切换（只重建相机）；上面的 CARLA_RENDER 是
+# “引擎渲染质量”，改了要重启引擎才生效。两者互不替代，合起来才决定
+# 显存占用。默认 balanced = 1280x720@20。
+STREAM_PRESETS: dict[str, dict] = {
+    "fast": {"preset": "fast", "width": 960, "height": 540, "fps": 15, "quality": 66, "fov": 82},
+    "balanced": {"preset": "balanced", "width": 1280, "height": 720, "fps": 20, "quality": 74, "fov": 86},
+    "sharp": {"preset": "sharp", "width": 1280, "height": 720, "fps": 20, "quality": 82, "fov": 88},
+    "ultra": {"preset": "ultra", "width": 1600, "height": 900, "fps": 24, "quality": 88, "fov": 90},
+    "2k": {"preset": "2k", "width": 2560, "height": 1440, "fps": 15, "quality": 90, "fov": 90},
+}
+DEFAULT_STREAM_PRESET = "balanced"
 
 
 def load_carla_module():
@@ -293,16 +313,7 @@ class CarlaState:
         {"username": "developer", "role": "developer"},
     ])
     event_log: list[dict] = field(default_factory=list)
-    stream_config: dict = field(default_factory=lambda: {
-        # 默认 balanced 档（1280x720@20fps）：高清不降质。卡顿从编码与
-        # 播放链路解决，不靠降分辨率；页面上的视频流档位可随时切换。
-        "preset": "balanced",
-        "width": 1280,
-        "height": 720,
-        "fps": 20,
-        "quality": 74,
-        "fov": 86,
-    })
+    stream_config: dict = field(default_factory=lambda: dict(STREAM_PRESETS[DEFAULT_STREAM_PRESET]))
     last_frame_time: float = 0.0
     frame_count: int = 0
     encoded_fps: float = 0.0
@@ -354,6 +365,27 @@ class CarlaState:
     lidar_lock: threading.Lock = field(default_factory=threading.Lock)
     lidar_updated_at: float = 0.0
     lidar_frame: int = 0
+    # CARLA 1.0 按世界 tick 分片投递雷达（本机 267 Hz tick × 10 Hz 旋转 ≈ 27 片/圈），
+    # 每片都覆盖缓存会让 /api/lidar 永远只剩 1/27 圈，双屏点云近乎空白。
+    # 这里按测量时间戳把分片归入旋转窗口，凑满一圈才整圈发布。
+    lidar_sweep_window: int | None = None
+    # 每片连同它自己的传感器位姿一起存，发布时做运动补偿；只存合并后的点会
+    # 在车速下产生拖影（50 km/h 一圈约 1.4 m）。
+    lidar_sweep_slices: list = field(default_factory=list)
+    lidar_sweep_raw_count: int = 0
+    lidar_sweep_bins: list = field(default_factory=list)
+    lidar_sweep_histogram: dict | None = None
+    lidar_sweep_pose: dict | None = None
+    lidar_sweep_timestamp: float | None = None
+    # 本次累积的第一片测量时间，用来算出这一圈实际跨越了多久（运动补偿质量）。
+    lidar_sweep_first_timestamp: float | None = None
+    # 每片回波的方位覆盖位图（36 × 10°，1 = 该扇区有回波）。时间窗口只能近似
+    # 圈边界，分片被丢掉时一个窗口里可能只有半圈；用覆盖位图判定"真的扫完一圈"。
+    lidar_sweep_azimuth: list = field(default_factory=list)
+    # 本次累积跨过了几个旋转窗口；超过上限就按现有覆盖发布，避免稀疏场景永久不发布。
+    lidar_sweep_windows: int = 0
+    # 最近一次发布出去的整圈统计（片数 / 覆盖扇区 / 是否完整），随 /api/lidar 返回。
+    lidar_sweep_report: dict | None = None
     state_lock: threading.RLock = field(default_factory=threading.RLock)
     # 连接生命周期锁：串行化 connect/disconnect，避免 CARLA 崩溃时
     # 多线程（HTTP/重连守护/AI闭环）并发读写 state.client/state.world 竞态。
@@ -455,6 +487,12 @@ def decode_lidar_frame(raw, histogram=None):
     XYZ remains the legacy three-column payload. Intensity uses the same
     sampled index; invalid XYZI records are omitted together. Sampling spans
     the complete input and never adds points or exceeds LIDAR_MAX_POINTS.
+
+    The vectorized path returns NumPy arrays (float64, already rounded) so a
+    callers can merge/sample a revolution without re-materializing per-point
+    Python objects; the single `.tolist()` happens at the publish boundary in
+    merge_lidar_slices. The pure-Python fallback (no NumPy on the host) still
+    returns lists, and every downstream helper accepts both.
     """
     vectorized = globals().get("_vectorized_lidar_decode")
     if vectorized is not None:
@@ -493,7 +531,8 @@ def decode_lidar_frame(raw, histogram=None):
         if not 0.0 <= intensity <= 1.0:
             continue
         points.append([round(x, 2), round(y, 2), round(z, 2)])
-        intensities.append(float(intensity))
+        # 强度只用于 0..1 配色，三位小数足够，且能把每圈 JSON 载荷减半。
+        intensities.append(round(float(intensity), 3))
         if histogram_bins is not None:
             # Reuse this sampling pass; telemetry never loops the cloud again.
             histogram_bins[min(15, int(math.sqrt(x * x + y * y + z * z) * histogram_scale))] += 1
@@ -536,6 +575,18 @@ def invalidate_lidar_source():
         state.lidar_measurement_pose = None
         state.lidar_measurement_timestamp = None
         state.lidar_updated_at = 0.0
+        # 未凑满一圈的分片属于被替换前的传感器，必须随缓存一起丢弃。
+        state.lidar_sweep_window = None
+        state.lidar_sweep_slices = []
+        state.lidar_sweep_raw_count = 0
+        state.lidar_sweep_bins = []
+        state.lidar_sweep_histogram = None
+        state.lidar_sweep_pose = None
+        state.lidar_sweep_timestamp = None
+        state.lidar_sweep_azimuth = []
+        state.lidar_sweep_windows = 0
+        state.lidar_sweep_first_timestamp = None
+        state.lidar_sweep_report = None
 
 
 def lidar_source_matches(source):
@@ -546,11 +597,283 @@ def lidar_source_matches(source):
             and sensor.id == source[0])
 
 
-def lidar_callback(data, sensor_id, parent_actor_id, generation, telemetry_source=None):
-    """CARLA 激光雷达回调：缓存最新一帧点云（传感器局部坐标，CARLA 左手系）。
+def lidar_rotation_frequency():
+    """雷达每秒旋转圈数。
 
-    只做轻量工作：解析原始字节 + 均匀抽样到最多 60000 个真实回波。
-    回调运行在 CARLA 传感器线程里，绝不能抛异常、不能做重型计算，
+    CARLA 1.0 的分片投递节奏跟随世界 tick，只有旋转频率能把分片归成圈。
+    优先读实际 Actor 属性，缺失或非法时退回 10 Hz（默认配置）。
+    """
+    sensor = state.sensor_actors.get("lidar")
+    attributes = getattr(sensor, "attributes", None) or {}
+    try:
+        frequency = float(attributes.get("rotation_frequency") or 0.0)
+    except (AttributeError, TypeError, ValueError):
+        frequency = 0.0
+    if not math.isfinite(frequency) or frequency <= 0:
+        return 1.0 / LIDAR_SWEEP_DEFAULT_PERIOD
+    return frequency
+
+
+def sample_lidar_sweep(points, intensities, limit):
+    """均匀抽样到发布上限，XYZ 与强度逐点对应，不新增任何点。
+
+    走 NumPy 索引而不是 16000 次 Python 循环：这个函数在发布路径上（每圈一次），
+    原来是逐点 append，16000 点约 2~3 ms 且全程持 GIL，和传感器回调抢解释器。
+    """
+    total = len(points)
+    if total <= limit:
+        return points, intensities
+    try:
+        import numpy as np
+        index = np.arange(limit, dtype=np.int64) * total // limit
+        sampled_points = np.asarray(points, dtype=np.float64)[index]
+        sampled_intensities = np.asarray(intensities, dtype=np.float64)[index]
+        return sampled_points.tolist(), sampled_intensities.tolist()
+    except ImportError:  # pragma: no cover - NumPy ships with the backend
+        sampled_points = []
+        sampled_intensities = []
+        for position in range(limit):
+            source_index = position * total // limit
+            sampled_points.append(points[source_index])
+            sampled_intensities.append(intensities[source_index])
+        return sampled_points, sampled_intensities
+
+
+def lidar_pose_matrix(pose):
+    """CARLA/UE 传感器位姿 -> 4x4 齐次矩阵（与 carla.Transform.get_matrix 同约定）。"""
+    import numpy as np
+    location, rotation = pose["location"], pose["rotation"]
+    cy, sy = math.cos(math.radians(rotation["yaw"])), math.sin(math.radians(rotation["yaw"]))
+    cp, sp = math.cos(math.radians(rotation["pitch"])), math.sin(math.radians(rotation["pitch"]))
+    cr, sr = math.cos(math.radians(rotation["roll"])), math.sin(math.radians(rotation["roll"]))
+    return np.array([
+        [cp * cy, cy * sp * sr - sy * cr, -cy * sp * cr - sy * sr, location["x"]],
+        [cp * sy, sy * sp * sr + cy * cr, -sy * sp * cr + cy * sr, location["y"]],
+        [-sp, cp * sr, cp * cr, location["z"]],
+        [0.0, 0.0, 0.0, 1.0],
+    ], dtype=np.float64)
+
+
+def lidar_even_indices(count, quota):
+    """在 0..count-1 里等间隔取 quota 个下标（quota >= count 时返回 None，全取）。"""
+    if quota <= 0 or count <= 0:
+        return []
+    if quota >= count:
+        return None
+    if quota == 1:
+        return [0]
+    return [int(round(index * (count - 1) / (quota - 1))) for index in range(quota)]
+
+
+def merge_lidar_slices(slices, limit=None):
+    """把一圈内不同时刻的分片统一到最后一片的传感器位姿（运动补偿）。
+
+    同一圈约 27 片是在不同位姿下测得的，直接把各自的传感器局部坐标拼起来，
+    车速下会拖影：50 km/h 走完一圈位移约 1.4 m。这里按每片自己的位姿搬到
+    目标位姿下再拼接；任一片缺位姿时原样拼接——宁可保留未补偿的真实测量，
+    也不猜测几何。
+
+    limit 给定时按片配额等间隔抽稀（每片至少留一个点，总数贴近 limit）。
+    整圈按全局下标抽样会把只有一两个回波的稀疏扇区整段抽掉；按片配额既保住
+    每个有回波的片子，也让每圈上线点数稳定，避免密度忽高忽低看起来在闪。
+    """
+    if not slices:
+        return [], []
+    counts = [len(entry["points"]) for entry in slices]
+    total = sum(counts)
+    picks = [None] * len(slices)
+    if limit is not None and total > limit and total > 0:
+        quotas = [max(1, round(count * limit / total)) for count in counts]
+        while sum(quotas) > limit and max(quotas) > 1:
+            quotas[quotas.index(max(quotas))] -= 1
+        picks = [lidar_even_indices(count, quota) for count, quota in zip(counts, quotas)]
+    try:
+        import numpy as np
+    except ImportError:  # pragma: no cover - numpy ships with the backend
+        points, intensities = [], []
+        for index, entry in enumerate(slices):
+            chosen = picks[index]
+            if chosen is None:
+                points.extend(entry["points"])
+                intensities.extend(entry["intensities"])
+            else:
+                points.extend([entry["points"][k] for k in chosen])
+                intensities.extend([entry["intensities"][k] for k in chosen])
+        return points, intensities
+    target = slices[-1].get("pose")
+    uncompensated = target is None or any(entry.get("pose") is None for entry in slices)
+    target_inverse = None if uncompensated else np.linalg.inv(lidar_pose_matrix(target))
+    point_parts, intensity_parts = [], []
+    for index, entry in enumerate(slices):
+        local = np.asarray(entry["points"], dtype=np.float64).reshape(-1, 3)
+        intensity = np.asarray(entry["intensities"], dtype=np.float64)
+        chosen = picks[index]
+        if chosen is not None:
+            local = local[chosen]
+            intensity = intensity[chosen]
+        if target_inverse is not None:
+            relative = target_inverse @ lidar_pose_matrix(entry["pose"])
+            local = local @ relative[:3, :3].T + relative[:3, 3]
+        point_parts.append(local)
+        intensity_parts.append(intensity)
+    if not point_parts:
+        return [], []
+    # 整条链路只在发布出口物化一次：分片解码后保持 NumPy，抽稀/补偿/拼接都在
+    # 数组上做，最后 round 一次再 tolist，省掉每片各自 tolist 的重复开销。
+    points = np.round(np.concatenate(point_parts), 2).tolist()
+    intensities = np.concatenate(intensity_parts).tolist()
+    return points, intensities
+
+
+def lidar_azimuth_bins(points, limit=512):
+    """把一片回波压成 36 × 10° 的方位覆盖位图（1 = 该扇区有回波）。
+
+    只抽样最多 512 个点：足够判定扇区覆盖，又不给传感器回调线程增加负担。
+    方位取传感器局部 x/y（x 前向、y 右向），与点云坐标同一套约定。
+
+    解码器现在直接交回 NumPy 数组，这里用 atan2 一次算完整批而不是逐点
+    math.atan2：回调线程上每片省下 ~0.2 ms，也不会因 Python 循环把 GIL
+    持有时间拉长。
+    """
+    covered = [0] * LIDAR_AZIMUTH_BINS
+    total = len(points)
+    if not total:
+        return covered
+    step = max(1, total // limit)
+    try:
+        import numpy as np
+        sampled = np.asarray(points, dtype=np.float64)[::step]
+        if sampled.ndim == 2 and sampled.shape[1] >= 2:
+            angles = np.arctan2(sampled[:, 1], sampled[:, 0]) % (2.0 * math.pi)
+            scale = LIDAR_AZIMUTH_BINS / (2.0 * math.pi)
+            indices = (angles * scale).astype(np.int64) % LIDAR_AZIMUTH_BINS
+            for bin_index in np.unique(indices).tolist():
+                covered[int(bin_index)] = 1
+            return covered
+    except ImportError:  # pragma: no cover - NumPy ships with the backend
+        pass
+    for index in range(0, total, step):
+        point = points[index]
+        angle = math.atan2(point[1], point[0]) % (2.0 * math.pi)
+        covered[int(angle * (LIDAR_AZIMUTH_BINS / (2.0 * math.pi))) % LIDAR_AZIMUTH_BINS] = 1
+    return covered
+
+
+def merge_lidar_sweep_histogram(histogram):
+    """把一片的距离直方图并入当前圈（telemetry 用）。调用方持 lidar_lock。"""
+    if histogram is None:
+        return
+    bins = histogram.get("bins") or ()
+    if not state.lidar_sweep_bins:
+        state.lidar_sweep_bins = [0] * len(bins)
+    if len(state.lidar_sweep_bins) == len(bins):
+        for index, value in enumerate(bins):
+            state.lidar_sweep_bins[index] += value
+        if state.lidar_sweep_histogram is None:
+            state.lidar_sweep_histogram = {key: value for key, value in histogram.items() if key != "bins"}
+
+
+def accumulate_lidar_slice(points, intensities, raw_count, histogram, pose, timestamp, source):
+    """把逐 tick 的雷达分片拼成一整圈，返回可发布的整圈快照。
+
+    CARLA 1.0 每个世界 tick 只投一片。只按测量时间戳切 0.1 s 旋转窗口并不可靠：
+    解码跟不上 tick 时 CARLA 会丢片，实测一个窗口里经常只剩 2~3 片（15/36 个
+    扇区），直接发布就是"半圈扫描"，10 Hz 换扇区看起来正好是用户报的"一直跳闪"。
+    所以先按时间戳归窗，再用方位覆盖位图确认整圈真的扫完才发布；覆盖不足就继续
+    累积（最多多等 LIDAR_SWEEP_MAX_WINDOWS 个窗口），确保每次发布的都是整圈。
+    迟到的旧窗口分片属于已经发布的那圈，直接丢弃，绝不把正在累积的圈重置成半圈。
+
+    传感器没有提供测量时间戳时，无法判定圈的边界，退回旧的「单帧即发布」语义，
+    绝不把不同时刻的切片拼成一段未测得的扫描。
+    """
+    if timestamp is None:
+        return {"slices": [{"points": points, "intensities": intensities, "pose": pose}],
+                "raw_count": raw_count, "histogram": histogram, "pose": pose, "timestamp": None,
+                "azimuth": [], "covered": None, "complete": False}
+    window = int(math.floor(timestamp * lidar_rotation_frequency() + 1e-9))
+    slice_azimuth = lidar_azimuth_bins(points)
+    with state.lidar_lock:
+        if not lidar_source_matches(source):
+            return None
+        current = state.lidar_sweep_window
+        record = {"points": points, "intensities": intensities, "pose": pose}
+        if current is None:
+            state.lidar_sweep_window = window
+            state.lidar_sweep_windows = 0
+            state.lidar_sweep_first_timestamp = timestamp
+            state.lidar_sweep_azimuth = slice_azimuth
+            state.lidar_sweep_slices = [record]
+            state.lidar_sweep_raw_count = raw_count
+            state.lidar_sweep_bins = list((histogram.get("bins") if histogram is not None else None) or ())
+            state.lidar_sweep_histogram = ({key: value for key, value in histogram.items() if key != "bins"}
+                                           if histogram is not None else None)
+            if pose is not None:
+                state.lidar_sweep_pose = pose
+            state.lidar_sweep_timestamp = timestamp
+            return None
+        if current == window:
+            state.lidar_sweep_slices.append(record)
+            state.lidar_sweep_raw_count += raw_count
+            if len(state.lidar_sweep_azimuth) == LIDAR_AZIMUTH_BINS:
+                state.lidar_sweep_azimuth = [1 if (a or b) else 0
+                                             for a, b in zip(state.lidar_sweep_azimuth, slice_azimuth)]
+            merge_lidar_sweep_histogram(histogram)
+            if pose is not None:
+                state.lidar_sweep_pose = pose
+            state.lidar_sweep_timestamp = timestamp
+            return None
+        if window < current:
+            # 迟到分片：属于已经发布出去的那一圈，丢弃而不是把当前圈重置成半圈。
+            return None
+        # 进入下一个旋转窗口：先判定已累积的这部分是否已经覆盖整圈。
+        merged = [1 if (a or b) else 0 for a, b in zip(state.lidar_sweep_azimuth, slice_azimuth)]
+        covered = sum(merged)
+        state.lidar_sweep_windows += 1
+        if covered < LIDAR_AZIMUTH_BINS and state.lidar_sweep_windows < LIDAR_SWEEP_MAX_WINDOWS:
+            # 还有扇区没扫到：继续累积，绝不把半圈发布出去。
+            state.lidar_sweep_window = window
+            state.lidar_sweep_azimuth = merged
+            state.lidar_sweep_slices.append(record)
+            state.lidar_sweep_raw_count += raw_count
+            merge_lidar_sweep_histogram(histogram)
+            if pose is not None:
+                state.lidar_sweep_pose = pose
+            state.lidar_sweep_timestamp = timestamp
+            return None
+        completed = {
+            "slices": state.lidar_sweep_slices,
+            "raw_count": state.lidar_sweep_raw_count,
+            "histogram": (dict(state.lidar_sweep_histogram, bins=list(state.lidar_sweep_bins))
+                          if state.lidar_sweep_histogram is not None else None),
+            "pose": state.lidar_sweep_pose,
+            "timestamp": state.lidar_sweep_timestamp,
+            "azimuth": list(state.lidar_sweep_azimuth),
+            "covered": covered,
+            "complete": covered >= LIDAR_AZIMUTH_BINS,
+            "windows": state.lidar_sweep_windows,
+            "span_s": (round(timestamp - state.lidar_sweep_first_timestamp, 3)
+                       if state.lidar_sweep_first_timestamp is not None else None),
+        }
+        # 用当前这一片开启下一圈；上面的列表对象此时已只属于 completed。
+        state.lidar_sweep_window = window
+        state.lidar_sweep_windows = 0
+        state.lidar_sweep_first_timestamp = timestamp
+        state.lidar_sweep_azimuth = slice_azimuth
+        state.lidar_sweep_slices = [record]
+        state.lidar_sweep_raw_count = raw_count
+        state.lidar_sweep_bins = list((histogram.get("bins") if histogram is not None else None) or ())
+        state.lidar_sweep_histogram = ({key: value for key, value in histogram.items() if key != "bins"}
+                                       if histogram is not None else None)
+        state.lidar_sweep_pose = pose
+        state.lidar_sweep_timestamp = timestamp
+        return completed
+
+
+def lidar_callback(data, sensor_id, parent_actor_id, generation, telemetry_source=None):
+    """CARLA 激光雷达回调：缓存最新一整圈点云（传感器局部坐标，CARLA 左手系）。
+
+    只做轻量工作：解析原始字节 + 按旋转窗口累积分片 + 均匀抽样到最多 60000 个
+    真实回波。回调运行在 CARLA 传感器线程里，绝不能抛异常、不能做重型计算，
     否则会拖慢传感器回调甚至丢帧。
 
     坐标系约定：CARLA 用的是 UE 坐标系 x 前向、**y 右向**、z 向上，激光雷达点云
@@ -576,6 +899,16 @@ def lidar_callback(data, sensor_id, parent_actor_id, generation, telemetry_sourc
         points, intensities, raw_count = (decode_lidar_frame(raw, histogram=histogram)
                                          if histogram is not None else decode_lidar_frame(raw))
         measurement_pose, measurement_timestamp = lidar_measurement_metadata(data)
+        sweep = accumulate_lidar_slice(points, intensities, raw_count, histogram,
+                                      measurement_pose, measurement_timestamp, source)
+        if sweep is None:
+            return
+        limit = min(LIDAR_WIRE_POINTS, LIDAR_MAX_POINTS)
+        # 按片配额抽稀：每个有回波的分片至少留一个点，稀疏扇区不会整段被抽没，
+        # 每圈上线点数也贴近固定预算，密度不会忽高忽低。
+        merged_points, merged_intensities = merge_lidar_slices(sweep["slices"], limit)
+        points, intensities = sample_lidar_sweep(merged_points, merged_intensities, limit)
+        raw_count = sweep["raw_count"]
         with state.lidar_lock:
             # Parsing can overlap a sensor replacement. Recheck at publication.
             if not lidar_source_matches(source):
@@ -583,13 +916,24 @@ def lidar_callback(data, sensor_id, parent_actor_id, generation, telemetry_sourc
             state.lidar_points = points
             state.lidar_intensities = intensities
             state.lidar_raw_count = raw_count
-            state.lidar_measurement_pose = measurement_pose
-            state.lidar_measurement_timestamp = measurement_timestamp
+            state.lidar_measurement_pose = sweep["pose"]
+            state.lidar_measurement_timestamp = sweep["timestamp"]
+            # 把这一圈的完整度一并发布：前端据此判断能否只画最新一圈（整圈替换），
+            # 而不是把 2~3 圈近似重复的点叠在一起（那本身就是闪的一部分）。
+            state.lidar_sweep_report = {
+                "complete": bool(sweep.get("complete")),
+                "slices": len(sweep.get("slices") or ()),
+                "covered_bins": sweep.get("covered"),
+                "bins": LIDAR_AZIMUTH_BINS,
+                "windows": sweep.get("windows"),
+                "span_s": sweep.get("span_s"),
+            }
             state.lidar_updated_at = time.time()
             state.lidar_frame += 1
         telemetry = globals().get("_sensor_telemetry")
         if telemetry is not None and telemetry_source is not None:
-            telemetry.record("lidar", telemetry_source, data, points=points, raw_count=raw_count, histogram=histogram)
+            telemetry.record("lidar", telemetry_source, data, points=points, raw_count=raw_count,
+                             histogram=sweep["histogram"] if sweep["histogram"] is not None else histogram)
     except Exception as exc:
         telemetry = globals().get("_sensor_telemetry")
         if telemetry is not None and telemetry_source is not None:
@@ -688,14 +1032,7 @@ def sensor_channel_snapshot():
 
 @mutation_gate.protect
 def configure_stream_value(preset: str):
-    presets = {
-        "fast": {"preset": "fast", "width": 960, "height": 540, "fps": 15, "quality": 66, "fov": 82},
-        "balanced": {"preset": "balanced", "width": 1280, "height": 720, "fps": 20, "quality": 74, "fov": 86},
-        "sharp": {"preset": "sharp", "width": 1280, "height": 720, "fps": 20, "quality": 82, "fov": 88},
-        "ultra": {"preset": "ultra", "width": 1600, "height": 900, "fps": 24, "quality": 88, "fov": 90},
-        "2k": {"preset": "2k", "width": 2560, "height": 1440, "fps": 15, "quality": 90, "fov": 90},
-    }
-    state.stream_config = presets.get(preset, presets["balanced"])
+    state.stream_config = dict(STREAM_PRESETS.get(preset, STREAM_PRESETS[DEFAULT_STREAM_PRESET]))
     state.last_frame_time = 0.0
     state.frame_count = 0
     state.encoded_fps = 0.0
@@ -1412,7 +1749,8 @@ def load_persistent_state():
         state.event_log = data.get("event_log") or []
         state.stream_config.update(data.get("stream_config") or {})
         if int(state.stream_config.get("width", 0)) > 2560 or int(state.stream_config.get("fps", 0)) > 24:
-            state.stream_config.update({"preset": "balanced", "width": 1280, "height": 720, "fps": 20, "quality": 74, "fov": 86})
+            # 持久化里出现档位表之外的分辨率/帧率（手工改坏或旧版本残留）就回落默认档。
+            state.stream_config = dict(STREAM_PRESETS[DEFAULT_STREAM_PRESET])
     except Exception as exc:
         state.last_error = f"读取平台状态失败：{exc}"
 
@@ -1516,7 +1854,7 @@ def carla_processes():
     # 命令里先把控制台输出编码切成 UTF-8，Python 侧按 UTF-8 + replace 解码。
     command = (
         "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
-        "Get-Process | Where-Object { $_.ProcessName -like 'CarlaUE4*' } | "
+        "Get-Process | Where-Object { $_.ProcessName -like 'CarlaUnreal*' -or $_.ProcessName -like 'CarlaUE4*' } | "
         "Select-Object Id,ProcessName,Path | ConvertTo-Json -Compress"
     )
     try:
@@ -1564,7 +1902,7 @@ def carla_processes_fast():
         rows = []
         for line in output.splitlines():
             parts = [item.strip().strip('"') for item in line.split('","')]
-            if len(parts) >= 2 and parts[0].lower().startswith("carlaue4"):
+            if len(parts) >= 2 and parts[0].lower().startswith(("carlaue4", "carlaunreal")):
                 rows.append({"pid": int(parts[1]), "name": parts[0], "path": None})
         return rows
     except Exception:
@@ -1632,6 +1970,8 @@ def runtime_status(force: bool = False):
         "carla_root": str(CARLA_ROOT),
         "executable": str(CARLA_EXE),
         "args": CARLA_SERVER_ARGS,
+        # 画质档位对外可见：前端只读展示，切换需要重启引擎（改配置再启动）。
+        "render": CARLA_RENDER.as_dict(),
         "last_error": state.last_error,
     }
     state.runtime_cache = payload
@@ -1824,22 +2164,22 @@ def stop_carla_runtime():
         cleanup_all()
     except Exception:
         clear_runtime_session()
-    if os.name == "nt" and processes:
-        command = (
-            "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
-            "Get-Process | Where-Object { $_.ProcessName -like 'CarlaUE4*' } | Stop-Process -Force"
-        )
-        result = subprocess.run(
-            ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
-            capture_output=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=12,
-        )
-        if result.returncode != 0:
-            state.last_error = result.stderr.strip() or "Failed to stop CARLA processes"
+    if os.name == "nt":
+        # 按 PID 结束而不是按进程名：CARLA 1.0 真正干活的是 stub 派生出来的
+        # CarlaUnreal-Win64-Shipping.exe，名字后缀不一样，只按名字匹配会漏掉，
+        # 结果接口返回“已停止”但引擎还在监听 2000。taskkill /T 一并带走 stub
+        # 和它派生的子进程；tasklist 兜底覆盖 PowerShell 探测超时的情况。
+        targets = processes or carla_processes_fast()
+        for item in targets:
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(item["pid"])],
+                           capture_output=True, timeout=8)
+        if targets:
+            time.sleep(0.8)
+        remaining = carla_processes() or carla_processes_fast()
+        if remaining or is_rpc_port_open(timeout=0.2):
+            state.last_error = f"CARLA 进程仍在运行：{remaining or '端口 2000 仍在监听'}"
             return {"ok": False, "error": state.last_error, "runtime": runtime_status(force=True)}
-        time.sleep(0.8)
+        processes = targets
     clear_runtime_session()
     state.last_error = None
     set_phase("未启动", "CARLA 后台服务已停止")
@@ -2693,7 +3033,7 @@ def actor_snapshot(actor: Any | None, transform: Any = None, velocity: Any = Non
         if actor is getattr(state, "ego", None):
             result.update(control=None, control_source=None)
             try:
-                # CARLA 0.9.16 Vehicle::GetControl reads the client's latest
+                # CARLA Vehicle::GetControl reads the client's latest
                 # ActorSnapshot control cache. Never query physics/control
                 # RPCs or collect controls for every surrounding Actor.
                 reader = getattr(actor, "get_control", None)
@@ -3103,12 +3443,14 @@ def lidar_points():
         source_valid = source is not None and lidar_source_matches(source)
         updated_at = state.lidar_updated_at
         frame = state.lidar_frame
+        sweep_report = dict(state.lidar_sweep_report) if state.lidar_sweep_report else None
     if not source_valid:
         points = []
         intensities = []
         raw_count = 0
         measurement_pose = None
         measurement_timestamp = None
+        sweep_report = None
     payload = {
         "points": points, "intensities": intensities, "count": len(points),
         "raw_count": raw_count, "updated_at": updated_at, "frame": frame,
@@ -3124,7 +3466,11 @@ def lidar_points():
             "measurement_timestamp": measurement_timestamp,
             "sensor_id": source[0] if source else None,
             "parent_actor_id": source[1] if source else None,
-            "max_points": LIDAR_MAX_POINTS, "intensity_range": [0.0, 1.0],
+            "max_points": LIDAR_MAX_POINTS, "wire_points": LIDAR_WIRE_POINTS,
+            "intensity_range": [0.0, 1.0],
+            # 整圈是否扫完：complete=False 表示这一圈有扇区没有回波（分片被丢），
+            # 前端只有 complete=True 时才用「整圈替换」语义，否则退回旧的多帧合并。
+            "sweep": sweep_report,
         },
     }
     if not points:
@@ -3632,14 +3978,7 @@ def maps():
 @app.post("/api/legacy/stream")
 @mutation_gate.protect
 def configure_stream(command: LegacyConfigureVideoStreamRequest):
-    presets = {
-        "fast": {"preset": "fast", "width": 960, "height": 540, "fps": 15, "quality": 66, "fov": 82},
-        "balanced": {"preset": "balanced", "width": 1280, "height": 720, "fps": 20, "quality": 74, "fov": 86},
-        "sharp": {"preset": "sharp", "width": 1280, "height": 720, "fps": 20, "quality": 82, "fov": 88},
-        "ultra": {"preset": "ultra", "width": 1600, "height": 900, "fps": 24, "quality": 88, "fov": 90},
-        "2k": {"preset": "2k", "width": 2560, "height": 1440, "fps": 15, "quality": 90, "fov": 90},
-    }
-    state.stream_config = presets.get(command.preset, presets["balanced"])
+    state.stream_config = dict(STREAM_PRESETS.get(command.preset, STREAM_PRESETS[DEFAULT_STREAM_PRESET]))
     state.last_frame_time = 0.0
     state.frame_count = 0
     state.encoded_fps = 0.0
