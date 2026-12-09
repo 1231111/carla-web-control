@@ -1,6 +1,7 @@
 """Stdlib-only latest-frame bridge to the isolated live encoding process."""
 from __future__ import annotations
 
+import asyncio
 from collections import deque
 from copy import deepcopy
 import json
@@ -44,7 +45,10 @@ class LiveVideoEncoder:
         self._jpeg = None
         self._revision = 0
         self._tokens, self._next_token = {}, 0
-        self._last_admitted = self._last_frame = None
+        self._snapshot_token = None
+        self._snapshot_until = 0.
+        self._snapshot_waiters = {}
+        self._admission_slot = self._last_admitted = self._last_frame = None
         self._dropped = self._skipped = self._encoded = 0
         self._slow_subscribers = 0
         self._metrics, self._samples = {}, {}
@@ -79,15 +83,19 @@ class LiveVideoEncoder:
         with self._lock:
             if source == self._source:
                 return
+            if self._snapshot_token is not None:
+                self.unsubscribe(self._snapshot_token)
+                self._snapshot_token = None
             self._source = source
             self._revision += 1
             self._pending = self._result = self._jpeg = None
-            self._last_admitted = self._last_frame = None
+            self._admission_slot = self._last_admitted = self._last_frame = None
             self._arrivals.clear()
             for item in self._tokens.values():
                 item['chunks'].clear()
                 item['awaiting_keyframe'] = True
             self._status, self._error = 'waiting' if source else 'idle', None
+            self._notify_snapshot_waiters()
             process = self._process
             self._wake.set()
         self._terminate(process)
@@ -103,7 +111,7 @@ class LiveVideoEncoder:
             if before != self._demand():
                 self._revision += 1
                 self._pending = None
-                self._last_admitted = None
+                self._admission_slot = self._last_admitted = None
                 if not any(before.values()) and self._status == 'fault':
                     self._status,self._error = 'waiting',None
             self._wake.set()
@@ -117,7 +125,7 @@ class LiveVideoEncoder:
             if demand != before:
                 self._revision += 1
                 self._pending = None
-                self._last_admitted = None
+                self._admission_slot = self._last_admitted = None
             process = self._process if not any(demand.values()) else None
             if process is not None:
                 self._status = 'idle'
@@ -128,12 +136,57 @@ class LiveVideoEncoder:
         with self._lock:
             return self._jpeg
 
+    def snapshot_jpeg(self, source):
+        """Request frames from the existing listener; keep one short shared encoder lease."""
+        with self._lock:
+            if source != self._source or self._stop.is_set():
+                return None
+            now = self._clock()
+            if self._snapshot_token is None:
+                self._snapshot_token = self.subscribe('mjpg')
+            self._snapshot_until = now + 2.
+            result = self._result
+            if (self._jpeg is None or not result or not result.get('jpeg_bytes')
+                    or result['revision'] != self._revision
+                    or now - result['received_at_mono'] >= 2.):
+                return None
+            return result['frame'], self._jpeg
+
     def h264_chunk(self, token):
         with self._lock:
             item = self._tokens.get(token)
             if item and item['error']:
                 raise RuntimeError(item['error'])
             return item['chunks'].popleft() if item and item['kind'] == 'h264' and item['chunks'] else None
+
+    def _notify_snapshot_waiters(self):
+        # The publisher and ASGI requests run on different threads.
+        for event, loop in self._snapshot_waiters.items():
+            try:
+                loop.call_soon_threadsafe(event.set)
+            except RuntimeError:
+                pass  # The server loop has shut down.
+        self._snapshot_waiters.clear()
+
+    async def wait_snapshot_jpeg(self, source, after_frame, wait_ms):
+        """Wait for a newer encoded image with a bounded number of observers."""
+        with self._lock:
+            packet = self.snapshot_jpeg(source)
+            if packet and (after_frame is None or packet[0] > after_frame):
+                return packet
+            if source != self._source or self._stop.is_set() or len(self._snapshot_waiters) >= 16:
+                return None
+            event = asyncio.Event()
+            self._snapshot_waiters[event] = asyncio.get_running_loop()
+        try:
+            await asyncio.wait_for(event.wait(), timeout=min(wait_ms, 250) / 1000)
+        except TimeoutError:
+            pass
+        finally:
+            with self._lock:
+                self._snapshot_waiters.pop(event, None)
+        packet = self.snapshot_jpeg(source)
+        return packet if packet and (after_frame is None or packet[0] > after_frame) else None
 
     def is_current(self, source, revision, frame):
         with self._lock:
@@ -162,13 +215,20 @@ class LiveVideoEncoder:
             if (self._stop.is_set() or source is None or source != self._source or
                     self._status == 'fault' or not any(demand.values())):
                 return False
-            if self._last_admitted is not None and now-self._last_admitted < 1./fps:
-                self._skipped += 1
-                return False
             if (not all(type(v) is int for v in (width,height,frame)) or width <= 0 or height <= 0 or
                     width*height*4 > 64*1024*1024 or frame < 0 or
                     (self._last_frame is not None and frame <= self._last_frame)):
                 return False
+            # Keep the nominal sampling phase across small callback jitter. Timing
+            # the full period from each actual arrival can discard every other frame.
+            period = 1. / fps
+            slot = self._admission_slot
+            if slot is not None:
+                if now < slot + period * .9 or now - self._last_admitted < period * .5:
+                    self._skipped += 1
+                    return False
+            # Drop missed slots after a stall; there is no catch-up backlog.
+            self._admission_slot = now if slot is None or now >= slot + 2 * period else slot + period
             revision = self._revision
             self._last_admitted, self._last_frame = now, frame
         raw_started = self._clock()
@@ -252,6 +312,8 @@ class LiveVideoEncoder:
             self._result['measured_hz'] = (len(self._arrivals)-1)/span if span>0 else None
             self._encoded += 1
             self._status, self._error = 'live', result.get('h264_error')
+            if jpeg_size:
+                self._notify_snapshot_waiters()
             self.record_metrics(**(result.get('metrics') or {}), input_to_publish_ms=(self._clock()-packet['admitted_at'])*1000)
             publication,jpeg = deepcopy(self._result),self._jpeg
         # App publication may acquire its own frame lock. No ASGI cache reader
@@ -279,6 +341,9 @@ class LiveVideoEncoder:
             while not self._stop.is_set():
                 self._wake.wait(.1)
                 with self._lock:
+                    if self._snapshot_token is not None and self._clock() >= self._snapshot_until:
+                        self.unsubscribe(self._snapshot_token)
+                        self._snapshot_token = None
                     packet,self._pending = self._pending,None
                     self._wake.clear()
                 if packet is None:
@@ -355,6 +420,8 @@ class LiveVideoEncoder:
         self._stop.set(); self._wake.set()
         with self._lock:
             self._source = self._pending = self._result = self._jpeg = None
+            self._snapshot_token = None
+            self._notify_snapshot_waiters()
             self._tokens.clear(); self._revision += 1
             process,thread = self._process,self._thread
         self._terminate(process)

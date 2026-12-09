@@ -131,7 +131,6 @@ class TruthAlignmentTests(unittest.TestCase):
     def test_road_frame_missing_ego_cannot_mix_in_a_later_rpc_pose(self):
         ns, ego, _, world, _ = namespace()
         world.frame.actors.pop(ego.id)
-        ns.update({"ensure_world": lambda: world, "OpenDriveGeometry": NS(for_map=lambda _: NS())})
         result = ns["lidar_road_geometry"]()
         self.assertFalse(result["ok"])
         self.assertEqual(result["surfaces"], [])
@@ -181,10 +180,10 @@ class TruthAlignmentTests(unittest.TestCase):
         captures = []
         geometry = NS(snapshot=lambda *args, **kwargs: captures.append((args, kwargs)) or {"map": "Town10HD_Opt"})
         lights = NS(snapshot=lambda received_world, received_pose: captures.append((received_world, received_pose)) or [{"id": "4:1", "up": 5.1}])
-        ns.update({"ensure_world": lambda: world, "OpenDriveGeometry": NS(for_map=lambda _: geometry), "_traffic_light_geometry": lights})
+        ns.update({"_road_map_cache": geometry, "_traffic_light_geometry": lights})
         result = ns["lidar_road_geometry"]()
         self.assertTrue(result["ok"])
-        self.assertEqual(captures[0][0], (10, 20, 90))
+        self.assertEqual(captures[0][0], (world, 10, 20, 90))
         self.assertIs(captures[1][0], world)
         self.assertIs(captures[1][1], world.frame.actors[1].transform)
         self.assertEqual(result["ego"]["location"], {"x": 10, "y": 20, "z": 2})
@@ -192,6 +191,17 @@ class TruthAlignmentTests(unittest.TestCase):
         self.assertEqual(result["frame_id"], 123)
         self.assertEqual(ego.transform_reads, 0)
         self.assertEqual(failures, [])
+
+    def test_source_replaced_while_projecting_road_discards_snapshot(self):
+        ns, _, _, world, _ = namespace()
+        def replace_world(*_):
+            ns["state"].world = None
+            return {"surfaces": ["old"]}
+        ns["_road_map_cache"] = NS(snapshot=replace_world)
+        ns["_traffic_light_geometry"] = NS(snapshot=lambda *_: [])
+        result = ns["lidar_road_geometry"]()
+        self.assertFalse(result["ok"])
+        self.assertEqual(result["surfaces"], [])
 
     def test_box_centers_are_cached_per_actor_not_type(self):
         ns, _, pedestrian, world, _ = namespace()

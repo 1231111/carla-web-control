@@ -23,6 +23,7 @@ class RuntimeControllerDependencies:
     stop_runtime: Callable[[], dict]
     restart_runtime: Callable[[], dict]
     submit_connect: Callable[[], dict]
+    server_version: Callable[[], str | None] = lambda: None
 
 
 runtime_controller_dependencies: RuntimeControllerDependencies | None = None
@@ -54,6 +55,16 @@ def status_full():
 @router.get("/runtime/status")
 def api_runtime_status():
     return require_runtime_controller_dependencies().runtime_status()
+
+
+@router.get("/runtime/version")
+def api_runtime_version():
+    """Report the running server's version, obtained via the connected RPC client."""
+    try:
+        version = require_runtime_controller_dependencies().server_version()
+    except (RuntimeError, OSError):
+        version = None
+    return {"serverVersion": version}
 
 
 @router.post("/runtime/start")

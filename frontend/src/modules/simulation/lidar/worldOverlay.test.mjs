@@ -108,10 +108,19 @@ test('map and Actor truth stay visible as translucent aids without covering meas
   assert.equal(overlay.root.visible, true);
   assert.equal(overlay.road.visible, true);
   assert.equal(overlay.counts.surfaces, 1); assert.equal(overlay.counts.markings, 1); assert.equal(overlay.counts.crosswalks, 1);
-  const [surface, marking, crossing] = overlay.road.children;
-  assert.ok(surface.material.opacity > 0 && surface.material.opacity < 0.2);
-  assert.ok(marking.material.opacity > surface.material.opacity && marking.material.opacity < 0.5);
-  assert.ok(crossing.material.opacity > marking.material.opacity && crossing.material.opacity < 0.5);
+  const [batch] = overlay.road.children;
+  assert.equal(overlay.road.children.length, 1);
+  assert.ok(batch.material.transparent && batch.material.vertexColors);
+  const colors = batch.geometry.getAttribute('color');
+  const surface = colors.getW(0) * batch.material.opacity;
+  const marking = colors.getW(6) * batch.material.opacity;
+  const crossing = colors.getW(12) * batch.material.opacity;
+  assert.ok(surface > 0 && surface < 0.2);
+  assert.ok(marking > surface && marking < 0.5);
+  assert.ok(crossing > marking && crossing < 0.5);
+  for (let vertex = 0; vertex < colors.count; vertex += 1) {
+    assert.equal(colors.getW(vertex) * batch.material.opacity, vertex < 6 ? surface : vertex < 12 ? marking : crossing);
+  }
   assert.ok(overlay.road.children.every(object => object.material.depthWrite === false));
   overlay.setActors([{ id: 7, type: 'walker.pedestrian.001', location: { x: 10, y: 2, z: 0 }, rotation: { yaw: 0 } }], ego());
   const person = overlay.actorObjects.get('7');

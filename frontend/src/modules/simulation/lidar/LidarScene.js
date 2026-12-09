@@ -27,15 +27,10 @@ export class LidarScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
     this.renderer.setClearColor(0x03070b, 1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.setAnimationLoop(() => {
-      if (this.disposed) return;
-      // Scans arrive at ~8 Hz but the display runs at 60: the world group is
-      // re-placed from the interpolated ego pose every frame so the cloud slides
-      // continuously instead of standing still and jumping once per scan.
-      this.scrollWorld();
-      this.controls.update();
-      this.renderer.render(this.scene, this.camera);
-    });
+    this.frameRequest = null;
+    this.lastDrawnWorld = new THREE.Matrix4();
+    this.onFrame = () => this.drawFrame();
+    this.onControlChange = () => this.requestRender();
     const canvas = this.renderer.domElement;
     canvas.setAttribute('aria-label', '三维激光雷达点云，拖动旋转，右键平移，滚轮缩放，双击复位');
     canvas.setAttribute('role', 'img');
@@ -61,6 +56,7 @@ export class LidarScene {
     this.controls.maxDistance = 130;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.015;
     this.controls.screenSpacePanning = true;
+    this.controls.addEventListener('change', this.onControlChange);
     this.controls.addEventListener('start', () => {
       this.viewPreset = 'orbit';
       this.renderer.domElement.dataset.cameraAligned = 'false';
@@ -127,12 +123,50 @@ export class LidarScene {
       onError?.('自车三维模型加载失败，请刷新页面重试');
     });
     this.onDoubleClick = () => this.resetView();
-    this.onContextLost = event => { event.preventDefault(); this.renderer.setAnimationLoop(null); onError('显卡上下文已丢失，请刷新页面恢复三维点云'); };
+    this.onContextLost = event => {
+      event.preventDefault();
+      this.contextLost = true;
+      this.cancelFrame();
+      onError?.('显卡上下文已丢失，请刷新页面恢复三维点云');
+    };
     canvas.addEventListener('dblclick', this.onDoubleClick);
     canvas.addEventListener('webglcontextlost', this.onContextLost);
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(container);
     this.resize();
+  }
+
+  scheduleFrame() {
+    if (!this.disposed && !this.contextLost && this.frameRequest === null) {
+      this.frameRequest = requestAnimationFrame(this.onFrame);
+    }
+  }
+
+  requestRender() {
+    this.needsDraw = true;
+    this.scheduleFrame();
+  }
+
+  cancelFrame() {
+    if (this.frameRequest !== null) cancelAnimationFrame(this.frameRequest);
+    this.frameRequest = null;
+  }
+
+  drawFrame() {
+    this.frameRequest = null;
+    if (this.disposed || this.contextLost) return;
+    const t = performance.now() / 1000 - (this.poseLag || 0);
+    this.scrollWorld(t);
+    // OrbitControls emits 'change' on pointer movement and during damping.
+    this.controls.update();
+    if (this.needsDraw || !this.lastDrawnWorld.equals(this.world.matrix)) {
+      this.renderer.render(this.scene, this.camera);
+      this.lastDrawnWorld.copy(this.world.matrix);
+      this.needsDraw = false;
+    }
+    // Render between measured poses at display cadence. Once the newest sample
+    // has been drawn, the next measurement or interaction will wake us again.
+    if (this.anchorPose && this.poseSamples.length > 1 && t < this.poseSamples.at(-1).t) this.scheduleFrame();
   }
 
   createEgoReference() {
@@ -183,6 +217,7 @@ export class LidarScene {
     this.egoVisual.userData.model = kind;
     this.fitCarModel();
     this.renderer.domElement.dataset.egoModelLoaded = kind;
+    this.requestRender();
   }
 
   fitCarModel() {
@@ -218,6 +253,7 @@ export class LidarScene {
     const signature = JSON.stringify([ego?.id, box]);
     if (signature === this.egoReferenceSignature) return;
     this.egoReferenceSignature = signature;
+    this.requestRender();
     const measured = center && extent && [center.x, center.y, center.z, extent.x, extent.y, extent.z].every(Number.isFinite)
       && [extent.x, extent.y, extent.z].every(value => value > 0 && value < 50);
     this.egoOutline.visible = !!measured;
@@ -262,6 +298,7 @@ export class LidarScene {
     this.camera.updateProjectionMatrix();
     this.controls.update();
     this.controls.enableDamping = damping;
+    this.requestRender();
   }
 
   setCameraGeometry(profile) {
@@ -287,6 +324,7 @@ export class LidarScene {
     if (w < 1 || h < 1) return;
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h, false);
+    this.requestRender();
   }
 
   /** The pose the current cloud and overlay are anchored to. A scan is only
@@ -295,12 +333,14 @@ export class LidarScene {
     this.anchorPose = poseOf(ego) ? ego : null;
     this.anchorTime = Number.isFinite(t) ? t : 0;
     if (!this.anchorPose) this.resetWorldTransform();
+    this.scheduleFrame();
   }
   /** Ascending `{t: seconds, ego}` samples plus the render delay that keeps the
    * render instant inside the newest interpolation window. */
   setPoseSamples(samples, lag = 0) {
     this.poseSamples = Array.isArray(samples) ? samples : [];
     this.poseLag = Number.isFinite(lag) && lag > 0 ? lag : 0;
+    this.scheduleFrame();
   }
   resetWorldTransform() {
     this.world.matrix.identity();
@@ -311,8 +351,7 @@ export class LidarScene {
     }
   }
   /** Re-place the measured world in the car's interpolated frame. */
-  scrollWorld() {
-    const t = performance.now() / 1000 - (this.poseLag || 0);
+  scrollWorld(t) {
     // Both ends come from the same interpolated timeline, so the transform is
     // exactly identity at the instant a scan is anchored and then grows by one
     // frame of travel per frame: no start offset, no per-sample correction.
@@ -335,16 +374,28 @@ export class LidarScene {
     this.positions.set(data.positions); this.colors.set(data.colors);
     if (data.emphasis?.length) this.emphasis.set(data.emphasis);
     else this.emphasis.fill(0, 0, data.count);
-    this.cloud.geometry.getAttribute('position').needsUpdate = true;
-    this.cloud.geometry.getAttribute('color').needsUpdate = true;
-    this.cloud.geometry.getAttribute('emphasis').needsUpdate = true;
+    if (data.count > 0) {
+      for (const attribute of Object.values(this.cloud.geometry.attributes)) {
+        attribute.clearUpdateRanges();
+        attribute.addUpdateRange(0, data.count * attribute.itemSize);
+        attribute.needsUpdate = true;
+      }
+    }
     this.cloud.geometry.setDrawRange(0, data.count);
     this.renderer.domElement.dataset.pointCount = String(data.count);
+    this.requestRender();
   }
   setPointSize(value) {
-    if (Number.isFinite(value)) this.cloud.material.uniforms.pointSize.value = Math.min(4, Math.max(1, value));
+    if (Number.isFinite(value)) {
+      this.cloud.material.uniforms.pointSize.value = Math.min(4, Math.max(1, value));
+      this.requestRender();
+    }
   }
-  setEgoVisible(visible) { this.ego.visible = visible; }
+  setEgoVisible(visible) {
+    if (this.ego.visible === visible) return;
+    this.ego.visible = visible;
+    this.requestRender();
+  }
   setRoad(data) { this.overlay.setRoad(data); this.updateOverlayStats(); }
   setActors(actors, ego) { this.updateEgoReference(ego); this.overlay.setActors(actors, ego); this.updateOverlayStats(); }
   setOverlayVisible(on) { this.overlay.setVisible(on); this.updateOverlayStats(); }
@@ -355,10 +406,15 @@ export class LidarScene {
     data.roadVisible = String(this.overlay.road.visible);
     data.roadPosition = JSON.stringify(this.overlay.road.position.toArray());
     data.roadRotation = String(this.overlay.road.rotation.y);
+    this.requestRender();
   }
   dispose() {
     if (this.disposed) return;
-    this.disposed = true; this.renderer.setAnimationLoop(null); this.observer.disconnect(); this.controls.dispose();
+    this.disposed = true;
+    this.cancelFrame();
+    this.observer.disconnect();
+    this.controls.removeEventListener('change', this.onControlChange);
+    this.controls.dispose();
     const canvas = this.renderer.domElement;
     canvas.removeEventListener('dblclick', this.onDoubleClick); canvas.removeEventListener('webglcontextlost', this.onContextLost);
     this.overlay.dispose(); disposeTree(this.scene); this.renderer.dispose(); canvas.remove();

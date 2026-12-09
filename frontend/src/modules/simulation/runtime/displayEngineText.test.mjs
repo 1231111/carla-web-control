@@ -25,7 +25,9 @@ test('internal sensor and control source guards remain genuine after presentatio
   assert.equal(normalized.status, 'live');
   assert.equal(displayEngineText(normalized.source), '仿真引擎');
   const value = drivingMetrics({ connected: true, ego: { id: 26, speed_kmh: 0, rotation: { yaw: 0 },
-    control: { steer: .5 }, control_source: 'carla_vehicle_control' }, status_freshness: { state: 'live', age_ms: 10 } },
+    control: { steer: .5 }, control_source: 'carla_vehicle_control',
+    longitudinal_acceleration_mps2: 0, acceleration_source: 'carla_actor_snapshot' },
+    status_freshness: { state: 'live', age_ms: 10 } },
     { connected: true, parentId: 26, telemetry, now: 0, statusReceivedAtMs: 0, telemetryReceivedAtMs: 0 });
   assert.equal(value.steeringInput, .5);
   assert.equal(value.longitudinalAccelerationMps2, 0);

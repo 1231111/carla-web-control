@@ -4,6 +4,29 @@ import { previewGeometryMatches } from './detection.mjs'
 export interface DetectionImage { url: string; result: any; receivedAt: number }
 export const CAMERA_DOWNLOAD_TIMEOUT_MS = 8000
 
+export interface RawCameraFrame { url: string; frame: number }
+
+export async function fetchRawCameraFrame(query: string, signal: AbortSignal, afterFrame = -1): Promise<RawCameraFrame | null> {
+  const cursor = afterFrame >= 0 ? '&after_frame=' + afterFrame : ''
+  const response = await fetch('/engine-api/camera/frame.jpg?' + query + cursor + '&wait_ms=200', { signal, cache: 'no-store' })
+  if (response.status === 204 || response.status === 409) return null
+  if (!response.ok) throw new Error(`相机图像 HTTP ${response.status}`)
+  const nativeFrame = response.headers.get('X-AIStar-Frame')
+  if (nativeFrame === null || !/^\d+$/.test(nativeFrame) || !Number.isSafeInteger(Number(nativeFrame))) {
+    throw new Error('原始相机图像缺少有效帧号')
+  }
+  const frame = Number(nativeFrame)
+  if (frame <= afterFrame) {
+    await response.body?.cancel()
+    return null
+  }
+  const url = URL.createObjectURL(await response.blob())
+  try {
+    await decodeCameraImage(url, signal)
+    return { url, frame }
+  } catch (cause) { URL.revokeObjectURL(url); throw cause }
+}
+
 export function decodeCameraImage(url: string, signal: AbortSignal): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image()
@@ -34,6 +57,7 @@ async function readDetectionImage(result: any, signal: AbortSignal, endpoint: st
   const requestedAt = performance.now()
   const params = new URLSearchParams({ frame: String(result.frame), camera_id: String(result.cameraId),
     generation: String(result.generation), parent_id: String(result.parentId), latest: '1' })
+  if (result.worldId) params.set('world_id', result.worldId)
   const request = () => fetch(`${endpoint}?${params}`, { signal, cache: 'no-store' })
   let response = await request()
   if (!response.ok) throw new Error(`相机图像 HTTP ${response.status}`)

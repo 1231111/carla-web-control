@@ -24,6 +24,7 @@ interface Callbacks {
   overlay(value: OverlayCounts): void
 }
 const mapName = (value: unknown) => String(value || '').replace(/\\/g, '/').split('/').pop()
+const UNCHANGED_SCAN = Symbol('unchanged lidar scan')
 
 /** Native Vue observer for the existing live engine. It never controls a world.
  * Each endpoint has one completion-driven request, with source generations and
@@ -45,6 +46,7 @@ export class LidarFeed {
   private controllers = new Map<AbortController, ReturnType<typeof setTimeout>>()
   private lastFrame: number | null = null
   private lastUpdatedAt: number | null = null
+  private scanCursor: string | null = null
   private lastNewAt = 0
   private settings = { color: 'height', range: 80 }
   constructor(private scene: LiveLidarRenderer, private callbacks: Callbacks, private request: typeof fetch = globalThis.fetch.bind(globalThis)) {
@@ -145,6 +147,7 @@ export class LidarFeed {
   private poseAtRender() { return samplePose(this.poseSamples, this.renderTime()) }
   private clearCloud() {
     this.history = []; this.lastFrame = null; this.lastUpdatedAt = null; this.lastNewAt = 0
+    this.scanCursor = null
     this.anchor = null; this.poseSamples = []
     this.scene.setAnchorPose(null, 0); this.scene.setPoseSamples([], 0)
     this.refreshCloud()
@@ -159,20 +162,23 @@ export class LidarFeed {
     this.scene.renderer.domElement.dataset.scanFrame = String(latest?.frame ?? '')
     this.callbacks.meta({ count: cloud.count, frame: latest?.frame ?? null, intensity: cloud.hasIntensity, scans: this.history.length })
   }
-  private async read(path: string, timeoutMs: number) {
+  private async read(path: string, timeoutMs: number, allowUnchanged = false) {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), timeoutMs)
     this.controllers.set(controller, timeout)
     try {
       const response = await this.request(path, { signal: controller.signal, cache: 'no-store' })
+      if (allowUnchanged && response.status === 204) return UNCHANGED_SCAN
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       return await response.json()
     } finally { clearTimeout(timeout); this.controllers.delete(controller) }
   }
   private async pollCloud(epoch: number) {
     try {
-      const data = await this.read('/engine-api/lidar', 6000)
-      if (!this.active(epoch)) return
+      const cursor = this.scanCursor
+      const path = '/engine-api/lidar' + (cursor ? `?after_scan=${encodeURIComponent(cursor)}` : '')
+      const data = await this.read(path, 6000, !!cursor)
+      if (!this.active(epoch) || data === UNCHANGED_SCAN) return
       if (sourceMismatch(data)) {
         this.clearCloud()
         this.callbacks.feed({ state: 'waiting', message: '雷达来源与自车不一致 · 等待正确来源', received: 0 })
@@ -185,17 +191,26 @@ export class LidarFeed {
       }
       if (this.context.currentMap && (!data.ego || !this.context.ego || String(data.ego.id) !== String(this.context.ego.id))) {
         this.clearCloud()
-        this.callbacks.feed({ state: 'waiting', message: '当前地图尚无自车 · 等待场景就绪', received: 0 })
+        const message = !this.context.ego ? '当前地图尚无自车 · 可在「车辆运行控制」中创建自车'
+          : !data.ego ? '自车已就绪 · 等待车载激光雷达数据'
+          : '点云车辆与当前自车不一致 · 等待正确来源'
+        this.callbacks.feed({ state: 'waiting', message, received: 0 })
         return
       }
+      const nextCursor = typeof data?.metadata?.scan_cursor === 'string' ? data.metadata.scan_cursor : null
+      // Older gateways can send the same JSON again. Check identity and source
+      // first, then skip re-normalizing (and allocating) every point in it.
+      if (data?.ok && Array.isArray(data.points) && data.points.length > 0 &&
+        data.frame === this.lastFrame && data.updated_at === this.lastUpdatedAt && nextCursor === cursor) return
       const frame = normalizeFrame(data)
       if (!frame || frame.points.length === 0) {
         this.clearCloud()
         this.callbacks.feed({ state: 'waiting', message: data.error || '传感器暂无有效回波', received: 0 })
         return
       }
-      if (frame.frame !== this.lastFrame || frame.updatedAt !== this.lastUpdatedAt) {
+      if (frame.frame !== this.lastFrame || frame.updatedAt !== this.lastUpdatedAt || nextCursor !== cursor) {
         this.lastNewAt = Date.now(); this.lastFrame = frame.frame; this.lastUpdatedAt = frame.updatedAt
+        this.scanCursor = nextCursor
         this.history = appendFrame(this.history, frame)
         // Restart the scroll from where the car is when this scan lands: the
         // cloud is rebuilt in that frame, so the group transform goes back to

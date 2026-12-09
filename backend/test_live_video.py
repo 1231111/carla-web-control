@@ -103,6 +103,88 @@ class AdmissionTests(unittest.TestCase):
         self.assertFalse(self.encoder.submit_image(newer,SOURCE,CONFIG))
         self.assertEqual(newer.reads,0)
 
+    def test_snapshot_lease_is_shared_and_jpeg_has_a_fresh_scoped_frame(self):
+        self.assertIsNone(self.encoder.snapshot_jpeg(SOURCE))
+        self.assertIsNone(self.encoder.snapshot_jpeg(SOURCE))
+        self.assertEqual(self.encoder.snapshot()['subscriptions']['mjpg'], 1)
+        self.assertTrue(self.encoder.submit_image(Input(12), SOURCE, CONFIG))
+        packet, self.encoder._pending = self.encoder._pending, None
+        result = {'source': SOURCE, 'revision': packet['revision'], 'frame': 12, 'jpeg_bytes': 4, 'h264_bytes': 0}
+        self.encoder._publish(packet, result, b'jpeg')
+        self.assertEqual(self.encoder.snapshot_jpeg(SOURCE), (12, b'jpeg'))
+        self.now[0] += 3
+        self.assertIsNone(self.encoder.snapshot_jpeg(SOURCE))
+        self.now[0] += 3
+        self.encoder.start()
+        until(lambda: self.encoder.snapshot()['subscriptions']['mjpg'] == 0)
+        self.assertIsNone(self.encoder.snapshot_jpeg((35, 26, 8, True)))
+        self.encoder.snapshot_jpeg(SOURCE)
+        self.encoder.set_source((35, 26, 8, True))
+        self.assertIsNone(self.encoder.snapshot_jpeg(SOURCE))
+        self.assertEqual(self.encoder.snapshot()['subscriptions']['mjpg'], 0)
+
+    def test_nominal_rate_preserves_jittered_native_frames(self):
+        self.encoder.subscribe('mjpg')
+        config = {**CONFIG, 'fps': 20}
+        for frame in range(101):
+            jitter = 0 if frame == 0 else (-.002 if frame % 2 else .002)
+            self.now[0] = 10. + frame * .05 + jitter
+            self.assertTrue(self.encoder.submit_image(Input(frame), SOURCE, config), frame)
+        self.assertEqual(self.encoder.snapshot()['input_skipped'], 0)
+
+    def test_wait_for_jpeg_resolves_on_worker_publish_and_source_change(self):
+        def publish():
+            self.assertTrue(self.encoder.submit_image(Input(12), SOURCE, CONFIG))
+            packet, self.encoder._pending = self.encoder._pending, None
+            result = {'source': SOURCE, 'revision': packet['revision'], 'frame': 12, 'jpeg_bytes': 4, 'h264_bytes': 0}
+            self.encoder._publish(packet, result, b'jpeg')
+
+        async def verify():
+            task = asyncio.create_task(self.encoder.wait_snapshot_jpeg(SOURCE, 11, 200))
+            await asyncio.sleep(0)
+            await asyncio.to_thread(publish)
+            self.assertEqual(await task, (12, b'jpeg'))
+            task = asyncio.create_task(self.encoder.wait_snapshot_jpeg(SOURCE, 12, 200))
+            await asyncio.sleep(0)
+            await asyncio.to_thread(self.encoder.set_source, (35, 26, 8, True))
+            self.assertIsNone(await task)
+            self.assertEqual(len(self.encoder._snapshot_waiters), 0)
+
+        asyncio.run(verify())
+
+    def test_wait_for_jpeg_timeout_and_cancellation_free_the_observer(self):
+        async def verify():
+            self.assertIsNone(await self.encoder.wait_snapshot_jpeg(SOURCE, 99, 1))
+            self.assertEqual(len(self.encoder._snapshot_waiters), 0)
+            task = asyncio.create_task(self.encoder.wait_snapshot_jpeg(SOURCE, 99, 200))
+            await asyncio.sleep(0)
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(len(self.encoder._snapshot_waiters), 0)
+
+        asyncio.run(verify())
+
+    def test_faster_camera_respects_configured_average_and_stalls_do_not_allow_bursts(self):
+        self.encoder.subscribe('mjpg')
+        config = {**CONFIG, 'fps': 20}
+        admitted = []
+        for frame in range(151):
+            self.now[0] = 10. + frame / 30.
+            image = Input(frame)
+            if self.encoder.submit_image(image, SOURCE, config):
+                admitted.append(frame)
+            else:
+                self.assertEqual(image.reads, 0)
+        self.assertEqual(len(admitted), 101)
+        self.now[0] += 2.
+        self.assertTrue(self.encoder.submit_image(Input(200), SOURCE, config))
+        self.now[0] += .002
+        self.assertFalse(self.encoder.submit_image(Input(201), SOURCE, config))
+        self.now[0] += .048
+        self.assertTrue(self.encoder.submit_image(Input(202), SOURCE, config))
+        self.assertFalse(self.encoder.submit_image(Input(201), SOURCE, config))
+
     def test_pending_is_latest_only_and_shared_getter_reads_once(self):
         self.encoder.subscribe('mjpg')
         original=Input(); image=SharedCameraImage(original)

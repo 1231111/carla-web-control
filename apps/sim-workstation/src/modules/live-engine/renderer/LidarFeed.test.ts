@@ -46,6 +46,25 @@ describe('native live LiDAR observation', () => {
     expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
     expect(scene.renderer.domElement.dataset.scanFrame).toBe('1')
   })
+  it('sends a valid scan cursor and skips empty unchanged responses without renewing freshness', async () => {
+    const scan = measured()
+    const unchangedBody = vi.fn()
+    request.mockImplementation(async (path: string) => {
+      if (path.endsWith('/road')) return response(road)
+      if (path.includes('after_scan=')) return { ok: true, status: 204, json: unchangedBody }
+      return response({ ...scan, metadata: { ...scan.metadata, scan_cursor: 'gateway:map:source:1' } })
+    })
+    feed.setContext(context); await flush()
+    const uploads = vi.mocked(scene.setCloud).mock.calls.length
+    const received = callbacks.feed.mock.lastCall![0].received
+    await vi.advanceTimersByTimeAsync(3500)
+    expect(request.mock.calls[2][0]).toBe('/engine-api/lidar?after_scan=gateway%3Amap%3Asource%3A1')
+    expect(unchangedBody).not.toHaveBeenCalled()
+    expect(scene.setCloud).toHaveBeenCalledTimes(uploads)
+    expect(callbacks.feed).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'stale', received }))
+    feed.setContext({ ...context, currentMap: 'Town03' }); await flush()
+    expect(request.mock.calls[request.mock.calls.length - 2]?.[0]).toBe('/engine-api/lidar')
+  })
   it('does not overlap a slow endpoint and aborts both requests on dispose, ignoring late results', async () => {
     const cloud = deferred<Response>(), map = deferred<Response>()
     request.mockImplementation((path: string) => path.endsWith('/road') ? map.promise : cloud.promise)
@@ -65,7 +84,14 @@ describe('native live LiDAR observation', () => {
     expect(callbacks.feed).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'waiting', message: expect.stringContaining('来源与自车不一致') }))
     request.mockImplementation(async (path: string) => response(path.endsWith('/road') ? road : { ...measured(2), ego: { ...ego, id: 55 }, metadata: {} }))
     await vi.advanceTimersByTimeAsync(100)
-    expect(callbacks.feed).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'waiting', message: expect.stringContaining('等待场景就绪') }))
+    expect(callbacks.feed).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'waiting', message: expect.stringContaining('点云车辆与当前自车不一致') }))
+  })
+  it('distinguishes an empty world from a vehicle waiting for its first LiDAR scan', async () => {
+    request.mockImplementation(async (path: string) => response(path.endsWith('/road') ? road : { ok: false, ego: null, points: [] }))
+    feed.setContext({ ...context, ego: null }); await flush()
+    expect(callbacks.feed.mock.lastCall![0].message).toContain('在「车辆运行控制」中创建自车')
+    feed.setContext(context); await flush()
+    expect(callbacks.feed.mock.lastCall![0].message).toContain('等待车载激光雷达数据')
   })
   it('preserves a frozen last real frame and labels it stale without renewing receipt time', async () => {
     feed.setContext(context); await flush(); const received = callbacks.feed.mock.lastCall![0].received

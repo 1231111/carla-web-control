@@ -5,6 +5,34 @@ const response = (value: any, code = 200) => new Response(JSON.stringify(value),
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('既有8001真实车辆控制服务', () => {
+  it('相机档提交检查当前来源，只接受所选档位的有界队列回执', async () => {
+    const fetch = vi.fn().mockResolvedValueOnce(response(status)).mockResolvedValueOnce(response({
+      ok: true, stream: { preset: '720p30' }, accepted: true, operation: { id: 'op-720p30' },
+    })).mockResolvedValueOnce(response(status)).mockResolvedValueOnce(response({ ok: true, stream: { preset: 'balanced' } }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(liveEngineApi.setCameraPreset('720p30', status)).resolves.toBe('op-720p30')
+    expect(fetch.mock.calls.map(call => call[0])).toEqual(['/engine-api/status', '/engine-api/stream'])
+    expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ preset: '720p30' })
+    await expect(liveEngineApi.setCameraPreset('720p30', status)).rejects.toThrow('未确认相机重挂请求')
+  })
+  it('仅为空世界显式创建自车，保留原生世界编号精度', async () => {
+    const empty = { ...status, ego: null }, world = '10810360700293057947'
+    const fetch = vi.fn().mockResolvedValueOnce(response(empty))
+      .mockResolvedValueOnce(response({ engine: 'carla', source: { egoId: null, worldId: world } }))
+      .mockResolvedValueOnce(response({ ok: true, ego: { id: 42 } }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(liveEngineApi.createEgoIfEmpty(empty, world)).resolves.toBe(42)
+    expect(fetch.mock.calls.map(call => call[0])).toEqual(['/engine-api/status', '/engine-api/engine/session', '/engine-api/spawn/if-empty'])
+    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ expected_world_id: world })
+  })
+  it('读取会话期间世界变化时拒绝创建', async () => {
+    const empty = { ...status, ego: null }
+    const fetch = vi.fn().mockResolvedValueOnce(response(empty))
+      .mockResolvedValueOnce(response({ engine: 'carla', source: { egoId: null, worldId: '2' } }))
+    vi.stubGlobal('fetch', fetch)
+    await expect(liveEngineApi.createEgoIfEmpty(empty, '1')).rejects.toThrow('空车世界')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
   it('旧status无world_id仍可核ego/camera/connection，明确换车就拒绝', () => {
     expect(() => assertSameLiveSource(status, status)).not.toThrow()
     expect(() => assertSameLiveSource(status, { ...status, ego: { id: 35 } })).toThrow('来源已变化')

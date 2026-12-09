@@ -25,7 +25,12 @@ function update() {
     parentId: sensors.camera.parentId, receivedAtMs: props.sensorFeed?.detectionReceivedAtMs ?? localDetectionAt.value })
   const display = sampler.update(sensors, cameraDetection, { now, connected, sourceKey, rawSensors: telemetry?.sensors })
   const delays = delaySampler.update(telemetry, { now, connected, sourceKey, receivedAtMs: props.telemetryReceivedAtMs })
-  cards.value = SENSOR_KEYS.map(key => buildSensorCard(display.sensors[key], key === 'camera' ? display.detection : null,
+  const camera = telemetry?.sensors?.camera
+  const result = display.detection
+  const pairedDetection = result && (camera?.sensor_id == null || camera.sensor_id === result.cameraId)
+    && (camera?.parent_id == null || camera.parent_id === result.parentId)
+    && (camera?.generation == null || camera.generation === result.generation) ? result : null
+  cards.value = SENSOR_KEYS.map(key => buildSensorCard(display.sensors[key], key === 'camera' ? pairedDetection : null,
     delays[key], props.status?.current_map ?? ''))
 }
 watch([() => props.status, () => props.telemetry, () => props.sensorFeed, () => props.connected], update, { immediate: true })
@@ -58,4 +63,6 @@ onBeforeUnmount(() => { clearInterval(interval) })
 .sensor-body { padding: 4px 12px 10px; height: 140px; box-sizing: border-box; overflow: hidden; }.sensor-readings { margin: 0; }.sensor-readings > div { display: flex; justify-content: space-between; gap: 6px; padding: 5px 0; font-size: 11px; min-height: 21px; box-sizing: border-box; }.sensor-readings dt { color: #92a5bb; white-space: nowrap; }.sensor-readings dd { margin: 0; color: #e3edf8; font-variant-numeric: tabular-nums; white-space: nowrap; }.sensor-readings > div:first-child dd { color: #f0f6ff; }.sensor-empty { height: 100%; display: flex; justify-content: center; align-items: flex-start; flex-direction: column; gap: 9px; font-size: 10px; color: #6f839b; }.sensor-empty strong { font-size: 12px; font-weight: 400; color: #94a3b8; }.sensor-note { font-size: 9px; color: #7890a9; margin-top: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }.distance-histogram { margin-top: 5px; }.distance-histogram svg { width: 100%; height: 25px; color: #72c8ee; fill: #438bab; }.distance-histogram span { color: #71869f; font-size: 9px; }.proximity-values { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px 5px; margin-bottom: 5px; }.proximity-values > div { display: flex; gap: 4px; align-items: center; font-size: 10px; }.proximity-values span { color: #71869f; font-size: 9px; }.proximity-values strong { font-weight: 400; color: #dae6f3; white-space: nowrap; }
 @media(max-width:1600px) { .sensor-subtitle { display: none; }.live-sensor-card header { padding: 9px 9px 6px; }.sensor-body { padding: 4px 9px 10px; }.sensor-readings > div { font-size: 10px; }.sensor-name { gap: 3px; }.sensor-icon { width: 15px; font-size: 15px; }.sensor-name h3 { font-size: 11px; }.update-delay { font-size: 9px; } }
 @media(max-width:1100px) { .live-sensor-panel { grid-template-columns: repeat(3,minmax(0,1fr)); }.sensor-body { height: 122px; } }
+.live-sensor-card[data-sensor="camera"] .sensor-readings > div { min-height: 18px; padding: 2px 0; line-height: 14px; }
+.live-sensor-card[data-sensor="camera"] .sensor-note { margin-top: 4px; }
 </style>

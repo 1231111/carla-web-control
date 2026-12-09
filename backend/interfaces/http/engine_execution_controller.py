@@ -4,6 +4,8 @@ from __future__ import annotations
 import asyncio
 import hmac
 import json
+import threading
+import uuid
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
@@ -91,6 +93,24 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
     post("/lease/release", service.release)
     post("/command", service.command, True)
     post("/capture", service.capture, native_read=True)
+
+    # Hold the same process-local gate as leases and manual controls while the
+    # verified launcher is stopping this gateway. Release on a launcher crash.
+    def reserve_switch(payload):
+        if set(payload) != {"requestId"}:
+            raise ExecutionError("invalid_request", "A UUID requestId is required", 400)
+        try:
+            request_id = str(uuid.UUID(str(payload["requestId"])))
+        except ValueError:
+            raise ExecutionError("invalid_request", "A UUID requestId is required", 400)
+        owner = "version-switch/" + request_id
+        ticket = service.gate.claim(owner)
+        timer = threading.Timer(45., service.gate.release, args=(ticket,))
+        timer.daemon = True
+        timer.start()
+        return {"ownerId": owner}
+
+    post("/reserve-version-switch", reserve_switch)
 
     @router.get("/status")
     async def status(request: Request):

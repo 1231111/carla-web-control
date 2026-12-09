@@ -7,9 +7,9 @@ import { liveEngineApi } from '../services/liveEngine'
 import LiveControlView from './LiveControlView.vue'
 import LiveWorkstationView from './LiveWorkstationView.vue'
 vi.mock('../services/liveEngine', async importOriginal => ({ ...await importOriginal<any>(),
-  liveEngineApi: { getStatus: vi.fn(), manualControl: vi.fn(), setAutopilot: vi.fn(), resetSafety: vi.fn() },
+  liveEngineApi: { getStatus: vi.fn(), createEgoIfEmpty: vi.fn(), manualControl: vi.fn(), keyboardControl: vi.fn(), setAutopilot: vi.fn(), resetSafety: vi.fn() },
 }))
-const session = () => ({ connected: true, connected_at: 100, current_map: 'Town10HD_Opt', ego: { id: 34, speed_mps: 0 }, actors: [],
+const session = () => ({ connected: true, connected_at: 100, world_id: '1001', current_map: 'Town10HD_Opt', ego: { id: 34, speed_mps: 0 }, actors: [],
   camera_geometry: { camera_id: 42 }, autopilot_enabled: false, ai_loop: { enabled: false }, safety: { emergency_stop: false } })
 function setup(component: any, realRunPanel = false) {
   const pinia = createPinia(); setActivePinia(pinia)
@@ -19,11 +19,12 @@ function setup(component: any, realRunPanel = false) {
   vi.spyOn(live, 'refresh').mockResolvedValue(undefined)
   const wrapper = mount(component, { global: { plugins: [pinia, ElementPlus], stubs: {
     RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    LiveDrivingViewport: { props: ['status'], template: '<div data-testid="native-driver">{{ status?.ego?.id }}</div>' },
+    LiveDrivingViewport: { props: ['status'], template: '<div data-testid="native-driver">{{ status?.ego?.id }}<slot name="takeover" /></div>' },
     LiveLidarViewport: { props: ['ego'], template: '<div data-testid="native-lidar">{{ ego?.id }}</div>' },
     LiveSensorPanel: { template: '<div data-testid="native-sensors" />' },
     EngineGatewayPanel: { template: '<div data-testid="gateway-panel" />' },
     CarlaRuntimePanel: { template: '<div data-testid="runtime-panel" />' },
+    CarlaVersionPanel: { props: ['active', 'runLocked'], template: '<div data-testid="version-panel" :data-run-locked="runLocked" />' },
     BrakeAlgorithmPanel: { template: '<aside data-testid="brake-config" />' },
     CarlaTrafficPanel: { props: ['mode', 'locked'], template: '<aside :data-testid="mode" :data-locked="locked" />' },
     CarlaSceneImportPanel: { template: '<aside data-testid="scene-file-input" />' },
@@ -34,9 +35,9 @@ function setup(component: any, realRunPanel = false) {
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(liveEngineApi.manualControl).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.setAutopilot).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.resetSafety).mockResolvedValue({ ok: true }) })
 afterEach(() => vi.unstubAllGlobals())
 describe('Vue统一真实工作站与车辆运行', () => {
-  it('顶栏四项配置同页可达，切换保留参与者草稿、租约与双视口', async () => {
+  it('顶栏引擎版本与各项配置同页可达，切换保留参与者草稿、租约与双视口', async () => {
     const { wrapper, live } = setup(LiveWorkstationView)
-    for (const [tab, panel] of [['braking','brake-config'],['traffic','traffic'],['pedestrians','pedestrians'],['import','scene-file-input']]) {
+    for (const [tab, panel] of [['version','version-panel'],['braking','brake-config'],['traffic','traffic'],['pedestrians','pedestrians'],['import','scene-file-input']]) {
       await wrapper.get(`[data-testid="live-config-${tab}"]`).trigger('click')
       expect(wrapper.get(`[data-testid="${panel}"]`).isVisible()).toBe(true)
       expect(wrapper.get('[data-testid="native-driver"]').isVisible()).toBe(true)
@@ -48,19 +49,40 @@ describe('Vue统一真实工作站与车辆运行', () => {
     expect(wrapper.get('[data-section="traffic"]').attributes('style') || '').not.toContain('display: none')
     expect(wrapper.get('[data-testid="traffic"]').element).toBe(previous)
     expect(wrapper.get('[data-testid="traffic"]').attributes('data-locked')).toBe('true')
+    expect(wrapper.get('[data-testid="version-panel"]').attributes('data-run-locked')).toBe('true')
     expect(live.acquire).toHaveBeenCalledTimes(1)
     expect(liveEngineApi.manualControl).not.toHaveBeenCalled()
     wrapper.unmount()
   })
   it('native驾驶/点云/六卡共享同一Actor，没有iframe或React子页面；mount不发送控制', () => {
     const { wrapper, live, release } = setup(LiveWorkstationView)
-    expect(wrapper.find('[data-testid="native-driver"]').text()).toBe('34')
+    expect(wrapper.find('[data-testid="native-driver"]').text()).toContain('34')
     expect(wrapper.find('[data-testid="native-lidar"]').text()).toBe('34')
     expect(wrapper.find('[data-testid="native-sensors"]').exists()).toBe(true)
     expect(wrapper.find('iframe').exists()).toBe(false)
     expect(live.acquire).toHaveBeenCalledTimes(1)
     expect(liveEngineApi.manualControl).not.toHaveBeenCalled(); expect(liveEngineApi.setAutopilot).not.toHaveBeenCalled()
     wrapper.unmount(); expect(release).toHaveBeenCalledTimes(1)
+  })
+  it('空地图显示创建入口，只有明确点击才向当前世界创建自车', async () => {
+    const { wrapper, live } = setup(LiveControlView)
+    expect(wrapper.find('[data-testid="live-create-ego"]').exists()).toBe(false)
+    live.status = { ...session(), world_id: '123', ego: null, camera_geometry: { camera_id: 42, world_id: '123' } }
+    await flushPromises()
+    expect(liveEngineApi.createEgoIfEmpty).not.toHaveBeenCalled()
+    const empty = live.status
+    let finish!: (id: number) => void
+    vi.mocked(liveEngineApi.createEgoIfEmpty).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    await wrapper.get('[data-testid="live-create-ego"]').trigger('click')
+    live.status = { ...live.status, ego: { id: 67 }, camera_geometry: { camera_id: 68, world_id: '123' } }
+    await flushPromises()
+    const signal = vi.mocked(liveEngineApi.createEgoIfEmpty).mock.lastCall?.[2]
+    expect(signal?.aborted).toBe(false)
+    finish(67)
+    await flushPromises()
+    expect(liveEngineApi.createEgoIfEmpty).toHaveBeenCalledWith(empty, '123', expect.any(AbortSignal))
+    expect(wrapper.text()).toContain('已创建自车 #67')
+    wrapper.unmount()
   })
   it('真实控制页显示相同map/actor，只有点击才发送真实接口指令', async () => {
     const { wrapper, live } = setup(LiveControlView)
@@ -87,7 +109,7 @@ describe('Vue统一真实工作站与车辆运行', () => {
     await wrapper.get('[data-testid="live-autopilot-start"]').trigger('click'); await flushPromises()
     expect(liveEngineApi.setAutopilot).toHaveBeenCalledWith(true, live.status, expect.any(AbortSignal))
     wrapper.findComponent({ name: 'CarlaRunPanel' }).vm.$emit('ownership', true); await flushPromises()
-    expect(wrapper.get('[data-testid="live-manual-send"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.get('[data-testid="manual-takeover-toggle"]').attributes('disabled')).toBeDefined()
     const controls = wrapper.get('[data-testid="live-carla-controls"]').element
     await wrapper.get('[data-testid="live-controls-close"]').trigger('click')
     expect(wrapper.get('[data-testid="live-controls-drawer"]').attributes('style')).toContain('display: none')
@@ -101,7 +123,7 @@ describe('Vue统一真实工作站与车辆运行', () => {
     let finish!: (value: any) => void
     vi.mocked(liveEngineApi.manualControl).mockReturnValue(new Promise(yes => { finish = yes }))
     const { wrapper, live } = setup(LiveControlView)
-    await wrapper.get('[data-testid="live-manual-send"]').trigger('click')
+    await wrapper.get('[data-testid="live-brake"]').trigger('click')
     live.status = { ...session(), ego: { id: 99, speed_mps: 0 } }; await flushPromises()
     expect(vi.mocked(liveEngineApi.manualControl).mock.calls[0][2]?.aborted).toBe(true)
     finish({ ok: true }); await flushPromises()
@@ -136,7 +158,7 @@ describe('Vue统一真实工作站与车辆运行', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('平台业务服务不可用')
     expect(wrapper.get('[data-testid="live-autopilot-start"]').attributes('disabled')).toBeUndefined()
-    expect(wrapper.get('[data-testid="live-manual-send"]').attributes('disabled')).toBeUndefined()
+    expect(wrapper.find('[data-testid="manual-takeover-toggle"]').exists()).toBe(false)
     await wrapper.get('[data-testid="live-autopilot-start"]').trigger('click'); await flushPromises()
     expect(liveEngineApi.setAutopilot).toHaveBeenCalledWith(true, live.status, expect.any(AbortSignal))
     wrapper.unmount()
@@ -144,7 +166,7 @@ describe('Vue统一真实工作站与车辆运行', () => {
   it('引擎拒绝控制时保留错误原因，不显示成功', async () => {
     vi.mocked(liveEngineApi.manualControl).mockRejectedValue(new Error('车辆来源已变化'))
     const { wrapper } = setup(LiveControlView)
-    await wrapper.get('[data-testid="live-manual-send"]').trigger('click'); await flushPromises()
+    await wrapper.get('[data-testid="live-brake"]').trigger('click'); await flushPromises()
     expect(wrapper.get('[role="alert"]').text()).toBe('车辆来源已变化')
     expect(wrapper.find('[role="status"]').exists()).toBe(false)
     wrapper.unmount()
@@ -153,7 +175,7 @@ describe('Vue统一真实工作站与车辆运行', () => {
     const { wrapper, live } = setup(LiveControlView)
     live.status = { ...session(), safety: { emergency_stop: true, reason: '安全停车：被测车辆发生碰撞，目标=static.car' } }
     await flushPromises()
-    expect(wrapper.get('[data-testid="live-manual-send"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('[data-testid="manual-takeover-toggle"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="live-autopilot-start"]').attributes('disabled')).toBeDefined()
     const banner = wrapper.get('[data-testid="live-safety-reset"]')
     expect(banner.text()).toContain('解除安全停车')
@@ -164,19 +186,53 @@ describe('Vue统一真实工作站与车辆运行', () => {
     expect(wrapper.get('[role="status"]').text()).toContain('安全停车锁已解除')
     wrapper.unmount()
   })
-  it('倒车挡把 reverse=true 交给引擎，制动按钮仍固定为空挡', async () => {
-    const { wrapper, live } = setup(LiveControlView)
-    await wrapper.get('[data-testid="live-reverse-toggle"]').trigger('click')
-    expect(wrapper.get('[data-testid="live-reverse-toggle"]').text()).toContain('倒车')
-    await wrapper.get('[data-testid="live-manual-send"]').trigger('click'); await flushPromises()
-    expect(liveEngineApi.manualControl).toHaveBeenCalledWith({ throttle: 0, steer: 0, brake: 0, reverse: true, hand_brake: false }, live.status, expect.any(AbortSignal))
-    expect(wrapper.get('[role="status"]').text()).toContain('倒车')
+  it('键盘驾驶默认关闭，显式开启后倒车转向、松键制动，失焦释放', async () => {
+    const { wrapper } = setup(LiveWorkstationView)
+    const toggle = wrapper.get('[data-testid="manual-takeover-toggle"]')
+    expect(wrapper.get('[data-testid="native-driver"]').find('[data-testid="manual-takeover-toggle"]').exists()).toBe(true)
+    const key = (type: string, code: string) => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }))
+    key('keydown', 'KeyS')
+    expect(liveEngineApi.keyboardControl).not.toHaveBeenCalled()
+    await toggle.trigger('click')
+    await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({
+      seq: 1, world_id: '1001', ego_id: 34, connected_at: 100, throttle: 0, brake: 1, release: false,
+    }))
+    key('keydown', 'KeyA'); await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ steer: -.45, throttle: 0, brake: 1 }))
+    key('keyup', 'KeyA'); await flushPromises()
+    key('keydown', 'KeyD'); await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ steer: .45, throttle: 0, brake: 1, reverse: false }))
+    key('keyup', 'KeyD'); await flushPromises()
+    key('keydown', 'KeyS'); await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ reverse: true, steer: 0, throttle: .25, brake: 0 }))
+    key('keydown', 'KeyA'); await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ reverse: true, steer: -.45, throttle: .25 }))
+    key('keyup', 'KeyS'); await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ throttle: 0, brake: 1, steer: -.45, release: false }))
+    window.dispatchEvent(new Event('blur')); await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ throttle: 0, brake: 1, release: true }))
+    expect(toggle.attributes('aria-checked')).toBe('false')
+    wrapper.unmount()
+  })
+  it('前进指令未返回时松键并更换车辆，只向原来源发终止制动', async () => {
+    const { wrapper, live } = setup(LiveWorkstationView)
+    await wrapper.get('[data-testid="manual-takeover-toggle"]').trigger('click'); await flushPromises()
+    let finish!: () => void
+    vi.mocked(liveEngineApi.keyboardControl).mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve }))
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW' }))
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW' }))
+    live.status = { ...session(), ego: { id: 91, speed_mps: 0 } }
+    finish()
+    await flushPromises()
+    expect(liveEngineApi.keyboardControl).toHaveBeenCalledTimes(3)
+    expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ ego_id: 34, release: true, throttle: 0, brake: 1 }))
     wrapper.unmount()
   })
   it('引擎门禁的英文原因翻成中文，不给操作员裸英文', async () => {
     vi.mocked(liveEngineApi.manualControl).mockRejectedValue(new Error('Safety stop requires an explicit reset'))
     const { wrapper } = setup(LiveControlView)
-    await wrapper.get('[data-testid="live-manual-send"]').trigger('click'); await flushPromises()
+    await wrapper.get('[data-testid="live-brake"]').trigger('click'); await flushPromises()
     const alert = wrapper.get('[role="alert"]').text()
     expect(alert).toContain('安全停车锁未解除')
     expect(alert).not.toContain('Safety stop')

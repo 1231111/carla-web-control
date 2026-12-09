@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { normalizeDetection } from './detection.mjs'
-import { CAMERA_DOWNLOAD_TIMEOUT_MS, fetchDetectionImage } from './cameraMedia'
+import { CAMERA_DOWNLOAD_TIMEOUT_MS, fetchDetectionImage, fetchRawCameraFrame } from './cameraMedia'
 
 const packet = (extra = {}) => ({ status: 'live', source: 'onnx', age_ms: 20, camera_id: 42,
   parent_id: 34, generation: 1, image_frame: 100, image_width: 2560, image_height: 1440,
@@ -32,6 +32,35 @@ beforeEach(() => {
   vi.spyOn(performance, 'now').mockReturnValue(500)
 })
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('read-only native camera frame', () => {
+  const query = 'world_id=101&camera_id=26&parent_id=25&generation=1'
+  it('reads the identified source and validates the native frame number before display', async () => {
+    const api = vi.fn().mockResolvedValueOnce(new Response('frame', { headers: { 'X-AIStar-Frame': '42' } }))
+      .mockResolvedValueOnce(new Response('untagged'))
+    vi.stubGlobal('fetch', api)
+    const signal = new AbortController().signal
+    await expect(fetchRawCameraFrame(query, signal)).resolves.toEqual({ url: 'blob:offline-image', frame: 42 })
+    expect(api).toHaveBeenCalledWith('/engine-api/camera/frame.jpg?' + query + '&wait_ms=200', { signal, cache: 'no-store' })
+    await expect(fetchRawCameraFrame(query, signal)).rejects.toThrow('帧号')
+  })
+  it.each([204, 409])('does not display an empty frame or a different world (%i)', async code => {
+    const api = vi.fn().mockResolvedValue(new Response(null, { status: code }))
+    vi.stubGlobal('fetch', api)
+    const signal = new AbortController().signal
+    await expect(fetchRawCameraFrame(query, signal, 42)).resolves.toBeNull()
+    expect(api).toHaveBeenCalledWith('/engine-api/camera/frame.jpg?' + query + '&after_frame=42&wait_ms=200', { signal, cache: 'no-store' })
+    expect(createUrl).not.toHaveBeenCalled()
+  })
+  it.each([42, 41])('cancels duplicate or older frame %i before reading or decoding the JPEG', async frame => {
+    const cancel = vi.fn()
+    const body = new ReadableStream({ cancel })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(body, { headers: { 'X-AIStar-Frame': String(frame) } })))
+    await expect(fetchRawCameraFrame(query, new AbortController().signal, 42)).resolves.toBeNull()
+    expect(cancel).toHaveBeenCalledOnce()
+    expect(createUrl).not.toHaveBeenCalled()
+  })
+})
 
 describe('read-only paired detector JPEG transport', () => {
   it('uses the response frame and detections, rather than newer unrelated WS metadata', async () => {

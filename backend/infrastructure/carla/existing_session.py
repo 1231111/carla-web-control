@@ -15,6 +15,11 @@ from threading import Lock
 SENSOR_TYPES = {"camera": "sensor.camera.rgb", "lidar": "sensor.lidar.ray_cast",
                 "radar": "sensor.other.radar", "gnss": "sensor.other.gnss", "imu": "sensor.other.imu"}
 
+def _active_stop(state):
+    if not getattr(state, "emergency_stop_active", False):
+        return None
+    return {"reason": state.emergency_stop_reason, "actor_id": getattr(state, "emergency_stop_actor", None)}
+
 
 def resolve_existing_session(world, manifest, *, sensor_configs, stream_config):
     if not isinstance(manifest, dict) or manifest.get("version") != 1:
@@ -61,6 +66,12 @@ def resolve_existing_session(world, manifest, *, sensor_configs, stream_config):
                       or manifest.get("sensors") != {}):
         raise ValueError("Spectator sessions cannot own an ego or vehicle sensors")
     ego = None if spectator else resolve(manifest.get("ego"), "ego")
+    stop = manifest.get("safety_stop")
+    if stop is not None:
+        if (ego is None or not isinstance(stop, dict) or not isinstance(stop.get("reason"), str)
+                or not stop["reason"].strip() or (stop.get("actor_id") is not None
+                and (type(stop["actor_id"]) is not int or stop["actor_id"] < 0))):
+            raise ValueError("Invalid safety stop for this resume session")
     anchor = resolve(manifest.get("camera_anchor"), "camera anchor", expected_type="sensor.other.gnss") if spectator else None
     if spectator and (anchor.parent is not None or manifest["camera_anchor"].get("parent_id") is not None):
         raise ValueError("Spectator camera anchor must have no parent")
@@ -144,8 +155,9 @@ class SessionCheckpoint:
         if ego is None and anchor is None:
             return
         configs, stream = deepcopy(state.sensors), deepcopy(state.stream_config)
+        stop = _active_stop(state)
         ids = (world.id, *(getattr(actor, "id", None) for actor in (ego, anchor, camera, collision)),
-               tuple(sorted((kind, actor.id) for kind, actor in sensors.items())), configs, stream)
+               tuple(sorted((kind, actor.id) for kind, actor in sensors.items())), configs, stream, stop)
         if ids == self.saved:
             return
         manifest = {"version": 1, "world_id": world.id, "ego": actor_record(ego) if ego else None,
@@ -154,10 +166,13 @@ class SessionCheckpoint:
                     "sensor_configs": configs, "stream_config": stream}
         if ego is None:
             manifest.update(mode="spectator", camera_anchor=actor_record(anchor))
+        if stop is not None:
+            manifest["safety_stop"] = stop
         resolve_existing_session(world, manifest, sensor_configs=configs, stream_config=stream)
         if (state.world is not world or state.ego is not ego or state.camera is not camera
                 or state.collision_sensor is not collision or state.camera_anchor is not anchor
-                or state.sensor_actors != sensors or state.sensors != configs or state.stream_config != stream):
+                or state.sensor_actors != sensors or state.sensors != configs or state.stream_config != stream
+                or _active_stop(state) != stop):
             return
         save_manifest(self.path, manifest)
         self.saved = ids

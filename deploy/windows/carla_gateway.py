@@ -9,9 +9,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from infrastructure.carla.existing_session import resolve_existing_session, save_manifest
-from shared.config import DEFAULT_CARLA_ROOT, RENDER_PROFILES, load_render_profile, resolve_carla_executable
+from shared.config import CARLA_VERSIONS, RENDER_PROFILES, load_render_profile, resolve_carla_executable, resolve_carla_root, selected_carla_version
 
-__all__ = ["DEFAULT_CARLA_ROOT", "RENDER_PROFILES", "engine_command", "engine_ready", "render_profile"]
+__all__ = ["CARLA_VERSIONS", "RENDER_PROFILES", "engine_command", "engine_ready", "render_profile",
+           "resolve_carla_root", "selected_carla_version"]
 
 
 def render_profile():
@@ -27,7 +28,8 @@ def engine_command(carla_root: Path) -> list[str]:
         # 画质级别/离屏分辨率/帧率由 shared.config 的渲染档位统一生成，这里不再
         # 写死；RPC 端口固定 2000，与 gateway_environment / engine_ready 保持一致。
         return [str(executable.resolve()), *render_profile().engine_args(2000)]
-    raise RuntimeError(f"{executable.name} not found under CARLA_ROOT: {carla_root}")
+    raise RuntimeError(f"No CARLA executable (CarlaUnreal.exe / CarlaUE4.exe) found under {carla_root}. "
+                       "Set CARLA_ROOT to the extracted package for the selected version.")
 
 
 def _client(timeout):
@@ -37,9 +39,15 @@ def _client(timeout):
     return client
 
 
-def engine_ready():
+def engine_ready(version=None):
     try:
-        return isinstance(_client(1.5).get_world().id, int)
+        client = _client(1.5)
+        if version is not None:
+            full = client.get_client_version()
+            if (client.get_server_version() != full or
+                    not (full == version or full.startswith(version + ".") or full.startswith(version + "-"))):
+                return False
+        return isinstance(client.get_world().id, int)
     except (RuntimeError, OSError):
         return False
 

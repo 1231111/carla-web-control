@@ -253,7 +253,11 @@ def gateway_process(pid, backend_dir, python_exe):
                 config = interpreter.parent.parent / "pyvenv.cfg"
                 keys = dict(line.split(" = ", 1) for line in config.read_text(encoding="utf8").splitlines()
                             if " = " in line)
-                if (len(rows) != 2 or exe != Path(keys.get("executable") or "")
+                # A venv created by the project venv records its redirector as
+                # 'executable'. Windows runs the base Python from 'home'.
+                base_interpreters = {Path(keys[name]) / interpreter.name if name == "home" else Path(keys[name])
+                                     for name in ("executable", "home") if keys.get(name)}
+                if (len(rows) != 2 or exe not in base_interpreters
                         or Path(rows[1].get("ExecutablePath") or "") != interpreter
                         or rows[1]["born"] > child["born"] or not _is_gateway(rows[1], backend_dir)):
                     return None

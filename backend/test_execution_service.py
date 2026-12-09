@@ -81,6 +81,25 @@ class ExecutionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.lease = value["lease"]
         return value
 
+    async def test_version_switch_cannot_interrupt_run_and_blocks_new_world_writes(self):
+        body = {"requestId": str(uuid.uuid4())}
+        path = self.prefix + "/reserve-version-switch"
+        self.assertEqual((await request(self.app, "POST", path, body, key=None))[0], 401)
+        self.assertEqual((await request(self.app, "POST", path, {"requestId": "bad"}))[0], 400)
+        with self.gate.legacy():
+            self.assertEqual((await request(self.app, "POST", path, body))[0], 409)
+        await self.acquire()
+        self.assertEqual((await request(self.app, "POST", path, body))[0], 409)
+        await self.post("/lease/release", {"requestId": str(uuid.uuid4()), "leaseId": self.lease["leaseId"],
+                                         "fence": self.lease["fence"]})
+        status, response = await request(self.app, "POST", path, body)
+        self.assertEqual((status, response["ownerId"]), (200, "version-switch/" + body["requestId"]))
+        with self.assertRaises(MutationDenied):
+            with self.gate.legacy():
+                pass
+        rejected = await self.post("/lease", {"requestId": str(uuid.uuid4()), "binding": self.bound, "ttl": 30.})
+        self.assertEqual((rejected["status"], rejected["code"]), ("rejected", "mutation_busy"))
+
     def command(self, action, deadline=1.):
         return {"commandId": str(uuid.uuid4()), "leaseId": self.lease["leaseId"], "fence": self.lease["fence"],
             "binding": deepcopy(self.bound), "action": action, "expectedState": self.service.status()["lease"]["phase"],

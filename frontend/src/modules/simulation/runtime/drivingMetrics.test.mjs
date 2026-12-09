@@ -2,16 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { drivingMetrics, formatDrivingValue, RetainedDrivingMetrics, steeringDisplayAngle } from './drivingMetrics.mjs';
 
-const world = () => ({ connected: true, ego: { id: 26, speed_kmh: 36.1, rotation: { yaw: -179.4 } },
+const world = () => ({ connected: true, ego: { id: 26, speed_kmh: 36.1, rotation: { yaw: -179.4 },
+  longitudinal_acceleration_mps2: -1.25, acceleration_source: 'carla_actor_snapshot' },
   status_freshness: { state: 'live', age_ms: 100 } });
 const telemetry = () => ({ received_at: 1000, sensors: { imu: {
   source: 'carla', status: 'live', sensor_id: 31, parent_id: 26, received_at: 999.9, age_ms: 100,
-  config: { configured_hz: 20 }, values: { accelerometer_mps2: { x: -1.25, y: 3, z: 9.81 } }
+  config: { configured_hz: 20 }, values: { accelerometer_mps2: { x: .09, y: 3, z: 9.81 } }
 } } });
 const options = () => ({ connected: true, telemetry: telemetry(), parentId: 26,
   now: 1000, statusReceivedAtMs: 1000, telemetryReceivedAtMs: 1000 });
 
-test('driving HUD uses true speed/body yaw and signed longitudinal IMU x', () => {
+test('driving HUD uses true speed, body yaw and signed longitudinal motion from the same world frame', () => {
   const value = drivingMetrics(world(), options());
   assert.equal(value.speedKmh, 36.1);
   assert.equal(value.yawDegrees, -179.4);
@@ -20,10 +21,15 @@ test('driving HUD uses true speed/body yaw and signed longitudinal IMU x', () =>
 
 test('zero speed, zero yaw and zero acceleration remain real zero readings', () => {
   const state = world(); state.ego.speed_kmh = 0; state.ego.rotation.yaw = 0;
-  const config = options(); config.telemetry.sensors.imu.values.accelerometer_mps2.x = 0;
-  assert.deepEqual(Object.values(drivingMetrics(state, config)).slice(0, 3), [0, 0, 0]);
+  state.ego.longitudinal_acceleration_mps2 = 0;
+  assert.deepEqual(Object.values(drivingMetrics(state, options())).slice(0, 3), [0, 0, 0]);
   assert.equal(formatDrivingValue(0), '0.0');
   assert.equal(formatDrivingValue(-0.001), '0.0');
+});
+
+test('zero displayed speed does not force a valid nonzero acceleration to zero', () => {
+  const state = world(); state.ego.speed_kmh = 0; state.ego.longitudinal_acceleration_mps2 = 1.05;
+  assert.equal(drivingMetrics(state, options()).longitudinalAccelerationMps2, 1.05);
 });
 
 test('disconnect and a changed ego source clear every measured value', () => {
@@ -35,36 +41,37 @@ test('disconnect and a changed ego source clear every measured value', () => {
   }
 });
 
-test('world age advances locally; fresh IMU does not refresh an old world pose', () => {
+test('world age advances locally; fresh IMU does not refresh old motion measurements', () => {
   const config = options(); config.now = 3900; config.telemetryReceivedAtMs = 3900;
   const result = drivingMetrics(world(), config);
   assert.equal(result.worldAgeMs, 3000);
   assert.equal(result.speedKmh, null);
   assert.equal(result.yawDegrees, null);
-  assert.equal(result.longitudinalAccelerationMps2, -1.25);
+  assert.equal(result.longitudinalAccelerationMps2, null);
 });
 
-test('expired IMU clears acceleration while a fresh world retains speed and yaw', () => {
+test('expired IMU does not erase a fresh world motion measurement', () => {
   const config = options(); config.now = 2400; config.statusReceivedAtMs = 2400;
   const result = drivingMetrics(world(), config);
   assert.equal(result.speedKmh, 36.1);
   assert.equal(result.yawDegrees, -179.4);
-  assert.equal(result.longitudinalAccelerationMps2, null);
+  assert.equal(result.longitudinalAccelerationMps2, -1.25);
 });
 
-test('gravity and lateral readings cannot substitute for a missing longitudinal measurement', () => {
-  const config = options();
-  delete config.telemetry.sensors.imu.values.accelerometer_mps2.x;
-  assert.equal(drivingMetrics(world(), config).longitudinalAccelerationMps2, null);
-  config.telemetry.sensors.imu.values.accelerometer_mps2.x = 0;
-  assert.equal(drivingMetrics(world(), config).longitudinalAccelerationMps2, 0);
+test('raw IMU and unverified acceleration cannot substitute for a missing motion measurement', () => {
+  const state = world();
+  delete state.ego.longitudinal_acceleration_mps2;
+  assert.equal(drivingMetrics(state, options()).longitudinalAccelerationMps2, null);
+  state.ego.longitudinal_acceleration_mps2 = .09;
+  state.ego.acceleration_source = 'carla_imu';
+  assert.equal(drivingMetrics(state, options()).longitudinalAccelerationMps2, null);
 });
 
 test('missing freshness, fault and invalid numbers are unavailable rather than fabricated', () => {
   for (const value of [null, undefined, NaN, Infinity, '36']) {
     const state = world(); state.ego.speed_kmh = value; state.ego.rotation.yaw = value;
-    const config = options(); config.telemetry.sensors.imu.values.accelerometer_mps2.x = value;
-    const result = drivingMetrics(state, config);
+    state.ego.longitudinal_acceleration_mps2 = value;
+    const result = drivingMetrics(state, options());
     assert.deepEqual(Object.values(result).slice(0, 3), [null, null, null]);
     assert.equal(formatDrivingValue(value), '--');
   }
@@ -72,8 +79,7 @@ test('missing freshness, fault and invalid numbers are unavailable rather than f
   assert.equal(drivingMetrics(state, options()).speedKmh, null);
   state.status_freshness = { state: 'fault', age_ms: 10 };
   assert.equal(drivingMetrics(state, options()).yawDegrees, null);
-  const config = options(); config.telemetry.sensors.imu.status = 'fault';
-  assert.equal(drivingMetrics(world(), config).longitudinalAccelerationMps2, null);
+  assert.equal(drivingMetrics(state, options()).longitudinalAccelerationMps2, null);
 });
 
 test('HUD preserves same-source last genuine measurements through stale and offline states with explicit status', () => {
@@ -90,7 +96,7 @@ test('HUD preserves same-source last genuine measurements through stale and offl
   assert.match(offline.displayStatus, /连接中断/);
 });
 
-test('HUD clears measurements on world/ego replacement and only clears acceleration for a new IMU', () => {
+test('HUD clears motion measurements on world or ego replacement while retaining through IMU replacement', () => {
   for (const changed of [{ worldId: 'world-b' }, { parentId: 99 }]) {
     const retained = new RetainedDrivingMetrics();
     const source = { connected: true, worldId: 'world-a', parentId: 26, imuId: 31 };
@@ -102,7 +108,7 @@ test('HUD clears measurements on world/ego replacement and only clears accelerat
   retained.update(drivingMetrics(world(), options()), { connected: true, worldId: 'a', parentId: 26, imuId: 31, now: 0 });
   const value = retained.update({ worldFresh: false, imuFresh: false }, { connected: true, worldId: 'a', parentId: 26, imuId: 32, now: 100 });
   assert.equal(value.speedKmh, 36.1);
-  assert.equal(value.longitudinalAccelerationMps2, null);
+  assert.equal(value.longitudinalAccelerationMps2, -1.25);
 });
 
 test('HUD numerical changes remain sampled at 500ms while warning updates immediately', () => {

@@ -60,7 +60,7 @@ const weatherLabels = {
   ClearSunset: "晴天日落",
   SoftRainSunset: "小雨日落"
 };
-const streamLabels = { fast: "低延迟", balanced: "均衡", sharp: "高清", ultra: "超清", "2k": "2K超清" };
+const streamLabels = { fast: "低延迟", balanced: "均衡", "720p30": "均衡 · 720p30", sharp: "高清", ultra: "超清", "2k": "2K超清" };
 // 引擎渲染档位（shared/config.py 的 RENDER_PROFILES），改它要重启引擎，所以这里只读展示。
 const renderLabels = { low: "低", medium: "中", high: "高", epic: "极高", cinematic: "影视级" };
 const sensorLabels = { camera: "相机", lidar: "激光雷达", radar: "毫米波雷达", gnss: "卫星定位", imu: "惯导" };
@@ -638,15 +638,14 @@ function SteeringGauge({ steer, source = "local", retained = false }) {
   );
 }
 
-function DrivingHud({ status, statusObservedAtMs, telemetry, connected, parentId, worldId, steer }) {
+function DrivingHud({ status, statusObservedAtMs, connected, parentId, worldId, steer }) {
   const localStatusReceivedAtMs = useMemo(() => performance.now(), [status]);
   const statusReceivedAtMs = typeof statusObservedAtMs === "number" && Number.isFinite(statusObservedAtMs)
     ? statusObservedAtMs : localStatusReceivedAtMs;
-  const telemetryReceivedAtMs = useMemo(() => performance.now(), [telemetry]);
   const latest = useRef(null);
-  latest.current = { status, telemetry, connected, parentId, worldId, statusReceivedAtMs, telemetryReceivedAtMs };
+  latest.current = { status, connected, parentId, worldId, statusReceivedAtMs };
   const [metrics, setMetrics] = useState(() => drivingMetrics(status, {
-    connected, telemetry, parentId, now: performance.now(), statusReceivedAtMs, telemetryReceivedAtMs
+    connected, parentId, now: performance.now(), statusReceivedAtMs
   }));
   useEffect(() => {
     const retained = new RetainedDrivingMetrics();
@@ -654,10 +653,9 @@ function DrivingHud({ status, statusObservedAtMs, telemetry, connected, parentId
       const current = latest.current;
       const now = performance.now();
       const actual = drivingMetrics(current.status, { ...current, now });
-      const next = retained.update(actual, { ...current, now,
-        imuId: current.telemetry?.sensors?.imu?.sensor_id, imuGeneration: current.telemetry?.sensors?.imu?.generation });
+      const next = retained.update(actual, { ...current, now });
       setMetrics(previous => {
-        return ['worldFresh', 'imuFresh', 'speedKmh', 'yawDegrees', 'longitudinalAccelerationMps2', 'displayStatus', 'steeringInput', 'steeringRetained']
+        return ['worldFresh', 'speedKmh', 'yawDegrees', 'longitudinalAccelerationMps2', 'displayStatus', 'steeringInput', 'steeringRetained']
           .some(key => next[key] !== previous[key]) ? next : previous;
       });
     };
@@ -671,7 +669,7 @@ function DrivingHud({ status, statusObservedAtMs, telemetry, connected, parentId
       retained={metrics.steeringRetained ?? false} /></div>
     <dl className="hud-vehicle-metrics">
       <div data-driving-metric="speed"><dt>速度</dt><dd>{formatDrivingValue(metrics.speedKmh)}<small>km/h</small></dd></div>
-      <div data-driving-metric="acceleration" title="仿真引擎 IMU 原始 x 分量，车辆纵向加速度"><dt>加速度 <em>纵向</em></dt><dd>{formatDrivingValue(metrics.longitudinalAccelerationMps2, 2)}<small>m/s²</small></dd></div>
+      <div data-driving-metric="acceleration" title="同帧 CARLA 车体纵向运动加速度（沿车头方向）"><dt>加速度 <em>纵向</em></dt><dd>{formatDrivingValue(metrics.longitudinalAccelerationMps2, 2)}<small>m/s²</small></dd></div>
       <div data-driving-metric="heading" title="仿真引擎 自车 rotation.yaw，车身航向角"><dt>车角度 <em>航向角</em></dt><dd>{formatDrivingValue(metrics.yawDegrees)}<small>°</small></dd></div>
     </dl>
     {metrics.displayStatus && <div className="driving-retained-status" role="status">{metrics.displayStatus}</div>}
@@ -1154,7 +1152,6 @@ function App() {
             onAvailabilityChange={setDetectionImageReady} />
           <DrivingHud status={hasVehicleChannel ? sensorFeed.vehicle : status}
             statusObservedAtMs={hasVehicleChannel ? sensorFeed.vehicleReceivedAtMs : undefined}
-            telemetry={sensorFeed?.telemetry ?? status?.sensor_telemetry}
             connected={sensorConnected} parentId={currentParentId} worldId={sensorFeed?.session?.world_id ?? status?.world_id}
             steer={steer} />
         </section>
@@ -1224,7 +1221,7 @@ function App() {
             </div>
             <Field label="视频流质量">
               <select value={status?.stream?.preset || streamPreset} onChange={(event) => setStream(event.target.value)}>
-                {["fast", "balanced", "sharp", "ultra", "2k"].map((item) => <option key={item} value={item}>{streamLabels[item]}</option>)}
+                {Object.entries(streamLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
             </Field>
             <div className="stream-meta"><span>{status?.stream?.width || "--"}x{status?.stream?.height || "--"}</span><span>{status?.stream?.fps || "--"} fps</span><span>{Math.round((status?.stream?.frame_bytes || 0) / 1024)} KB/帧</span></div>

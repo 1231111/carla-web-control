@@ -110,6 +110,25 @@ class GateTests(unittest.TestCase):
         foreign = MutationGate(lambda: self.identity).reserve()
         self.denied(lambda: self.gate.queued(foreign).__enter__(), "queued_source_changed")
 
+    def test_exclusive_queued_camera_change_blocks_concurrent_legacy_mutation(self):
+        ticket = self.gate.reserve()
+        failures = []
+
+        def competing_mutation():
+            try:
+                with self.gate.legacy():
+                    pass
+            except MutationDenied as exc:
+                failures.append(exc.code)
+
+        with self.gate.queued(ticket, exclusive=True):
+            worker = threading.Thread(target=competing_mutation)
+            worker.start(); worker.join(1)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(failures, ["mutation_busy"])
+        with self.gate.legacy():
+            pass
+
     def test_persistent_control_and_safety_require_confirmed_stop_and_reset_before_claim(self):
         self.control[0] = True
         self.denied(lambda: self.gate.claim("run"), "persistent_control")

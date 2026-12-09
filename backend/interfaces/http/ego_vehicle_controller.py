@@ -24,6 +24,15 @@ class ManualEgoVehicleControlRequest(BaseModel):
     hand_brake: bool = False
 
 
+class KeyboardControlRequest(ManualEgoVehicleControlRequest):
+    world_id: str = Field(pattern=r"^\d{1,24}$")
+    ego_id: int = Field(gt=0, strict=True)
+    connected_at: float = Field(gt=0, allow_inf_nan=False)
+    session_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{8,80}$")
+    seq: int = Field(gt=0, le=2**53 - 1, strict=True)
+    release: bool = False
+
+
 @dataclass
 class EgoVehicleControllerDependencies:
     """被测车辆控制器依赖。
@@ -39,6 +48,7 @@ class EgoVehicleControllerDependencies:
     get_traffic_manager_port: Callable[[], int]
     set_last_error: Callable[[str | None], None]
     build_actor_snapshot: Callable[[Any | None], dict | None]
+    submit_keyboard: Callable[..., dict] | None = None
 
 
 ego_vehicle_controller_dependencies: EgoVehicleControllerDependencies | None = None
@@ -90,6 +100,26 @@ def control_ego_vehicle_manually(command: ManualEgoVehicleControlRequest):
         logger.exception("被测车辆手动控制失败")
         controller_dependencies.set_last_error(str(exc))
         return {"ok": False, "error": str(exc)}
+
+
+@router.post("/keyboard-control")
+def control_keyboard(command: KeyboardControlRequest):
+    controller_dependencies = require_ego_vehicle_controller_dependencies()
+    if controller_dependencies.submit_keyboard is None:
+        return {"ok": False, "error": "键盘控制未接入。"}
+    try:
+        return controller_dependencies.submit_keyboard(
+            (command.world_id, command.ego_id, command.connected_at), command.session_id, command.seq,
+            ManualEgoVehicleControlCommand(
+                throttle=command.throttle, steer=command.steer, brake=command.brake,
+                reverse=command.reverse, hand_brake=command.hand_brake,
+            ), release=command.release,
+        )
+    except MutationDenied:
+        raise
+    except Exception:
+        logger.exception("键盘控制回执失败")
+        return {"ok": False, "error": "引擎未确认键盘指令，键盘控制将制动退出。"}
 
 
 @router.post("/autopilot/{enabled}")

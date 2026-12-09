@@ -19,8 +19,10 @@ from types import SimpleNamespace
 import unittest
 
 import numpy as np
+from fastapi.responses import Response
 
 from backend.infrastructure.carla.lidar_decode import decode_xyzi
+from backend.infrastructure.serialized_json import json_response
 
 
 def load_lidar_functions():
@@ -40,7 +42,7 @@ def load_lidar_functions():
             "lidar_measurement_metadata", "lidar_callback", "merge_lidar_slices",
             "lidar_points", "lidar_rotation_frequency", "invalidate_lidar_source", "lidar_source_matches",
             "sample_lidar_sweep", "lidar_azimuth_bins", "merge_lidar_sweep_histogram",
-            "lidar_even_indices",
+            "lidar_even_indices", "lidar_points_response",
         }:
             selected.append(node)
     failures = []
@@ -48,6 +50,8 @@ def load_lidar_functions():
         "array": array, "sys": sys, "math": math, "time": time,
         "app": SimpleNamespace(get=lambda _path: lambda function: function),
         "actor_snapshot": lambda _actor: None,
+        "engine_session_service": SimpleNamespace(gateway_id="fixture-gateway"),
+        "Response": Response, "json_response": json_response,
         "log_backend_exception": lambda location, error: failures.append((location, error)),
         "state": SimpleNamespace(
             lidar_points=[], lidar_intensities=[], lidar_raw_count=0,
@@ -71,6 +75,36 @@ class LidarPayloadTests(unittest.TestCase):
         self.decode = self.namespace["decode_lidar_frame"]
         self.callback = lambda data: self.namespace["lidar_callback"](data, 20, 10, 1)
         self.endpoint = self.namespace["lidar_points"]
+
+    def test_scan_cursor_omits_only_an_unchanged_sweep_of_the_same_source(self):
+        state = self.namespace["state"]
+        state.world = SimpleNamespace(id=27)
+        ego = {"id": 10, "location": {"x": 1, "y": 2}, "speed_mps": 0}
+        self.namespace["actor_snapshot"] = lambda _: ego
+        state.lidar_points, state.lidar_intensities = [[4.75, 1.25, -0.5]], [0.925]
+        state.lidar_measurement_pose = {"location": {"x": 1, "y": 2}}
+        read = self.namespace["lidar_points_response"]
+        first = json.loads(read().body)
+        cursor = first["metadata"]["scan_cursor"]
+        cached = read(cursor)
+        self.assertEqual((cached.status_code, cached.body), (204, b""))
+        self.assertEqual(read().status_code, 200)
+        self.assertEqual(first["points"], [[4.75, 1.25, -0.5]])
+        self.assertEqual(first["intensities"], [0.925])
+        ego["location"] = {"x": 15, "y": 2}
+        self.assertEqual(read(cursor).status_code, 200)
+        ego["location"] = {"x": 1, "y": 2}
+        state.world = SimpleNamespace(id=28)
+        self.assertEqual(read(cursor).status_code, 200)
+        self.assertNotEqual(json.loads(read().body)["metadata"]["scan_cursor"], cursor)
+        state.world = SimpleNamespace(id=27)
+        state.lidar_frame += 1
+        self.assertEqual(read(cursor).status_code, 200)
+        state.lidar_frame -= 1
+        self.namespace["invalidate_lidar_source"]()
+        empty = read(cursor)
+        self.assertEqual(empty.status_code, 200)
+        self.assertFalse(json.loads(empty.body)["ok"])
 
     @staticmethod
     def raw_rows(rows):

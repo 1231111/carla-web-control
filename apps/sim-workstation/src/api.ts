@@ -14,6 +14,18 @@ export interface Envelope<T> { code: number; message: string; data: T; traceId?:
 
 export interface EngineRunInfo { state?: string | null; [k: string]: unknown }
 
+export type CarlaVersionFamily = '0.9' | '1.0'
+export interface CarlaVersionStatus {
+  versions: { version: CarlaVersionFamily; installed: boolean }[]
+  selectedVersion: CarlaVersionFamily
+  runningVersion: string | null
+  operation: {
+    state: 'idle' | 'switching' | 'succeeded' | 'failed'
+    targetVersion: CarlaVersionFamily | null
+    message: string
+  } | null
+}
+
 /** P13：Run 状态机状态（后端为唯一事实源）。 */
 export type RunStateName =
   | 'CREATED' | 'VALIDATING' | 'INITIALIZING' | 'READY' | 'RUNNING'
@@ -486,6 +498,10 @@ async function boundedRequest<T>(path: string, init: RequestInit = {}, signal?: 
 }
 
 export const api = {
+  getCarlaVersions: (signal?: AbortSignal) =>
+    boundedRequest<CarlaVersionStatus>('/api/v1/engine/carla-versions', { cache: 'no-store' }, signal),
+  selectCarlaVersion: (version: CarlaVersionFamily, signal?: AbortSignal) =>
+    boundedRequest<CarlaVersionStatus>('/api/v1/engine/carla-versions/select', { method: 'POST', body: JSON.stringify({ version }) }, signal),
   nativeCapture: (input: { name: string; expectedGateway: Record<string, unknown> }, signal?: AbortSignal) =>
     boundedRequest<NativeScenarioCapture>('/api/v1/scenarios/capture-existing', { method: 'POST', body: JSON.stringify(input) }, signal),
   createGatewayRun: (input: RunCreateInput, signal?: AbortSignal) =>

@@ -117,6 +117,42 @@ describe('统一CARLA Run真实确认工作流', () => {
     w.unmount(); wrappers.splice(wrappers.indexOf(w), 1)
     expect(api.gatewayRunAction).toHaveBeenCalledTimes(1)
   })
+  it('同源观测短暂失鲜时只停写，恢复后保留原会话与已捕获场景', async () => {
+    vi.useFakeTimers()
+    const w = await setup()
+    await w.get('[data-testid="run-capture"]').trigger('click'); await flushPromises()
+    const status = w.get('.run-source-status').element
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await vi.advanceTimersByTimeAsync(3500)
+      expect(w.get('[data-testid="run-capture"]').attributes('disabled')).toBeDefined()
+      expect(w.get('.run-source-status').text()).toBe('等待当前来源与运行能力确认')
+      expect(w.get('.run-source-status').element).toBe(status)
+      expect(w.get('[data-testid="captured-scene"]').text()).toContain('captured')
+      await w.setProps(props())
+      expect(w.get('[data-testid="run-capture"]').attributes('disabled')).toBeUndefined()
+    }
+    expect(fetchEngineGateway).toHaveBeenCalledTimes(1)
+  })
+  it('经引擎报告确认断线时保留真实告警，经同源重新核验后才恢复', async () => {
+    vi.useFakeTimers()
+    const w = await setup(record('READY', true))
+    const healthy = props().sensorFeed
+    await w.setProps({ sensorFeed: { ...healthy, engineHealth: {
+      ...healthy.engineHealth, connected: false, transport_open: false, status: 'disconnected',
+    } } })
+    expect(w.get('.run-source-status').text()).toContain('断线')
+    expect(w.get('[data-testid="run-start"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="carla-run-state"]').text()).toContain('READY')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(fetchEngineGateway).toHaveBeenCalledTimes(1)
+    await w.setProps(props())
+    expect(w.get('.run-source-status').text()).toContain('断线')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(fetchEngineGateway).toHaveBeenCalledTimes(2)
+    expect(w.get('.run-source-status').text()).toContain('已核对')
+    expect(w.get('[data-testid="run-start"]').attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('只允许读取对账')
+  })
   it('PID登记需点击，基准循环由后台执行；释放仅停止确认后开放', async () => {
     const w = await setup(record('RUNNING', true))
     expect(api.registerCarlaPidBaseline).not.toHaveBeenCalled()

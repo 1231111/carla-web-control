@@ -7,12 +7,14 @@ import LiveDrivingViewport from '../components/LiveDrivingViewport.vue'
 import LiveLidarViewport from '../components/LiveLidarViewport.vue'
 import LiveSensorPanel from '../components/LiveSensorPanel.vue'
 import LiveCarlaControls from '../components/LiveCarlaControls.vue'
+import ManualTakeover from '../components/ManualTakeover.vue'
 import { controlSections, type ControlSection } from '../models/controlSections'
 const live = useLiveEngineStore()
 const { status, telemetry, sensorFeed, vehicleStatus, connected, statusReceivedAtMs, telemetryReceivedAtMs, vehicleReceivedAtMs, actors, actorEgo } = storeToRefs(live)
 const sensorsOpen = ref(true)
 const controlsOpen = ref(false), controlsMounted = ref(false)
 const section = ref<ControlSection>('driving')
+const takeoverActive = ref(false), takeoverBlocked = ref(false), wheelAngle = ref<number | null>(null)
 function toggleControls(next: ControlSection) {
   controlsMounted.value = true
   controlsOpen.value = next !== section.value || !controlsOpen.value
@@ -38,7 +40,10 @@ onBeforeUnmount(() => live.release())
     <main class="live-main">
     <div class="live-viewports">
       <LiveDrivingViewport :status="vehicleStatus || status" :telemetry="telemetry" :sensor-feed="sensorFeed" :connected="connected"
-        :status-received-at-ms="vehicleReceivedAtMs || statusReceivedAtMs" :telemetry-received-at-ms="telemetryReceivedAtMs" />
+        :status-received-at-ms="vehicleReceivedAtMs || statusReceivedAtMs" :telemetry-received-at-ms="telemetryReceivedAtMs" :wheel-angle="wheelAngle">
+        <template #takeover><ManualTakeover :status="status" :sensor-feed="sensorFeed" :locked="takeoverBlocked"
+          @active="takeoverActive = $event" @angle="wheelAngle = $event" /></template>
+      </LiveDrivingViewport>
       <LiveLidarViewport :connected="connected" :actors="actors" :ego="vehicleStatus?.ego || status?.ego || null" :actor-ego="actorEgo" :current-map="status?.current_map || ''" :camera-geometry="status?.camera_geometry || null" />
     </div>
     <div class="sensors-toolbar"><strong>传感器数据</strong><span>真实会话数据 · 延迟每3秒更新</span><button type="button" :aria-expanded="sensorsOpen" @click="sensorsOpen = !sensorsOpen">{{ sensorsOpen ? '收起' : '展开' }}</button></div>
@@ -47,7 +52,8 @@ onBeforeUnmount(() => live.release())
     </main>
     <aside v-if="controlsMounted" v-show="controlsOpen" id="live-carla-control-panel" class="carla-control-panel" aria-label="CARLA运行控制" data-testid="live-controls-drawer">
       <header class="controls-heading"><strong>{{ controlSections.find(item => item.id === section)?.label }}</strong><button type="button" data-testid="live-controls-close" @click="controlsOpen = false">收起控制面板</button></header>
-      <div class="controls-body"><LiveCarlaControls compact :section="section" /></div>
+      <div class="controls-body"><LiveCarlaControls compact :section="section" :visible="controlsOpen"
+        :takeover-active="takeoverActive" @takeover-blocked="takeoverBlocked = $event" /></div>
     </aside>
     </div>
   </div>

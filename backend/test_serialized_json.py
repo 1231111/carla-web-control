@@ -33,7 +33,7 @@ class SerializedJsonTests(unittest.TestCase):
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
         for name, payload in [('lidar_points_response', 'lidar_points'), ('lidar_road_response', 'lidar_road_geometry')]:
             node = functions[name]
-            ns = {'json_response': json_response, payload: lambda: {'ok': True, 'count': 0}}
+            ns = {'json_response': json_response, payload: lambda *_: {'ok': True, 'count': 0}}
             node = ast.FunctionDef(name=node.name, args=node.args, body=node.body, decorator_list=[],
                                    returns=None, type_comment=None, type_params=[])
             exec(compile(ast.fix_missing_locations(ast.Module(body=[node], type_ignores=[])), '<route-fixture>', 'exec'), ns)

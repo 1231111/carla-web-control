@@ -26,7 +26,7 @@ from __future__ import annotations
 import math
 import threading
 import xml.etree.ElementTree as ET
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -148,6 +148,10 @@ class _LaneSection:
     right: list[_LaneDef]
     center_marks: list[dict[str, Any]]  # 参考线上的标线（双黄线等）
     lane_offsets: list[tuple[float, float, float, float, float]]  # 相对 road 起点的 laneOffset
+    # Only fixed OpenDRIVE mark boundaries are sampled here. Keep full precision
+    # until the requesting vehicle's pose has been applied.
+    marking_points: dict[tuple[float, float, float], list[tuple[float, float]]] = field(
+        default_factory=dict, init=False, repr=False, compare=False)
 
     def lane_offset_at(self, s_abs: float) -> float:
         total = 0.0
@@ -330,11 +334,53 @@ def _sample_marks(marks: list[dict[str, Any]], sec_span: float) -> list[dict[str
     return out
 
 
-class OpenDriveGeometry:
-    """按地图缓存解析结果；`snapshot()` 输出 ego 局部坐标的绘制数据。"""
+class RoadMapCache:
+    """Share static map data across observers of the current CARLA episode."""
 
-    _cache: dict[str, "OpenDriveGeometry"] = {}
-    _cache_lock = threading.Lock()
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.clear()
+
+    def _reset(self, world, episode):
+        self._world, self._episode = world, episode
+        self._map = self._geometry = self._crosswalks = None
+        self._pose = self._snapshot = None
+
+    def clear(self):
+        with self._lock:
+            self._reset(None, None)
+
+    def snapshot(self, world, x, y, yaw):
+        with self._lock:
+            episode = world.id
+            if self._world is not world or self._episode != episode:
+                self._reset(world, episode)
+            if self._map is None:
+                self._map = world.get_map()
+            if self._geometry is None:
+                self._geometry = OpenDriveGeometry.for_map(self._map)
+                if self._geometry is None:
+                    raise ValueError("当前地图没有可用的 OpenDRIVE 描述")
+            if self._crosswalks is None:
+                try:
+                    self._crosswalks = self._map.get_crosswalks()
+                except Exception:
+                    # Retain the existing OpenDRIVE fallback for this read.
+                    # A later read retries a failed native query, even if parked.
+                    pass
+            pose = (x, y, yaw)
+            if self._pose != pose:
+                data = self._geometry.snapshot(x, y, yaw, max_ahead=90.0, max_behind=45.0,
+                                               max_lateral=60.0, crosswalk_world_points=self._crosswalks)
+                # Only cache a successful native crosswalk observation.
+                self._pose = pose if self._crosswalks is not None else None
+                self._snapshot = data
+            # The caller adds current frame/ego/light fields to its own mapping.
+            return dict(self._snapshot)
+
+
+class OpenDriveGeometry:
+    """解析一份 OpenDRIVE 地图；`snapshot()` 输出 ego 局部坐标的绘制数据。"""
 
     def __init__(self, xodr_text: str, map_name: str):
         self.map_name = map_name
@@ -352,23 +398,13 @@ class OpenDriveGeometry:
             name = str(carla_map.name)
         except Exception:
             return None
-        with cls._cache_lock:
-            cached = cls._cache.get(name)
-        if cached is not None:
-            return cached
         try:
             xodr = carla_map.to_opendrive()
         except Exception:
             return None
         if not xodr:
             return None
-        geom = cls(xodr, name)
-        with cls._cache_lock:
-            cls._cache[name] = geom
-            if len(cls._cache) > 4:
-                for key in list(cls._cache)[:-4]:
-                    cls._cache.pop(key, None)
-        return geom
+        return cls(xodr, name)
 
     # ------------------------------------------------------------------
     # 主查询
@@ -475,19 +511,14 @@ class OpenDriveGeometry:
                 if not picked:
                     return
 
-                def t_bounds(s_abs: float, lane_sel: list) -> tuple[float, float]:
-                    # Right-lane spans run 0 -> negative t, so taking only
-                    # inner minima / outer maxima would discard both edges
-                    # (three 3.5m lanes became a single 3.5m middle strip).
-                    boundaries = [edge for _lane, inner, outer in lane_sel for edge in (inner, outer)]
-                    lo, hi = min(boundaries), max(boundaries)
-                    offset = sec.lane_offset_at(s_abs)
-                    return lo + offset, hi + offset
-
+                # Right lanes run toward negative t; include both endpoints.
+                boundaries = [edge for _lane, inner, outer in picked for edge in (inner, outer)]
+                lo, hi = min(boundaries), max(boundaries)
                 left_edge, right_edge = [], []
                 for s_abs, x, y, h in samples:
                     nx, ny = -math.sin(h), math.cos(h)
-                    t_lo, t_hi = t_bounds(s_abs, picked)
+                    offset = sec.lane_offset_at(s_abs)
+                    t_lo, t_hi = lo + offset, hi + offset
                     # t 正 = 参考线左侧
                     p_hi = to_ego(x + nx * t_hi, y + ny * t_hi)
                     p_lo = to_ego(x + nx * t_lo, y + ny * t_lo)
@@ -514,7 +545,7 @@ class OpenDriveGeometry:
 
             # ---- 标线：参考线上的 center roadMark ----
             for seg in _sample_marks(sec.center_marks, span):
-                self._emit_mark_line(road, samples, to_ego, sec,
+                self._emit_mark_line(road, to_ego, sec,
                                      t_const=0.0, seg=seg, markings=markings, sec_start=s_start)
 
             # ---- 标线：每条车道的外侧边界（roadMark 挂在该车道上）----
@@ -525,11 +556,11 @@ class OpenDriveGeometry:
                     if not lane.marks:
                         continue
                     for seg in _sample_marks(lane.marks, span):
-                        self._emit_mark_line(road, samples, to_ego, sec,
+                        self._emit_mark_line(road, to_ego, sec,
                                              t_const=acc * sign, seg=seg,
                                              markings=markings, sec_start=s_start)
 
-    def _emit_mark_line(self, road, samples, to_ego, sec, t_const: float, seg: dict,
+    def _emit_mark_line(self, road, to_ego, sec, t_const: float, seg: dict,
                         markings: list, sec_start: float) -> None:
         mark = seg["mark"]
         mtype = mark["type"]
@@ -538,23 +569,23 @@ class OpenDriveGeometry:
                 return
         s_from = sec_start + seg["from"]
         s_to = sec_start + seg["to"]
-        pts = []
-        # 标线折线加密采样，保证虚线段长准确
-        n = max(2, int(math.ceil((s_to - s_from) / MARK_SAMPLE_STEP)) + 1)
-        for i in range(n):
-            s_abs = s_from + (s_to - s_from) * i / (n - 1)
-            x, y, h = road.frame_at(s_abs)
-            offset = sec.lane_offset_at(s_abs)
-            nx, ny = -math.sin(h), math.cos(h)
-            t = t_const + offset
-            pts.append(list(to_ego(x + nx * t, y + ny * t)))
-        if len(pts) < 2:
-            return
+        key = (s_from, s_to, t_const)
+        points = sec.marking_points.get(key)
+        if points is None:
+            points = []
+            n = max(2, int(math.ceil((s_to - s_from) / MARK_SAMPLE_STEP)) + 1)
+            for i in range(n):
+                s_abs = s_from + (s_to - s_from) * i / (n - 1)
+                x, y, h = road.frame_at(s_abs)
+                t = t_const + sec.lane_offset_at(s_abs)
+                points.append((x - math.sin(h) * t, y + math.cos(h) * t))
+            sec.marking_points[key] = points
         markings.append({
             "type": mtype,
             "color": mark["color"],
             "width": mark["width"],
-            "points": [[round(p[0], 2), round(p[1], 2)] for p in pts],
+            "points": [[round(fwd, 2), round(right, 2)] for fwd, right in
+                       (to_ego(x, y) for x, y in points)],
         })
 
     def _crosswalk_polygon(self, road: _Road, cw: _Crosswalk, to_ego) -> list[list[float]]:

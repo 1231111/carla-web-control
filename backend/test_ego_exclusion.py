@@ -181,6 +181,7 @@ class CaptureTests(unittest.TestCase):
         ns,_,_,detector=self.load()
         ns['cache_camera_ego_exclusion'](SOURCE,mount=pose(MOUNT))
         state=ns['state']; state.camera_anchor=None; state.h264_encoder=None
+        state.actors=[state.camera]
         state.frame_lock=threading.Lock()
         ns['cleanup_actor']=lambda actor: None
         ns['_sensor_telemetry']=NS(invalidate=lambda kind:None)
@@ -195,6 +196,7 @@ class CaptureTests(unittest.TestCase):
         self.assertIsNone(detector._source)
         self.assertIsNone(detector._exclusion_geometry)
         self.assertIsNone(state.camera)
+        self.assertEqual(state.actors, [])
         detector.stop()
 
 

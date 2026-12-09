@@ -70,6 +70,7 @@ from .data_center import (
 )
 from .data_center_store import JsonFileDataCenterStore
 from .engine_gateway_controller import create_engine_gateway_router
+from .carla_versions import create_version_router, local_versions
 from .engine_gateway import gateway_client
 from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown
 from .gateway_execution import GatewayExecutionAdapter, enabled as gateway_execution_enabled
@@ -1710,6 +1711,8 @@ class EngineManager:
         return record
 
     async def gateway_action(self, action, payload=None, *, record_id=None):
+        if local_versions.switching():
+            raise HTTPException(409, "CARLA version switch in progress")
         if self._gateway_action_busy:
             raise HTTPException(409, "one gateway lifecycle action is in flight; nothing was queued")
         self._gateway_action_busy = True
@@ -2149,6 +2152,8 @@ class EngineManager:
         return record
 
     async def _begin_execution(self, record: dict) -> dict:
+        if local_versions.switching():
+            raise HTTPException(409, "CARLA version switch in progress")
         if self._starting_run or self._start_outcome_unknown:
             raise HTTPException(409, "a Run start is in flight or has an unknown result; no new start was queued")
         self._starting_run = True
@@ -2234,6 +2239,8 @@ class EngineManager:
         return record
 
     async def create_run(self, cfg: dict) -> dict:
+        if local_versions.switching():
+            raise HTTPException(409, "CARLA version switch in progress")
         if self._creating_run or self._starting_run or self._start_outcome_unknown or self._gateway_action_busy:
             raise HTTPException(409, "a Run creation is already in flight; no request was queued")
         self._creating_run = True
@@ -2606,6 +2613,16 @@ class EngineManager:
 
 
 manager = EngineManager()
+
+
+def _run_blocks_version_change():
+    record = manager.run_record or {}
+    return (record.get("state") not in (*RUN_TERMINAL, "CREATED", None)
+            or manager._creating_run or manager._starting_run or manager._start_outcome_unknown
+            or manager._gateway_action_busy or record.get("gatewayOutcomeUnknown") is True)
+
+
+app.include_router(create_version_router(ok, _require_perm, _run_blocks_version_change, _audit))
 
 
 # ---------------------------------------------------------------------------

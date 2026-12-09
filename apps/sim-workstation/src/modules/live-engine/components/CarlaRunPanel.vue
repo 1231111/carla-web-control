@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { api, type Algorithm, type GatewayRunAction, type NativeScenarioCapture, type RunRecord } from '../../../api'
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
-import { currentGatewaySource, fetchEngineGateway, sameGatewaySource, type EngineGatewaySession } from '../services/engineGateway'
+import { currentGatewaySource, fetchEngineGateway, gatewaySourceIdentity, sameGatewaySource, type EngineGatewaySession } from '../services/engineGateway'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
   configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null }>()
@@ -17,7 +17,18 @@ let disposed = false, generation = 0, controller: AbortController | null = null,
 let timer: ReturnType<typeof setInterval> | undefined, readTimer: ReturnType<typeof setTimeout> | undefined
 let recoveryTimer: ReturnType<typeof setTimeout> | undefined
 const source = computed(() => currentGatewaySource(props.status, props.sensorFeed, props.statusReceivedAtMs, now.value))
-const sourceKey = computed(() => source.value ? JSON.stringify(source.value) : '')
+const observedSource = computed(() => gatewaySourceIdentity(props.status, props.sensorFeed))
+const confirmedOffline = computed(() => {
+  const sensor = props.sensorFeed?.session, health = props.sensorFeed?.engineHealth ?? props.status?.connection_health
+  const world = sensor?.world_id ?? observedSource.value?.worldId
+  if (health) {
+    if (world != null && health.world_id != null && String(health.world_id) !== world) return false
+    return health.connected === false && (health.transport_open === false || health.status === 'disconnected'
+      || health.consecutive_failures >= (health.failure_threshold ?? 3))
+  }
+  return !sensor && props.status?.connected === false && props.status?.status_freshness?.state === 'live'
+})
+let lastIdentity = observedSource.value
 const sourceConfirmed = computed(() => !!(session.value?.connected && source.value && sameGatewaySource(session.value.source, source.value) && !sourceChanged.value))
 const known = computed(() => sourceConfirmed.value && checkedAt.value !== null && now.value - checkedAt.value < 10000)
 const available = computed(() => known.value && session.value?.capabilities.runLifecycle === true)
@@ -126,7 +137,7 @@ async function refresh() {
       if (ownsWorld.value) uncertain.value = true
     }
     session.value = observed.session; checkedAt.value = performance.now()
-    sourceChanged.value = false
+    if (source.value && observed.session.connected && sameGatewaySource(observed.session.source, source.value)) sourceChanged.value = false
     const list = await api.listRunAlgorithms(signal)
     if (!current(signal, version)) return
     algorithms.value = list.algorithms
@@ -195,17 +206,25 @@ function scheduleRead() {
     scheduleRead()
   }, 2000)
 }
-watch(sourceKey, (next, previous) => {
-  if (!previous || next === previous) return
+function scheduleRecovery() {
+  if (recoveryTimer || disposed) return
+  recoveryTimer = setTimeout(() => {
+    recoveryTimer = undefined
+    if (!disposed && !busy.value && sourceChanged.value && source.value) void refresh()
+  }, 400)
+}
+watch([observedSource, confirmedOffline], ([identity, offline], [, wasOffline]) => {
+  const previous = lastIdentity
+  if (identity) lastIdentity = identity
+  // Current-source freshness still blocks every write. A temporary missing or
+  // late packet with the same identity does not discard the Run observation.
+  if (!previous || (!(identity && !sameGatewaySource(identity, previous)) && (!offline || wasOffline))) return
   generation++; controller?.abort(); readController?.abort(); checkedAt.value = null; captured.value = null; session.value = null
   sourceChanged.value = true
   if (ownsWorld.value) uncertain.value = true
-  error.value = '真实来源已变化或断线；已禁止继续写入，请刷新会话并对账原Run。'
-  // 换源锁只拦写入，读会话是安全的。来源稳定后自动重读一次，避免面板
-  // 永久停在“已禁止写入”，让操作员误以为必须重开页面。
-  if (recoveryTimer) clearTimeout(recoveryTimer)
-  recoveryTimer = setTimeout(() => { if (!disposed && !busy.value) void refresh() }, 400)
+  scheduleRecovery()
 }, { flush: 'sync' })
+watch(source, value => { if (value && sourceChanged.value) scheduleRecovery() })
 onMounted(() => { void refresh(); scheduleRead(); timer = setInterval(() => { now.value = performance.now() }, 500) })
 onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); readController?.abort(); if (timer) clearInterval(timer); if (readTimer) clearTimeout(readTimer); if (recoveryTimer) clearTimeout(recoveryTimer) })
 </script>
@@ -213,7 +232,7 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
 <template>
   <AwPanel title="CARLA 统一运行" subtitle="捕获现有场景并绑定管理Run；所有状态以网关真实回执为准">
     <div class="run-panel" data-testid="carla-run-panel">
-      <div class="actions"><strong>{{ available ? '当前来源已核对 · 运行能力已声明' : '等待当前来源与运行能力确认' }}</strong><AwButton :disabled="busy" data-testid="run-refresh" @click="refresh">刷新会话与算法</AwButton></div>
+      <div class="actions"><strong class="run-source-status" :class="{ error: sourceChanged }" role="status">{{ sourceChanged ? '真实来源已变化或断线；已禁止继续写入，请刷新会话并对账原Run。' : available ? '当前来源已核对 · 运行能力已声明' : '等待当前来源与运行能力确认' }}</strong><AwButton :disabled="busy" data-testid="run-refresh" @click="refresh">刷新会话与算法</AwButton></div>
       <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
       <p v-if="pending" class="warning">存在未确认的执行结果；只允许读取对账，不会自动重发命令或释放所有权。</p>
       <p v-if="!runSourceMatches" class="warning">原Run绑定的网关或世界来源与当前会话不符，执行已禁用；请只读对账。</p>
@@ -232,5 +251,5 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
 </template>
 
 <style scoped>
-.run-panel { display: flex; flex-direction: column; gap: 12px; }.actions,.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.setup :deep(.aw-input),.setup :deep(.aw-select) { max-width: 380px; }.hint { font-size: 12px; color: var(--aw-color-text-secondary); line-height: 1.7; }.error { color: var(--aw-color-danger); }.warning { color: var(--aw-color-warning); }dl { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 8px; font-size: 13px; }dd { margin: 0; overflow-wrap: anywhere; }dt { color: var(--aw-color-text-secondary); }
+.run-panel { display: flex; flex-direction: column; gap: 12px; }.actions,.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.run-source-status { flex: 1 1 150px; min-width: 0; }.setup :deep(.aw-input),.setup :deep(.aw-select) { max-width: 380px; }.hint { font-size: 12px; color: var(--aw-color-text-secondary); line-height: 1.7; }.error { color: var(--aw-color-danger); }.warning { color: var(--aw-color-warning); }dl { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 8px; font-size: 13px; }dd { margin: 0; overflow-wrap: anywhere; }dt { color: var(--aw-color-text-secondary); }
 </style>

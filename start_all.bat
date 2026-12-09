@@ -20,5 +20,8 @@ goto :done
 "%~dp0.venv\Scripts\python.exe" "%ENTRY%" %*
 :done
 set "RESULT=%ERRORLEVEL%"
-if not "%RESULT%"=="0" if "%~1"=="" pause
+if not "%RESULT%"=="0" if "%~1"=="" (
+    echo Press any key to close . . .
+    pause >nul
+)
 exit /b %RESULT%

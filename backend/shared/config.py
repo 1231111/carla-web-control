@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import json
 import os
+import sys
+import sysconfig
 from dataclasses import dataclass
 from pathlib import Path
 
 
-# CARLA 1.0 的 Windows 包解压后就是这个名字；其它位置用 CARLA_ROOT 覆盖。
-DEFAULT_CARLA_ROOT = r"U:\tool\Carla-1.0-Win64-Shipping"
+PACKAGE_1_0 = "Carla-1.0-Win64-Shipping"
+DEFAULT_CARLA_ROOT = rf"U:\tool\{PACKAGE_1_0}"
+CARLA_VERSIONS = ("1.0", "0.9")
 # 1.0（Unreal Engine 5）把引擎改名成 CarlaUnreal.exe，0.9.x（UE4）是 CarlaUE4.exe。
 ENGINE_NAMES = ("CarlaUnreal.exe", "CarlaUE4.exe")
 # UE5 包的目录形如 Carla-1.0-Win64-Shipping，UE4 包叫 WindowsNoEditor。
@@ -53,12 +57,92 @@ def resolve_carla_executable(root: Path) -> Path:
     1.0 的 Windows 包是 Carla-1.0-Win64-Shipping/CarlaUnreal.exe，0.9.x 是
     CARLA_0.9.x/WindowsNoEditor/CarlaUE4.exe。两种布局都认，升级时不用再改这份逻辑。
     """
-    for base in package_dirs(root):
-        for name in ENGINE_NAMES:
+    candidates = package_dirs(root)
+    for name in ENGINE_NAMES:
+        for base in candidates:
             executable = base / name
             if executable.is_file():
                 return executable
-    return package_dirs(root)[0] / ENGINE_NAMES[0]
+    return root / ENGINE_NAMES[0]
+
+
+def windows_install_candidates():
+    """Probe only common package locations on fixed disks, without a recursive drive scan."""
+    yield Path(DEFAULT_CARLA_ROOT)
+    if os.name == "nt":
+        from ctypes import windll
+
+        for drive in os.listdrives():
+            if windll.kernel32.GetDriveTypeW(drive) != 3:  # DRIVE_FIXED
+                continue
+            for folder in ("CARLA", "tool", "tools", ""):
+                parent = Path(drive) / folder
+                yield parent / PACKAGE_1_0
+                yield parent / "CARLA_0.9.16"
+                if folder == "CARLA":
+                    yield parent
+
+
+def carla_client_wheel(package: Path, version: str) -> Path | None:
+    tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    platform_tag = sysconfig.get_platform().replace("-", "_")
+    dist = package / "PythonAPI/carla/dist"
+    for wheel in sorted(dist.glob(f"carla-*-{tag}-{tag}-{platform_tag}.whl")):
+        if ".".join(wheel.name.split("-")[1].split(".")[:2]) == version:
+            return wheel
+    return None
+
+
+def discover_carla_installations() -> dict[str, Path]:
+    """Return package folders containing an engine and a matching release's Python wheel."""
+    configured = [os.environ.get(k) for k in ("CARLA_ROOT_1_0", "CARLA_ROOT_0_9", "CARLA_ROOT")]
+    result = {}
+    candidates = [Path(p).expanduser() for p in configured if p]
+    for parent in dict.fromkeys([*candidates, *windows_install_candidates()]):
+        if not parent.is_dir():
+            continue
+        for package in package_dirs(parent):
+            for family, name in zip(CARLA_VERSIONS, ENGINE_NAMES):
+                if family in result or not (package / name).is_file():
+                    continue
+                if carla_client_wheel(package, family):
+                    result[family] = package.resolve()
+    return result
+
+
+def selected_carla_version(state_dir: Path) -> str:
+    path = state_dir / "carla-version.json"
+    if not path.is_file():
+        return "1.0"
+    state = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(state, dict) or state.get("version") not in CARLA_VERSIONS:
+        raise ValueError(f"Invalid CARLA version selection in {path}")
+    return state["version"]
+
+
+def resolve_carla_root(root: Path | None = None, *, version: str | None = None) -> Path:
+    if root is not None:
+        return resolve_carla_executable(Path(root)).parent.resolve()
+    configured = os.environ.get("CARLA_ROOT")
+    if configured and version is None:
+        return resolve_carla_executable(Path(configured).expanduser()).parent.resolve()
+    family = version or "1.0"
+    if family not in CARLA_VERSIONS:
+        raise ValueError(f"Unsupported CARLA version: {family}")
+    override = os.environ.get("CARLA_ROOT_" + family.replace(".", "_"))
+    if override:
+        return resolve_carla_executable(Path(override).expanduser()).parent.resolve()
+    if configured:
+        custom = resolve_carla_executable(Path(configured).expanduser())
+        matches = custom.name == ("CarlaUnreal.exe" if family == "1.0" else "CarlaUE4.exe")
+        if matches or not custom.is_file():
+            return custom.parent.resolve()
+    known = discover_carla_installations()
+    if family in known:
+        return known[family]
+    if configured:  # The launcher reports missing or mismatched packages at this path.
+        return resolve_carla_executable(Path(configured).expanduser()).parent.resolve()
+    return Path(DEFAULT_CARLA_ROOT if family == "1.0" else r"D:\CARLA\CARLA_0.9.16")
 
 
 def canonical_quality_level(value: str) -> str:
@@ -171,7 +255,7 @@ class CarlaSettings:
 
 
 def load_carla_settings(root: Path | None = None) -> CarlaSettings:
-    root = Path(root or os.environ.get("CARLA_ROOT", DEFAULT_CARLA_ROOT)).resolve()
+    root = resolve_carla_root(root)
     rpc_port = int(os.environ.get("CARLA_PORT", "2000"))
     traffic_manager_port = int(os.environ.get("CARLA_TM_PORT", "8100"))
     if not 1 <= traffic_manager_port <= 65535 or traffic_manager_port in {8000, 8001}:

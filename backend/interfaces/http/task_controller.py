@@ -7,7 +7,7 @@ from functools import wraps
 import inspect
 from typing import Any, Callable
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from application.task_app_service import TaskAppService
@@ -20,6 +20,10 @@ router = APIRouter(prefix="/api", tags=["任务场景"])
 class SpawnEgoVehicleRequest(BaseModel):
     blueprint_filter: str = "vehicle.tesla.model3"
     autopilot: bool = False
+
+
+class SpawnInEmptyWorldRequest(BaseModel):
+    expected_world_id: str = Field(min_length=1, max_length=32)
 
 
 class CreateRoadTestScenarioRequest(BaseModel):
@@ -41,6 +45,7 @@ class TaskControllerDependencies:
 
     task_service: TaskAppService
     ensure_world: Callable[[], Any | None]
+    current_world: Callable[[], Any | None]
     get_carla_module: Callable[[], Any | None]
     get_ego_vehicle: Callable[[], Any | None]
     set_ego_vehicle: Callable[[Any | None], None]
@@ -87,6 +92,23 @@ def _world_mutation(function):
             return function(*args, **kwargs)
     wrapped.__signature__ = inspect.signature(function, eval_str=True)
     return wrapped
+
+
+@router.post("/spawn/if-empty")
+def spawn_in_empty_world(command: SpawnInEmptyWorldRequest):
+    dependencies = require_task_controller_dependencies()
+    # Reserve the mutation slot across both preconditions and the native spawn.
+    # The new client can safely talk to old gateways: they return 404 for this URL.
+    with dependencies.mutation_gate.legacy(exclusive=True):
+        world = dependencies.current_world()
+        if world is None or str(world.id) != command.expected_world_id:
+            raise HTTPException(409, "当前世界已变化，请刷新后重新确认")
+        if dependencies.get_ego_vehicle() is not None:
+            raise HTTPException(409, "当前地图已存在自车，请刷新车辆状态")
+        if any(vehicle.attributes.get("role_name") in {"hero", "ego_vehicle"}
+               for vehicle in world.get_actors().filter("vehicle.*")):
+            raise HTTPException(409, "当前世界已有未接管的自车，请先恢复原有会话")
+        return spawn_ego_vehicle(SpawnEgoVehicleRequest(autopilot=False))
 
 
 @router.post("/spawn")

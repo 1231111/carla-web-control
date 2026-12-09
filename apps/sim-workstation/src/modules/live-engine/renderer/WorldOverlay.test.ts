@@ -1,7 +1,76 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as THREE from 'three'
 import { WorldOverlay } from './WorldOverlay.js'
 
 const ego = { id: 1, location: { x: 0, y: 0, z: 0 }, rotation: { yaw: 0, pitch: 0, roll: 0 } }
+
+describe('OpenDRIVE 半透明静态几何', () => {
+  const surface = { left: [[0, 0], [4, 0]], right: [[0, 2], [4, 2]] }
+  const road = {
+    ok: true, ego, surfaces: [surface, { ...surface, kind: 'walk' }], markings: [
+      { points: [[1, 0], [4, 0]], type: 'solid', color: 'yellow' },
+      { points: [[1, 2], [4, 2]], type: 'solid', color: 'white' },
+      { points: [], type: 'none' },
+    ], crosswalks: [{ polygon: [[0, 0], [0, 1], [1, 1], [1, 0]] }],
+  }
+
+  it('合并相交路面、标线和斑马线，保留每个顶点的层高、线性颜色和透明度', () => {
+    const overlay = new WorldOverlay()
+    overlay.setRoad(road)
+    expect(overlay.counts).toMatchObject({ surfaces: 2, markings: 2, crosswalks: 1 })
+    expect(overlay.road.children).toHaveLength(1)
+    const batch = overlay.road.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+    expect(batch.renderOrder).toBe(-2)
+    expect(batch.material).toMatchObject({ side: THREE.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true })
+    const positions = batch.geometry.getAttribute('position'), colors = batch.geometry.getAttribute('color')
+    expect(positions.count).toBe(36)
+    expect(colors.count).toBe(positions.count)
+    const groups = [[6, -0.035, 0x17283f, 0.1], [6, -0.035, 0x43536a, 0.1], [6, 0.015, 0xffd74f, 0.28],
+      [6, 0.015, 0xc8e4ff, 0.28], [12, 0.025, 0xd9ecff, 0.36]]
+    let start = 0
+    for (const [count, y, color, opacity] of groups) {
+      const linear = new THREE.Color(color)
+      for (let i = start; i < start + count; i += 1) {
+        expect(positions.getY(i)).toBeCloseTo(y)
+        expect(colors.getX(i)).toBeCloseTo(linear.r)
+        expect(colors.getY(i)).toBeCloseTo(linear.g)
+        expect(colors.getZ(i)).toBeCloseTo(linear.b)
+        expect(colors.getW(i)).toBeCloseTo(opacity)
+      }
+      start += count
+    }
+    const dispose = vi.fn()
+    batch.geometry.addEventListener('dispose', dispose)
+    overlay.setRoad(null)
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(overlay.road.visible).toBe(false)
+    overlay.dispose()
+  })
+
+  it('转动视角按每个要素的深度稳定排序，同一视角不重复上传索引', () => {
+    const overlay = new WorldOverlay()
+    const behind = { left: [[-6, 0], [-2, 0]], right: [[-6, 2], [-2, 2]] }
+    overlay.setRoad({ ok: true, ego, surfaces: [behind, surface, { ...surface, junction: true }] })
+    const batch = overlay.road.children[0] as THREE.Mesh
+    const index = batch.geometry.index!
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200)
+    const face = (z: number) => {
+      camera.position.set(0, 1, z)
+      camera.lookAt(0, 1, 0)
+      camera.updateMatrixWorld()
+      batch.onBeforeRender({} as THREE.WebGLRenderer, new THREE.Scene(), camera, batch.geometry,
+        batch.material as THREE.Material, {} as THREE.Group)
+      return Array.from(index.array)
+    }
+    const ordered = Array.from({ length: 18 }, (_, i) => i)
+    expect(face(10)).toEqual([...ordered.slice(6), ...ordered.slice(0, 6)])
+    const version = index.version
+    face(10)
+    expect(index.version).toBe(version)
+    expect(face(-10)).toEqual(ordered)
+    overlay.dispose()
+  })
+})
 
 function actor(id: number, type: string, x: number) {
   return {

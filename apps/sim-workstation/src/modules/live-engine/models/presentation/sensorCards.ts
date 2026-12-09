@@ -1,4 +1,4 @@
-import { finiteNumber, formatCount, formatNumber, formatVector, proximityReadings, validatedHistogram } from './telemetry.mjs'
+import { finiteNumber, formatCount, formatNumber, formatVector, proximityReadings, sensorTiming, validatedHistogram } from './telemetry.mjs'
 import { displayEngineText } from './displayEngineText.mjs'
 import { UPDATE_DELAY_EXPLANATION } from './updateDelay.mjs'
 
@@ -15,10 +15,17 @@ export function sensorCardRows(sensor: any, detection: any): CardRow[] {
   if (key === 'lidar') return [row('点数', formatCount(v.point_count)),
     row('线数 / 实测频率', `${formatCount(c.channels)} 线 · ${formatNumber(measuredHz, 1)} Hz`),
     row('量程 / 转频', `${formatNumber(c.range_m, 0)} m · ${formatNumber(c.rotation_hz, 1)} Hz`)]
-  if (key === 'camera') return [row('图像尺寸', `${formatCount(v.width)} × ${formatCount(v.height)}`),
-    row('采集 / 推理', `${formatNumber(measuredHz, 1)} / ${formatNumber(detection?.measuredHz, 1)} Hz`),
-    row('检测目标', formatCount(detection?.count)),
-    row('模型推理', `${formatNumber(detection?.inferenceMs, 0)} ms`)]
+  if (key === 'camera') {
+    const fps = (value: unknown, digits = 1) => {
+      const hz = finiteNumber(value)
+      return hz !== null && hz >= 0 ? `${formatNumber(hz, digits)} FPS` : '—'
+    }
+    const target = sensorTiming(key, c).configuredHz
+    return [row('图像尺寸', `${formatCount(v.width)} × ${formatCount(v.height)}`),
+      row('采集目标', fps(target, Number.isInteger(target) ? 0 : 1)),
+      row('实测采集', fps(measuredHz)), row('实测推理', fps(detection?.measuredHz)),
+      row('目标数 / 耗时', `${formatCount(detection?.count)} · ${formatNumber(detection?.inferenceMs, 0)} ms`)]
+  }
   if (key === 'radar') return [row('雷达回波', formatCount(v.detection_count)),
     ...(Array.isArray(v.returns) ? v.returns.filter((item: any) => item && typeof item === 'object').slice(0, 2)
       .map((item: any, index: number) => row(`R${index + 1} 距离 / 速度`, `${formatNumber(item.depth_m, 1)} m · ${formatNumber(item.velocity_mps, 1)} m/s`)) : []),

@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import os
 from pathlib import Path
 import socket
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import threading
@@ -120,20 +121,23 @@ class WindowsRuntimeTests(unittest.TestCase):
                 "    time.sleep(0.05)\n",
                 encoding="utf8",
             )
+            isolated = root / "client env"
+            subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(isolated)], check=True)
+            interpreter = isolated / "Scripts/python.exe"
             env = dict(os.environ)
-            process = rt.spawn_service("fixture", [sys.executable, "-u", str(entry)], root, env, root / "logs")
+            process = rt.spawn_service("fixture", [str(interpreter), "-u", str(entry)], root, env, root / "logs")
             try:
                 until = time.monotonic() + 5
                 while not (root / "ready").exists() and time.monotonic() < until and process.poll() is None:
                     time.sleep(.02)
                 pid = int((root / "ready").read_text())
-                identity = rt.gateway_process(pid, root, Path(sys.executable))
+                identity = rt.gateway_process(pid, root, interpreter)
                 self.assertIsNotNone(identity)
                 self.assertEqual(identity.pid, pid)
                 alt = root / "other"
                 alt.mkdir()
                 (alt / "main.py").touch()
-                self.assertIsNone(rt.gateway_process(pid, alt, Path(sys.executable)))
+                self.assertIsNone(rt.gateway_process(pid, alt, interpreter))
                 with self.assertRaises(RuntimeError):
                     rt.stop_gateway(replace(identity, created=identity.created - 1), lambda: True)
                 with self.assertRaises(RuntimeError):

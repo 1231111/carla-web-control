@@ -8,6 +8,64 @@ function releaseGeometry(root) {
   root.clear();
 }
 
+// Road features share a transform but overlap with different translucent colors.
+// Keep their previous back-to-front mesh order inside a single indexed draw.
+function roadMesh(features, material) {
+  let vertexCount = 0;
+  for (const feature of features) vertexCount += feature.vertices.length / 3;
+  const positions = new Float32Array(vertexCount * 3);
+  const colors = new Float32Array(vertexCount * 4);
+  const IndexArray = vertexCount > 65535 ? Uint32Array : Uint16Array;
+  const indices = new THREE.BufferAttribute(new IndexArray(vertexCount), 1).setUsage(THREE.DynamicDrawUsage);
+  const bounds = new THREE.Box3();
+  const rgb = new THREE.Color();
+  let start = 0;
+  const ranges = features.map(({ vertices, color, opacity }) => {
+    const count = vertices.length / 3;
+    positions.set(vertices, start * 3);
+    const center = bounds.setFromArray(positions.subarray(start * 3, (start + count) * 3)).getCenter(new THREE.Vector3());
+    rgb.setHex(color);
+    for (let i = start; i < start + count; i += 1) {
+      rgb.toArray(colors, i * 4);
+      colors[i * 4 + 3] = opacity;
+      indices.array[i] = i;
+    }
+    const range = { start, count, center, depth: 0 };
+    start += count;
+    return range;
+  });
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.renderOrder = -2;
+  mesh.name = 'OpenDRIVE-road-features';
+  const clip = new THREE.Matrix4();
+  const direction = new THREE.Vector3(NaN, NaN, NaN);
+  mesh.onBeforeRender = (_renderer, _scene, camera) => {
+    // Three sorts transparent meshes by clip-space Z of each bounding sphere
+    // center. Translation adds the same depth to every feature.
+    clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(mesh.matrixWorld);
+    const m = clip.elements;
+    if (direction.x === m[2] && direction.y === m[6] && direction.z === m[10]) return;
+    direction.set(m[2], m[6], m[10]);
+    for (const range of ranges) range.depth = range.center.dot(direction);
+    ranges.sort((a, b) => b.depth - a.depth || a.start - b.start);
+    let offset = 0;
+    let changed = false;
+    for (const range of ranges) {
+      if (indices.array[offset] !== range.start) {
+        for (let i = 0; i < range.count; i += 1) indices.array[offset + i] = range.start + i;
+        changed = true;
+      }
+      offset += range.count;
+    }
+    if (changed) indices.needsUpdate = true;
+  };
+  return mesh;
+}
+
 // The engine's LiDAR returns in this build carry static world geometry only: a
 // car parked 14 m away on a legal lane left a 6 m hole with no returns at all.
 // Actor outlines therefore cannot come from the scan, so they are drawn as dots
@@ -66,11 +124,6 @@ export class WorldOverlay {
       transparent: true, opacity, depthWrite: false }));
     return this.materials.get(key);
   }
-  mesh(vertices, color, opacity = 1) {
-    if (!vertices.length) return null;
-    const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    const mesh = new THREE.Mesh(geometry, this.material(color, opacity)); mesh.renderOrder = -2; this.road.add(mesh); return mesh;
-  }
   setRoad(data) {
     releaseGeometry(this.road);
     this.signalActorIds.clear();
@@ -78,16 +131,29 @@ export class WorldOverlay {
     this.anchor = data?.ok && planarPose(data.ego) ? data.ego : null;
     Object.assign(this.counts, { surfaces: 0, markings: 0, crosswalks: 0, trafficLights: 0 });
     if (!this.anchor) { this.road.visible = false; return; }
+    const features = [];
+    const addFeature = (kind, vertices, color, opacity) => {
+      if (!vertices.length) return;
+      features.push({ vertices, color, opacity });
+      this.counts[kind] += 1;
+    };
     for (const surface of (Array.isArray(data.surfaces) ? data.surfaces : []).slice(0, 800)) {
-      const mesh = this.mesh(surfaceTriangles(surface), surface.kind === 'walk' ? 0x43536a : surface.junction ? 0x24354b : 0x17283f, 0.1);
-      if (mesh) this.counts.surfaces += 1;
+      addFeature('surfaces', surfaceTriangles(surface), surface.kind === 'walk' ? 0x43536a : surface.junction ? 0x24354b : 0x17283f, 0.1);
     }
     for (const mark of (Array.isArray(data.markings) ? data.markings : []).slice(0, 1600)) {
-      const mesh = this.mesh(markingTriangles(mark), String(mark.color || '').toLowerCase().includes('yellow') ? 0xffd74f : 0xc8e4ff, 0.28);
-      if (mesh) this.counts.markings += 1;
+      addFeature('markings', markingTriangles(mark), String(mark.color || '').toLowerCase().includes('yellow') ? 0xffd74f : 0xc8e4ff, 0.28);
     }
     for (const crossing of (Array.isArray(data.crosswalks) ? data.crosswalks : []).slice(0, 200)) {
-      if (this.mesh(crosswalkTriangles(crossing), 0xd9ecff, 0.36)) this.counts.crosswalks += 1;
+      addFeature('crosswalks', crosswalkTriangles(crossing), 0xd9ecff, 0.36);
+    }
+    if (features.length) {
+      if (!this.materials.has('road-features')) {
+        this.materials.set('road-features', new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true,
+          // Each flat triangle needs exactly one pass even when neighboring features have opposite winding.
+          side: THREE.DoubleSide, forceSinglePass: true, depthWrite: false,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      }
+      this.road.add(roadMesh(features, this.materials.get('road-features')));
     }
     for (const light of (Array.isArray(data.traffic_lights) ? data.traffic_lights : []).slice(0, 300)) {
       if (![light.fwd, light.right].every(Number.isFinite)) continue;

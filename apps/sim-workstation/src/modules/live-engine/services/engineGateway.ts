@@ -102,23 +102,27 @@ export function createGatewayObserver(load = fetchEngineGateway, clock = () => p
   return { observation, receivedAt, loading, error, refresh, invalidate, dispose }
 }
 
+/** Compare reported identity separately from permission to use the observation. */
+export function gatewaySourceIdentity(status: LiveObject | null, feed: LiveObject | null): GatewaySource | null {
+  const session = feed?.session
+  const world = session ? session.world_id : status?.sensor_session?.world_id ?? status?.world_id ?? status?.connection_health?.world_id
+  const ego = session ? session.ego_id : status?.ego?.id
+  const camera = session ? session.camera_id : status?.camera_geometry?.camera_id
+  return worldId(world) && integer(ego) && integer(camera) ? { worldId: world, egoId: ego, cameraId: camera } : null
+}
+
 /** Prefer the independent sensor source. A stale world status cannot confirm it. */
 export function currentGatewaySource(status: LiveObject | null, feed: LiveObject | null, statusAt: number, now: number): GatewaySource | null {
   const session = feed?.session
   if (session) {
     const health = feed?.engineHealth, at = feed?.engineHealthReceivedAtMs
-    if (session.active !== true || health?.connected !== true || !number(at) || now - at > 3000 || now < at) return null
-    if (worldId(session.world_id) && integer(session.ego_id) && integer(session.camera_id)) {
-      if (health.world_id !== session.world_id) return null
-      return { worldId: session.world_id, egoId: session.ego_id, cameraId: session.camera_id }
-    }
-    return null
+    if (session.active !== true || health?.connected !== true || health.world_id !== session.world_id
+      || !number(at) || now - at > 3000 || now < at) return null
+    return gatewaySourceIdentity(status, feed)
   }
   const age = status?.status_freshness?.age_ms, elapsed = now - statusAt
   if (status?.connected !== true || !number(age) || elapsed < 0 || age + elapsed >= 1500) return null
-  const source = { worldId: status.sensor_session?.world_id ?? status.world_id ?? status.connection_health?.world_id,
-    egoId: status.ego?.id, cameraId: status.camera_geometry?.camera_id }
-  return worldId(source.worldId) && integer(source.egoId) && integer(source.cameraId) ? source : null
+  return gatewaySourceIdentity(status, feed)
 }
 export function sameGatewaySource(before: GatewaySource, after: GatewaySource): boolean {
   return before.worldId === after.worldId && before.egoId === after.egoId && before.cameraId === after.cameraId

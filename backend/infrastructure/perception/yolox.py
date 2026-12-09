@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import math
+from functools import lru_cache
 from pathlib import Path
 import time
 
@@ -41,13 +42,24 @@ ROAD_CLASS_IDS = frozenset(CLASSES.index(label) for label in ROAD_CLASSES)
 
 
 def prepare_image(image, width, height):
-    image = image.convert('RGB')
+    if image.mode != 'RGB':
+        image = image.convert('RGB')
     ratio = min(width / image.width, height / image.height)
     resized = image.resize((max(1, int(image.width * ratio)), max(1, int(image.height * ratio))), Image.Resampling.BILINEAR)
     # PIL reads RGB; the official Megvii model expects BGR, as its OpenCV demo.
-    padded = np.full((height, width, 3), 114, dtype=np.float32)
-    padded[:resized.height, :resized.width] = np.asarray(resized, dtype=np.float32)[:, :, ::-1]
-    return np.ascontiguousarray(padded.transpose(2, 0, 1)[None]), ratio
+    tensor = np.full((1, 3, height, width), 114, dtype=np.float32)
+    tensor[0, :, :resized.height, :resized.width] = np.asarray(resized)[:, :, ::-1].transpose(2, 0, 1)
+    return tensor, ratio
+
+
+@lru_cache(maxsize=4)
+def _stride_geometry(input_width, input_height):
+    grids, strides = [], []
+    for stride in (8, 16, 32):
+        y, x = np.meshgrid(np.arange(input_height // stride), np.arange(input_width // stride), indexing='ij')
+        grids.append(np.stack((x, y), axis=-1).reshape(-1, 2))
+        strides.append(np.full((x.size, 1), stride, dtype=np.float32))
+    return np.concatenate(grids), np.concatenate(strides)
 
 
 def decode_predictions(output, input_width, input_height):
@@ -55,12 +67,7 @@ def decode_predictions(output, input_width, input_height):
     if prediction.ndim != 3 or prediction.shape[0] != 1 or prediction.shape[-1] != 85:
         raise ValueError(f'Unsupported YOLOX output shape {prediction.shape}')
     prediction = prediction[0].copy()
-    grids, strides = [], []
-    for stride in (8, 16, 32):
-        y, x = np.meshgrid(np.arange(input_height // stride), np.arange(input_width // stride), indexing='ij')
-        grids.append(np.stack((x, y), axis=-1).reshape(-1, 2))
-        strides.append(np.full((x.size, 1), stride, dtype=np.float32))
-    grid, stride = np.concatenate(grids), np.concatenate(strides)
+    grid, stride = _stride_geometry(input_width, input_height)
     if len(grid) != len(prediction):
         raise ValueError('Model prediction count does not match input stride geometry')
     prediction[:, :2] = (prediction[:, :2] + grid) * stride
@@ -77,15 +84,17 @@ def postprocess(prediction, ratio, image_width, image_height, *, threshold=.35, 
     selected = np.flatnonzero(np.isfinite(prediction).all(axis=1) & (confidences >= threshold) & (confidences <= 1)
                              & np.isin(class_ids, tuple(ROAD_CLASS_IDS)))
     selected = selected[np.argsort(-confidences[selected], kind='stable')[:1000]]
-    boxes = prediction[:, :4].copy()
+    if not selected.size:
+        return []
+    class_ids, confidences = class_ids[selected], confidences[selected]
+    boxes = prediction[selected, :4]
     boxes[:, :2] -= boxes[:, 2:4] / 2
     boxes[:, 2:4] += boxes[:, :2]
     boxes /= ratio
     boxes[:, [0, 2]] = np.clip(boxes[:, [0, 2]], 0, image_width)
     boxes[:, [1, 3]] = np.clip(boxes[:, [1, 3]], 0, image_height)
     detections, kept = [], []
-    for index in selected:
-        box = boxes[index]
+    for index, box in enumerate(boxes):
         if box[2] <= box[0] or box[3] <= box[1]:
             continue
         suppressed = False
@@ -130,6 +139,10 @@ class YoloXDetector:
         options.intra_op_num_threads = intra_op_threads
         options.inter_op_num_threads = 1
         options.execution_mode = ort.ExecutionMode.ORT_SEQUENTIAL
+        # The dedicated worker waits between frames. Let its ORT threads sleep
+        # instead of taking CPU time from CARLA and the other sensor workers.
+        options.add_session_config_entry('session.intra_op.allow_spinning', '0')
+        options.add_session_config_entry('session.inter_op.allow_spinning', '0')
         self.session = ort.InferenceSession(str(self.model_path), sess_options=options, providers=['CPUExecutionProvider'])
         model_input = self.session.get_inputs()[0]
         if (len(model_input.shape) != 4 or model_input.shape[:2] != [1, 3]

@@ -4,12 +4,13 @@ from __future__ import annotations
 import math
 from types import SimpleNamespace
 import unittest
+from unittest.mock import Mock
 
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from infrastructure.carla.opendrive_geometry import OpenDriveGeometry
+from infrastructure.carla.opendrive_geometry import OpenDriveGeometry, RoadMapCache
 
 
 XODR = """<OpenDRIVE><road id="1" junction="-1" length="30">
@@ -29,6 +30,46 @@ XODR = """<OpenDRIVE><road id="1" junction="-1" length="30">
 
 def ring(points):
     return [SimpleNamespace(x=x, y=y) for x, y in [*points, points[0]]]
+
+
+class RoadMapCacheTests(unittest.TestCase):
+    def test_parked_and_moving_vehicles_share_only_static_world_geometry(self):
+        native = SimpleNamespace(name="TestMap", to_opendrive=Mock(return_value=XODR),
+                                 get_crosswalks=Mock(return_value=[]))
+        world = SimpleNamespace(id=1, get_map=Mock(return_value=native))
+        cache = RoadMapCache()
+        first = cache.snapshot(world, 100, -98.25, 0)
+        first["frame_id"] = 12
+        parked = cache.snapshot(world, 100, -98.25, 0)
+        self.assertNotIn("frame_id", parked)
+        self.assertIs(parked["surfaces"], first["surfaces"])
+        moved = cache.snapshot(world, 103, -98.25, 17)
+        oracle = OpenDriveGeometry(XODR, "TestMap").snapshot(103, -98.25, 17,
+                    max_ahead=90, max_behind=45, max_lateral=60, crosswalk_world_points=[])
+        self.assertEqual(moved, oracle)
+        self.assertNotEqual(moved["markings"], first["markings"])
+        world.get_map.assert_called_once()
+        native.get_crosswalks.assert_called_once()
+        native.to_opendrive.assert_called_once()
+        # Same name, new world and different map contents.
+        world.id = 2
+        native.to_opendrive.return_value = XODR.replace('a="3.5"', 'a="7.0"')
+        changed = cache.snapshot(world, 103, -98.25, 17)
+        self.assertNotEqual(changed["surfaces"], moved["surfaces"])
+        self.assertEqual(world.get_map.call_count, 2)
+        replaced = SimpleNamespace(id=2, get_map=Mock(return_value=native))
+        self.assertEqual(cache.snapshot(replaced, 103, -98.25, 17), changed)
+        replaced.get_map.assert_called_once()
+
+    def test_crosswalk_query_failure_is_retried_even_when_parked(self):
+        native = SimpleNamespace(name="TestMap", to_opendrive=lambda: XODR,
+                                 get_crosswalks=Mock(side_effect=[RuntimeError("busy"), []]))
+        world = SimpleNamespace(id=1, get_map=lambda: native)
+        cache = RoadMapCache()
+        self.assertTrue(cache.snapshot(world, 100, -98.25, 0)["crosswalks"])
+        self.assertEqual(cache.snapshot(world, 100, -98.25, 0)["crosswalks"], [])
+        self.assertEqual(cache.snapshot(world, 100, -98.25, 0)["crosswalks"], [])
+        self.assertEqual(native.get_crosswalks.call_count, 2)
 
 
 class OpenDriveCoordinateTests(unittest.TestCase):

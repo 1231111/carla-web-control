@@ -17,6 +17,14 @@ from backend.infrastructure.carla.existing_session import resolve_existing_sessi
 from backend.test_connection_preservation import namespace
 
 
+def stream_presets():
+    path = Path(__file__).with_name("bootstrap.py")
+    tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+    node = next(n for n in tree.body if isinstance(n, ast.AnnAssign)
+                and isinstance(n.target, ast.Name) and n.target.id == "STREAM_PRESETS")
+    return ast.literal_eval(node.value)
+
+
 def load(names, ns):
     path = Path(__file__).with_name("bootstrap.py")
     tree = ast.parse(path.read_text(encoding="utf-8-sig"))
@@ -124,6 +132,20 @@ class ManifestTests(unittest.TestCase):
         for actor in actors.values():
             actor.destroy.assert_not_called(); actor.listen.assert_not_called()
 
+    def test_720p30_handoff_uses_native_tick_without_changing_ego(self):
+        world, actors, manifest, cfg, _ = manifest_fixture()
+        stream = stream_presets()["720p30"]
+        manifest["stream_config"] = stream
+        for attributes in (manifest["camera"]["attributes"], actors[30].attributes):
+            attributes["sensor_tick"] = "0.033333"
+        result = resolve_existing_session(world, manifest, sensor_configs=cfg, stream_config=stream)
+        self.assertIs(result["camera"], actors[30])
+        self.assertIs(result["ego"], actors[26])
+        world.spawn_actor.assert_not_called()
+        actors[30].attributes["sensor_tick"] = manifest["camera"]["attributes"]["sensor_tick"] = "0.05"
+        with self.assertRaisesRegex(ValueError, "sensor_tick"):
+            resolve_existing_session(world, manifest, sensor_configs=cfg, stream_config=stream)
+
     def test_wrong_world_type_parent_alive_and_duplicate_are_rejected(self):
         for defect in ("world", "type", "parent", "dead", "duplicate"):
             world, actors, manifest, cfg, stream = manifest_fixture()
@@ -147,6 +169,97 @@ class ManifestTests(unittest.TestCase):
             else: manifest["sensors"]["radar"] = manifest["sensors"]["gnss"]
             with self.subTest(defect=defect), self.assertRaises(ValueError):
                 resolve_existing_session(world, manifest, sensor_configs=cfg, stream_config=stream)
+
+
+class StreamPresetTests(unittest.TestCase):
+    def setUp(self):
+        self.presets = stream_presets()
+        self.balanced, self.requested = self.presets["balanced"], self.presets["720p30"]
+        self.ego, self.old_camera, self.new_camera = NS(id=15), NS(id=19), NS(id=22, listen=Mock())
+        self.blueprint = NS(set_attribute=Mock())
+        self.world = NS(id=9, spawn_actor=Mock(return_value=self.new_camera),
+                        get_blueprint_library=lambda: NS(find=lambda *_: self.blueprint))
+        self.state = NS(world=self.world, ego=self.ego, camera=self.old_camera,
+                        sensors={}, actors=[self.old_camera], stream_config=dict(self.balanced), users=[])
+        self.pending = []
+
+        def submit(name, detail, callback):
+            self.pending.append(callback)
+            return {"ok": True, "accepted": True, "operation": {"id": "fixture-op", "name": name}}
+
+        self.ns = load({"configure_stream_value", "apply_stream_config", "spawn_camera", "load_persistent_state"}, {
+            "state": self.state, "STREAM_PRESETS": self.presets, "DEFAULT_STREAM_PRESET": "balanced", "json": json,
+            "time": NS(time=lambda: 12.), "ensure_world": lambda: self.world, "carla": NS(Transform=tuple),
+            "ego_follow_camera_transform": lambda: "mount", "cleanup_camera": Mock(side_effect=self.cleanup),
+            "cleanup_actor": Mock(), "submit_carla_operation": submit, "record_event": Mock(),
+            "register_sensor_telemetry": Mock(return_value=(22, 15, 2, True)),
+            "_camera_geometry": Mock(), "_sensor_telemetry": Mock(), "initialize_camera_encoder": Mock(),
+            "set_phase": Mock(), "checkpoint_session": Mock(), "camera_callback": Mock(),
+        })
+
+    def cleanup(self):
+        self.state.camera = self.state.camera_anchor = None
+
+    def test_720p30_applies_after_native_rebuild_and_preserves_image_settings(self):
+        self.assertEqual(self.requested, {"preset": "720p30", "width": 1280, "height": 720,
+                                         "fps": 30, "quality": 74, "fov": 86})
+        queued = self.ns["configure_stream_value"]("720p30")
+        self.assertTrue(queued["accepted"])
+        self.assertEqual(queued["operation"]["id"], "fixture-op")
+        self.assertEqual(self.state.stream_config, self.balanced)
+        self.ns["record_event"].assert_not_called()
+        self.world.spawn_actor.assert_not_called()
+        self.assertEqual(self.pending.pop()(), {"ok": True, "stream": self.requested})
+        self.assertEqual(self.state.stream_config, self.requested)
+        self.assertIs(self.state.camera, self.new_camera)
+        self.assertIs(self.state.ego, self.ego)
+        self.world.spawn_actor.assert_called_once_with(self.blueprint, "mount", attach_to=self.ego)
+        attributes = dict(call.args for call in self.blueprint.set_attribute.call_args_list)
+        self.assertEqual(attributes, {"image_size_x": "1280", "image_size_y": "720", "fov": "86",
+                                      "sensor_tick": str(1 / 30)})
+        self.ns["record_event"].assert_called_once()
+        self.ns["checkpoint_session"].assert_not_called()
+
+    def test_native_spawn_failure_preserves_old_camera_and_prior_stream(self):
+        self.world.spawn_actor.side_effect = RuntimeError("fixture rejection")
+        self.ns["configure_stream_value"]("720p30")
+        result = self.pending.pop()()
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["camera_restored"])
+        self.assertIn("fixture rejection", result["error"])
+        self.assertEqual(self.state.stream_config, self.balanced)
+        self.assertIs(self.state.camera, self.old_camera)
+        self.ns["record_event"].assert_not_called()
+        self.ns["cleanup_camera"].assert_not_called()
+
+    def test_listener_failure_rebinds_previous_stream_settings(self):
+        self.new_camera.listen.side_effect = RuntimeError("fixture listener failure")
+        fallback = NS(id=23, listen=Mock())
+        self.world.spawn_actor.side_effect = [self.new_camera, fallback]
+        self.ns["configure_stream_value"]("720p30")
+        result = self.pending.pop()()
+        self.assertFalse(result["ok"])
+        self.assertTrue(result["camera_restored"])
+        self.assertIn("fixture listener failure", result["error"])
+        self.assertEqual(self.state.stream_config, self.balanced)
+        self.assertIs(self.state.camera, fallback)
+        self.blueprint.set_attribute.assert_called_with("sensor_tick", str(1 / 20))
+        self.ns["record_event"].assert_not_called()
+
+    def test_only_named_720p30_is_restored_above_24_fps(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.ns["DATA_FILE"] = file = Path(directory) / "platform_state.json"
+            for stream, expected in (
+                (self.requested, self.requested),
+                ({**self.requested, "quality": 66}, self.balanced),
+                ({**self.balanced, "fps": 30}, self.balanced),
+                (self.presets["ultra"], self.presets["ultra"]),
+            ):
+                with self.subTest(stream=stream):
+                    self.state.stream_config = dict(self.balanced)
+                    file.write_text(json.dumps({"stream_config": stream}), encoding="utf-8")
+                    self.ns["load_persistent_state"]()
+                    self.assertEqual(self.state.stream_config, expected)
 
 
 class BootstrapRecoveryTests(unittest.TestCase):
@@ -214,6 +327,7 @@ class BootstrapRecoveryTests(unittest.TestCase):
     def test_successful_explicit_resume_rebinds_same_ids_without_spawn_or_destroy(self):
         ns, state, _, _, fresh, _, _ = namespace(connected=False)
         world, actors, manifest, cfg, stream = manifest_fixture()
+        manifest["safety_stop"] = {"reason": "collision", "actor_id": 77}
         state.sensors, state.stream_config = cfg, stream
         state.lidar_lock = threading.Lock()
         state.lidar_generation = 5
@@ -234,6 +348,8 @@ class BootstrapRecoveryTests(unittest.TestCase):
             path.write_text(json.dumps(manifest), encoding="utf-8")
             self.assertTrue(ns["resume_existing_session"](path))
         self.assertIs(state.ego, actors[26])
+        self.assertTrue(state.emergency_stop_active)
+        self.assertEqual((state.emergency_stop_reason, state.emergency_stop_actor), ("collision", 77))
         self.assertIs(state.camera, actors[30])
         self.assertIs(state.sensor_actors["lidar"], actors[31])
         self.assertEqual(state.lidar_source, (31, 26, 5))

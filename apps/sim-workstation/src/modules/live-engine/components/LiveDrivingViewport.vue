@@ -5,39 +5,74 @@ import { detectionSource, frameStillDrawable, hasPairedImageResult, imageWorldSc
   LatestDetectionFrameLoader, retainedImageSource } from '../models/presentation/drivingFrames.mjs'
 import { drivingMetrics, formatDrivingValue, RetainedDrivingMetrics, steeringDisplayAngle } from '../models/presentation/drivingMetrics.mjs'
 import { fetchDetectionImage } from '../models/presentation/cameraMedia'
+import { useRawCameraPreview } from '../models/presentation/rawCameraPreview'
+import { sensorTiming } from '../models/presentation/telemetry.mjs'
 import { displayEngineText } from '../models/presentation/displayEngineText.mjs'
 
 const props = defineProps<{ status: any | null; telemetry: any | null; connected: boolean;
-  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any }>()
+  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any; wheelAngle?: number | null }>()
 const labels: Record<string, string> = { person: '行人', bicycle: '自行车', car: '汽车', motorcycle: '摩托车',
   bus: '公交车', truck: '货车', 'traffic light': '交通灯', 'stop sign': '停车标志' }
 const viewport = ref<HTMLElement | null>(null), now = ref(performance.now())
 const size = ref({ width: 0, height: 0 }), displayed = shallowRef<any>(null), mediaError = ref('')
 const session = computed(() => props.sensorFeed?.session ?? props.status?.sensor_session)
-const active = computed(() => props.connected && session.value?.active !== false)
 const world = computed(() => session.value?.world_id ?? props.status?.world_id ?? null)
-const parent = computed(() => session.value?.ego_id ?? props.status?.ego?.id ?? null)
-const camera = computed(() => session.value?.camera_id ?? props.telemetry?.sensors?.camera?.sensor_id ?? props.status?.camera_geometry?.camera_id ?? null)
+const cameraGeneration = computed(() => session.value?.camera_generation)
+const ego = computed(() => session.value && 'ego_id' in session.value ? session.value.ego_id : props.status?.ego?.id ?? null)
+const camera = computed(() => session.value && 'camera_id' in session.value ? session.value.camera_id
+  : props.telemetry?.sensors?.camera?.sensor_id ?? props.status?.camera_geometry?.camera_id ?? null)
+const spectator = computed(() => session.value?.camera_mode === 'spectator' && ego.value === null)
+const noEgo = computed(() => props.connected && world.value != null && session.value?.ego_id === null)
+const parent = computed(() => session.value && 'camera_parent_id' in session.value ? session.value.camera_parent_id : ego.value)
+const vehicleActive = computed(() => props.connected && session.value?.active !== false && Number.isInteger(ego.value))
+const active = computed(() => props.connected && Number.isInteger(camera.value) && Number.isInteger(parent.value)
+  && (spectator.value || (vehicleActive.value && parent.value === ego.value)))
+const rawQuery = computed(() => {
+  const generation = cameraGeneration.value
+  if (!imageWorldScope(world.value) || !Number.isInteger(camera.value) || !Number.isInteger(parent.value)
+    || !Number.isInteger(generation) || !['spectator', 'ego'].includes(session.value?.camera_mode)) return null
+  return new URLSearchParams({ world_id: String(world.value), camera_id: String(camera.value),
+    parent_id: String(parent.value), generation: String(generation) }).toString()
+})
+type CameraMode = 'detection' | 'live'
+const modeKey = 'aw-hil.driving-camera-mode'
+function readCameraMode(): CameraMode {
+  try { return localStorage.getItem(modeKey) === 'live' ? 'live' : 'detection' } catch { return 'detection' }
+}
+const mode = ref<CameraMode>(readCameraMode())
+function selectMode(next: CameraMode) {
+  mode.value = next
+  try { localStorage.setItem(modeKey, next) } catch { /* The choice still applies in this tab. */ }
+}
+const liveMode = computed(() => mode.value === 'live' && !!rawQuery.value)
+const rawTiming = computed(() => sensorTiming('camera', props.telemetry?.sensors?.camera?.config))
 const detection = computed(() => props.sensorFeed && Object.prototype.hasOwnProperty.call(props.sensorFeed, 'detection')
   ? props.sensorFeed.detection : props.status?.camera_detection ?? null)
 const detectionAt = ref(performance.now())
 watch(detection, () => { detectionAt.value = performance.now() }, { flush: 'sync' })
 const normalized = computed(() => normalizeDetection(detection.value, { connected: active.value, cameraId: camera.value,
   parentId: parent.value, now: now.value, receivedAtMs: props.sensorFeed?.detectionReceivedAtMs ?? detectionAt.value }))
+const pairBusy = ref(false)
 const loader = new LatestDetectionFrameLoader({
   load: fetchDetectionImage,
+  onBusy: (busy: boolean) => { pairBusy.value = busy },
   publish: (value: any) => { displayed.value = value; if (value) mediaError.value = '' },
   release: (value: any) => URL.revokeObjectURL(value.url),
   onError: (cause: unknown) => { mediaError.value = displayEngineText(cause instanceof Error ? cause.message : String(cause)) }
 })
-watch([detection, camera, parent, world, active], () => {
+watch([detection, camera, parent, world, cameraGeneration, active, noEgo, liveMode], () => {
   loader.setScope(world.value)
   const current = normalized.value
-  const source = retainedImageSource(loader.source, current, { cameraId: camera.value, parentId: parent.value,
-    disabled: detection.value?.status === 'disabled' })
+  const expected = cameraGeneration.value
+  const validResult = Number.isInteger(expected) && current.generation !== expected ? null : current
+  const sameRegistration = !Number.isInteger(expected) || loader.source === [camera.value, parent.value, expected].join(':')
+  const source = retainedImageSource(sameRegistration ? loader.source : null, validResult, { cameraId: camera.value, parentId: parent.value,
+    disabled: detection.value?.status === 'disabled' || (props.connected && !active.value) })
   loader.setSource(source)
-  if (active.value && source && hasPairedImageResult(current) && current.previewAvailable && current.previewFrame === current.frame) {
-    loader.submit({ result: { ...current, observedAtMs: now.value }, receivedAt: now.value })
+  if (liveMode.value || !active.value) {
+    if (loader.inFlight) loader.pause()
+  } else if (source && validResult && hasPairedImageResult(current) && current.previewAvailable && current.previewFrame === current.frame) {
+    loader.submit({ result: { ...current, worldId: imageWorldScope(world.value), observedAtMs: now.value }, receivedAt: now.value })
   }
 }, { immediate: true, flush: 'post' })
 const available = computed(() => {
@@ -46,7 +81,16 @@ const available = computed(() => {
     (scope === null || displayed.value.scope === null || scope === displayed.value.scope))
 })
 const fresh = computed(() => available.value && active.value && normalized.value.status !== 'fault' && frameStillDrawable(displayed.value, now.value))
-const boxes = computed(() => fresh.value ? displayed.value.result.detections.flatMap((item: any, index: number) => {
+const needRaw = computed(() => active.value && !pairBusy.value && (liveMode.value || !fresh.value))
+const { image: rawImage, error: rawError } = useRawCameraPreview(rawQuery, needRaw, computed(() => rawTiming.value.periodMs))
+const showRaw = computed(() => !!rawImage.value && (liveMode.value || !available.value || (!fresh.value && rawImage.value.frame > displayed.value.result.frame)))
+const rawFresh = computed(() => !!rawImage.value && active.value && now.value - rawImage.value.receivedAt < rawTiming.value.staleAfterMs)
+const emptyTitle = computed(() => !props.connected ? '等待仿真引擎连接' : spectator.value ? '等待旁观相机画面'
+  : noEgo.value ? '当前地图尚无自车' : '等待驾驶相机画面')
+const emptyDetail = computed(() => !props.connected ? '连接后显示真实相机画面与目标检测' : noEgo.value
+  ? '在「车辆运行控制」中创建自车，即可查看驾驶视角和车载点云。'
+  : active.value ? '正在等待当前相机的首帧图像' : '正在等待当前自车的相机就绪')
+const boxes = computed(() => !liveMode.value && !showRaw.value && fresh.value ? displayed.value.result.detections.flatMap((item: any, index: number) => {
   if (!Object.prototype.hasOwnProperty.call(labels, item.label)) return []
   const geometry = coverBox(item.bbox, displayed.value.result.width, displayed.value.result.height, size.value.width, size.value.height)
   return geometry ? [{ key: `${displayed.value.result.frame}:${index}`, label: item.label,
@@ -55,13 +99,13 @@ const boxes = computed(() => fresh.value ? displayed.value.result.detections.fla
 const retainedMetrics = new RetainedDrivingMetrics()
 const metrics = shallowRef<any>({})
 function updateMetrics() {
-  const current = drivingMetrics(props.status, { connected: active.value, telemetry: props.telemetry, parentId: parent.value,
-    now: now.value, statusReceivedAtMs: props.statusReceivedAtMs, telemetryReceivedAtMs: props.telemetryReceivedAtMs })
-  metrics.value = retainedMetrics.update(current, { now: now.value, connected: active.value, worldId: world.value,
-    parentId: parent.value, imuId: props.telemetry?.sensors?.imu?.sensor_id, imuGeneration: props.telemetry?.sensors?.imu?.generation })
+  const current = drivingMetrics(props.status, { connected: vehicleActive.value, parentId: ego.value,
+    now: now.value, statusReceivedAtMs: props.statusReceivedAtMs })
+  metrics.value = retainedMetrics.update(current, { now: now.value, connected: vehicleActive.value, worldId: world.value,
+    parentId: ego.value })
 }
-watch([() => props.status, () => props.telemetry, active, parent, world], updateMetrics, { immediate: true })
-const steeringAngle = computed(() => steeringDisplayAngle(metrics.value.steeringInput))
+watch([() => props.status, vehicleActive, ego, world], updateMetrics, { immediate: true })
+const steeringAngle = computed(() => props.wheelAngle ?? steeringDisplayAngle(metrics.value.steeringInput))
 const steeringLabel = computed(() => metrics.value.steeringInput == null ? '等待真实转向控制' : metrics.value.steeringRetained ? '保留末次转向控制' : '真实转向控制')
 let interval: ReturnType<typeof setInterval> | undefined, observer: ResizeObserver | undefined
 onMounted(() => {
@@ -73,19 +117,26 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
 </script>
 
 <template>
-  <section ref="viewport" class="live-driving" data-testid="live-driving-viewport" :data-ready="available" :data-fresh="fresh"
-    :data-frame="available ? displayed.result.frame : undefined" :data-camera-id="available ? displayed.result.cameraId : undefined" aria-label="真实驾驶画面">
-    <img v-if="available" class="camera-image" :src="displayed.resource.url" alt="仿真相机同帧检测画面" draggable="false" />
+  <section ref="viewport" class="live-driving" data-testid="live-driving-viewport" :data-ready="available || showRaw" :data-fresh="showRaw ? rawFresh : fresh"
+    :data-frame="showRaw ? rawImage?.frame : available ? displayed.result.frame : undefined" :data-camera-id="showRaw ? camera : available ? displayed.result.cameraId : undefined" aria-label="真实驾驶画面">
+    <img v-if="showRaw && rawImage" class="camera-image" :src="rawImage.url" alt="仿真相机原始画面" draggable="false" />
+    <img v-else-if="available" class="camera-image" :src="displayed.resource.url" alt="仿真相机同帧检测画面" draggable="false" />
     <div v-for="box in boxes" :key="box.key" class="detection-box" :style="box.style" :data-label="box.label"><span>{{ box.text }}</span></div>
-    <div v-if="!available" class="camera-empty" role="status"><span class="camera-symbol">▣</span><strong>{{ active ? '等待相机图像' : '等待仿真引擎连接' }}</strong><span>{{ active ? '当前会话尚无可验证的同帧检测图像' : '连接后显示真实相机画面与目标检测' }}</span><small v-if="mediaError">{{ mediaError }}</small></div>
-    <div class="driving-hud" aria-label="车辆驾驶指标" :title="metrics.displayStatus || '当前自车真实测量'">
+    <div v-if="!available && !showRaw" class="camera-empty" role="status"><span class="camera-symbol">▣</span><strong>{{ emptyTitle }}</strong><span>{{ emptyDetail }}</span><small v-if="rawError || mediaError">{{ rawError || mediaError }}</small></div>
+    <span v-if="spectator && (available || showRaw)" class="spectator-label">旁观相机</span>
+    <div v-if="rawQuery" class="camera-modes" role="group" aria-label="驾驶画面模式">
+      <button type="button" :aria-pressed="liveMode" @click="selectMode('live')">实时画面</button>
+      <button type="button" :aria-pressed="!liveMode" @click="selectMode('detection')">同帧检测</button>
+    </div>
+    <div v-if="$slots.takeover" class="driver-takeover-slot"><slot name="takeover" /></div>
+    <div v-if="!noEgo && !spectator" class="driving-hud" aria-label="车辆驾驶指标" :title="metrics.displayStatus || '当前自车真实测量'">
       <dl class="driving-metrics">
         <div data-driving-metric="speed"><dt>速度</dt><dd>{{ formatDrivingValue(metrics.speedKmh) }}<small>km/h</small></dd></div>
-        <div data-driving-metric="acceleration" title="IMU 原始 x 分量，车辆纵向加速度"><dt>加速度</dt><dd>{{ formatDrivingValue(metrics.longitudinalAccelerationMps2, 2) }}<small>m/s²</small></dd></div>
+        <div data-driving-metric="acceleration" title="同帧 CARLA 车身运动加速度在车头方向上的分量"><dt>加速度</dt><dd>{{ formatDrivingValue(metrics.longitudinalAccelerationMps2, 2) }}<small>m/s²</small></dd></div>
         <div data-driving-metric="heading" title="自车实际 rotation.yaw，车身航向角"><dt>车角度</dt><dd>{{ formatDrivingValue(metrics.yawDegrees) }}<small>°</small></dd></div>
       </dl>
-      <figure class="steering-instrument" :data-steering-source="metrics.steeringInput == null ? 'unavailable' : 'carla_vehicle_control'"
-        title="自车 VehicleControl.steer 真实回读；±1映射为示意±135°，非方向盘机械角测量；正值顺时针右转。">
+      <figure class="steering-instrument" :data-steering-source="wheelAngle != null ? 'calibrated_gamepad' : metrics.steeringInput == null ? 'unavailable' : 'carla_vehicle_control'"
+        :title="wheelAngle != null ? '角度由实体方向盘轴和标定行程换算，正值为右转。' : '自车 VehicleControl.steer 回读。±1 映射为示意 ±135°。'">
         <svg class="steering-gauge" viewBox="0 0 160 160" role="img" aria-label="三辐方向盘转向示意">
           <defs>
             <linearGradient id="live-steering-leather" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42474c"/><stop offset=".24" stop-color="#15191e"/><stop offset=".65" stop-color="#090c11"/><stop offset="1" stop-color="#34393f"/></linearGradient>
@@ -93,7 +144,7 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
             <radialGradient id="live-steering-hub" cx=".4" cy=".25" r=".8"><stop offset="0" stop-color="#3b4149"/><stop offset="1" stop-color="#10151b"/></radialGradient>
           </defs>
           <ellipse cx="80" cy="83" rx="74" ry="73" fill="#05090e" fill-opacity=".35"/>
-          <g class="steering-rotation" :style="{ transform: `rotate(${steeringAngle}deg)` }" :data-steering-angle="steeringAngle" :data-steering-input="metrics.steeringInput ?? ''">
+          <g class="steering-rotation" :class="{ 'hardware-wheel': wheelAngle != null }" :style="{ transform: `rotate(${steeringAngle}deg)` }" :data-steering-angle="steeringAngle" :data-steering-input="metrics.steeringInput ?? ''">
             <circle cx="80" cy="80" r="60" fill="none" stroke="#070a0e" stroke-width="24"/>
             <circle cx="80" cy="80" r="60" fill="none" stroke="url(#live-steering-leather)" stroke-width="20"/>
             <circle cx="80" cy="80" r="69" fill="none" stroke="#6e747c" stroke-opacity=".36" stroke-width="1"/>
@@ -109,16 +160,24 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
             <text x="80" y="98" text-anchor="middle" fill="#757f89" font-size="4.5" letter-spacing="1">AIRBAG</text>
             <path d="M76 10 L84 10 L83 22 L77 22 Z" fill="#69c5e8" fill-opacity=".8"/>
           </g>
-        </svg><figcaption><strong>方向盘示意</strong><span>{{ steeringLabel }}</span></figcaption>
+        </svg><figcaption><strong>{{ wheelAngle != null ? '实体方向盘' : '方向盘示意' }}</strong><span>{{ wheelAngle != null ? `${formatDrivingValue(wheelAngle)}° · 标定角度` : steeringLabel }}</span></figcaption>
       </figure>
     </div>
-    <span v-if="available && !fresh" class="retained-image" role="status">{{ active ? '画面暂未更新 · 保留末次真实图像' : '连接中断 · 保留末次真实图像' }}</span>
+    <span v-if="showRaw ? !rawFresh : available && !fresh" class="retained-image" role="status">{{ connected ? '画面暂未更新 · 保留末次真实图像' : '连接中断 · 保留末次真实图像' }}</span>
+    <span v-else-if="showRaw && !liveMode" class="retained-image" role="status">原始相机画面 · 暂无同帧检测</span>
   </section>
 </template>
 
 <style scoped>
+.driver-takeover-slot { position: absolute; top: 50px; right: 10px; z-index: 2; max-width: calc(100% - 20px); max-height: calc(100% - 54px); overflow: auto; }
+.steering-rotation.hardware-wheel { transition: none; }
 .live-driving { position: relative; overflow: hidden; background: #070d17; color: #f8fafc; isolation: isolate; }
 .camera-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.camera-modes { position: absolute; top: 10px; right: 10px; display: flex; border: 1px solid #334155; border-radius: 4px; background: #0b1120dc; overflow: hidden; }
+.camera-modes button { color: #b8c5d5; border: 0; background: transparent; padding: 5px 8px; font: inherit; font-size: 11px; cursor: pointer; }
+.camera-modes button[aria-pressed="true"] { background: #1e4058; color: #ebf7ff; }
+.camera-modes button:focus-visible { outline: 2px solid #38bdf8; outline-offset: -2px; }
+.spectator-label { position: absolute; top: 14px; left: 14px; background: #091321b3; padding: 4px 8px; font-size: 12px; border-radius: 3px; }
 .camera-empty { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; color: #94a3b8; font-size: 12px; text-align: center; padding: 20px; box-sizing: border-box; }
 .camera-empty strong { color: #dce5ef; font-size: 15px; font-weight: 500; }.camera-empty small { color: #94a3b8; max-width: 80%; }.camera-symbol { font-size: 40px; color: #334155; }
 .detection-box { position: absolute; border: 1px solid #59e5bf; box-sizing: border-box; pointer-events: none; }.detection-box span { position: absolute; left: -1px; bottom: 100%; white-space: nowrap; font-size: 10px; line-height: 19px; padding: 0 5px; background: #071f1dd9; color: #92ffdc; }

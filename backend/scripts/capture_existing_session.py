@@ -49,6 +49,9 @@ def capture(*, api_origin, host, port, collision_id=None):
                 'collision': record(collision_id) if collision_id is not None else None,
                 'sensor_configs': configs,
                 'stream_config': {key: stream[key] for key in ('preset', 'width', 'height', 'fps', 'quality', 'fov')}}
+    safety = status.get('safety') or {}
+    if safety.get('emergency_stop') is True:
+        manifest['safety_stop'] = {'reason': safety.get('reason'), 'actor_id': safety.get('actor_id')}
     if client.get_world().id != manifest['world_id']:
         raise ValueError('World changed during handoff capture')
     resolve_existing_session(world, manifest, sensor_configs=configs, stream_config=manifest['stream_config'])

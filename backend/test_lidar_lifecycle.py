@@ -10,6 +10,7 @@ from copy import deepcopy
 from pathlib import Path
 import struct
 import time
+import threading
 from types import SimpleNamespace
 import unittest
 from functools import wraps
@@ -182,6 +183,49 @@ class LidarMountingTests(unittest.TestCase):
 
 
 class SpawnEntryWiringTests(unittest.TestCase):
+    def test_conditional_spawn_rejects_wrong_world_existing_ego_and_concurrent_mutations(self):
+        from fastapi import HTTPException
+        from backend.application.runtime.mutation_gate import MutationDenied
+
+        entered, release = threading.Event(), threading.Event()
+        actors = []
+        current = SimpleNamespace(ego=None)
+        world = SimpleNamespace(id=123, get_actors=lambda: SimpleNamespace(filter=lambda _: actors))
+        deps = SimpleNamespace(current_world=lambda: world, get_ego_vehicle=lambda: current.ego)
+        def spawn(command):
+            entered.set()
+            if not release.wait(3):
+                raise TimeoutError("test did not release native operation")
+            current.ego = SimpleNamespace(id=42)
+            return {"ok": True, "ego": {"id": 42}, "autopilot": command.autopilot}
+        ns = {"router": SimpleNamespace(post=lambda _: lambda fn: fn), "SpawnInEmptyWorldRequest": SimpleNamespace,
+              "SpawnEgoVehicleRequest": SimpleNamespace, "HTTPException": HTTPException,
+              "require_task_controller_dependencies": lambda: deps, "spawn_ego_vehicle": spawn}
+        load_functions(Path(__file__).parent / "interfaces/http/task_controller.py", {"spawn_in_empty_world"}, ns)
+        create = ns["spawn_in_empty_world"]
+        request = SimpleNamespace(expected_world_id="123")
+        with self.assertRaises(HTTPException):
+            create(SimpleNamespace(expected_world_id="456"))
+        actors.append(SimpleNamespace(attributes={"role_name": "hero"}))
+        with self.assertRaises(HTTPException):
+            create(request)
+        actors.clear()
+        result = []
+        worker = threading.Thread(target=lambda: result.append(create(request)))
+        worker.start()
+        try:
+            self.assertTrue(entered.wait(2))
+            with self.assertRaises(MutationDenied):
+                create(request)
+            with self.assertRaises(MutationDenied), deps.mutation_gate.legacy():
+                pass
+        finally:
+            release.set()
+            worker.join(5)
+        self.assertEqual(result, [{"ok": True, "ego": {"id": 42}, "autopilot": False}])
+        with self.assertRaises(HTTPException):
+            create(request)
+
     def test_modular_spawn_reattaches_after_set_ego_before_camera(self):
         events = []
         ego = SimpleNamespace(id=700)

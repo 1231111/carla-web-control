@@ -12,6 +12,7 @@ export class LatestDetectionFrameLoader {
   pending: any
   setScope(value: any): void
   setSource(value: any): void
+  pause(): void
   clearDisplay(): void
   expire(): boolean
   submit(value: any): void

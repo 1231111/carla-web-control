@@ -124,11 +124,20 @@ class BackendLatencyTests(unittest.TestCase):
         ns['platform_snapshot'] = lambda: self.fail('Fast collector read platform')
         ns['runtime_status'] = lambda: self.fail('Fast collector probed processes')
         exec(compile(ast.Module(body=[node], type_ignores=[]), '<fast-fixture>', 'exec'), ns)
+        ego_frame = world.frame.find(ego.id)
+        ego_frame.transform.get_forward_vector = lambda: NS(x=.6, y=.64, z=.48)
+        ego_frame.get_acceleration = lambda: NS(x=-2, y=0, z=.5)
         result = ns['fast_vehicle_snapshot']()
         self.assertEqual(result['frame_id'], 123)
         self.assertEqual(result['ego']['id'], ego.id)
+        self.assertAlmostEqual(result['ego']['longitudinal_acceleration_mps2'], -.96)
+        self.assertEqual(result['ego']['acceleration_source'], 'carla_actor_snapshot')
         self.assertEqual(result['world_id'], '77')
         self.assertEqual(calls, [False])
+        ego_frame.get_acceleration = lambda: NS(x=float('nan'), y=0, z=.5)
+        invalid = ns['fast_vehicle_snapshot']()['ego']
+        self.assertNotIn('longitudinal_acceleration_mps2', invalid)
+        self.assertEqual(invalid['speed_mps'], 1)
         def switched(runtime, frame, **kwargs):
             ns['state'].world = NS(id=88)
             return {'connected': True}
@@ -184,6 +193,7 @@ class BackendLatencyTests(unittest.TestCase):
             state.world = NS(id=88)
             return {'sensors': {'camera': {'sensor_id': 32, 'parent_id': 26}}}
         ns['latest_sensor_telemetry_snapshot'] = changed
+        ns['camera_view_source'] = lambda: None
         tree = ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
         node = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'sensor_channel_snapshot')
         exec(compile(ast.Module(body=[node], type_ignores=[]), '<channel-source-fixture>', 'exec'), ns)

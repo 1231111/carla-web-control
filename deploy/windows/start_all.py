@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import sysconfig
 import time
 from urllib.error import HTTPError
 import webbrowser
@@ -15,6 +16,7 @@ import webbrowser
 import carla_gateway as gateway
 import launcher_runtime as runtime
 import platform_services as platform
+from shared.config import carla_client_wheel, discover_carla_installations
 
 ROOT = Path(__file__).resolve().parents[2]
 GATEWAY = platform.GATEWAY
@@ -116,7 +118,8 @@ def migrate_observer(session, python, key, state_dir):
     collision = pid if management_pids == {pid} else None
     if management_pids and not collision and not platform.management_identity():
         raise RuntimeError(f"Management port 8000 belongs to another process: {sorted(management_pids)}.")
-    identity = runtime.gateway_process(pid, ROOT / "backend", python)
+    identity = next((found for interpreter in dict.fromkeys([python, Path(sys.executable)])
+                     if (found := runtime.gateway_process(pid, ROOT / "backend", interpreter))), None)
 
     def idle():
         current = gateway_session()
@@ -137,49 +140,70 @@ def migrate_observer(session, python, key, state_dir):
     return manifest
 
 
-def carla_client_wheel(carla_root):
-    """Pick the wheel built for this interpreter, whatever the CARLA release is."""
-    tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
-    dist = carla_root / "PythonAPI/carla/dist"
-    return ((sorted(dist.glob(f"carla-*{tag}-*.whl")) or sorted(dist.glob("carla-*.whl"))
-             or sorted(dist.glob("carla-*.egg"))) or [None])[0]
-
-
 def installed_carla_version(python):
     """Read the installed client version, so a stale 0.9.x client cannot silently face a 1.0 server."""
     probe = "import importlib.metadata as m; print(m.version('carla'))"
-    result = subprocess.run([python, "-c", probe], capture_output=True, text=True)
+    result = subprocess.run([python, "-I", "-c", probe], capture_output=True, text=True)
     return result.stdout.strip() if result.returncode == 0 else None
 
 
-def prepare_carla(python, carla_root, full):
+def client_python(state_dir, version):
+    return state_dir / "carla-python" / version / "Scripts/python.exe"
+
+
+def client_site(python):
+    return python.parents[1] / "Lib/site-packages"
+
+
+def prepare_carla(python, carla_root, full, state_dir, version):
     def available(imports):
         return subprocess.run([python, "-c", imports], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
-    wheel = carla_client_wheel(carla_root)
+    wheel = carla_client_wheel(carla_root, version)
     if not wheel:
-        raise RuntimeError(f"CARLA Python client wheel was not found under {carla_root}.")
+        raise RuntimeError(f"No matching CARLA client wheel for Python {sys.version.split()[0]} "
+                           f"on {sysconfig.get_platform()} in {carla_root / 'PythonAPI/carla/dist'}.")
     # The client and the server must be the same release; an older client connects but
     # fails on the first RPC, which is far harder to diagnose than reinstalling the wheel.
     expected = wheel.name.split("-")[1]
-    if installed_carla_version(python) != expected:
+    isolated = client_python(state_dir, version)
+    if not isolated.is_file():
+        subprocess.run([str(python), "-m", "venv", str(isolated.parents[1])], check=True)
+    if installed_carla_version(isolated) != expected:
         say(f"[carla] Installing Python client {expected} ...")
-        platform.pip_install(python, str(wheel))
+        platform.pip_install(isolated, "--no-deps", str(wheel))
     if full and not available("import fastapi, uvicorn, numpy, onnxruntime, multipart, PIL, websockets; from pydantic import field_validator"):
         requirements = ROOT / "backend/requirements.txt"
         platform.check_requirements(requirements)
         platform.pip_install(python, "-r", str(requirements))
+    # The short-lived launcher needs the same native bindings for its RPC probes.
+    # Each invocation starts in a fresh process; the management Python stays untouched.
+    sys.path.insert(0, str(client_site(isolated)))
+    return isolated
 
 
-def carla_stack(mode, python, key, home, state_dir, logs):
+def carla_stack(mode, python, key, home, state_dir, logs, version, switch_version=False):
     render = gateway.render_profile()
     say(f"[carla] Render profile {render.name}: {render.quality_level} "
         f"{render.width}x{render.height}@{render.fps}fps "
         f"({'offscreen' if render.offscreen else 'windowed'}). "
         "Sensor resolution is set separately by the video-stream profile.")
+    if home is None:
+        home = gateway.resolve_carla_root(version=version)
+        if not home.is_dir():
+            found = ", ".join(discover_carla_installations()) or "none"
+            raise RuntimeError(f"CARLA {version} package folder was not found. Installed versions: {found}. "
+                               f"Set CARLA_ROOT_{version.replace('.', '_')} to the extracted package folder.")
     command = gateway.engine_command(home)
     engine_dir = Path(command[0]).parent
-    prepare_carla(python, engine_dir, mode != "carla-only")
-    ensure_service("carla", 2000, lambda: (command, engine_dir, {}), gateway.engine_ready,
+    expected_exe = "CarlaUnreal.exe" if version == "1.0" else "CarlaUE4.exe"
+    if Path(command[0]).name.casefold() != expected_exe.casefold():
+        raise RuntimeError(f"Selected CARLA {version} requires {expected_exe}, found {command[0]}.")
+    say(f"[carla] Engine {version}: {command[0]}")
+    isolated = prepare_carla(python, engine_dir, mode != "carla-only", state_dir, version)
+    if switch_version:
+        from carla_version_switch import stop_previous
+        stop_previous(version, state_dir, ROOT)
+    ensure_service("carla", 2000, lambda: (command, engine_dir, {}), lambda: gateway.engine_ready(version),
                    logs, seconds=180, detached_parent=True)
     if mode == "carla-only":
         return None
@@ -189,27 +213,30 @@ def carla_stack(mode, python, key, home, state_dir, logs):
         return ready
     session = gateway_session()
     if session:
-        manifest = migrate_observer(session, python, key, state_dir)
+        manifest = migrate_observer(session, isolated, key, state_dir)
     else:
         if runtime.port_owners(8001):
             raise RuntimeError("Port 8001 has an unrecognized listener. Check the gateway log and owning PID.")
         manifest = gateway.choose_manifest(ROOT, state_dir)
     def launch():
         env = gateway.gateway_environment(engine_dir, key, manifest)
+        env["PYTHONPATH"] = os.pathsep.join(filter(None, [
+            str(client_site(isolated)), str(client_site(python)), os.environ.get("PYTHONPATH")
+        ]))
         env["AISTAR_SESSION_CHECKPOINT_FILE"] = str(state_dir / "session-resume.json")
-        return [str(python), "-u", str(ROOT / "backend/main.py")], ROOT / "backend", env
+        return [str(isolated), "-u", str(ROOT / "backend/main.py")], ROOT / "backend", env
 
     return ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, manifest), logs, seconds=90)
 
 
-def start(mode, python, home, state_dir, open_browser):
+def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False):
     logs = state_dir / "logs"
     key = runtime.execution_key(state_dir) if mode != "carla-only" else None
     failures = []
     session = None
     if mode != "demo":
         try:
-            session = carla_stack(mode, python, key, home, state_dir, logs)
+            session = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version)
             if mode == "carla" and not session:
                 raise RuntimeError("The gateway session changed during startup.")
         except RECOVERABLE as exc:
@@ -264,7 +291,7 @@ def wait_for_routes(mode, session):
     return None
 
 
-def check(mode, state_dir):
+def check(mode, state_dir, version="1.0"):
     checks = {}
     session = None
     if mode != "demo":
@@ -272,7 +299,10 @@ def check(mode, state_dir):
         say(f"[carla] Configured render profile: {render.name} / {render.quality_level} "
             f"{render.width}x{render.height}@{render.fps}fps")
         try:
-            checks[2000] = gateway.engine_ready()
+            isolated = client_python(state_dir, version)
+            if isolated.is_file():
+                sys.path.insert(0, str(client_site(isolated)))
+            checks[2000] = gateway.engine_ready(version)
         except ImportError:
             say("CARLA Python client is unavailable in this interpreter.")
             checks[2000] = False
@@ -299,16 +329,22 @@ def main():
     parser.add_argument("mode", nargs="?", choices=("carla", "demo", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
+    parser.add_argument("--carla-version", choices=gateway.CARLA_VERSIONS,
+                        help="engine version family (saved workstation selection or 1.0 by default)")
+    parser.add_argument("--switch-version", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--render", choices=tuple(gateway.RENDER_PROFILES),
                         help="engine render profile: low / medium / high / epic / cinematic "
                              "(overrides CARLA_RENDER_PROFILE; changing it restarts the engine)")
     args = parser.parse_args()
+    if args.switch_version and (args.mode != "carla" or not args.carla_version or args.check):
+        parser.error("--switch-version requires carla --carla-version and a normal startup")
     # 在启动任何子进程之前把档位写进环境，网关进程会继承，重启引擎时保持一致。
     if args.render:
         os.environ["CARLA_RENDER_PROFILE"] = args.render
     state_dir = Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/runtime"
+    version = args.carla_version or (gateway.selected_carla_version(state_dir) if args.mode != "demo" else "1.0")
     if args.check:
-        return check(args.mode, state_dir)
+        return check(args.mode, state_dir, version)
     python = Path(sys.executable)
     if sys.version_info[:2] != (3, 12):
         raise RuntimeError("The local CARLA setup requires Python 3.12 (the interpreter the client wheel is installed for).")
@@ -320,8 +356,12 @@ def main():
                 subprocess.run([python, "-m", "venv", local.parents[1]], check=True)
         return subprocess.call([local, __file__, *sys.argv[1:]])
     with runtime.startup_lock(state_dir):
-        start(args.mode, python, Path(os.environ.get("CARLA_ROOT", gateway.DEFAULT_CARLA_ROOT)),
-              state_dir, not args.no_browser)
+        start(args.mode, python, None, state_dir, not args.no_browser, version, args.switch_version)
+        if args.switch_version:
+            preference = state_dir / "carla-version.json"
+            temp = preference.with_suffix(".tmp")
+            temp.write_text(json.dumps({"version": version}) + "\n", encoding="utf-8")
+            temp.replace(preference)
     return 0
 
 

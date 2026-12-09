@@ -96,7 +96,9 @@ set CARLA_RENDER_FPS=25
 
 引擎崩溃的取证位置：`%LOCALAPPDATA%\CarlaUnreal\Saved\Crashes\<UECC-*>\CrashContext.runtime-xml`。里面的 `ErrorMessage` / `CrashType` / `MemoryStats.AvailablePhysical` 能区分显存不足、内存不足和访问违例。注意该构建不写 `carla.log`，引擎启动参数里的 `-log` 在 shipping 包里不产生 stdout 或日志文件，所以“停了却没有日志”属于正常现象，要看的是上面的崩溃转储。`-log` 因此默认不传：它在 shipping 包上唯一可见的效果是引擎自己开辟一个空白的控制台窗口（标题是 exe 路径，内容全黑），关掉那个窗口会向引擎发 `CTRL_CLOSE_EVENT` 直接结束进程。需要复现该行为时用 `CARLA_ENGINE_LOG=1` 手动打开。
 
-本地需要 Windows 11、Python 3.12、Node.js 及 CARLA 1.0（Unreal Engine 5.8）。默认引擎目录为 `U:\tool\Carla-1.0-Win64-Shipping`，可通过 `CARLA_ROOT` 指定；1.0 的引擎可执行文件是 `CarlaUnreal.exe`。CARLA 客户端由启动器从包内 `PythonAPI/carla/dist` 的 wheel 安装（PyPI 上的 `carla` 只到 0.9.16，连不上 1.0 服务器）。每项服务的日志位于 `%LOCALAPPDATA%\AI-STAR\runtime\logs`。启动器在本地运行目录维护服务间凭证和会话恢复清单，可恢复已记录的世界、自车和传感器。遇到身份无法确认的端口占用，控制台会显示占用进程和失败项。
+本地需要 Windows 11、Python 3.12 和 Node.js。首次启动默认使用 CARLA 1.0（UE 5.8），也支持 CARLA 0.9.16。工作站切换成功后将记住所选版本。命令行可用 `start_all.bat --carla-version 0.9` 或 `start_all.bat --carla-version 1.0` 启动指定版本。
+
+启动器在本地固定磁盘的 `CARLA`、`tool`、`tools` 及盘符根目录下查找解压后的安装包，例如 `D:\CARLA\CARLA_0.9.16` 和 `D:\CARLA\Carla-1.0-Win64-Shipping`。自定义位置可设置 `CARLA_ROOT_0_9`、`CARLA_ROOT_1_0`，单个自定义包也可使用 `CARLA_ROOT`。每个版本的网关客户端从该安装包的 `PythonAPI/carla/dist` 安装到自己的 Python 环境中。每项服务的日志位于 `%LOCALAPPDATA%\AI-STAR\runtime\logs`。启动器在本地运行目录维护服务间凭证和会话恢复清单，可恢复已记录的世界、自车和传感器。遇到身份无法确认的端口占用，控制台会显示占用进程和失败项。
 
 ## Docker 运行（2026-11-28 新增）
 
@@ -189,7 +191,7 @@ aw-hil/
 - **固定步长仿真**：后端 `dt=0.05 s`，种子可复现；自车沿城市路口航向跟随（北向进路口左转），NPC 四车道。
 - **真实碰撞避免**（针对早期原型的穿行缺陷）：NPC 按车道以“车长 + ≥3 m”间距出生；同车道跟驰制动、不超车穿行；红绿灯（24 s 周期）真实停车；路口按相位/到达时间让行；TTC 由真实最近 NPC 距离与相对速度计算；碰撞/近碰记为事件。
 - **摩擦**：路面附着系数 0.1–0.9，最大减速度 = μ·9.81·0.8，低附着制动距离显著变长。
-- **CARLA**：真实适配器已实现（`app/carla_adapter.py`，Phase 5）：同步模式 0.05 s、Tesla Model 3 自车、TrafficManager NPC、32 线 LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算；`POST /engine/connect {"adapter": "carla", "host", "port", "mapId"}`。版本锁定 CARLA 1.0（UE 5.8，引擎可执行文件 `CarlaUnreal.exe`），客户端从包内 wheel 安装。**端到端实跑待 GPU 机器验证**（本 VM 无 GPU、无 CARLA 服务器），部署与验证清单见 `deploy/carla/README.md`，架构见 `docs/architecture-carla.md`。
+- **CARLA**：真实适配器已实现（`app/carla_adapter.py`，Phase 5）：同步模式 0.05 s、Tesla Model 3 自车、TrafficManager NPC、32 线 LiDAR/摄像头/雷达/GNSS/碰撞传感器、BSM、坐标换算；`POST /engine/connect {"adapter": "carla", "host", "port", "mapId"}`。Windows 工作站默认使用 CARLA 1.0（UE 5.8，`CarlaUnreal.exe`），可在 CARLA 页面切换到 0.9.16（`CarlaUE4.exe`）。**端到端实跑待 GPU 机器验证**（本 VM 无 GPU、无 CARLA 服务器），部署与验证清单见 `deploy/carla/README.md`，架构见 `docs/architecture-carla.md`。
 
 ## 已知限制（详见 docs/progress.md）
 

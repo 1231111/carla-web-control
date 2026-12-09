@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import asyncio
 from copy import deepcopy
 import json
 import math
@@ -199,6 +200,52 @@ class BootstrapTelemetryIntegrationTests(unittest.TestCase):
         self.ns["_sensor_telemetry"] = self.cache
         self.path = Path(__file__).with_name("bootstrap.py")
 
+    def test_spectator_media_has_its_own_world_parent_and_generation(self):
+        from fastapi.responses import Response
+        state = self.state
+        state.world, state.camera, state.camera_anchor = (SimpleNamespace(id=n) for n in (77, 26, 25))
+        state.ego, state.runtime_cache = None, {}
+        token = self.cache.register("camera", 26, 25, requires_ego=False)
+        state.camera_view_registration = ("77", token)
+        self.ns.update(connection_health_snapshot=lambda *a, **k: {"connected": True},
+                       latest_sensor_telemetry_snapshot=lambda: {}, Response=Response,
+                       _camera_detector=SimpleNamespace(snapshot=lambda: {}))
+        load_functions(self.path, {"telemetry_source_matches", "camera_view_source", "sensor_channel_snapshot"}, self.ns)
+        channel = self.ns["sensor_channel_snapshot"]()["sensor_session"]
+        self.assertFalse(channel["active"])
+        self.assertEqual((channel["camera_mode"], channel["camera_parent_id"], channel["camera_generation"]),
+                         ("spectator", 25, token[2]))
+        node = next(n for n in ast.parse(self.path.read_text(encoding="utf-8-sig")).body
+                    if isinstance(n, ast.AsyncFunctionDef) and n.name == "camera_observer_frame")
+        node.decorator_list = []
+        exec(compile(ast.Module(body=[node], type_ignores=[]), str(self.path), "exec"), self.ns)
+        endpoint = self.ns["camera_observer_frame"]
+        def read(**kw):
+            params = dict(world_id="77", camera_id=26, parent_id=25, generation=token[2])
+            return asyncio.run(endpoint(**{**params, **kw}))
+        self.ns["_live_video_encoder"] = SimpleNamespace(snapshot_jpeg=lambda source: None)
+        self.assertEqual(read().status_code, 204)
+        self.ns["_live_video_encoder"].snapshot_jpeg = lambda source: (112, b"pixels") if source == token else None
+        self.assertEqual((read().body, read().headers["X-AIStar-Frame"]), (b"pixels", "112"))
+        self.assertEqual(read(after_frame=111).body, b"pixels")
+        async def wait_new_frame(source, cursor, wait_ms):
+            self.assertEqual((source, cursor, wait_ms), (token, 112, 200))
+            return 113, b"new pixels"
+        self.ns["_live_video_encoder"].wait_snapshot_jpeg = wait_new_frame
+        self.assertEqual(read(after_frame=112, wait_ms=200).body, b"new pixels")
+        for cursor in (112, 113):
+            response = read(after_frame=cursor)
+            self.assertEqual((response.status_code, response.body), (204, b""))
+        self.assertEqual(read(world_id="100", after_frame=112).status_code, 409)
+        for other in ({"world_id": "100"}, {"parent_id": 13}, {"generation": token[2]+1}):
+            self.assertEqual(read(**other).status_code, 409)
+        state.ego = SimpleNamespace(id=37)
+        self.assertEqual(read().status_code, 409)
+        self.assertIsNone(self.ns["sensor_channel_snapshot"]()["sensor_session"]["camera_mode"])
+        state.ego = None
+        self.cache.invalidate("camera")
+        self.assertEqual(read().status_code, 409)
+
     def test_lidar_reuses_decoded_points_and_invalidates_during_cleanup(self):
         source = self.cache.register("lidar", 20, 10, {"range": "80"})
         self.ns["lidar_callback"](SimpleNamespace(raw_data=struct.pack("<4f", 5, 0, 0, .5), frame=11), 20, 10, 1, telemetry_source=source)
@@ -288,7 +335,7 @@ class BootstrapTelemetryIntegrationTests(unittest.TestCase):
         self.ns["_realtime_cache"] = SimpleNamespace(read_vehicle=lambda: {
             "ego": {"id": 10}, "connected": True,
             "status_freshness": {"sequence": 7, "age_ms": 123}})
-        load_functions(self.path, {"sensor_channel_snapshot"}, self.ns)
+        load_functions(self.path, {"sensor_channel_snapshot", "camera_view_source"}, self.ns)
         channel = self.ns["sensor_channel_snapshot"]()
         self.assertTrue(channel["sensor_session"]["active"])
         self.assertEqual(channel["sensor_session"]["world_id"], "123")

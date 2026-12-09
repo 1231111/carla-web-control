@@ -10,6 +10,24 @@ from unittest.mock import patch
 import start_all as app
 
 
+class PackagedClients(unittest.TestCase):
+    def test_wheel_requires_target_version_interpreter_and_platform(self):
+        with tempfile.TemporaryDirectory() as directory:
+            package = Path(directory)
+            dist = package / "PythonAPI/carla/dist"
+            dist.mkdir(parents=True)
+            tag = "cp" + "".join(map(str, app.sys.version_info[:2]))
+            platform_tag = app.sysconfig.get_platform().replace("-", "_")
+            for wheel in [f"carla-0.9.16-{tag}-{tag}-{platform_tag}.whl", "carla-1.0-cp310-cp310-win_amd64.whl",
+                          f"carla-1.0-{tag}-{tag}-manylinux_fake.whl"]:
+                (dist / wheel).touch()
+            self.assertIsNone(app.carla_client_wheel(package, "1.0"))
+            expected = dist / f"carla-1.0-{tag}-{tag}-{platform_tag}.whl"
+            expected.touch()
+            self.assertEqual(app.carla_client_wheel(package, "1.0"), expected)
+            self.assertTrue(app.carla_client_wheel(package, "0.9").name.startswith("carla-0.9.16"))
+
+
 class OneClickTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()
@@ -35,9 +53,9 @@ class OneClickTests(unittest.TestCase):
             self.assertTrue(result, name)
             return result
         self.mock(app, "wait_until", side_effect=check_ready)
-        self.mock(app, "prepare_carla")
-        self.mock(app.gateway, "engine_command", return_value=[str(self.home / "CarlaUE4.exe")])
-        self.mock(app.gateway, "engine_ready", side_effect=lambda: self.running.get(2000))
+        self.mock(app, "prepare_carla", return_value=app.client_python(self.directory, "1.0"))
+        self.mock(app.gateway, "engine_command", return_value=[str(self.home / "CarlaUnreal.exe")])
+        self.mock(app.gateway, "engine_ready", side_effect=lambda version: self.running.get(2000))
         self.mock(app, "authenticated_session", side_effect=lambda *args: self.session if self.running.get(8001) == {8001} else None)
         self.mock(app, "gateway_session", return_value=None)
         self.mock(app.gateway, "choose_manifest", return_value=None)
@@ -64,6 +82,8 @@ class OneClickTests(unittest.TestCase):
         self.assertEqual(envs["management"]["AW_HIL_ADAPTER"], "demo")
         self.assertEqual(envs["gateway"]["AISTAR_SESSION_CHECKPOINT_FILE"], str(self.directory / "session-resume.json"))
         self.assertEqual(envs["gateway"]["CARLA_TM_PORT"], "8100")
+        self.assertEqual(Path(envs["gateway"]["PYTHONPATH"].split(os.pathsep)[0]),
+                         app.client_site(app.client_python(self.directory, "1.0")))
         self.assertEqual(self.browser.call_args.args, ("http://127.0.0.1:5173/sim-workstation",))
 
     def test_demo_then_full_starts_only_missing_engine_and_gateway(self):

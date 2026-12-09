@@ -40,15 +40,18 @@ class _Ticket:
 
 class MutationGate:
     def __init__(self, read_source, *, persistent_control=lambda: False, safety_state=lambda: False,
+                 keyboard_active=lambda: False,
                  monotonic=time.monotonic, queue_ttl=5.):
         if not isinstance(queue_ttl, (int, float)) or isinstance(queue_ttl, bool) or not 0 < queue_ttl <= 60:
             raise ValueError("Queue TTL must be within (0, 60] seconds")
         self._source, self._persistent, self._safety_state = read_source, persistent_control, safety_state
+        self._keyboard_active = keyboard_active
         self._clock, self._queue_ttl = monotonic, queue_ttl
         self._lock, self._local = threading.RLock(), threading.local()
         self._owner, self._epoch = None, 0
         self._nonce = object()
         self._legacy, self._execution, self._safety_active = 0, 0, 0
+        self._exclusive_legacy = False
         self._safety_latched = False
 
     def _read_source(self):
@@ -88,6 +91,8 @@ class MutationGate:
         with self._lock:
             if self._owner is not None or self._legacy or self._execution or self._safety_active:
                 self._deny("mutation_busy", "Another operation still owns world mutation")
+            if self._keyboard_active():
+                self._deny("keyboard_active", "Keyboard control must be released before claiming execution")
             if self._persistent():
                 self._deny("persistent_control", "Stop and confirm legacy autopilot/AI control before claiming execution")
             if self._latched():
@@ -138,7 +143,7 @@ class MutationGate:
                     self._execution -= 1
 
     @contextmanager
-    def legacy(self, *, allow_safety=False):
+    def legacy(self, *, allow_safety=False, exclusive=False, keyboard=False):
         with self._lock:
             current = getattr(self._local, "context", None)
             if current is not None:
@@ -148,12 +153,15 @@ class MutationGate:
                     self._deny("safety_latched", "Safety stop blocks ordinary legacy control")
                 ticket, nested = current[1], True
             else:
-                if self._owner is not None or self._execution or self._safety_active:
+                if self._owner is not None or self._execution or self._safety_active or self._exclusive_legacy or (exclusive and self._legacy):
                     self._deny("mutation_busy", "World is owned or a native legacy operation is still in flight")
                 if self._latched() and not allow_safety:
                     self._deny("safety_latched", "Safety stop requires an explicit reset")
+                if self._keyboard_active() and not keyboard:
+                    self._deny("keyboard_active", "Keyboard control must be released before another vehicle operation")
                 ticket = _Ticket(self._nonce, self._epoch, self._read_source())
                 self._local.context = ("legacy", ticket, allow_safety)
+                self._exclusive_legacy = exclusive
                 self._legacy += 1
                 nested = False
         try:
@@ -163,6 +171,8 @@ class MutationGate:
                 with self._lock:
                     self._local.context = None
                     self._legacy -= 1
+                    if exclusive:
+                        self._exclusive_legacy = False
                     if ticket.source != self._read_source():
                         self._epoch += 1
 
@@ -173,7 +183,7 @@ class MutationGate:
             return _Ticket(self._nonce, self._epoch, self._read_source(), deadline=self._clock() + self._queue_ttl)
 
     @contextmanager
-    def queued(self, ticket):
+    def queued(self, ticket, *, exclusive=False):
         with self._lock:
             if (not isinstance(ticket, _Ticket) or ticket.nonce is not self._nonce or ticket.owner is not None or ticket.deadline is None
                     or ticket.epoch != self._epoch or ticket.source != self._read_source()):
@@ -182,7 +192,7 @@ class MutationGate:
                 self._deny("queued_expired", "Queued operation expired before it could execute")
             # Admit atomically with the queue-ticket check, without holding the
             # short metadata lock across the native operation itself.
-            context = self.legacy()
+            context = self.legacy(exclusive=exclusive)
             context.__enter__()
         try:
             yield ticket

@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field
 from application.ego_vehicle_control_service import EgoVehicleControlService
 from application.task_app_service import TaskAppService
 from application.runtime.engine_session import EngineSessionService
+from application.runtime.keyboard_control import KeyboardControl
 from application.runtime.mutation_gate import MutationDenied, MutationGate
 from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
 from application.runtime.execution_service import ExecutionService
@@ -42,7 +43,7 @@ from application.runtime.participant_plans import ParticipantPlans
 from infrastructure.carla.participant_adapter import CarlaParticipantAdapter
 from interfaces.http.participant_controller import participant_router
 from domain.simulation_entity.models import ManualEgoVehicleControlCommand
-from infrastructure.carla.opendrive_geometry import OpenDriveGeometry
+from infrastructure.carla.opendrive_geometry import RoadMapCache
 from infrastructure.carla.traffic_light_geometry import TrafficLightGeometry
 from infrastructure.carla.camera_geometry import CameraGeometry, relative_camera_mount
 from infrastructure.carla.sensor_telemetry import SensorTelemetry
@@ -76,7 +77,7 @@ from interfaces.http import result_controller
 from interfaces.http.result_controller import ResultControllerDependencies
 from interfaces.websocket import realtime_gateway
 from interfaces.websocket.realtime_gateway import RealtimeGatewayDependencies
-from shared.config import DEFAULT_CARLA_ROOT, load_carla_settings, resolve_carla_executable
+from shared.config import load_carla_settings
 from shared.errors import TrafficManagerBindError
 
 
@@ -87,7 +88,8 @@ logging.basicConfig(
 logger = logging.getLogger("aistar.backend")
 
 
-CARLA_ROOT = Path(os.environ.get("CARLA_ROOT", DEFAULT_CARLA_ROOT)).resolve()
+CARLA_SETTINGS = load_carla_settings()
+CARLA_ROOT = CARLA_SETTINGS.root
 CARLA_HOST = os.environ.get("CARLA_HOST", "127.0.0.1")
 CARLA_PORT = int(os.environ.get("CARLA_PORT", "2000"))
 CARLA_TM_PORT = int(os.environ.get("CARLA_TM_PORT", "8100"))
@@ -112,13 +114,12 @@ LIDAR_SWEEP_DEFAULT_PERIOD = 0.1
 # 最多多等一个窗口（≤0.2 s），保证每次发布的都是完整一圈。
 LIDAR_AZIMUTH_BINS = 36
 LIDAR_SWEEP_MAX_WINDOWS = 2
-CARLA_EXE = resolve_carla_executable(CARLA_ROOT)
+CARLA_EXE = CARLA_SETTINGS.executable
 DATA_DIR = Path(os.environ.get("AISTAR_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
 DATA_FILE = DATA_DIR / "platform_state.json"
 ASSET_DIR = DATA_DIR / "assets"
 PEDESTRIAN_ASSET_DIR = ASSET_DIR / "pedestrians"
 ENTITY_MODEL_ASSET_DIR = ASSET_DIR / "entity-models"
-CARLA_SETTINGS = load_carla_settings()
 # 渲染档位统一在 shared/config.py 里定义（CARLA_RENDER_PROFILE 或一键启动的
 # --render 选择），这里只取结果，不再写死 -quality-level=Epic。
 # 画质只决定引擎渲染管线（Lumen/VSM/Nanite 采样）与离屏窗口尺寸，传感器
@@ -134,6 +135,7 @@ traffic_manager_adapter = CarlaTrafficManagerAdapter(CARLA_SETTINGS)
 STREAM_PRESETS: dict[str, dict] = {
     "fast": {"preset": "fast", "width": 960, "height": 540, "fps": 15, "quality": 66, "fov": 82},
     "balanced": {"preset": "balanced", "width": 1280, "height": 720, "fps": 20, "quality": 74, "fov": 86},
+    "720p30": {"preset": "720p30", "width": 1280, "height": 720, "fps": 30, "quality": 74, "fov": 86},
     "sharp": {"preset": "sharp", "width": 1280, "height": 720, "fps": 20, "quality": 82, "fov": 88},
     "ultra": {"preset": "ultra", "width": 1600, "height": 900, "fps": 24, "quality": 88, "fov": 90},
     "2k": {"preset": "2k", "width": 2560, "height": 1440, "fps": 15, "quality": 90, "fov": 90},
@@ -287,6 +289,7 @@ class CarlaState:
     ego: Any | None = None
     camera: Any | None = None
     camera_anchor: Any | None = None
+    camera_view_registration: tuple[str, tuple[int, int, int, bool]] | None = None
     collision_sensor: Any | None = None
     traffic_manager: Any | None = None
     traffic_manager_port: int = CARLA_TM_PORT
@@ -407,9 +410,11 @@ mutation_gate = MutationGate(
                           for kind, actor in list(state.sensor_actors.items())))),
     persistent_control=lambda: bool(state.autopilot_enabled or state.ai_loop.get("enabled")),
     safety_state=lambda: state.emergency_stop_active,
+    keyboard_active=lambda: keyboard_control.active,
 )
 _pipeline_metrics = LatencyMetrics()
 _traffic_light_geometry = TrafficLightGeometry()
+_road_map_cache = RoadMapCache()
 _camera_geometry = CameraGeometry()
 _sensor_telemetry = SensorTelemetry()
 _connection_health = ConnectionHealth()
@@ -950,10 +955,24 @@ def register_sensor_telemetry(sensor_type, actor, parent, *, requires_ego=True):
     """Registration uses local Actor attributes, never a second engine listener."""
     token = _sensor_telemetry.register(sensor_type, actor.id, parent.id if parent else None,
                                       getattr(actor, "attributes", {}), requires_ego=requires_ego)
+    if sensor_type == "camera":
+        state.camera_view_registration = (str(getattr(state.world, "id", "")), token)
     detector = globals().get("_camera_detector")
     if sensor_type == "camera" and detector is not None:
         detector.set_source(token)
     return token
+
+
+def camera_view_source():
+    """Read the mount registered for the current world without any native lookup."""
+    registration = getattr(state, "camera_view_registration", None)
+    if not registration or state.world is None:
+        return None
+    world_id, token = registration
+    if (world_id != str(state.world.id) or not telemetry_source_matches("camera", token)
+            or (not token[3] and state.ego is not None)):
+        return None
+    return registration
 
 
 def telemetry_source_matches(sensor_type, source):
@@ -1012,6 +1031,8 @@ def sensor_channel_snapshot():
     health = connection_health_snapshot(runtime, include_sensors=False, expected_world=world)
     rpc_connected = health["connected"]
     active = bool(world is not None and ego is not None and rpc_connected)
+    camera_source = camera_view_source() if rpc_connected else None
+    mount = camera_source[1] if camera_source else None
     cache = globals().get("_fast_vehicle_cache") or globals().get("_realtime_cache")
     vehicle = cache.read_vehicle() if cache is not None else None
     if vehicle is not None:
@@ -1023,6 +1044,9 @@ def sensor_channel_snapshot():
             vehicle.update(connected=False, ego=None)
     result = {"sensor_session": {"world_id": str(getattr(world, "id", "")),
                 "ego_id": getattr(ego, "id", None), "camera_id": getattr(camera, "id", None),
+                "camera_parent_id": mount[1] if mount else None,
+                "camera_generation": mount[2] if mount else None,
+                "camera_mode": ("ego" if mount[3] else "spectator") if mount else None,
                 "active": active,
                 "observed_at": time.time()},
             "engine_health": {**health, "world_id": str(getattr(world, "id", "")),
@@ -1030,23 +1054,42 @@ def sensor_channel_snapshot():
             "vehicle_status": vehicle,
             "sensor_telemetry": latest_sensor_telemetry_snapshot(),
             "camera_detection": _camera_detector.snapshot()}
-    if state.world is not world or state.ego is not ego or state.camera is not camera:
+    if (state.world is not world or state.ego is not ego or state.camera is not camera
+            or (rpc_connected and camera_view_source() != camera_source)):
         raise ValueError("Sensor channel source changed during collection")
     return result
 
 
 @mutation_gate.protect
 def configure_stream_value(preset: str):
-    state.stream_config = dict(STREAM_PRESETS.get(preset, STREAM_PRESETS[DEFAULT_STREAM_PRESET]))
+    requested = dict(STREAM_PRESETS.get(preset, STREAM_PRESETS[DEFAULT_STREAM_PRESET]))
+    if state.world is not None:
+        operation = submit_carla_operation(
+            "stream", "重建相机视频流", lambda: apply_stream_config(requested))
+        return {**operation, "stream": requested}
+    return apply_stream_config(requested)
+
+
+@mutation_gate.protect
+def apply_stream_config(requested: dict):
+    previous = state.stream_config
+    world, ego = state.world, state.ego
+    if requested == previous and (world is None or state.camera is not None):
+        return {"ok": True, "stream": previous}
+    if world is not None and not spawn_camera(attached=ego is not None, stream_config=requested):
+        error = state.last_error or "相机重建失败"
+        restored = state.world is world and state.ego is ego and state.camera is not None
+        if not restored and state.world is world and state.ego is ego:
+            restored = spawn_camera(attached=ego is not None)
+        state.last_error = error
+        return {"ok": False, "error": error, "stream": previous, "camera_restored": restored}
+    state.stream_config = requested
     state.last_frame_time = 0.0
     state.frame_count = 0
     state.encoded_fps = 0.0
     state.fps_window_started = time.time()
-    if state.world is not None:
-        submit_carla_operation("stream", "重建相机视频流", lambda: {"ok": spawn_camera(attached=state.ego is not None), "stream": state.stream_config})
-    record_event("stream", f"视频流模式已设置为 {state.stream_config['preset']}", state.stream_config)
-    save_persistent_state()
-    return {"ok": True, "stream": state.stream_config}
+    record_event("stream", f"视频流模式已设置为 {requested['preset']}", requested)
+    return {"ok": True, "stream": requested}
 
 
 def collision_source():
@@ -1520,6 +1563,61 @@ ego_vehicle_control_service = EgoVehicleControlService(
     mutation_gate=mutation_gate,
     enforce_emergency_stop=lambda reason: apply_ego_emergency_brake(reason),
 )
+
+
+def keyboard_source():
+    world, ego, connected_at = state.world, state.ego, state.connected_at
+    if world is None or ego is None or connected_at is None:
+        return None
+    return str(world.id), ego.id, connected_at, id(world), id(ego)
+
+
+def apply_keyboard_control(command):
+    ego = state.ego
+    source = keyboard_source()
+    if ego is None or source is None or carla is None:
+        raise MutationDenied("source_changed", "当前自车无法接收键盘控制。")
+    if command.throttle > 0:
+        frame = truth_frame_snapshot()
+        sample = frame.find(ego.id) if frame is not None else None
+        # A prior brake/release command may already have changed the reported
+        # gear while the vehicle is still moving in the opposite direction.
+        rolling_speed = None
+        if sample is not None:
+            velocity = sample.get_velocity()
+            forward = sample.get_transform().get_forward_vector()
+            rolling_speed = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z
+        if rolling_speed is None or not math.isfinite(rolling_speed):
+            command = ManualEgoVehicleControlCommand(0, command.steer, 1, reverse=command.reverse)
+        elif abs(rolling_speed) > .35 and (rolling_speed < 0) != command.reverse:
+            command = ManualEgoVehicleControlCommand(0, command.steer, 1, reverse=rolling_speed < 0)
+    result = ego_vehicle_control_service.apply_manual_ego_vehicle_control(command, carla)
+    # Collision braking can acquire priority during a native RPC. Ensure an
+    # in-flight keyboard command cannot be the last write to the stopped actor.
+    if mutation_gate.snapshot()["safetyLatched"] and keyboard_source() == source:
+        apply_ego_emergency_brake(state.emergency_stop_reason or "安全停车已触发")
+    if not result.ok:
+        raise RuntimeError(result.error)
+
+
+def keyboard_source_replaced(source):
+    # Only used after a failed timeout brake. An unreachable server is unknown,
+    # but a verified new world or removed Actor lets ordinary recovery proceed.
+    client = state.client
+    if client is None:
+        return False
+    try:
+        world = client.get_world()
+        return str(world.id) != source[0] or world.get_actor(source[1]) is None
+    except Exception:
+        return False
+
+
+keyboard_control = KeyboardControl(
+    mutation_gate, keyboard_source, apply_keyboard_control,
+    can_drive=lambda: not state.ai_loop.get("enabled"),
+    source_replaced=keyboard_source_replaced,
+)
 task_app_service = TaskAppService()
 app = FastAPI(title="AI-STAR CARLA Web Console", version="0.2.0")
 
@@ -1532,6 +1630,7 @@ async def mutation_denied_response(request, exc):
 @app.on_event("startup")
 def startup_auto_start_carla():
     global _reconnect_thread
+    keyboard_control.start()
     _camera_detector.start()
     _fast_vehicle_cache.start()
     resume_file = os.environ.get("AISTAR_RESUME_SESSION_FILE")
@@ -1552,6 +1651,7 @@ def startup_auto_start_carla():
 def shutdown_carla_reconnect_guard():
     # Never destroy the engine's world merely because the API is stopping.
     _reconnect_stop.set()
+    keyboard_control.close()
     participant_plans.close()
     realtime_gateway.stop_realtime_gateway()
     _fast_vehicle_cache.stop()
@@ -1570,11 +1670,13 @@ ego_vehicle_controller.configure_dependencies(EgoVehicleControllerDependencies(
     get_traffic_manager_port=lambda: state.traffic_manager_port,
     set_last_error=set_last_error,
     build_actor_snapshot=lambda actor: actor_snapshot(actor),
+    submit_keyboard=keyboard_control.submit,
 ))
 app.include_router(ego_vehicle_controller.router)
 task_controller.configure_dependencies(TaskControllerDependencies(
     task_service=task_app_service,
     ensure_world=lambda: ensure_world(),
+    current_world=lambda: state.world,
     get_carla_module=lambda: carla,
     get_ego_vehicle=get_ego_vehicle,
     set_ego_vehicle=set_ego_vehicle,
@@ -1602,6 +1704,7 @@ runtime_controller.configure_dependencies(RuntimeControllerDependencies(
     status_snapshot=lambda: _realtime_cache.read(),
     status_full_snapshot=lambda: status_snapshot(True),
     runtime_status=lambda: runtime_status(),
+    server_version=lambda: client.get_server_version() if (client := state.client) is not None else None,
     start_runtime=lambda: start_carla_runtime(),
     stop_runtime=lambda: stop_carla_runtime(),
     restart_runtime=lambda: restart_carla_runtime(),
@@ -1762,10 +1865,13 @@ def load_persistent_state():
         state.scenarios = data.get("scenarios") or []
         state.users = data.get("users") or state.users
         state.event_log = data.get("event_log") or []
-        state.stream_config.update(data.get("stream_config") or {})
-        if int(state.stream_config.get("width", 0)) > 2560 or int(state.stream_config.get("fps", 0)) > 24:
-            # 持久化里出现档位表之外的分辨率/帧率（手工改坏或旧版本残留）就回落默认档。
-            state.stream_config = dict(STREAM_PRESETS[DEFAULT_STREAM_PRESET])
+        stream = {**state.stream_config, **(data.get("stream_config") or {})}
+        # Keep older persisted settings and only allow the explicit 720p30 profile above 24 Hz.
+        if (int(stream.get("width", 0)) > 2560 or
+                ((int(stream.get("fps", 0)) > 24 or stream.get("preset") == "720p30") and
+                 stream != STREAM_PRESETS["720p30"])):
+            stream = dict(STREAM_PRESETS[DEFAULT_STREAM_PRESET])
+        state.stream_config = stream
     except Exception as exc:
         state.last_error = f"读取平台状态失败：{exc}"
 
@@ -1829,7 +1935,7 @@ def carla_worker_loop():
                     item["queue_position"] = index
                 state.operation = op
             set_phase("后台操作执行中", op["detail"])
-            with mutation_gate.queued(ticket):
+            with mutation_gate.queued(ticket, exclusive=op["name"] == "stream"):
                 result = func()
                 checkpoint_session()
             with state.state_lock:
@@ -1900,27 +2006,46 @@ def carla_processes():
 def carla_processes_fast():
     if os.name != "nt":
         return []
+    import ctypes
+    from ctypes import wintypes
+
+    class ProcessEntry(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * wintypes.MAX_PATH),
+        ]
+
     try:
-        # tasklist 按本机 ANSI 代码页输出（中文 Windows 是 GBK）。若用 text=True，
-        # Python 3.15 的 UTF-8 模式会在管道读取线程里抛 UnicodeDecodeError：
-        # runtime_status 每 10s 调一次，等于每 10s 漏一个线程，最终把进程拖垮
-        # （实测 3.5 小时泄漏近 700 个线程，进程以 0xC0000374 堆损坏退出）。
-        output = subprocess.check_output(
-            ["tasklist", "/FO", "CSV", "/NH"],
-            encoding="mbcs",
-            errors="replace",
-            stderr=subprocess.DEVNULL,
-            timeout=1.2,
-        ).strip()
-        if not output or "INFO:" in output:
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        snapshot = kernel.CreateToolhelp32Snapshot
+        snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+        snapshot.restype = wintypes.HANDLE
+        first, next_process = kernel.Process32FirstW, kernel.Process32NextW
+        for step in (first, next_process):
+            step.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+            step.restype = wintypes.BOOL
+        close = kernel.CloseHandle
+        close.argtypes = [wintypes.HANDLE]
+        close.restype = wintypes.BOOL
+        handle = snapshot(0x00000002, 0)  # TH32CS_SNAPPROCESS
+        if handle in (None, wintypes.HANDLE(-1).value):
             return []
-        rows = []
-        for line in output.splitlines():
-            parts = [item.strip().strip('"') for item in line.split('","')]
-            if len(parts) >= 2 and parts[0].lower().startswith(("carlaue4", "carlaunreal")):
-                rows.append({"pid": int(parts[1]), "name": parts[0], "path": None})
-        return rows
-    except Exception:
+        try:
+            entry = ProcessEntry(dwSize=ctypes.sizeof(ProcessEntry))
+            rows = []
+            valid = first(handle, ctypes.byref(entry))
+            while valid:
+                name = entry.szExeFile
+                if name.lower().startswith(("carlaue4", "carlaunreal")):
+                    rows.append({"pid": entry.th32ProcessID, "name": name, "path": None})
+                valid = next_process(handle, ctypes.byref(entry))
+            return rows
+        finally:
+            close(handle)
+    except (AttributeError, OSError):
         return []
 
 
@@ -2018,6 +2143,8 @@ def clear_runtime_session():
         telemetry.clear()
     state.client = None
     state.world = None
+    if had_session:
+        _road_map_cache.clear()
     state.ego = None
     state.camera = None
     state.camera_anchor = None
@@ -2441,6 +2568,7 @@ def cleanup_actor(actor):
 
 @mutation_gate.protect
 def cleanup_camera():
+    state.camera_view_registration = None
     detector = globals().get("_camera_detector")
     if detector is not None:
         detector.set_source(None)
@@ -2450,8 +2578,10 @@ def cleanup_camera():
     telemetry = globals().get("_sensor_telemetry")
     if telemetry is not None:
         telemetry.invalidate("camera")
-    cleanup_actor(state.camera)
-    cleanup_actor(state.camera_anchor)
+    camera, anchor = state.camera, state.camera_anchor
+    cleanup_actor(camera)
+    cleanup_actor(anchor)
+    state.actors[:] = [actor for actor in state.actors if actor is not camera and actor is not anchor]
     state.camera = None
     state.camera_anchor = None
     state.frozen_camera_frame = None
@@ -2551,7 +2681,7 @@ def cache_camera_ego_exclusion(source, mount=None):
     return geometry
 
 
-def camera_callback(image, telemetry_source=None):
+def camera_callback(image, telemetry_source=None, stream_config=None):
     started = time.perf_counter()
     shared_image = None
     encoder = globals().get("_live_video_encoder")
@@ -2582,7 +2712,8 @@ def camera_callback(image, telemetry_source=None):
         state.has_frame = True
         if encoder is not None and telemetry_source is not None:
             encoder.set_source(telemetry_source)
-            encoder.submit_image(shared_image, telemetry_source, state.stream_config, config)
+            encoder.submit_image(shared_image, telemetry_source,
+                                 state.stream_config if stream_config is None else stream_config, config)
     except Exception as exc:
         telemetry = globals().get("_sensor_telemetry")
         if telemetry is not None and telemetry_source is not None:
@@ -2623,40 +2754,56 @@ def initialize_camera_encoder():
 
 
 @mutation_gate.protect
-def spawn_camera(attached: bool = False):
+def spawn_camera(attached: bool = False, *, stream_config: dict | None = None):
     world = ensure_world()
     if not world or carla is None:
         return False
-    cleanup_camera()
-    blueprint = world.get_blueprint_library().find("sensor.camera.rgb")
-    blueprint.set_attribute("image_size_x", str(int(state.stream_config.get("width", 960))))
-    blueprint.set_attribute("image_size_y", str(int(state.stream_config.get("height", 540))))
-    blueprint.set_attribute("fov", str(int(state.stream_config.get("fov", 86))))
-    blueprint.set_attribute("sensor_tick", str(1.0 / max(float(state.stream_config.get("fps", 15)), 1.0)))
+    config = state.stream_config if stream_config is None else stream_config
+    camera = anchor = None
     try:
+        if stream_config is None:
+            cleanup_camera()
+        blueprint = world.get_blueprint_library().find("sensor.camera.rgb")
+        blueprint.set_attribute("image_size_x", str(int(config.get("width", 960))))
+        blueprint.set_attribute("image_size_y", str(int(config.get("height", 540))))
+        blueprint.set_attribute("fov", str(int(config.get("fov", 86))))
+        blueprint.set_attribute("sensor_tick", str(1.0 / max(float(config.get("fps", 15)), 1.0)))
         if attached and state.ego is not None:
             transform = ego_follow_camera_transform()
-            state.camera = world.spawn_actor(blueprint, transform, attach_to=state.ego)
-            _camera_geometry.register_mount(state.camera, state.ego, transform, getattr(world, "id", id(world)))
+            parent = state.ego
+            camera = world.spawn_actor(blueprint, transform, attach_to=parent)
         else:
             transform = spectator_transform()
-            state.camera_anchor = world.spawn_actor(world.get_blueprint_library().find("sensor.other.gnss"), transform)
-            state.camera = world.spawn_actor(blueprint, carla.Transform(), attach_to=state.camera_anchor)
-            state.actors.append(state.camera_anchor)
-        parent = state.ego if attached and state.ego is not None else state.camera_anchor
-        telemetry_source = register_sensor_telemetry("camera", state.camera, parent,
-                                                     requires_ego=bool(attached and state.ego is not None))
+            anchor = world.spawn_actor(world.get_blueprint_library().find("sensor.other.gnss"), transform)
+            parent = anchor
+            camera = world.spawn_actor(blueprint, carla.Transform(), attach_to=parent)
+        if stream_config is not None:
+            # A failed native switch leaves the previous camera and its listeners in place.
+            cleanup_camera()
+        state.camera, state.camera_anchor = camera, anchor
+        if anchor is not None:
+            state.actors.append(anchor)
+        else:
+            _camera_geometry.register_mount(camera, parent, transform, getattr(world, "id", id(world)))
+        telemetry_source = register_sensor_telemetry("camera", camera, parent, requires_ego=anchor is None)
         capture_exclusion = globals().get("cache_camera_ego_exclusion")
         if capture_exclusion is not None:
-            capture_exclusion(telemetry_source, mount=transform if attached else None)
-        state.camera.listen(lambda image, source=telemetry_source: camera_callback(image, source))
-        state.actors.append(state.camera)
+            capture_exclusion(telemetry_source, mount=transform if anchor is None else None)
+        camera.listen(lambda image, source=telemetry_source: camera_callback(image, source, config))
+        state.actors.append(camera)
         initialize_camera_encoder()
         set_phase("等待摄像机帧", "摄像机已创建，等待第一帧图像")
-        checkpoint_session()
+        if stream_config is None:
+            checkpoint_session()
         return True
     except Exception as exc:
-        _sensor_telemetry.mark_error("camera", str(exc))
+        if camera is not None and state.camera is camera:
+            cleanup_camera()
+        else:
+            cleanup_actor(camera)
+            cleanup_actor(anchor)
+        if state.camera is None:
+            _sensor_telemetry.mark_error("camera", str(exc))
         state.last_error = f"相机生成失败：{exc}"
         return False
 
@@ -2705,6 +2852,12 @@ def resume_existing_session(manifest_path):
             state.camera_anchor = resolved.get("camera_anchor")
             state.sensor_actors = dict(resolved["sensors"])
             state.collision_sensor = resolved["collision"]
+            # Resume the source-bound control interlock before any listener is rebound.
+            stop = manifest.get("safety_stop")
+            if stop:
+                state.emergency_stop_reason = stop["reason"]
+                state.emergency_stop_actor = stop.get("actor_id")
+                state.emergency_stop_active = True
             camera_parent = state.ego if state.ego is not None else state.camera_anchor
             state.actors = [camera_parent, state.camera, *state.sensor_actors.values()]
             if state.collision_sensor is not None:
@@ -2735,7 +2888,7 @@ def resume_existing_session(manifest_path):
             state.connected_at = time.time()
             state.last_map = Path(world.get_map().name).stem
             state.last_maps = [state.last_map]
-            state.last_error = None
+            state.last_error = state.emergency_stop_reason if getattr(state, "emergency_stop_active", False) else None
             state.resume_failed = False
             refresh = globals().get("refresh_derived_sensors")
             if refresh is not None:
@@ -3108,9 +3261,23 @@ def truth_actor_snapshot(actor, frame_snapshot):
         if frame is None:
             return None, None
         transform = frame.get_transform()
-        return actor_snapshot(actor, transform=transform, velocity=frame.get_velocity()), transform
+        snapshot = actor_snapshot(actor, transform=transform, velocity=frame.get_velocity())
     except Exception:
         return None, None
+    if snapshot is not None:
+        try:
+            # Project the same ActorSnapshot's world acceleration onto the
+            # vehicle forward axis. The IMU reports separate, raw specific force.
+            acceleration = frame.get_acceleration()
+            forward = transform.get_forward_vector()
+            longitudinal = acceleration.x * forward.x + acceleration.y * forward.y + acceleration.z * forward.z
+            if math.isfinite(longitudinal):
+                snapshot.update(longitudinal_acceleration_mps2=longitudinal,
+                                acceleration_source="carla_actor_snapshot")
+        except (AttributeError, TypeError, ValueError, RuntimeError):
+            # Older CARLA builds and invalid samples leave only this metric unavailable.
+            pass
+    return snapshot, transform
 
 
 def camera_geometry_snapshot(frame_snapshot=None, ego_transform=None):
@@ -3479,15 +3646,16 @@ def status_full():
     return status_snapshot(include_world_details=True)
 
 
-def lidar_points():
+def lidar_points(after_scan: str | None = None):
     """返回传感器局部 XYZ 与逐点强度（CARLA：x 前向、y 右向、z 向上）。
 
     双屏 RViz 视图轮询本接口。无数据时返回 ok:false 而不是 500。
     points 保持三列兼容；intensities 与 points 按索引一一对应。
     """
     with state.lidar_lock:
-        points = list(state.lidar_points)
-        intensities = list(state.lidar_intensities)
+        # Publishers replace both lists together and never mutate a published sweep.
+        points = state.lidar_points
+        intensities = state.lidar_intensities
         raw_count = state.lidar_raw_count
         measurement_pose = state.lidar_measurement_pose
         measurement_timestamp = state.lidar_measurement_timestamp
@@ -3496,6 +3664,7 @@ def lidar_points():
         updated_at = state.lidar_updated_at
         frame = state.lidar_frame
         sweep_report = dict(state.lidar_sweep_report) if state.lidar_sweep_report else None
+        world, ego_actor = getattr(state, "world", None), state.ego
     if not source_valid:
         points = []
         intensities = []
@@ -3503,6 +3672,18 @@ def lidar_points():
         measurement_pose = None
         measurement_timestamp = None
         sweep_report = None
+    ego = actor_snapshot(ego_actor)
+    cursor = None
+    if source_valid and points and world is not None and ego and ego.get("id") == source[1]:
+        cursor = ":".join(map(str, (engine_session_service.gateway_id, world.id, *source, frame)))
+        if after_scan == cursor and measurement_pose is not None and ego.get("location"):
+            # Preserve the viewer's orphan/geometry check even for an unchanged sweep.
+            sensor, vehicle = measurement_pose["location"], ego["location"]
+            tolerance = max(3, abs(ego.get("speed_mps") or 0) * 3)
+            if math.hypot(sensor["x"] - vehicle["x"], sensor["y"] - vehicle["y"]) <= tolerance:
+                with state.lidar_lock:
+                    if state.world is world and state.ego is ego_actor and lidar_source_matches(source) and state.lidar_frame == frame:
+                        return None
     # How old the published sweep is in simulation time. A whole revolution takes
     # ~0.11 s and the decode/publish pipeline adds its own latency, so the cloud
     # describes the world a moment before it arrives. Clients that place a scan in
@@ -3524,7 +3705,7 @@ def lidar_points():
     payload = {
         "points": points, "intensities": intensities, "count": len(points),
         "raw_count": raw_count, "updated_at": updated_at, "frame": frame,
-        "ego": actor_snapshot(state.ego),
+        "ego": ego,
         "metadata": {
             "coordinate_frame": "sensor", "handedness": "left",
             "axes": {"x": "forward", "y": "right", "z": "up"}, "units": "m",
@@ -3544,6 +3725,8 @@ def lidar_points():
             "sweep": sweep_report,
         },
     }
+    if cursor is not None:
+        payload["metadata"]["scan_cursor"] = cursor
     if not points:
         error = "暂无激光雷达数据" if source_valid else "LiDAR 尚未挂载到当前被测车辆"
         return {"ok": False, "error": error, **payload}
@@ -3551,10 +3734,13 @@ def lidar_points():
 
 
 @app.get("/api/lidar")
-def lidar_points_response():
+def lidar_points_response(after_scan: str | None = None):
     # This sync handler runs in FastAPI's worker pool. Do not pass the large
     # nested payload back to event-loop jsonable_encoder for another traversal.
-    return json_response(lidar_points())
+    payload = lidar_points(after_scan)
+    if payload is None:
+        return Response(status_code=204, headers={"Cache-Control": "no-store"})
+    return json_response(payload)
 
 
 @app.get("/api/sensors/telemetry")
@@ -3567,12 +3753,42 @@ async def camera_detection():
     return _camera_detector.snapshot()
 
 
+@app.get("/api/camera/frame.jpg")
+async def camera_observer_frame(world_id: str, camera_id: int, parent_id: int, generation: int,
+                                after_frame: int | None = None, wait_ms: int = 0):
+    """Serve a current raw camera JPEG without creating any CARLA Actors or listeners."""
+    headers = {"Cache-Control": "no-store"}
+    registration = camera_view_source()
+    if (not registration or registration[0] != world_id
+            or registration[1][:3] != (camera_id, parent_id, generation)
+            or not connection_health_snapshot(state.runtime_cache, include_sensors=False)["connected"]):
+        return Response(status_code=409, headers=headers)
+    if wait_ms > 0:
+        packet = await _live_video_encoder.wait_snapshot_jpeg(registration[1], after_frame, wait_ms)
+    else:
+        packet = _live_video_encoder.snapshot_jpeg(registration[1])
+    if (camera_view_source() != registration or (wait_ms > 0
+            and not connection_health_snapshot(state.runtime_cache, include_sensors=False)["connected"])):
+        return Response(status_code=409, headers=headers)
+    if packet is None or (after_frame is not None and packet[0] <= after_frame):
+        return Response(status_code=204, headers=headers)
+    frame, jpeg = packet
+    headers["X-AIStar-Frame"] = str(frame)
+    return Response(content=jpeg, media_type="image/jpeg", headers=headers)
+
+
 @app.get("/api/camera/detection/frame.jpg")
 async def camera_detection_frame(frame: int, camera_id: int, generation: int,
-                                 latest: bool = False, parent_id: int | None = None):
+                                 latest: bool = False, parent_id: int | None = None,
+                                 world_id: str | None = None):
     # These methods only read a bounded local cache. Running them directly on
     # ASGI avoids two worker-pool handoffs behind busy sensor/native threads.
     headers = {"Cache-Control": "no-store"}
+    if world_id is not None:
+        registration = camera_view_source()
+        if (not registration or registration[0] != world_id
+                or registration[1][:3] != (camera_id, parent_id, generation)):
+            return Response(status_code=409, headers=headers)
     if latest:
         current, jpeg = _camera_detector.frame_packet(frame, camera_id=camera_id,
             generation=generation, parent_id=parent_id, latest=True)
@@ -3583,7 +3799,8 @@ async def camera_detection_frame(frame: int, camera_id: int, generation: int,
     else:
         current = _camera_detector.snapshot()
         jpeg = _camera_detector.preview(frame, camera_id=camera_id, generation=generation)
-    if (current.get("camera_id") != camera_id or current.get("generation") != generation
+    if ((world_id is not None and camera_view_source() != registration)
+            or current.get("camera_id") != camera_id or current.get("generation") != generation
             or (parent_id is not None and current.get("parent_id") != parent_id)):
         return Response(status_code=409)
     return Response(content=jpeg or b"", status_code=200 if jpeg else 404,
@@ -3606,7 +3823,7 @@ def lidar_road_geometry():
     坐标约定：全部输出 ego 局部坐标 [前向, 右向, 向上]，与 /api/lidar 的点云、
     /api/legacy/status 的 actor 位置同一套变换，前端可直接叠加。
     """
-    world = ensure_world()
+    world = state.world
     ego = state.ego
     if not world or carla is None or ego is None:
         return {
@@ -3614,13 +3831,7 @@ def lidar_road_geometry():
             "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": [],
         }
     try:
-        carla_map = world.get_map()
-        geometry = OpenDriveGeometry.for_map(carla_map)
-        if geometry is None:
-            return {
-                "ok": False, "error": "当前地图没有可用的 OpenDRIVE 描述",
-                "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": [],
-            }
+        episode = world.id
         frame_snapshot = truth_frame_snapshot()
         ego_frame = frame_snapshot.find(ego.id) if frame_snapshot is not None else None
         if frame_snapshot is not None and ego_frame is None:
@@ -3628,20 +3839,8 @@ def lidar_road_geometry():
                     "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": [],
                     **truth_frame_metadata(frame_snapshot)}
         ego_transform = ego_frame.get_transform() if ego_frame is not None else ego.get_transform()
-        try:
-            crosswalk_points = carla_map.get_crosswalks()
-        except Exception:
-            crosswalk_points = None
-
-        data = geometry.snapshot(
-            ego_transform.location.x,
-            ego_transform.location.y,
-            ego_transform.rotation.yaw,
-            max_ahead=90.0,
-            max_behind=45.0,
-            max_lateral=60.0,
-            crosswalk_world_points=crosswalk_points,
-        )
+        data = _road_map_cache.snapshot(world, ego_transform.location.x,
+                                        ego_transform.location.y, ego_transform.rotation.yaw)
 
         data["ok"] = True
         data["traffic_lights"] = _traffic_light_geometry.snapshot(world, ego_transform)
@@ -3649,6 +3848,9 @@ def lidar_road_geometry():
         data["ego"] = actor_snapshot(ego, transform=ego_transform,
             velocity=ego_frame.get_velocity() if ego_frame is not None else None)
         data.update(truth_frame_metadata(frame_snapshot))
+        if state.world is not world or state.ego is not ego or world.id != episode:
+            return {"ok": False, "error": "道路读取期间世界或自车已变化",
+                    "surfaces": [], "markings": [], "crosswalks": [], "traffic_lights": []}
         return data
     except Exception as exc:
         log_backend_exception("lidar_road_geometry", exc)
@@ -4049,16 +4251,7 @@ def maps():
 @app.post("/api/legacy/stream")
 @mutation_gate.protect
 def configure_stream(command: LegacyConfigureVideoStreamRequest):
-    state.stream_config = dict(STREAM_PRESETS.get(command.preset, STREAM_PRESETS[DEFAULT_STREAM_PRESET]))
-    state.last_frame_time = 0.0
-    state.frame_count = 0
-    state.encoded_fps = 0.0
-    state.fps_window_started = time.time()
-    if state.world is not None:
-        submit_carla_operation("stream", "重建相机视频流", lambda: {"ok": spawn_camera(attached=state.ego is not None), "stream": state.stream_config})
-    record_event("stream", f"视频流模式已设置为 {state.stream_config['preset']}", state.stream_config)
-    save_persistent_state()
-    return {"ok": True, "stream": state.stream_config}
+    return configure_stream_value(command.preset)
 
 
 @app.post("/api/legacy/bsm")

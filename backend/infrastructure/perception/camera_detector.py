@@ -32,7 +32,16 @@ PREVIEW_MAX_AGE = 2.0
 
 
 def _read_exact(stream, count):
-    chunks = bytearray()
+    if count <= 0:
+        return b''
+    first = stream.read(count)
+    if not first:
+        raise EOFError('Camera inference process closed its output')
+    # Buffered process pipes normally return the entire payload at once. Keep
+    # that bytes object instead of copying every raw BGRA frame twice.
+    if len(first) == count:
+        return first
+    chunks = bytearray(first)
     while len(chunks) < count:
         part = stream.read(count - len(chunks))
         if not part:

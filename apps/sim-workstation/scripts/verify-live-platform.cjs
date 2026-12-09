@@ -193,7 +193,7 @@ async function main() {
   phase='control-readonly'; await page.locator('a[href="/closed-loop"]').first().click(); await page.getByTestId('live-control-view').waitFor();
   await until(async()=> (await snapshot(page)).connected,'Control page did not observe same session');
   const control=await snapshot(page); observations.push({phase,...control}); sameIdentity('control',control.source,before);
-  check('control actions available without automatic execution',await page.getByTestId('live-autopilot-start').count() === 1 && await page.getByTestId('live-manual-send').count() === 1,true);
+  check('control actions available without automatic execution',await page.getByTestId('live-autopilot-start').count() === 1 && await page.getByTestId('manual-takeover-toggle').count() === 1,true);
   await shot(page,'control-1920x1080'); await layout(page,'control-1920');
   phase='workspace-1920'; await page.locator('a[href="/sim-workstation"]').first().click();
   const first=await stable(page); observations.push({phase,...first}); sameIdentity('workspace',first.source,before);

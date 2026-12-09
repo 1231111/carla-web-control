@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from backend.infrastructure.perception.camera_detector import (
-    CameraDetector, DEFAULT_MODEL, MODEL_SHA256, _read_packet, _receive_packet,
+    CameraDetector, DEFAULT_MODEL, MODEL_SHA256, _read_exact, _read_packet, _receive_packet,
     _exchange_packet, _worker_launch)
 from backend.infrastructure.perception.yolox import (
     prepare_image, decode_predictions, postprocess, YoloXDetector, CLASSES, ROAD_CLASSES)
@@ -32,11 +32,30 @@ def until(predicate, timeout=15):
     raise AssertionError('Timed out waiting for model worker')
 
 
+class CameraPipeReadTests(unittest.TestCase):
+    def test_complete_payload_reuses_the_bytes_from_the_pipe(self):
+        raw = bytes(1280 * 720 * 4)
+        self.assertIs(_read_exact(io.BytesIO(raw), len(raw)), raw)
+        self.assertEqual(_read_exact(io.BytesIO(), 0), b'')
+
+    def test_partial_reads_still_require_the_exact_payload(self):
+        class ShortRead(io.BytesIO):
+            def read(self, count):
+                return super().read(min(count, 2))
+
+        self.assertEqual(_read_exact(ShortRead(b'abcdefg'), 7), b'abcdefg')
+        with self.assertRaises(EOFError):
+            _read_exact(ShortRead(b'abcdef'), 7)
+
+
 class ImageDetectionTests(unittest.TestCase):
     def test_official_model_hash_and_input_geometry_are_pinned(self):
         self.assertEqual(hashlib.sha256(DEFAULT_MODEL.read_bytes()).hexdigest(), MODEL_SHA256)
         detector = YoloXDetector(DEFAULT_MODEL)
         self.assertEqual((detector.width, detector.height), (416, 416))
+        options = detector.session.get_session_options()
+        self.assertEqual(options.get_session_config_entry('session.intra_op.allow_spinning'), '0')
+        self.assertEqual(options.get_session_config_entry('session.inter_op.allow_spinning'), '0')
 
     def test_rgb_input_is_bgr_255_and_top_left_letterbox(self):
         image = Image.new('RGB', (4, 2), (255, 20, 10))
@@ -46,6 +65,17 @@ class ImageDetectionTests(unittest.TestCase):
         np.testing.assert_equal(blob[0, :, 0, 0], [10, 20, 255])
         np.testing.assert_equal(blob[0, :, 4, 0], [114, 114, 114])
         self.assertEqual(blob.dtype, np.float32)
+        self.assertTrue(blob.flags.c_contiguous)
+
+    def test_letterbox_is_identical_to_rgb_resize_then_channel_conversion(self):
+        rgba = np.arange(9 * 5 * 4, dtype=np.uint8).reshape(5, 9, 4)
+        for image in (Image.fromarray(rgba), Image.fromarray(rgba[:, :, :3])):
+            blob, ratio = prepare_image(image, 12, 12)
+            reference = np.full((12, 12, 3), 114, dtype=np.float32)
+            resized = image.convert('RGB').resize((12, 6), Image.Resampling.BILINEAR)
+            reference[:6] = np.asarray(resized, dtype=np.float32)[:, :, ::-1]
+            self.assertEqual(ratio, 12 / 9)
+            np.testing.assert_array_equal(blob, reference.transpose(2, 0, 1)[None])
 
     def test_decode_stride_geometry_and_invalid_model_output(self):
         raw = np.zeros((1, 21, 85), dtype=np.float32)

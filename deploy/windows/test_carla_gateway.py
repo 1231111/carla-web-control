@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import carla_gateway as gateway
 from infrastructure.carla.existing_session import SessionCheckpoint, resolve_existing_session
+from shared import config
 
 
 class ActorList(list):
@@ -73,6 +74,21 @@ class LauncherGatewayTests(TestCase):
         self.assertIsNone(gateway.choose_manifest(self.root, self.run))
         env = gateway.gateway_environment(self.root, "key", None)
         self.assertEqual((env["AISTAR_AUTO_START_CARLA"], env["AISTAR_RESUME_SESSION_FILE"]), ("1", ""))
+
+    def test_checkpoint_tracks_a_stop_and_explicit_release_on_the_same_ego(self):
+        self.checkpoint.update(self.state)
+        self.state.emergency_stop_active = True
+        self.state.emergency_stop_reason = "collision"
+        self.state.emergency_stop_actor = 17
+        self.checkpoint.update(self.state)
+        manifest = json.loads(self.path.read_bytes())
+        self.assertEqual(manifest["safety_stop"], {"reason": "collision", "actor_id": 17})
+        manifest["safety_stop"]["actor_id"] = False
+        with self.assertRaisesRegex(ValueError, "safety stop"):
+            resolve_existing_session(self.world, manifest, sensor_configs=self.config, stream_config=self.stream)
+        self.state.emergency_stop_active = False
+        self.checkpoint.update(self.state)
+        self.assertNotIn("safety_stop", json.loads(self.path.read_bytes()))
 
     def test_exact_manifest_frozen_and_accepted_by_existing_gateway_resolver(self):
         self.checkpoint.update(self.state)
@@ -175,6 +191,41 @@ class LauncherGatewayTests(TestCase):
     def test_missing_engine_names_the_expected_executable(self):
         with self.assertRaisesRegex(RuntimeError, "CarlaUnreal.exe"):
             gateway.engine_command(self.root)
+
+    def test_discovery_groups_deployments_by_binary_and_packaged_client(self):
+        current = self.root / config.PACKAGE_1_0
+        previous = self.root / "CARLA_0.9.16" / "WindowsNoEditor"
+        for package, name, version in [(previous, "CarlaUE4.exe", "0.9.16"), (current, "CarlaUnreal.exe", "1.0")]:
+            dist = package / "PythonAPI/carla/dist"
+            dist.mkdir(parents=True)
+            (package / name).touch()
+            tag = f"cp{sys.version_info.major}{sys.version_info.minor}"
+            platform_tag = config.sysconfig.get_platform().replace("-", "_")
+            (dist / f"carla-{version}-{tag}-{tag}-{platform_tag}.whl").touch()
+        with patch.dict(os.environ, {}, clear=True), patch.object(
+            config, "windows_install_candidates", return_value=[previous.parent, current]
+        ):
+            self.assertEqual(config.discover_carla_installations(), {"0.9": previous.resolve(), "1.0": current.resolve()})
+            self.assertEqual(config.resolve_carla_root(), current.resolve())
+            self.assertEqual(config.resolve_carla_root(version="0.9"), previous.resolve())
+            (current / "CarlaUnreal.exe").unlink()
+            self.assertNotIn("1.0", config.discover_carla_installations())
+            self.assertNotEqual(config.resolve_carla_root(), previous.resolve())
+            with patch.dict(os.environ, {"CARLA_ROOT": str(previous.parent)}):
+                self.assertEqual(config.resolve_carla_root(), previous.resolve())
+
+    def test_selected_version_and_rpc_use_the_requested_family(self):
+        self.assertEqual(config.selected_carla_version(self.root), "1.0")
+        (self.root / "carla-version.json").write_text('{"version":"0.9"}')
+        self.assertEqual(config.selected_carla_version(self.root), "0.9")
+        self.client.get_server_version = lambda: "0.9.16"
+        self.client.get_client_version = lambda: "0.9.16"
+        self.assertTrue(gateway.engine_ready("0.9"))
+        self.assertFalse(gateway.engine_ready("1.0"))
+        self.client.get_server_version = lambda: "0.9.15"
+        self.assertFalse(gateway.engine_ready("0.9"))
+        self.client.get_client_version = lambda: "1.0"
+        self.assertFalse(gateway.engine_ready("0.9"))
 
     def test_render_profile_drives_engine_quality_and_resolution(self):
         package = self.root / "Carla-1.0-Win64-Shipping"

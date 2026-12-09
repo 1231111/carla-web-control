@@ -58,8 +58,8 @@ export function frameStillDrawable(item, now) {
 }
 
 export class LatestDetectionFrameLoader {
-  constructor({ load, publish, release, onError = () => {}, clock = () => performance.now() }) {
-    Object.assign(this, { load, publish, release, onError, clock });
+  constructor({ load, publish, release, onError = () => {}, onBusy = () => {}, clock = () => performance.now() }) {
+    Object.assign(this, { load, publish, release, onError, onBusy, clock });
     this.source = null;
     this.scope = null;
     this.version = 0;
@@ -77,13 +77,19 @@ export class LatestDetectionFrameLoader {
 
   setSource(source) {
     if (this.source === source) return;
-    this.version += 1;
+    this.pause();
     this.source = source;
     this.lastFrame = -1;
+    this.clearDisplay();
+  }
+
+  pause() {
+    this.version += 1;
     this.pending = null;
     if (this.inFlight) this.inFlight.controller.abort();
     this.inFlight = null;
-    this.clearDisplay();
+    this.lastFrame = this.displayed?.result.frame ?? -1;
+    this.onBusy(false);
   }
 
   clearDisplay() {
@@ -116,6 +122,7 @@ export class LatestDetectionFrameLoader {
     this.pending = null;
     const operation = { controller: new AbortController(), version: this.version, source: this.source, scope: this.scope };
     this.inFlight = operation;
+    this.onBusy(true);
     let resource;
     try {
       resource = await this.load(item.result, operation.controller.signal);
@@ -141,6 +148,7 @@ export class LatestDetectionFrameLoader {
       if (this.inFlight === operation) {
         this.inFlight = null;
         this.pump();
+        if (!this.inFlight) this.onBusy(false);
       }
     }
   }

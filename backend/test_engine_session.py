@@ -243,7 +243,7 @@ class SessionContractTests(unittest.TestCase):
                 raise AssertionError("No engine getter is permitted: " + name)
         data = channel()
         state = NS(world=LocalWorld(), ego=NS(id=34), camera=NS(id=42), runtime_cache={})
-        namespace = {"state": state, "time": NS(time=lambda: 123.),
+        namespace = {"state": state, "time": NS(time=lambda: 123.), "camera_view_source": lambda: None,
             "connection_health_snapshot": lambda *args, **kwargs: deepcopy(data["engine_health"]),
             "_fast_vehicle_cache": NS(read_vehicle=lambda: deepcopy(data["vehicle_status"])),
             "latest_sensor_telemetry_snapshot": lambda: deepcopy(data["sensor_telemetry"]),
