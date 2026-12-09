@@ -8,13 +8,14 @@ import LiveLidarViewport from '../components/LiveLidarViewport.vue'
 import LiveSensorPanel from '../components/LiveSensorPanel.vue'
 import LiveCarlaControls from '../components/LiveCarlaControls.vue'
 import ManualTakeover from '../components/ManualTakeover.vue'
+import type { ManualSteeringDisplay } from '../services/keyboardDriving'
 import { controlSections, type ControlSection } from '../models/controlSections'
 const live = useLiveEngineStore()
 const { status, telemetry, sensorFeed, vehicleStatus, connected, statusReceivedAtMs, telemetryReceivedAtMs, vehicleReceivedAtMs, actors, actorEgo } = storeToRefs(live)
 const sensorsOpen = ref(true)
 const controlsOpen = ref(false), controlsMounted = ref(false)
 const section = ref<ControlSection>('driving')
-const takeoverActive = ref(false), takeoverBlocked = ref(false), wheelAngle = ref<number | null>(null)
+const takeoverActive = ref(false), takeoverBlocked = ref(false), manualSteering = ref<ManualSteeringDisplay | null>(null)
 function toggleControls(next: ControlSection) {
   controlsMounted.value = true
   controlsOpen.value = next !== section.value || !controlsOpen.value
@@ -40,9 +41,9 @@ onBeforeUnmount(() => live.release())
     <main class="live-main">
     <div class="live-viewports">
       <LiveDrivingViewport :status="vehicleStatus || status" :telemetry="telemetry" :sensor-feed="sensorFeed" :connected="connected"
-        :status-received-at-ms="vehicleReceivedAtMs || statusReceivedAtMs" :telemetry-received-at-ms="telemetryReceivedAtMs" :wheel-angle="wheelAngle">
+        :status-received-at-ms="vehicleReceivedAtMs || statusReceivedAtMs" :telemetry-received-at-ms="telemetryReceivedAtMs" :manual-steering="manualSteering">
         <template #takeover><ManualTakeover :status="status" :sensor-feed="sensorFeed" :locked="takeoverBlocked"
-          @active="takeoverActive = $event" @angle="wheelAngle = $event" /></template>
+          @active="takeoverActive = $event" @steering="manualSteering = $event" /></template>
       </LiveDrivingViewport>
       <LiveLidarViewport :connected="connected" :actors="actors" :ego="vehicleStatus?.ego || status?.ego || null" :actor-ego="actorEgo" :current-map="status?.current_map || ''" :camera-geometry="status?.camera_geometry || null" />
     </div>

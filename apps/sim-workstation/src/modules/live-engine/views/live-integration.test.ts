@@ -19,7 +19,7 @@ function setup(component: any, realRunPanel = false) {
   vi.spyOn(live, 'refresh').mockResolvedValue(undefined)
   const wrapper = mount(component, { global: { plugins: [pinia, ElementPlus], stubs: {
     RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
-    LiveDrivingViewport: { props: ['status'], template: '<div data-testid="native-driver">{{ status?.ego?.id }}<slot name="takeover" /></div>' },
+    LiveDrivingViewport: { props: ['status', 'manualSteering'], template: '<div data-testid="native-driver" :data-keyboard-angle="manualSteering?.angle">{{ status?.ego?.id }}<slot name="takeover" /></div>' },
     LiveLidarViewport: { props: ['ego'], template: '<div data-testid="native-lidar">{{ ego?.id }}</div>' },
     LiveSensorPanel: { template: '<div data-testid="native-sensors" />' },
     EngineGatewayPanel: { template: '<div data-testid="gateway-panel" />' },
@@ -189,7 +189,8 @@ describe('Vue统一真实工作站与车辆运行', () => {
   it('键盘驾驶默认关闭，显式开启后倒车转向、松键制动，失焦释放', async () => {
     const { wrapper } = setup(LiveWorkstationView)
     const toggle = wrapper.get('[data-testid="manual-takeover-toggle"]')
-    expect(wrapper.get('[data-testid="native-driver"]').find('[data-testid="manual-takeover-toggle"]').exists()).toBe(true)
+    const driver = wrapper.get('[data-testid="native-driver"]')
+    expect(driver.find('[data-testid="manual-takeover-toggle"]').exists()).toBe(true)
     const key = (type: string, code: string) => window.dispatchEvent(new KeyboardEvent(type, { code, cancelable: true }))
     key('keydown', 'KeyS')
     expect(liveEngineApi.keyboardControl).not.toHaveBeenCalled()
@@ -199,9 +200,12 @@ describe('Vue统一真实工作站与车辆运行', () => {
       seq: 1, world_id: '1001', ego_id: 34, connected_at: 100, throttle: 0, brake: 1, release: false,
     }))
     key('keydown', 'KeyA'); await flushPromises()
+    expect(driver.attributes('data-keyboard-angle')).toBe('-180')
     expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ steer: -.45, throttle: 0, brake: 1 }))
     key('keyup', 'KeyA'); await flushPromises()
+    expect(driver.attributes('data-keyboard-angle')).toBe('0')
     key('keydown', 'KeyD'); await flushPromises()
+    expect(driver.attributes('data-keyboard-angle')).toBe('180')
     expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ steer: .45, throttle: 0, brake: 1, reverse: false }))
     key('keyup', 'KeyD'); await flushPromises()
     key('keydown', 'KeyS'); await flushPromises()
@@ -213,6 +217,7 @@ describe('Vue统一真实工作站与车辆运行', () => {
     window.dispatchEvent(new Event('blur')); await flushPromises()
     expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ throttle: 0, brake: 1, release: true }))
     expect(toggle.attributes('aria-checked')).toBe('false')
+    expect(driver.attributes('data-keyboard-angle')).toBeUndefined()
     wrapper.unmount()
   })
   it('前进指令未返回时松键并更换车辆，只向原来源发终止制动', async () => {

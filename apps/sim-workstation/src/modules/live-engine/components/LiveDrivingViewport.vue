@@ -8,9 +8,10 @@ import { fetchDetectionImage } from '../models/presentation/cameraMedia'
 import { useRawCameraPreview } from '../models/presentation/rawCameraPreview'
 import { sensorTiming } from '../models/presentation/telemetry.mjs'
 import { displayEngineText } from '../models/presentation/displayEngineText.mjs'
+import type { ManualSteeringDisplay } from '../services/keyboardDriving'
 
 const props = defineProps<{ status: any | null; telemetry: any | null; connected: boolean;
-  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any; wheelAngle?: number | null }>()
+  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any; manualSteering?: ManualSteeringDisplay | null }>()
 const labels: Record<string, string> = { person: '行人', bicycle: '自行车', car: '汽车', motorcycle: '摩托车',
   bus: '公交车', truck: '货车', 'traffic light': '交通灯', 'stop sign': '停车标志' }
 const viewport = ref<HTMLElement | null>(null), now = ref(performance.now())
@@ -105,7 +106,12 @@ function updateMetrics() {
     parentId: ego.value })
 }
 watch([() => props.status, vehicleActive, ego, world], updateMetrics, { immediate: true })
-const steeringAngle = computed(() => props.wheelAngle ?? steeringDisplayAngle(metrics.value.steeringInput))
+const steeringAngle = computed(() => props.manualSteering?.angle ?? steeringDisplayAngle(metrics.value.steeringInput))
+const steeringSource = computed(() => props.manualSteering?.input ?? (metrics.value.steeringInput == null ? 'unavailable' : 'carla_vehicle_control'))
+const steeringTitle = computed(() => steeringSource.value === 'wheel' ? '角度由实体方向盘轴和标定行程换算，正值为右转。'
+  : steeringSource.value === 'keyboard' ? '键盘转向输入的示意角度，正值为右转。'
+  : '自车 VehicleControl.steer 回读。±1 映射为示意 ±135°。')
+const manualAngle = computed(() => `${steeringAngle.value > 0 ? '+' : ''}${formatDrivingValue(steeringAngle.value, steeringSource.value === 'keyboard' ? 0 : 1)}°`)
 const steeringLabel = computed(() => metrics.value.steeringInput == null ? '等待真实转向控制' : metrics.value.steeringRetained ? '保留末次转向控制' : '真实转向控制')
 let interval: ReturnType<typeof setInterval> | undefined, observer: ResizeObserver | undefined
 onMounted(() => {
@@ -135,8 +141,8 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
         <div data-driving-metric="acceleration" title="同帧 CARLA 车身运动加速度在车头方向上的分量"><dt>加速度</dt><dd>{{ formatDrivingValue(metrics.longitudinalAccelerationMps2, 2) }}<small>m/s²</small></dd></div>
         <div data-driving-metric="heading" title="自车实际 rotation.yaw，车身航向角"><dt>车角度</dt><dd>{{ formatDrivingValue(metrics.yawDegrees) }}<small>°</small></dd></div>
       </dl>
-      <figure class="steering-instrument" :data-steering-source="wheelAngle != null ? 'calibrated_gamepad' : metrics.steeringInput == null ? 'unavailable' : 'carla_vehicle_control'"
-        :title="wheelAngle != null ? '角度由实体方向盘轴和标定行程换算，正值为右转。' : '自车 VehicleControl.steer 回读。±1 映射为示意 ±135°。'">
+      <figure class="steering-instrument" :data-steering-source="steeringSource === 'wheel' ? 'calibrated_gamepad' : steeringSource"
+        :title="steeringTitle">
         <svg class="steering-gauge" viewBox="0 0 160 160" role="img" aria-label="三辐方向盘转向示意">
           <defs>
             <linearGradient id="live-steering-leather" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42474c"/><stop offset=".24" stop-color="#15191e"/><stop offset=".65" stop-color="#090c11"/><stop offset="1" stop-color="#34393f"/></linearGradient>
@@ -144,7 +150,7 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
             <radialGradient id="live-steering-hub" cx=".4" cy=".25" r=".8"><stop offset="0" stop-color="#3b4149"/><stop offset="1" stop-color="#10151b"/></radialGradient>
           </defs>
           <ellipse cx="80" cy="83" rx="74" ry="73" fill="#05090e" fill-opacity=".35"/>
-          <g class="steering-rotation" :class="{ 'hardware-wheel': wheelAngle != null }" :style="{ transform: `rotate(${steeringAngle}deg)` }" :data-steering-angle="steeringAngle" :data-steering-input="metrics.steeringInput ?? ''">
+          <g class="steering-rotation" :class="{ 'hardware-wheel': steeringSource === 'wheel' }" :style="{ transform: `rotate(${steeringAngle}deg)` }" :data-steering-angle="steeringAngle" :data-steering-input="metrics.steeringInput ?? ''">
             <circle cx="80" cy="80" r="60" fill="none" stroke="#070a0e" stroke-width="24"/>
             <circle cx="80" cy="80" r="60" fill="none" stroke="url(#live-steering-leather)" stroke-width="20"/>
             <circle cx="80" cy="80" r="69" fill="none" stroke="#6e747c" stroke-opacity=".36" stroke-width="1"/>
@@ -160,7 +166,7 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
             <text x="80" y="98" text-anchor="middle" fill="#757f89" font-size="4.5" letter-spacing="1">AIRBAG</text>
             <path d="M76 10 L84 10 L83 22 L77 22 Z" fill="#69c5e8" fill-opacity=".8"/>
           </g>
-        </svg><figcaption><strong>{{ wheelAngle != null ? '实体方向盘' : '方向盘示意' }}</strong><span>{{ wheelAngle != null ? `${formatDrivingValue(wheelAngle)}° · 标定角度` : steeringLabel }}</span></figcaption>
+        </svg><figcaption><strong>{{ steeringSource === 'wheel' ? '实体方向盘' : steeringSource === 'keyboard' ? '键盘转向示意' : '方向盘示意' }}</strong><span>{{ manualSteering ? manualAngle : steeringLabel }}</span></figcaption>
       </figure>
     </div>
     <span v-if="showRaw ? !rawFresh : available && !fresh" class="retained-image" role="status">{{ connected ? '画面暂未更新 · 保留末次真实图像' : '连接中断 · 保留末次真实图像' }}</span>

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { LiveObject } from '../models/merge'
-import { useManualDriving, type CalibratedWheel } from '../services/keyboardDriving'
+import { useManualDriving, type CalibratedWheel, type ManualSteeringDisplay } from '../services/keyboardDriving'
 import WheelCalibrationPanel from './WheelCalibrationPanel.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed?: LiveObject | null; locked?: boolean }>()
-const emit = defineEmits<{ active: [value: boolean]; angle: [value: number | null] }>()
+const emit = defineEmits<{ active: [value: boolean]; steering: [value: ManualSteeringDisplay | null] }>()
 const mode = ref<'keyboard' | 'wheel'>('keyboard')
 const calibration = shallowRef<CalibratedWheel | null>(null)
 const wheel = computed(() => mode.value === 'wheel' ? calibration.value : null)
@@ -30,11 +30,11 @@ const blockedReason = computed(() => {
   return ''
 })
 const canStart = computed(() => !blockedReason.value)
-const { enabled, stopping, toggle, wheelAngle, wheelReverse, wheelPedalsIdle, toggleReverse } =
+const { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse } =
   useManualDriving(source, canStart, message => { error.value = message }, wheel)
 
 watch(() => enabled.value || stopping.value, active => emit('active', active))
-watch(wheelAngle, angle => emit('angle', angle))
+watch(steeringDisplay, value => emit('steering', value))
 
 function changeTakeover() {
   error.value = ''

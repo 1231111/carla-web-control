@@ -1,8 +1,9 @@
-import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
 import { liveEngineApi, type KeyboardSource, type ManualControl } from './liveEngine'
 import { readWheelDevice, readWheelInput, type WheelCalibration, type WheelDevice, type WheelInput } from './steeringWheel'
 
 export interface CalibratedWheel { device: WheelDevice; calibration: WheelCalibration }
+export interface ManualSteeringDisplay { input: 'keyboard' | 'wheel'; angle: number }
 
 const controls = new Map([
   ['KeyW', 'forward'], ['ArrowUp', 'forward'], ['KeyS', 'reverse'], ['ArrowDown', 'reverse'],
@@ -19,18 +20,29 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
   onError: (message: string) => void, wheel: Readonly<Ref<CalibratedWheel | null>>) {
   const enabled = ref(false), stopping = ref(false)
   const wheelAngle = ref<number | null>(null), wheelReverse = ref(false), wheelPedalsIdle = ref(false)
+  const keyboardDirection = ref(0)
+  const steeringDisplay = computed<ManualSteeringDisplay | null>(() => {
+    if (!enabled.value) return null
+    if (!wheel.value) return { input: 'keyboard', angle: keyboardDirection.value * 180 }
+    return wheelAngle.value === null ? null : { input: 'wheel', angle: wheelAngle.value }
+  })
   const pressed = new Set<string>()
   let session: { source: KeyboardSource; id: string; seq: number } | null = null
   let timer: ReturnType<typeof setInterval> | undefined, wheelFrame: number | undefined
   let wheelInput: WheelInput | null = null, lastSent: ManualControl = stop, lastSentAt = 0
   let inFlight = false, pending = false, disposed = false
 
+  function updateKeyboardDirection() {
+    const keys = new Set([...pressed].map(key => controls.get(key)))
+    keyboardDirection.value = Number(keys.has('right')) - Number(keys.has('left'))
+  }
+
   function command() {
     if (!enabled.value) return stop
     if (wheel.value) return wheelInput?.control ?? stop
     const keys = new Set([...pressed].map(key => controls.get(key)))
     const forward = keys.has('forward'), reverse = keys.has('reverse')
-    const steer = (Number(keys.has('right')) - Number(keys.has('left'))) * .45
+    const steer = keyboardDirection.value * .45
     if (keys.has('brake') || forward === reverse) return { ...stop, steer }
     return { throttle: .25, steer, brake: 0, reverse, hand_brake: false }
   }
@@ -60,6 +72,7 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
   function disarm() {
     if (!enabled.value) return
     enabled.value = false; pressed.clear(); clearInterval(timer)
+    keyboardDirection.value = 0
     if (wheelFrame !== undefined) cancelAnimationFrame(wheelFrame)
     wheelFrame = undefined; wheelInput = null; wheelAngle.value = null
     wheelReverse.value = false; wheelPedalsIdle.value = false
@@ -121,12 +134,17 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     if (!enabled.value || wheel.value || event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey
       || editing(event.target) || !controls.has(event.code)) return
     event.preventDefault()
-    if (!event.repeat && !pressed.has(event.code)) { pressed.add(event.code); void send() }
+    if (!event.repeat && !pressed.has(event.code)) {
+      pressed.add(event.code)
+      updateKeyboardDirection()
+      void send()
+    }
   }
 
   function keyUp(event: KeyboardEvent) {
     if (!pressed.delete(event.code)) return
     if (!editing(event.target)) event.preventDefault()
+    updateKeyboardDirection()
     void send()
   }
 
@@ -162,5 +180,5 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     document.removeEventListener('visibilitychange', visibility)
     document.removeEventListener('focusin', focus)
   })
-  return { enabled, stopping, toggle, wheelAngle, wheelReverse, wheelPedalsIdle, toggleReverse }
+  return { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse }
 }
