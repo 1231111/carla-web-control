@@ -41,6 +41,11 @@ class KeyboardControl:
         # Gate callers must not acquire a second lock while holding its lock.
         return self._lease is not None
 
+    def is_controlling(self):
+        lease = self._lease
+        return bool(lease and self._clock() < lease.deadline and lease.source == self._read_source()
+                    and self._can_drive())
+
     def _retire(self):
         if self._lease is not None:
             self._retired.append((self._lease.source, self._lease.session_id))
@@ -51,7 +56,7 @@ class KeyboardControl:
         lease = self._lease
         if lease is None:
             return False
-        if lease.source != self._read_source() or self._gate.snapshot()["safetyLatched"]:
+        if lease.source != self._read_source() or self._gate.keyboard_safety_blocked():
             return True
         return False
 
@@ -63,7 +68,7 @@ class KeyboardControl:
             if self._lease is not lease:
                 return
             if self._stale():
-                # The collision handler owns its brake. A replacement source
+                # An independent safety stop owns its brake. A replacement source
                 # must never receive packets (including stops) from the old one.
                 self._retire()
                 return

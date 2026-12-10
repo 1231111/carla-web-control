@@ -130,7 +130,8 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
           <p>使用现有引擎交通管理器控制当前车辆，沿道路行驶。此功能不代表外部AI算法已接入。</p>
           <div class="actions"><AwButton variant="primary" :disabled="blocked || emergency || keyboardBusy" :loading="busy" data-testid="live-autopilot-start" @click="execute('autopilot')">开始自动行驶</AwButton><AwButton :disabled="blocked || keyboardBusy" data-testid="live-autopilot-disable" @click="execute('disable')">关闭自动驾驶</AwButton><AwButton variant="danger" :disabled="blocked || keyboardBusy" data-testid="live-brake" @click="execute('brake')">制动车辆</AwButton></div>
           <div v-if="emergency" class="emergency" role="alert">
-            <span>安全停车已触发{{ safetyReason ? '：' + safetyReason : '' }}。锁未解除前，油门、倒车与自动驾驶都会被引擎拒绝。</span>
+            <span v-if="status?.safety?.manual_takeover_allowed === true">碰撞停车已触发。可在驾驶画面开启人工接管；自动驾驶和 Run 仍锁定。</span>
+            <span v-else>安全停车已触发{{ safetyReason ? '：' + safetyReason : '' }}。锁未解除前，油门、倒车与自动驾驶都会被引擎拒绝。</span>
             <AwButton variant="warning" :disabled="blocked || keyboardBusy" data-testid="live-safety-reset" @click="execute('reset')">解除安全停车并恢复行驶</AwButton>
           </div>
           <p class="hint">关闭自动驾驶只解除交通管理器；制动车辆会明确发送油门0、制动1。解除安全停车只清锁并回到中性控制，不销毁车辆。</p>

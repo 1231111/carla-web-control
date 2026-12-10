@@ -286,9 +286,12 @@ class ProductionWiringTests(unittest.TestCase):
 
     def test_collision_callback_binds_actual_ego_sensor_source_and_ignores_replaced_sensor(self):
         state = NS(world=NS(id=9), ego=NS(id=34, set_autopilot=Mock(), apply_control=Mock()),
-            collision_sensor=object(), autopilot_enabled=False, emergency_stop_active=False)
+            collision_sensor=object(), autopilot_enabled=False, emergency_stop_active=False,
+            collision_release_actor=None, emergency_stop_reason="")
         namespace = load({"collision_source", "apply_ego_emergency_brake", "ego_collision_callback"}, {
             "state": state, "mutation_gate": self.gate, "carla": NS(VehicleControl=lambda **kw: kw),
+            "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
+            "keyboard_control": NS(is_controlling=lambda: False),
             "record_event": Mock(), "actor_snapshot": lambda ego: {}, "logger": logging.getLogger("test"),
             "log_backend_exception": Mock()})
         old = namespace["collision_source"]()

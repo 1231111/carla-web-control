@@ -40,12 +40,13 @@ class _Ticket:
 
 class MutationGate:
     def __init__(self, read_source, *, persistent_control=lambda: False, safety_state=lambda: False,
-                 keyboard_active=lambda: False,
+                 keyboard_active=lambda: False, keyboard_collision_override=lambda: False,
                  monotonic=time.monotonic, queue_ttl=5.):
         if not isinstance(queue_ttl, (int, float)) or isinstance(queue_ttl, bool) or not 0 < queue_ttl <= 60:
             raise ValueError("Queue TTL must be within (0, 60] seconds")
         self._source, self._persistent, self._safety_state = read_source, persistent_control, safety_state
         self._keyboard_active = keyboard_active
+        self._keyboard_collision_override = keyboard_collision_override
         self._clock, self._queue_ttl = monotonic, queue_ttl
         self._lock, self._local = threading.RLock(), threading.local()
         self._owner, self._epoch = None, 0
@@ -53,6 +54,7 @@ class MutationGate:
         self._legacy, self._execution, self._safety_active = 0, 0, 0
         self._exclusive_legacy = False
         self._safety_latched = False
+        self._collision_latched = False
 
     def _read_source(self):
         return _freeze(self._source())
@@ -69,7 +71,7 @@ class MutationGate:
                 self._deny("invalid_owner", "Legacy ticket is not held by this operation")
             if ticket.epoch != self._epoch or ticket.source != self._read_source():
                 self._deny("source_changed", "Legacy response belongs to an old source/epoch")
-            if self._latched() and not current[2]:
+            if self._latched() and not (current[2] or self.manual_collision_override()):
                 self._deny("safety_latched", "Safety stop blocks legacy writes")
 
     def cancel_legacy_loop(self, callback):
@@ -84,6 +86,18 @@ class MutationGate:
 
     def _latched(self):
         return self._safety_latched or bool(self._safety_state())
+
+    def manual_collision_override(self):
+        with self._lock:
+            current = getattr(self._local, "context", None)
+            return bool(current and current[0] == "legacy" and current[3] and self._allows_collision_override())
+
+    def _allows_collision_override(self):
+        return (not self._safety_latched or self._collision_latched) and self._keyboard_collision_override()
+
+    def keyboard_safety_blocked(self):
+        with self._lock:
+            return self._latched() and not self._allows_collision_override()
 
     def claim(self, owner_id):
         if not isinstance(owner_id, str) or not 0 < len(owner_id) <= 256:
@@ -149,18 +163,18 @@ class MutationGate:
             if current is not None:
                 if current[0] != "legacy" or current[1].epoch != self._epoch:
                     self._deny("invalid_owner", "Legacy mutation cannot run inside execution or an invalidated operation")
-                if self._latched() and not (allow_safety or current[2]):
+                if self._latched() and not (allow_safety or current[2] or self.manual_collision_override()):
                     self._deny("safety_latched", "Safety stop blocks ordinary legacy control")
                 ticket, nested = current[1], True
             else:
                 if self._owner is not None or self._execution or self._safety_active or self._exclusive_legacy or (exclusive and self._legacy):
                     self._deny("mutation_busy", "World is owned or a native legacy operation is still in flight")
-                if self._latched() and not allow_safety:
+                if self._latched() and not (allow_safety or (keyboard and self._allows_collision_override())):
                     self._deny("safety_latched", "Safety stop requires an explicit reset")
                 if self._keyboard_active() and not keyboard:
                     self._deny("keyboard_active", "Keyboard control must be released before another vehicle operation")
                 ticket = _Ticket(self._nonce, self._epoch, self._read_source())
-                self._local.context = ("legacy", ticket, allow_safety)
+                self._local.context = ("legacy", ticket, allow_safety, keyboard)
                 self._exclusive_legacy = exclusive
                 self._legacy += 1
                 nested = False
@@ -200,19 +214,25 @@ class MutationGate:
             context.__exit__(None, None, None)
 
     @contextmanager
-    def safety(self, source, *, read_source=None):
+    def safety(self, source, *, read_source=None, keep_manual_control=None):
         with self._lock:
             current_source = _freeze(read_source()) if read_source is not None else self._read_source()
             if _freeze(source) != current_source:
                 self._deny("safety_source_changed", "Old collision source cannot stop the current vehicle")
-            self._safety_latched = True
-            self._epoch += 1
-            self._safety_active += 1
+            independent_stop = (self._safety_latched and not self._collision_latched
+                                or self._safety_state() and not self._keyboard_collision_override())
+            brake = independent_stop or not (keep_manual_control and keep_manual_control())
+            if brake:
+                self._collision_latched = keep_manual_control is not None and not independent_stop
+                self._safety_latched = True
+                self._epoch += 1
+                self._safety_active += 1
         try:
-            yield
+            yield brake
         finally:
-            with self._lock:
-                self._safety_active -= 1
+            if brake:
+                with self._lock:
+                    self._safety_active -= 1
 
     def clear_safety(self):
         """Only explicit unleased reset may clear a safety latch, never claim."""
@@ -223,6 +243,7 @@ class MutationGate:
             if self._safety_state():
                 self._deny("safety_latched", "Platform safety state has not been reset")
             self._safety_latched = False
+            self._collision_latched = False
 
     def protect(self, callback=None, *, allow_safety=False):
         def decorate(function):

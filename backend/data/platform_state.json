@@ -3813,6 +3813,70 @@
   ],
   "event_log": [
     {
+      "id": "evt-1796865035466-301",
+      "time": "2026-12-10 09:10:35",
+      "kind": "safety",
+      "message": "安全停车已由显式操作解除",
+      "payload": {
+        "ego": {
+          "id": 27,
+          "type": "vehicle.tesla.model3",
+          "location": {
+            "x": 48.99,
+            "y": 36.63,
+            "z": 0.06
+          },
+          "rotation": {
+            "pitch": 1.25,
+            "yaw": -52.39,
+            "roll": -1.87
+          },
+          "speed_mps": 0.0,
+          "speed_kmh": 0.0,
+          "control": {
+            "steer": 0.0,
+            "throttle": 0.0,
+            "brake": 0.0,
+            "reverse": false,
+            "hand_brake": false
+          },
+          "control_source": "carla_vehicle_control"
+        }
+      }
+    },
+    {
+      "id": "evt-1796865034316-301",
+      "time": "2026-12-10 09:10:34",
+      "kind": "safety",
+      "message": "安全停车已由显式操作解除",
+      "payload": {
+        "ego": {
+          "id": 27,
+          "type": "vehicle.tesla.model3",
+          "location": {
+            "x": 48.99,
+            "y": 36.63,
+            "z": 0.06
+          },
+          "rotation": {
+            "pitch": 1.25,
+            "yaw": -52.39,
+            "roll": -1.87
+          },
+          "speed_mps": 0.0,
+          "speed_kmh": 0.0,
+          "control": {
+            "steer": 0.0,
+            "throttle": 0.0,
+            "brake": 1.0,
+            "reverse": false,
+            "hand_brake": true
+          },
+          "control_source": "carla_vehicle_control"
+        }
+      }
+    },
+    {
       "id": "evt-1796810300766-301",
       "time": "2026-12-09 17:58:20",
       "kind": "safety",
@@ -13259,70 +13323,6 @@
     },
     {
       "id": "evt-1796796087899-301",
-      "time": "2026-12-09 14:01:27",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796087780-301",
-      "time": "2026-12-09 14:01:27",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796087653-301",
       "time": "2026-12-09 14:01:27",
       "kind": "safety",
       "message": "安全停车：被测车辆发生碰撞，目标=static.static",

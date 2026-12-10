@@ -30,6 +30,7 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
   let session: { source: KeyboardSource; id: string; seq: number } | null = null
   let timer: ReturnType<typeof setInterval> | undefined, wheelFrame: number | undefined
   let wheelInput: WheelInput | null = null, lastSent: ManualControl = stop, lastSentAt = 0
+  let keyboardReverse = false
   let inFlight = false, pending = false, disposed = false
 
   function updateKeyboardDirection() {
@@ -43,8 +44,11 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     const keys = new Set([...pressed].map(key => controls.get(key)))
     const forward = keys.has('forward'), reverse = keys.has('reverse')
     const steer = keyboardDirection.value * .45
-    if (keys.has('brake') || forward === reverse) return { ...stop, steer }
-    return { throttle: .25, steer, brake: 0, reverse, hand_brake: false }
+    const braking = keys.has('brake') || (forward && reverse)
+    const driving = !braking && forward !== reverse
+    if (driving) keyboardReverse = reverse
+    return { throttle: driving ? .25 : 0, steer, brake: braking ? 1 : 0,
+      reverse: keyboardReverse, hand_brake: false }
   }
 
   async function send() {
@@ -73,6 +77,7 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     if (!enabled.value) return
     enabled.value = false; pressed.clear(); clearInterval(timer)
     keyboardDirection.value = 0
+    keyboardReverse = false
     if (wheelFrame !== undefined) cancelAnimationFrame(wheelFrame)
     wheelFrame = undefined; wheelInput = null; wheelAngle.value = null
     wheelReverse.value = false; wheelPedalsIdle.value = false

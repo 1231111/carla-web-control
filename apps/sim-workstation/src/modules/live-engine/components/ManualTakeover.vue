@@ -21,8 +21,10 @@ const source = computed(() => {
     && (session?.ego_id === undefined || session.ego_id === id) && typeof since === 'number' && Number.isFinite(since)
     ? { world_id: world, ego_id: id, connected_at: since } : null
 })
+const collisionAllowsTakeover = computed(() =>
+  props.status?.safety?.emergency_stop === true && props.status.safety.manual_takeover_allowed === true)
 const blockedReason = computed(() => {
-  if (props.status?.safety?.emergency_stop === true) return '安全停车锁已触发'
+  if (props.status?.safety?.emergency_stop === true && !collisionAllowsTakeover.value) return '安全停车锁已触发'
   if (props.locked) return '其他引擎操作正在进行'
   if (props.status?.ai_loop?.enabled) return '外部算法正在控制车辆'
   if (props.status?.connected !== true || !source.value) return '等待当前自车连接'
@@ -79,7 +81,8 @@ onBeforeUnmount(() => window.removeEventListener('gamepaddisconnected', discardD
     <p v-if="error" class="takeover-error" role="alert">{{ error }}</p>
     <p v-else-if="stopping" class="takeover-hint" role="status">正在释放控制</p>
     <p v-else-if="blockedReason" class="takeover-hint">{{ blockedReason }}</p>
-    <p v-else-if="enabled && mode === 'keyboard'" class="takeover-hint">W 前进 · S 倒车 · A / D 转向 · 空格制动</p>
+    <p v-else-if="collisionAllowsTakeover && !enabled" class="takeover-hint">碰撞后可人工接管，自动运行仍锁定</p>
+    <p v-else-if="enabled && mode === 'keyboard'" class="takeover-hint">W 前进 · S 倒车 · A / D 转向 · 松开油门滑行 · 空格制动</p>
     <p v-else-if="enabled" class="takeover-hint">方向盘转向 · 踏板加速和制动</p>
     <WheelCalibrationPanel v-if="mode === 'wheel' && settingsOpen && !enabled && !stopping" @calibrated="calibrated" />
   </div>

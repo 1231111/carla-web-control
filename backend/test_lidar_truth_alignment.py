@@ -29,7 +29,8 @@ def load_functions(namespace):
     tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
     names = {"actor_snapshot", "truth_frame_snapshot", "truth_frame_metadata", "truth_actor_snapshot",
              "camera_geometry_snapshot", "actor_box_geometry", "actor_box_size", "detection_snapshot",
-             "status_snapshot", "realtime_status_snapshot", "lidar_road_geometry"}
+             "status_snapshot", "realtime_status_snapshot", "lidar_road_geometry", "safety_status",
+             "manual_collision_takeover_allowed"}
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in names]
     for node in nodes:
         node.decorator_list = []
@@ -107,6 +108,7 @@ def namespace():
                stream_config={"width": 1280, "height": 720, "fov": 86}, encoded_fps=20, h264_codec="")
     failures = []
     ns = {"__name__": "isolated_lidar_truth_test", "Any": object, "math": math, "state": state,
+          "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
           "_ACTOR_BOX_CACHE": {}, "_ACTOR_SIZE_LOCK": threading.Lock(), "_camera_geometry": CameraGeometry(),
           "CARLA_HOST": "localhost", "CARLA_PORT": 2000, "CARLA_ROOT": Path("unused"), "carla": object(),
           "runtime_status": lambda: {"running": True, "rpc_port_open": True},

@@ -361,6 +361,7 @@ class CarlaState:
     emergency_stop_actor: int | None = None
     collision_release_actor: int | None = None
     collision_release_until: float = 0.0
+    last_manual_collision: tuple | None = None
     # 激光雷达点云缓存（双屏 RViz 视图用）。lidar_callback 在 CARLA 传感器
     # 线程里写入，GET /api/lidar 读取；只缓存最新一帧，最多保留 60000 个真实回波。
     lidar_points: list = field(default_factory=list)
@@ -411,6 +412,7 @@ mutation_gate = MutationGate(
     persistent_control=lambda: bool(state.autopilot_enabled or state.ai_loop.get("enabled")),
     safety_state=lambda: state.emergency_stop_active,
     keyboard_active=lambda: keyboard_control.active,
+    keyboard_collision_override=lambda: manual_collision_takeover_allowed(),
 )
 _pipeline_metrics = LatencyMetrics()
 _traffic_light_geometry = TrafficLightGeometry()
@@ -1097,23 +1099,58 @@ def collision_source():
             getattr(state.world, "id", None), getattr(state.ego, "id", None))
 
 
-def apply_ego_emergency_brake(reason: str, source=None, actor_id: int | None = None):
-    """对被测车执行安全刹停，并锁住后续油门指令。
+COLLISION_STOP_PREFIX = "安全停车：被测车辆发生碰撞，目标="
 
-    这是仿真测试平台的安全底线：被测车碰撞到行人、车辆或障碍物后，
-    后端立即关闭自动驾驶、油门归零、制动拉满，避免继续顶着目标运动。
-    """
 
+def safety_status():
+    active, reason = state.emergency_stop_active, state.emergency_stop_reason
+    return {"emergency_stop": active, "reason": reason,
+            "manual_takeover_allowed": manual_collision_takeover_allowed()
+            and not mutation_gate.keyboard_safety_blocked()}
+
+
+def manual_collision_takeover_allowed():
+    return state.emergency_stop_active and state.emergency_stop_reason.startswith(COLLISION_STOP_PREFIX)
+
+
+def record_manual_collision(source, other_type, actor_id, frame_id):
+    observed_at = time.monotonic()
+    key = (source, actor_id)
+    with state.state_lock:
+        previous = state.last_manual_collision
+        if previous is not None and previous[0] == key and observed_at - previous[1] < 1.0:
+            return
+        state.last_manual_collision = (key, observed_at)
+    record_event("collision", f"人工驾驶碰撞：目标={other_type}",
+                 {"world_id": str(source[3]), "ego_id": source[4], "other_actor_id": actor_id,
+                  "frame_id": frame_id, "control_mode": "manual_takeover"})
+
+
+def apply_ego_emergency_brake(reason: str, source=None, actor_id: int | None = None, *, collision=None):
+    """Stop and latch the current simulated ego unless manual takeover owns this collision."""
     if state.ego is None or carla is None:
         return {"ok": False, "error": "请先生成被测车辆"}
     ego = state.ego
     expected_source = source if source is not None else collision_source()
     try:
-        with mutation_gate.safety(expected_source, read_source=collision_source):
+        # Reassertions of an existing latch still brake. They preserve its collision origin.
+        keep_manual = keyboard_control.is_controlling if collision is not None else None
+        if collision is None and reason == state.emergency_stop_reason and manual_collision_takeover_allowed():
+            keep_manual = lambda: False
+        with mutation_gate.safety(expected_source, read_source=collision_source,
+                                  keep_manual_control=keep_manual) as brake:
+            if not brake:
+                other_type, frame_id = collision
+                record_manual_collision(expected_source, other_type, actor_id, frame_id)
+                return {"ok": True}
             if state.autopilot_enabled:
                 ego.set_autopilot(False, state.traffic_manager_port)
                 state.autopilot_enabled = False
             ego.apply_control(carla.VehicleControl(throttle=0.0, steer=0.0, brake=1.0, hand_brake=True))
+            # A later contact cannot replace an independent stop's reason with
+            # a collision reason eligible for manual takeover after a restart.
+            if collision is not None and state.emergency_stop_active and not manual_collision_takeover_allowed():
+                return {"ok": True, "reason": state.emergency_stop_reason}
             state.emergency_stop_active = True
             state.emergency_stop_reason = reason
             # 重新施加刹停时不要丢掉最初触发碰撞的 Actor，否则解除后没有宽限对象。
@@ -1136,7 +1173,7 @@ def ego_collision_callback(event, source=None):
         other_actor = getattr(event, "other_actor", None)
         other_type = getattr(other_actor, "type_id", "unknown")
         other_id = getattr(other_actor, "id", None)
-        reason = f"安全停车：被测车辆发生碰撞，目标={other_type}"
+        reason = COLLISION_STOP_PREFIX + other_type
         if source is None:
             return
         # 车辆还压着刚解除的那个 Actor 时，每一次细微移动都会重新上报碰撞。
@@ -1144,7 +1181,8 @@ def ego_collision_callback(event, source=None):
         if other_id is not None and other_id == state.collision_release_actor \
                 and time.monotonic() < state.collision_release_until:
             return
-        apply_ego_emergency_brake(reason, source=source, actor_id=other_id)
+        apply_ego_emergency_brake(reason, source=source, actor_id=other_id,
+                                  collision=(other_type, getattr(event, "frame", None)))
     except Exception as exc:
         log_backend_exception("ego_collision_callback", exc)
 
@@ -1577,7 +1615,7 @@ def apply_keyboard_control(command):
     source = keyboard_source()
     if ego is None or source is None or carla is None:
         raise MutationDenied("source_changed", "当前自车无法接收键盘控制。")
-    if command.throttle > 0:
+    if command.throttle > 0 or (command.brake == 0 and not command.hand_brake):
         frame = truth_frame_snapshot()
         sample = frame.find(ego.id) if frame is not None else None
         # A prior brake/release command may already have changed the reported
@@ -1588,13 +1626,15 @@ def apply_keyboard_control(command):
             forward = sample.get_transform().get_forward_vector()
             rolling_speed = velocity.x * forward.x + velocity.y * forward.y + velocity.z * forward.z
         if rolling_speed is None or not math.isfinite(rolling_speed):
-            command = ManualEgoVehicleControlCommand(0, command.steer, 1, reverse=command.reverse)
+            if command.throttle > 0:
+                command = ManualEgoVehicleControlCommand(0, command.steer, 1, reverse=command.reverse)
         elif abs(rolling_speed) > .35 and (rolling_speed < 0) != command.reverse:
-            command = ManualEgoVehicleControlCommand(0, command.steer, 1, reverse=rolling_speed < 0)
+            command = ManualEgoVehicleControlCommand(
+                0, command.steer, 1 if command.throttle > 0 else 0, reverse=rolling_speed < 0)
     result = ego_vehicle_control_service.apply_manual_ego_vehicle_control(command, carla)
     # Collision braking can acquire priority during a native RPC. Ensure an
     # in-flight keyboard command cannot be the last write to the stopped actor.
-    if mutation_gate.snapshot()["safetyLatched"] and keyboard_source() == source:
+    if mutation_gate.keyboard_safety_blocked() and keyboard_source() == source:
         apply_ego_emergency_brake(state.emergency_stop_reason or "安全停车已触发")
     if not result.ok:
         raise RuntimeError(result.error)
@@ -3338,10 +3378,7 @@ def status_snapshot(include_world_details: bool = True):
         "operation": state.operation,
         "operation_queue": operation_queue_snapshot(),
         "ai_loop": state.ai_loop,
-        "safety": {
-            "emergency_stop": state.emergency_stop_active,
-            "reason": state.emergency_stop_reason,
-        },
+        "safety": safety_status(),
         "stream": {
             **state.stream_config,
             "encoded_fps": round(state.encoded_fps, 1),
@@ -3602,10 +3639,7 @@ def realtime_status_snapshot():
         "operation": state.operation,
         "operation_queue": operation_queue_snapshot(),
         "ai_loop": state.ai_loop,
-        "safety": {
-            "emergency_stop": state.emergency_stop_active,
-            "reason": state.emergency_stop_reason,
-        },
+        "safety": safety_status(),
         "stream": {
             **state.stream_config,
             "encoded_fps": round(state.encoded_fps, 1),

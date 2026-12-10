@@ -11,7 +11,12 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 from types import SimpleNamespace as NS
+import threading
+import time
 import unittest
+from unittest.mock import Mock
+
+from backend.application.runtime.mutation_gate import MutationGate
 
 
 def load_clear_function(namespace):
@@ -32,7 +37,8 @@ def load_collision_callback(namespace):
     source = Path(__file__).with_name("bootstrap.py")
     tree = ast.parse(source.read_text(encoding="utf-8-sig"), filename=str(source))
     selected = [node for node in tree.body if isinstance(node, ast.FunctionDef)
-                and node.name == "ego_collision_callback"]
+                and node.name in ("ego_collision_callback", "apply_ego_emergency_brake", "record_manual_collision",
+                                  "safety_status", "manual_collision_takeover_allowed")]
     if not selected:
         raise AssertionError("ego_collision_callback is missing from bootstrap.py")
     exec(compile(ast.Module(body=selected, type_ignores=[]), str(source), "exec"), namespace)
@@ -125,11 +131,13 @@ class CollisionEdgeTests(unittest.TestCase):
         namespace = {
             "state": self.state,
             "time": __import__("time"),
-            "apply_ego_emergency_brake": lambda reason, source=None, actor_id=None:
-                self.brakes.append((reason, actor_id)),
+            "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
             "log_backend_exception": lambda *args: None,
         }
         self.callback = load_collision_callback(namespace)
+        namespace["apply_ego_emergency_brake"] = (
+            lambda reason, source=None, actor_id=None, **_: self.brakes.append((reason, actor_id))
+        )
         self.event = NS(other_actor=NS(id=311, type_id="static.car"))
 
     def test_continued_contact_with_the_same_actor_is_not_a_new_stop(self):
@@ -151,6 +159,39 @@ class CollisionEdgeTests(unittest.TestCase):
     def test_missing_source_never_touches_the_vehicle(self):
         self.callback(self.event, source=None)
         self.assertEqual(self.brakes, [])
+
+    def test_manual_collision_keeps_reporting_without_braking_and_ignores_old_sources(self):
+        source = (1, 2, 3, 77, 27)
+        self.state.ego = Ego()
+        self.state.state_lock = threading.Lock()
+        self.state.last_manual_collision = None
+        self.state.autopilot_enabled = False
+        self.state.emergency_stop_active = False
+        self.state.emergency_stop_reason = ""
+        self.state.collision_release_until = 0.0
+        events = Mock()
+        gate = MutationGate(lambda: source)
+        manual = Mock(return_value=True)
+        namespace = {"state": self.state, "time": time, "carla": NS(VehicleControl=VehicleControl),
+                     "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
+                     "keyboard_control": NS(is_controlling=manual), "mutation_gate": gate,
+                     "collision_source": lambda: source, "log_backend_exception": Mock(),
+                     "record_event": events, "actor_snapshot": lambda _ego: {}, "logger": Mock()}
+        callback = load_collision_callback(namespace)
+        self.event.frame = 123
+        callback(self.event, source=(9, 2, 3, 77, 27))
+        events.assert_not_called()
+        callback(self.event, source=source)
+        callback(self.event, source=source)
+        events.assert_called_once_with("collision", "人工驾驶碰撞：目标=static.car", {
+            "world_id": "77", "ego_id": 27, "other_actor_id": 311, "frame_id": 123,
+            "control_mode": "manual_takeover"})
+        self.assertEqual(self.state.ego.controls, [])
+        self.assertFalse(gate.snapshot()["safetyLatched"])
+        manual.return_value = False
+        callback(self.event, source=source)
+        self.assertEqual(self.state.ego.controls[-1]["brake"], 1)
+        self.assertTrue(gate.snapshot()["safetyLatched"])
 
 
 if __name__ == "__main__":

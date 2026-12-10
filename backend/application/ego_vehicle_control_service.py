@@ -97,7 +97,7 @@ class EgoVehicleControlService:
         if ego_vehicle is None:
             return AppResult.failure("请先生成被测车辆")
         emergency_stop = self._get_emergency_stop()
-        if emergency_stop.get("active"):
+        if emergency_stop.get("active") and not self._mutation_gate.manual_collision_override():
             if self._enforce_emergency_stop is not None:
                 self._enforce_emergency_stop(emergency_stop.get("reason") or "安全停车已触发")
             return AppResult.failure(emergency_stop.get("reason") or "安全停车已触发，请重置场景后继续")

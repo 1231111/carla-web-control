@@ -106,6 +106,49 @@ class KeyboardControlTests(unittest.TestCase):
         with self.assertRaises(MutationDenied):
             self.send(1, session_id="session-second")
 
+    def test_manual_takeover_preserves_existing_collision_latch_for_automatic_controls(self):
+        collision_latched = False
+        self.gate._keyboard_collision_override = lambda: collision_latched
+        forward = ManualEgoVehicleControlCommand(.25, 0, 0)
+        with self.gate.safety(self.source, keep_manual_control=self.service.is_controlling) as brake:
+            self.assertTrue(brake)
+            collision_latched = True
+        self.assertTrue(self.send(1)["active"])
+        with self.gate.safety(self.source, keep_manual_control=self.service.is_controlling) as brake:
+            self.assertFalse(brake)
+        self.send(2, forward)
+        self.now += 1
+        self.service._stop_if_due()
+        self.assertEqual([call.args[0] for call in self.set_output.call_args_list], [STOP, forward, STOP])
+        self.assertFalse(self.service.active)
+        self.assertTrue(self.gate.snapshot()["safetyLatched"])
+        with self.assertRaisesRegex(MutationDenied, "Safety stop"):
+            self.gate.claim("run")
+        with self.assertRaisesRegex(MutationDenied, "Safety stop"):
+            with self.gate.legacy():
+                self.fail("Automatic driving must remain blocked")
+
+    def test_unexpired_manual_takeover_does_not_trigger_a_collision_latch(self):
+        self.send(1)
+        with self.gate.safety(self.source, keep_manual_control=self.service.is_controlling) as brake:
+            self.assertFalse(brake)
+        self.assertFalse(self.gate.snapshot()["safetyLatched"])
+        self.now += 1
+        with self.gate.safety(self.source, keep_manual_control=self.service.is_controlling) as brake:
+            self.assertTrue(brake)
+        self.assertTrue(self.gate.snapshot()["safetyLatched"])
+
+    def test_independent_safety_stop_cannot_be_bypassed_by_manual_takeover(self):
+        self.send(1)
+        with self.gate.safety(self.source) as brake:
+            self.assertTrue(brake)
+        # A later collision report cannot turn an independent latch into a manual exception.
+        self.gate._keyboard_collision_override = lambda: True
+        with self.gate.safety(self.source, keep_manual_control=self.service.is_controlling) as brake:
+            self.assertTrue(brake)
+        with self.assertRaisesRegex(MutationDenied, "Safety stop"):
+            self.send(2)
+
     def test_failed_native_control_still_expires_to_brake(self):
         self.send(1)
         self.set_output.side_effect = RuntimeError("native call result unknown")
@@ -178,6 +221,9 @@ class KeyboardControlTests(unittest.TestCase):
         apply = isolated["apply_keyboard_control"]
         apply(forward)
         self.assertEqual(output.call_args.args[0], ManualEgoVehicleControlCommand(0, .45, 1, reverse=True))
+        # Releasing an opposing input must coast in the actual rolling direction.
+        apply(ManualEgoVehicleControlCommand(0, .45, 0))
+        self.assertEqual(output.call_args.args[0], ManualEgoVehicleControlCommand(0, .45, 0, reverse=True))
         sample.get_velocity.return_value = NS(x=0, y=2, z=0)
         apply(reverse)
         self.assertEqual(output.call_args.args[0], ManualEgoVehicleControlCommand(0, -.45, 1))
