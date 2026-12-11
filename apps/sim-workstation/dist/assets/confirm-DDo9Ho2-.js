@@ -1,0 +1,1 @@
+import{ai as t}from"./index-Bno49teC.js";async function c(e){try{return await t.confirm(e.message,e.title??"确认",{confirmButtonText:e.confirmText??"确定",cancelButtonText:e.cancelText??"取消",type:e.type??"warning",closeOnClickModal:!1}),!0}catch{return!1}}export{c};

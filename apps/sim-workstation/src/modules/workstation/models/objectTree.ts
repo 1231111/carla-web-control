@@ -403,7 +403,6 @@ export function snapshotEntityIdOfNode(node: ObjectTreeNode | null | undefined):
   if (node.kind === 'pedestrian' || node.kind === 'bicycle') return node.entityId ?? null
   // 树上传感器键 camera/lidar/radar → 快照默认套件 id sensor-<key>-ego。
   if (node.kind === 'sensor') return node.entityId ? `sensor-${node.entityId}-ego` : null
-  if (node.kind === 'route') return node.id === 'route-demo' ? 'route-demo' : null
   return null
 }
 

@@ -235,6 +235,7 @@ class TestHttpManagement(unittest.TestCase):
     def setUpClass(cls):
         with socket.socket() as port_check:
             port_check.bind(("127.0.0.1", TEST_PORT))
+        cls.addClassCleanup(cls._cleanup_server)
         cls.scen_dir = tempfile.TemporaryDirectory()
         cls.mgmt_dir = tempfile.TemporaryDirectory()
         # Legacy scenario file (pre-P16: no projectId/code/status/
@@ -281,7 +282,7 @@ class TestHttpManagement(unittest.TestCase):
         assert cls.version_id, sc["data"]
 
     @classmethod
-    def tearDownClass(cls):
+    def _cleanup_server(cls):
         if cls.proc is not None:
             cls.proc.terminate()
             try:

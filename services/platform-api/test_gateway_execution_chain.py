@@ -43,6 +43,9 @@ class AsgiWire:
         raw_header, body = payload.split(b"\r\n\r\n", 1)
         lines = raw_header.split(b"\r\n")
         method, path, _ = lines[0].decode().split(" ")
+        lose_response = self.lose == path
+        if lose_response:
+            self.lose = None
         headers = [(key.strip().lower(), value.strip()) for key, value in (line.split(b":", 1) for line in lines[1:])]
         self.calls.append((method, path, json.loads(body) if body else None))
         sent, received = [], False
@@ -55,8 +58,9 @@ class AsgiWire:
         await self.application({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
             "method": method, "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
             "headers": headers, "client": ("isolated-fixture", 1), "server": ("fixture", 80)}, receive, send)
-        if self.lose == path:
-            self.lose = None
+        if lose_response:
+            # Simulate a disconnect after the provider has handled the request.
+            reader.feed_eof()
             return
         response = b"".join(row.get("body", b"") for row in sent[1:])
         status = sent[0]["status"]
@@ -167,10 +171,8 @@ class ActualGatewayChainTests(GatewayExecutionTests):
 
     async def test_chain_response_loss_get_receipt_never_reexecutes_provider(self):
         record = await self.initialized()
-        self.client.timeout = .05
         self.wire.lose = "/api/engine/execution/command"
         with self.assertRaises(HTTPException): await self.manager.start_run({})
-        self.client.timeout = 1.0
         self.assertEqual(self.provider_calls.count("start"), 1)
         self.assertEqual(record["state"], "READY")
         await self.manager.reconcile_gateway(record["id"])
@@ -179,10 +181,8 @@ class ActualGatewayChainTests(GatewayExecutionTests):
 
     async def test_chain_lease_loss_reconciles_actual_admission_ledger(self):
         record = await self.candidate()
-        self.client.timeout = .05
         self.wire.lose = "/api/engine/execution/lease"
         with self.assertRaises(HTTPException): await self.manager.gateway_action("initialize")
-        self.client.timeout = 1.0
         self.assertIsNotNone(self.service.kernel.snapshot()["lease"])
         await self.manager.reconcile_gateway(record["id"])
         await self.manager.gateway_action("initialize")
@@ -312,10 +312,8 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(record["lastSensorAlgorithmDecision"], {"state": "priming", "inputFrame": 101, "outputFrame": 102})
         self.assertFalse(record["gatewayExecution"]["algorithmRuntimeConnected"])
         self.wire.lose = "/api/engine/execution/command"
-        self.client.timeout = .05
         with self.assertRaises(HTTPException):
             await self.manager.gateway_action("advance", {})
-        self.client.timeout = 1.0
         await self.manager.reconcile_gateway(record["id"])
         applied = record["lastSensorAlgorithmDecision"]
         self.assertEqual((applied["state"], applied["inputFrame"], applied["outputFrame"]), ("applied", 102, 103))
@@ -564,11 +562,9 @@ class ActualGatewayChainTests(GatewayExecutionTests):
 
     async def test_sensor_loop_reconciles_lost_advance_and_requires_explicit_stop(self):
         record = await self.running_sensor_loop(["priming", "applied"])
-        self.client.timeout = .05
         self.wire.lose = "/api/engine/execution/command"
         await self.manager.start_algorithm_loop(record["id"], 2)
         await self.manager._gateway_loop_task
-        self.client.timeout = 1.0
         loop = record["algorithmLoop"]
         self.assertEqual((loop["state"], loop["completedSteps"], loop["simulationDurationSec"]),
             ("reconciled-stop-required", 1, .05))
@@ -702,10 +698,8 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         record = await self.initialized()
         await self.manager.start_run({})
         self.session["clock"]["ageMs"] = 9000
-        self.client.timeout = .05
         self.wire.lose = "/api/engine/execution/command"
         with self.assertRaises(HTTPException): await self.manager.stop_run()
-        self.client.timeout = 1.0
         posts = len([row for row in self.wire.calls if row[0] == "POST"])
         self.assertTrue(record["gatewayOutcomeUnknown"])
         self.assertEqual(self.provider_calls.count("stop"), 1)
@@ -720,11 +714,9 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         record = await self.initialized()
         await self.manager.start_run({})
         await self.manager.gateway_action("advance", {})
-        self.client.timeout = .05
         self.wire.lose = "/api/engine/execution/command"
         with self.assertRaises(HTTPException):
             await self.manager.stop_run()
-        self.client.timeout = 1.0
         self.replay.save.assert_not_called()
         await self.manager.reconcile_gateway(record["id"])
         self.assertEqual(record["state"], "STOPPED")

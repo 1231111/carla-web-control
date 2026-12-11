@@ -131,7 +131,6 @@ class BaselineLoopTests(ActualGatewayChainTests):
 
     async def test_loop_unknown_step_stops_advancing_and_only_reads_reconciliation(self):
         record = await self.running()
-        self.client.timeout = .04
         self.wire.lose = "/api/engine/execution/command"
         await self.manager.start_baseline_loop(record["id"], 10)
         await self.manager._gateway_loop_task
@@ -149,12 +148,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
         async def lose_stop(method, path, payload=None):
             if method == "POST" and path.endswith("/command") and payload.get("action") == "stop":
                 self.wire.lose = path
-                self.client.timeout = .04
-            try:
-                return await original(method, path, payload)
-            finally:
-                if method == "POST" and path.endswith("/command") and payload.get("action") == "stop":
-                    self.client.timeout = 1.0
+            return await original(method, path, payload)
         with patch.object(self.client, "execute_request", side_effect=lose_stop):
             await self.manager.start_baseline_loop(record["id"], 1)
             await self.manager._gateway_loop_task

@@ -223,7 +223,7 @@ describe('findTreeNode / flattenTreeNodes / snapshotEntityIdOfNode', () => {
     expect(snapshotEntityIdOfNode({ id: 'ego', label: '', kind: 'ego' })).toBe('ego')
     expect(snapshotEntityIdOfNode({ id: 'npc-npc-1', label: '', kind: 'npc', entityId: 'npc-1' })).toBe('npc-1')
     expect(snapshotEntityIdOfNode({ id: 'sensor-lidar', label: '', kind: 'sensor', entityId: 'lidar' })).toBe('sensor-lidar-ego')
-    expect(snapshotEntityIdOfNode({ id: 'route-demo', label: '', kind: 'route' })).toBe('route-demo')
+    expect(snapshotEntityIdOfNode({ id: 'route-empty', label: '', kind: 'route' })).toBeNull()
     expect(snapshotEntityIdOfNode({ id: 'event-1', label: '', kind: 'event', entityId: '1' })).toBeNull()
   })
 })
