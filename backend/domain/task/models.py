@@ -7,7 +7,7 @@ from domain.simulation_entity.models import EgoVehicleSpawnSpec, ScenarioEntityP
 
 @dataclass(frozen=True)
 class RoadTestScenarioSpec:
-    """标准道路测试演示场景的业务规格。
+    """CARLA 标准道路测试场景的业务规格。
 
     接口层只传递一个场景规格，避免在多层函数之间传递一堆零散参数。
     """

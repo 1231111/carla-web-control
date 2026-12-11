@@ -16,7 +16,7 @@ import {
 import { fakeRunState } from '../../../test-helpers'
 
 const ui = { hiddenNpcIds: new Set<string>(), lockedIds: new Set<string>() }
-const opts = { isCarla: false, routeSet: false }
+const opts = { isCarla: false }
 
 function npcChildren(tree: ReturnType<typeof buildObjectTree>) {
   return tree.find((n) => n.id === 'cat-npc')?.children ?? []
@@ -24,7 +24,7 @@ function npcChildren(tree: ReturnType<typeof buildObjectTree>) {
 
 describe('buildObjectTree', () => {
   it('未连接时只有地图/自车占位，无 NPC 与事件', () => {
-    const tree = buildObjectTree(null, ui, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(null, ui, { isCarla: false })
     const labels = tree.map((n) => n.label)
     expect(labels).toContain('Town03 · 城市路口（未连接）')
     expect(tree.find((n) => n.id === 'cat-npc')?.children?.[0].label).toBe('暂无交通车辆')
@@ -32,7 +32,7 @@ describe('buildObjectTree', () => {
   })
 
   it('有状态时生成地图/自车/NPC/传感器/事件节点', () => {
-    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false, routeSet: true })
+    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false })
     const npc = tree.find((n) => n.id === 'cat-npc')
     expect(npc?.children).toHaveLength(2)
     expect(npc?.children?.[0].label).toContain('sedan npc-1')
@@ -48,7 +48,7 @@ describe('buildObjectTree', () => {
   })
 
   it('CARLA 模式自车显示 Tesla Model 3', () => {
-    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: true, routeSet: false })
+    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: true })
     expect(tree.find((n) => n.id === 'ego')?.label).toContain('Tesla Model 3')
   })
 
@@ -56,22 +56,22 @@ describe('buildObjectTree', () => {
     const tree = buildObjectTree(fakeRunState(), {
       hiddenNpcIds: new Set(['npc-1']),
       lockedIds: new Set(['npc-2']),
-    }, { isCarla: false, routeSet: false })
+    }, { isCarla: false })
     const npc = tree.find((n) => n.id === 'cat-npc')
     expect(npc?.children?.[0].label).toContain('（已隐藏）')
     expect(npc?.children?.[1].label).toContain('（已锁定）')
   })
 
   it('行人/非机动车/障碍物为空时给出来源说明，不造假实体', () => {
-    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false, routeSet: false })
-    expect(tree.find((n) => n.id === 'cat-pedestrian')?.children?.[0].label).toContain('Demo 未生成行人')
+    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false })
+    expect(tree.find((n) => n.id === 'cat-pedestrian')?.children?.[0].label).toContain('暂无行人')
     expect(tree.find((n) => n.id === 'cat-obstacle')?.children?.[0].label).toBe('暂无障碍物')
   })
 })
 
 describe('filterObjectTree', () => {
   it('空查询返回原树；命中子节点时保留其分类', () => {
-    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false })
     expect(filterObjectTree(tree, '')).toBe(tree)
     const filtered = filterObjectTree(tree, 'npc-2')
     expect(filtered.map((n) => n.id)).toEqual(['cat-npc'])
@@ -79,7 +79,7 @@ describe('filterObjectTree', () => {
   })
 
   it('命中分类名时保留整支', () => {
-    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false })
     const filtered = filterObjectTree(tree, '传感器')
     expect(filtered.map((n) => n.id)).toEqual(['cat-sensor'])
     expect(filtered[0].children).toHaveLength(3)
@@ -167,7 +167,6 @@ describe('canDrop 拖拽规则', () => {
   const sensor = findTreeNode(tree, 'sensor-lidar')!
   const ego = findTreeNode(tree, 'ego')!
   const catNpc = findTreeNode(tree, 'cat-npc')!
-  const route = findTreeNode(tree, 'route-demo')!
   const event = findTreeNode(tree, 'event-ev-1')!
 
   it('NPC 同级排序允许；拖到自身/非同类拒绝', () => {
@@ -188,7 +187,7 @@ describe('canDrop 拖拽规则', () => {
     expect(canDrop(ego, npc1, 'before').ok).toBe(false)
     expect(canDrop(event, npc1, 'before').ok).toBe(false)
     expect(canDrop(npc1, npc2, 'before', new Set(['npc-1'])).ok).toBe(false)
-    expect(canDrop(route, route, 'after').ok).toBe(false)
+    expect(findTreeNode(tree, 'route-demo')).toBeNull()
   })
 })
 

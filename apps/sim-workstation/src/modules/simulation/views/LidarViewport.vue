@@ -15,8 +15,8 @@
     <div class="lidar-bar">
       <span
         >Data source:
-        <b>{{ sim.replayActive ? 'REPLAY' : sim.isCarla ? 'CARLA LiDAR' : 'DEMO LiDAR' }}</b> ({{
-          sim.replayActive ? 'recorded state · simulated cloud' : sim.isCarla ? streamLabel : 'simulated point cloud'
+        <b>{{ sim.replayActive ? 'REPLAY' : sim.isCarla ? 'CARLA LiDAR' : '等待 CARLA LiDAR' }}</b> ({{
+          sim.replayActive ? '历史轨迹' : sim.isCarla ? streamLabel : '暂无点云'
         }})</span
       >
       <AwButton size="small" aria-label="重置 LiDAR 视图" @click="onResetView()">Reset view</AwButton>

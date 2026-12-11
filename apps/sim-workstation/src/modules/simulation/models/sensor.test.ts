@@ -111,9 +111,8 @@ describe('P11 传感器规格表', () => {
     expect(SENSOR_CAPABILITY.map((r) => r.type)).toEqual(
       ['camera', 'lidar', 'radar', 'gnss', 'imu', 'ultrasonic'],
     )
-    for (const row of SENSOR_CAPABILITY) expect(row.demo).toBe('supported')
-    expect(SENSOR_CAPABILITY.find((r) => r.type === 'imu')?.carla).toBe('unsupported')
-    expect(SENSOR_CAPABILITY.find((r) => r.type === 'ultrasonic')?.carla).toBe('unsupported')
+    expect(SENSOR_CAPABILITY.find((r) => r.type === 'imu')?.carla).toBe('supported')
+    expect(SENSOR_CAPABILITY.find((r) => r.type === 'ultrasonic')?.carla).toBe('partial')
     for (const t of ['camera', 'lidar', 'radar', 'gnss'] as const) {
       expect(SENSOR_CAPABILITY.find((r) => r.type === t)?.carla).toBe('supported')
     }

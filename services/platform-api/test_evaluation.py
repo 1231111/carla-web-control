@@ -31,6 +31,7 @@ Port allocation (one uvicorn per file, no sharing): 8123 precision,
 
 from __future__ import annotations
 
+import asyncio
 import json
 import math
 import os
@@ -40,6 +41,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
@@ -52,6 +54,7 @@ from app.evaluation import (  # noqa: E402
     compute_safety, compute_sim_rate, compute_trajectory, evaluate, judge,
 )
 from app.evaluation_store import JsonFileEvaluationStore  # noqa: E402
+from native_run_test_fixture import save_native_replay
 
 TEST_PORT = int(os.environ.get("AW_HIL_TEST_EVALUATION_PORT", "8143"))
 BASE = f"http://127.0.0.1:{TEST_PORT}"
@@ -453,6 +456,7 @@ class TestEvaluationStore(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 class TestHttpEvaluation(unittest.TestCase):
+    saved_run_id = None
     scen_dir = mgmt_dir = replay_dir = eval_dir = proc = None
     project_id = version_id = None
 
@@ -465,6 +469,7 @@ class TestHttpEvaluation(unittest.TestCase):
         cls.mgmt_dir = tempfile.TemporaryDirectory()
         cls.replay_dir = tempfile.TemporaryDirectory()
         cls.eval_dir = tempfile.TemporaryDirectory()
+        cls.saved_run_id = save_native_replay(cls.replay_dir.name, scenario_id=SEED_SCENARIO)["runId"]
         env = dict(os.environ,
                    AW_HIL_SCENARIO_DIR=cls.scen_dir.name,
                    AW_HIL_MANAGEMENT_DIR=cls.mgmt_dir.name,
@@ -510,31 +515,10 @@ class TestHttpEvaluation(unittest.TestCase):
                 d.cleanup()
 
     # -- helpers ---------------------------------------------------------
-    def _run_to_completed(self, duration_sec=2):
-        code, run = http("POST", "/api/v1/engine/run",
-                         {"scenarioId": SEED_SCENARIO,
-                          "durationSec": duration_sec})
-        self.assertEqual(code, 200, run)
-        code, started = http("POST", "/api/v1/engine/run/start", {})
-        self.assertEqual(code, 200, started)
-        deadline = time.time() + 20
-        while time.time() < deadline:
-            code, status = http("GET", "/api/v1/engine/status")
-            rec = (status["data"] or {}).get("runRecord") or {}
-            if rec.get("state") == "COMPLETED":
-                return rec["runId"]
-            time.sleep(0.5)
-        self.fail(f"run did not COMPLETE: {status}")
+    def _save_replay(self):
+        return save_native_replay(self.replay_dir.name, scenario_id=SEED_SCENARIO,
+                                  version_id=self.version_id)["runId"]
 
-    def _poll_task(self, task_id, wanted, timeout=25):
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            code, task = http("GET", f"/api/v1/test-tasks/{task_id}")
-            self.assertEqual(code, 200, task)
-            if task["data"]["status"] in wanted:
-                return task["data"]
-            time.sleep(0.5)
-        self.fail(f"task {task_id} did not reach {wanted}: {task}")
 
     # -- metrics ---------------------------------------------------------
     def test_metrics_list_and_versioning(self):
@@ -601,8 +585,8 @@ class TestHttpEvaluation(unittest.TestCase):
         self.assertEqual(code, 404, missing)
 
     # -- evaluate a real run ---------------------------------------------
-    def test_completed_run_auto_evaluates_and_manual_reevaluates(self):
-        run_id = self._run_to_completed(2)
+    def test_recovered_native_run_auto_evaluates_and_manual_reevaluates(self):
+        run_id = self.saved_run_id
         code, lst = http("GET", f"/api/v1/evaluations?runId={run_id}")
         self.assertEqual(code, 200, lst)
         self.assertGreaterEqual(len(lst["data"]["evaluations"]), 1,
@@ -612,16 +596,13 @@ class TestHttpEvaluation(unittest.TestCase):
         self.assertIn(auto["verdict"], ("passed", "failed", "incomplete"))
         self.assertEqual(sum(auto["counts"].values()), 29)
         by_id = {m["metricId"]: m for m in auto["metrics"]}
-        self.assertEqual(by_id["safety.collisions"]["value"], 0)
-        self.assertEqual(by_id["safety.collisions"]["result"], "passed")
+        self.assertEqual(auto["verdict"], "incomplete")
+        self.assertIsNone(by_id["safety.collisions"]["value"])
+        self.assertEqual(by_id["safety.collisions"]["result"], "inconclusive")
         self.assertEqual(by_id["execution.sim_rate_hz"]["result"], "passed")
-        self.assertAlmostEqual(by_id["execution.sim_rate_hz"]["value"],
-                               20.0, delta=1.0)
-        # The auto-evaluation ran while the live run was still this run,
-        # so the terminal-time scan metrics must be complete, not missing.
-        self.assertEqual(by_id["perception.lidar_range_rmse"]["dataStatus"],
-                         "complete")
-        self.assertIsNotNone(by_id["perception.lidar_range_rmse"]["value"])
+        self.assertAlmostEqual(by_id["execution.sim_rate_hz"]["value"], 20.0, delta=1.0)
+        self.assertEqual(by_id["perception.lidar_range_rmse"]["dataStatus"], "missing")
+        self.assertIsNone(by_id["perception.lidar_range_rmse"]["value"])
         # Manual re-evaluation creates a NEW record, never overwrites.
         code, manual = http("POST", f"/api/v1/runs/{run_id}/evaluate", {})
         self.assertEqual(code, 200, manual)
@@ -635,84 +616,48 @@ class TestHttpEvaluation(unittest.TestCase):
     def test_evaluate_nonterminal_409_unknown_404_bad_rule_400(self):
         code, res = http("POST", "/api/v1/runs/does-not-exist/evaluate", {})
         self.assertEqual(code, 404, res)
-        # A started-but-not-finished run is a 409.
-        code, started = http("POST", "/api/v1/engine/run/start",
-                             {"scenarioId": SEED_SCENARIO, "durationSec": 2})
-        self.assertEqual(code, 200, started)
-        run_id = started["data"]["runId"]
-        code, res = http("POST", f"/api/v1/runs/{run_id}/evaluate", {})
-        self.assertEqual(code, 409, res)
-        # Wait for completion, then a bad rule version is a 400.
-        deadline = time.time() + 20
-        while time.time() < deadline:
-            code, status = http("GET", "/api/v1/engine/status")
-            if ((status["data"] or {}).get("runRecord") or {}).get("state") == "COMPLETED":
-                break
-            time.sleep(0.5)
+        live = {"state": "RUNNING", "runId": "native-eval-live", "executionTarget": "carla-gateway"}
+        with patch.object(main_module.manager, "run_record", live), patch.object(main_module, "_require_perm"):
+            with self.assertRaises(main_module.HTTPException) as error:
+                asyncio.run(main_module.evaluate_run_endpoint(None, live["runId"], main_module.EvaluateRequest()))
+        self.assertEqual(error.exception.status_code, 409)
+        run_id = self._save_replay()
         code, res = http("POST", f"/api/v1/runs/{run_id}/evaluate",
                          {"ruleVersion": "v999"})
         self.assertEqual(code, 400, res)
         code, res = http("POST", f"/api/v1/runs/{run_id}/evaluate",
                          {"required": ["safety.collisions", "nope.metric"]})
         self.assertEqual(code, 200, res)
-        self.assertTrue(any("nope.metric" in n
-                            for n in res["data"]["configNotes"]))
+        self.assertTrue(any("nope.metric" in note for note in res["data"]["configNotes"]))
 
     def test_missing_replay_makes_reevaluation_incomplete(self):
-        run_id = self._run_to_completed(2)
-        replay_file = os.path.join(self.replay_dir.name, f"{run_id}.json")
-        self.assertTrue(os.path.exists(replay_file), "回放应已归档")
-        os.unlink(replay_file)
-        code, manual = http("POST", f"/api/v1/runs/{run_id}/evaluate", {})
-        self.assertEqual(code, 200, manual)
+        history = {"runId": "native-eval-no-replay", "runRecordId": "native-eval-record",
+                   "runState": "STOPPED", "executionTarget": "carla-gateway"}
+        with patch.object(main_module, "run_history", [history]), patch.object(main_module, "_require_perm"), \
+             patch.object(main_module, "evaluations", {}), patch.object(main_module, "_eval_persist"):
+            manual = asyncio.run(main_module.evaluate_run_endpoint(None, history["runId"], main_module.EvaluateRequest()))
         self.assertEqual(manual["data"]["verdict"], "incomplete")
-        by_id = {m["metricId"]: m for m in manual["data"]["metrics"]}
+        by_id = {metric["metricId"]: metric for metric in manual["data"]["metrics"]}
         self.assertEqual(by_id["safety.min_ttc"]["dataStatus"], "missing")
         self.assertEqual(by_id["safety.min_ttc"]["result"], "inconclusive")
-        # History still backs the aggregate metrics: they stay complete.
-        self.assertEqual(by_id["safety.collisions"]["dataStatus"], "complete")
-        self.assertEqual(manual["data"]["completeness"]["frames"]["status"],
-                         "missing")
+        self.assertEqual(by_id["safety.collisions"]["result"], "inconclusive")
+        self.assertEqual(manual["data"]["completeness"]["frames"]["status"], "missing")
 
     # -- task summary ------------------------------------------------------
     def test_task_evaluation_summary(self):
-        code, task = http("POST", "/api/v1/test-tasks",
-                          {"projectId": self.project_id, "name": "Eval Task",
-                           "scenarioVersionId": self.version_id,
-                           "executionConfig": {"durationSec": 2},
-                           "evaluationConfig": {"ruleVersion": "v1"}})
-        self.assertEqual(code, 200, task)
-        tid = task["data"]["id"]
-        code, sub = http("POST", f"/api/v1/test-tasks/{tid}/submit", {})
-        self.assertEqual(code, 200, sub)
-        done = self._poll_task(tid, {"completed"})
-        self.assertEqual(done["aggregation"]["outcome"], "completed")
-        run_id = done["aggregation"]["runs"][0]["runId"]
-        code, summary = http("GET", f"/api/v1/test-tasks/{tid}/evaluation")
-        self.assertEqual(code, 200, summary)
+        run_id = self._save_replay()
+        code, evaluated = http("POST", f"/api/v1/runs/{run_id}/evaluate", {})
+        self.assertEqual(code, 200, evaluated)
+        task = {"id": "native-task", "runIds": [run_id], "status": "submitted"}
+        with patch.dict(main_module.test_tasks, {task["id"]: task}), \
+             patch.dict(main_module.evaluations, {evaluated["data"]["id"]: evaluated["data"]}):
+            summary = asyncio.run(main_module.get_task_evaluation(task["id"]))
         data = summary["data"]
         self.assertEqual(data["evaluatedRuns"], 1)
         self.assertEqual(data["totalRuns"], 1)
-        self.assertIn(data["verdict"], ("passed", "failed", "incomplete"))
+        self.assertEqual(data["verdict"], "incomplete")
         self.assertEqual(data["runs"][0]["runId"], run_id)
-        self.assertIn(data["runs"][0]["verdict"],
-                      ("passed", "failed", "incomplete"))
-        # The automatic evaluation honoured the task's rule version.
-        code, lst = http("GET", f"/api/v1/evaluations?runId={run_id}")
-        self.assertEqual(lst["data"]["evaluations"][0]["ruleVersion"], "v1")
-        self.assertEqual(lst["data"]["evaluations"][0]["taskId"], tid)
-        # A task with no runs has no evaluation.
-        code, empty_task = http("POST", "/api/v1/test-tasks",
-                                {"projectId": self.project_id,
-                                 "name": "Empty Task",
-                                 "scenarioVersionId": self.version_id})
-        self.assertEqual(code, 200, empty_task)
-        code, summary2 = http(
-            "GET", f"/api/v1/test-tasks/{empty_task['data']['id']}/evaluation")
-        self.assertEqual(code, 200, summary2)
-        self.assertEqual(summary2["data"]["verdict"], "not_evaluated")
-        code, missing = http("GET", "/api/v1/test-tasks/nope/evaluation")
-        self.assertEqual(code, 404, missing)
+        self.assertEqual(data["runs"][0]["verdict"], "incomplete")
 
 
 if __name__ == "__main__":

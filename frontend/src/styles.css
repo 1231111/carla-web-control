@@ -406,11 +406,6 @@ select {
   background: rgba(61, 214, 140, 0.14);
 }
 
-.rviz-topbar em.demo {
-  color: #f5c542;
-  background: rgba(245, 197, 66, 0.14);
-}
-
 .rviz-legend {
   position: absolute;
   left: 10px;

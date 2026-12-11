@@ -12,8 +12,8 @@ const { clients, rafCallbacks } = vi.hoisted(() => ({
 }))
 vi.mock('../../../api', () => ({
   api: {
-    getEngineStatus: vi.fn(), getRunState: vi.fn(), connect: vi.fn(), startRun: vi.fn(),
-    createRun: vi.fn(), disconnect: vi.fn(), setVehicleControl: vi.fn(),
+    getEngineStatus: vi.fn(), getRunState: vi.fn(), startRun: vi.fn(),
+    createRun: vi.fn(), setVehicleControl: vi.fn(),
   },
   RunWsClient: class {
     onSnapshot: any; onStatus: any; onEvent: any; onGap: any; onResync: any; onConnectionState: any
@@ -27,7 +27,7 @@ function deferred<T>() {
   const promise = new Promise<T>((done) => { resolve = done })
   return { promise, resolve }
 }
-function status(run: string | null, adapter = 'demo') {
+function status(run: string | null, adapter = 'carla') {
   return fakeEngineStatus({ connected: true, adapter, status: 'running',
     runRecord: run ? fakeRunRecord({ id: `record-${run}`, runId: run, engine: adapter, state: 'RUNNING' }) : null })
 }
@@ -51,9 +51,18 @@ describe('read-only workstation runtime observation lifecycle', () => {
     expect(api.getRunState).toHaveBeenCalledTimes(1)
     expect(clients).toHaveLength(1)
     expect(sim.runId).toBe('run-1'); expect(sim.state?.frameId).toBe(1)
-    expect(api.connect).not.toHaveBeenCalled(); expect(api.startRun).not.toHaveBeenCalled()
+    expect(api.startRun).not.toHaveBeenCalled()
     expect(api.createRun).not.toHaveBeenCalled(); expect(api.setVehicleControl).not.toHaveBeenCalled()
     expect(rafCallbacks).toHaveLength(1)
+  })
+
+  it('keeps a native Run record when its snapshot has no measured ego', async () => {
+    vi.mocked(api.getEngineStatus).mockResolvedValue(status('run-native', 'carla-gateway'))
+    vi.mocked(api.getRunState).mockResolvedValue({ ...snapshot('run-native'), ego: null } as unknown as RunState)
+    sim.startRuntime(); await settle()
+    expect(sim.connected).toBe(true)
+    expect(sim.runRecord?.runId).toBe('run-native')
+    expect(sim.state).toBeNull()
   })
 
   it('discards initial engine response after unmount, and a queued RAF cannot restart the loop', async () => {
@@ -88,7 +97,7 @@ describe('read-only workstation runtime observation lifecycle', () => {
     await vi.advanceTimersByTimeAsync(2000); await vi.advanceTimersByTimeAsync(10000)
     expect(api.getEngineStatus).toHaveBeenCalledTimes(2)
     sim.stopRuntime(); pending.resolve(status('carla-late', 'carla')); await settle()
-    expect(sim.engine?.adapter).toBe('demo'); expect(sim.runId).toBe('run-1')
+    expect(sim.engine?.adapter).toBe('carla'); expect(sim.runId).toBe('run-1')
     expect(clients).toHaveLength(1); expect(sim.camSrc).toBe('')
   })
 
@@ -119,16 +128,16 @@ describe('read-only workstation runtime observation lifecycle', () => {
     expect(sim.runRecord).toBeNull(); expect(sim.runId).toBeNull(); expect(sim.state).toBeNull()
     oldClient.onSnapshot(snapshot('run-1', 900)); oldClient.onStatus(true)
     expect(sim.state).toBeNull(); expect(sim.wsOpen).toBe(false)
-    expect(api.connect).not.toHaveBeenCalled(); expect(api.startRun).not.toHaveBeenCalled()
+    expect(api.startRun).not.toHaveBeenCalled()
   })
 
   it('an adapter replacement invalidates an old snapshot even when the backend reuses the same Run id', async () => {
     const pending = deferred<RunState>(), fresh = deferred<RunState>()
-    vi.mocked(api.getEngineStatus).mockResolvedValueOnce(status('run-1')).mockResolvedValue(status('run-1', 'carla'))
+    vi.mocked(api.getEngineStatus).mockResolvedValueOnce(status('run-1')).mockResolvedValue(status('run-1', 'carla-gateway'))
     vi.mocked(api.getRunState).mockResolvedValueOnce(snapshot()).mockReturnValueOnce(pending.promise).mockReturnValueOnce(fresh.promise)
     sim.startRuntime(); await settle(); const oldClient = clients[0]
     await vi.advanceTimersByTimeAsync(2000)
-    expect(sim.engine?.adapter).toBe('carla'); expect(sim.state).toBeNull()
+    expect(sim.engine?.adapter).toBe('carla-gateway'); expect(sim.state).toBeNull()
     pending.resolve(snapshot('run-1', 999)); oldClient.onSnapshot(snapshot('run-1', 888)); await settle()
     expect(sim.state).toBeNull()
     await vi.advanceTimersByTimeAsync(500)

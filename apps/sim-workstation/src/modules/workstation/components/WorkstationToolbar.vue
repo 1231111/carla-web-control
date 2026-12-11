@@ -66,31 +66,10 @@
       </AwTooltip>
     </div>
     <div class="group" role="group" aria-label="运行">
-      <AwTooltip :content="sim.connected ? '断开引擎连接' : '连接引擎'">
-        <AwButton size="small" @click="sim.toggleConnect()">{{
-          sim.connected ? '断开' : '连接'
-        }}</AwButton>
-      </AwTooltip>
-      <AwTooltip content="运行配置（打开底部运行控制面板）">
-        <AwButton size="small" @click="openRunConfig">运行配置</AwButton>
-      </AwTooltip>
+      <AwButton size="small" @click="openRunConfig">运行状态</AwButton>
+      <RouterLink class="workstation-link" to="/sim-workstation">CARLA 仿真工作站</RouterLink>
       <AwTooltip content="校验场景（待 P12 场景保存实现）">
         <AwButton size="small" disabled>校验</AwButton>
-      </AwTooltip>
-      <AwTooltip :content="runTooltip">
-        <AwButton
-          size="small"
-          variant="primary"
-          :disabled="!canRunClick"
-          @click="onRunClick"
-          >{{ sim.isPaused ? '继续' : sim.runState === 'RUNNING' ? '运行中' : '运行' }}</AwButton
-        >
-      </AwTooltip>
-      <AwTooltip :content="sim.runDisabledReason('pause') || '暂停运行'">
-        <AwButton size="small" :disabled="!sim.canPause" @click="onPauseClick">暂停</AwButton>
-      </AwTooltip>
-      <AwTooltip :content="sim.runDisabledReason('stop') || '停止运行'">
-        <AwButton size="small" :disabled="!sim.canStop" @click="onStopClick">停止</AwButton>
       </AwTooltip>
     </div>
     <span v-if="ws.saveError" class="save-error" data-testid="toolbar-save-error"
@@ -100,7 +79,6 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
 import { AwButton, AwTooltip, toast } from '../../../shared/components'
 import type { CameraMode } from '../../simulation/views/driverView'
 import { useSimulationStore } from '../../simulation/stores/simulation'
@@ -120,37 +98,6 @@ function openRunConfig() {
   ws.bottomTab = 'run'
 }
 
-// P13：运行按钮按 Run 状态启用。无记录时走一键启动（创建并启动）；
-// READY 启动、PAUSED 恢复；其余状态禁用并说明原因。
-const canRunClick = computed(
-  () => sim.connected && (!sim.runRecord || sim.canStart || sim.canResume),
-)
-const runTooltip = computed(() => {
-  if (!sim.connected) return '未连接引擎'
-  if (!sim.runRecord) return '创建 Run 并开始运行'
-  if (sim.isPaused) return '继续运行'
-  return sim.runDisabledReason('start') || '开始运行'
-})
-async function onRunClick() {
-  let ok: unknown = null
-  if (sim.canResume) ok = await sim.resumeRun()
-  else if (sim.canStart) ok = await sim.startRunRecord()
-  else if (!sim.runRecord) ok = await sim.startRunRecord()
-  else {
-    toast.show({ message: sim.runDisabledReason('start'), type: 'warning' })
-    return
-  }
-  if (ok === null && sim.lastError) toast.show({ message: sim.lastError, type: 'error' })
-}
-async function onPauseClick() {
-  if ((await sim.pauseRun()) === null && sim.lastError)
-    toast.show({ message: sim.lastError, type: 'error' })
-}
-async function onStopClick() {
-  if ((await sim.stopRun()) === null && sim.lastError)
-    toast.show({ message: sim.lastError, type: 'error' })
-}
-
 async function onSave() {
   const ok = await ws.saveScene()
   if (ok) toast.show({ message: `场景已保存（${ws.sceneVersion}）`, type: 'success' })
@@ -159,6 +106,7 @@ async function onSave() {
 </script>
 
 <style scoped>
+.workstation-link { color: var(--aw-color-primary); padding: 4px 8px; }
 .toolbar {
   display: flex;
   align-items: center;

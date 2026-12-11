@@ -62,8 +62,6 @@ export const router = createRouter({
       meta: { title: '仿真工作站', standalone: true, requiresAuth: false } },
     { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorView,
       meta: { title: '场景草稿编辑', standalone: true, requiresAuth: false } },
-    { path: '/demo-run-control', name: 'demo-run-control', component: () => import('./modules/closed-loop/views/ClosedLoopView.vue'),
-      meta: { title: '演示Run控制', standalone: true, requiresAuth: false } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView,
       meta: { title: '页面不存在', standalone: true, requiresAuth: false } },
   ],

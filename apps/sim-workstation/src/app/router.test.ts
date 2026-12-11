@@ -76,6 +76,12 @@ describe('路由表', () => {
     expect(route.meta.standalone).toBe(true)
     expect(route.matched).toHaveLength(1)
   })
+
+  it('演示 Run 旧入口已移除，保留 CARLA 运行和场景草稿', () => {
+    expect(router.resolve('/demo-run-control').name).toBe('not-found')
+    expect(router.resolve('/closed-loop').name).toBe('closed-loop')
+    expect(router.resolve('/scenario-editor').name).toBe('scenario-editor')
+  })
 })
 
 describe('面包屑生成（breadcrumb.ts）', () => {

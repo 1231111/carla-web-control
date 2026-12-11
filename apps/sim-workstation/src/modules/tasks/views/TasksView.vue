@@ -399,7 +399,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           <p>场景版本：{{ store.selectedTask.scenarioVersionId }}</p>
           <p>算法版本：{{ store.selectedTask.algorithmVersionId ?? '未绑定' }}</p>
           <p data-testid="task-execution-target">执行目标：{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</p>
-          <p v-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">CARLA 执行适配尚未接通。预检不会创建或启动 Run；提交未就绪任务会由后端拒绝，不会改用演示引擎。</p>
+          <p v-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">预检只核对场景、算法版本及当前 CARLA 会话。</p>
           <p>所属计划：{{ store.selectedTask.testPlanId ?? '未绑定' }}</p>
           <p>
             聚合结果：{{ store.selectedTask.aggregation.outcome }} ·
@@ -574,8 +574,8 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           placeholder="不绑定计划"
         />
         <label>执行目标</label>
-        <AwSelect :model-value="taskFormTarget" :clearable="false" aria-label="测试任务执行目标" data-testid="task-target-select" :options="[{ label: 'CARLA 真实引擎网关', value: 'carla-gateway' }, { label: 'DEMO 演示引擎', value: 'demo' }]" @update:model-value="value => { if (value === 'demo' || value === 'carla-gateway') taskFormTarget = value }" />
-        <p class="p16-hint">选择目标只保存任务配置，不启动引擎。真实执行须通过服务端能力门禁。</p>
+        <AwSelect :model-value="taskFormTarget" :clearable="false" aria-label="测试任务执行目标" data-testid="task-target-select" :options="[{ label: 'CARLA 真实引擎网关', value: 'carla-gateway' }]" @update:model-value="value => { if (value === 'carla-gateway') taskFormTarget = value }" />
+        <p class="p16-hint">执行目标固定为 CARLA 真实引擎网关。保存任务不会启动引擎，真实执行须通过服务端能力门禁。</p>
         <label>执行配置</label>
         <AwInput v-model="taskFormNpc" type="number" placeholder="NPC 数量 0–16" />
         <AwInput v-model="taskFormSeed" type="number" placeholder="随机种子" />

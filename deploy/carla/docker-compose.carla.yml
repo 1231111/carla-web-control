@@ -7,8 +7,7 @@
 #
 # From the repo root:
 #   docker compose -f deploy/docker-compose.yml -f deploy/carla/docker-compose.carla.yml up --build
-# Then open http://localhost:4173/sim-workstation, connect the CARLA
-# adapter (see deploy/carla/README.md), and start a run.
+# Supply a reachable CARLA gateway for this engine with AW_HIL_CARLA_GATEWAY_URL.
 #
 # Version lock: CARLA 1.0 (server image carlasim/carla:1.0) must match the
 # Python client installed from the package's PythonAPI/carla/dist wheel. The
@@ -39,17 +38,3 @@ services:
               count: 1
               capabilities: [gpu]
     restart: unless-stopped
-
-  platform-api:
-    environment:
-      # Where the CARLA server lives from the platform-api container.
-      # (The connect request body can override host/port per call.)
-      - CARLA_HOST=carla
-      - CARLA_PORT=2000
-      # Auto-start: with AW_HIL_ADAPTER=carla the backend retries
-      # connecting to the CARLA server in the background on startup
-      # (every 10 s for ~5 min, CARLA needs 1-3 min to boot) and switches
-      # to the CARLA adapter by itself. Without a server it stays on Demo.
-      - AW_HIL_ADAPTER=carla
-    depends_on:
-      - carla

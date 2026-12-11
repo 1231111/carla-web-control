@@ -242,7 +242,7 @@ describe('P16 管理业务真实页', () => {
     await settle()
     expect(wrapper.text()).toContain('演示车辆资源')
     expect(wrapper.text()).toContain('轿车')
-    expect(wrapper.text()).toContain('真实模型')
+    expect(wrapper.text()).toContain('仅场景编辑预览')
     wrapper.unmount()
 
     vi.mocked(api.listResources).mockResolvedValue({ resources: [] })

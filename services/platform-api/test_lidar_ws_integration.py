@@ -1,9 +1,4 @@
-"""Real HTTP/WebSocket routing smoke for the isolated LiDAR stream.
-
-Uses existing uvicorn + websockets dependencies on 127.0.0.1:8149. Every
-storage directory is temporary and the server is forced to Demo mode; no
-request selects or connects CARLA. Production modules are not monkeypatched.
-"""
+"""Management API must not reconnect directly to CARLA or expose retired sensor routes."""
 from __future__ import annotations
 
 import asyncio
@@ -20,7 +15,7 @@ import urllib.error
 import urllib.request
 
 import websockets
-from websockets.exceptions import ConnectionClosed
+from websockets.exceptions import ConnectionClosed, InvalidStatus
 
 
 TEST_PORT = 8149
@@ -49,7 +44,8 @@ class TestLidarWireRoutes(unittest.TestCase):
             probe.bind(("127.0.0.1", TEST_PORT))
         cls.temporary = tempfile.TemporaryDirectory(prefix="awhil-lidar-wire-")
         cls.addClassCleanup(cls.temporary.cleanup)
-        env = dict(os.environ, AW_HIL_ADAPTER="demo", PYTHONUTF8="1")
+        env = dict(os.environ, AW_HIL_CARLA_GATEWAY_URL="http://127.0.0.1:1",
+                   AW_HIL_ENABLE_GATEWAY_EXECUTION="0", PYTHONUTF8="1")
         for variable, directory in (
             ("AW_HIL_SCENARIO_DIR", "scenarios"),
             ("AW_HIL_MANAGEMENT_DIR", "management"),
@@ -91,86 +87,41 @@ class TestLidarWireRoutes(unittest.TestCase):
                 cls.server.kill()
                 cls.server.wait(timeout=5)
 
-    def setUp(self):
-        status, body = http("POST", "/api/v1/engine/disconnect")
-        self.assertEqual((status, body["code"]), (200, 0), body)
-
-    def tearDown(self):
-        http("POST", "/api/v1/engine/disconnect")
-
-    def assert_legacy_unavailable(self):
-        status, body = http("GET", "/api/v1/engine/carla/lidar")
-        self.assertEqual(status, 200, body)
-        self.assertEqual(body["code"], 501, body)
-        self.assertEqual(body["data"], {})
-        self.assertIsInstance(body["message"], str)
-        self.assertTrue(body["traceId"])
-
-    async def assert_lidar_unavailable(self):
-        async with websockets.connect(WS_BASE + "/ws/v1/engine/carla/lidar") as ws:
-            raw = await asyncio.wait_for(ws.recv(), timeout=2)
-            self.assertIsInstance(raw, str, "unavailable route must not send binary")
-            message = json.loads(raw)
-            self.assertEqual(message["type"], "lidar_status", message)
-            self.assertEqual(message["status"], "unavailable", message)
-            self.assertTrue(message["reason"])
-            with self.assertRaises(ConnectionClosed) as closed:
-                # A second data message (including binary) is a failure.
-                await asyncio.wait_for(ws.recv(), timeout=2)
-            self.assertEqual(closed.exception.rcvd.code, 1008)
-
-    def test_unconnected_lidar_closes_without_binary_and_json_stays_501(self):
+    def test_management_exposes_only_native_gateway_observation(self):
         status, body = http("GET", "/api/v1/engine/status")
         self.assertEqual(status, 200, body)
         self.assertFalse(body["data"]["connected"])
-        self.assertEqual(body["data"]["adapter"], "demo")
-        asyncio.run(self.assert_lidar_unavailable())
-        self.assert_legacy_unavailable()
-
-    def test_connected_demo_lidar_closes_without_binary_and_json_stays_501(self):
-        status, body = http("POST", "/api/v1/engine/connect", {"adapter": "demo"})
-        self.assertEqual((status, body["code"]), (200, 0), body)
-        self.assertTrue(body["data"]["connected"])
-        self.assertEqual(body["data"]["adapter"], "demo")
-        asyncio.run(self.assert_lidar_unavailable())
-        self.assert_legacy_unavailable()
-
-    def test_rejected_lidar_connections_do_not_block_run_state_socket(self):
-        status, body = http("POST", "/api/v1/engine/run/start",
-                            {"npcCount": 0, "seed": 42, "timeScale": 1})
-        self.assertEqual((status, body["code"]), (200, 0), body)
-        self.assertEqual(body["data"]["state"], "RUNNING", body)
-        self.assertEqual(body["data"]["engine"], "demo", body)
-        run_id = body["data"]["runId"]
-
-        async def flow():
-            async with websockets.connect(WS_BASE + f"/ws/v1/run/{run_id}") as ws:
-                first = json.loads(await asyncio.wait_for(ws.recv(), timeout=2))
-                self.assertEqual(first["type"], "snapshot", first)
-                # Keep the existing state socket open while LiDAR connections
-                # are rejected, then verify its independent state stream.
-                await asyncio.gather(*(self.assert_lidar_unavailable() for _ in range(3)))
-                messages = [first]
-                while len(messages) < 4:
-                    raw = await asyncio.wait_for(ws.recv(), timeout=2)
-                    self.assertIsInstance(raw, str)
-                    messages.append(json.loads(raw))
-                return messages
-
-        messages = asyncio.run(flow())
-        sequences = [message["sequence"] for message in messages]
-        self.assertEqual(sequences, sorted(set(sequences)))
-        self.assertTrue(any(message["type"] == "state" for message in messages))
-        for message in messages:
-            self.assertIn(message["type"], ("snapshot", "state"))
-            state = message["payload"]["state"]
-            self.assertEqual(state["runId"], run_id)
-            self.assertIn("ego", state)
-            self.assertIn("simulationTime", state)
-        self.assertGreater(messages[-1]["frameId"], messages[0]["frameId"])
-        status, body = http("GET", "/api/v1/engine/status")
+        self.assertEqual(body["data"]["adapter"], "carla-gateway")
+        for path in ("lidar", "camera", "radar", "radar/accuracy"):
+            with self.subTest(path=path):
+                status, _ = http("GET", "/api/v1/engine/carla/" + path)
+                self.assertEqual(status, 404)
+        status, body = http("GET", "/api/v1/engine/run/state")
         self.assertEqual(status, 200, body)
-        self.assertEqual(body["data"]["adapter"], "demo")
+        self.assertEqual(body["data"]["source"], "carla-gateway")
+        self.assertIsNone(body["data"]["frameId"])
+
+    def test_direct_host_map_override_and_demo_connect_rejected(self):
+        status, body = http("POST", "/api/v1/engine/connect", {"adapter": "demo"})
+        self.assertEqual((status, body["code"]), (410, 410))
+        status, body = http("POST", "/api/v1/engine/connect",
+                            {"adapter": "carla", "host": "127.0.0.1", "port": 2000})
+        self.assertEqual((status, body["code"]), (400, 400))
+
+    def test_retired_websocket_routes_never_emit_synthetic_frames(self):
+        async def rejected():
+            with self.assertRaises(InvalidStatus) as error:
+                async with websockets.connect(WS_BASE + "/ws/v1/engine/carla/lidar"):
+                    self.fail("retired direct LiDAR websocket accepted")
+            self.assertEqual(error.exception.response.status_code, 403)
+            async with websockets.connect(WS_BASE + "/ws/v1/run/isolated-run") as ws:
+                message = json.loads(await asyncio.wait_for(ws.recv(), timeout=2))
+                self.assertEqual(message["type"], "error")
+                with self.assertRaises(ConnectionClosed) as closed:
+                    await asyncio.wait_for(ws.recv(), timeout=2)
+                self.assertEqual(closed.exception.rcvd.code, 4409)
+
+        asyncio.run(rejected())
 
 
 if __name__ == "__main__":

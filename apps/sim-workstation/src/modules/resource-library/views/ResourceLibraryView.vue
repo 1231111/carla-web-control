@@ -11,7 +11,7 @@ import {
 import {
   useResourceLibraryStore, resourceCapabilitySummary, resourceTypeLabel,
 } from '../stores/resourceLibrary'
-import { VEHICLE_MODEL_CATALOG, SENSOR_CAPABILITY, WEATHERS, ROAD_STATES, LIGHTINGS, TIMES_OF_DAY } from '../../simulation/models/scene'
+import { VEHICLE_MODEL_CATALOG, SENSOR_CAPABILITY, CAPABILITY_LEVEL_LABELS, WEATHERS, ROAD_STATES, LIGHTINGS, TIMES_OF_DAY } from '../../simulation/models/scene'
 import type { ResourceType } from '../../../api'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
 
@@ -279,7 +279,7 @@ watch([() => props.resourceType, currentType], () => {
           <label>车辆模型（P08 车辆模型目录）</label>
           <AwSelect
             v-model="formModel"
-            :options="VEHICLE_MODEL_CATALOG.map((m) => ({ label: `${m.label}（${m.lengthM ?? '尺寸因蓝图而异'}×${m.widthM ?? ''} m）`, value: m.id }))"
+            :options="VEHICLE_MODEL_CATALOG.map((m) => ({ label: `${m.label}（${m.engine === 'carla' ? 'CARLA 蓝图' : '仅编辑预览'}）`, value: m.id }))"
           />
           <label>角色（可选，须与模型角色一致）</label>
           <AwSelect
@@ -296,7 +296,7 @@ watch([() => props.resourceType, currentType], () => {
           <label>传感器类型（P11 能力表）</label>
           <AwSelect
             v-model="formSensorType"
-            :options="SENSOR_CAPABILITY.map((s) => ({ label: `${s.type}（Demo ${s.demo === 'supported' ? '支持' : '不支持'} / CARLA ${s.carla === 'supported' ? '支持' : '不支持'}）`, value: s.type }))"
+            :options="SENSOR_CAPABILITY.map((s) => ({ label: `${s.type}（CARLA ${CAPABILITY_LEVEL_LABELS[s.carla]}）`, value: s.type }))"
           />
         </template>
         <template v-if="formType === 'environment'">
@@ -305,7 +305,7 @@ watch([() => props.resourceType, currentType], () => {
             v-model="formWeather"
             :options="WEATHERS.map((w) => ({ label: w, value: w }))"
           />
-          <label>摩擦系数（0.1–0.9，仅 Demo 引擎生效）</label>
+          <label>摩擦系数（0.1–0.9，场景配置值）</label>
           <AwInput v-model="formFriction" type="number" placeholder="0.8" />
         </template>
       </div>

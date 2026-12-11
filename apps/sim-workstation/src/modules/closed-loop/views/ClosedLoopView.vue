@@ -8,12 +8,13 @@ const monitor = createClosedLoopMonitor()
 const { engine, selected, state, scenarios, error, stateError, loading, busy, observedAt, readRttMs,
   report, reportError, reportLoading } = monitor
 const scenarioId = ref(''), npcCount = ref<string | number>(4), seed = ref<string | number>(42), inspectId = ref('')
-const sourceLabel = computed(() => !engine.value ? '来源未确认' : engine.value.adapter === 'demo' ? 'DEMO 演示数据' : '真实引擎数据')
+const sourceLabel = computed(() => !engine.value ? '来源未确认' : '真实引擎数据')
 const actionNames: Record<RunAction, string> = { start: '运行', pause: '暂停', resume: '恢复', stop: '停止', retry: '重新校验', restart: '重新运行' }
 const actions: RunAction[] = ['start', 'pause', 'resume', 'stop', 'retry', 'restart']
 const historyRows = computed(() => (selected.value?.history ?? []).map((h, i) => ({ id: i, state: runStateLabels[h.state] ?? h.state, reason: h.reason, at: h.at })))
 const createBlocked = computed(() => busy.value || !engine.value?.connected || (!!engine.value.runRecord && !['COMPLETED', 'STOPPED', 'FAILED', 'CREATED'].includes(engine.value.runRecord.state)))
-const timingAvailable = computed(() => report.value?.runId === engine.value?.runRecord?.runId && report.value?.source === engine.value?.adapter)
+const reportCanRead = computed(() => !!engine.value?.runRecord?.runId && (engine.value.connected || engine.value.adapter === 'carla-gateway'))
+const currentReport = computed(() => report.value && report.value.runId === engine.value?.runRecord?.runId && report.value.source === engine.value?.adapter ? report.value : null)
 
 async function doAction(action: RunAction) {
   if (actionBlockedReason(action, engine.value, selected.value, busy.value)) return
@@ -36,7 +37,7 @@ onUnmounted(() => monitor.dispose())
   <AdminPageContainer title="闭环运行" subtitle="场景初始化、运行控制与状态观测；运行结果由后端状态机确认">
     <div class="closed-loop" data-testid="closed-loop-view">
       <div class="page-actions">
-        <AwStatusTag :status="engine?.adapter === 'demo' ? 'warning' : 'info'" :label="sourceLabel" />
+        <AwStatusTag status="info" :label="sourceLabel" />
         <span>{{ engine?.connected ? '引擎已连接' : '引擎未连接' }} · 上次读取 {{ observedAt ?? '—' }}</span>
         <AwButton :loading="loading" data-testid="closed-loop-refresh" @click="monitor.refresh">刷新</AwButton>
         <RouterLink to="/sim-workstation">打开独立仿真工作站</RouterLink>
@@ -75,9 +76,10 @@ onUnmounted(() => monitor.dispose())
       </AwPanel>
 
       <AwPanel title="后端耗时统计" subtitle="显式读取当前后端已有统计，只有来源和 Run 一致时展示">
-        <AwButton :loading="reportLoading" :disabled="!engine?.connected || !engine.runRecord?.runId" data-testid="closed-loop-timing" @click="monitor.loadReport">读取统计</AwButton>
+        <AwButton :loading="reportLoading" :disabled="!reportCanRead" data-testid="closed-loop-timing" @click="monitor.loadReport">读取统计</AwButton>
         <p v-if="reportError" class="error" role="alert">{{ reportError }}</p>
-        <dl v-if="timingAvailable" class="telemetry"><div><dt>后端步进平均计算耗时</dt><dd>{{ numberText(report?.timing?.stepComputeMs?.meanMs) }} ms</dd></div><div><dt>后端已记录指令平均耗时</dt><dd>{{ numberText(report?.timing?.commandLatencyMs?.meanMs) }} ms</dd></div><div><dt>指令统计样本</dt><dd>{{ numberText(report?.timing?.commandLatencyMs?.count, 0) }}</dd></div></dl>
+        <p v-if="currentReport?.measurementStatus === 'not_measured'" class="muted" role="status">当前 CARLA Run 的传感器精度尚无标定实测。</p>
+        <dl v-if="currentReport?.timing" class="telemetry"><div><dt>后端步进平均计算耗时</dt><dd>{{ numberText(currentReport.timing.stepComputeMs?.meanMs) }} ms</dd></div><div><dt>后端已记录指令平均耗时</dt><dd>{{ numberText(currentReport.timing.commandLatencyMs?.meanMs) }} ms</dd></div><div><dt>指令统计样本</dt><dd>{{ numberText(currentReport.timing.commandLatencyMs?.count, 0) }}</dd></div></dl>
         <p class="muted">这些是后端既有统计口径，不能替代真实 AI 端到端延迟、渲染帧率或招标性能验收。</p>
       </AwPanel>
       <AwPanel title="状态转换记录"><AwTable :columns="[{ prop: 'state', label: '状态', width: 110 }, { prop: 'reason', label: '原因' }, { prop: 'at', label: '时间', width: 220 }]" :data="historyRows" row-key="id" aria-label="闭环状态转换记录" /></AwPanel>

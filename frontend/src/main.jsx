@@ -895,7 +895,7 @@ function App() {
       refresh();
     }
   };
-  const createRoadDemo = async () => {
+  const createStandardRoadScenario = async () => {
     addLog("正在提交标准道路测试场景...");
     const result = await request("/scenario/run", {
       method: "POST",
@@ -1332,7 +1332,7 @@ function App() {
               <small>上传会保存模型文件；要在 仿真引擎 中真实显示自定义外观，需要先打包进 Unreal/仿真引擎 并绑定 Blueprint ID。车辆、行人、障碍物生成时会优先使用这里选择的 Blueprint。</small>
             </div>
             <button className="wide primary" onClick={runParameterizedScenario}><Route size={16} /> 加入队列并生成场景</button>
-            <button className="wide" onClick={createRoadDemo}><Workflow size={16} /> 标准道路场景入队</button>
+            <button className="wide" onClick={createStandardRoadScenario}><Workflow size={16} /> 标准道路场景入队</button>
             <button className="wide" onClick={saveScenario}><Workflow size={16} /> 保存场景模板</button>
           </section>
         )}

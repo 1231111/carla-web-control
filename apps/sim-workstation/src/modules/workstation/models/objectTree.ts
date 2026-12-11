@@ -98,7 +98,7 @@ function deletedPlaceholder(parentId: string, kind: ObjectTreeNodeKind, count: n
 export function buildObjectTree(
   state: RunState | null,
   ui: ObjectTreeUiState,
-  opts: { isCarla: boolean; routeSet: boolean },
+  opts: { isCarla: boolean },
   draft: ObjectTreeDraft = EMPTY_DRAFT,
 ): ObjectTreeNode[] {
   const names = draft.names ?? new Map<string, string>()
@@ -198,7 +198,7 @@ export function buildObjectTree(
           key === 'camera'
             ? `Camera · ${state?.sensors.camera ?? '—'}`
             : key === 'lidar'
-              ? `LiDAR · ${state?.sensors.lidar ?? '—'}${opts.isCarla ? '（真实点云）' : '（Demo 模拟）'}`
+              ? `LiDAR · ${state?.sensors.lidar ?? '—'}${opts.isCarla ? '（真实点云）' : '（草稿配置）'}`
               : `Radar · ${state?.sensors.radar ?? '—'}`
         const mount = sensorMounts.get(`sensor-${key}`)
         const mountSuffix =
@@ -262,7 +262,7 @@ export function buildObjectTree(
 
   // 空分类的占位子节点：显式标注 ObjectTreeNode[]，否则内联字面量会按
   // TreeNodeItem[]（无 kind 字段）做多余属性检查而报 TS2353。
-  // P09：行人/自行车子节点取自实时 RunState.participants（Demo 引擎回推）。
+  // P09：行人/自行车子节点取自实时 RunState.participants。
   const participantStatus = (p: { active: boolean; finished: boolean }): string =>
     p.finished ? '已完成' : p.active ? '运动中' : '等待触发'
   const participantChildren = (
@@ -306,7 +306,7 @@ export function buildObjectTree(
     pedestrianChildren.push(
       deletedCount > 0
         ? deletedPlaceholder('cat-pedestrian', 'pedestrian', deletedCount)
-        : { id: 'ped-empty', kind: 'pedestrian', label: '暂无 — Demo 未生成行人', disabled: true, parentId: 'cat-pedestrian' },
+        : { id: 'ped-empty', kind: 'pedestrian', label: '暂无行人', disabled: true, parentId: 'cat-pedestrian' },
     )
   }
   const bicycleChildren = participantChildren('bicycle', 'cat-bicycle')
@@ -317,7 +317,7 @@ export function buildObjectTree(
     bicycleChildren.push(
       deletedCount > 0
         ? deletedPlaceholder('cat-bicycle', 'bicycle', deletedCount)
-        : { id: 'bike-empty', kind: 'bicycle', label: '暂无 — Demo 未生成非机动车', disabled: true, parentId: 'cat-bicycle' },
+        : { id: 'bike-empty', kind: 'bicycle', label: '暂无非机动车', disabled: true, parentId: 'cat-bicycle' },
     )
   }
   const pedestrianCount = (state?.participants ?? []).filter((p) => p.kind === 'pedestrian').length
@@ -325,19 +325,9 @@ export function buildObjectTree(
   const obstacleEmpty: ObjectTreeNode[] = [
     { id: 'obs-empty', kind: 'obstacle', label: '暂无障碍物', disabled: true, parentId: 'cat-obstacle' },
   ]
-  const routeChildren: ObjectTreeNode[] = isDeleted('route-demo')
-    ? [deletedPlaceholder('cat-route', 'route', 1)]
-    : [
-        {
-          id: 'route-demo',
-          kind: 'route',
-          label: displayName('route-demo', opts.routeSet ? 'Demo 环线 · 已设置' : 'Demo 环线 · 未设置'),
-          parentId: 'cat-route',
-          order: 0,
-          draggable: true,
-          allowedDropTargets: ['before', 'after'],
-        },
-      ]
+  const routeChildren: ObjectTreeNode[] = [
+    { id: 'route-empty', kind: 'route', label: '暂无可编辑车辆路线', disabled: true, parentId: 'cat-route' },
+  ]
 
   return [
     mapNode,

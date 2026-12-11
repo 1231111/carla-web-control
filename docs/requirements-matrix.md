@@ -357,3 +357,4 @@
 | §68 / 新版技术要求 2.4 | 车道导向标线 | 原生箭头显示现场通过 | Town10HD_Opt 的 LiDAR 视口读取并绘制 8 个获得原生对象证据的箭头。 |
 | §69 / 新版技术要求 2.4、2.7 | 人工接管交通告警与专项评估 | CARLA 1.0 隔离路口五个工况、HTTP 及归档通过 | Town10HD_Opt 路口 23 的红灯左转与错误转向可确认，红灯右转保持待核对。全路网、0.9.16 和正式 Run 违规评分仍待验收。[原生轨迹证据](verification/native-manual-traffic-cases-2026-12-11.json) · [网关与归档](verification/native-manual-traffic-gateway-2026-12-11.json) |
 | 新版技术要求 2.4 | CARLA 路面摩擦系数 0.1–0.9 生效 | 未通过 | 原生轮胎接触、滑行及两车型的车轮倍率制动对照有实测，参数化场景的路面摩擦输入仍为未应用请求。[原生动力学](verification/world-dynamics-2026-12-10/native-chaos.json) · [车轮倍率对照](verification/native-wheel-grip-2026-12-11.json) |
+| §70 / 新版技术要求 2.1.2、2.4 | 传感器精度来源、雷达时钟与观测身份 | 生产标定待验 | Demo 和 CARLA 精度独立报告。直连雷达使用原生世界时间和传感器代次，同帧诊断单独标识。真实感知 RMSE 需要对照标定过的目标几何、采样时刻与采集位姿。 |

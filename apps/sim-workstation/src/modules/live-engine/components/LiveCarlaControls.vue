@@ -113,7 +113,7 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
         @imported="importedScene = $event" @loading-map="loadingMap = $event" @changed="live.refresh" /></div>
       <div v-show="section === 'driving'" class="driving-controls" :inert="loadingMap">
       <div class="overview"><LiveConnectionBadge :status="status" :sensor-feed="sensorFeed" :received-at-ms="statusReceivedAtMs" :channel-connected="live.wsState === 'open'" /><AwButton :disabled="busy" @click="live.refresh">刷新状态</AwButton></div>
-      <p v-if="!connected" class="notice">等待现有真实引擎会话。连接尚未确认时控制不可用，页面不会自动切换到演示引擎。</p>
+      <p v-if="!connected" class="notice">等待 CARLA 引擎连接。连接确认后可控制车辆。</p>
       <div v-if="emptyWorld" class="actions">
         <span class="hint">当前地图没有自车。创建后可查看车载相机和已启用的传感器。</span>
         <AwButton variant="primary" :disabled="busy || runOwnsWorld || switchingVersion || loadingMap || emergency" data-testid="live-create-ego" @click="createEgo">创建自车并挂载传感器</AwButton>

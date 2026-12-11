@@ -36,6 +36,7 @@ is the second, pre-seeded server used by this same file).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -43,6 +44,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest.mock import patch
 import urllib.error
 import urllib.request
 
@@ -55,6 +57,8 @@ from app.data_center import (  # noqa: E402
     paginate, resolve_scope,
 )
 from app.data_center_store import JsonFileDataCenterStore  # noqa: E402
+from app import main
+from native_run_test_fixture import save_native_replay
 
 TEST_PORT = 8145
 TEST_PORT_EXPIRED = 8146
@@ -329,7 +333,7 @@ class TestPdf(unittest.TestCase):
             [("Evaluation eval-1", ["Run: run-1", "Verdict: passed"])],
             "2026-12-01T00:00:00+00:00")
         self.assertTrue(data.startswith(b"%PDF-1.4"))
-        self.assertIn(b"Verdict: passed", data)
+        self.assertIn(b"Verdict: incomplete", data)
         self.assertIn(b"startxref", data)
         # xref offsets must point at the right object headers.
         xref_at = data.index(b"xref\n")
@@ -415,22 +419,6 @@ class TestDataCenterStore(unittest.TestCase):
                 store.load("archives", "a2")
 
 
-def run_to_completed(duration_sec=2, base=BASE):
-    """Start a real Demo run and wait for COMPLETED; return its runId."""
-    code, run = http("POST", "/api/v1/engine/run",
-                     {"scenarioId": SEED_SCENARIO,
-                      "durationSec": duration_sec}, base=base)
-    assert code == 200, run
-    code, started = http("POST", "/api/v1/engine/run/start", {}, base=base)
-    assert code == 200, started
-    deadline = time.time() + 20
-    while time.time() < deadline:
-        code, status = http("GET", "/api/v1/engine/status", base=base)
-        rec = (status["data"] or {}).get("runRecord") or {}
-        if rec.get("state") == "COMPLETED":
-            return rec["runId"]
-        time.sleep(0.5)
-    raise AssertionError(f"run did not COMPLETE: {status}")
 
 
 class TestHttpDataCenter(unittest.TestCase):
@@ -444,6 +432,7 @@ class TestHttpDataCenter(unittest.TestCase):
         cls.replay_dir = tempfile.TemporaryDirectory()
         cls.eval_dir = tempfile.TemporaryDirectory()
         cls.dc_dir = tempfile.TemporaryDirectory()
+        cls.run_id = save_native_replay(cls.replay_dir.name, scenario_id=SEED_SCENARIO)["runId"]
         env = dict(os.environ,
                    AW_HIL_SCENARIO_DIR=cls.scen_dir.name,
                    AW_HIL_MANAGEMENT_DIR=cls.mgmt_dir.name,
@@ -470,7 +459,6 @@ class TestHttpDataCenter(unittest.TestCase):
                           {"code": "proj-dc", "name": "DC Project"})
         assert code == 200, proj
         cls.project_id = proj["data"]["id"]
-        cls.run_id = run_to_completed(duration_sec=2)
         # Wait for the auto-evaluation (P17) of that run.
         deadline = time.time() + 20
         while time.time() < deadline:
@@ -494,8 +482,6 @@ class TestHttpDataCenter(unittest.TestCase):
             if d is not None:
                 d.cleanup()
 
-    def _run_to_completed(self, duration_sec=2):
-        return run_to_completed(duration_sec=duration_sec)
 
     def _export(self, fmt, scope):
         code, job = http("POST", "/api/v1/data-center/exports",
@@ -548,7 +534,7 @@ class TestHttpDataCenter(unittest.TestCase):
         code, body = http("GET", "/api/v1/data-center/lineage/no-such-run")
         self.assertEqual(code, 404, body)
 
-    def test_lineage_real_run(self):
+    def test_lineage_native_run(self):
         code, chain = http("GET", f"/api/v1/data-center/lineage/{self.run_id}")
         self.assertEqual(code, 200, chain)
         by_key = {l["key"]: l for l in chain["data"]["links"]}
@@ -604,7 +590,7 @@ class TestHttpDataCenter(unittest.TestCase):
         job, body = self._export("json", {"runId": self.run_id})
         self.assertEqual(job["recordCount"], 1)
         self.assertEqual(body["runs"][0]["runId"], self.run_id)
-        self.assertEqual(body["runs"][0]["evaluations"][0]["verdict"], "passed")
+        self.assertEqual(body["runs"][0]["evaluations"][0]["verdict"], "incomplete")
 
     def test_export_csv(self):
         job, body = self._export("csv", {"runId": self.run_id})
@@ -641,7 +627,7 @@ class TestHttpDataCenter(unittest.TestCase):
         job, body = self._export("pdf", {"runId": self.run_id})
         self.assertIsInstance(body, bytes)
         self.assertTrue(body.startswith(b"%PDF-1.4"))
-        self.assertIn(b"Verdict: passed", body)
+        self.assertIn(b"Verdict: incomplete", body)
         self.assertIn(b"safety.collisions", body)
 
     def test_export_unknown_format_400(self):
@@ -715,18 +701,11 @@ class TestHttpDataCenter(unittest.TestCase):
         self.assertTrue(evs["data"]["evaluations"])
 
     def test_cleanup_blocked_while_running(self):
-        code, run = http("POST", "/api/v1/engine/run",
-                         {"scenarioId": SEED_SCENARIO, "durationSec": 30})
-        self.assertEqual(code, 200, run)
-        code, started = http("POST", "/api/v1/engine/run/start", {})
-        self.assertEqual(code, 200, started)
-        try:
-            code, body = http("POST", "/api/v1/data-center/cleanup",
-                              {"confirm": True})
-            self.assertEqual(code, 409, body)
-        finally:
-            code, stopped = http("POST", "/api/v1/engine/run/stop", {})
-            self.assertEqual(code, 200, stopped)
+        with patch.object(main.manager, "run_record", {"state": "RUNNING", "executionTarget": "carla-gateway"}), \
+             patch.object(main, "_require_perm"):
+            with self.assertRaises(main.HTTPException) as error:
+                asyncio.run(main.cleanup_data_center(None, main.CleanupRequest(confirm=True)))
+        self.assertEqual(error.exception.status_code, 409)
 
 
 class TestHttpCleanupExpired(unittest.TestCase):

@@ -17,16 +17,15 @@ WORKSTATION = "http://127.0.0.1:5173"
 
 
 def management_spec(root: Path, python: Path, mode: str, key: str):
-    if mode not in ("carla", "demo"):
+    if mode != "carla":
         raise ValueError("Unsupported management mode")
-    if mode == "carla" and not (32 <= len(key) <= 4096 and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key)):
+    if not (32 <= len(key) <= 4096 and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key)):
         raise ValueError("CARLA startup requires a valid local execution key")
     return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
             root / "services/platform-api", {
-                "AW_HIL_ADAPTER": "demo",  # Only the gateway owns the CARLA connection.
                 "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
-                "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1" if mode == "carla" else "0",
-                "AW_HIL_CARLA_EXECUTION_KEY": key if mode == "carla" else "",
+                "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
+                "AW_HIL_CARLA_EXECUTION_KEY": key,
             })
 
 
@@ -158,16 +157,15 @@ def _checks(report):
     return {row["name"]: row.get("passed") for row in rows if isinstance(row, dict) and isinstance(row.get("name"), str)}
 
 
-def management_ready(origin: str = MANAGEMENT, mode: str = "carla") -> bool:
+def management_ready(origin: str = MANAGEMENT) -> bool:
     if not management_identity(origin):
         return False
     caps = _data(_request(origin, "/api/v1/engine/capabilities"))
-    if caps.get("adapter") != "demo":
+    if caps.get("adapter") != "carla-gateway":
         return False
-    report = _preflight(origin, "demo")  # Inspect the deployment flag independently of gateway availability.
-    enabled = _checks(report).get("platform_execution_transport")
-    return (report.get("executionTarget") == "demo" and type(enabled) is bool
-            and (mode == "available" or enabled is (mode == "carla")))
+    report = _preflight(origin, "carla-gateway")
+    return (report.get("executionTarget") == "carla-gateway"
+            and _checks(report).get("platform_execution_transport") is True)
 
 
 def frontend_ready(origin: str = WORKSTATION) -> bool:
@@ -180,16 +178,16 @@ def frontend_ready(origin: str = WORKSTATION) -> bool:
 def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WORKSTATION,
                   require_ego: bool = True, expected_world: str | None = None) -> str | None:
     """Check the frontend's actual same-origin requests. Return the failing link for diagnostics."""
-    target = "carla-gateway" if mode == "carla" else "demo"
+    if mode != "carla":
+        raise ValueError("Unsupported workstation mode")
+    target = "carla-gateway"
     report = _preflight(ui_origin, target)
     checks = _checks(report)
     if report.get("executionTarget") != target:
         return "5173 -> 8000: management preflight did not return the requested execution target"
     enabled = checks.get("platform_execution_transport")
-    if type(enabled) is not bool or (mode == "carla" and not enabled):
+    if enabled is not True:
         return "5173 -> 8000: management execution mode does not match the requested mode"
-    if mode == "demo":
-        return None
     required = ["gateway_available", "gateway_run_lifecycle"]
     if require_ego:
         required.append("gateway_connected")

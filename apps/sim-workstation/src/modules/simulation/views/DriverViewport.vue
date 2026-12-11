@@ -1,13 +1,10 @@
 <template>
   <div class="driver-viewport" data-testid="driver-viewport">
-    <div ref="driverEl" class="viewport" />
-    <!-- CARLA live camera: overlays the demo 3D view while frames arrive -->
+    <div v-show="!sim.isCarlaRunning || sim.replayActive" ref="driverEl" class="viewport" />
     <div v-show="sim.isCarlaRunning && sim.carlaCamOk" class="carla-cam">
       <img v-if="sim.camSrc" :src="sim.camSrc" alt="CARLA camera" @load="sim.onCamLoad" />
     </div>
-    <span v-if="sim.isCarlaRunning && !sim.carlaCamOk" class="cam-note"
-      >CARLA camera unavailable — showing demo 3D</span
-    >
+    <span v-if="sim.isCarlaRunning && !sim.carlaCamOk" class="cam-note">CARLA 相机暂无帧</span>
     <!-- 相机控制（悬浮条，只占视口顶部一小行，不遮挡画面主体） -->
     <div class="vp-controls">
       <label class="ctl"
@@ -64,9 +61,7 @@ function onFollowToggle(e: Event) {
 }
 
 onMounted(() => {
-  // WebGL context creation can throw (no GPU / WebGL disabled). Without this
-  // guard the throw aborts the rest of onMounted, boot() never runs, and the
-  // page misleadingly shows "Backend disconnected" while the backend is fine.
+  // Draft rendering can fail independently of the CARLA connection.
   try {
     if (driverEl.value) {
       driver = new DriverView(driverEl.value)

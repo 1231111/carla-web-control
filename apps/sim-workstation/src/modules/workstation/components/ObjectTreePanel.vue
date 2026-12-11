@@ -129,7 +129,7 @@ function rebuild() {
     buildObjectTree(
       sim.state,
       { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds },
-      { isCarla: sim.isCarla, routeSet: sim.routeSet },
+      { isCarla: sim.isCarla },
       ws.treeDraft,
     ),
     ws.selectedNodeIds,

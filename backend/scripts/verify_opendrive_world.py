@@ -319,7 +319,7 @@ def real_platform(args, directory, key, client, initial, ports, report, spawn, *
     wait_state(lambda: http(gateway, "/api/operations")["queue"],
                lambda queue: queue["pending_count"] == 0 and (queue.get("current") or {}).get("status")
                in {"succeeded", "failed", "cancelled"}, 12.)
-    env.update(AW_HIL_ADAPTER="demo", AW_HIL_ENABLE_GATEWAY_EXECUTION="1",
+    env.update(AW_HIL_ENABLE_GATEWAY_EXECUTION="1",
                AW_HIL_CARLA_GATEWAY_URL=f"http://127.0.0.1:{gateway}")
     for name in ("SCENARIO", "REPLAY", "MANAGEMENT", "EVALUATION", "DATA_CENTER", "CARLA_VERSION_STATE"):
         env[f"AW_HIL_{name}_DIR"] = str(directory / name.lower())

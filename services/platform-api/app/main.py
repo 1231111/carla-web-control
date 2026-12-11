@@ -4,14 +4,8 @@ Base prefix /api/v1. Every REST response uses the envelope
 {"code": 0, "message": "success", "data": {...}, "traceId": "<uuid>"}.
 Errors use the same envelope with code != 0.
 
-Storage is IN-MEMORY ONLY in this phase (no Postgres/Redis -- see
-README.md). One simulation run at a time; a single asyncio lock
-serialises sim access. All simulation data is Demo data.
-
-WebSocket: /ws/v1/run/{runId} -- snapshot on connect, ~10 Hz state
-broadcasts while connected, event messages for collisions / near
-misses / emergency / traffic-light changes, and client control /
-environment messages.
+The management API binds Runs to the native CARLA gateway. The
+gateway owns simulation time, sensors and vehicle control.
 """
 
 from __future__ import annotations
@@ -31,9 +25,9 @@ import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from time import perf_counter
-from typing import Optional
+from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -43,23 +37,22 @@ from .models import (
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
     MetricUpdate, ProjectCreate, ProjectUpdate, ResourceCreate,
     ResourceUpdate, RuleCreate, RunCreate, RunStart, ScenarioCreate,
-    ScenarioUpdate, TaskCreate, TestPlanCreate, TestPlanUpdate,
+    ScenarioUpdate, TestPlanCreate, TestPlanUpdate,
     TestTaskCreate, UserCreate, UserUpdate, VehicleControl,
 )
 from .scene_models import (
-    CLOCK_TIME_RE, LIGHTINGS, MAX_PARTICIPANTS_PER_RUN, ROAD_STATES,
+    CLOCK_TIME_RE, LIGHTINGS, ROAD_STATES,
     SceneSnapshot, ScenarioVersionRecord, ValidationIssue, _unknown_keys,
-    default_snapshot, derive_time_of_day, validate_environment_update,
-    validate_participant_configs, validate_snapshot,
+    default_snapshot, validate_snapshot,
 )
 from .native_scene_models import is_native, parse_scene_snapshot, validate_scene_snapshot
 from .storage import JsonFileScenarioStorage
 from .standard_scene_files import create_standard_scene_router
 from .replay_store import (
-    JsonFileReplayStore, REPLAY_FILE_FORMAT_VERSION, replay_summary,
+    JsonFileReplayStore, replay_summary,
 )
 from .carla_run_archive import CarlaRunArchive, recover_carla_archives, validate_recorded_frame
-from .carla_raw_sensors import RAW_SENSOR_ERRORS
+from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage
 from .management_store import JsonFileManagementStore
 from .evaluation import (
     DEFAULT_METRICS, DEFAULT_RULE_METRICS, DEFAULT_RULE_REQUIRED,
@@ -84,22 +77,12 @@ from .execution_preflight import (
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
 from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_registration, validate_sensor_rest_step
 
+from .simulation import TIMES_OF_DAY, WEATHERS
+
 logger = logging.getLogger(__name__)
-from .carla_adapter import CARLAAdapter
-from .lidar_stream import serve_lidar_stream
-from .sensors import SensorSuite, validate_sensor_config
-from .simulation import (
-    CARLA_CAPABILITIES, CARLA_UNAVAILABLE, CONTROL_MODES, DEMO_CAPABILITIES,
-    DT, TIMES_OF_DAY, WEATHERS, DemoAdapter, DemoSimulation,
-)
 
 @asynccontextmanager
 async def lifespan(app):
-    # Auto-connect to CARLA when AW_HIL_ADAPTER=carla. The retry task runs
-    # in the background (CARLA needs 1-3 min to boot); startup itself is
-    # never blocked, and without a server the platform just stays on Demo.
-    if os.environ.get("AW_HIL_ADAPTER", "demo").lower() == "carla":
-        asyncio.create_task(_autoconnect_carla_task())
     recovery = asyncio.create_task(_recover_carla_run_archives())
     try:
         yield
@@ -177,71 +160,8 @@ def _snapshot_hash(snapshot: dict | None) -> str | None:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _snapshot_env_to_engine_env(snap_env: dict) -> dict:
-    """P13: map a snapshot EnvironmentModel dict to engine keys.
-
-    Snapshot uses `roadFriction`; the engine uses `friction` (P10/P12
-    naming gap). clockTime/lighting are not engine state — timeOfDay
-    carries the derived value (A74); they are dropped here. When
-    timeOfDay is absent it is derived from lighting/clockTime.
-    """
-    out: dict = {}
-    if snap_env.get("weather") is not None:
-        out["weather"] = snap_env["weather"]
-    if snap_env.get("roadFriction") is not None:
-        out["friction"] = snap_env["roadFriction"]
-    if snap_env.get("timeOfDay") is not None:
-        out["timeOfDay"] = snap_env["timeOfDay"]
-    else:
-        derived = derive_time_of_day(
-            lighting=snap_env.get("lighting"),
-            clock=snap_env.get("clockTime"))
-        if derived is not None:
-            out["timeOfDay"] = derived
-    for key in ("rain", "fog", "snow", "roadState"):
-        if snap_env.get(key) is not None:
-            out[key] = snap_env[key]
-    return out
 
 
-def _snapshot_dynamics_to_params(snap_dyn: dict) -> dict:
-    """P13: map a snapshot DynamicsParams dict to BicycleParams overrides.
-
-    Only non-None values are returned; absent = backend default, so a
-    snapshot without P08 tuning behaves exactly as before. Front/rear
-    stiffness win over the single corneringStiffnessNPerRad (A61).
-    maxDecelMps2 maps to max_brake_force (mass * decel) unless an
-    explicit maxBrakeForceN is present.
-    """
-    out: dict = {}
-    if snap_dyn.get("massKg") is not None:
-        out["mass"] = float(snap_dyn["massKg"])
-    if snap_dyn.get("wheelbaseM") is not None:
-        out["wheelbase"] = float(snap_dyn["wheelbaseM"])
-    if snap_dyn.get("lfM") is not None:
-        out["lf"] = float(snap_dyn["lfM"])
-    if snap_dyn.get("lrM") is not None:
-        out["lr"] = float(snap_dyn["lrM"])
-    single = snap_dyn.get("corneringStiffnessNPerRad")
-    if snap_dyn.get("corneringStiffnessFrontNPerRad") is not None:
-        out["cornering_front"] = float(snap_dyn["corneringStiffnessFrontNPerRad"])
-    elif single is not None:
-        out["cornering_front"] = float(single)
-    if snap_dyn.get("corneringStiffnessRearNPerRad") is not None:
-        out["cornering_rear"] = float(snap_dyn["corneringStiffnessRearNPerRad"])
-    elif single is not None:
-        out["cornering_rear"] = float(single)
-    if snap_dyn.get("cgHeightM") is not None:
-        out["cg_height"] = float(snap_dyn["cgHeightM"])
-    if snap_dyn.get("maxEngineForceN") is not None:
-        out["max_engine_force"] = float(snap_dyn["maxEngineForceN"])
-    if snap_dyn.get("maxBrakeForceN") is not None:
-        out["max_brake_force"] = float(snap_dyn["maxBrakeForceN"])
-    elif snap_dyn.get("maxDecelMps2") is not None and out.get("mass"):
-        out["max_brake_force"] = out["mass"] * float(snap_dyn["maxDecelMps2"])
-    if snap_dyn.get("topSpeedMps") is not None:
-        out["top_speed"] = float(snap_dyn["topSpeedMps"])
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -370,7 +290,6 @@ def _seed_versions() -> None:
 
 
 _seed_versions()
-tasks: dict[str, dict] = {}
 run_history: list[dict] = []   # finished / stopped runs, newest last
 
 
@@ -538,40 +457,32 @@ VEHICLE_MODEL_IDS = (
 )
 VEHICLE_MODEL_INFO: dict[str, dict] = {
     "ferrari-488": {"label": "Ferrari 488（自车）", "role": "ego",
-                    "engine": "demo", "lengthM": 4.62, "widthM": 2.3,
-                    "realModel": True},
+                    "engine": None, "lengthM": 4.62, "widthM": 2.3,
+                    "realModel": True, "note": "仅用于场景编辑预览"},
     "tesla-model3": {"label": "Tesla Model 3（自车）", "role": "ego",
                      "engine": "carla", "lengthM": 4.69, "widthM": 1.85,
                      "realModel": True},
-    "sedan": {"label": "轿车", "role": "traffic", "engine": "demo",
-              "lengthM": 4.62, "widthM": 1.86, "realModel": True},
-    "suv": {"label": "SUV", "role": "traffic", "engine": "demo",
-            "lengthM": 4.75, "widthM": 1.9, "realModel": True},
-    "van": {"label": "厢式货车", "role": "traffic", "engine": "demo",
-            "lengthM": 5.1, "widthM": 2.0, "realModel": True},
-    "bus": {"label": "公交车", "role": "traffic", "engine": "demo",
+    "sedan": {"label": "轿车", "role": "traffic", "engine": None,
+              "lengthM": 4.62, "widthM": 1.86, "realModel": True, "note": "仅用于场景编辑预览"},
+    "suv": {"label": "SUV", "role": "traffic", "engine": None,
+            "lengthM": 4.75, "widthM": 1.9, "realModel": True, "note": "仅用于场景编辑预览"},
+    "van": {"label": "厢式货车", "role": "traffic", "engine": None,
+            "lengthM": 5.1, "widthM": 2.0, "realModel": True, "note": "仅用于场景编辑预览"},
+    "bus": {"label": "公交车", "role": "traffic", "engine": None,
             "lengthM": 9.2, "widthM": 2.5, "realModel": False,
-            "note": "程序化模型，无真实 GLB"},
+            "note": "仅用于场景编辑预览，使用程序化模型"},
     "carla-vehicle": {"label": "CARLA 车辆库", "role": "traffic",
                       "engine": "carla", "lengthM": None, "widthM": None,
                       "realModel": True, "note": "尺寸由 CARLA 蓝图决定"},
 }
 SENSOR_TYPES = ("camera", "lidar", "radar", "gnss", "imu", "ultrasonic")
-# P11 capability table, mirrored (Demo supports all six; CARLA has no
-# IMU mount and no ultrasonic blueprint).
 SENSOR_CAPABILITY_MAP: dict[str, dict] = {
-    "camera": {"demo": "supported", "carla": "supported",
-               "note": "Demo：检测列表模型；CARLA：真实 RGB 图像"},
-    "lidar": {"demo": "supported", "carla": "supported",
-              "note": "Demo：2D 射线模型（32 线）；CARLA：真实 32 线点云"},
-    "radar": {"demo": "supported", "carla": "supported",
-              "note": "Demo：距离/径向速度/方位角模型；CARLA：真实毫米波雷达"},
-    "gnss": {"demo": "supported", "carla": "supported",
-             "note": "Demo：位姿 + 高斯噪声；CARLA：真实 GNSS 传感器"},
-    "imu": {"demo": "supported", "carla": "unsupported",
-            "note": "Demo：加速度/角速度模型；CARLA 未挂载 IMU"},
-    "ultrasonic": {"demo": "supported", "carla": "unsupported",
-                   "note": "Demo：最近障碍物距离模型；CARLA 无超声波蓝图"},
+    "camera": {"carla": "supported", "note": "原生 RGB 相机"},
+    "lidar": {"carla": "supported", "note": "原生 LiDAR 点云"},
+    "radar": {"carla": "supported", "note": "原生毫米波雷达"},
+    "gnss": {"carla": "supported", "note": "原生 GNSS 遥测"},
+    "imu": {"carla": "supported", "note": "原生 IMU 遥测"},
+    "ultrasonic": {"carla": "partial", "note": "原生几何射线近距检测"},
 }
 RESOURCE_TYPES = ("vehicle", "sensor", "environment")
 RESOURCE_CONFIG_KEYS: dict[str, set[str]] = {
@@ -1073,11 +984,10 @@ def _resource_capabilities(res_type: str, config: dict) -> dict:
         return caps
     if res_type == "sensor":
         row = SENSOR_CAPABILITY_MAP.get(config.get("sensorType"), {})
-        return {"sensorType": config.get("sensorType"),
-                "demo": row.get("demo"), "carla": row.get("carla"),
+        return {"sensorType": config.get("sensorType"), "carla": row.get("carla"),
                 "note": row.get("note")}
-    return {"weather": config.get("weather"), "supportsFriction": True,
-            "note": "摩擦系数仅 Demo 引擎生效（CARLA 无全局摩擦设置）"}
+    return {"weather": config.get("weather"), "supportsFriction": False,
+            "note": "CARLA 网关尚未应用全局附着系数"}
 
 
 def _resource_references(resource_id: str) -> list[dict]:
@@ -1462,213 +1372,38 @@ def _validate_duration_sec(value) -> float | None:
 
 class EngineManager:
     def __init__(self):
-        self.demo = DemoAdapter()
-        self.adapter = self.demo
-        self.carla = CARLAAdapter()
-        self.connected = False
-        self.adapter_name = "demo"
-        self.map_id = "Town03"
         self.status = "idle"          # idle | running | paused | stopped
         self.run_id: Optional[str] = None
         self.run_config: dict = {}
         self.started_at: Optional[str] = None
-        self._loop_task: Optional[asyncio.Task] = None
         self.lock = asyncio.Lock()
-        # Phase 4: sensor suite (seeded noise) for precision scans.
-        self.sensor_suite = SensorSuite(seed=42)
         # P13: the current Run record (state machine + immutable binding).
         self.run_record: Optional[dict] = None
-        # P13: stop requested while INITIALIZING (no loop task yet).
-        self._stop_during_init = False
-        # P14: WS message sequence (per-manager, monotonic across
-        # reconnects so a client can compute exactly which frames it
-        # missed; §12: every WS message carries type/runId/timestamp/
-        # sequence/payload).
-        self._ws_seq = 0
-        # P14: sim time accumulated by the tick loop (DT per step, same
-        # as both adapters advance per tick); drives the planned-duration
-        # completion check (A94). Reset on every _begin_execution.
-        self._run_sim_time = 0.0
-        # P15: 当前执行的录制缓冲；执行结束归档后置回 None。
-        self._recorder: dict | None = None
         self._creating_run = False
-        self._starting_run = False
-        self._start_outcome_unknown = False
         self._gateway_executor = None
         self._gateway_archive = None
         self._gateway_action_busy = False
         self._gateway_loop_task = None
         self._gateway_loop_requested_action = None
 
-    def next_ws_seq(self) -> int:
-        """P14: allocate the next WS message sequence number."""
-        self._ws_seq += 1
-        return self._ws_seq
-
-    # -- P15 回放录制 ------------------------------------------------------
-    def _start_recording(self, record: dict) -> None:
-        """开始录制一次执行（在 _begin_execution 内调用）。"""
-        self._guard_gateway_execution(record, "record")
-        self._recorder = {
-            "runId": self.run_id,
-            "recordId": record.get("id"),
-            "scenarioId": record.get("scenarioId"),
-            "scenarioName": record.get("scenarioName"),
-            "version": record.get("version"),
-            "snapshotHash": record.get("snapshotHash"),
-            "engine": record.get("engine"),
-            "sampleRateHz": round(1.0 / DT, 1),
-            "frames": [],
-            "truncated": False,
-        }
-
-    def _record_frame(self) -> None:
-        """采样当前快照为一帧并追加到录制缓冲（同步，步进后调用）。"""
-        if self.run_record and self.run_record.get("executionTarget") == "carla-gateway":
-            return
-        rec = self._recorder
-        if rec is None or self.adapter is None:
-            return
-        try:
-            snap = self.adapter.snapshot()
-        except Exception:
-            logger.warning("Replay recording: snapshot failed, frame skipped",
-                           exc_info=True)
-            return
-        frames = rec["frames"]
-        if len(frames) >= MAX_REPLAY_FRAMES:
-            if not rec["truncated"]:
-                rec["truncated"] = True
-                logger.warning(
-                    "Replay recording truncated at %d frames (run %s)",
-                    MAX_REPLAY_FRAMES, rec.get("runId"))
-            return
-        frames.append(_frame_from_snapshot(snap))
-
-    def _archive_replay(self, record: dict) -> dict | None:
-        """把录制缓冲归档为回放记录文件（终态时调用）。
-
-        写入失败不中断运行：记日志并在 Run 记录上标注录制不完整。
-        归档后清空缓冲（幂等：同一执行只归档一次）。
-        """
-        if record.get("executionTarget") == "carla-gateway":
-            return None
-        rec = self._recorder
-        self._recorder = None
-        if rec is None:
-            return None
-        frames = rec["frames"]
-        if not frames:
-            return None
-        gaps = _compute_replay_gaps(frames)
-        if rec["truncated"]:
-            # 截断：尾部从最后一帧之后到终态快照为止无记录。
-            try:
-                last = frames[-1]
-                final_id = (self.adapter.snapshot().get("frameId")
-                            if self.adapter is not None else None)
-                if (isinstance(final_id, int)
-                        and isinstance(last.get("frameId"), int)
-                        and final_id > last["frameId"]):
-                    gaps.append({
-                        "fromFrameId": last["frameId"] + 1,
-                        "toFrameId": final_id,
-                        "fromSimTime": last.get("simTime"),
-                        "toSimTime": None,
-                    })
-            except Exception:
-                logger.warning("Replay archive: tail gap unreadable (run %s)",
-                               rec.get("runId"), exc_info=True)
-        events: list[dict] = []
-        sim = getattr(self.adapter, "sim", None)
-        if sim is not None:
-            try:
-                events = [dict(e) for e in (getattr(sim, "events", None) or [])]
-            except Exception:
-                logger.warning("Replay archive: events unreadable (run %s)",
-                               rec.get("runId"), exc_info=True)
-        replay_record = {
-            "formatVersion": REPLAY_FILE_FORMAT_VERSION,
-            "runId": rec["runId"],
-            "recordId": rec["recordId"],
-            "scenarioId": rec["scenarioId"],
-            "scenarioName": rec["scenarioName"],
-            "version": rec["version"],
-            "snapshotHash": rec["snapshotHash"],
-            "engine": rec["engine"],
-            "terminalState": record.get("state"),
-            "terminalReason": record.get("stateReason"),
-            "sampleRateHz": rec["sampleRateHz"],
-            "frameCount": len(frames),
-            "durationSec": frames[-1].get("simTime"),
-            "truncated": bool(rec["truncated"]),
-            "gaps": gaps,
-            "events": events,
-            "frames": frames,
-            "createdAt": datetime.now(timezone.utc).isoformat(),
-        }
-        try:
-            replay_store.save(replay_record)
-        except OSError:
-            logger.warning("Replay archive failed (run %s)",
-                           rec.get("runId"), exc_info=True)
-            record["replayNote"] = "recording incomplete: archive failed"
-            return None
-        return replay_record
-
     async def snapshot(self) -> dict:
-        if self.run_record and self.run_record.get("executionTarget") == "carla-gateway":
-            execution = self.run_record.get("gatewayExecution") or {}
-            confirmed = execution.get("clock")
-            phase = execution.get("confirmedPhase") or self.run_record["state"]
-            unknown = self.run_record.get("gatewayOutcomeUnknown") is True
-            if unknown:
-                reason = f"gateway action outcome is unknown; last provider-confirmed phase is {phase}; only receipt/status reconciliation is available"
-            elif confirmed:
-                reason = f"gateway provider confirmed {phase}; frame/simulationTime are from its last confirmed receipt; no Demo recording, external AI or complete evaluation is implied"
-            else:
-                reason = "gateway Run has no provider-confirmed execution clock; inspect its current preflight or initialization result"
-            return {"runId": self.run_record.get("runId"), "source": "carla-gateway",
-                    "status": "unknown" if unknown else self.run_record["state"].lower() if confirmed else "unavailable",
-                    "frameId": confirmed.get("frame") if confirmed else None,
-                    "simulationTime": confirmed.get("simulationTime") if confirmed else None, "ego": None,
-                    "npcs": [], "events": [], "collisions": None, "nearMisses": None,
-                    "executionReady": False,
-                    "reason": reason}
-        async with self.lock:
-            return self.adapter.snapshot()
-
-    async def _loop(self):
-        """Tick dt every 50 ms * (1/timeScale) while RUNNING."""
-        try:
-            while self.status in ("running", "paused"):
-                self._guard_gateway_execution(self.run_record, "step")
-                if self.status == "running":
-                    async with self.lock:
-                        await self.adapter.step()
-                    # P15: 每步采样一帧（在完成判定之前，含终态那一步）。
-                    self._record_frame()
-                    # P14: planned-duration completion (A94). Each step
-                    # advances sim time by exactly DT on both adapters,
-                    # so the manager accumulation is exact in the normal
-                    # path; the reason string uses the authoritative
-                    # snapshot simTime (see _finish_complete).
-                    self._run_sim_time += DT
-                    record = self.run_record
-                    if (record is not None
-                            and record["state"] == "RUNNING"
-                            and record.get("durationSec")
-                            and self._run_sim_time >= record["durationSec"]):
-                        await self._finish_complete(record)
-                        return
-                    ts = self.run_config.get("timeScale", 1.0) or 1.0
-                    await asyncio.sleep(max(DT / max(ts, 0.1), 0.005))
-                else:
-                    await asyncio.sleep(0.05)
-        except asyncio.CancelledError:
-            pass
-
-    # -- P13 Run record / state machine --------------------------------------
+        record = self.run_record or {}
+        execution = record.get("gatewayExecution") or {}
+        confirmed = execution.get("clock")
+        phase = execution.get("confirmedPhase") or record.get("state")
+        unknown = record.get("gatewayOutcomeUnknown") is True
+        if unknown:
+            reason = f"Last confirmed phase is {phase}. Reconcile the gateway receipt before continuing."
+        elif confirmed:
+            reason = f"Frame and time are from the gateway's last confirmed {phase} receipt."
+        else:
+            reason = "No native Run frame has been confirmed."
+        return {"runId": record.get("runId"), "source": "carla-gateway",
+                "status": "unknown" if unknown else record["state"].lower() if confirmed else "unavailable",
+                "frameId": confirmed.get("frame") if confirmed else None,
+                "simulationTime": confirmed.get("simulationTime") if confirmed else None, "ego": None,
+                "npcs": [], "events": [], "collisions": None, "nearMisses": None,
+                "executionReady": False, "reason": reason}
 
     @staticmethod
     def _guard_gateway_execution(record, action):
@@ -1876,7 +1611,7 @@ class EngineManager:
             state = (record.get("algorithmLoop") or {}).get("state")
             if state in {"failed", "unknown", "reconciled-stop-required", "cancelled"}:
                 raise HTTPException(409, "sensor REST Run requires stop after a failed or interrupted loop")
-        if self._creating_run or self._starting_run:
+        if self._creating_run:
             raise HTTPException(409, "Run creation/start admission is in flight")
         try:
             if action == "initialize" and record["state"] == "CREATED":
@@ -2197,7 +1932,7 @@ class EngineManager:
             "version": binding["version"],
             "snapshotId": binding["snapshotId"],
             "snapshotHash": binding["snapshotHash"],
-            "engine": self.adapter_name,          # demo | carla (P13: demo labelling)
+            "engine": "carla-gateway",
             "executionTarget": run_cfg.get("executionTarget"),
             "targetOrigin": "explicit" if run_cfg.get("executionTarget") is not None else "legacy",
             "algorithmVersionId": run_cfg.get("algorithmVersionId"),
@@ -2263,252 +1998,14 @@ class EngineManager:
                 "snapshotHash": _snapshot_hash(snapshot) if snapshot else None,
                 "snapshot": snapshot, "draftBinding": version is None}
 
-    def _snapshot_to_run_config(self, binding: dict, cfg: dict) -> dict:
-        """Build the effective run config from the binding + overrides.
 
-        Snapshot environment / participants / ego dynamics apply at the
-        next Run start (P08/P09/P10 legacy); explicit cfg values override
-        the snapshot. Snapshot traffic vehicles are NOT applied — NPC
-        spawning still uses the npcCount run parameter (A89).
-        """
-        snapshot = binding["snapshot"] or {}
-        if is_native(snapshot):
-            raise HTTPException(400, "native bind-existing snapshots require explicit executionTarget carla-gateway; normalized/Demo adapters cannot interpret them")
-        snap_env = snapshot.get("environment") or {}
-        snap_ego = snapshot.get("egoVehicle") or {}
-        snap_dyn = snap_ego.get("dynamics") or {}
-        # P05/A93: snapshot traffic IS the participant list
-        # (list[ParticipantEntity]), not a {"participants": [...]} dict.
-        snap_traffic = snapshot.get("traffic") or []
 
-        # P13/A63: the snapshot's dynamicsModel reference applies at the
-        # next Run start unless the create call overrides it explicitly.
-        dynamics_model = cfg.get("dynamicsModel")
-        if dynamics_model is None:
-            dynamics_model = snap_dyn.get("dynamicsModel") or "kinematic"
-        if self.adapter_name == "carla":
-            dynamics_model = "carla"
-        elif dynamics_model not in ("kinematic", "bicycle"):
-            raise HTTPException(400, "dynamicsModel must be 'kinematic' or 'bicycle'")
 
-        npc_count = cfg.get("npcCount", 8)
-        if npc_count is None:
-            npc_count = 8
-        if not (0 <= npc_count <= 16):
-            raise HTTPException(400, "npcCount must be 0-16")
-        time_scale = cfg.get("timeScale", 1.0)
-        if time_scale is None:
-            time_scale = 1.0
-        if not (0.25 <= time_scale <= 4.0):
-            raise HTTPException(400, "timeScale must be 0.25-4.0")
-
-        # P14: planned duration (A94) — a run parameter, not snapshot
-        # content; None = no auto-completion.
-        duration_sec = _validate_duration_sec(cfg.get("durationSec"))
-
-        participants = cfg.get("participants")
-        if participants is None:
-            # Snapshot traffic is the participant list itself (A93).
-            participants = snap_traffic if isinstance(snap_traffic, list) else []
-        if not participants:
-            # No participants: keep the pre-fix record shape (None) and
-            # skip the validation below — an empty list must not trip the
-            # CARLA guard (precheck-failure path depends on this).
-            participants = None
-        if participants is not None:
-            if self.adapter_name == "carla":
-                raise HTTPException(400, "participants are Demo-only in P09")
-            if not isinstance(participants, list):
-                raise HTTPException(400, "participants must be an array")
-            if len(participants) > MAX_PARTICIPANTS_PER_RUN:
-                raise HTTPException(
-                    400, f"at most {MAX_PARTICIPANTS_PER_RUN} participants per run")
-            for p in participants:
-                if isinstance(p, dict) and p.get("kind") == "vehicle":
-                    raise HTTPException(
-                        400, "kind 'vehicle' is not a participant — use npcCount for vehicles")
-            p_issues = validate_participant_configs(participants)
-            if p_issues:
-                first = p_issues[0]
-                raise HTTPException(400, f"{first.field}: {first.message}")
-
-        return {
-            "scenarioId": binding["scenarioId"], "npcCount": npc_count,
-            "seed": cfg.get("seed", 42), "timeScale": time_scale,
-            "durationSec": duration_sec,
-            "dynamicsModel": dynamics_model,
-            # P13/A63: snapshot ego dynamics params (P08) apply at Run
-            # start; explicit per-run params are not supported — the
-            # snapshot is the source of truth.
-            "dynamicsParams": _snapshot_dynamics_to_params(snap_dyn) or None,
-            "participants": participants,
-            # The snapshot environment replaces the engine environment at
-            # Run start (P10 legacy, A86); mapped to engine keys
-            # (roadFriction -> friction). Empty when unbound.
-            "environment": _snapshot_env_to_engine_env(snap_env) if snap_env else None,
-            "sensorNote": ("sensor runtime config kept as-is "
-                           "(not part of snapshot, A81)") if binding["snapshot"] else None,
-            "environmentNote": ("snapshot environment applies at Run start")
-            if snap_env else None,
-        }
-
-    async def _validate_and_init(self, record: dict, run_cfg: dict) -> dict:
-        """VALIDATING -> INITIALIZING -> READY for an existing record.
-
-        Precheck failure returns the record to CREATED with all issues
-        (retryable). Initialization failure moves it to FAILED with the
-        reason. Returns the record.
-        """
-        if record.get("executionTarget") == "carla-gateway":
-            return await self._gateway_precheck(record)
-        if record.get("executionTarget") == "demo" and self.adapter_name != "demo":
-            raise HTTPException(409, "executionTarget demo does not match the selected adapter; explicitly connect Demo first")
-        # P13: the Demo adapter connects in-process and always succeeds,
-        # so auto-connect it before the precheck — a direct start without
-        # an explicit connect (P09 behaviour) still runs. CARLA is NOT
-        # auto-connected here (host/port live on the connect endpoint);
-        # an unconnected CARLA fails the engine_connected precheck item
-        # and the Run returns to CREATED with all issues listed.
-        if not self.connected and self.adapter_name == "demo":
-            await _connect_demo()
-        self._transition(record, "VALIDATING", "precheck started")
-        probe = {"scenarioId": record["scenarioId"],
-                 "algorithmId": "DemoAlgorithm", "repeats": 1, "parameters": {}}
-        result = _precheck(probe)
-        record["precheck"] = result
-        if not result["passed"]:
-            self._transition(
-                record, "CREATED",
-                "precheck failed: " + "; ".join(
-                    c["name"] for c in result["checks"] if not c["passed"]))
-            return record
-        self._transition(record, "INITIALIZING", "initializing engine")
-        try:
-            # Engine connection (existing connect logic, 30 s timeout).
-            # Demo connects in-process and always succeeds, so a direct
-            # start without an explicit connect (P09 behaviour) still
-            # runs; CARLA must already be connected (host/port live on
-            # the connect endpoint) — otherwise this raises -> FAILED.
-            if not self.connected:
-                if self.adapter_name == "demo":
-                    await _connect_demo()
-                else:
-                    raise RuntimeError(
-                        "engine carla is not connected — connect first")
-            # Snapshot environment replaces the running engine environment.
-            if run_cfg.get("environment"):
-                await self.adapter.set_environment(run_cfg["environment"])
-            # Snapshot participants / ego dynamics are applied via the
-            # adapter run config at start (see _begin_execution).
-            if record["scenarioId"]:
-                scene_binding = (record.get("executionBinding") or {}).get("scene")
-                frozen_scene = ({"id": scene_binding["scenarioId"],
-                    "name": scene_binding.get("scenarioName"),
-                    "snapshot": copy.deepcopy(scene_binding["snapshot"])}
-                    if scene_binding is not None else scenarios[record["scenarioId"]])
-                await self.adapter.load_scenario(frozen_scene)
-        except Exception as exc:
-            self._transition(record, "FAILED", f"initialization failed: {exc}")
-            return record
-        if self._stop_during_init:
-            self._stop_during_init = False
-            self._transition(record, "STOPPING", "stop requested during initialization")
-            await self._finish_stop(record)
-            return record
-        self._transition(record, "READY", "engine ready")
-        return record
-
-    async def _begin_execution(self, record: dict) -> dict:
-        if local_versions.switching():
-            raise HTTPException(409, "CARLA version switch in progress")
-        if self._starting_run or self._start_outcome_unknown:
-            raise HTTPException(409, "a Run start is in flight or has an unknown result; no new start was queued")
-        self._starting_run = True
-        try:
-            return await self._begin_execution_admitted(record)
-        finally:
-            self._starting_run = False
-
-    async def _begin_execution_admitted(self, record: dict) -> dict:
-        """READY -> RUNNING: start the adapter and the tick loop.
-
-        A start failure moves the record to FAILED (with the reason) and
-        raises — the failure is kept on the record, never swallowed.
-        """
-        self._guard_gateway_execution(record, "start")
-        if not self.connected:
-            # A READY Run whose engine was disconnected meanwhile must not
-            # start silently; stop it first, then create a new Run.
-            raise _run_illegal(record, "start a run",
-                               "READY with a connected engine")
-        adapter = self.adapter
-        target_binding = (record.get("executionTarget"), record.get("algorithmVersionId"), record.get("snapshotHash"))
-        submitted = False
-        try:
-            async with self.lock:
-                if (self.run_record is not record or record["state"] != "READY"
-                        or not self.connected or self.adapter is not adapter
-                        or target_binding != (record.get("executionTarget"), record.get("algorithmVersionId"), record.get("snapshotHash"))):
-                    raise HTTPException(409, "Run identity/state changed before adapter start; expected the bound READY Run")
-                submitted = True
-                res = await adapter.start_run({
-                    "scenarioId": record["scenarioId"],
-                    "npcCount": record["npcCount"], "seed": record["seed"],
-                    "timeScale": record["timeScale"],
-                    "dynamicsModel": record["dynamicsModel"],
-                    "dynamicsParams": record.get("boundDynamicsParams"),
-                    "participants": record["participants"],
-                })
-                if (not isinstance(res, dict) or type(res.get("runId")) is not str
-                        or not res["runId"].strip() or len(res["runId"]) > 256):
-                    raise HTTPException(502, "adapter returned an invalid start receipt; execution outcome is unknown")
-                if self.run_record is not record or record["state"] != "READY" or self.adapter is not adapter:
-                    self._start_outcome_unknown = True
-                    raise HTTPException(409, "Run ownership changed during adapter start; execution outcome is unknown and admission is blocked")
-        except asyncio.CancelledError:
-            # A cancelled waiter cannot prove a native/to_thread call stopped.
-            # Keep admission closed until an explicit future reconciliation.
-            if submitted:
-                self._start_outcome_unknown = True
-                if record["state"] == "READY":
-                    self._transition(record, "FAILED", "start cancelled; adapter execution outcome is unknown and further admission is blocked")
-            raise
-        except HTTPException as exc:
-            if submitted:
-                self._start_outcome_unknown = True
-                if record["state"] == "READY":
-                    self._transition(record, "FAILED", f"run start result is unknown: {exc.detail}; further admission is blocked")
-            raise
-        except Exception as exc:
-            if submitted:
-                self._start_outcome_unknown = True
-            self._transition(record, "FAILED", f"run start failed: {exc}; execution outcome is unknown and further admission is blocked")
-            raise HTTPException(500, f"run start failed: {exc}")
-        self.run_id = res["runId"]
-        self.run_config = {"scenarioId": record["scenarioId"],
-                           "npcCount": record["npcCount"],
-                           "seed": record["seed"],
-                           "timeScale": record["timeScale"],
-                           "durationSec": record.get("durationSec"),
-                           "dynamicsModel": record["dynamicsModel"],
-                           "participants": record["participants"]}
-        # P14: the completion clock starts when execution begins.
-        self._run_sim_time = 0.0
-        record["runId"] = self.run_id
-        self.status = "running"
-        self.started_at = _now()
-        if self._loop_task and not self._loop_task.done():
-            self._loop_task.cancel()
-        self._loop_task = asyncio.create_task(self._loop())
-        # P15: 执行开始时启动录制（runId 已定，终态时归档）。
-        self._start_recording(record)
-        self._transition(record, "RUNNING", "run started")
-        return record
 
     async def create_run(self, cfg: dict) -> dict:
         if local_versions.switching():
             raise HTTPException(409, "CARLA version switch in progress")
-        if self._creating_run or self._starting_run or self._start_outcome_unknown or self._gateway_action_busy:
+        if self._creating_run or self._gateway_action_busy:
             raise HTTPException(409, "a Run creation is already in flight; no request was queued")
         self._creating_run = True
         try:
@@ -2530,11 +2027,8 @@ class EngineManager:
             target = execution_target(cfg.get("executionTarget"))
         except ValueError as exc:
             raise HTTPException(400, str(exc)) from None
-        if target == "demo" and self.adapter_name != "demo":
-            raise HTTPException(409, "executionTarget demo does not match the selected adapter; explicitly connect Demo first")
-        if (self.run_record and self.run_record.get("executionTarget") == "carla-gateway"
-                and target is None):
-            raise HTTPException(409, "the previous Run declared carla-gateway; a new execution target must be explicit")
+        if target != "carla-gateway":
+            raise HTTPException(400, "executionTarget must be carla-gateway")
         if (self.run_record and self.run_record.get("executionTarget") == "carla-gateway"
                 and (self.run_record.get("gatewayOutcomeUnknown") or self.run_record.get("gatewayExecution", {}).get("lease") is not None)):
             raise HTTPException(409, "the existing gateway lease/outcome must be reconciled and released before another Run")
@@ -2544,339 +2038,57 @@ class EngineManager:
             raise _run_illegal(
                 self.run_record, "create a new run",
                 "stop the current run first (STOPPED/COMPLETED/FAILED)")
-        if target == "carla-gateway":
-            report = await self.execution_preflight(cfg)
-            binding = report["binding"]["scene"] or {
-                "scenarioId": cfg.get("scenarioId"), "scenarioName": None,
-                "versionId": cfg.get("versionId"), "version": None,
-                "snapshotId": None, "snapshotHash": None, "snapshot": None}
-            run_cfg = {"npcCount": cfg.get("npcCount"), "seed": cfg.get("seed"),
-                "timeScale": cfg.get("timeScale"), "durationSec": cfg.get("durationSec"),
-                "dynamicsModel": "carla", "participants": None,
-                "executionTarget": target, "algorithmVersionId": cfg.get("algorithmVersionId")}
-            record = self._new_run_record(binding, run_cfg)
-            record.update(engine="carla-gateway", executionBinding=copy.deepcopy(report["binding"]),
-                          executionReady=False)
-            self.run_record = record
-            self.run_id = None
-            self.status = "idle"
-            return self._apply_gateway_precheck(record, report)
-        binding = self._resolve_binding(cfg.get("scenarioId"), cfg.get("versionId"))
-        run_cfg = self._snapshot_to_run_config(binding, cfg)
-        run_cfg.update(executionTarget=target, algorithmVersionId=cfg.get("algorithmVersionId"))
-        record = self._new_run_record(binding, run_cfg)
         report = await self.execution_preflight(cfg)
-        record["executionBinding"] = report["binding"]
+        binding = report["binding"]["scene"] or {
+            "scenarioId": cfg.get("scenarioId"), "scenarioName": None,
+            "versionId": cfg.get("versionId"), "version": None,
+            "snapshotId": None, "snapshotHash": None, "snapshot": None}
+        run_cfg = {"npcCount": cfg.get("npcCount"), "seed": cfg.get("seed"),
+                   "timeScale": cfg.get("timeScale"), "durationSec": cfg.get("durationSec"),
+                   "dynamicsModel": "carla", "participants": None,
+                   "executionTarget": target, "algorithmVersionId": cfg.get("algorithmVersionId")}
+        record = self._new_run_record(binding, run_cfg)
+        record.update(executionBinding=copy.deepcopy(report["binding"]), executionReady=False)
         self.run_record = record
-        return await self._validate_and_init(record, run_cfg)
+        self.run_id = None
+        self.status = "idle"
+        return self._apply_gateway_precheck(record, report)
 
     async def start_run(self, cfg: dict) -> dict:
-        """Legacy start entry (tasks + workstation boot).
-
-        Starts the current Run when it is READY (a conflicting
-        scenarioId in cfg is rejected with 409 — a READY Run keeps its
-        binding). With no record yet, or a terminal record
-        (STOPPED/COMPLETED/FAILED), creates a fresh Run from cfg and
-        starts it — the old record keeps its terminal state, so no
-        record ever transitions out of a terminal state. Any other
-        existing state (RUNNING/PAUSED/CREATED/VALIDATING/INITIALIZING)
-        is rejected with 409: use restart for STOPPED/COMPLETED/FAILED,
-        retry for FAILED, or create a new Run.
-        """
-        if self._starting_run or self._start_outcome_unknown or self._creating_run:
-            raise HTTPException(409, "Run creation/start is in flight or its result is unknown; no new start was queued")
         record = self.run_record
-        try:
-            requested_target = execution_target(cfg.get("executionTarget"))
-        except ValueError as exc:
-            raise HTTPException(400, str(exc)) from None
-        if (record and record.get("executionTarget") == "carla-gateway"
-                and record["state"] in RUN_TERMINAL and requested_target is None):
-            self._guard_gateway_execution(record, "start without an explicit new execution target")
-        if record and record["state"] not in RUN_TERMINAL:
-            if requested_target is not None and requested_target != record.get("executionTarget"):
-                raise HTTPException(409, "executionTarget differs from the bound Run; create a new Run")
-            if cfg.get("algorithmVersionId") is not None and cfg["algorithmVersionId"] != record.get("algorithmVersionId"):
-                raise HTTPException(409, "algorithmVersionId differs from the bound Run")
-        if record and record.get("executionTarget") == "carla-gateway" and record["state"] in ("CREATED", "READY"):
-            if gateway_execution_enabled() and record["state"] == "READY":
-                return await self.gateway_action("start")
-            self._guard_gateway_execution(record, "start")
-        if record and record["state"] == "READY":
-            if cfg.get("scenarioId") and cfg["scenarioId"] != record["scenarioId"]:
-                raise HTTPException(
-                    409, "state: a READY run is bound to scenario "
-                    f"{record['scenarioId']}; stop it first or start it")
-            # P14: a durationSec supplied at start overrides the value
-            # stored at creation (same validation); omitting it keeps
-            # the stored value. The state machine itself is unchanged.
-            if cfg.get("durationSec") is not None:
-                record["durationSec"] = _validate_duration_sec(cfg["durationSec"])
-            return await self._begin_execution(record)
-        if record and record["state"] not in RUN_TERMINAL:
-            raise _run_illegal(record, "start a run", "READY")
-        # No record, or a terminal record: create (validates +
-        # initializes) then start.
-        record = await self.create_run(cfg)
-        if record["state"] != "READY":
-            # Precheck failure (CREATED) or init failure (FAILED): keep
-            # the record and its reason, do not silently swallow it.
-            raise HTTPException(400, f"run cannot start: {record['stateReason']}")
-        return await self._begin_execution(record)
-
-    async def _record_history(self):
-        snap = await self.snapshot()
-        run_history.append({
-            "runId": self.run_id, "scenarioId": self.run_config.get("scenarioId"),
-            "seed": self.run_config.get("seed"),
-            "npcCount": self.run_config.get("npcCount"),
-            "timeScale": self.run_config.get("timeScale"),
-            "status": self.status, "startedAt": self.started_at,
-            "endedAt": _now(), "frames": snap["frameId"],
-            "simulationTime": snap["simulationTime"],
-            "collisions": snap["collisions"], "nearMisses": snap["nearMisses"],
-            # P17 (additive): BSM counts for the evaluation completeness
-            # check (spec §9: at least 4 connected vehicles).
-            "bsmCount": snap.get("bsmCount"),
-            "bsmVutCount": snap.get("bsmVutCount"),
-            # P13: run record fields for P14/P15 reuse.
-            "runRecordId": self.run_record["id"] if self.run_record else None,
-            "runState": self.run_record["state"] if self.run_record else None,
-            "version": self.run_record["version"] if self.run_record else None,
-            "snapshotId": self.run_record["snapshotId"] if self.run_record else None,
-        })
-
-    async def _finish_stop(self, record: dict) -> dict:
-        """STOPPING -> STOPPED: stop the adapter/loop, record history."""
-        if self._loop_task and not self._loop_task.done():
-            self._loop_task.cancel()
-            try:
-                await self._loop_task
-            except asyncio.CancelledError:
-                pass
-        if self.status in ("running", "paused"):
-            async with self.lock:
-                await self.adapter.stop_run()
-        self.status = "stopped"
-        self._transition(record, "STOPPED", "run stopped")
-        # P16 fix: history used to be recorded BEFORE the terminal
-        # transition, so runState was "RUNNING"/"PAUSED" for a finished
-        # run (exposed by task aggregation, which reads history for
-        # older runs). Record after the transition so runState is the
-        # terminal state.
-        if self.run_id is not None:
-            await self._record_history()
-        # P15: 终态归档（无录制时为空操作；写入失败不影响停止）。
-        self._archive_replay(record)
-        # P17: 终态自动测评一次（尽力而为，失败只记日志，绝不影响停止）。
-        await _auto_evaluate_run(record)
-        return record
-
-    async def _finish_complete(self, record: dict) -> dict:
-        """P14: RUNNING -> COMPLETED (planned duration reached, A94).
-
-        Called from the tick loop itself, so the loop task is NOT
-        cancelled here — setting status to "completed" makes the loop
-        exit after this iteration. The adapter is stopped the same way
-        as _finish_stop (sim-level status stays "stopped"; the Run
-        record COMPLETED is authoritative). The reason string uses the
-        authoritative snapshot simTime, not the accumulated counter.
-        """
-        if self.status in ("running", "paused"):
-            async with self.lock:
-                await self.adapter.stop_run()
-        self.status = "completed"
-        snap = await self.snapshot()
-        self._transition(
-            record, "COMPLETED",
-            f"planned duration {record['durationSec']}s reached "
-            f"(simTime {snap['simulationTime']:.1f}s)")
-        # P16 fix: see _finish_stop — history is recorded AFTER the
-        # terminal transition so runState is COMPLETED, not RUNNING.
-        if self.run_id is not None:
-            await self._record_history()
-        # P15: 终态归档（无录制时为空操作；写入失败不影响完成）。
-        self._archive_replay(record)
-        # P17: 终态自动测评一次（尽力而为，失败只记日志，绝不影响完成）。
-        await _auto_evaluate_run(record)
-        return record
+        if not record:
+            raise HTTPException(409, "Create and initialize a CARLA gateway Run before starting.")
+        for key in ("executionTarget", "algorithmVersionId", "scenarioId", "versionId"):
+            if cfg.get(key) is not None and cfg[key] != record.get(key):
+                raise HTTPException(409, f"{key} differs from the current Run binding")
+        return await self.gateway_action("start")
 
     async def stop_run(self) -> dict:
         if await self._request_gateway_loop_action("stop"):
             return self.run_record
-        if self._starting_run or self._start_outcome_unknown:
-            raise HTTPException(409, "adapter start is in flight or its result is unknown; no stop was sent")
-        record = self.run_record
-        if record and record.get("executionTarget") == "carla-gateway" and gateway_execution_enabled():
-            return await self.gateway_action("stop")
-        self._guard_gateway_execution(record, "stop")
-        if not record:
-            raise HTTPException(400, "no run to stop")
-        if record["state"] in ("RUNNING", "PAUSED", "READY"):
-            self._transition(record, "STOPPING", "stop requested")
-            return await self._finish_stop(record)
-        if record["state"] == "INITIALIZING":
-            # No loop task yet; the flag makes _validate_and_init finish
-            # as STOPPING -> STOPPED instead of READY.
-            self._stop_during_init = True
-            return record
-        raise _run_illegal(record, "stop a run", "RUNNING, PAUSED, READY or INITIALIZING")
+        return await self.gateway_action("stop")
 
     async def pause_run(self) -> dict:
         if await self._request_gateway_loop_action("pause"):
             return self.run_record
-        record = self.run_record
-        if record and record.get("executionTarget") == "carla-gateway" and gateway_execution_enabled():
-            return await self.gateway_action("pause")
-        self._guard_gateway_execution(record, "pause")
-        if not record:
-            raise HTTPException(400, "no run to pause")
-        if record["state"] != "RUNNING":
-            raise _run_illegal(record, "pause a run", "RUNNING")
-        async with self.lock:
-            await self.adapter.pause_run()
-        self.status = "paused"
-        self._transition(record, "PAUSED", "run paused")
-        snap = await self.snapshot()
-        return {"runId": self.run_id, "status": "paused",
-                "frameId": snap["frameId"], "simulationTime": snap["simulationTime"],
-                "run": record}
+        return await self.gateway_action("pause")
 
     async def resume_run(self) -> dict:
-        record = self.run_record
-        if record and record.get("executionTarget") == "carla-gateway" and gateway_execution_enabled():
-            return await self.gateway_action("resume")
-        self._guard_gateway_execution(record, "resume")
-        if not record:
-            raise HTTPException(400, "no run to resume")
-        if record["state"] != "PAUSED":
-            raise _run_illegal(record, "resume a run", "PAUSED")
-        async with self.lock:
-            await self.adapter.resume_run()
-        self.status = "running"
-        self._transition(record, "RUNNING", "run resumed")
-        snap = await self.snapshot()
-        return {"runId": self.run_id, "status": "running",
-                "frameId": snap["frameId"], "simulationTime": snap["simulationTime"],
-                "run": record}
+        return await self.gateway_action("resume")
 
     async def step_once(self) -> dict:
-        record = self.run_record
-        if record and record.get("executionTarget") == "carla-gateway" and gateway_execution_enabled():
-            return await self.gateway_action("step")
-        self._guard_gateway_execution(record, "step")
-        if not record:
-            raise HTTPException(400, "no run to step")
-        if record["state"] != "PAUSED":
-            raise _run_illegal(record, "step a run", "PAUSED")
-        async with self.lock:
-            snap = await self.adapter.step()
-        # P15: 暂停时单步也录制一帧。
-        self._record_frame()
-        return {"runId": self.run_id, "status": "paused",
-                "frameId": snap["frameId"], "simulationTime": snap["simulationTime"],
-                "state": snap, "run": record}
+        return await self.gateway_action("step")
 
     async def restart_run(self) -> dict:
-        """Restart reuses the bound snapshot + config (A70).
-
-        The same Run record re-enters VALIDATING with its original
-        binding; a different scenario requires a new Run.
-        """
-        record = self.run_record
-        if not record:
-            raise HTTPException(400, "no run to restart")
-        if record["state"] in ("CREATED", "VALIDATING", "INITIALIZING", "READY"):
-            raise _run_illegal(record, "restart a run",
-                               "RUNNING, PAUSED, STOPPED, COMPLETED or FAILED")
-        self._guard_gateway_execution(record, "restart")
-        if record["state"] in ("RUNNING", "PAUSED"):
-            self._transition(record, "STOPPING", "restart requested")
-            await self._finish_stop(record)
-        # Re-apply the BOUND snapshot content from the record itself —
-        # never re-read the scenario store (immutable binding, A89).
-        run_cfg = {"scenarioId": record["scenarioId"],
-                   "npcCount": record["npcCount"], "seed": record["seed"],
-                   "timeScale": record["timeScale"],
-                   "durationSec": record.get("durationSec"),
-                   "dynamicsModel": record["boundDynamicsModel"],
-                   "dynamicsParams": record.get("boundDynamicsParams"),
-                   "participants": record["boundParticipants"],
-                   "environment": record["boundEnvironment"]}
-        record = await self._validate_and_init(record, run_cfg)
-        if record["state"] != "READY":
-            raise HTTPException(400, f"run cannot restart: {record['stateReason']}")
-        return await self._begin_execution(record)
+        raise HTTPException(409, "Release the terminal Run and create a new CARLA gateway Run.")
 
     async def retry_run(self, run_id: str) -> dict:
-        """FAILED -> VALIDATING (retry entry); FAILED may not jump to RUNNING."""
         record = self.run_record
         if not record or record["id"] != run_id:
             raise HTTPException(404, f"run {run_id} not found")
         if record["state"] != "FAILED":
             raise _run_illegal(record, "retry a run", "FAILED")
-        if record.get("executionTarget") == "carla-gateway":
-            return await self._gateway_precheck(record)
-        # Re-apply the BOUND snapshot content from the record itself —
-        # never re-read the scenario store (immutable binding, A89).
-        run_cfg = {"scenarioId": record["scenarioId"],
-                   "npcCount": record["npcCount"], "seed": record["seed"],
-                   "timeScale": record["timeScale"],
-                   "durationSec": record.get("durationSec"),
-                   "dynamicsModel": record["boundDynamicsModel"],
-                   "dynamicsParams": record.get("boundDynamicsParams"),
-                   "participants": record["boundParticipants"],
-                   "environment": record["boundEnvironment"]}
-        return await self._validate_and_init(record, run_cfg)
-
-    async def trigger_participant(self, participant_id: str) -> dict:
-        """P13: manual trigger for a waiting 'manual' participant."""
-        record = self.run_record
-        self._guard_gateway_execution(record, "trigger a participant")
-        if not record:
-            raise HTTPException(400, "no run to trigger a participant in")
-        if record["state"] not in ("RUNNING", "PAUSED"):
-            raise _run_illegal(
-                record, "trigger a participant", "RUNNING or PAUSED")
-        if self.adapter_name == "carla":
-            raise HTTPException(400, "participants are Demo-only in P09")
-        try:
-            participant = await self.adapter.trigger_participant(participant_id)
-        except KeyError:
-            raise HTTPException(404, f"participant {participant_id} not found")
-        except ValueError as exc:
-            raise HTTPException(400, str(exc))
-        return {"participant": participant, "run": record}
-
-    async def disconnect(self):
-        if self._starting_run or self._start_outcome_unknown:
-            raise HTTPException(409, "adapter start is in flight or its result is unknown; no disconnect was sent")
-        self._guard_gateway_execution(self.run_record, "disconnect an execution adapter")
-        if self.run_record and self.run_record["state"] in (
-                "RUNNING", "PAUSED", "INITIALIZING"):
-            # Engine dropped mid-run: FAILED with the reason, keep the
-            # last state for diagnosis (P13 §4).
-            try:
-                self.run_record["lastSnapshot"] = await self.snapshot()
-            except Exception:
-                self.run_record["lastSnapshot"] = None
-            if self._loop_task and not self._loop_task.done():
-                self._loop_task.cancel()
-                try:
-                    await self._loop_task
-                except asyncio.CancelledError:
-                    pass
-            self._transition(self.run_record, "FAILED", "engine disconnected")
-            # P15: 断开导致的 FAILED 也是终态，归档已有录制。
-            self._archive_replay(self.run_record)
-            # P17: 断开导致的 FAILED 也自动测评一次（尽力而为）。
-            await _auto_evaluate_run(self.run_record)
-        async with self.lock:
-            await self.adapter.disconnect()
-        self.connected = False
-        self.status = "idle"
-        self.run_id = None
-        return {"connected": False}
+        return await self._gateway_precheck(record)
 
 
 manager = EngineManager()
@@ -2885,7 +2097,7 @@ manager = EngineManager()
 def _run_blocks_version_change():
     record = manager.run_record or {}
     return (record.get("state") not in (*RUN_TERMINAL, "CREATED", None)
-            or manager._creating_run or manager._starting_run or manager._start_outcome_unknown
+            or manager._creating_run
             or manager._gateway_action_busy or record.get("gatewayOutcomeUnknown") is True)
 
 
@@ -2946,20 +2158,6 @@ async def _gather_evaluation_sources(run_id: str) -> dict:
     scan = None
     step_stats = None
     latency_stats = None
-    if live_matches and live.get("executionTarget") != "carla-gateway":
-        try:
-            snap = await manager.snapshot()
-            ego_state, actors = _actors_for_sensors(snap)
-            scan = manager.sensor_suite.scan(
-                ego_state, actors, snap["simulationTime"], snap["frameId"])
-            sim = getattr(manager.adapter, "sim", None)
-            if sim is not None:
-                step_stats = sim.step_time_stats()
-                latency_stats = sim.latency_stats()
-        except Exception:  # noqa: BLE001 - a failed scan is missing data
-            logger.warning("P17: live scan failed for run %s", run_id,
-                           exc_info=True)
-            scan = None
     node_info = {} if native else dict(_node_info())
     # Windows has no getloadavg; a missing or unsupported OS probe must
     # not turn an otherwise valid evaluation into HTTP 500. This is a
@@ -3115,70 +2313,6 @@ async def _recover_carla_run_archives():
 
 
 # ---------------------------------------------------------------------------
-# Engine connect helpers (shared by the endpoint and Run initialization)
-# ---------------------------------------------------------------------------
-
-async def _connect_demo() -> bool:
-    """Connect the in-process Demo adapter (always succeeds)."""
-    async with manager.lock:
-        manager.adapter = manager.demo
-        await manager.adapter.connect({"adapter": "demo"})
-    manager.connected = True
-    manager.adapter_name = "demo"
-    return True
-
-
-async def _connect_carla(host, port, map_id):
-    """Try to connect the CARLA adapter. On failure the Demo adapter is
-    restored and the reason is returned; nothing is left half-connected."""
-    async with manager.lock:
-        manager.adapter = manager.carla
-        res = await manager.carla.connect(
-            {"host": host, "port": port, "mapId": map_id})
-    if not res.get("connected"):
-        manager.adapter = manager.demo
-        return res
-    manager.connected = True
-    manager.adapter_name = "carla"
-    manager.map_id = res.get("server", {}).get("map") or manager.map_id
-    return res
-
-
-async def _autoconnect_carla_task():
-    """Startup auto-connect for AW_HIL_ADAPTER=carla.
-
-    CARLA needs 1-3 min to boot, so retry every 10 s for up to ~5 min.
-    Stops early if the user explicitly connects Demo in the meantime.
-    Never raises: on failure the platform simply stays on DemoAdapter.
-    """
-    host = os.environ.get("CARLA_HOST", "127.0.0.1")
-    try:
-        port = int(os.environ.get("CARLA_PORT", "2000"))
-    except ValueError:
-        port = 2000
-    map_id = os.environ.get("CARLA_MAP", "Town03")
-    for attempt in range(1, 31):
-        if manager.connected and manager.adapter_name == "demo":
-            print("[startup] user selected Demo; CARLA auto-connect stopped",
-                  flush=True)
-            return
-        try:
-            res = await _connect_carla(host, port, map_id)
-        except Exception as exc:  # noqa: BLE001 - background task must not die
-            res = {"connected": False, "reason": str(exc)}
-        if res.get("connected"):
-            print(f"[startup] auto-connected to CARLA at {host}:{port} "
-                  f"({map_id})", flush=True)
-            return
-        if attempt == 1 or attempt % 6 == 0:
-            print(f"[startup] CARLA auto-connect attempt {attempt}/30 "
-                  f"failed: {res.get('reason')}", flush=True)
-        await asyncio.sleep(10)
-    print("[startup] CARLA auto-connect gave up after 30 attempts; "
-          "staying on DemoAdapter", flush=True)
-
-
-# ---------------------------------------------------------------------------
 # Health / root
 # ---------------------------------------------------------------------------
 
@@ -3190,7 +2324,7 @@ async def health():
 @app.get("/")
 async def root():
     return ok({"service": "aw-hil-platform-api", "version": "0.1.0",
-               "source": "demo", "docs": "/docs"})
+               "source": "carla-gateway", "docs": "/docs"})
 
 
 # ---------------------------------------------------------------------------
@@ -3261,7 +2395,7 @@ async def create_scenario(request: Request, body: ScenarioCreate):
         map_id = snap["map"]["nativeName"].rsplit("/", 1)[-1] if is_native(snap) else snap["map"]["mapId"]
         env = snap["nativeWeather"] if is_native(snap) else snap["environment"]
     else:
-        map_id = (body.map or {}).get("mapId") or manager.map_id
+        map_id = (body.map or {}).get("mapId") or "Town03"
         env = body.environment or {"weather": "clear", "roadFriction": 0.8}
         snap = default_snapshot(
             sc_id, body.name or "Untitled Scenario", map_id,
@@ -3430,7 +2564,7 @@ async def import_scenario(request: Request, body: dict):
         # over — otherwise the import would claim v2 with no v1 history.
         "version": 1,
         "engine": inner.get("engine") or "CARLA",
-        "map": inner.get("map") or {"mapId": manager.map_id},
+        "map": inner.get("map") or {"mapId": "Town03"},
         "environment": inner.get("environment") or {"weather": "clear", "roadFriction": 0.8},
         "createdAt": now, "updatedAt": now,
         # P16: assignment — explicit code as-is when free, otherwise
@@ -3695,130 +2829,47 @@ async def publish_version(request: Request, scenario_id: str):
 # Engine
 # ---------------------------------------------------------------------------
 
+async def _engine_view():
+    try:
+        session = (await gateway_client.observe())["session"]
+    except EngineGatewayError as exc:
+        return False, {}, exc.reason
+    return session["connected"], session["capabilities"], None
+
+
 @app.get("/api/v1/engine/status")
 async def engine_status():
-    if manager.run_record and manager.run_record.get("executionTarget") == "carla-gateway":
-        execution = manager.run_record.get("gatewayExecution") or {}
-        return ok({"connected": False, "adapter": "carla-gateway", "engine": "CARLAGateway",
-                   "status": manager.run_record["state"].lower(), "capabilities": {},
-                   "run": await manager.snapshot() if execution.get("clock") else None,
-                   "runRecord": manager.run_record, "mapId": None, "source": "carla-gateway"})
-    run = None
-    if manager.run_id is not None:
-        run = await manager.snapshot()
-    caps = await manager.adapter.get_capabilities()
-    return ok({
-        "connected": manager.connected,
-        "adapter": manager.adapter_name,
-        "engine": "DemoAdapter" if manager.adapter_name == "demo" else "CARLAAdapter",
-        "status": manager.status,
-        "capabilities": caps,
-        "run": run,
-        # P13: the current Run record (state machine + immutable binding).
-        "runRecord": manager.run_record,
-        "mapId": manager.map_id,
-        "source": manager.adapter_name,
-    })
+    record = manager.run_record
+    execution = (record or {}).get("gatewayExecution") or {}
+    connected, capabilities, reason = await _engine_view()
+    return ok({"connected": connected, "adapter": "carla-gateway", "engine": "CARLAGateway",
+               "status": record["state"].lower() if record else "idle", "capabilities": capabilities,
+               "run": await manager.snapshot() if execution.get("clock") else None,
+               "runRecord": record, "mapId": None, "source": "carla-gateway", "reason": reason})
 
 
 @app.get("/api/v1/engine/capabilities")
 async def engine_capabilities():
-    return ok({
-        "adapter": manager.adapter_name,
-        "capabilities": await manager.adapter.get_capabilities(),
-        "demo": dict(DEMO_CAPABILITIES),
-        "carla": await manager.carla.get_capabilities(),
-    })
+    connected, capabilities, reason = await _engine_view()
+    return ok({"adapter": "carla-gateway", "connected": connected, "capabilities": capabilities,
+               "transportEnabled": gateway_execution_enabled(), "reason": reason})
 
 
 @app.post("/api/v1/engine/connect")
 async def engine_connect(body: EngineConnect):
-    if type(body.adapter) is not str or body.adapter.lower() not in ("demo", "carla"):
-        raise HTTPException(400, "adapter must be demo or carla; carla-gateway is an explicit execution target, not a legacy connect adapter")
-    if (body.adapter or "demo").lower() == "carla":
-        # Real CARLA server (Phase 5). host/port/mapId come from the
-        # request body; defaults: 127.0.0.1:2000, current map.
-        res = await _connect_carla(body.host, body.port, body.mapId)
-        if not res.get("connected"):
-            return err(501, res.get("reason") or CARLA_UNAVAILABLE,
-                       status=200)
-        return ok({"connected": True, "adapter": "carla",
-                   "engine": "CARLAAdapter", "status": manager.status,
-                   "server": res.get("server")})
-    await _connect_demo()
-    return ok({"connected": True, "adapter": "demo",
-               "engine": "DemoAdapter", "status": manager.status})
-
-
-@app.get("/api/v1/engine/carla/lidar")
-async def carla_lidar():
-    """Latest downsampled LiDAR points from the CARLA ego sensor
-    (platform coords, ego-centred). Only available on the CARLA adapter."""
-    if manager.adapter_name != "carla":
-        return err(501, "LiDAR stream is only available on the CARLA "
-                        "adapter — connect with {\"adapter\": \"carla\"}",
-                   status=200)
-    return ok(manager.carla.latest_lidar())
-
-
-@app.get("/api/v1/engine/carla/radar")
-async def carla_radar():
-    """Latest radar detections from the CARLA ego sensor
-    (platform coords). Only available on the CARLA adapter."""
-    if manager.adapter_name != "carla":
-        return err(501, "Radar stream is only available on the CARLA "
-                        "adapter — connect with {\"adapter\": \"carla\"}",
-                   status=200)
-    return ok(manager.carla.latest_radar())
-
-
-@app.get("/api/v1/engine/carla/radar/accuracy")
-async def carla_radar_accuracy():
-    """Measured radar error vs NPC ground truth from the live snapshot.
-    Only available on the CARLA adapter. Thresholds in the response
-    are proposed values, not spec values."""
-    if manager.adapter_name != "carla":
-        return err(501, "Radar accuracy is only available on the CARLA "
-                        "adapter — connect with {\"adapter\": \"carla\"}",
-                   status=200)
-    return ok(manager.carla.radar_error_stats(manager.adapter.snapshot()))
-
-
-@app.websocket("/ws/v1/engine/carla/lidar")
-async def ws_carla_lidar(ws: WebSocket):
-    """Full raw XYZI stream, with one acknowledged frame in flight per client."""
-    def snapshot():
-        return {"available": manager.adapter_name == "carla" and manager.connected
-                and manager.adapter is manager.carla and manager.carla.connected,
-                **manager.carla.lidar_stream_snapshot()}
-    await serve_lidar_stream(ws, snapshot)
-
-
-@app.get("/api/v1/engine/carla/camera")
-async def carla_camera():
-    """Latest CARLA RGB camera frame as JPEG.
-
-    Dev-grade polling transport (~8 Hz from the workstation). The
-    production video path is WebRTC (see docs/architecture-carla.md).
-    Returns 501 on the Demo adapter, 404 while no frame has arrived yet.
-    """
-    if manager.adapter_name != "carla":
-        return err(501, "Camera stream is only available on the CARLA "
-                        "adapter — connect with {\"adapter\": \"carla\"}",
-                   status=200)
-    latest = manager.carla.latest_camera_jpeg()
-    if latest is None:
-        raise HTTPException(404, "no camera frame received yet")
-    frame, jpeg = latest
-    return Response(content=jpeg, media_type="image/jpeg",
-                    headers={"Cache-Control": "no-store",
-                             "X-Carla-Frame": str(frame)})
+    """Observe the configured gateway. The platform never opens a native CARLA client."""
+    if body.adapter not in ("carla-gateway", "carla"):
+        raise HTTPException(410, "This adapter has been retired. Use carla-gateway.")
+    if body.host is not None or body.port is not None or body.mapId is not None:
+        raise HTTPException(400, "Host, port and map are managed by the CARLA gateway.")
+    connected, capabilities, reason = await _engine_view()
+    return ok({"connected": connected, "adapter": "carla-gateway", "engine": "CARLAGateway",
+               "capabilities": capabilities, "reason": reason})
 
 
 @app.post("/api/v1/engine/disconnect")
 async def engine_disconnect():
-    res = await manager.disconnect()
-    return ok(res)
+    raise HTTPException(410, "Engine connection is managed by the CARLA gateway.")
 
 
 @app.get("/api/v1/engine/maps")
@@ -3828,14 +2879,7 @@ async def list_maps():
 
 @app.post("/api/v1/engine/maps/load")
 async def load_map(body: MapLoad):
-    manager._guard_gateway_execution(manager.run_record, "load a map")
-    if body.mapId not in MAP_IDS:
-        raise HTTPException(404, f"unknown map {body.mapId}")
-    async with manager.lock:
-        await manager.adapter.load_map(body.mapId)
-    manager.map_id = body.mapId
-    name = next(m["name"] for m in MAPS if m["id"] == body.mapId)
-    return ok({"mapId": body.mapId, "name": name})
+    raise HTTPException(410, "Map loading is managed by the CARLA gateway.")
 
 
 @app.get("/api/v1/engine/run/state")
@@ -3929,7 +2973,7 @@ async def run_retry(request: Request, run_id: str):
 async def run_trigger_participant(request: Request, participant_id: str):
     """P13: manually trigger a waiting 'manual' participant (RUNNING/PAUSED)."""
     _require_perm(request, "write")
-    return ok(await manager.trigger_participant(participant_id))
+    raise HTTPException(410, "Participant scripts are managed by the CARLA gateway.")
 
 
 @app.post("/api/v1/engine/run/start")
@@ -3942,7 +2986,7 @@ async def run_start(request: Request, body: RunStart):
         "npcCount": body.npcCount,
         "seed": body.seed, "timeScale": body.timeScale,
         "durationSec": body.durationSec,
-        "dynamicsModel": body.dynamicsModel or "kinematic",
+        "dynamicsModel": body.dynamicsModel or "carla",
         # P09: traffic participants (pedestrians / cyclists).
         "participants": body.participants,
     })
@@ -4037,231 +3081,12 @@ async def delete_replay(run_id: str):
 
 @app.put("/api/v1/engine/environment")
 async def set_environment(request: Request):
-    manager._guard_gateway_execution(manager.run_record, "set an execution environment")
-    # P10: validate every field and collect ALL field-level issues
-    # (previously: raise on the first bad field). Invalid -> HTTP 400
-    # with the standard envelope and data.issues = [{field, message}].
-    # P12: the body is read as a raw dict so unknown keys (e.g.
-    # "roadFriction") are reported instead of silently dropped (A86).
-    try:
-        body = await request.json()
-    except Exception:  # noqa: BLE001 - malformed JSON is a 400, not a 500
-        return err(400, "environment body must be a JSON object")
-    if not isinstance(body, dict):
-        return err(400, "environment body must be a JSON object")
-    issues, updates = validate_environment_update(body)
-    if issues:
-        return JSONResponse(status_code=400, content={
-            "code": 400, "message": "environment invalid",
-            "data": {"issues": issues}, "traceId": str(uuid.uuid4()),
-        })
-    # Derivation (A74): explicit timeOfDay wins; otherwise clockTime,
-    # then lighting. Adapters that ignore the new keys (CARLA) simply
-    # do not store them — see the capability table (A77).
-    if "timeOfDay" not in updates:
-        derived = derive_time_of_day(
-            lighting=str(updates["lighting"]) if "lighting" in updates else None,
-            clock=str(updates["clockTime"]) if "clockTime" in updates else None,
-        )
-        if derived is not None:
-            updates["timeOfDay"] = derived
-    async with manager.lock:
-        env = await manager.adapter.set_environment(updates)
-    return ok(env)
+    raise HTTPException(410, "Environment controls are managed by the CARLA gateway.")
 
 
 @app.put("/api/v1/engine/vehicle/control")
 async def set_vehicle_control(body: VehicleControl):
-    manager._guard_gateway_execution(manager.run_record, "send vehicle control")
-    updates = {}
-    if body.steer is not None:
-        updates["steer"] = _clamp(body.steer, -1.0, 1.0)
-    if body.throttle is not None:
-        updates["throttle"] = _clamp(body.throttle, 0.0, 1.0)
-    if body.brake is not None:
-        updates["brake"] = _clamp(body.brake, 0.0, 1.0)
-    if body.targetSpeed is not None:
-        if not (0.0 <= body.targetSpeed <= 30.0):
-            raise HTTPException(400, "targetSpeed must be 0-30 m/s")
-        updates["targetSpeed"] = body.targetSpeed
-    if body.mode is not None:
-        if body.mode not in CONTROL_MODES:
-            raise HTTPException(400, f"unknown control mode {body.mode}")
-        updates["mode"] = body.mode
-    if body.emergency is not None:
-        updates["emergency"] = bool(body.emergency)
-    async with manager.lock:
-        control = await manager.adapter.apply_vehicle_control(updates)
-    return ok(control)
-
-
-def _clamp(v: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, v))
-
-
-# ---------------------------------------------------------------------------
-# Tasks
-# ---------------------------------------------------------------------------
-
-def _precheck(task: dict) -> dict:
-    checks = [
-        {"name": "engine_connected", "passed": manager.connected,
-         "detail": "DemoAdapter connected" if manager.connected
-                   else "engine not connected -- POST /engine/connect first"},
-        {"name": "map_loaded", "passed": manager.map_id in MAP_IDS,
-         "detail": f"map {manager.map_id} loaded"},
-        {"name": "scenario_exists",
-         "passed": (not task.get("scenarioId")) or task["scenarioId"] in scenarios,
-         "detail": f"scenario {task.get('scenarioId')} exists"
-                   if task.get("scenarioId") in scenarios
-                   else "no scenario selected (run uses default scene)"},
-        {"name": "sensors_ok", "passed": True,
-         "detail": "DemoAdapter sensors camera/lidar/radar ok"},
-        {"name": "algorithm_configured", "passed": True,
-         "detail": "DemoAlgorithm configured"},
-        {"name": "storage_ok", "passed": True,
-         "detail": "in-memory store available (no Postgres/Redis in this phase)"},
-    ]
-    return {"passed": all(c["passed"] for c in checks), "checks": checks}
-
-
-@app.get("/api/v1/tasks")
-async def list_tasks():
-    return ok({"tasks": list(tasks.values())})
-
-
-@app.post("/api/v1/tasks")
-async def create_task(body: TaskCreate):
-    now = _now()
-    t = {
-        "id": str(uuid.uuid4()),
-        "name": body.name or "Untitled Task",
-        "scenarioId": body.scenarioId,
-        "algorithmId": body.algorithmId or "DemoAlgorithm",
-        "repeats": body.repeats or 1,
-        "parameters": body.parameters or {},
-        "status": "Draft",
-        "precheck": None,
-        "runs": [],
-        "createdAt": now, "updatedAt": now,
-    }
-    tasks[t["id"]] = t
-    return ok(t)
-
-
-@app.get("/api/v1/tasks/{task_id}")
-async def get_task(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    return ok(t)
-
-
-@app.post("/api/v1/tasks/{task_id}/precheck")
-async def task_precheck(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    result = _precheck(t)
-    t["precheck"] = result
-    t["status"] = "Precheck" if result["passed"] else "Failed"
-    t["updatedAt"] = _now()
-    return ok(result)
-
-
-@app.post("/api/v1/tasks/{task_id}/start")
-async def task_start(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    if t["status"] not in ("Draft", "Queued", "Precheck", "Failed", "Paused"):
-        raise HTTPException(400, f"task in status {t['status']} cannot be started")
-    result = _precheck(t)
-    t["precheck"] = result
-    if not result["passed"]:
-        t["status"] = "Failed"
-        t["updatedAt"] = _now()
-        raise HTTPException(400, "precheck failed: " +
-                            "; ".join(c["name"] for c in result["checks"]
-                                      if not c["passed"]))
-    if manager.status == "paused":
-        # P13: a paused Run resumes (start from PAUSED is a 409).
-        data = await manager.resume_run()
-        t["runs"].append(data["runId"])
-    elif manager.status != "running":
-        # P13: start_run creates a fresh Run when the record is terminal
-        # (STOPPED/COMPLETED/FAILED) and starts a READY record as-is.
-        data = await manager.start_run({
-            "scenarioId": t.get("scenarioId"), "npcCount": 8,
-            "seed": 42, "timeScale": 1.0,
-        })
-        t["runs"].append(data["runId"])
-    else:
-        t["runs"].append(manager.run_id)
-    t["status"] = "Running"
-    t["updatedAt"] = _now()
-    return ok(t)
-
-
-@app.post("/api/v1/tasks/{task_id}/pause")
-async def task_pause(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    if t["status"] != "Running":
-        raise HTTPException(400, f"task in status {t['status']} cannot be paused")
-    if manager.status == "running":
-        await manager.pause_run()
-    t["status"] = "Paused"
-    t["updatedAt"] = _now()
-    return ok(t)
-
-
-@app.post("/api/v1/tasks/{task_id}/stop")
-async def task_stop(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    if t["status"] not in ("Running", "Paused", "Queued"):
-        raise HTTPException(400, f"task in status {t['status']} cannot be stopped")
-    if manager.status in ("running", "paused"):
-        await manager.stop_run()
-    t["status"] = "Cancelled"
-    t["updatedAt"] = _now()
-    return ok(t)
-
-
-@app.post("/api/v1/tasks/{task_id}/retry")
-async def task_retry(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    t["status"] = "Queued"
-    t["precheck"] = None
-    t["updatedAt"] = _now()
-    return ok(t)
-
-
-@app.get("/api/v1/tasks/{task_id}/runs")
-async def task_runs(task_id: str):
-    t = tasks.get(task_id)
-    if not t:
-        raise HTTPException(404, f"task {task_id} not found")
-    wanted = set(t.get("runs") or [])
-    runs = [r for r in run_history if r["runId"] in wanted]
-    if manager.run_id in wanted and manager.status in ("running", "paused"):
-        snap = await manager.snapshot()
-        runs.append({
-            "runId": manager.run_id, "scenarioId": manager.run_config.get("scenarioId"),
-            "seed": manager.run_config.get("seed"),
-            "npcCount": manager.run_config.get("npcCount"),
-            "timeScale": manager.run_config.get("timeScale"),
-            "status": manager.status, "startedAt": manager.started_at,
-            "endedAt": None, "frames": snap["frameId"],
-            "simulationTime": snap["simulationTime"],
-            "collisions": snap["collisions"], "nearMisses": snap["nearMisses"],
-        })
-    return ok({"runs": runs})
+    raise HTTPException(410, "Vehicle controls are managed by the CARLA gateway.")
 
 
 # ---------------------------------------------------------------------------
@@ -4269,12 +3094,7 @@ async def task_runs(task_id: str):
 # ---------------------------------------------------------------------------
 
 async def _submit_test_task(task: dict) -> dict:
-    """Submit a task: create + start a Run via the P13 flow (reused).
-
-    Raises 400 when the Run cannot start (precheck / init failure) and
-    409 when another Run is still live. Only mutates the task after the
-    Run has started (runId appended, status -> submitted).
-    """
+    """Bind the task before allowing the existing explicit gateway Run flow."""
     sc, version = _resolve_scenario_version(task["scenarioVersionId"])
     cfg: dict = {"scenarioId": sc["id"], "versionId": version["id"],
                  "algorithmVersionId": task.get("algorithmVersionId")}
@@ -4285,8 +3105,10 @@ async def _submit_test_task(task: dict) -> dict:
             cfg[key] = exec_cfg[key]
     record = await manager.create_run(cfg)
     if record["state"] != "READY":
-        raise HTTPException(
-            400, f"run cannot start: {record.get('stateReason') or record['state']}")
+        checks = record.get("precheck") or {}
+        failed = [check["name"] for check in checks.get("checks", []) if not check["passed"]]
+        detail = "; ".join(failed) or record["state"]
+        raise HTTPException(400, f"CARLA Run requires explicit initialization ({detail}).")
     record = await manager.start_run({})
     run_id = record.get("runId")
     if run_id:
@@ -4387,18 +3209,19 @@ async def delete_project(request: Request, project_id: str):
 # /resources/{resource_id}, or "monitoring" would match the id parameter.
 @app.get("/api/v1/resources/monitoring")
 async def resources_monitoring():
+    connected, _, reason = await _engine_view()
     derived = [_task_derived_status(t) for t in test_tasks.values()]
     return ok({
         "node": _node_info(),
-        "engine": {"adapter": manager.adapter_name, "status": manager.status,
-                   "connected": manager.connected,
+        "engine": {"adapter": "carla-gateway", "status": manager.status,
+                   "connected": connected, "reason": reason,
                    "runState": manager.run_record["state"]
                    if manager.run_record else None},
         "queue": {"submittedTestTasks": sum(1 for s in derived if s == "submitted"),
                   "runningTestTasks": sum(1 for s in derived
                                           if s in ("running", "paused")),
                   "totalTestTasks": len(test_tasks),
-                  "legacyTasks": len(tasks)},
+                  "legacyTasks": 0},
         "gpu": _gpu_info(),
     })
 
@@ -5538,228 +4361,87 @@ async def cleanup_data_center(request: Request, body: CleanupRequest):
 
 
 # ---------------------------------------------------------------------------
-# Precision (Phase 4) — sensors, dynamics, determinism, BSM, timing
-# ---------------------------------------------------------------------------
-
-def _actors_for_sensors(snap: dict) -> tuple[dict, list[dict]]:
-    """Build SensorSuite inputs from a run snapshot (ego + NPCs).
-
-    P11: also carries the IMU truth fields (accel / lateralAccel /
-    yawRateDeg); the CARLA adapter snapshot does not provide them, so
-    they default to 0.0 there.
-    """
-    ego = snap["ego"]
-    yaw = math.radians(ego["yaw"])
-    vx, vy = ego["speed"] * math.cos(yaw), ego["speed"] * math.sin(yaw)
-    ego_state = {
-        "x": ego["x"], "y": ego["y"], "yaw": yaw, "vx": vx, "vy": vy,
-        "accel": float(ego.get("accel", 0.0)),
-        "lateralAccel": float(ego.get("lateralAccel", 0.0)),
-        "yawRateDeg": float(ego.get("yawRateDeg", 0.0)),
-    }
-    actors = []
-    for n in snap["npcs"]:
-        nyaw = math.radians(n["yaw"])
-        actors.append({
-            "id": n["id"], "x": n["x"], "y": n["y"], "yaw": nyaw,
-            "length": n["length"], "width": n["width"],
-            "vx": n["speed"] * math.cos(nyaw),
-            "vy": n["speed"] * math.sin(nyaw),
-        })
-    return ego_state, actors
-
-
-def _determinism_check(seed: int, npc_count: int, dynamics_model: str,
-                       frames: int, friction: float) -> dict:
-    """Run the same config twice headlessly; compare per-frame state hashes."""
-    hashes_a, hashes_b = [], []
-    for hashes in (hashes_a, hashes_b):
-        sim = DemoSimulation(seed=seed, npc_count=npc_count,
-                             environment={"friction": friction},
-                             dynamics_model=dynamics_model)
-        sim.status = "running"
-        for _ in range(frames):
-            sim.step()
-            hashes.append(sim.state_hash())
-    mismatches = [i for i, (a, b) in enumerate(zip(hashes_a, hashes_b))
-                  if a != b]
-    return {
-        "seed": seed, "npcCount": npc_count, "dynamicsModel": dynamics_model,
-        "frames": frames, "friction": friction,
-        "hashA": hashes_a[-1] if hashes_a else None,
-        "hashB": hashes_b[-1] if hashes_b else None,
-        "match": not mismatches, "mismatchedFrames": mismatches,
-    }
-
+# Native CARLA precision endpoints
 
 @app.get("/api/v1/precision/sensors/config")
 async def get_sensor_config():
-    return ok({"config": manager.sensor_suite.config})
+    raise HTTPException(410, "synthetic Demo sensor configuration was removed; use the native CARLA sensor profile")
 
 
 @app.post("/api/v1/precision/sensors/config")
 async def set_sensor_config(body: dict):
-    try:
-        cfg = validate_sensor_config(body or {})
-    except ValueError as exc:
-        raise HTTPException(400, str(exc))
-    manager.sensor_suite.set_config(cfg)
-    return ok({"config": manager.sensor_suite.config})
+    raise HTTPException(410, "synthetic Demo sensor configuration was removed; use the native CARLA sensor profile")
 
 
 @app.post("/api/v1/precision/sensors/scan")
 async def sensor_scan(body: dict | None = None):
-    manager._guard_gateway_execution(manager.run_record, "scan Demo sensors")
-    if body and body.get("config"):
-        try:
-            manager.sensor_suite.set_config(body["config"])
-        except ValueError as exc:
-            raise HTTPException(400, str(exc))
-    async with manager.lock:
-        snap = manager.adapter.snapshot()
-    ego_state, actors = _actors_for_sensors(snap)
-    # P11: pass the run environment so rain/fog scale the optical noise.
-    scan = manager.sensor_suite.scan(
-        ego_state, actors, snap["simulationTime"], snap["frameId"],
-        env=snap.get("environment"))
-    return ok(scan)
+    raise HTTPException(410, "synthetic Demo sensor scans were removed; use native sensor frames or a Run archive")
 
 
 @app.get("/api/v1/precision/determinism")
-async def determinism(seed: int = Query(42), npcCount: int = Query(8),
-                      dynamicsModel: str = Query("kinematic"),
-                      frames: int = Query(200),
-                      friction: float = Query(0.8)):
-    if not (1 <= frames <= 2000):
-        raise HTTPException(400, "frames must be 1-2000")
-    if not (0 <= npcCount <= 16):
-        raise HTTPException(400, "npcCount must be 0-16")
-    if dynamicsModel not in ("kinematic", "bicycle"):
-        raise HTTPException(400, "dynamicsModel must be 'kinematic' or 'bicycle'")
-    if not (0.1 <= friction <= 0.9):
-        raise HTTPException(400, "friction must be 0.1-0.9")
-    return ok(_determinism_check(seed, npcCount, dynamicsModel, frames, friction))
+async def determinism():
+    raise HTTPException(410, "synthetic Demo determinism runs were removed; use a native CARLA Run")
 
 
 @app.get("/api/v1/precision/bsm")
 async def bsm_list(limit: int = Query(1000)):
-    if not (1 <= limit <= 50000):
-        raise HTTPException(400, "limit must be 1-50000")
-    async with manager.lock:
-        records = list(manager.adapter.sim.bsm_records)
-        vut_ids = list(manager.adapter.sim.bsm_vut_ids)
-    return ok({"vehicleIds": vut_ids, "count": len(records),
-               "records": records[-limit:]})
+    raise HTTPException(410, "synthetic Demo BSM records were removed; use native Run telemetry")
 
 
 @app.get("/api/v1/precision/bsm/export")
 async def bsm_export(fmt: str = Query("json", alias="format")):
-    async with manager.lock:
-        records = list(manager.adapter.sim.bsm_records)
-    if fmt == "csv":
-        buf = io.StringIO()
-        w = csv.writer(buf)
-        w.writerow(["frameId", "simTime", "vehicleId", "x", "y",
-                    "headingDeg", "speed", "accel"])
-        for r in records:
-            w.writerow([r["frameId"], r["simTime"], r["vehicleId"], r["x"],
-                        r["y"], r["headingDeg"], r["speed"], r["accel"]])
-        return Response(content=buf.getvalue(), media_type="text/csv",
-                        headers={"Content-Disposition":
-                                 "attachment; filename=bsm.csv"})
-    if fmt != "json":
-        raise HTTPException(400, "format must be 'json' or 'csv'")
-    return ok({"vehicleIds": list(manager.adapter.sim.bsm_vut_ids),
-               "count": len(records), "records": records})
+    raise HTTPException(410, "synthetic Demo BSM records were removed; use native Run telemetry")
+
+
+def _native_precision_report(source, *, observation, clock=None, run_id=None, archive_coverage=None):
+    clock = clock or {}
+    return ok({
+        "source": source,
+        "status": "incomplete",
+        "measurementStatus": "not_measured",
+        "generatedAt": _now(),
+        "runId": run_id,
+        "frameId": clock.get("frame"),
+        "simulationTime": clock.get("simulationTime"),
+        "observation": observation,
+        "sensors": {
+            "archiveCoverage": archive_coverage,
+            "errorStats": None,
+            "thresholdsProposed": None,
+            "withinProposedThresholds": None,
+        },
+        "timing": None,
+        "limitations": ["Calibrated CARLA sensor RMSE requires same-frame measurements and calibrated reference geometry."],
+    })
+
+
+async def _observe_gateway_precision():
+    try:
+        session = (await gateway_client.observe())["session"]
+    except EngineGatewayError as exc:
+        return _native_precision_report("carla-gateway", observation={
+            "status": "unavailable", "reason": exc.reason,
+        })
+    clock = session["clock"]
+    fresh = all(clock[key] is not None for key in ("frame", "simulationTime", "ageMs")) and clock["ageMs"] <= 1500
+    status = "unavailable" if not session["connected"] else "live" if fresh else "stale"
+    return _native_precision_report("carla-gateway", clock=clock if status == "live" else None,
+        observation={"status": status, "scope": "live_session", "gatewayId": session["gatewayId"],
+                     "source": session["source"], "clock": clock, "sensors": session["sensors"]})
 
 
 @app.get("/api/v1/precision/report")
-async def precision_report():
-    manager._guard_gateway_execution(manager.run_record, "read Demo precision data")
+async def precision_report(source: Literal["carla-gateway"] | None = None):
     async with manager.lock:
-        snap = manager.adapter.snapshot()
-        sim = manager.adapter.sim
-        step_stats = sim.step_time_stats()
-        latency = sim.latency_stats()
-        bsm_count = len(sim.bsm_records)
-        bsm_vuts = list(sim.bsm_vut_ids)
-        friction = sim.environment["friction"]
-        dyn_model = sim.dynamics_model
-    ego_state, actors = _actors_for_sensors(snap)
-    scan = manager.sensor_suite.scan(
-        ego_state, actors, snap["simulationTime"], snap["frameId"])
-    cfg = manager.run_config or {}
-    det = _determinism_check(
-        int(cfg.get("seed", 42)), int(cfg.get("npcCount", 8)),
-        str(cfg.get("dynamicsModel", dyn_model)), 100, friction)
-    # Proposed thresholds (OUR proposal, not spec values — see A14).
-    stats = scan["errorStats"]
-    thresholds = {
-        "lidarRangeRmseM": 0.15, "radarRangeRmseM": 0.30,
-        "radarRadialVelocityRmseMs": 0.60, "cameraBearingRmseDeg": 1.0,
-    }
-
-    def _within(key: str, stat_key: str) -> bool | None:
-        s = stats.get(stat_key) or {}
-        rmse = s.get("rmse")
-        if rmse is None:
-            return None
-        return rmse <= thresholds[key]
-
-    return ok({
-        "source": "demo",
-        "generatedAt": _now(),
-        "runId": snap.get("runId"),
-        "frameId": snap["frameId"],
-        "simulationTime": snap["simulationTime"],
-        "friction": {"value": friction, "min": 0.1, "max": 0.9,
-                     "source": "需求书 §2.4（原文数值）"},
-        "dynamics": {
-            "model": dyn_model,
-            "substepMs": 1,
-            "mainStepMs": 50,
-            "steadyStateYawGainAt10ms": round(
-                sim.dynamics.steady_state_yaw_gain(10.0), 4)
-            if dyn_model == "bicycle" else None,
-            "note": "3-DOF bicycle model (linear tyre + load-transfer "
-                    "approx); 14-DOF Pacejka model remains out of scope",
-        },
-        "sensors": {
-            "config": manager.sensor_suite.config,
-            "scanFrameId": scan["frameId"],
-            "truthCount": len(scan["truth"]),
-            "lidarPoints": len(scan["lidar"]["points"]),
-            "lidarStatus": scan["lidar"]["status"],
-            "radarDetections": len(scan["radar"]["detections"]),
-            "cameraDetections": len(scan["camera"]["detections"]),
-            "errorStats": stats,
-            "thresholdsProposed": thresholds,
-            "withinProposedThresholds": {
-                "lidarRange": _within("lidarRangeRmseM", "lidarRange"),
-                "radarRange": _within("radarRangeRmseM", "radarRange"),
-                "radarRadialVelocity": _within("radarRadialVelocityRmseMs",
-                                              "radarRadialVelocity"),
-                "cameraBearing": _within("cameraBearingRmseDeg",
-                                         "cameraBearingDeg"),
-            },
-        },
-        "determinism": det,
-        "timing": {
-            "stepComputeMs": step_stats,
-            "commandLatencyMs": latency,
-            "frameRateNote": "需求书 §2.9.1 单场景 ≥60fps 为硬件要求；"
-                             "代码侧提供后端单步耗时统计（impliedMaxFps "
-                             "为 1000/平均步耗时），浏览器渲染帧率未在此"
-                             "测量，需在目标硬件上实测",
-            "wsCarriesSimTimeAndFrameId": True,
-        },
-        "bsm": {
-            "vutCount": len(bsm_vuts), "vehicleIds": bsm_vuts,
-            "records": bsm_count,
-            "note": "BSM 生成与记录（时间戳/坐标/速度精确取自仿真"
-                    "状态）；真实云控对接未实现",
-        },
-    })
+        record = manager.run_record or {}
+        if record.get("executionTarget") == "carla-gateway":
+            execution = record.get("gatewayExecution") or {}
+            clock = execution.get("clock")
+            status = "unknown" if record.get("gatewayOutcomeUnknown") is True else "confirmed" if clock else "unavailable"
+            return _native_precision_report("carla-gateway", run_id=record.get("runId"),
+                observation={"status": status, "scope": "run_receipt", "clock": clock},
+                clock=clock if status == "confirmed" else None, archive_coverage=raw_sensor_coverage(record))
+    return await _observe_gateway_precision()
 
 
 # ---------------------------------------------------------------------------
@@ -5769,123 +4451,5 @@ async def precision_report():
 @app.websocket("/ws/v1/run/{run_id}")
 async def ws_run(ws: WebSocket, run_id: str):
     await ws.accept()
-    if manager.run_record and manager.run_record.get("executionTarget") == "carla-gateway":
-        await ws.send_json({"type": "error", "message": "CARLA gateway execution is not integrated; no execution stream exists"})
-        await ws.close(code=4409)
-        return
-    last_event_seq = 0
-    try:
-        snap = await manager.snapshot()
-        last_event_seq = snap["events"][-1]["seq"] if snap["events"] else 0
-        # full event list is capped at 200 in the sim; snapshot only shows
-        # the last 20, so track seq from the adapter's full list instead.
-        async with manager.lock:
-            full = manager.adapter.sim.events
-            last_event_seq = full[-1]["seq"] if full else 0
-        # P14: every message carries a monotonic `sequence` (§12) from the
-        # manager-wide counter, so a reconnecting client can compute
-        # exactly which frames it missed. The snapshot/state payload is
-        # {"state": snap} per the WsMessage contract in src/api.ts — the
-        # previous bare-snapshot payload was silently dropped by the
-        # frontend client (it requires payload.state), so the live UI was
-        # effectively driven by the 2 Hz REST poll, not the ~10 Hz WS.
-        snapshot_seq = manager.next_ws_seq()
-        await ws.send_json({
-            "type": "snapshot", "runId": snap["runId"] or run_id,
-            "frameId": snap["frameId"],
-            "simulationTime": snap["simulationTime"],
-            "timestamp": _now(), "sequence": snapshot_seq,
-            "payload": {"state": snap},
-        })
-        while True:
-            if manager.run_record and manager.run_record.get("executionTarget") == "carla-gateway":
-                await ws.send_json({"type": "error", "message": "execution source changed; gateway Run has no execution stream"})
-                await ws.close(code=4409)
-                return
-            try:
-                msg = await asyncio.wait_for(ws.receive_json(), timeout=0.1)
-            except asyncio.TimeoutError:
-                msg = None
-            if isinstance(msg, dict):
-                mtype = msg.get("type")
-                if mtype == "control":
-                    async with manager.lock:
-                        await manager.adapter.apply_vehicle_control({
-                            k: msg.get(k) for k in
-                            ("steer", "throttle", "brake", "targetSpeed", "mode", "emergency")
-                            if msg.get(k) is not None
-                        })
-                    await ws.send_json({"type": "ack", "for": "control",
-                                        "timestamp": _now(),
-                                        "sequence": manager.next_ws_seq()})
-                elif mtype == "environment":
-                    async with manager.lock:
-                        await manager.adapter.set_environment({
-                            k: msg.get(k) for k in
-                            ("weather", "friction", "timeOfDay", "rain", "fog")
-                            if msg.get(k) is not None
-                        })
-                    await ws.send_json({"type": "ack", "for": "environment",
-                                        "timestamp": _now(),
-                                        "sequence": manager.next_ws_seq()})
-                elif mtype == "ping":
-                    await ws.send_json({"type": "pong", "timestamp": _now(),
-                                        "sequence": manager.next_ws_seq()})
-                elif mtype == "resync":
-                    # P14: reconnect resync — the client reports the last
-                    # message sequence and event seq it received; the
-                    # reply carries the current state + run record, the
-                    # exact count of missed frames, and any missed
-                    # events. Missed STATE frames are NOT replayed (they
-                    # are not stored); the count marks the gap honestly.
-                    # missedCount is measured against THIS connection's
-                    # snapshot sequence: sequences allocated after the
-                    # client's lastSequence and before the snapshot it
-                    # just received were sent while it was away.
-                    last_seq = msg.get("lastSequence")
-                    last_ev = msg.get("lastEventSeq")
-                    snap = await manager.snapshot()
-                    current = manager.next_ws_seq()
-                    missed = None
-                    if isinstance(last_seq, int) and 0 < last_seq < snapshot_seq:
-                        missed = snapshot_seq - last_seq - 1
-                    missed_events: list = []
-                    if isinstance(last_ev, int):
-                        async with manager.lock:
-                            missed_events = manager.adapter.events_since(last_ev)
-                    await ws.send_json({
-                        "type": "resync", "runId": snap["runId"] or run_id,
-                        "frameId": snap["frameId"],
-                        "simulationTime": snap["simulationTime"],
-                        "timestamp": _now(), "sequence": current,
-                        "runRecord": manager.run_record,
-                        "payload": {"state": snap},
-                        "missedCount": missed,
-                        "missedEvents": missed_events,
-                    })
-            snap = await manager.snapshot()
-            await ws.send_json({
-                "type": "state", "runId": snap["runId"] or run_id,
-                "frameId": snap["frameId"],
-                "simulationTime": snap["simulationTime"],
-                "timestamp": _now(), "sequence": manager.next_ws_seq(),
-                "payload": {"state": snap},
-            })
-            async with manager.lock:
-                new_events = manager.adapter.events_since(last_event_seq)
-            for ev in new_events:
-                last_event_seq = max(last_event_seq, ev["seq"])
-                await ws.send_json({
-                    "type": "event", "runId": snap["runId"] or run_id,
-                    "frameId": snap["frameId"],
-                    "simulationTime": snap["simulationTime"],
-                    "timestamp": _now(), "sequence": manager.next_ws_seq(),
-                    "payload": ev, "event": ev,
-                })
-    except (WebSocketDisconnect, asyncio.CancelledError):
-        pass
-    except Exception:
-        try:
-            await ws.close()
-        except Exception:
-            pass
+    await ws.send_json({"type": "error", "message": "Read native Run state through the CARLA execution API."})
+    await ws.close(code=4409)

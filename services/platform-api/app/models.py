@@ -47,7 +47,7 @@ class ScenarioUpdate(BaseModel):
 
 
 class EngineConnect(BaseModel):
-    adapter: str = "demo"
+    adapter: str = "carla-gateway"
     host: Optional[str] = None
     port: Optional[int] = None
     mapId: Optional[str] = None
@@ -58,7 +58,7 @@ class MapLoad(BaseModel):
 
 
 class RunStart(BaseModel):
-    executionTarget: Optional[Literal["demo", "carla-gateway"]] = None
+    executionTarget: Optional[Literal["carla-gateway"]] = "carla-gateway"
     algorithmVersionId: Optional[str] = None
     expectedGateway: Optional[dict] = None
     scenarioId: Optional[str] = None
@@ -72,7 +72,7 @@ class RunStart(BaseModel):
     # When set, RUNNING -> COMPLETED once sim time reaches it (A94).
     durationSec: Optional[float] = None
     # Phase 4: "kinematic" (default, unchanged) or "bicycle" (3-DOF).
-    dynamicsModel: Optional[str] = "kinematic"
+    dynamicsModel: Optional[str] = "carla"
     # P09: traffic participants (pedestrians / cyclists) for this run.
     # Validated by EngineManager.start_run (validate_participant_configs);
     # kind 'vehicle' is rejected — vehicles are NPCs via npcCount.
@@ -88,7 +88,7 @@ class RunCreate(BaseModel):
     are run parameters, not snapshot content (snapshot traffic vehicles
     are NOT applied to NPC spawning; see A89).
     """
-    executionTarget: Optional[Literal["demo", "carla-gateway"]] = None
+    executionTarget: Literal["carla-gateway"] = "carla-gateway"
     algorithmVersionId: Optional[str] = None
     expectedGateway: Optional[dict] = None
     scenarioId: Optional[str] = None
@@ -108,7 +108,7 @@ class ExecutionPreflightRequest(BaseModel):
     scenarioId: Optional[str] = None
     versionId: Optional[str] = None
     algorithmVersionId: Optional[str] = None
-    executionTarget: Optional[Literal["demo", "carla-gateway"]] = None
+    executionTarget: Optional[Literal["carla-gateway"]] = "carla-gateway"
     expectedGateway: Optional[dict] = None
 
 

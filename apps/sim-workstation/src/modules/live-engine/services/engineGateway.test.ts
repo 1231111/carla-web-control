@@ -58,7 +58,7 @@ describe('统一引擎网关正式契约', () => {
     vi.useFakeTimers()
     const fetch = vi.fn((_url, init) => new Promise<Response>((_resolve, reject) => init.signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))))
     vi.stubGlobal('fetch', fetch)
-    const pending = fetchEngineGateway(), rejected = expect(pending).rejects.toThrow('不会回退演示')
+    const pending = fetchEngineGateway(), rejected = expect(pending).rejects.toThrow('尚未确认会话')
     await vi.advanceTimersByTimeAsync(4000); await rejected
     expect(fetch).toHaveBeenCalledTimes(1); expect(vi.getTimerCount()).toBe(0)
     const outside = new AbortController(), cancelled = fetchEngineGateway(outside.signal)

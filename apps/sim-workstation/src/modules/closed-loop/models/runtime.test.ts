@@ -92,6 +92,17 @@ describe('独立闭环页面的控制安全与真实状态', () => {
     await monitor.refresh(); await monitor.loadReport()
     expect(monitor.report.value).toBeNull(); expect(monitor.reportError.value).toContain('来源')
   })
+  it('只接受同一 CARLA Run 的未实测报告', async () => {
+    const { monitor, methods, status, getPrecisionReport } = setup()
+    methods.getEngineStatus.mockResolvedValue({ ...status, connected: false, adapter: 'carla-gateway', runRecord: { ...status.runRecord, engine: 'carla-gateway' } })
+    const nativeReport = { source: 'carla-gateway', runId: status.runRecord?.runId, status: 'incomplete', measurementStatus: 'not_measured', timing: null }
+    getPrecisionReport.mockResolvedValue(nativeReport)
+    await monitor.refresh(); await monitor.loadReport()
+    expect(monitor.report.value).toEqual(nativeReport)
+    getPrecisionReport.mockResolvedValue({ ...nativeReport, runId: 'previous-run' })
+    await monitor.loadReport()
+    expect(monitor.report.value).toBeNull(); expect(monitor.reportError.value).toContain('来源')
+  })
   it('卸载期间返回的状态不更新，也不再安排轮询', async () => {
     const { monitor, methods, status } = setup(); const pending = deferred<typeof status>()
     methods.getEngineStatus.mockReturnValue(pending.promise)

@@ -10,7 +10,7 @@
  * 编辑状态生成不可变快照，供 P12 保存与 P13 Run 绑定用）、深冻结
  * freezeSnapshot。
  *
- * 校验结果必须是真实校验，不得写死通过；Demo 数据必须标 Demo。
+ * 校验结果必须是真实校验，不得写死通过。
  */
 import type { RunState } from '../../../api'
 import type { SceneEditState } from './types'
@@ -422,17 +422,16 @@ export const SENSOR_CALIBRATION_SPECS: Readonly<Record<SensorEntity['type'], rea
 export type SensorCapabilityLevel = 'supported' | 'partial' | 'unsupported'
 export interface SensorCapabilityRow {
   type: SensorEntity['type']
-  demo: SensorCapabilityLevel
   carla: SensorCapabilityLevel
   note: string
 }
 export const SENSOR_CAPABILITY: readonly SensorCapabilityRow[] = [
-  { type: 'camera', demo: 'supported', carla: 'supported', note: 'Demo：检测列表模型；CARLA：真实 RGB 图像（800×600）' },
-  { type: 'lidar', demo: 'supported', carla: 'supported', note: 'Demo：2D 射线模型（32 线）；CARLA：真实 32 线点云' },
-  { type: 'radar', demo: 'supported', carla: 'supported', note: 'Demo：距离/径向速度/方位角模型；CARLA：真实毫米波雷达' },
-  { type: 'gnss', demo: 'supported', carla: 'supported', note: 'Demo：位姿 + 高斯噪声；CARLA：真实 GNSS 传感器' },
-  { type: 'imu', demo: 'supported', carla: 'unsupported', note: 'Demo：加速度/角速度模型（噪声 + 零偏）；CARLA 未挂载 IMU（sensor.other.imu 未接入）' },
-  { type: 'ultrasonic', demo: 'supported', carla: 'unsupported', note: 'Demo：最近障碍物距离模型；CARLA 无超声波蓝图' },
+  { type: 'camera', carla: 'supported', note: 'CARLA 原生 RGB 相机，分辨率以当前档位为准。' },
+  { type: 'lidar', carla: 'supported', note: 'CARLA 原生激光雷达，线数以当前挂载配置为准。' },
+  { type: 'radar', carla: 'supported', note: 'CARLA 原生毫米波雷达。' },
+  { type: 'gnss', carla: 'supported', note: 'CARLA 原生 GNSS。' },
+  { type: 'imu', carla: 'supported', note: 'CARLA 原生 IMU。' },
+  { type: 'ultrasonic', carla: 'partial', note: '近距射线测距，声学效应待验证。' },
 ]
 
 /** P11：标定参数校验（与后端 validate_snapshot 的标定段同规则）。 */
@@ -598,32 +597,19 @@ export type EnvironmentCapabilityLevel = 'supported' | 'partial' | 'unsupported'
 export interface EnvironmentCapabilityRow {
   key: string
   label: string
-  demo: EnvironmentCapabilityLevel
   carla: EnvironmentCapabilityLevel
   note: string
 }
-/**
- * P10 引擎能力映射表（A77）：每行一个环境维度，Demo/CARLA 各一列。
- * 级别来自真实代码核查，不得虚构——
- * - Demo 天气/雾/雨/附着：RunState.environment 承载，driverView 已有对应
- *   渲染反应（夜间车灯、雾效、雨点）；附着进刹车制动（Phase 4 实测）。
- * - Demo 雪/道路状态：只记录进状态，无降雪渲染、无除摩擦外的物理效应。
- * - Demo 光照/时刻：经 timeOfDay 派生进引擎（A74）。
- * - CARLA 天气：只有 clear/rain/fog/night/cloudy 有真实预设
- *   （ClearNoon/HardRainNoon/FoggyNoon/ClearNight/CloudyNoon），其余
- *   回落 ClearNoon；雾/雨不可直接设，由预设反推；光照/时刻/雪/
- *   道路状态/附着无对应参数（附着见 A19）。
- * - 降雨/雾不影响传感器噪声：sensors.py 的噪声参数与天气无耦合（A77）。
- */
+/** CARLA 环境能力按平台执行适配器当前覆盖范围列出。 */
 export const ENVIRONMENT_CAPABILITY: readonly EnvironmentCapabilityRow[] = [
-  { key: 'weather', label: '天气', demo: 'supported', carla: 'partial', note: 'CARLA 仅 clear/rain/fog/night/cloudy 有真实预设，其余回落 ClearNoon' },
-  { key: 'lighting', label: '光照', demo: 'partial', carla: 'unsupported', note: 'Demo 经 timeOfDay 派生；CARLA 光照由天气预设的太阳高度决定' },
-  { key: 'clockTime', label: '时刻', demo: 'partial', carla: 'unsupported', note: 'Demo 记录并派生 timeOfDay；CARLA 时间由天气预设决定' },
-  { key: 'fog', label: '雾', demo: 'supported', carla: 'partial', note: 'CARLA 雾浓度由预设反推，不可直接设置' },
-  { key: 'rain', label: '雨', demo: 'supported', carla: 'partial', note: 'CARLA 降雨量由预设反推，不可直接设置' },
-  { key: 'snow', label: '雪', demo: 'partial', carla: 'unsupported', note: 'Demo 仅记录，无降雪渲染；CARLA 无雪预设' },
-  { key: 'roadState', label: '道路状态', demo: 'partial', carla: 'unsupported', note: 'Demo 仅记录 + 附着系数交叉提示，除摩擦外无物理效应' },
-  { key: 'roadFriction', label: '附着系数', demo: 'supported', carla: 'unsupported', note: 'Demo 进刹车制动（Phase 4 实测）；CARLA 无全局摩擦设置' },
+  { key: 'weather', label: '天气', carla: 'partial', note: 'CARLA 兼容编辑器可用 clear/rain/fog/night/cloudy 原生预设。' },
+  { key: 'lighting', label: '光照', carla: 'unsupported', note: '光照由天气预设的太阳高度决定。' },
+  { key: 'clockTime', label: '时刻', carla: 'unsupported', note: '时刻由天气预设决定。' },
+  { key: 'fog', label: '雾', carla: 'partial', note: '雾浓度由天气预设决定。' },
+  { key: 'rain', label: '雨', carla: 'partial', note: '降雨量由天气预设决定。' },
+  { key: 'snow', label: '雪', carla: 'unsupported', note: '暂无降雪运行预设。' },
+  { key: 'roadState', label: '道路状态', carla: 'unsupported', note: '道路状态字段仅保存到草稿。' },
+  { key: 'roadFriction', label: '附着系数', carla: 'unsupported', note: '平台尚未接入 CARLA 全局路面摩擦设置。' },
 ]
 export const CAPABILITY_LEVEL_LABELS: Readonly<Record<EnvironmentCapabilityLevel, string>> = {
   supported: '支持',
@@ -1290,8 +1276,8 @@ export interface VehicleModelInfo {
   /** 模型 id（快照 VehicleEntity.model / ParticipantEntity.model 的值）。 */
   id: string
   label: string
-  /** 适用的引擎：'demo' | 'carla' | 'both'。 */
-  engine: 'demo' | 'carla' | 'both'
+  /** 仅供编辑预览的模型没有运行引擎。 */
+  engine: 'carla' | null
   /** 适用的角色：'ego' | 'traffic' | 'both'。 */
   role: 'ego' | 'traffic' | 'both'
   lengthM: number | null
@@ -1315,7 +1301,7 @@ export interface VehicleModelInfo {
  */
 export const VEHICLE_MODEL_CATALOG: readonly VehicleModelInfo[] = [
   {
-    id: 'ferrari-488', label: 'Ferrari 488（自车）', engine: 'demo', role: 'ego',
+    id: 'ferrari-488', label: 'Ferrari 488（自车）', engine: null, role: 'ego',
     lengthM: 4.62, widthM: 2.3, heightM: 1.26, seats: 2, powertrain: '汽油 V8',
     source: 'three.js 官方示例 GLB（已去 Draco、重漆平台蓝）',
   },
@@ -1325,22 +1311,22 @@ export const VEHICLE_MODEL_CATALOG: readonly VehicleModelInfo[] = [
     source: 'CARLA 内置蓝图 vehicle.tesla.model3',
   },
   {
-    id: 'sedan', label: '轿车', engine: 'demo', role: 'traffic',
+    id: 'sedan', label: '轿车', engine: null, role: 'traffic',
     lengthM: 4.62, widthM: 1.86, heightM: null, seats: null, powertrain: null,
     source: 'ToyCar GLB（Khronos glTF-Sample-Models），按仿真尺寸缩放',
   },
   {
-    id: 'suv', label: 'SUV', engine: 'demo', role: 'traffic',
+    id: 'suv', label: 'SUV', engine: null, role: 'traffic',
     lengthM: 4.75, widthM: 1.9, heightM: null, seats: null, powertrain: null,
     source: 'ToyCar GLB（Khronos glTF-Sample-Models），按仿真尺寸缩放',
   },
   {
-    id: 'van', label: '厢式货车', engine: 'demo', role: 'traffic',
+    id: 'van', label: '厢式货车', engine: null, role: 'traffic',
     lengthM: 5.1, widthM: 2.0, heightM: null, seats: null, powertrain: null,
     source: 'CesiumMilkTruck GLB（Khronos），按仿真尺寸缩放',
   },
   {
-    id: 'bus', label: '公交车', engine: 'demo', role: 'traffic',
+    id: 'bus', label: '公交车', engine: null, role: 'traffic',
     lengthM: 9.2, widthM: 2.5, heightM: null, seats: null, powertrain: null,
     source: '程序化模型（拉伸卡车会失真，见 P11 记录）',
     notes: '公交无真实 GLB 模型，使用程序化方块车身。',
@@ -1357,29 +1343,22 @@ export function vehicleModelInfo(modelId: string): VehicleModelInfo | undefined 
   return VEHICLE_MODEL_CATALOG.find((m) => m.id === modelId)
 }
 
-/** 给定角色与引擎可用的模型列表（自车/交通 + 引擎过滤）。 */
-export function modelsForRole(
-  role: 'ego' | 'traffic',
-  isCarla: boolean,
-): VehicleModelInfo[] {
-  const engine: 'demo' | 'carla' = isCarla ? 'carla' : 'demo'
+/** 给定角色的已登记模型，离线场景也可选择 CARLA 模型。 */
+export function modelsForRole(role: 'ego' | 'traffic', nativeOnly: boolean): VehicleModelInfo[] {
   return VEHICLE_MODEL_CATALOG.filter(
-    (m) => (m.role === role || m.role === 'both') && (m.engine === engine || m.engine === 'both'),
+    (m) => (m.role === role || m.role === 'both') && (!nativeOnly || m.engine === 'carla'),
   )
 }
 
-/** 校验模型是否可用于该角色与引擎；通过返回 null，否则返回错误文案。 */
+/** 校验草稿模型角色及当前所需的原生执行能力。 */
 export function validateVehicleModel(
   model: string,
   role: 'ego' | 'traffic',
-  isCarla: boolean,
+  nativeOnly: boolean,
 ): string | null {
   const info = vehicleModelInfo(model)
   if (!info) return `未知模型 ${model}`
-  const engine: 'demo' | 'carla' = isCarla ? 'carla' : 'demo'
-  if (info.engine !== engine && info.engine !== 'both') {
-    return `模型 ${info.label} 在${isCarla ? 'CARLA' : 'Demo'}模式下不可用`
-  }
+  if (nativeOnly && info.engine !== 'carla') return `模型 ${info.label} 仅供场景编辑预览`
   if (info.role !== role && info.role !== 'both') {
     return `模型 ${info.label} 不能用作${role === 'ego' ? '自车' : '交通车辆'}`
   }
@@ -1705,7 +1684,7 @@ function deepContainsId(value: unknown, entityId: string, depth = 0): boolean {
  * - 挂载在该实体上的传感器（mountEntityId == id）；
  * - 仅被该实体引用的路线（routeId == route.id，且无其他实体引用它）；
  * - trigger/action 里出现过该实体 id 的事件。
- * 快照里没有对应物时返回 []（如 Demo 捕获的 routes/events 为空时）。
+ * 快照里没有对应物时返回 []（如旧版快照的 routes/events 为空时）。
  */
 export function collectAssociatedIds(snapshot: SceneSnapshot, entityId: string): string[] {
   const out = new Set<string>()

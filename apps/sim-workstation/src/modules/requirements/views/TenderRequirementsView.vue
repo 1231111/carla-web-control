@@ -30,7 +30,6 @@ const criticalCount = TENDER_REQUIREMENTS.filter((item) => item.critical && item
 function tone(item: TenderRequirement): StatusKind {
   if (item.status === 'real') return 'success'
   if (item.status === 'partial') return 'warning'
-  if (item.status === 'demo') return 'info'
   return 'info'
 }
 
@@ -48,7 +47,7 @@ function clearFilters(): void {
     <div class="requirements-page" data-testid="tender-requirements-view">
       <AwPanel title="原文与审查依据">
         <p class="notice" data-testid="requirements-boundary">
-          本页是招标条款与代码能力的人工审查登记，不是运行测评结果。进入对应页面、配置完成或演示运行均不代表条款已通过验收。
+          本页登记招标条款、实现状态与验收证据。运行测评结果请在测试报告查看。
         </p>
         <p class="source-name">{{ TENDER_SOURCE.fileName }}</p>
         <details class="source-details">

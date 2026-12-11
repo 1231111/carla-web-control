@@ -40,12 +40,11 @@ class PlatformStartupTests(unittest.TestCase):
         self.server.replies = {}
         self.origin = "http://127.0.0.1:%d" % server.server_port
 
-    def preflight(self, mode="carla", enabled=True):
+    def preflight(self, enabled=True):
         self.source = {"worldId": "18446744073709551615", "cameraId": 42, "egoId": 34}
         gateway = {"gatewayId": "gateway-A", "source": self.source}
-        target = "carla-gateway" if mode == "carla" else "demo"
         self.server.replies["/api/v1/engine/preflight"] = {"code": 0, "data": {
-            "executionTarget": target, "binding": {"gateway": gateway},
+            "executionTarget": "carla-gateway", "binding": {"gateway": gateway},
             "checks": [{"name": name, "passed": value} for name, value in (
                 ("gateway_available", True), ("gateway_connected", True), ("gateway_run_lifecycle", True),
                 ("platform_execution_transport", enabled))]}}
@@ -57,16 +56,14 @@ class PlatformStartupTests(unittest.TestCase):
         self.server.replies["/health"] = {"status": "ok"}
         self.assertFalse(services.management_ready(self.origin))
         self.server.replies["/"] = {"code": 0, "data": {"service": "aw-hil-platform-api"}}
-        self.server.replies["/api/v1/engine/capabilities"] = {"code": 0, "data": {"adapter": "demo"}}
-        self.preflight(mode="demo")
+        self.server.replies["/api/v1/engine/capabilities"] = {"code": 0, "data": {"adapter": "carla-gateway"}}
+        self.preflight()
         self.assertTrue(services.management_ready(self.origin))
-        self.assertFalse(services.management_ready(self.origin, "demo"))
-        self.assertTrue(services.management_ready(self.origin, "available"))
-        self.preflight(mode="demo", enabled=False)
-        self.assertTrue(services.management_ready(self.origin, "demo"))
-        self.assertTrue(services.management_ready(self.origin, "available"))
+        self.preflight(enabled=False)
+        self.assertFalse(services.management_ready(self.origin))
+        self.preflight()
         self.server.replies["/api/v1/engine/capabilities"]["data"]["adapter"] = "carla"
-        self.assertFalse(services.management_ready(self.origin, "demo"))
+        self.assertFalse(services.management_ready(self.origin))
 
     def test_declines_an_unrelated_frontend_and_prevents_vite_port_fallback(self):
         self.server.replies["/sim-workstation"] = "<title>Different UI</title>"
@@ -100,21 +97,12 @@ class PlatformStartupTests(unittest.TestCase):
         self.assertIsNone(services.route_problem("carla", "gateway-A", self.origin, expected_world=self.source["worldId"]))
         self.assertIn("identities differ", services.route_problem("carla", "gateway-A", self.origin, expected_world="43"))
 
-    def test_demo_never_contacts_gateway(self):
-        self.preflight(mode="demo", enabled=False)
-        self.assertTrue(services.verify_routes("demo", ui_origin=self.origin))
-        self.assertEqual(self.server.seen, [("POST", "/api/v1/engine/preflight", {"executionTarget": "demo"})])
-        self.preflight(mode="demo", enabled=True)
-        self.assertTrue(services.verify_routes("demo", ui_origin=self.origin))
-        command, cwd, overrides = services.management_spec(Path("repo"), Path("Python Dir/python"), "demo", "")
-        self.assertEqual(command[:3], [str(Path("Python Dir/python")), "-m", "uvicorn"])
-        self.assertEqual(cwd, Path("repo/services/platform-api"))
-        self.assertEqual((overrides["AW_HIL_ADAPTER"], overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"]), ("demo", "0"))
+    def test_management_targets_gateway_with_a_valid_execution_key(self):
         secret = "x" * 32
         command, _, overrides = services.management_spec(Path("repo"), Path("py"), "carla", secret)
         self.assertNotIn(secret, command)
         self.assertEqual(overrides["AW_HIL_CARLA_EXECUTION_KEY"], secret)
-        self.assertEqual((overrides["AW_HIL_ADAPTER"], overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"]), ("demo", "1"))
+        self.assertEqual(overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"], "1")
         with self.assertRaises(ValueError):
             services.management_spec(Path("repo"), Path("py"), "carla", "")
 

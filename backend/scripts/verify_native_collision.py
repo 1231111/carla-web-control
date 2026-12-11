@@ -333,7 +333,7 @@ def verify(args, report):
             stack.callback(stop_gateway)
             wait_http(gateway_port, "/api/engine/session", gateway_thread.is_alive)
             require(listener_pids((gateway_port,)) == {gateway_port: {os.getpid()}}, "Isolated gateway bind has an unexpected owner")
-            management_env = {**os.environ, "AW_HIL_ADAPTER": "demo", "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
+            management_env = {**os.environ, "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
                               "AW_HIL_CARLA_GATEWAY_URL": f"http://127.0.0.1:{gateway_port}",
                               "AW_HIL_CARLA_EXECUTION_KEY": key, "AW_HIL_GATEWAY_REQUEST_TIMEOUT": "2",
                               "PYTHONPATH": os.pathsep.join(str(Path(path).resolve()) for path in sys.path if path)}

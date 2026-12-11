@@ -94,10 +94,10 @@ describe('WorkstationTopBar', () => {
     sim.connected = true
     const wrapper = mount(WorkstationTopBar, { global: { plugins: [pinia, router] } })
     expect(wrapper.text()).toContain('Urban Intersection')
-    expect(wrapper.text()).toContain('Town03 Demo')
+    expect(wrapper.text()).toContain('Town03')
     expect(wrapper.text()).toContain('已保存')
     expect(wrapper.text()).toContain('Engine:')
-    expect(wrapper.text()).toContain('DEMO (demo)')
+    expect(wrapper.text()).toContain('真实引擎未连接')
     await wrapper.find('[aria-label="退出工作站"]').trigger('click')
     await flushPromises()
     expect(router.currentRoute.value.path).toBe('/')
@@ -116,7 +116,7 @@ describe('WorkstationTopBar', () => {
 })
 
 describe('WorkstationToolbar', () => {
-  it('未实现的功能按钮禁用（新建/打开/另存/校验）；P07 已启用移动/旋转/测量，撤销/重做空栈时禁用；保存/选择/视角/运行配置可用；网格/坐标轴已由 P04 启用为开关', () => {
+  it('未实现的功能按钮禁用（新建/打开/另存/校验）；P07 已启用移动/旋转/测量，撤销/重做空栈时禁用；保存/选择/视角/运行状态可用；网格/坐标轴已由 P04 启用为开关', () => {
     const wrapper = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
     const byLabel = (label: string) =>
       wrapper.findAll('button').find((b) => b.text().trim() === label)
@@ -127,7 +127,7 @@ describe('WorkstationToolbar', () => {
     for (const label of ['撤销', '重做']) {
       expect(byLabel(label)?.attributes('disabled'), label).toBeDefined()
     }
-    for (const label of ['保存', '选择', '移动', '旋转', '测量', '视角', '运行配置', '网格', '坐标轴']) {
+    for (const label of ['保存', '选择', '移动', '旋转', '测量', '视角', '运行状态', '网格', '坐标轴']) {
       expect(byLabel(label)?.attributes('disabled'), label).toBeUndefined()
     }
     wrapper.unmount()
@@ -146,12 +146,12 @@ describe('WorkstationToolbar', () => {
     wrapper.unmount()
   })
 
-  it('运行配置切换到底部运行控制 Tab 并展开底部面板', async () => {
+  it('运行状态切换到底部运行控制 Tab 并展开底部面板', async () => {
     const ws = useWorkstationStore()
     ws.bottomTab = 'logs'
     ws.bottomCollapsed = true
     const wrapper = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
-    const config = wrapper.findAll('button').find((b) => b.text().trim() === '运行配置')
+    const config = wrapper.findAll('button').find((b) => b.text().trim() === '运行状态')
     await config?.trigger('click')
     expect(ws.bottomTab).toBe('run')
     expect(ws.bottomCollapsed).toBe(false)
@@ -481,7 +481,7 @@ describe('PropertiesPanel', () => {
     wrapper.unmount()
   })
 
-  it('P10：能力映射表渲染 8 行（Demo/CARLA 级别 + 说明）', () => {
+  it('P10：能力映射表渲染 8 行（CARLA 级别 + 说明）', () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.state = fakeRunState()
@@ -700,7 +700,7 @@ describe('BottomPanel', () => {
     wrapper.unmount()
   })
 
-  it('P14 实时曲线：RUNNING 采样（含加速度与演示标识），PAUSED 冻结，“暂停查看”只停曲线', async () => {
+  it('P14 实时曲线：RUNNING 采样（含加速度），PAUSED 冻结，“暂停查看”只停曲线', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.runRecord = fakeRunRecord({ state: 'RUNNING', engine: 'demo' })
@@ -712,7 +712,6 @@ describe('BottomPanel', () => {
     sim.state = fakeRunState({ frameId: 101, simulationTime: 5.1 })
     await flushPromises()
     expect(wrapper.text()).toContain('加速度')
-    expect(wrapper.text()).toContain('演示')
     expect(wrapper.findAll('.curve-chart polyline')).toHaveLength(3)
     expect(wrapper.text()).toContain('最近 2 个采样')
     // PAUSED：帧号再变也不采样（曲线冻结）。
@@ -815,7 +814,7 @@ describe('BottomPanel', () => {
     wrapper.unmount()
   })
 
-  it('P14 Run 页签：COMPLETED 显示完成原因；计划时长输入写入 store', async () => {
+  it('P14 Run 页签：COMPLETED 显示完成原因，运行操作在 CARLA 工作站', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.runRecord = fakeRunRecord({
@@ -826,11 +825,7 @@ describe('BottomPanel', () => {
     ws.bottomTab = 'run'
     await flushPromises()
     expect(wrapper.text()).toContain('planned duration 60s reached')
-    const input = wrapper.find('input[aria-label="计划时长（秒）"]')
-    expect(input.exists()).toBe(true)
-    await input.setValue('120')
-    await input.trigger('change')
-    expect(sim.durationSec).toBe(120)
+    expect(wrapper.get('a[href="/sim-workstation"]').text()).toContain('CARLA 仿真工作站')
     wrapper.unmount()
   })
 
@@ -1314,7 +1309,7 @@ describe('P13 Run 控制', () => {
   const byLabel = (wrapper: ReturnType<typeof mount>, label: string) =>
     wrapper.findAll('button').find((b) => b.text().trim() === label)
 
-  it('WorkstationTopBar：无 Run 显示“未创建 Run”；RUNNING 显示状态 + 绑定版本 + 演示', async () => {
+  it('WorkstationTopBar：无 Run 显示“未创建 Run”；RUNNING 显示状态 + 绑定版本', async () => {
     const sim = useSimulationStore()
     sim.connected = true
     const empty = mount(WorkstationTopBar, { global: { plugins: [pinia, router] } })
@@ -1325,77 +1320,23 @@ describe('P13 Run 控制', () => {
     const running = mount(WorkstationTopBar, { global: { plugins: [pinia, router] } })
     expect(running.text()).toContain('运行中')
     expect(running.text()).toContain('Urban Intersection v2')
-    expect(running.text()).toContain('演示')
     running.unmount()
   })
 
-  it('WorkstationToolbar：RUNNING 时运行按钮禁用（显示“运行中”）、暂停/停止可用；READY 时运行可用', async () => {
-    const sim = useSimulationStore()
-    sim.connected = true
-    sim.runRecord = fakeRunRecord({ state: 'RUNNING' })
-    const running = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
-    expect(running.text()).toContain('运行中')
-    expect(byLabel(running, '运行中')?.attributes('disabled')).toBeDefined()
-    expect(byLabel(running, '暂停')?.attributes('disabled')).toBeUndefined()
-    expect(byLabel(running, '停止')?.attributes('disabled')).toBeUndefined()
-    running.unmount()
-
-    sim.runRecord = fakeRunRecord({ state: 'READY' })
-    const ready = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
-    expect(byLabel(ready, '运行')?.attributes('disabled')).toBeUndefined()
-    expect(byLabel(ready, '暂停')?.attributes('disabled')).toBeDefined()
-    ready.unmount()
-  })
-
-  it('BottomPanel 运行 Tab：按状态启用按钮；FAILED 显示原因与重试；手动触发列出等待参与者', async () => {
+  it('草稿运行区提供 CARLA 工作站链接和只读 Run 状态', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     ws.bottomTab = 'run'
-    sim.connected = true
-    sim.runRecord = fakeRunRecord({ state: 'PAUSED' })
-    sim.state = fakeRunState({
-      participants: [
-        { id: 'ped-1', kind: 'pedestrian', model: 'adult', x: 12, y: 3.5, yaw: 180, speed: 1.2, behavior: 'crossing', active: false, finished: false, waypointIndex: 0, triggerType: 'manual' },
-      ],
-    })
-    const paused = mount(BottomPanel, { global: { plugins: [pinia, router] } })
-    expect(paused.text()).toContain('已暂停')
-    expect(paused.text()).toContain('Urban Intersection v2')
-    expect(paused.text()).toContain('演示')
-    expect(byLabel(paused, '恢复')?.attributes('disabled')).toBeUndefined()
-    expect(byLabel(paused, '单步')?.attributes('disabled')).toBeUndefined()
-    expect(byLabel(paused, '停止')?.attributes('disabled')).toBeUndefined()
-    expect(byLabel(paused, '暂停')?.attributes('disabled')).toBeDefined()
-    expect(paused.text()).toContain('等待手动触发')
-    expect(paused.text()).toContain('手动触发')
-    // 手动触发调用 api.triggerParticipant。
-    vi.mocked(api.triggerParticipant).mockResolvedValue({
-      participant: { id: 'ped-1' } as never,
-      run: fakeRunRecord({ state: 'PAUSED' }),
-    })
-    vi.mocked(api.getRunState).mockResolvedValue(fakeRunState())
-    await byLabel(paused, '手动触发')?.trigger('click')
-    await flushPromises()
-    expect(api.triggerParticipant).toHaveBeenCalledWith('ped-1')
-    paused.unmount()
-
-    sim.runRecord = fakeRunRecord({ state: 'FAILED', stateReason: 'engine disconnected' })
-    const failed = mount(BottomPanel, { global: { plugins: [pinia, router] } })
-    expect(failed.text()).toContain('失败')
-    expect(failed.text()).toContain('engine disconnected')
-    expect(byLabel(failed, '重试')).toBeDefined()
-    failed.unmount()
-  })
-
-  it('BottomPanel 运行 Tab：无 Run 时显示“未创建 Run”，运行按钮可创建新 Run', async () => {
-    const sim = useSimulationStore()
-    const ws = useWorkstationStore()
-    ws.bottomTab = 'run'
-    sim.connected = true
-    const wrapper = mount(BottomPanel, { global: { plugins: [pinia, router] } })
-    expect(wrapper.text()).toContain('未创建 Run')
-    expect(byLabel(wrapper, '运行')?.attributes('disabled')).toBeUndefined()
-    wrapper.unmount()
+    sim.runRecord = fakeRunRecord({ engine: 'carla-gateway', state: 'FAILED', stateReason: 'engine disconnected' })
+    const toolbar = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
+    expect(toolbar.get('a[href="/sim-workstation"]').text()).toContain('CARLA 仿真工作站')
+    expect(byLabel(toolbar, '运行')).toBeUndefined()
+    toolbar.unmount()
+    const panel = mount(BottomPanel, { global: { plugins: [pinia, router] } })
+    expect(panel.get('a[href="/sim-workstation"]').text()).toContain('在 CARLA 仿真工作站运行')
+    expect(panel.get('[data-testid="run-status"]').text()).toContain('engine disconnected')
+    expect(byLabel(panel, '重试')).toBeUndefined()
+    panel.unmount()
   })
 
   it('PropertiesPanel：快照环境与引擎环境不同时显示待生效提示，相同后消失', async () => {

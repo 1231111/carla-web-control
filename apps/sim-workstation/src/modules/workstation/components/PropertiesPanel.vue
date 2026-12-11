@@ -147,11 +147,10 @@
             </div>
             <div v-if="capabilityOpen" data-testid="capability-table">
               <table class="capability-table">
-                <thead><tr><th>能力</th><th>Demo</th><th>CARLA</th><th>说明</th></tr></thead>
+                <thead><tr><th>能力</th><th>CARLA</th><th>说明</th></tr></thead>
                 <tbody>
                   <tr v-for="row in ENVIRONMENT_CAPABILITY" :key="row.key">
                     <td>{{ row.label }}</td>
-                    <td><span :class="`cap-${row.demo}`">{{ CAPABILITY_LEVEL_LABELS[row.demo] }}</span></td>
                     <td><span :class="`cap-${row.carla}`">{{ CAPABILITY_LEVEL_LABELS[row.carla] }}</span></td>
                     <td class="cap-note">{{ row.note }}</td>
                   </tr>
@@ -179,7 +178,7 @@
             <div class="prop-actions">
               <AwButton size="small" variant="primary" @click="onAddVehicle">添加交通车辆</AwButton>
             </div>
-            <p class="note">添加的车辆只进工作草稿（可编辑、可撤销），对象树暂不显示，保存（P12）/下次运行后生效。Demo 模式下运行中的车辆数由 npcCount 决定。自车只能有一个，不可再添加。</p>
+            <p class="note">添加的车辆记录在场景草稿中，支持编辑和撤销。请在 CARLA 工作站配置当前会话的交通车辆。</p>
             <div class="section-title">添加参与者</div>
             <div class="prop-row">
               <span>类型</span>
@@ -351,28 +350,6 @@
               />
             </div>
             <div v-if="fieldErrors.route" class="field-error">{{ fieldErrors.route }}</div>
-            <div class="section-title">控制</div>
-            <div class="prop-row">
-              <span>限速</span>
-              <AwSlider
-                :model-value="sim.velocityLimit"
-                :min="0"
-                :max="120"
-                aria-label="限速"
-                @change="sim.setVelocityLimit"
-              />
-            </div>
-            <div class="prop-row"><span>限速值</span><b>{{ sim.velocityLimit }} km/h</b></div>
-            <div class="prop-row">
-              <span>控制模式</span>
-              <AwSelect
-                :model-value="sim.controlMode"
-                :options="controlOptions"
-                size="small"
-                aria-label="控制模式"
-                @change="onControlMode"
-              />
-            </div>
           </template>
 
           <!-- NPC 属性（P08 车辆编辑：模型/位姿/行为/路线；动力学不适用） -->
@@ -1063,11 +1040,10 @@
               <p class="note">预览来自真实后端接口（/api/v1/precision/sensors/scan），基于当前运行位姿；无数据时明确显示“无数据”，不编造读数。</p>
               <div class="section-title">引擎能力</div>
               <table class="capability-table">
-                <thead><tr><th>能力</th><th>Demo</th><th>CARLA</th><th>说明</th></tr></thead>
+                <thead><tr><th>能力</th><th>CARLA</th><th>说明</th></tr></thead>
                 <tbody>
                   <tr v-if="sensorCapabilityRow">
                     <td>{{ SENSOR_TYPE_LABELS[sensorCapabilityRow.type] }}</td>
-                    <td><span :class="`cap-${sensorCapabilityRow.demo}`">{{ CAPABILITY_LEVEL_LABELS[sensorCapabilityRow.demo] }}</span></td>
                     <td><span :class="`cap-${sensorCapabilityRow.carla}`">{{ CAPABILITY_LEVEL_LABELS[sensorCapabilityRow.carla] }}</span></td>
                     <td class="cap-note">{{ sensorCapabilityRow.note }}</td>
                   </tr>
@@ -1100,35 +1076,13 @@
           </template>
 
           <!-- 路线属性 -->
-          <template v-else-if="selection.kind === 'route'">
-            <div class="section-title">路线</div>
-            <div class="prop-row"><span>Demo 环线</span><b>{{ sim.routeSet ? '已设置' : '未设置' }}</b></div>
-            <p class="note">Demo 环线是自车的固定环路，不可编辑；行人/自行车的轨迹在各自的参与者属性中编辑（航点列表）。</p>
-          </template>
-
           <template v-else>
             <AwEmpty description="未连接引擎，暂无属性" />
           </template>
         </div>
       </template>
       <template #control>
-        <ControlPanel
-          :autoware-on="sim.autowareOn"
-          :mode="sim.controlMode"
-          :route-set="sim.routeSet"
-          :motion="sim.motion"
-          :emergency="sim.emergency"
-          :velocity-limit="sim.velocityLimit"
-          :algorithm-name="sim.state?.algorithm.name ?? '—'"
-          :algorithm-status="sim.state?.algorithm.status ?? '—'"
-          :sensors="sim.state?.sensors ?? { camera: '—', lidar: '—', radar: '—' }"
-          @toggle-autoware="sim.autowareOn = !sim.autowareOn"
-          @set-mode="onControlMode"
-          @set-route="sim.setRoute()"
-          @set-velocity-limit="sim.setVelocityLimit"
-          @request-emergency="onRequestEmergency"
-          @clear-emergency="sim.clearEmergency()"
-        />
+        <p>请在 <RouterLink to="/sim-workstation">CARLA 仿真工作站</RouterLink> 操作车辆。</p>
       </template>
     </AwTabs>
   </AwPanel>
@@ -1185,7 +1139,6 @@ import {
   vehicleModelInfo,
 } from '../../simulation/models/scene'
 import type { DynamicsParams, EnvironmentDraft, ParticipantEntity, SensorDraftEdit, SensorEntity, SensorRuntimeParamSpec, VehicleModelInfo } from '../../simulation/models/scene'
-import ControlPanel from './ControlPanel.vue'
 
 const sim = useSimulationStore()
 const ws = useWorkstationStore()
@@ -1204,13 +1157,6 @@ const roadStateOptions: OptionItem[] = ROAD_STATES.map((r) => ({ label: ROAD_STA
 const capabilityOpen = ref(true)
 /** P10：环境交叉提示（结冰/积雪路面的附着系数建议，只提示、不强制）。 */
 const envWarnings = computed(() => environmentCrossWarnings(sim.env))
-const controlOptions: OptionItem[] = [
-  { label: 'Autonomous', value: 'Autonomous' },
-  { label: 'Local', value: 'Local' },
-  { label: 'Remote', value: 'Remote' },
-  { label: 'Stop', value: 'Stop' },
-]
-
 type Selection =
   | { kind: 'scene' }
   | { kind: 'ego' }
@@ -1221,7 +1167,6 @@ type Selection =
   | { kind: 'sensor'; sensor: SensorEntity }
   | { kind: 'event'; event: NonNullable<ReturnType<typeof findEvent>> }
   | { kind: 'traffic-light' }
-  | { kind: 'route' }
   | { kind: 'none' }
 
 function findNpc() {
@@ -1272,7 +1217,6 @@ const selection = computed<Selection>(() => {
     return event ? { kind: 'event', event } : { kind: 'scene' }
   }
   if (id?.startsWith('tl-')) return { kind: 'traffic-light' }
-  if (id === 'route-demo') return { kind: 'route' }
   return { kind: 'scene' }
 })
 
@@ -1305,7 +1249,7 @@ const currentSensor = computed(() => {
 })
 /** 传感器列表（场景分支显示；有效套件）。 */
 const sensorList = computed(() => ws.sensorSuite())
-/** 添加传感器类型（默认 IMU——默认套件没有，演示新增流程）。 */
+/** 添加传感器类型。 */
 const addSensorType = ref<SensorEntity['type']>('imu')
 const addSensorTypeOptions: OptionItem[] = (SENSOR_TYPES as readonly string[]).map((t) => ({
   label: SENSOR_TYPE_LABELS[t as SensorEntity['type']] ?? t,
@@ -1330,7 +1274,6 @@ const sensorSupported = computed(() => {
   const s = currentSensor.value
   if (!s) return false
   if (s.supported === false) return false
-  if (!sim.isCarla) return true
   const row = SENSOR_CAPABILITY.find((r) => r.type === s.type)
   return row?.carla !== 'unsupported'
 })
@@ -1347,13 +1290,13 @@ const sensorStatusText = computed(() => {
   if (s.type === 'camera') return sim.state?.sensors.camera ?? '—'
   if (s.type === 'lidar') return sim.state?.sensors.lidar ?? '—'
   if (s.type === 'radar') return sim.state?.sensors.radar ?? '—'
-  return 'ok'
+  return '—'
 })
 const sensorSourceText = computed(() => {
   const s = currentSensor.value
   if (!s) return '—'
-  if (sim.isCarla) return s.type === 'imu' || s.type === 'ultrasonic' ? 'CARLA 未挂载' : 'CARLA 真实传感器'
-  return 'Demo 模拟数据'
+  if (!sim.isCarla || !sim.connected) return '场景草稿配置'
+  return s.type === 'ultrasonic' ? 'CARLA 近距射线' : 'CARLA 传感器配置'
 })
 const sensorFault = computed(() => {
   const s = currentSensor.value
@@ -1552,7 +1495,6 @@ const behaviorOptions: OptionItem[] = PARTICIPANT_BEHAVIORS.map((b) => ({
 }))
 const routeOptions: OptionItem[] = [
   { label: '无', value: '' },
-  { label: 'Demo 环线', value: 'route-demo' },
 ]
 const dynamicsModelOptions: OptionItem[] = [
   { label: '运动学（kinematic，默认）', value: 'kinematic' },
@@ -1618,7 +1560,7 @@ const vehicleModelOptions = computed<OptionItem[]>(() => {
   const v = currentVehicle.value
   if (!v) return []
   return modelsForRole(v.role, sim.isCarla).map((m: VehicleModelInfo) => ({
-    label: m.label,
+    label: m.engine === 'carla' ? m.label : `${m.label}（仅编辑预览）`,
     value: m.id,
   }))
 })
@@ -1626,7 +1568,7 @@ const vehicleModelOptions = computed<OptionItem[]>(() => {
 /** 添加车辆：可选模型（交通车辆 × 当前引擎）。 */
 const addModelOptions = computed<OptionItem[]>(() =>
   modelsForRole('traffic', sim.isCarla).map((m: VehicleModelInfo) => ({
-    label: m.label,
+    label: m.engine === 'carla' ? m.label : `${m.label}（仅编辑预览）`,
     value: m.id,
   })),
 )
@@ -2199,9 +2141,6 @@ function onTimeOfDay(value: string | number | null) {
   if (typeof value !== 'string') return
   submitEnv({ timeOfDay: value }, `环境：时段改为${TIME_OF_DAY_LABELS[value] ?? value}`)
 }
-function onControlMode(value: string | number | null) {
-  if (typeof value === 'string') void sim.setControlMode(value)
-}
 function onToggleVisibility() {
   const id = ws.selectedNodeId
   if (id?.startsWith('npc-')) {
@@ -2220,15 +2159,6 @@ function onLocate() {
   if (!ws.locateSelected()) toast.show({ message: '找不到该实体的位置', type: 'warning' })
 }
 
-async function onRequestEmergency() {
-  const ok = await confirmDialog({
-    title: '确认紧急停止？',
-    message: '这会停止当前 Run（POST /engine/run/stop）并进入 MRM Active 状态。Demo 状态，非认证安全功能。',
-    confirmText: '确认紧急停止',
-    type: 'warning',
-  })
-  if (ok) void sim.confirmEmergency()
-}
 </script>
 
 <style scoped>

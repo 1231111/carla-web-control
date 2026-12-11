@@ -54,8 +54,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (!r.scenarioId) return '未绑定场景'
     return `${r.scenarioName ?? r.scenarioId} ${r.version ?? ''}`.trim()
   })
-  /** P13：Run 是否演示模式（Demo 引擎的 Run 明确标“演示”）。 */
-  const isDemoRun = computed(() => (runRecord.value?.engine ?? engine.value?.adapter ?? 'demo') === 'demo')
   const RUN_STATE_TEXT: Record<RunStateName, string> = {
     CREATED: '已创建', VALIDATING: '校验中', INITIALIZING: '初始化中', READY: '就绪',
     RUNNING: '运行中', PAUSED: '已暂停', COMPLETED: '已完成', STOPPING: '停止中',
@@ -348,7 +346,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
   const isPaused = computed(() => (state.value?.status || '').toLowerCase() === 'paused')
   // CARLA mode: backend /engine/status reports adapter === 'carla'.
-  const isCarla = computed(() => (engine.value?.adapter ?? 'demo') === 'carla')
+  const isCarla = computed(() => ['carla', 'carla-gateway'].includes(engine.value?.adapter ?? ''))
   const isCarlaRunning = computed(
     () =>
       isCarla.value &&
@@ -357,20 +355,19 @@ export const useSimulationStore = defineStore('simulation', () => {
       ['running', 'paused'].includes((state.value.status || '').toLowerCase()),
   )
   const engineLabel = computed(() => {
-    if (!connected.value) return 'Disconnected'
-    const a = engine.value?.adapter ?? 'demo'
-    return a === 'carla' ? `CARLA (${a})` : `DEMO (${a})`
+    if (!connected.value) return '真实引擎未连接'
+    return isCarla.value ? `CARLA (${engine.value?.adapter})` : '真实引擎未连接'
   })
   const brandTag = computed(() =>
-    isCarla.value ? 'CARLA · CARLAAdapter — LIVE' : 'DEMO · DemoAdapter — NOT CARLA',
+    isCarla.value ? 'CARLA · CARLAAdapter — LIVE' : '真实引擎未连接',
   )
   const driverBadge = computed(() =>
-    !isCarla.value ? 'Demo 3D' : carlaCamOk.value ? 'CARLA camera · live' : 'CARLA camera',
+    !isCarla.value ? '等待 CARLA' : carlaCamOk.value ? 'CARLA camera · live' : 'CARLA camera',
   )
   const driverCaption = computed(() =>
     isCarla.value
-      ? 'CARLA live camera from the CARLA server (Tesla Model 3 ego). If the camera feed drops, the demo 3D view of the live CARLA state is shown instead.'
-      : 'Ego vehicle is a detailed procedural model (not a real GLB / CARLA model). Camera PiP (bottom-right) is a live second render of this scene.',
+      ? 'CARLA live camera from the CARLA server (Tesla Model 3 ego).'
+      : '等待已确认的 CARLA 真实会话。',
   )
   const motion = computed(() => (state.value?.ego.speed ?? 0) > 0.1 ? 'Running' : 'Stopped')
 
@@ -639,8 +636,6 @@ export const useSimulationStore = defineStore('simulation', () => {
   let pollTimer: ReturnType<typeof setTimeout> | null = null
   let engineTimer: ReturnType<typeof setTimeout> | null = null
   let fpsRaf = 0
-  let keyTimer: ReturnType<typeof setInterval> | null = null
-  const keys = new Set<string>()
   let camTimer: ReturnType<typeof setInterval> | null = null
   let lastCamFrameAt = 0
   let lidarStream: LidarBinaryClient | null = null
@@ -675,6 +670,8 @@ export const useSimulationStore = defineStore('simulation', () => {
   function applyState(s: RunState) {
     // P15：回放模式下实时快照不得覆盖回放帧（WS/轮询/重同步均经此口）。
     if (replayActive.value) return
+    // Gateway lifecycle snapshots may have a clock and no measured vehicle.
+    if (!s.ego) { state.value = null; return }
     state.value = s
     // P14：快照里的事件进时间轴（WS 单条事件与快照重复出现时按 id 去重）。
     mergeSimEvents(s.events)
@@ -687,7 +684,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   async function retryConnect() {
-    await boot()
+    await observeRuntime(runtimeEpoch)
   }
 
   // Opening a workstation observes the existing engine/session. It must not
@@ -754,19 +751,20 @@ export const useSimulationStore = defineStore('simulation', () => {
     try {
       const current = await api.getEngineStatus()
       if (!runtimeActive || epoch !== runtimeEpoch || previousSource !== runtimeSourceKey()) return
-      const next = current.runRecord
+      const confirmed = current.adapter === 'carla' || current.adapter === 'carla-gateway'
+      const next = confirmed && ['carla', 'carla-gateway'].includes(current.runRecord?.engine ?? '') ? current.runRecord : null
       const nextSource = `${current.adapter}:${next?.id ?? ''}:${next?.runId ?? ''}`
       // Run/source removal is authoritative. A replay stays isolated from all
       // real-time record and snapshot changes until the user exits it.
       if (!replayActive.value && previousSource !== nextSource) clearObservedRun()
       engine.value = current
-      connected.value = current.connected
+      connected.value = confirmed && current.connected
       lastError.value = ''
       if (!replayActive.value) {
         if (!next) clearObservedRun()
         else {
           applyRunRecord(next)
-          if (current.connected && next.runId) {
+          if (connected.value && next.runId) {
             if (!ws || wsRunId !== next.runId) openWs(next.runId)
             if (!wsOpen.value) await observeRuntimeState(epoch)
           } else closeRuntimeWs()
@@ -780,39 +778,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     } finally {
       engineObservationInFlight = false
       scheduleRuntimeEngine(runtimeEpoch)
-    }
-  }
-
-  async function boot() {
-    // P15：重连/启动实时 Run 时自动退出回放模式。
-    exitReplay()
-    lastError.value = ''
-    try {
-      const st = await api.getEngineStatus()
-      engine.value = st
-      if (st.runRecord) applyRunRecord(st.runRecord)
-      if (!st.connected) await api.connect('demo')
-      connected.value = true
-      log('info', `已连接引擎（${st.adapter}），启动 Run`)
-      const started = await api.startRun({
-        // P13：绑定已保存场景（有则传 scenarioId；未保存走默认场景）。
-        ...runScenario(),
-        npcCount: npcCount.value,
-        seed: seed.value,
-        timeScale: timeScale.value,
-        // P14：计划时长（null 时不传，后端默认不自动完成）。
-        ...(durationSec.value != null ? { durationSec: durationSec.value } : {}),
-        // P09：草稿参与者随 Run 启动生效（下次 Run 启动时生效，A63 模式）。
-        participants: runParticipants(),
-      })
-      applyRunRecord(started)
-      if (started.runId) openWs(started.runId)
-      const s = await api.getRunState()
-      applyState(s)
-    } catch (e) {
-      connected.value = false
-      lastError.value = e instanceof Error ? e.message : String(e)
-      log('error', `连接失败：${lastError.value}`)
     }
   }
 
@@ -903,24 +868,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     selectedMonitorEvent.value = e
   }
 
-  async function toggleConnect() {
-    if (connected.value) {
-      try {
-        await api.disconnect()
-      } catch {
-        /* already down */
-      }
-      ws?.close()
-      connected.value = false
-      wsOpen.value = false
-      log('info', '已断开引擎')
-    } else await boot()
-  }
-
   async function onRun() {
     try {
       if (canResume.value) await resumeRun()
-      else if (!runRecord.value) await boot()
+      else if (!runRecord.value) lastError.value = '请在 CARLA 仿真工作站创建 Run'
       else if (canStart.value) await startRunRecord()
       else lastError.value = runDisabledReason('start')
       const s = await api.getRunState()
@@ -1059,31 +1010,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     a.click()
   }
 
-  // ---- 键盘驾驶（仅 Local 模式） ----
-  function onKeyDown(e: KeyboardEvent) {
-    const t = e.target as HTMLElement
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return
-    if (controlMode.value !== 'Local') return
-    if (['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
-      keys.add(e.code)
-      e.preventDefault()
-    }
-  }
-  function onKeyUp(e: KeyboardEvent) {
-    keys.delete(e.code)
-  }
-  async function sendKeyboardControl() {
-    if (controlMode.value !== 'Local' || keys.size === 0 || !connected.value) return
-    const steer = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0)
-    const throttle = keys.has('KeyW') ? 0.6 : 0
-    const brake = keys.has('KeyS') ? 0.8 : 0
-    try {
-      await api.setVehicleControl({ steer: steer * 0.5, throttle, brake })
-    } catch {
-      /* transient */
-    }
-  }
-
   // ---- CARLA 模式：实时摄像头 + 真实 LiDAR 点云 ----
   function pollCamera() {
     if (!isCarlaRunning.value) {
@@ -1179,11 +1105,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     fpsRaf = raf(tick)
     // Both GET loops are completion-driven and keep at most one in flight.
     scheduleRuntimeState(epoch)
-    keyTimer = setInterval(() => {
-      if (runtimeActive && epoch === runtimeEpoch) void sendKeyboardControl()
-    }, 120)
-    window.addEventListener('keydown', onKeyDown)
-    window.addEventListener('keyup', onKeyUp)
     // A remount may reuse unchanged CARLA/view state, so no watcher would fire.
     startCarlaLidar()
     void observeRuntime(epoch)
@@ -1198,14 +1119,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     fpsMin.value = 0
     if (pollTimer) clearTimeout(pollTimer)
     if (engineTimer) clearTimeout(engineTimer)
-    if (keyTimer) clearInterval(keyTimer)
-    pollTimer = null; engineTimer = null; keyTimer = null
-    keys.clear()
+    pollTimer = null; engineTimer = null
     stopCarlaCamera()
     stopCarlaLidar()
     stopSensorPolling()
-    window.removeEventListener('keydown', onKeyDown)
-    window.removeEventListener('keyup', onKeyUp)
     closeRuntimeWs()
   }
 
@@ -1221,7 +1138,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     runRecord,
     runState,
     runBindingLabel,
-    isDemoRun,
     runStateText,
     canStart,
     canPause,
@@ -1293,8 +1209,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     setWebglError,
     // 动作
     retryConnect,
-    boot,
-    toggleConnect,
     onRun,
     onPauseResume,
     onStep,

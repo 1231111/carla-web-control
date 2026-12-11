@@ -2,13 +2,10 @@
   <div class="ws" data-testid="workstation">
     <!-- Disconnected banner -->
     <div v-if="!sim.connected" class="banner" data-testid="disconnected-banner">
-      <strong>Backend disconnected</strong>
-      <span
-        >Engine API at http://localhost:8000 is unreachable. No live data is shown — nothing here is
-        faked as connected.</span
-      >
+      <strong>CARLA 未连接</strong>
+      <span>可继续编辑场景草稿。引擎连接与车辆控制在 CARLA 仿真工作站操作。</span>
       <span class="err">{{ sim.lastError }}</span>
-      <AwButton variant="primary" size="small" @click="sim.retryConnect()">Retry</AwButton>
+      <AwButton variant="primary" size="small" @click="sim.retryConnect()">刷新引擎状态</AwButton>
     </div>
 
     <!-- WebGL unavailable banner -->
@@ -73,7 +70,7 @@
               <span>3D LiDAR</span>
               <AwStatusTag
                 :status="sim.isCarla ? 'info' : 'default'"
-                :label="sim.isCarla ? 'CARLA LiDAR' : 'DEMO LiDAR'"
+                :label="sim.isCarla ? 'CARLA LiDAR' : '等待 CARLA LiDAR'"
               />
               <button class="vp-collapse" aria-label="折叠 LiDAR 面板" @click="ws.lidarCollapsed = true">
                 –

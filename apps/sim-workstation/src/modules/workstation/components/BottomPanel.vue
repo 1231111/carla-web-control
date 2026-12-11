@@ -167,7 +167,6 @@
               <template v-if="sim.runRecord">
                 <AwStatusTag :status="runTagStatus" :label="sim.runStateText" />
                 <span>{{ sim.runBindingLabel }}</span>
-                <AwStatusTag v-if="sim.isDemoRun" status="warning" label="演示" />
                 <!-- P14：COMPLETED 也显示完成原因（计划时长到达，A94）；FAILED 沿用。 -->
                 <span v-if="sim.runRecord.state === 'FAILED' || sim.runRecord.state === 'COMPLETED'" class="run-reason">{{
                   sim.runRecord.stateReason
@@ -185,119 +184,7 @@
               </template>
               <span v-else class="muted">未创建 Run</span>
             </div>
-            <div class="run-buttons">
-              <AwButton size="small" @click="sim.toggleConnect()">{{
-                sim.connected ? '断开' : '连接'
-              }}</AwButton>
-              <AwTooltip :content="startTooltip">
-                <AwButton size="small" variant="primary" :disabled="!canStartClick" @click="onStartClick">{{
-                  sim.isPaused ? '继续' : '运行'
-                }}</AwButton>
-              </AwTooltip>
-              <AwTooltip :content="sim.runDisabledReason('pause') || '暂停运行'">
-                <AwButton size="small" :disabled="!sim.canPause" @click="onPauseClick">暂停</AwButton>
-              </AwTooltip>
-              <AwTooltip :content="sim.runDisabledReason('resume') || '恢复运行'">
-                <AwButton size="small" :disabled="!sim.canResume" @click="onResumeClick">恢复</AwButton>
-              </AwTooltip>
-              <AwTooltip :content="sim.runDisabledReason('step') || '单步执行'">
-                <AwButton size="small" :disabled="!sim.canStep" @click="onStepClick">单步</AwButton>
-              </AwTooltip>
-              <AwTooltip :content="sim.runDisabledReason('stop') || '停止运行'">
-                <AwButton size="small" :disabled="!sim.canStop" @click="onStopClick">停止</AwButton>
-              </AwTooltip>
-              <AwTooltip :content="sim.runDisabledReason('restart') || '重启（复用绑定快照与配置）'">
-                <AwButton size="small" :disabled="!sim.canRestart" @click="onRestartClick">重启</AwButton>
-              </AwTooltip>
-              <AwTooltip v-if="sim.canRetry" content="重试 FAILED 的 Run（重新校验并初始化）">
-                <AwButton size="small" @click="onRetryClick">重试</AwButton>
-              </AwTooltip>
-            </div>
-            <!-- P13：手动触发（trigger type 为 manual 的参与者，仅 RUNNING/PAUSED 可用）。 -->
-            <div v-if="sim.manualWaiting.length" class="run-trigger" data-testid="run-manual-trigger">
-              <span class="note">等待手动触发：</span>
-              <span v-for="p in sim.manualWaiting" :key="p.id" class="trigger-item">
-                {{ p.kind === 'pedestrian' ? '行人' : '自行车' }} {{ p.id }}
-                <AwTooltip :content="sim.runDisabledReason('trigger') || '触发该参与者开始运动'">
-                  <AwButton size="small" :disabled="!sim.canTriggerManual" @click="onTriggerClick(p.id)"
-                    >手动触发</AwButton
-                  >
-                </AwTooltip>
-              </span>
-            </div>
-            <div class="run-config">
-              <label class="ctl"
-                >NPC
-                <AwInput
-                  :model-value="sim.npcCount"
-                  type="number"
-                  size="small"
-                  aria-label="NPC 数量"
-                  @change="onNpcCount"
-                />
-              </label>
-              <label class="ctl"
-                >Seed
-                <AwInput
-                  :model-value="sim.seed"
-                  type="number"
-                  size="small"
-                  aria-label="随机种子"
-                  @change="onSeed"
-                />
-              </label>
-              <label class="ctl"
-                >Time scale
-                <AwSlider
-                  :model-value="sim.timeScale"
-                  :min="0.25"
-                  :max="4"
-                  :step="0.25"
-                  aria-label="时间倍率"
-                  @change="onTimeScale"
-                />
-                {{ sim.timeScale }}×
-              </label>
-              <!-- P14：计划时长（仿真秒；空 = 不自动完成，A94）。运行中不可改。 -->
-              <label class="ctl"
-                >计划时长
-                <AwInput
-                  :model-value="sim.durationSec ?? ''"
-                  type="number"
-                  size="small"
-                  aria-label="计划时长（秒）"
-                  placeholder="空=不自动完成"
-                  :disabled="!durationEditable"
-                  @change="onDuration"
-                />
-                <span class="note">秒（1–3600）</span>
-              </label>
-              <AwButton size="small" variant="primary" @click="sim.applyTraffic()">Apply (restart)</AwButton>
-            </div>
-            <div class="run-config">
-              <label class="ctl"
-                >控制模式
-                <AwSelect
-                  :model-value="sim.controlMode"
-                  :options="controlOptions"
-                  size="small"
-                  aria-label="控制模式"
-                  @change="onControlMode"
-                />
-              </label>
-              <label class="ctl"
-                >限速
-                <AwSlider
-                  :model-value="sim.velocityLimit"
-                  :min="0"
-                  :max="120"
-                  aria-label="限速"
-                  @change="sim.setVelocityLimit"
-                />
-                {{ sim.velocityLimit }} km/h
-              </label>
-              <span class="note">交通配置修改后点 Apply 以新 Run 应用，并标记场景未保存。</span>
-            </div>
+            <RouterLink class="workstation-link" to="/sim-workstation">在 CARLA 仿真工作站运行</RouterLink>
           </div>
         </template>
         <template #curves>
@@ -308,7 +195,6 @@
               <span v-if="sim.replayActive" class="note">速度 / 加速度 / 转向角（回放数据：录制遥测，非实时）</span>
               <span v-else class="note">速度 / 加速度 / 转向角（WS 遥测真值，环形缓存 300 点）</span>
               <AwStatusTag v-if="sim.replayActive" status="warning" label="回放" />
-              <AwStatusTag v-else-if="sim.isDemoRun" status="warning" label="演示" />
               <span v-if="sim.wsMissedFrames > 0" class="note">缺失 {{ sim.wsMissedFrames }} 帧</span>
               <span v-if="sim.runState === 'PAUSED'" class="note">已暂停：曲线冻结</span>
               <AwButton
@@ -393,7 +279,6 @@
             <!-- P14：传感器数据面板（真实扫描接口，页签激活且运行时 2 s 刷新；未运行/失败不编造）。 -->
             <div class="sensor-head">
               <span class="note">数据来自真实扫描接口（POST /api/v1/precision/sensors/scan）</span>
-              <AwStatusTag v-if="sim.isDemoRun" status="warning" label="演示" />
               <!-- P15：回放中传感器面板仍显示上次实时扫描，明确不是回放数据。 -->
               <span v-if="sim.replayActive" class="note">回放中：以下为上次实时扫描结果，非回放数据</span>
               <span class="note" data-testid="sensor-status">{{ sensorStatusText }}</span>
@@ -488,9 +373,7 @@
 import { computed, onUnmounted, ref, watch } from 'vue'
 import {
   AwButton,
-  AwInput,
   AwSelect,
-  AwSlider,
   AwStatusTag,
   AwTabs,
   AwTooltip,
@@ -560,24 +443,6 @@ const timelineEvents = computed(() => {
 })
 
 // ---- 运行控制 ----
-const controlOptions: OptionItem[] = [
-  { label: 'Autonomous', value: 'Autonomous' },
-  { label: 'Local', value: 'Local' },
-  { label: 'Remote', value: 'Remote' },
-  { label: 'Stop', value: 'Stop' },
-]
-// P13：运行按钮按 Run 状态启用（无记录/终态时“运行”创建新 Run 并启动）。
-const canStartClick = computed(
-  () => sim.connected && (!sim.runRecord || sim.canStart || sim.canResume || sim.canCreateRun),
-)
-const startTooltip = computed(() => {
-  if (!sim.connected) return '未连接引擎'
-  if (!sim.runRecord) return '创建 Run 并开始运行'
-  if (sim.isPaused) return '继续运行'
-  if (sim.canStart) return '开始运行'
-  if (sim.canCreateRun) return '创建新 Run 并开始运行'
-  return sim.runDisabledReason('start')
-})
 const runTagStatus = computed(() => {
   switch (sim.runState) {
     case 'RUNNING': case 'READY': return 'success'
@@ -586,92 +451,6 @@ const runTagStatus = computed(() => {
     default: return 'info'
   }
 })
-function toastRunError() {
-  if (sim.lastError) toast.show({ message: sim.lastError, type: 'error' })
-}
-async function onStartClick() {
-  if (sim.canResume) {
-    if ((await sim.resumeRun()) === null) toastRunError()
-  } else if (sim.canStart) {
-    if ((await sim.startRunRecord()) === null) toastRunError()
-  } else if (!sim.runRecord || sim.canCreateRun) {
-    // 无记录或终态：创建新 Run 并启动。
-    const record = await sim.createRunRecord()
-    if (!record) {
-      toastRunError()
-      return
-    }
-    if (record.state !== 'READY') {
-      toast.show({ message: record.stateReason, type: 'error' })
-      return
-    }
-    if ((await sim.startRunRecord()) === null) toastRunError()
-  } else {
-    toast.show({ message: sim.runDisabledReason('start'), type: 'warning' })
-  }
-}
-async function onPauseClick() {
-  if ((await sim.pauseRun()) === null) toastRunError()
-}
-async function onResumeClick() {
-  if ((await sim.resumeRun()) === null) toastRunError()
-}
-async function onStepClick() {
-  if ((await sim.stepRun()) === null) toastRunError()
-}
-async function onStopClick() {
-  if ((await sim.stopRun()) === null) toastRunError()
-}
-async function onRestartClick() {
-  if ((await sim.restartRunRecord()) === null) toastRunError()
-}
-async function onRetryClick() {
-  const record = await sim.retryRunRecord()
-  if (!record) {
-    toastRunError()
-    return
-  }
-  if (record.state === 'READY') toast.show({ message: 'Run 已就绪，可以开始', type: 'success' })
-  else toast.show({ message: record.stateReason, type: 'error' })
-}
-async function onTriggerClick(participantId: string) {
-  if (!(await sim.triggerParticipant(participantId))) toastRunError()
-}
-function onNpcCount(value: string | number) {
-  const n = Math.round(Number(value))
-  if (!Number.isNaN(n)) sim.npcCount = Math.min(40, Math.max(0, n))
-}
-function onSeed(value: string | number) {
-  const n = Math.round(Number(value))
-  if (!Number.isNaN(n)) sim.seed = n
-}
-function onTimeScale(value: number) {
-  sim.timeScale = value
-  void sim.applyTimeScale()
-}
-// P14：计划时长（仿真秒；空 = 不自动完成，A94）。运行中不可改
-// （只在创建/启动时生效，后端在 READY 启动时也可覆盖）。
-const durationEditable = computed(() => {
-  const s = sim.runState
-  return s === null || ['READY', 'CREATED', 'STOPPED', 'COMPLETED', 'FAILED'].includes(s)
-})
-function onDuration(value: string | number) {
-  const raw = String(value).trim()
-  if (raw === '') {
-    sim.durationSec = null
-    return
-  }
-  const n = Number(raw)
-  if (Number.isNaN(n) || n < 1 || n > 3600) {
-    toast.show({ message: '计划时长须为 1–3600 秒，留空表示不自动完成', type: 'error' })
-    return
-  }
-  sim.durationSec = n
-}
-function onControlMode(value: string | number | null) {
-  if (typeof value === 'string') void sim.setControlMode(value)
-}
-
 // ---- 实时曲线：环形缓存（300 点 ≈ 30 s @10 Hz），帧号变化时采样 ----
 // P14：仅 RUNNING 采样（PAUSED 冻结，STOPPED/COMPLETED 保留最后一段供查看）；
 // 新增加速度序列（与 EgoState.accel 同源）；“暂停查看”只停曲线，不影响仿真。
@@ -807,6 +586,7 @@ function formatTime(iso: string): string {
 </script>
 
 <style scoped>
+.workstation-link { color: var(--aw-color-primary); }
 .bottom-panel {
   display: flex;
   flex-direction: column;

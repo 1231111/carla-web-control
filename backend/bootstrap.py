@@ -2515,9 +2515,9 @@ def ensure_defaults():
         })
     if not state.scenarios:
         state.scenarios.extend([
-            {"id": "scenario-highway-follow", "name": "Highway follow", "map_name": "Town04_Opt", "weather": "ClearNoon", "vehicles": 4, "notes": "Following and braking demo"},
-            {"id": "scenario-urban-intersection", "name": "Urban intersection", "map_name": "Town03_Opt", "weather": "CloudyNoon", "vehicles": 6, "notes": "Intersection interaction demo"},
-            {"id": "scenario-hard-rain", "name": "Hard rain robustness", "map_name": "Town05_Opt", "weather": "HardRainNoon", "vehicles": 4, "notes": "Adverse weather demo"},
+            {"id": "scenario-highway-follow", "name": "Highway follow", "map_name": "Town04_Opt", "weather": "ClearNoon", "vehicles": 4, "notes": "Following and braking"},
+            {"id": "scenario-urban-intersection", "name": "Urban intersection", "map_name": "Town03_Opt", "weather": "CloudyNoon", "vehicles": 6, "notes": "Intersection interaction"},
+            {"id": "scenario-hard-rain", "name": "Hard rain robustness", "map_name": "Town05_Opt", "weather": "HardRainNoon", "vehicles": 4, "notes": "Adverse weather"},
         ])
 
 
@@ -4590,9 +4590,9 @@ def spawn_vehicle(command: LegacySpawnEgoVehicleRequest):
         return {"ok": False, "error": str(exc)}
 
 
-@app.post("/api/legacy/demo/road")
+@app.post("/api/legacy/scenario/standard-road")
 @mutation_gate.protect(allow_safety=True)
-def create_road_demo(command: LegacyCreateRoadTestScenarioRequest):
+def create_legacy_standard_road_scenario(command: LegacyCreateRoadTestScenarioRequest):
     world = ensure_world()
     if not world or carla is None:
         return {"ok": False, "error": state.last_error}
@@ -4649,11 +4649,11 @@ def create_road_demo(command: LegacyCreateRoadTestScenarioRequest):
             spawn_actor_safe(world, vehicle_bp, npc_transform, f"前方{70 + index * 18}m NPC车辆", spawned)
 
         spawn_camera(attached=True)
-        record_event("scenario", "道路测试演示场景已生成：被测车辆前方100m内布置行人、障碍物、标志和NPC车辆", {"actors": spawned})
+        record_event("scenario", "标准道路测试场景已生成：被测车辆前方100m内布置行人、障碍物、标志和NPC车辆", {"actors": spawned})
         state.last_error = None
         return {"ok": True, "ego": actor_snapshot(state.ego), "actors": spawned}
     except Exception as exc:
-        log_backend_exception("create_road_demo", exc)
+        log_backend_exception("create_legacy_standard_road_scenario", exc)
         state.last_error = str(exc)
         return {"ok": False, "error": str(exc)}
 

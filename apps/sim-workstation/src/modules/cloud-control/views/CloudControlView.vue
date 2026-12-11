@@ -7,7 +7,7 @@ import { BSM_ATTRIBUTION_NOTE, coverageText, createBsmMonitor } from '../models/
 
 const monitor = createBsmMonitor()
 const { engine, sample, loading, error, exporting, observedAt, limit } = monitor
-const source = computed(() => !engine.value ? '来源未确认' : engine.value.adapter === 'demo' ? 'DEMO 适配器缓冲报文' : '引擎适配器缓冲报文')
+const source = computed(() => !engine.value ? '来源未确认' : '引擎适配器缓冲报文')
 const rows = computed(() => (sample.value?.records ?? []).map((r, index) => ({
   id: index, frameId: numberText(r.frameId, 0), simTime: numberText(r.simTime, 3), vehicleId: r.vehicleId,
   x: numberText(r.x, 3), y: numberText(r.y, 3), heading: numberText(r.headingDeg), speed: numberText(r.speed), accel: numberText(r.accel),
@@ -31,7 +31,7 @@ onUnmounted(() => monitor.dispose())
 <template>
   <AdminPageContainer title="云控协同" subtitle="BSM报文观察与导出；外部云控注入和VUT调度捕获能力单独标识">
     <div class="cloud-control" data-testid="cloud-control-view">
-      <div class="actions"><AwStatusTag :status="engine?.adapter === 'demo' ? 'warning' : 'info'" :label="source" /><span>上次读取 {{ observedAt ?? '—' }}</span><AwButton :loading="loading" data-testid="cloud-control-refresh" @click="monitor.refresh">刷新</AwButton></div>
+      <div class="actions"><AwStatusTag status="info" :label="source" /><span>上次读取 {{ observedAt ?? '—' }}</span><AwButton :loading="loading" data-testid="cloud-control-refresh" @click="monitor.refresh">刷新</AwButton></div>
       <p v-if="error" class="error" role="alert" data-testid="cloud-control-error">{{ error }}</p>
       <AwPanel title="协同链路能力">
         <div class="capability"><strong>仿真BSM生成与记录</strong><span>观察后端适配器保留的报文，不在前端合成；单条报文未提供Run归属。</span><AwStatusTag status="info" label="已提供观察与导出" /></div>

@@ -261,7 +261,7 @@ export interface TestPlanUpdateInput { name?: string; cases?: TestPlanCase[]; st
 export type TestTaskStatus =
   | 'draft' | 'submitted' | 'running' | 'paused' | 'completed'
   | 'failed' | 'cancelled' | 'incomplete'
-export type ExecutionTarget = 'demo' | 'carla-gateway'
+export type ExecutionTarget = 'carla-gateway'
 export interface TaskExecutionConfig extends Record<string, unknown> { executionTarget?: ExecutionTarget }
 export interface ExecutionPreflight {
   executionTarget: ExecutionTarget | null
@@ -546,9 +546,6 @@ export const api = {
       contract: { input: { vehicleState: { type: 'object' }, mapWaypoint: { type: 'object' } }, output: { control: { type: 'object' } } } }),
   }, signal),
   getEngineStatus: () => request<EngineStatus>('/api/v1/engine/status'),
-  connect: (adapter = 'demo') =>
-    request<EngineStatus>('/api/v1/engine/connect', { method: 'POST', body: JSON.stringify({ adapter }) }),
-  disconnect: () => request<unknown>('/api/v1/engine/disconnect', { method: 'POST', body: '{}' }),
   startRun: (opts: RunCreateInput = {}) =>
     request<RunRecord>('/api/v1/engine/run/start', { method: 'POST', body: JSON.stringify(opts) }),
   /** P13：创建 Run（绑定快照，VALIDATING → INITIALIZING → READY）。 */

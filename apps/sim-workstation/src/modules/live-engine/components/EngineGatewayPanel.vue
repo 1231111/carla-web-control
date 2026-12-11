@@ -41,9 +41,9 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer); observer.dispose() })
         <dt>20Hz 同步闭环</dt><dd>{{ session.capabilities.synchronousStep ? '网关声明支持同步步进，20Hz性能待实测' : '同步步进尚未接通，20Hz未验证' }}</dd>
         <dt>按运行原始数据归档</dt><dd>{{ session.capabilities.rawRecording ? '网关声明支持，完整性待运行验证' : '尚未接通' }}</dd>
       </dl>
-      <p class="gateway-note">会话核验只确认来源和已声明能力。统一Run是否绑定、准备完成及执行，请以上方真实回执为准；演示Run或报告不能作为该车辆的真实测试记录。</p>
+      <p class="gateway-note">会话核验确认来源和已声明能力。统一Run是否绑定、准备完成及执行，请查看 Run 回执。</p>
       <ul v-if="session?.limitations.length" class="gateway-note"><li v-for="limitation in session.limitations" :key="limitation">{{ limitation }}</li></ul>
-      <div class="gateway-actions"><RouterLink to="/tasks">测试任务</RouterLink><RouterLink to="/scenario-editor">场景草稿编辑</RouterLink><RouterLink to="/demo-run-control">明确进入演示 Run 控制</RouterLink></div>
+      <div class="gateway-actions"><RouterLink to="/tasks">测试任务</RouterLink><RouterLink to="/scenario-editor">场景草稿编辑</RouterLink></div>
     </div>
   </AwPanel>
 </template>

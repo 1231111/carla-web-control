@@ -252,22 +252,21 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
 
 
 def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False):
+    if mode not in ("carla", "carla-only"):
+        raise ValueError("Unsupported launcher mode")
     logs = state_dir / "logs"
     key = runtime.execution_key(state_dir) if mode != "carla-only" else None
     failures = []
     session = None
-    if mode != "demo":
-        try:
-            session = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version)
-            if mode == "carla" and not session:
-                raise RuntimeError("The gateway session changed during startup.")
-        except RECOVERABLE as exc:
-            failures.append(str(exc))
+    try:
+        session = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version)
+        if mode == "carla" and not session:
+            raise RuntimeError("The gateway session changed during startup.")
+    except RECOVERABLE as exc:
+        failures.append(str(exc))
     if mode != "carla-only":
         def business_spec():
             platform.prepare_management(ROOT, python)
-            # Demo only starts the business service and UI. The same configuration also serves
-            # a later full launch; the legacy business adapter never connects to the CARLA world.
             return platform.management_spec(ROOT, python, "carla", key)
         def web_spec():
             node = shutil.which("node.exe")
@@ -276,7 +275,7 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
             platform.prepare_frontend(ROOT, Path(node))
             return platform.frontend_spec(ROOT, Path(node))
         for name, port, factory, probe in (
-            ("management", 8000, business_spec, lambda: platform.management_ready(mode="available" if mode == "demo" else "carla")),
+            ("management", 8000, business_spec, platform.management_ready),
             ("workstation", 5173, web_spec, platform.frontend_ready),
         ):
             try:
@@ -291,7 +290,7 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
         raise RuntimeError("\n".join(failures) + f"\nService logs: {logs}")
     if mode == "carla-only":
         return
-    url = platform.WORKSTATION + ("/sim-workstation" if mode == "carla" else "/")
+    url = platform.WORKSTATION + "/sim-workstation"
     if session and not session.get("connected"):
         say("CARLA is running on a new map. Select an ego vehicle in the workstation to enable Run.")
     say(f"Ready: {url}")
@@ -327,27 +326,26 @@ def wait_for_routes(mode, session, version):
 def check(mode, state_dir, version="1.0"):
     checks = {}
     session = None
-    if mode != "demo":
-        render = gateway.render_profile()
-        say(f"[carla] Configured render profile: {render.name} / {render.quality_level} "
-            f"{render.width}x{render.height}@{render.fps}fps")
-        native_world_id = None
-        try:
-            isolated = client_python(state_dir, version)
-            if isolated.is_file():
-                sys.path.insert(0, str(client_site(isolated)))
-            native_world_id = gateway.engine_world_id(version)
-            checks[2000] = native_world_id is not None
-        except ImportError:
-            say("CARLA Python client is unavailable in this interpreter.")
-            checks[2000] = False
-        if mode == "carla":
-            path = state_dir / "execution-key.txt"
-            key = path.read_text(encoding="ascii").strip() if path.is_file() else ""
-            session = authenticated_session(key, native_world_id) if key and native_world_id else None
-            checks[8001] = bool(session)
+    render = gateway.render_profile()
+    say(f"[carla] Configured render profile: {render.name} / {render.quality_level} "
+        f"{render.width}x{render.height}@{render.fps}fps")
+    native_world_id = None
+    try:
+        isolated = client_python(state_dir, version)
+        if isolated.is_file():
+            sys.path.insert(0, str(client_site(isolated)))
+        native_world_id = gateway.engine_world_id(version)
+        checks[2000] = native_world_id is not None
+    except ImportError:
+        say("CARLA Python client is unavailable in this interpreter.")
+        checks[2000] = False
+    if mode == "carla":
+        path = state_dir / "execution-key.txt"
+        key = path.read_text(encoding="ascii").strip() if path.is_file() else ""
+        session = authenticated_session(key, native_world_id) if key and native_world_id else None
+        checks[8001] = bool(session)
     if mode != "carla-only":
-        checks[8000] = platform.management_ready(mode="available" if mode == "demo" else "carla")
+        checks[8000] = platform.management_ready()
         checks[5173] = platform.frontend_ready()
     for port, ready in checks.items():
         say(f"[{port}] {'ready' if ready else 'not ready'} (listening PIDs: {sorted(runtime.port_owners(port))})")
@@ -361,7 +359,7 @@ def check(mode, state_dir, version="1.0"):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", nargs="?", choices=("carla", "demo", "carla-only"), default="carla")
+    parser.add_argument("mode", nargs="?", choices=("carla", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
     parser.add_argument("--carla-version", choices=gateway.CARLA_VERSIONS,
@@ -377,7 +375,7 @@ def main():
     if args.render:
         os.environ["CARLA_RENDER_PROFILE"] = args.render
     state_dir = Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/runtime"
-    version = args.carla_version or (gateway.selected_carla_version(state_dir) if args.mode != "demo" else "1.0")
+    version = args.carla_version or gateway.selected_carla_version(state_dir)
     if args.check:
         return check(args.mode, state_dir, version)
     python = Path(sys.executable)

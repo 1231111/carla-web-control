@@ -179,7 +179,7 @@ class ProductionWiringTests(unittest.TestCase):
             "cleanup_sensor_actor", "cleanup_sensor_actors", "cleanup_all", "cleanup_scenario_actors",
             "start_carla_runtime", "stop_carla_runtime", "restart_carla_runtime", "load_map_sync",
             "spawn_actor_safe", "run_parameterized_scenario", "run_single_scenario_entity",
-            "remove_scenario_actor_by_id", "spawn_vehicle", "create_road_demo", "control_vehicle",
+            "remove_scenario_actor_by_id", "spawn_vehicle", "create_legacy_standard_road_scenario", "control_vehicle",
             "autopilot", "autopilot_v2", "set_weather", "set_weather_value", "configure_stream",
             "reset_world", "reset_world_value", "apply_ai_control_command", "start_ai_closed_loop",
             "get_traffic_manager_from_adapter", "resume_existing_session"}
@@ -210,7 +210,7 @@ class ProductionWiringTests(unittest.TestCase):
         task_controller.task_controller_dependencies = NS(mutation_gate=self.gate)
         owner = self.gate.claim("run")
         try:
-            for path in ("/api/spawn", "/api/demo/road"):
+            for path in ("/api/spawn", "/api/scenario/standard-road"):
                 endpoint = next(route.endpoint for route in task_controller.router.routes if route.path == path)
                 with self.assertRaises(MutationDenied):
                     endpoint(None)

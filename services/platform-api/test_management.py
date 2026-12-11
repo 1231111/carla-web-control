@@ -450,7 +450,7 @@ class TestHttpManagement(unittest.TestCase):
                          {"type": "sensor", "name": "IMU",
                           "config": {"sensorType": "imu"}})
         self.assertEqual(code, 200, imu)
-        self.assertEqual(imu["data"]["capabilities"]["carla"], "unsupported")
+        self.assertEqual(imu["data"]["capabilities"]["carla"], "supported")
         code, bad = http("POST", "/api/v1/resources",
                          {"type": "sensor",
                           "config": {"sensorType": "sonar"}})
@@ -582,65 +582,25 @@ class TestHttpManagement(unittest.TestCase):
                            "executionConfig": {"npcCount": 99}})
         self.assertEqual(code, 400, bad4)
 
-    def _poll_task(self, task_id, want, timeout=15):
-        deadline = time.time() + timeout
-        last = None
-        while time.time() < deadline:
-            code, got = http("GET", f"/api/v1/test-tasks/{task_id}")
-            self.assertEqual(code, 200, got)
-            last = got["data"]
-            if last["status"] in want:
-                return last
-            time.sleep(0.5)
-        self.fail(f"task {task_id} did not reach {want}: {last}")
 
-    def test_task_submit_runs_and_aggregates(self):
+    def test_task_submit_requires_native_initialization(self):
         code, task = http("POST", "/api/v1/test-tasks",
-                          {"projectId": self.project_id, "name": "Run Task",
+                          {"projectId": self.project_id, "name": "Native Task",
                            "scenarioVersionId": self.version_id,
-                           "executionConfig": {"durationSec": 2}})
+                           "executionConfig": {"executionTarget": "carla-gateway",
+                                               "durationSec": 2}})
         self.assertEqual(code, 200, task)
         tid = task["data"]["id"]
         code, cancel_draft = http("POST", f"/api/v1/test-tasks/{tid}/cancel", {})
         self.assertEqual(code, 409, cancel_draft)
-        code, sub = http("POST", f"/api/v1/test-tasks/{tid}/submit", {})
-        self.assertEqual(code, 200, sub)
-        self.assertEqual(sub["data"]["status"], "running")
-        done = self._poll_task(tid, {"completed"})
-        self.assertEqual(done["aggregation"]["outcome"], "completed")
-        self.assertEqual(done["aggregation"]["summary"]["completed"], 1)
-        run = done["aggregation"]["runs"][0]
-        self.assertEqual(run["state"], "COMPLETED")
-        self.assertEqual(run["dataStatus"], "complete")
-        self.assertGreater(run["frames"], 0)
-        # Retry from the terminal state starts a second Run.
-        code, retried = http("POST", f"/api/v1/test-tasks/{tid}/retry", {})
-        self.assertEqual(code, 200, retried)
-        done2 = self._poll_task(tid, {"completed"})
-        self.assertEqual(len(done2["runIds"]), 2)
-        self.assertEqual(done2["aggregation"]["summary"]["completed"], 2)
+        code, submission = http("POST", f"/api/v1/test-tasks/{tid}/submit", {})
+        self.assertEqual(code, 400, submission)
+        self.assertIn("native", submission["message"].lower())
+        code, readback = http("GET", f"/api/v1/test-tasks/{tid}")
+        self.assertEqual(code, 200, readback)
+        self.assertEqual(readback["data"]["status"], "draft")
+        self.assertEqual(readback["data"]["runIds"], [])
 
-    def test_task_cancel_stops_live_run_and_busy_submit_409(self):
-        code, task = http("POST", "/api/v1/test-tasks",
-                          {"projectId": self.project_id, "name": "Long Task",
-                           "scenarioVersionId": self.version_id,
-                           "executionConfig": {"durationSec": 30}})
-        tid = task["data"]["id"]
-        code, sub = http("POST", f"/api/v1/test-tasks/{tid}/submit", {})
-        self.assertEqual(code, 200, sub)
-        code, task2 = http("POST", "/api/v1/test-tasks",
-                           {"projectId": self.project_id, "name": "Busy Task",
-                            "scenarioVersionId": self.version_id,
-                            "executionConfig": {"durationSec": 1}})
-        tid2 = task2["data"]["id"]
-        code, busy = http("POST", f"/api/v1/test-tasks/{tid2}/submit", {})
-        self.assertEqual(code, 409, busy)
-        code, cancelled = http("POST", f"/api/v1/test-tasks/{tid}/cancel", {})
-        self.assertEqual(code, 200, cancelled)
-        self.assertEqual(cancelled["data"]["status"], "cancelled")
-        code, st = http("GET", "/api/v1/engine/status")
-        self.assertEqual((st["data"].get("runRecord") or {}).get("state"),
-                         "STOPPED")
 
     # -- permissions / audit / monitoring --------------------------------
 
@@ -682,9 +642,9 @@ class TestHttpManagement(unittest.TestCase):
         code, mon = http("GET", "/api/v1/resources/monitoring")
         self.assertEqual(code, 200)
         data = mon["data"]
-        self.assertEqual(data["engine"]["adapter"], "demo")
+        self.assertEqual(data["engine"]["adapter"], "carla-gateway")
         self.assertIn(data["engine"]["status"],
-                      ("idle", "running", "paused", "stopped"))
+                      ("idle", "created", "running", "paused", "stopped"))
         self.assertFalse(data["gpu"]["available"])
         self.assertIn("nvidia-smi", data["gpu"]["reason"])
         self.assertIsInstance(data["queue"]["totalTestTasks"], int)

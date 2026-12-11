@@ -68,7 +68,7 @@ export async function fetchEngineGateway(signal?: AbortSignal): Promise<EngineGa
     if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError')
     return parseEngineGateway(value)
   } catch (cause) {
-    if (controller.signal.aborted && !signal?.aborted) throw new Error('引擎网关读取超时；未确认会话，不会回退演示数据')
+    if (controller.signal.aborted && !signal?.aborted) throw new Error('引擎网关读取超时，尚未确认会话')
     throw cause
   } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort) }
 }

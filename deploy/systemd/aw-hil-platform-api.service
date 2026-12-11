@@ -1,5 +1,5 @@
 [Unit]
-Description=AW-HIL platform API (FastAPI, DemoAdapter) on :8000
+Description=AW-HIL platform API (FastAPI, CARLA gateway client) on :8000
 After=network-online.target
 Wants=network-online.target
 

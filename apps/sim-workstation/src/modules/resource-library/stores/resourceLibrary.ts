@@ -2,7 +2,7 @@
  * src/modules/resource-library/stores/resourceLibrary.ts — P16 管理业务：资源库 store。
  * 能力 capabilities 由后端从真实配置派生，前端只展示不编造。
  * vehicle 显示模型名/尺寸/是否真实模型（bus 明确标“程序化模型，无真实 GLB”）；
- * sensor 显示 Demo/CARLA 支持情况（imu/ultrasonic 的 CARLA 明确标“不支持”）；
+ * sensor 显示 CARLA 支持等级；
  * environment 显示天气与摩擦说明。
  */
 import { computed, ref } from 'vue'
@@ -26,19 +26,19 @@ export function resourceCapabilitySummary(res: ManagedResource): string {
       typeof caps.lengthM === 'number' && typeof caps.widthM === 'number'
         ? `${caps.lengthM}×${caps.widthM} m`
         : '尺寸因蓝图而异'
-    const real = caps.realModel === true ? '真实模型' : '程序化模型，无真实 GLB'
+    const real = caps.engine === 'carla' ? 'CARLA 蓝图' : '仅场景编辑预览'
     const note = typeof caps.note === 'string' ? `（${caps.note}）` : ''
     return `${label} · ${size} · ${real}${note}`
   }
   if (res.type === 'sensor') {
-    const demo = caps.demo === 'supported' ? 'Demo 支持' : 'Demo 不支持'
-    const carla = caps.carla === 'supported' ? 'CARLA 支持' : 'CARLA 不支持'
-    const note = typeof caps.note === 'string' ? `（${caps.note}）` : ''
-    return `${caps.sensorType ?? ''} · ${demo} · ${carla}${note}`
+    const carla = caps.carla === 'supported' ? '支持' : caps.carla === 'partial' ? '部分支持'
+      : caps.carla === 'unsupported' ? '不支持' : '待核验'
+    const note = typeof caps.note === 'string' && !/demo/i.test(caps.note) ? `（${caps.note}）` : ''
+    return `${caps.sensorType ?? ''} · CARLA ${carla}${note}`
   }
   const weather = typeof caps.weather === 'string' ? caps.weather : ''
-  const note = typeof caps.note === 'string' ? `（${caps.note}）` : ''
-  return `${weather} · 摩擦系数可配${note}`
+  const note = typeof caps.note === 'string' && !/demo/i.test(caps.note) ? `（${caps.note}）` : ''
+  return `${weather} · ${caps.supportsFriction === true && !/demo/i.test(String(caps.note)) ? '支持运行时摩擦配置' : '摩擦系数仅保存配置'}${note}`
 }
 
 export const useResourceLibraryStore = defineStore('resource-library', () => {

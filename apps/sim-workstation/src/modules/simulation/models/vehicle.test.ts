@@ -43,17 +43,18 @@ function fields(issues: Array<{ field: string }>): string[] {
 }
 
 describe('车辆模型目录', () => {
-  it('自车：Demo 只有 Ferrari 488，CARLA 只有 Tesla Model 3', () => {
-    expect(modelsForRole('ego', false).map((m) => m.id)).toEqual(['ferrari-488'])
+  it('自车：草稿支持预览与 CARLA，原生模式只列 CARLA', () => {
+    expect(modelsForRole('ego', false).map((m) => m.id)).toEqual(['ferrari-488', 'tesla-model3'])
     expect(modelsForRole('ego', true).map((m) => m.id)).toEqual(['tesla-model3'])
   })
 
-  it('交通车辆：Demo 是 sedan/suv/van/bus，CARLA 是车辆库', () => {
+  it('交通车辆：草稿保留预览模型，可选 CARLA 车辆库', () => {
     expect(modelsForRole('traffic', false).map((m) => m.id)).toEqual([
       'sedan',
       'suv',
       'van',
       'bus',
+      'carla-vehicle',
     ])
     expect(modelsForRole('traffic', true).map((m) => m.id)).toEqual(['carla-vehicle'])
   })
@@ -80,7 +81,7 @@ describe('车辆模型目录', () => {
   it('validateVehicleModel：角色与引擎不匹配时拒绝', () => {
     expect(validateVehicleModel('ferrari-488', 'ego', false)).toBeNull()
     expect(validateVehicleModel('ferrari-488', 'traffic', false)).not.toBeNull()
-    expect(validateVehicleModel('tesla-model3', 'ego', false)).not.toBeNull()
+    expect(validateVehicleModel('tesla-model3', 'ego', false)).toBeNull()
     expect(validateVehicleModel('tesla-model3', 'ego', true)).toBeNull()
     expect(validateVehicleModel('sedan', 'traffic', false)).toBeNull()
     expect(validateVehicleModel('sedan', 'traffic', true)).not.toBeNull()

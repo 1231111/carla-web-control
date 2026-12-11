@@ -2,7 +2,7 @@
  * These are procurement requirements, not executable instructions or runtime
  * results. A route link never means a clause passed acceptance.
  */
-export type RequirementStatus = 'real' | 'demo' | 'partial' | 'not-connected' | 'unverified'
+export type RequirementStatus = 'real' | 'partial' | 'not-connected' | 'unverified'
 export type RequirementKind = 'software' | 'hardware' | 'delivery'
 export type RequirementGroup = 'general' | 'evaluation' | 'system' | 'simulation' | 'algorithms' | 'closed-loop' | 'scenarios' | 'interfaces' | 'hardware' | 'delivery'
 export interface TenderRequirement {
@@ -35,7 +35,7 @@ export const REQUIREMENT_GROUP_LABELS: Readonly<Record<RequirementGroup, string>
   hardware: '硬件配置', delivery: '源码交付',
 }
 export const REQUIREMENT_STATUS_LABELS: Readonly<Record<RequirementStatus, string>> = {
-  real: '真实功能', demo: '演示能力', partial: '部分实现', 'not-connected': '未接入', unverified: '待实测',
+  real: '真实功能', partial: '部分实现', 'not-connected': '未接入', unverified: '待实测',
 }
 export const REQUIREMENT_KIND_LABELS: Readonly<Record<RequirementKind, string>> = {
   software: '软件要求', hardware: '硬件要求', delivery: '源码交付',
@@ -329,7 +329,7 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "status": "partial",
     "pagePath": "/evaluation",
     "pageLabel": "测评中心",
-    "evidenceBoundary": "已有传感器/车辆真值和演示误差指标；可行驶区域与障碍物距离速度航向的真实算法估测仍需接入。"
+    "evidenceBoundary": "已有原生传感器与车辆真值。可行驶区域、障碍物距离、速度和航向的算法估测仍需验收。"
   },
   {
     "id": "T-B1103",
@@ -377,10 +377,10 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "recordType": "requirement",
     "critical": true,
     "criticalSourceBlock": "B1105",
-    "status": "demo",
+    "status": "partial",
     "pagePath": "/closed-loop",
     "pageLabel": "闭环运行",
-    "evidenceBoundary": "演示适配器具备跟车/巡航行为；外部AI限速识别与执行的闭环验收尚未完成。"
+    "evidenceBoundary": "CARLA 车流有原生驾驶行为。外部 AI 限速识别与执行的闭环尚未验收。"
   },
   {
     "id": "T-B1107",
@@ -394,10 +394,10 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "recordType": "requirement",
     "critical": true,
     "criticalSourceBlock": "B1105",
-    "status": "demo",
+    "status": "unverified",
     "pagePath": "/closed-loop",
     "pageLabel": "闭环运行",
-    "evidenceBoundary": "演示控制和参与者行为可运行；真实AI变道、超车决策与规则判定未完整接入。"
+    "evidenceBoundary": "外部 AI 的变道、超车决策与规则判定待按实测工况验收。"
   },
   {
     "id": "T-B1108",
@@ -479,10 +479,10 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "recordType": "requirement",
     "critical": true,
     "criticalSourceBlock": "B1112",
-    "status": "demo",
+    "status": "partial",
     "pagePath": "/sensors",
     "pageLabel": "传感器资源",
-    "evidenceBoundary": "已有演示噪声/故障配置；模糊、眩光等覆盖和真实引擎参数生效需逐项验证。"
+    "evidenceBoundary": "现场相机显示链具备部分故障配置。算法输入上的同帧故障及模糊、眩光等覆盖需逐项验证。"
   },
   {
     "id": "T-B1114",
@@ -822,7 +822,7 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "status": "partial",
     "pagePath": "/sensors",
     "pageLabel": "传感器资源",
-    "evidenceBoundary": "已有主流传感器配置和演示故障模型；射线近距不是声学超声，真实引擎高保真及故障能力需分别验证。"
+    "evidenceBoundary": "已有 CARLA 原生传感器配置。近距检测采用几何射线近似，高保真与故障效果需分别验证。"
   },
   {
     "id": "T-B1138",
@@ -839,7 +839,7 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "status": "partial",
     "pagePath": "/vehicles",
     "pageLabel": "车辆资源",
-    "evidenceBoundary": "已有车辆模型和演示动力学；质量/轴距/轮胎/动力参数可登记并验证范围，真实侧滑/制动等精度需标定。"
+    "evidenceBoundary": "已有原生 Chaos 加速、滑行、制动和转向证据。车型参数的原生映射、侧滑与精度需标定。"
   },
   {
     "id": "T-B1139",
@@ -870,10 +870,10 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "recordType": "requirement",
     "critical": false,
     "criticalSourceBlock": null,
-    "status": "demo",
+    "status": "not-connected",
     "pagePath": "/cloud-control",
     "pageLabel": "云控协同",
-    "evidenceBoundary": "已有演示BSM生成与导出；至少4辆真实VUT、可控字段注入及外部云控逐车调度回收尚未端到端接通。"
+    "evidenceBoundary": "至少 4 辆真实 VUT 的可控 BSM 注入及外部云控逐车调度回收尚未接入。"
   },
   {
     "id": "T-B1142",
@@ -992,7 +992,7 @@ export const TENDER_REQUIREMENTS: readonly TenderRequirement[] = [
     "status": "partial",
     "pagePath": "/closed-loop",
     "pageLabel": "闭环运行",
-    "evidenceBoundary": "演示控制与Run状态机存在；实际AI规划/控制与虚拟车辆响应的策略链需实测。"
+    "evidenceBoundary": "CARLA Run 和本地 HTTP 算法有隔离短程证据。被测算法与生产负载需进一步实测。"
   },
   {
     "id": "T-B1150",

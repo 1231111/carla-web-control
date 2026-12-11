@@ -17,7 +17,7 @@ from .braking_plugin_contract import validate_braking_registration
 from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_registration
 
 
-EXECUTION_TARGETS = ("demo", "carla-gateway")
+EXECUTION_TARGETS = ("carla-gateway",)
 ALGORITHM_CONFIGURATION = ("type", "protocol", "contract", "params", "environment")
 
 
@@ -25,7 +25,7 @@ def execution_target(value):
     if value is None:
         return None
     if type(value) is not str or value not in EXECUTION_TARGETS:
-        raise ValueError("executionTarget must be demo or carla-gateway; null is legacy/undeclared")
+        raise ValueError("executionTarget must be carla-gateway")
     return value
 
 
@@ -195,7 +195,7 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
         except EngineGatewayError as exc:
             check("gateway_available", False, str(exc))
     else:
-        check("gateway_observation", False, "no gateway request is made for a Demo or undeclared target")
+        check("gateway_observation", False, "no gateway request is made without a declared CARLA gateway target")
     check("platform_execution_transport", transport_enabled,
           "explicit external-step transport is enabled; no automatic algorithm loop or recording is implied" if transport_enabled
           else "production execution transport is disabled; no initialize/start/step/control/recording request will be sent")

@@ -6,10 +6,12 @@ reboot stopped the manually started backend and frontend. This makes both
 services start on boot and restart if they crash.
 
 - `aw-hil-platform-api.service` — FastAPI backend on :8000, runs
-  `services/platform-api/run.sh` (uvicorn, DemoAdapter).
+  `services/platform-api/run.sh` (uvicorn, CARLA gateway client).
 - `aw-hil-sim-workstation.service` — vite preview on :4173, starts after
   the backend, proxies `/api` and `/ws` to `http://localhost:8000`
   (see `apps/sim-workstation/vite.config.ts`).
+
+Configure a reachable 8001 gateway using `AW_HIL_CARLA_GATEWAY_URL` and the workstation's `VITE_ENGINE_BACKEND_URL` in the respective service environment.
 
 Install (once, as root): `sudo bash deploy/systemd/install.sh`
 

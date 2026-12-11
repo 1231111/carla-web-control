@@ -12,7 +12,6 @@ import Workstation from './Workstation.vue'
 vi.mock('../../../api', () => ({
   api: {
     getEngineStatus: vi.fn(),
-    connect: vi.fn(),
     startRun: vi.fn(),
     createRun: vi.fn(),
     getRun: vi.fn(),
@@ -46,15 +45,12 @@ async function flushMicrotasks() {
   for (let i = 0; i < 100; i++) await Promise.resolve()
 }
 
-function mockDemoBoot() {
+function mockCarlaObservation() {
   vi.mocked(api.getEngineStatus).mockResolvedValue(
-    fakeEngineStatus({ connected: true, adapter: 'demo', status: 'running',
-      runRecord: fakeRunRecord({ runId: 'run-test', state: 'RUNNING' }) }),
+    fakeEngineStatus({ connected: true, adapter: 'carla', status: 'running',
+      runRecord: fakeRunRecord({ engine: 'carla', runId: 'run-test', state: 'RUNNING' }) }),
   )
-  vi.mocked(api.connect).mockResolvedValue(
-    fakeEngineStatus({ connected: true, adapter: 'DemoAdapter', status: 'running' }),
-  )
-  vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ runId: 'run-test', state: 'RUNNING' }))
+  vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ engine: 'carla', runId: 'run-test', state: 'RUNNING' }))
   vi.mocked(api.getRunState).mockResolvedValue(fakeRunState())
 }
 
@@ -82,8 +78,8 @@ afterEach(() => {
 })
 
 describe('Workstation shell', () => {
-  it('挂载不崩；顶栏/工具栏/对象树/属性/底部/状态栏齐全；Demo 运行后树里出现真实 NPC', async () => {
-    mockDemoBoot()
+  it('挂载不崩；顶栏/工具栏/对象树/属性/底部/状态栏齐全；CARLA 已运行时树里出现真实 NPC', async () => {
+    mockCarlaObservation()
     const wrapper = mount(Workstation, { global: { plugins: [pinia, router] } })
     await flushMicrotasks()
     // 对象树每 1 s 重建一次；推进时钟让它取到 boot 后的状态。
@@ -92,7 +88,6 @@ describe('Workstation shell', () => {
 
     const sim = useSimulationStore()
     expect(sim.connected).toBe(true)
-    expect(api.connect).not.toHaveBeenCalled()
     expect(api.startRun).not.toHaveBeenCalled()
     expect(sim.state?.frameId).toBe(100)
     expect(wrapper.find('[data-testid="ws-tree-pane"]').exists()).toBe(true)
@@ -107,7 +102,7 @@ describe('Workstation shell', () => {
   })
 
   it('jsdom 无 WebGL：显示 3D 渲染不可用横幅，不误报后端断开', async () => {
-    mockDemoBoot()
+    mockCarlaObservation()
     const wrapper = mount(Workstation, { global: { plugins: [pinia, router] } })
     await flushMicrotasks()
     await wrapper.vm.$nextTick()
@@ -121,7 +116,7 @@ describe('Workstation shell', () => {
     wrapper.unmount()
   })
 
-  it('后端连不上：显示断开横幅，带 Retry', async () => {
+  it('后端连不上：显示断开横幅，提供状态刷新', async () => {
     vi.mocked(api.getEngineStatus).mockRejectedValue(new Error('ECONNREFUSED'))
     const wrapper = mount(Workstation, { global: { plugins: [pinia, router] } })
     await flushMicrotasks()
@@ -130,7 +125,7 @@ describe('Workstation shell', () => {
     const sim = useSimulationStore()
     expect(sim.connected).toBe(false)
     expect(wrapper.find('[data-testid="disconnected-banner"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('Retry')
+    expect(wrapper.text()).toContain('刷新引擎状态')
     wrapper.unmount()
   })
 
@@ -139,14 +134,13 @@ describe('Workstation shell', () => {
     const wrapper = mount(Workstation, { global: { plugins: [pinia, router] } })
     await flushMicrotasks()
     expect(useSimulationStore().connected).toBe(false)
-    expect(api.connect).not.toHaveBeenCalled()
     expect(api.startRun).not.toHaveBeenCalled()
     expect(api.getRunState).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 
   it('未保存退出：点退出弹三选；点“放弃更改，直接退出”回管理首页', async () => {
-    mockDemoBoot()
+    mockCarlaObservation()
     const ws = useWorkstationStore()
     const wrapper = mount(Workstation, {
       global: { plugins: [pinia, router] },
@@ -178,7 +172,7 @@ describe('Workstation shell', () => {
   })
 
   it('对象树折叠后出现展开按钮；LiDAR 折叠后驾驶视口占满', async () => {
-    mockDemoBoot()
+    mockCarlaObservation()
     const ws = useWorkstationStore()
     const wrapper = mount(Workstation, { global: { plugins: [pinia, router] } })
     await flushMicrotasks()

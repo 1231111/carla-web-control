@@ -152,24 +152,21 @@ describe('environmentCrossWarnings', () => {
 })
 
 describe('ENVIRONMENT_CAPABILITY', () => {
-  it('覆盖 8 项能力，每项有 Demo/CARLA 级别与说明', () => {
+  it('覆盖 8 项能力，每项有 CARLA 级别与说明', () => {
     expect(ENVIRONMENT_CAPABILITY).toHaveLength(8)
     for (const row of ENVIRONMENT_CAPABILITY) {
-      expect(['supported', 'partial', 'unsupported']).toContain(row.demo)
       expect(['supported', 'partial', 'unsupported']).toContain(row.carla)
       expect(row.note.length).toBeGreaterThan(0)
     }
   })
 
-  it('附着系数：Demo 支持，CARLA 不支持', () => {
+  it('附着系数：CARLA 不支持', () => {
     const row = ENVIRONMENT_CAPABILITY.find((r) => r.key === 'roadFriction')!
-    expect(row.demo).toBe('supported')
     expect(row.carla).toBe('unsupported')
   })
 
-  it('天气：Demo 支持，CARLA 部分支持', () => {
+  it('天气：CARLA 部分支持', () => {
     const row = ENVIRONMENT_CAPABILITY.find((r) => r.key === 'weather')!
-    expect(row.demo).toBe('supported')
     expect(row.carla).toBe('partial')
   })
 

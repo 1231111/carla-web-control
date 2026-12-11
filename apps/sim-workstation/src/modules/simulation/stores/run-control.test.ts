@@ -111,14 +111,11 @@ describe('P13 Run 控制（simulation store）', () => {
     expect(created.canRetry).toBe(false)
   })
 
-  it('绑定显示：场景名 + 版本；Demo 标演示；未绑定显示“未绑定场景”', () => {
+  it('绑定显示：场景名 + 版本；未绑定显示“未绑定场景”', () => {
     const sim = setRecord('RUNNING')
     expect(sim.runBindingLabel).toBe('Urban Intersection v2')
-    expect(sim.isDemoRun).toBe(true)
     const unbound = setRecord('READY', { scenarioId: null, scenarioName: null, version: null })
     expect(unbound.runBindingLabel).toBe('未绑定场景')
-    const carla = setRecord('RUNNING', { engine: 'carla' })
-    expect(carla.isDemoRun).toBe(false)
   })
 
   it('manualWaiting：仅 manual 且未开始、未完成的参与者；门禁随状态变化', () => {

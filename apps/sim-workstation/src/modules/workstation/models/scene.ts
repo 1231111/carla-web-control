@@ -11,7 +11,6 @@ import type { SceneSnapshot } from '../../simulation/models/scene'
 
 export async function saveScene(
   edit: SceneEditState,
-  engine: 'DEMO' | 'CARLA',
   savedScenarioId: string | null,
   snapshot?: SceneSnapshot,
 ): Promise<ScenarioSummary> {
@@ -19,7 +18,7 @@ export async function saveScene(
     name: edit.name,
     category: 'urban',
     tags: ['workstation'],
-    engine,
+    engine: 'CARLA',
     map: { mapId: edit.mapId },
     environment: { weather: edit.environment.weather, roadFriction: edit.environment.friction },
     // P12：快照随保存一起下发（P06–P11 的全部草稿已合并进快照）；

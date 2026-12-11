@@ -47,9 +47,6 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
                     "versionId": self.version["id"], "algorithmVersionId": "r02-alg@v1"}
 
     async def asyncTearDown(self):
-        task = self.manager._loop_task
-        if task is not None and not task.done():
-            task.cancel(); await asyncio.gather(task, return_exceptions=True)
         self.stack.close()
 
     def checks(self, report):
@@ -59,7 +56,6 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         routes = {
             "": "create_run", "/start": "start_run", "/pause": "pause_run", "/resume": "resume_run",
             "/stop": "stop_run", "/step": "step_once", "/restart": "restart_run", "/fixture/retry": "retry_run",
-            "/participants/fixture/trigger": "trigger_participant",
         }
         manager = Mock(run_record={"id": "fixture", "state": "READY"}, snapshot=AsyncMock(return_value={"status": "ready"}))
         for method in routes.values():
@@ -92,18 +88,12 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(await call("POST", route, authorized), 200)
                     self.assertEqual(dispatch.await_count, 3)
             self.assertEqual(await call("GET", "/fixture", "run-role-viewer"), 200)
+            self.assertEqual(await call("POST", "/participants/fixture/trigger", "run-role-viewer"), 403)
+            self.assertEqual(await call("POST", "/participants/fixture/trigger", "run-role-operator"), 410)
 
     def forbid_adapter(self):
-        adapter = Mock()
-        for name in ("connect", "start_run", "load_scenario", "set_environment", "step",
-                     "pause_run", "resume_run", "stop_run", "apply_vehicle_control", "disconnect"):
-            setattr(adapter, name, AsyncMock(side_effect=AssertionError(f"unexpected adapter {name}")))
-        adapter.snapshot.side_effect = AssertionError("Demo snapshot must not be associated with gateway")
-        self.manager.adapter = adapter
-        self.stack.enter_context(patch.object(main, "_connect_demo", AsyncMock(side_effect=AssertionError("Demo fallback forbidden"))))
-        self.stack.enter_context(patch.object(main, "_connect_carla", AsyncMock(side_effect=AssertionError("old CARLA adapter forbidden"))))
-        self.stack.enter_context(patch.object(self.manager, "_snapshot_to_run_config", Mock(side_effect=AssertionError("legacy config branch forbidden"))))
-        return adapter
+        for name in ("adapter", "demo", "carla", "sensor_suite"):
+            self.assertFalse(hasattr(self.manager, name), name)
 
     async def test_preflight_has_no_business_side_effects_and_freezes_complete_bindings(self):
         before = copy.deepcopy(self.task)
@@ -129,8 +119,8 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.replay.save.assert_not_called(); self.auto_evaluate.assert_not_called()
 
     async def test_gateway_create_start_retry_restart_and_actions_never_call_demo(self):
-        adapter = self.forbid_adapter()
-        self.manager.run_id = "old-demo-execution"
+        self.forbid_adapter()
+        self.manager.run_id = "old-execution"
         self.manager.run_record = {"state": "COMPLETED"}
         record = await self.manager.create_run(self.cfg)
         self.assertEqual(record["engine"], "carla-gateway")
@@ -146,14 +136,10 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(status["adapter"], "carla-gateway"); self.assertIsNone(status["run"])
         for action in (lambda: self.manager.start_run({}), self.manager.restart_run,
                        self.manager.pause_run, self.manager.resume_run, self.manager.stop_run,
-                       self.manager.step_once, lambda: self.manager.trigger_participant("id"),
-                       self.manager.disconnect, lambda: self.manager._begin_execution(record)):
+                       self.manager.step_once):
             with self.assertRaises(HTTPException): await action()
         record["state"] = "FAILED"  # isolated failure fixture, not a real execution
         self.assertEqual((await self.manager.retry_run(record["id"]))["state"], "CREATED")
-        for call in adapter.mock_calls:
-            self.fail(f"adapter was called: {call}")
-        self.assertIsNone(self.manager._recorder)
         self.replay.save.assert_not_called(); self.auto_evaluate.assert_not_called()
 
     async def test_retry_retains_scene_algorithm_and_identity_even_when_stores_change(self):
@@ -225,12 +211,18 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         for target in (False, "CARLA", "", "carla", {}, []):
             with self.subTest(target=target), self.assertRaises((ValueError, HTTPException)):
                 await self.manager.create_run({"executionTarget": target})
-        for target in (None, "demo"):
-            report = await self.manager.execution_preflight({"executionTarget": target})
-            self.assertFalse(report["executionReady"])
+        report = await self.manager.execution_preflight({"executionTarget": None})
+        self.assertFalse(report["executionReady"])
+        with self.assertRaises((ValueError, HTTPException)):
+            await self.manager.execution_preflight({"executionTarget": "demo"})
         self.gateway.observe.assert_not_awaited()
-        with self.assertRaises(HTTPException): await main.engine_connect(EngineConnect(adapter="carla-gateway"))
+        with self.assertRaises(HTTPException) as retired:
+            await main.engine_connect(EngineConnect(adapter="demo"))
+        self.assertEqual(retired.exception.status_code, 410)
         self.gateway.observe.assert_not_awaited()
+        connected = (await main.engine_connect(EngineConnect(adapter="carla-gateway")))["data"]
+        self.assertEqual(connected["adapter"], "carla-gateway")
+        self.gateway.observe.assert_awaited_once()
 
     async def test_task_submit_carries_target_algorithm_and_does_not_mutate_task_on_block(self):
         self.forbid_adapter()
@@ -270,18 +262,6 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(report["binding"]["algorithm"])
         self.assertFalse(self.checks(report)["algorithm_binding"]["passed"])
 
-    async def test_explicit_demo_and_legacy_compatibility_stay_labelled_and_target_cannot_change(self):
-        record = await self.manager.create_run({"executionTarget": "demo"})
-        self.assertEqual(record["state"], "READY")
-        self.assertEqual(record["targetOrigin"], "explicit")
-        with self.assertRaises(HTTPException):
-            await self.manager.start_run({"executionTarget": "carla-gateway"})
-        await self.manager.stop_run()
-        record = await self.manager.create_run({})
-        self.assertIsNone(record["executionTarget"])
-        self.assertEqual(record["targetOrigin"], "legacy")
-        self.gateway.observe.assert_not_awaited()
-
     async def test_concurrent_creation_has_no_queue_or_manager_overwrite(self):
         entered, gate = asyncio.Event(), asyncio.Event()
         async def slow():
@@ -290,7 +270,7 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.gateway.observe.side_effect = slow
         pending = asyncio.create_task(self.manager.create_run(self.cfg))
         await entered.wait()
-        with self.assertRaises(HTTPException): await self.manager.create_run({"executionTarget": "demo"})
+        with self.assertRaises(HTTPException): await self.manager.create_run(self.cfg)
         gate.set()
         self.assertEqual((await pending)["executionTarget"], "carla-gateway")
 
@@ -328,88 +308,8 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(record, frozen)
         self.assertEqual(self.gateway.observe.await_count, observed)
 
-    async def test_concurrent_start_is_rejected_before_second_adapter_call(self):
-        record = await self.manager.create_run({"executionTarget": "demo"})
-        entered, gate = asyncio.Event(), asyncio.Event()
-        async def slow(config):
-            entered.set(); await gate.wait()
-            return {"runId": "isolated-fixture-execution"}
-        start = AsyncMock(side_effect=slow)
-        self.stack.enter_context(patch.object(self.manager.adapter, "start_run", start))
-        self.stack.enter_context(patch.object(self.manager, "_loop", AsyncMock()))
-        pending = asyncio.create_task(self.manager.start_run({}))
-        await entered.wait()
-        with self.assertRaises(HTTPException): await self.manager.start_run({"durationSec": 10})
-        self.assertIsNone(record["durationSec"])
-        self.assertIsNone(record["runId"])
-        self.assertEqual(start.await_count, 1)
-        gate.set()
-        self.assertEqual((await pending)["state"], "RUNNING")
-        self.assertEqual(start.await_count, 1)
-
-    async def test_cancelled_adapter_start_is_unknown_and_does_not_claim_execution(self):
-        record = await self.manager.create_run({"executionTarget": "demo"})
-        entered = asyncio.Event()
-        async def blocked(config):
-            entered.set(); await asyncio.Event().wait()
-        self.stack.enter_context(patch.object(self.manager.adapter, "start_run", AsyncMock(side_effect=blocked)))
-        pending = asyncio.create_task(self.manager.start_run({}))
-        await entered.wait(); pending.cancel()
-        with self.assertRaises(asyncio.CancelledError): await pending
-        self.assertEqual(record["state"], "FAILED")
-        self.assertIn("unknown", record["stateReason"])
-        self.assertIsNone(record["runId"])
-        self.assertIsNone(self.manager._recorder)
-        self.assertTrue(self.manager._start_outcome_unknown)
-        with self.assertRaises(HTTPException): await self.manager.start_run({"executionTarget": "demo"})
-        with self.assertRaises(HTTPException): await self.manager.create_run({"executionTarget": "demo"})
-
-    async def test_start_revalidates_record_ownership_after_awaiting_adapter_lock(self):
-        record = await self.manager.create_run({"executionTarget": "demo"})
-        start = self.stack.enter_context(patch.object(self.manager.adapter, "start_run", AsyncMock()))
-        await self.manager.lock.acquire()
-        pending = asyncio.create_task(self.manager.start_run({}))
-        await asyncio.sleep(0)
-        self.manager.run_record = copy.deepcopy(record)
-        self.manager.lock.release()
-        with self.assertRaises(HTTPException): await pending
-        start.assert_not_awaited()
-        self.assertEqual(record["state"], "READY")
-
-    async def test_invalid_start_receipts_never_leave_ready_for_duplicate_execution(self):
-        for receipt in (None, {}, {"runId": None}, {"runId": True}, {"runId": ""}, {"runId": " "}, {"runId": "x" * 257}):
-            with self.subTest(receipt=receipt):
-                isolated = main.EngineManager()
-                with patch.object(main, "manager", isolated):
-                    record = await isolated.create_run({"executionTarget": "demo"})
-                    with patch.object(isolated.adapter, "start_run", AsyncMock(return_value=receipt)) as start:
-                        with self.assertRaises(HTTPException): await isolated.start_run({})
-                        self.assertEqual(record["state"], "FAILED")
-                        self.assertIn("unknown", record["stateReason"])
-                        self.assertTrue(isolated._start_outcome_unknown)
-                        self.assertIsNone(record["runId"])
-                        self.assertIsNone(isolated._recorder)
-                        with self.assertRaises(HTTPException): await isolated.start_run({})
-                        with self.assertRaises(HTTPException): await isolated.create_run({"executionTarget": "demo"})
-                        self.assertEqual(start.await_count, 1)
-
-    async def test_exception_after_adapter_submission_is_unknown_without_retry(self):
-        for exception in (HTTPException(503, "fixture error after submitted write"), RuntimeError("fixture native error")):
-            with self.subTest(exception=type(exception).__name__):
-                isolated = main.EngineManager()
-                with patch.object(main, "manager", isolated):
-                    record = await isolated.create_run({"executionTarget": "demo"})
-                    with patch.object(isolated.adapter, "start_run", AsyncMock(side_effect=exception)) as start:
-                        with self.assertRaises(HTTPException): await isolated.start_run({})
-                        self.assertEqual(record["state"], "FAILED")
-                        self.assertTrue(isolated._start_outcome_unknown)
-                        self.assertIsNone(record["runId"])
-                        self.assertIsNone(isolated._recorder)
-                        with self.assertRaises(HTTPException): await isolated.start_run({})
-                        self.assertEqual(start.await_count, 1)
-
     async def test_gateway_run_cannot_sample_demo_for_evaluation_or_stream(self):
-        adapter = self.forbid_adapter()
+        self.forbid_adapter()
         record = await self.manager.create_run(self.cfg)
         # Even an inconsistent caller-supplied execution ID cannot open the
         # Demo sampler for a record whose immutable target is the gateway.
@@ -424,7 +324,6 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         await main.ws_run(socket, "fixture")
         socket.close.assert_awaited_once_with(code=4409)
         self.assertEqual(socket.send_json.await_args.args[0]["type"], "error")
-        self.assertEqual(adapter.mock_calls, [])
 
     async def test_algorithm_protocol_and_contract_updates_preserve_previous_configuration(self):
         self.stack.enter_context(patch.object(main, "_require_perm", return_value={"id": "fixture"}))

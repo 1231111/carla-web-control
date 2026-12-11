@@ -899,7 +899,7 @@ export const useWorkstationStore = defineStore('workstation', () => {
 
   /**
    * 车辆的有效编辑视图（草稿叠加在实时/默认值上，供属性面板显示）。
-   * - 模型：草稿 > 自车按引擎（Demo Ferrari 488 / CARLA Tesla Model 3）> NPC 的 type；
+   * - 模型：草稿 > 自车按引擎（编辑预览模型 / CARLA Tesla Model 3）> NPC 的 type；
    * - 行为：草稿 > 'cruise'（实时运行不跟踪单车行为）；
    * - 路线：草稿 > null；
    * - 动力学：仅自车（默认值 + 草稿合并）；NPC 返回 null（NPC 用运动学跟驰，见 A65）。
@@ -968,7 +968,7 @@ export const useWorkstationStore = defineStore('workstation', () => {
       const err = validateVehicleBehavior(patch.behavior)
       if (err) return { ok: false, error: err }
     }
-    if (patch.routeId !== undefined && patch.routeId !== null && patch.routeId !== 'route-demo') {
+    if (patch.routeId !== undefined && patch.routeId !== null) {
       return { ok: false, error: `未知路线 ${patch.routeId}` }
     }
     // 先算出合并后的动力学草稿（undefined 表示“取消覆盖、恢复默认值”，须删键，
@@ -1651,7 +1651,7 @@ export const useWorkstationStore = defineStore('workstation', () => {
     const tree = buildObjectTree(
       sim.state,
       { hiddenNpcIds: hiddenNpcIds.value, lockedIds: lockedIds.value },
-      { isCarla: sim.isCarla, routeSet: sim.routeSet },
+      { isCarla: sim.isCarla },
       treeDraft.value,
     )
     const base = captureSnapshot(getSceneEditState(), sim.state, {
@@ -1722,7 +1722,6 @@ export const useWorkstationStore = defineStore('workstation', () => {
 
   /** 保存当前场景到后端（新场景创建 / 已保存场景覆盖工作草稿）；失败返回 false 并保留编辑内容与脏位。 */
   async function saveScene(): Promise<boolean> {
-    const sim = useSimulationStore()
     saving.value = true
     saveError.value = ''
     validationIssues.value = []
@@ -1736,7 +1735,6 @@ export const useWorkstationStore = defineStore('workstation', () => {
       }
       const saved = await saveSceneService(
         getSceneEditState(),
-        sim.isCarla ? 'CARLA' : 'DEMO',
         savedScenarioId.value,
         snapshot,
       )
@@ -1761,7 +1759,6 @@ export const useWorkstationStore = defineStore('workstation', () => {
       saveError.value = '场景名称不能为空'
       return false
     }
-    const sim = useSimulationStore()
     saving.value = true
     saveError.value = ''
     validationIssues.value = []
@@ -1775,7 +1772,6 @@ export const useWorkstationStore = defineStore('workstation', () => {
       }
       const saved = await saveSceneService(
         { ...getSceneEditState(), name: trimmed },
-        sim.isCarla ? 'CARLA' : 'DEMO',
         null,
         snapshot,
       )

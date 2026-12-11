@@ -58,7 +58,7 @@ describe('tender source provenance and complete technical coverage', () => {
       expect(item.status).not.toBe('real')
     }
     expect(byBlock.get('B1158')?.status).toBe('not-connected')
-    expect(byBlock.get('B1140')?.status).toBe('demo')
+    expect(byBlock.get('B1140')?.status).toBe('not-connected')
     expect(byBlock.get('B1130')?.status).toBe('unverified')
   })
 

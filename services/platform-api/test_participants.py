@@ -1,33 +1,8 @@
-"""P09 traffic-participant tests — stdlib only (unittest + urllib).
-
-Run from services/platform-api:
-    ../../.venv/bin/python -m unittest test_participants -v
-    # or: ../../.venv/bin/python test_participants.py
-
-No new dependencies: the HTTP tests start a real uvicorn subprocess
-on 127.0.0.1:8125 (httpx / TestClient are NOT installed in this venv).
-Port 8123 belongs to test_precision.py, 8124 to test_scene_model.py.
-
-Covered (P09 gate):
-- pedestrian / cyclist constant-speed waypoint walking
-- trigger start: time / distance / manual-wait / none
-- finish: stop at the last waypoint; loop restarts the trajectory
-- no trajectory => stationary even when triggered
-- RunState (snapshot) includes participants with live state
-- determinism: same seed + participants => identical state hash;
-  a run without participants hashes exactly like a pre-P09 run
-  (participants only contribute to the hash when present)
-- pedestrian collision reuses the SAT body check (no new model)
-- run/start validation: kind 'vehicle' rejected, per-kind speed limit,
-  bad trigger rejected, >32 participants rejected
-- scenario validation rejects a bad participant (speed / trigger /
-  trajectory) with a field-level path
-"""
+"""Traffic participant schema and scenario HTTP validation."""
 
 from __future__ import annotations
 
 import json
-import math
 import os
 import subprocess
 import sys
@@ -37,12 +12,8 @@ import unittest
 import urllib.error
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from app.scene_models import MAX_PARTICIPANTS_PER_RUN, validate_participant_configs
 
-from app.scene_models import (  # noqa: E402
-    MAX_PARTICIPANTS_PER_RUN, validate_participant_configs,
-)
-from app.simulation import DemoSimulation  # noqa: E402
 
 TEST_PORT = 8125
 BASE = f"http://127.0.0.1:{TEST_PORT}"
@@ -92,144 +63,11 @@ def bike(pid="bike-1", **kw):
     return cfg
 
 
-class TestParticipantMotion(unittest.TestCase):
-    def test_constant_speed_waypoint_walk(self):
-        """A triggered pedestrian covers speed * time along the segment."""
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[ped()])
-        sim.status = "running"
-        for _ in range(20):  # 1.0 s at 1.2 m/s -> 1.2 m west
-            sim.step()
-        p = sim.participants[0]
-        self.assertTrue(p.active)
-        self.assertAlmostEqual(p.x, 12.0 - 1.2, places=2)
-        self.assertAlmostEqual(p.y, 3.5, places=2)
-        self.assertAlmostEqual(p.yaw, 180.0, places=1)
-
-    def test_time_trigger_waits(self):
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(trigger={"type": "time", "atSeconds": 5.0})])
-        sim.status = "running"
-        for _ in range(60):  # 3.0 s < 5.0 s
-            sim.step()
-        p = sim.participants[0]
-        self.assertFalse(p.active)
-        self.assertAlmostEqual(p.x, 12.0, places=3)
-        for _ in range(60):  # 6.0 s total >= 5.0 s
-            sim.step()
-        self.assertTrue(p.active)
-        self.assertLess(p.x, 12.0)
-
-    def test_distance_trigger_waits_for_ego(self):
-        # Pedestrian far ahead on the ego lane; ego drives toward it.
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(pose={"x": 3.5, "y": -55.0, "yaw": 0.0},
-                trajectory=[{"x": 3.5, "y": -55.0}, {"x": 3.5, "y": -40.0}],
-                trigger={"type": "distance", "withinM": 5.0})])
-        sim.status = "running"
-        for _ in range(20):  # ego still > 5 m away
-            sim.step()
-        self.assertFalse(sim.participants[0].active)
-        for _ in range(200):  # ego closes in
-            sim.step()
-        self.assertTrue(sim.participants[0].active)
-
-    def test_manual_trigger_never_auto_activates(self):
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(trigger={"type": "manual"})])
-        sim.status = "running"
-        for _ in range(200):  # 10 s
-            sim.step()
-        p = sim.participants[0]
-        self.assertFalse(p.active)
-        self.assertAlmostEqual(p.x, 12.0, places=3)
-
-    def test_finish_stops_at_last_waypoint(self):
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(speedMps=3.0,
-                trajectory=[{"x": 12.0, "y": 3.5}, {"x": 9.0, "y": 3.5}])])
-        sim.status = "running"
-        for _ in range(100):  # 5 s, far beyond the 1 s walk
-            sim.step()
-        p = sim.participants[0]
-        self.assertTrue(p.finished)
-        self.assertAlmostEqual(p.x, 9.0, places=3)
-        self.assertAlmostEqual(p.y, 3.5, places=3)
-
-    def test_loop_restarts_trajectory(self):
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(speedMps=3.0, loop=True,
-                trajectory=[{"x": 12.0, "y": 3.5}, {"x": 9.0, "y": 3.5}])])
-        sim.status = "running"
-        for _ in range(30):  # 1.5 s: 1 s to finish, 0.5 s back toward start
-            sim.step()
-        p = sim.participants[0]
-        self.assertFalse(p.finished)
-        self.assertAlmostEqual(p.wp_index, 0)
-        self.assertGreater(p.x, 9.0)
-
-    def test_no_trajectory_stays_still(self):
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(trajectory=[])])
-        sim.status = "running"
-        for _ in range(100):
-            sim.step()
-        p = sim.participants[0]
-        self.assertTrue(p.active)
-        self.assertFalse(p.finished)
-        self.assertAlmostEqual(p.x, 12.0, places=3)
-
-    def test_snapshot_includes_participants(self):
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[ped(), bike()])
-        sim.status = "running"
-        snap = sim.snapshot()
-        self.assertIn("participants", snap)
-        self.assertEqual(len(snap["participants"]), 2)
-        first = snap["participants"][0]
-        self.assertEqual(first["kind"], "pedestrian")
-        self.assertEqual(first["triggerType"], "none")
-        self.assertIn("waypointIndex", first)
-        self.assertIn("finished", first)
-
-    def test_determinism_with_participants(self):
-        def run_hash():
-            sim = DemoSimulation(seed=42, npc_count=0, participants=[ped(), bike()])
-            sim.status = "running"
-            for _ in range(100):
-                sim.step()
-            return sim.state_hash()
-        self.assertEqual(run_hash(), run_hash())
-
-    def test_no_participants_hash_unchanged(self):
-        """A participant-free run hashes exactly like a pre-P09 run:
-        same seed, same steps, same hash with and without the feature."""
-        def run_hash(participants):
-            sim = DemoSimulation(seed=42, npc_count=0, participants=participants)
-            sim.status = "running"
-            for _ in range(100):
-                sim.step()
-            return sim.state_hash()
-        self.assertEqual(run_hash([]), run_hash(None))
-
-    def test_pedestrian_collision_reuses_sat(self):
-        # Pedestrian standing on the ego lane; ego drives north into it.
-        sim = DemoSimulation(seed=42, npc_count=0, participants=[
-            ped(pose={"x": 3.5, "y": -60.0, "yaw": 0.0}, trajectory=[],
-                trigger={"type": "none"})])
-        sim.status = "running"
-        for _ in range(200):  # 10 s
-            sim.step()
-        self.assertGreaterEqual(sim.collisions, 1)
-        kinds = [e["type"] for e in sim.events]
-        self.assertIn("collision", kinds)
-
-
 class TestParticipantValidation(unittest.TestCase):
     def test_valid_config_passes(self):
         self.assertEqual(validate_participant_configs([ped(), bike()]), [])
 
-    def test_vehicle_kind_rejected_by_run_start_not_here(self):
-        # validate_participant_configs only checks the model layer;
-        # the 'vehicle' rejection lives in EngineManager.start_run.
+    def test_generic_participant_schema_supports_vehicle_kind(self):
         issues = validate_participant_configs([ped(kind="vehicle")])
         self.assertEqual(issues, [])
 
@@ -301,46 +139,6 @@ class TestParticipantHttp(unittest.TestCase):
         if cls.proc:
             cls.proc.terminate()
             cls.proc.wait(timeout=10)
-
-    def setUp(self):
-        try:
-            http("POST", "/api/v1/engine/run/stop", {})
-        except Exception:
-            pass
-
-    def _start(self, participants):
-        return http("POST", "/api/v1/engine/run/start",
-                    {"npcCount": 0, "seed": 42, "participants": participants})
-
-    def test_run_with_participants_moves(self):
-        status, body = self._start([ped(), bike()])
-        self.assertEqual(status, 200, body)
-        time.sleep(0.6)
-        status, body = http("GET", "/api/v1/engine/run/state")
-        self.assertEqual(status, 200, body)
-        snap = body["data"]
-        self.assertIn("participants", snap)
-        self.assertEqual(len(snap["participants"]), 2)
-        ped_state = snap["participants"][0]
-        self.assertTrue(ped_state["active"])
-        self.assertLess(ped_state["x"], 12.0)
-
-    def test_run_start_rejects_vehicle_kind(self):
-        status, body = self._start([ped(kind="vehicle")])
-        self.assertEqual(status, 400, body)
-
-    def test_run_start_rejects_pedestrian_speed(self):
-        status, body = self._start([ped(speedMps=5.0)])
-        self.assertEqual(status, 400, body)
-
-    def test_run_start_rejects_bad_trigger(self):
-        status, body = self._start([ped(trigger={"type": "voice"})])
-        self.assertEqual(status, 400, body)
-
-    def test_run_start_rejects_too_many(self):
-        many = [ped(pid=f"ped-{i}") for i in range(33)]
-        status, body = self._start(many)
-        self.assertEqual(status, 400, body)
 
     def test_scenario_validation_rejects_bad_participant(self):
         # P05 POST /scenarios with a bad participant -> 400, field-level.

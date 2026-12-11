@@ -60,7 +60,7 @@ describe('测试计划与任务独立页面', () => {
     expect(api.submitTestTask).not.toHaveBeenCalled()
     wrapper.unmount()
   })
-  it('新任务默认CARLA，显式DEMO可选；保存目标与版本参数，挂载不预检/提交', async () => {
+  it('新任务固定 CARLA；保存目标与版本参数，挂载不预检/提交', async () => {
     const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), ElementPlus] } })
     await flushPromises(); expect(api.getTestTaskPreflight).not.toHaveBeenCalled(); expect(api.submitTestTask).not.toHaveBeenCalled()
     vi.mocked(api.listScenarioVersions).mockResolvedValue({ versions: [{ id: 'ver-1', version: 'v2' }] } as any)
@@ -69,6 +69,8 @@ describe('测试计划与任务独立页面', () => {
     const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
     const target = dialog.findAllComponents(AwSelect).find(s => s.props('ariaLabel') === '测试任务执行目标')!
     expect(target.props('modelValue')).toBe('carla-gateway')
+    expect(target.props('options')).toEqual([{ label: 'CARLA 真实引擎网关', value: 'carla-gateway' }])
+    await target.vm.$emit('update:modelValue', 'demo')
     const selects = dialog.findAllComponents(AwSelect)
     await selects[0].vm.$emit('update:modelValue', 'proj-1')
     await selects[1].vm.$emit('update:modelValue', 'scenario-1'); await selects[1].vm.$emit('change', 'scenario-1'); await flushPromises()
@@ -78,14 +80,7 @@ describe('测试计划与任务独立页面', () => {
     await versionInput.vm.$emit('update:modelValue', '2')
     await dialog.vm.$emit('confirm'); await flushPromises()
     expect(api.createTestTask).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'proj-1', scenarioVersionId: 'ver-1', algorithmVersionId: 'algorithm-1@v2', executionConfig: expect.objectContaining({ executionTarget: 'carla-gateway', seed: 42, timeScale: 1 }) }))
-    await wrapper.get('[data-testid="tasks-new"]').trigger('click'); await flushPromises()
-    const nextDialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
-    const nextSelects = nextDialog.findAllComponents(AwSelect)
-    await nextSelects[0].vm.$emit('update:modelValue', 'proj-1'); await nextSelects[1].vm.$emit('update:modelValue', 'scenario-1'); await nextSelects[1].vm.$emit('change', 'scenario-1'); await flushPromises()
-    await nextSelects[2].vm.$emit('update:modelValue', 'ver-1')
-    await nextSelects.find(s => s.props('ariaLabel') === '测试任务执行目标')!.vm.$emit('update:modelValue', 'demo')
-    await nextDialog.vm.$emit('confirm'); await flushPromises()
-    expect(api.createTestTask).toHaveBeenLastCalledWith(expect.objectContaining({ executionConfig: expect.objectContaining({ executionTarget: 'demo' }) }))
+
     wrapper.unmount()
   })
   it('旧任务标未声明，预检只读显示逐项检查与候选，不称已运行；切任务清结果', async () => {

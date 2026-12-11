@@ -355,21 +355,6 @@ class TestHttpPersistence(unittest.TestCase):
         _, detail2 = http("GET", f"/api/v1/scenarios/{sc_id}")
         self.assertEqual(detail2["data"]["snapshot"]["traffic"], [])
 
-    def test_07_environment_unknown_key(self):
-        status, body = http("PUT", "/api/v1/engine/environment",
-                            {"roadFriction": 0.5})
-        self.assertEqual(status, 400, body)
-        fields = _fields(body["data"]["issues"])
-        self.assertIn("roadFriction", fields)
-        status, body = http("PUT", "/api/v1/engine/environment",
-                            {"friction": 0.2, "weather": "clear"})
-        self.assertEqual(status, 200, body)
-        self.assertEqual(body["data"]["friction"], 0.2)
-        # Restore the default environment for the next test file.
-        http("PUT", "/api/v1/engine/environment",
-             {"friction": 0.8, "weather": "clear", "timeOfDay": "day",
-              "rain": 0.0, "fog": 0.0, "snow": 0.0, "roadState": "dry"})
-
     def test_08_unknown_routes(self):
         status, _ = http("GET", "/api/v1/scenarios/no-such-id")
         self.assertEqual(status, 404)

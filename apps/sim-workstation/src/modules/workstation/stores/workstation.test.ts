@@ -84,7 +84,7 @@ describe('useWorkstationStore', () => {
     expect(ok).toBe(true)
     expect(api.createScenario).toHaveBeenCalledTimes(1)
     expect(api.createScenario).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'Urban Intersection', engine: 'DEMO' }),
+      expect.objectContaining({ name: 'Urban Intersection', engine: 'CARLA' }),
     )
     expect(ws.dirty).toBe(false)
     expect(ws.savedScenarioId).toBe('sc-1')
@@ -206,7 +206,7 @@ describe('useWorkstationStore', () => {
     const sim = useSimulationStore()
     sim.state = fakeRunState()
     vi.mocked(confirmDialog).mockResolvedValue(true)
-    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false })
     const target = findTreeNode(tree, 'npc-npc-1')!
     ws.selectNode(target)
     const ok = await ws.deleteNodes([target], 'cat-npc')
@@ -229,7 +229,7 @@ describe('useWorkstationStore', () => {
     vi.mocked(confirmDialog).mockResolvedValue(true)
     ws.remountSensor('sensor-lidar', 'npc-1')
     expect(ws.draftSensorMounts.get('sensor-lidar')).toBe('npc-1')
-    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false })
     const target = findTreeNode(tree, 'npc-npc-1')!
     const ok = await ws.deleteNodes([target], 'cat-npc')
     expect(ok).toBe(true)
@@ -271,7 +271,7 @@ describe('useWorkstationStore', () => {
     const ws = useWorkstationStore()
     const sim = useSimulationStore()
     sim.state = fakeRunState()
-    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false })
     ws.draftDeletedIds = new Set(['npc-npc-1'])
     ws.draftOrder = new Map([['cat-npc', ['npc-npc-2', 'npc-npc-1']]])
     ws.draftSensorMounts = new Map([['sensor-lidar', 'npc-1']])
@@ -894,7 +894,7 @@ describe('P09 交通参与者', () => {
 
   it('对象树：实时参与者出现在行人/非机动车分类中，计数正确', () => {
     const { sim, ws } = setupLive()
-    const tree = buildObjectTree(sim.state, { hiddenNpcIds: new Set(), lockedIds: new Set() }, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(sim.state, { hiddenNpcIds: new Set(), lockedIds: new Set() }, { isCarla: false })
     const ped = tree.find((n) => n.id === 'cat-pedestrian')!
     expect(ped.label).toContain('行人（1）')
     expect(ped.children?.map((c) => c.id)).toContain('ped-ped-1')
@@ -910,7 +910,7 @@ describe('P09 交通参与者', () => {
   it('对象树：无参与者时显示“暂无”占位，不造假实体', () => {
     const sim = useSimulationStore()
     sim.state = fakeRunState()
-    const tree = buildObjectTree(sim.state, { hiddenNpcIds: new Set(), lockedIds: new Set() }, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(sim.state, { hiddenNpcIds: new Set(), lockedIds: new Set() }, { isCarla: false })
     expect(tree.find((n) => n.id === 'cat-pedestrian')!.label).toContain('行人（0）')
     expect(tree.find((n) => n.id === 'cat-bicycle')!.label).toContain('非机动车（0）')
   })
@@ -1021,7 +1021,7 @@ describe('P11 传感器编辑', () => {
 
   it('toSnapshotOverlays：传感器编辑与新增传感器进覆盖层', () => {
     const { ws, sim } = setup()
-    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false, routeSet: false })
+    const tree = buildObjectTree(sim.state, { hiddenNpcIds: ws.hiddenNpcIds, lockedIds: ws.lockedIds }, { isCarla: false })
     ws.applySensorEdit('sensor-lidar-ego', { position: { x: 1.5 }, calibration: { channels: 64 } }, '改 LiDAR')
     const added = ws.addDraftSensor('imu')
     const overlays = ws.toSnapshotOverlays(tree)

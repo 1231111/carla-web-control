@@ -162,10 +162,10 @@ def spawn_ego_vehicle(command: SpawnEgoVehicleRequest):
         return {"ok": False, "error": str(exc)}
 
 
-@router.post("/demo/road")
+@router.post("/scenario/standard-road")
 @_world_mutation
 def create_standard_road_test_scenario(command: CreateRoadTestScenarioRequest):
-    """生成标准道路测试演示场景。"""
+    """在原生 CARLA 世界生成标准道路测试场景。"""
 
     controller_dependencies = require_task_controller_dependencies()
     world = controller_dependencies.ensure_world()
@@ -255,7 +255,7 @@ def create_standard_road_test_scenario(command: CreateRoadTestScenarioRequest):
         controller_dependencies.spawn_camera(True)
         controller_dependencies.record_event(
             "scenario",
-            "道路测试演示场景已生成：被测车辆前方100m内布置行人、障碍物、标志和NPC车辆",
+            "标准道路测试场景已生成：被测车辆前方100m内布置行人、障碍物、标志和NPC车辆",
             {"actors": spawned_entities},
         )
         controller_dependencies.set_last_error(None)
@@ -265,6 +265,6 @@ def create_standard_road_test_scenario(command: CreateRoadTestScenarioRequest):
             "actors": spawned_entities,
         }
     except Exception as exc:
-        logger.exception("生成道路测试演示场景失败")
+        logger.exception("生成标准道路测试场景失败")
         controller_dependencies.set_last_error(str(exc))
         return {"ok": False, "error": str(exc)}

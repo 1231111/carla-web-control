@@ -42,9 +42,9 @@ beforeEach(() => {
 afterEach(() => { views.forEach(view => view.dispose()); views = []; document.body.innerHTML = ''; vi.unstubAllGlobals() })
 
 describe('LiDAR binary renderer, full point count and GPU-only transform', () => {
-  it('keeps Demo at 4000 points and preallocates external interleaved capacity >=200000', () => {
+  it('starts with zero points and preallocates external interleaved capacity >=200000', () => {
     const view = create(), v = internal(view)
-    expect(v.points.geometry.getAttribute('position').count).toBe(4000)
+    expect(v.externalCloud.geometry.drawRange.count).toBe(0)
     expect(view.getExternalStats().capacity).toBeGreaterThanOrEqual(200000)
     const position = v.externalCloud.geometry.getAttribute('position') as THREE.InterleavedBufferAttribute
     const intensity = v.externalCloud.geometry.getAttribute('intensity') as THREE.InterleavedBufferAttribute
@@ -107,18 +107,18 @@ describe('LiDAR binary renderer, full point count and GPU-only transform', () =>
     view.setExternalBinaryFrame(new Float32Array(), metadata(2)); v.render()
     expect(v.externalCloud.geometry.drawRange.count).toBe(0)
     expect(view.getExternalStats().pointCount).toBe(0); expect(ack).toHaveBeenLastCalledWith(2)
-    view.exitExternalMode(); expect(v.points.visible).toBe(true); expect(v.externalCloud.visible).toBe(false)
-    expect(v.points.geometry.drawRange.count).toBe(4000)
+    view.exitExternalMode(); expect(v.externalCloud.visible).toBe(false)
+    expect(v.externalCloud.geometry.drawRange.count).toBe(0)
   })
-  it('CARLA waiting and source reset clear pending points while keeping Demo hidden', () => {
+  it('CARLA waiting and source reset clear pending points without generating replacement points', () => {
     const view = create(), v = internal(view), ack = vi.fn(); view.setFrameConsumedHandler(ack)
     view.setExternalMode(true)
-    expect(v.points.visible).toBe(false); expect(v.externalCloud.geometry.drawRange.count).toBe(0)
+    expect(v.externalCloud.geometry.drawRange.count).toBe(0)
     view.setExternalBinaryFrame(new Float32Array([1, 2, 3, 1]), metadata())
     view.clearExternalFrame(); v.render()
     expect(v.pendingExternal).toBeNull(); expect(v.externalCloud.geometry.drawRange.count).toBe(0)
     expect(view.getExternalStats().pointCount).toBe(0); expect(view.isExternalMode).toBe(true)
-    expect(v.points.visible).toBe(false); expect(ack).not.toHaveBeenCalled()
+    expect(ack).not.toHaveBeenCalled()
     view.setExternalBinaryFrame(new Float32Array(), metadata(2)); v.render()
     expect(ack).toHaveBeenCalledExactlyOnceWith(2)
   })

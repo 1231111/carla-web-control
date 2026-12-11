@@ -31,7 +31,6 @@ export function planStatusLabel(status: string): string {
 
 export function executionTargetLabel(target: unknown): string {
   if (target === 'carla-gateway') return 'CARLA 真实引擎网关'
-  if (target === 'demo') return 'DEMO 演示引擎'
   if (target === null || target === undefined) return '未声明（兼容旧管理引擎）'
   return '未知目标（不可确认）'
 }
@@ -45,7 +44,7 @@ function validatePreflight(value: ExecutionPreflight, task: TestTask): Execution
   const world = (input: unknown) => typeof input === 'string' && /^(?:0|[1-9][0-9]{0,19})$/.test(input)
     && (input.length < 20 || input <= '18446744073709551615')
   const target = task.executionConfig.executionTarget ?? null
-  if (!value || ![null, 'demo', 'carla-gateway'].includes(value.executionTarget) || value.executionTarget !== target
+  if (!value || ![null, 'carla-gateway'].includes(value.executionTarget) || value.executionTarget !== target
       || value.executionReady !== false || typeof value.checkedAt !== 'number' || !Number.isFinite(value.checkedAt) || value.checkedAt < 0
       || !Array.isArray(value.checks) || value.checks.length > 100 || !value.checks.every(check => check && typeof check.name === 'string'
         && typeof check.passed === 'boolean' && typeof check.detail === 'string')

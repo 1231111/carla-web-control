@@ -4,7 +4,7 @@
       AW-HIL <AwStatusTag :status="sim.isCarla ? 'info' : 'warning'" :label="sim.brandTag" />
     </div>
     <div class="scenario" data-testid="topbar-scene">
-      {{ ws.sceneName }} · Town03 Demo
+      {{ ws.sceneName }} · Town03
       <span class="muted">{{ ws.sceneVersion }}</span>
     </div>
     <AwStatusTag
@@ -15,12 +15,11 @@
     <div class="engine" data-testid="topbar-engine">
       Engine: <b>{{ sim.engineLabel }}</b> · {{ sim.wsOpen ? 'WS live' : 'WS down — polling' }}
     </div>
-    <!-- P13：Run 状态与绑定版本（无 Run 时明确显示“未创建 Run”；Demo 标“演示”）。 -->
+    <!-- Run 状态与绑定版本。 -->
     <div class="run-chip" data-testid="topbar-run">
       <template v-if="sim.runRecord">
         Run: <AwStatusTag :status="runTagStatus" :label="sim.runStateText" />
         <span class="muted">{{ sim.runBindingLabel }}</span>
-        <AwStatusTag v-if="sim.isDemoRun" status="warning" label="演示" />
       </template>
       <span v-else class="muted">未创建 Run</span>
     </div>
@@ -349,7 +348,6 @@ async function onImportFile(event: Event) {
   font-size: var(--aw-font-size-sm);
   color: var(--aw-color-text-secondary);
 }
-/* P13：Run 状态 chip（状态标签 + 绑定版本 + 演示标识）。 */
 .run-chip {
   display: flex;
   align-items: center;

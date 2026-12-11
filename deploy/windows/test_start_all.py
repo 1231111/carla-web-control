@@ -81,17 +81,12 @@ class OneClickTests(unittest.TestCase):
         self.assertEqual([name for name, env in self.launched], ["carla", "gateway", "management", "workstation"])
         envs = dict(self.launched)
         self.assertEqual(envs["gateway"]["AW_HIL_CARLA_EXECUTION_KEY"], envs["management"]["AW_HIL_CARLA_EXECUTION_KEY"])
-        self.assertEqual(envs["management"]["AW_HIL_ADAPTER"], "demo")
+        self.assertEqual(envs["management"]["AW_HIL_CARLA_GATEWAY_URL"], app.platform.GATEWAY)
         self.assertEqual(envs["gateway"]["AISTAR_SESSION_CHECKPOINT_FILE"], str(self.directory / "session-resume.json"))
         self.assertEqual(envs["gateway"]["CARLA_TM_PORT"], "8100")
         self.assertEqual(Path(envs["gateway"]["PYTHONPATH"].split(os.pathsep)[0]),
                          app.client_site(app.client_python(self.directory, "1.0")))
         self.assertEqual(self.browser.call_args.args, ("http://127.0.0.1:5173/sim-workstation",))
-
-    def test_demo_then_full_starts_only_missing_engine_and_gateway(self):
-        self.start("demo")
-        self.start()
-        self.assertEqual([name for name, _ in self.launched], ["management", "workstation", "carla", "gateway"])
 
     def test_carla_only_does_not_start_management_or_browser(self):
         self.start("carla-only")

@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { api } from '../../../api'
 import { useSimulationStore } from './simulation'
@@ -49,65 +50,36 @@ vi.mock('../../../api', () => ({
   },
 }))
 
+afterEach(() => useSimulationStore().stopRuntime())
+
 describe('useSimulationStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.resetAllMocks()
   })
 
-  it('boot：引擎未连接时走 connect(demo) → startRun → getRunState，状态落盘', async () => {
-    vi.mocked(api.getEngineStatus).mockResolvedValue(
-      fakeEngineStatus({ connected: false, adapter: 'DemoAdapter', status: 'idle' }),
-    )
-    vi.mocked(api.connect).mockResolvedValue(
-      fakeEngineStatus({ connected: true, adapter: 'DemoAdapter', status: 'running' }),
-    )
-    vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ runId: 'run-test', state: 'RUNNING' }))
-    vi.mocked(api.getRunState).mockResolvedValue(fakeRunState())
-
+  it('草稿观察拒绝旧演示适配器，即使它报告连接成功', async () => {
+    vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({
+      connected: true, adapter: 'demo', runRecord: fakeRunRecord({ engine: 'demo', state: 'RUNNING' }),
+    }))
     const sim = useSimulationStore()
-    await sim.boot()
-
-    expect(sim.connected).toBe(true)
-    expect(api.connect).toHaveBeenCalledWith('demo')
-    // P09：boot 透传参与者配置（无草稿时为空数组）。
-    expect(api.startRun).toHaveBeenCalledWith({ npcCount: 14, seed: 42, timeScale: 1, participants: [] })
-    expect(sim.runId).toBe('run-test')
-    expect(sim.state?.frameId).toBe(100)
-    expect(sim.state?.ego.speed).toBe(6.5)
-    expect(sim.env.friction).toBe(0.8)
-  })
-
-  it('boot：引擎已连接时跳过 connect，但仍 startRun 取状态', async () => {
-    vi.mocked(api.getEngineStatus).mockResolvedValue(
-      fakeEngineStatus({ connected: true, adapter: 'DemoAdapter', status: 'running' }),
-    )
-    vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ runId: 'run-live', state: 'RUNNING' }))
-    vi.mocked(api.getRunState).mockResolvedValue(fakeRunState({ runId: 'run-live' }))
-
-    const sim = useSimulationStore()
-    await sim.boot()
-
-    expect(sim.connected).toBe(true)
-    expect(api.connect).not.toHaveBeenCalled()
-    expect(api.startRun).toHaveBeenCalledTimes(1)
-    expect(sim.state?.runId).toBe('run-live')
-  })
-
-  it('boot 失败时 connected 为 false，lastError 记录原因', async () => {
-    vi.mocked(api.getEngineStatus).mockRejectedValue(new Error('ECONNREFUSED'))
-    const sim = useSimulationStore()
-    await sim.boot()
+    sim.startRuntime()
+    await flushPromises()
     expect(sim.connected).toBe(false)
-    expect(sim.lastError).toContain('ECONNREFUSED')
+    expect(sim.runRecord).toBeNull()
+    expect(api.getRunState).not.toHaveBeenCalled()
+    expect(api.startRun).not.toHaveBeenCalled()
   })
-
-  it('retryConnect 失败时 connected 仍为 false 并记录错误', async () => {
-    vi.mocked(api.getEngineStatus).mockRejectedValue(new Error('ECONNREFUSED'))
+  it('刷新已有引擎状态只读，接口失败时保留明确原因', async () => {
+    vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'carla', connected: false }))
     const sim = useSimulationStore()
+    sim.startRuntime()
+    await flushPromises()
+    vi.mocked(api.getEngineStatus).mockRejectedValue(new Error('ECONNREFUSED'))
     await sim.retryConnect()
     expect(sim.connected).toBe(false)
     expect(sim.lastError).toContain('ECONNREFUSED')
+    expect(api.startRun).not.toHaveBeenCalled()
   })
 
   it('setEnv：下发失败时抛错；本地环境已乐观更新', async () => {
@@ -136,9 +108,9 @@ describe('useSimulationStore', () => {
 
   it('applyState：映射新环境字段（雪/道路状态/时刻/光照）', async () => {
     vi.mocked(api.getEngineStatus).mockResolvedValue(
-      fakeEngineStatus({ connected: true, adapter: 'DemoAdapter', status: 'running' }),
+      fakeEngineStatus({ connected: true, adapter: 'carla', status: 'running',
+        runRecord: fakeRunRecord({ engine: 'carla', runId: 'run-env', state: 'RUNNING' }) }),
     )
-    vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ runId: 'run-env', state: 'RUNNING' }))
     vi.mocked(api.getRunState).mockResolvedValue(fakeRunState({
       runId: 'run-env',
       environment: {
@@ -148,7 +120,8 @@ describe('useSimulationStore', () => {
       },
     }))
     const sim = useSimulationStore()
-    await sim.boot()
+    sim.startRuntime()
+    await flushPromises()
     expect(sim.env.weather).toBe('rain')
     expect(sim.env.friction).toBe(0.6)
     expect(sim.env.rain).toBe(0.5)
@@ -162,16 +135,17 @@ describe('useSimulationStore', () => {
   it('applyState：后端缺失新字段时保留既有值（CARLA 不回传这些键，A77）', async () => {
     vi.mocked(api.setEnvironment).mockResolvedValue(undefined)
     vi.mocked(api.getEngineStatus).mockResolvedValue(
-      fakeEngineStatus({ connected: true, adapter: 'DemoAdapter', status: 'running' }),
+      fakeEngineStatus({ connected: true, adapter: 'carla', status: 'running',
+        runRecord: fakeRunRecord({ engine: 'carla', runId: 'run-env2', state: 'RUNNING' }) }),
     )
-    vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ runId: 'run-env2', state: 'RUNNING' }))
     vi.mocked(api.getRunState).mockResolvedValue(fakeRunState({
       runId: 'run-env2',
       environment: { weather: 'clear', friction: 0.8, timeOfDay: 'day', rain: 0, fog: 0 },
     }))
     const sim = useSimulationStore()
     await sim.setEnv({ snow: 0.4, roadState: 'icy', clockTime: '06:00', lighting: 'dusk' })
-    await sim.boot()
+    sim.startRuntime()
+    await flushPromises()
     expect(sim.env.snow).toBe(0.4)
     expect(sim.env.roadState).toBe('icy')
     expect(sim.env.clockTime).toBe('06:00')
@@ -225,12 +199,13 @@ describe('useSimulationStore — P14 realtime monitoring', () => {
   }
   async function bootWithWs() {
     vi.mocked(api.getEngineStatus).mockResolvedValue(
-      fakeEngineStatus({ connected: true, adapter: 'DemoAdapter', status: 'running' }),
+      fakeEngineStatus({ connected: true, adapter: 'carla', status: 'running',
+        runRecord: fakeRunRecord({ engine: 'carla', runId: 'run-test', state: 'RUNNING' }) }),
     )
-    vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ runId: 'run-test', state: 'RUNNING' }))
     vi.mocked(api.getRunState).mockResolvedValue(fakeRunState())
     const sim = useSimulationStore()
-    await sim.boot()
+    sim.startRuntime()
+    await flushPromises()
     return sim
   }
 

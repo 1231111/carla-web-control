@@ -52,7 +52,7 @@ describe('任务按钮门禁（与后端 409 规则一致）', () => {
   })
   it('显式区分CARLA、DEMO和旧任务未声明，不由缺失目标推断真实', () => {
     expect(executionTargetLabel('carla-gateway')).toBe('CARLA 真实引擎网关')
-    expect(executionTargetLabel('demo')).toBe('DEMO 演示引擎')
+    expect(executionTargetLabel('demo')).toBe('未知目标（不可确认）')
     expect(executionTargetLabel(undefined)).toBe('未声明（兼容旧管理引擎）')
   })
 })
@@ -200,7 +200,7 @@ describe('useTasksStore', () => {
     vi.mocked(api.getTestTaskPreflight).mockRejectedValueOnce(new Error('gateway_unavailable'))
     const retry = store.preflightSelectedTask(); expect(store.preflight).toBeNull(); await retry
     expect(store.preflightError).toBe('gateway_unavailable')
-    vi.mocked(api.getTestTaskPreflight).mockResolvedValueOnce({ executionTarget: 'demo', executionReady: false, checks: [], binding: null, checkedAt: 100 })
+    vi.mocked(api.getTestTaskPreflight).mockResolvedValueOnce({ executionTarget: 'demo' as never, executionReady: false, checks: [], binding: null, checkedAt: 100 })
     await store.preflightSelectedTask(); expect(store.preflight).toBeNull(); expect(store.preflightError).toContain('目标不匹配')
     vi.mocked(api.getTestTaskPreflight).mockResolvedValueOnce({ executionTarget: null, executionReady: false, checks: [], binding: { gateway: {} }, checkedAt: 100 } as any)
     await store.preflightSelectedTask(); expect(store.preflight).toBeNull(); expect(store.preflightError).toContain('候选绑定格式无效')

@@ -9,10 +9,12 @@ export interface TimingSummary {
 
 export interface PrecisionReport {
   source: string
+  status?: 'incomplete'
+  measurementStatus?: 'not_measured'
   runId?: string | null
-  frameId?: number
+  frameId?: number | null
   generatedAt?: string
-  timing?: { stepComputeMs?: TimingSummary; commandLatencyMs?: TimingSummary; frameRateNote?: string }
+  timing?: { stepComputeMs?: TimingSummary; commandLatencyMs?: TimingSummary; frameRateNote?: string } | null
   bsm?: { vutCount: number; vehicleIds: string[]; records: number; note?: string }
 }
 

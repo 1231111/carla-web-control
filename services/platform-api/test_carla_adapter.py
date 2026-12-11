@@ -153,9 +153,13 @@ class _FakeRadarFrame:
 
 
 def _radar_transform(x=0.0, y=0.0, z=1.0, yaw_deg=0.0):
-    return SimpleNamespace(
-        location=SimpleNamespace(x=x, y=y, z=z),
-        rotation=SimpleNamespace(pitch=0.0, yaw=yaw_deg, roll=0.0))
+    yaw = math.radians(yaw_deg)
+    return SimpleNamespace(get_matrix=lambda: [
+        [math.cos(yaw), -math.sin(yaw), 0, x],
+        [math.sin(yaw), math.cos(yaw), 0, y],
+        [0, 0, 1, z],
+        [0, 0, 0, 1],
+    ])
 
 
 class TestRadar(unittest.TestCase):
@@ -163,7 +167,8 @@ class TestRadar(unittest.TestCase):
 
     def _adapter(self):
         adapter = CARLAAdapter()
-        adapter._sim_time = 10.5
+        adapter._sim_time = 0.15
+        adapter._radar_world_clock = (8, 10.5)
         return adapter
 
     def _feed(self, adapter, detections, frame=7, timestamp=10.4,
@@ -202,12 +207,83 @@ class TestRadar(unittest.TestCase):
         self.assertEqual(out["detections"][0]["velocity"], -3.5)
 
     def test_frame_timestamp_and_age(self):
-        # (d) Frame / timestamp stored; age = sim_time - timestamp.
+        # (d) Native world elapsed time is independent of local Run time.
         adapter = self._adapter()
         out = self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)])
         self.assertEqual(out["frame"], 7)
         self.assertEqual(out["timestamp"], 10.4)
         self.assertEqual(out["measurementAgeS"], 0.1)
+
+    def test_radar_age_unknown_without_confirmed_world_clock(self):
+        adapter = self._adapter()
+        adapter._radar_world_clock = None
+        out = self._feed(adapter, [], frame=8)
+        self.assertIsNone(out["measurementAgeS"])
+        adapter._radar_world_clock = (7, 10.5)
+        self.assertIsNone(adapter.latest_radar()["measurementAgeS"])
+
+    def test_radar_generation_rejects_late_callback(self):
+        adapter = self._adapter()
+        epoch = adapter._radar_epoch
+        adapter._clear_radar_source()
+        adapter._on_radar(_FakeRadarFrame(
+            frame=8, timestamp=10.5,
+            detections=[_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)],
+            transform=_radar_transform()), generation=epoch)
+        self.assertEqual(adapter.latest_radar()["frame"], -1)
+
+    def test_radar_generation_accepts_current_callback_and_rejects_old_frame(self):
+        adapter = self._adapter()
+        generation = adapter._radar_epoch
+        adapter._on_radar(_FakeRadarFrame(
+            frame=7, timestamp=10.4,
+            detections=[_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)],
+            transform=_radar_transform()), generation=generation)
+        adapter._on_radar(_FakeRadarFrame(
+            frame=6, timestamp=10.3,
+            detections=[_FakeRadarDetection(30.0, 0.0, 0.0, 0.0)],
+            transform=_radar_transform()), generation=generation)
+        self.assertEqual(adapter.latest_radar()["frame"], 7)
+
+    def test_radar_generation_rechecks_after_conversion(self):
+        adapter = self._adapter()
+        def transform_then_clear():
+            adapter._clear_radar_source()
+            return _radar_transform().get_matrix()
+        data = _FakeRadarFrame(7, 10.4, [], SimpleNamespace(get_matrix=transform_then_clear))
+        adapter._on_radar(data, generation=adapter._radar_epoch)
+        self.assertEqual(adapter.latest_radar()["frame"], -1)
+
+    def test_radar_uses_capture_transform_pitch_and_rejects_missing_transform(self):
+        adapter = self._adapter()
+        det = _FakeRadarDetection(20.0, 0.0, 0.0, 0.0)
+        transform = SimpleNamespace(get_matrix=lambda: [
+            [0, 0, -1, 2], [0, 1, 0, 0], [1, 0, 0, 1], [0, 0, 0, 1],
+        ])
+        out = self._feed(adapter, [det], transform=transform)
+        self.assertEqual(out["detections"][0]["x"], 2)
+        self.assertEqual(out["detections"][0]["z"], 21)
+        adapter._on_radar(_FakeRadarFrame(8, 10.5, [det]))
+        self.assertEqual(adapter.latest_radar()["frame"], 7)
+
+    def test_step_reads_only_timestamp_for_its_native_frame(self):
+        adapter = self._adapter()
+        adapter._ego = Mock()
+        adapter._ego.get_transform.return_value = SimpleNamespace(
+            location=SimpleNamespace(x=0, y=0), rotation=SimpleNamespace(yaw=0))
+        adapter._ego.get_velocity.return_value = SimpleNamespace(x=0, y=0, z=0)
+        adapter._world = Mock()
+        adapter._world.tick.return_value = 8
+        adapter._world.get_snapshot.return_value = SimpleNamespace(
+            frame=8, timestamp=SimpleNamespace(elapsed_seconds=100.05))
+        adapter._radar_world_clock = None
+        self._feed(adapter, [], frame=8, timestamp=100.0)
+        self.assertIsNone(adapter.latest_radar()["measurementAgeS"])
+        adapter._tick_blocking()
+        self.assertEqual(adapter.latest_radar()["measurementAgeS"], 0.05)
+        adapter._world.tick.return_value = 9
+        adapter._tick_blocking()
+        self.assertIsNone(adapter.latest_radar()["measurementAgeS"])
 
     def test_stale_data_cleared_on_destroy(self):
         # (e) Ending a run must never leave stale radar behind.
@@ -217,8 +293,10 @@ class TestRadar(unittest.TestCase):
         adapter._destroy_run_actors()
         self.assertEqual(adapter.latest_radar(),
                          {"frame": -1, "timestamp": 0.0,
-                          "measurementAgeS": 0.0, "count": 0,
+                          "measurementAgeS": None, "count": 0,
                           "detections": []})
+        self.assertEqual(adapter.snapshot()["sensors"]["radar"], "unavailable")
+        self.assertEqual(adapter.snapshot()["sensors"]["radarDetections"], 0)
 
     def test_snapshot_radar_status(self):
         # (f) "unavailable" before any data, "ok" once a frame arrives.
@@ -239,27 +317,39 @@ class TestRadar(unittest.TestCase):
             _FakeRadarDetection(20.0, -math.radians(30.0), 0.0, 0.0),
             _FakeRadarDetection(20.0, 0.0, 0.0, 5.0),
         ]
-        self._feed(adapter, detections)
-        snap = {"ego": {"x": 0.0, "y": 0.0, "yaw": 0.0, "speed": 0.0},
+        self._feed(adapter, detections, transform=_radar_transform(x=2.0))
+        adapter._radar_world_clock = (7, 10.4)
+        snap = {"frameId": 7, "ego": {"x": 0.0, "y": 0.0, "yaw": 0.0, "speed": 0.0},
                 "npcs": [{"id": "1",
-                          "x": 20.0 * math.cos(math.radians(30.0)),
+                          "x": 2.0 + 20.0 * math.cos(math.radians(30.0)),
                           "y": 10.0, "yaw": 0.0, "speed": 0.0},
-                         {"id": "2", "x": 20.0, "y": 0.0, "yaw": 0.0,
+                         {"id": "2", "x": 22.0, "y": 0.0, "yaw": 0.0,
                           "speed": 5.0}]}
         stats = adapter.radar_error_stats(snap)
         self.assertEqual(stats["count"], 2)
-        # ~0: stored detections are rounded to 2 decimals, so the
-        # bearing of the 30-deg target carries ~0.0005 deg of rounding.
+        # Position rounding contributes about 0.0005 degrees and 0.0005 m.
         for key in ("rangeRmseM", "bearingRmseDeg",
                     "radialVelocityRmseMs"):
             self.assertLess(stats[key], 0.001)
-        empty = adapter.radar_error_stats(
-            {"ego": {"x": 0.0, "y": 0.0, "yaw": 0.0, "speed": 0.0},
-             "npcs": []})
+        self.assertEqual(stats["quality"], "approximate")
+        self.assertEqual(stats["matchCoverage"], 1.0)
+        empty = adapter.radar_error_stats(dict(snap, npcs=[]))
         self.assertEqual(empty["count"], 0)
         self.assertIsNone(empty["rangeRmseM"])
         self.assertIsNone(empty["bearingRmseDeg"])
         self.assertIsNone(empty["radialVelocityRmseMs"])
+
+    def test_radar_error_stats_rejects_mismatched_truth_frame(self):
+        adapter = self._adapter()
+        self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)], frame=7)
+        stats = adapter.radar_error_stats({"frameId": 8, "ego": {}, "npcs": []})
+        self.assertEqual(stats["quality"], "unavailable")
+        self.assertEqual(stats["reason"], "radar_and_truth_frame_mismatch")
+        self.assertEqual(stats["measurementFrame"], 7)
+        self.assertEqual(stats["truthFrame"], 8)
+        adapter._radar_world_clock = (7, 11.0)
+        stats = adapter.radar_error_stats({"frameId": 7, "ego": {}, "npcs": []})
+        self.assertEqual(stats["reason"], "radar_and_truth_frame_mismatch")
 
 
 class TestAdapterNoServer(unittest.TestCase):
@@ -313,38 +403,6 @@ class TestAdapterNoServer(unittest.TestCase):
         a = CARLAAdapter()
         self.assertEqual(a.latest_lidar(), {"frame": -1, "count": 0,
                                             "points": []})
-
-
-class TestAutoConnect(unittest.TestCase):
-    """AW_HIL_ADAPTER=carla startup retry (app/main.py).
-
-    No server is involved: the task must retry in the background without
-    blocking startup, and must stop once the user explicitly picks Demo.
-    """
-
-    def test_stops_when_user_picks_demo(self):
-        import os
-        from app import main as app_main
-        manager = app_main.manager
-        manager.connected = False
-        manager.adapter_name = "demo"
-        manager.adapter = manager.demo
-        os.environ["CARLA_HOST"] = "127.0.0.1"
-        os.environ["CARLA_PORT"] = "29999"  # nothing listens here
-
-        async def _run():
-            task = asyncio.create_task(app_main._autoconnect_carla_task())
-            await asyncio.sleep(2)
-            # User explicitly connects Demo while retries are pending.
-            manager.connected = True
-            manager.adapter_name = "demo"
-            manager.adapter = manager.demo
-            await asyncio.wait_for(task, timeout=15)
-            self.assertTrue(task.done())
-            self.assertEqual(manager.adapter_name, "demo")
-            manager.connected = False
-
-        asyncio.run(_run())
 
 
 if __name__ == "__main__":

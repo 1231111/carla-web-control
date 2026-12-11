@@ -32,17 +32,18 @@ describe('resourceCapabilitySummary', () => {
     expect(resourceCapabilitySummary(bus)).toContain('9.2×2.5 m')
     expect(resourceCapabilitySummary(bus)).toContain('程序化模型，无真实 GLB')
     const sedan = fakeManagedResource()
-    expect(resourceCapabilitySummary(sedan)).toContain('真实模型')
+    expect(resourceCapabilitySummary(sedan)).toContain('仅场景编辑预览')
   })
 
-  it('sensor：imu/ultrasonic 的 CARLA 明确标不支持', () => {
+  it('sensor：IMU 有原生支撑，超声按近距射线标部分支持', () => {
     const imu = fakeManagedResource({
       type: 'sensor',
       config: { sensorType: 'imu' },
-      capabilities: { sensorType: 'imu', demo: 'supported', carla: 'unsupported', note: 'Demo：加速度/角速度模型；CARLA 未挂载 IMU' },
+      capabilities: { sensorType: 'imu', carla: 'supported', note: '原生 IMU' },
     })
-    expect(resourceCapabilitySummary(imu)).toContain('Demo 支持')
-    expect(resourceCapabilitySummary(imu)).toContain('CARLA 不支持')
+    expect(resourceCapabilitySummary(imu)).toContain('CARLA 支持')
+    const proximity = fakeManagedResource({ type: 'sensor', capabilities: { sensorType: 'ultrasonic', carla: 'partial' } })
+    expect(resourceCapabilitySummary(proximity)).toContain('CARLA 部分支持')
     const lidar = fakeManagedResource({
       type: 'sensor',
       config: { sensorType: 'lidar' },
@@ -58,7 +59,7 @@ describe('resourceCapabilitySummary', () => {
       capabilities: { weather: 'rain', supportsFriction: true, note: '摩擦系数仅 Demo 引擎生效（CARLA 无全局摩擦设置）' },
     })
     expect(resourceCapabilitySummary(env)).toContain('rain')
-    expect(resourceCapabilitySummary(env)).toContain('摩擦系数仅 Demo 引擎生效')
+    expect(resourceCapabilitySummary(env)).toContain('摩擦系数仅保存配置')
   })
 
   it('resourceTypeLabel', () => {

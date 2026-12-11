@@ -15,8 +15,12 @@ services:
     ports:
       - "8000:8000"
     environment:
-      - AW_HIL_ADAPTER=demo
+      - AW_HIL_CARLA_GATEWAY_URL=${AW_HIL_CARLA_GATEWAY_URL:-http://host.docker.internal:8001}
+      - AW_HIL_ENABLE_GATEWAY_EXECUTION=${AW_HIL_ENABLE_GATEWAY_EXECUTION:-0}
+      - AW_HIL_CARLA_EXECUTION_KEY=${AW_HIL_CARLA_EXECUTION_KEY:-}
       - PYTHONUNBUFFERED=1
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -38,6 +42,9 @@ services:
       # the platform-api container. Do not point this at localhost here —
       # inside the container, localhost is the workstation itself.
       - VITE_BACKEND_URL=http://platform-api:8000
+      - VITE_ENGINE_BACKEND_URL=${AW_HIL_CARLA_GATEWAY_URL:-http://host.docker.internal:8001}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       platform-api:
         condition: service_healthy

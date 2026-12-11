@@ -1,5 +1,4 @@
-// LiDAR BEV viewport. Demo geometry stays independent of the full-resolution
-// external XYZI stream; external coordinates and colours are transformed on GPU.
+// LiDAR BEV viewport for native XYZI. Coordinates and colours are transformed on the GPU.
 import * as THREE from 'three'
 import type { RunState } from '../../../api'
 import { EntityMap, tagEntity } from '../models/entityMap'
@@ -7,7 +6,6 @@ import { disposeObject3D } from './dispose'
 
 export type LidarColorMode = 'distance' | 'height'
 
-const POINT_COUNT = 4000
 const EXTERNAL_INITIAL_CAPACITY = 200000
 
 export interface LidarSensorPose {
@@ -38,15 +36,8 @@ export class LidarView {
   private container: HTMLElement
   private raf = 0
   private disposed = false
-  private points: THREE.Points
-  private positions = new Float32Array(POINT_COUNT * 3)
-  private colors = new Float32Array(POINT_COUNT * 3)
-  private baseHeights = new Float32Array(POINT_COUNT) // static height per point (buildings/road)
   private pointSize = 2.5
   private colorMode: LidarColorMode = 'distance'
-  // External (CARLA) point cloud mode: points come from the real CARLA
-  // LiDAR sensor via /ws/v1/engine/carla/lidar instead of the demo
-  // static distribution + vehicle clusters.
   private externalMode = false
   private externalCloud: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>
   private externalData: THREE.InterleavedBuffer
@@ -89,13 +80,6 @@ export class LidarView {
     const half = 60
     this.camera = new THREE.OrthographicCamera(-half, half, half, -half, 0.1, 200)
     this.camera.position.set(0, 80, 0); this.camera.up.set(0, 0, -1); this.camera.lookAt(0, 0, 0)
-    this.generateStaticPoints()
-    const geo = new THREE.BufferGeometry()
-    geo.setAttribute('position', new THREE.BufferAttribute(this.positions, 3))
-    geo.setAttribute('color', new THREE.BufferAttribute(this.colors, 3))
-    const mat = new THREE.PointsMaterial({ size: this.pointSize, vertexColors: true, sizeAttenuation: false })
-    this.points = new THREE.Points(geo, mat)
-    this.scene.add(this.points)
     this.externalData = new THREE.InterleavedBuffer(new Float32Array(this.externalCapacity * 4), 4)
     this.externalData.setUsage(THREE.DynamicDrawUsage)
     const externalGeo = this.makeExternalGeometry()
@@ -173,39 +157,6 @@ export class LidarView {
 
   /** P03：面板拖动改变容器尺寸时由外层 ResizeObserver 调用（原只监听 window resize）。 */
   refreshSize() { this.resize() }
-
-  /** Static point distribution: building outlines, road edges, ground scatter. */
-  private generateStaticPoints() {
-    let i = 0
-    const put = (x: number, y: number, z: number, h: number) => {
-      if (i >= POINT_COUNT) return
-      this.positions[i * 3] = x; this.positions[i * 3 + 1] = y; this.positions[i * 3 + 2] = z
-      this.baseHeights[i] = h; i++
-    }
-    // building perimeters (tall points) — same blocks as driver view, roughly
-    const blocks: Array<[number, number, number, number, number]> = [
-      [22, 22, 16, 22, 14], [-24, 20, 14, 18, 12], [24, -22, 18, 26, 16], [-22, -24, 15, 20, 13],
-      [45, 18, 14, 16, 11], [-45, -18, 16, 20, 12], [18, 45, 14, 14, 10], [-20, -46, 15, 18, 12]
-    ]
-    for (const [cx, cz, w, h, d] of blocks) {
-      for (let k = 0; k < 160; k++) {
-        const t = Math.random()
-        const edge = Math.floor(Math.random() * 4)
-        let x = cx, z = cz
-        if (edge === 0) { x = cx - w / 2 + t * w; z = cz - d / 2 } else if (edge === 1) { x = cx - w / 2 + t * w; z = cz + d / 2 }
-        else if (edge === 2) { x = cx - w / 2; z = cz - d / 2 + t * d } else { x = cx + w / 2; z = cz - d / 2 + t * d }
-        put(x, Math.random() * h, z, h)
-      }
-    }
-    // road edges + lane points
-    while (i < POINT_COUNT - 400) {
-      const along = (Math.random() - 0.5) * 120
-      const lateral = (Math.random() < 0.5 ? -1 : 1) * (6.5 + Math.random() * 0.6)
-      if (Math.random() < 0.5) put(along, 0.05, lateral, 0.1); else put(lateral, 0.05, along, 0.1)
-    }
-    // ground scatter
-    while (i < POINT_COUNT) put((Math.random() - 0.5) * 120, 0.02, (Math.random() - 0.5) * 120, 0.05)
-  }
 
   // P04：输入监听须存为字段，dispose 时才能解绑。
   private onPointerDown = (e: PointerEvent) => {
@@ -294,7 +245,6 @@ export class LidarView {
   resetView() { this.view = { x: 0, z: 0, zoom: 1, rot: 0 }; this.resize() }
   setPointSize(s: number) {
     this.pointSize = s
-    ;(this.points.material as THREE.PointsMaterial).size = s
     this.externalCloud.material.uniforms.pointSize.value = s
   }
   setColorMode(m: LidarColorMode) {
@@ -337,24 +287,20 @@ export class LidarView {
 
   get isExternalMode() { return this.externalMode }
 
-  /** External-mode switch. Turning it off restores the demo point cloud. */
+  /** Clear the viewport when the external stream is removed. */
   setExternalMode(on: boolean) {
     if (on === this.externalMode) return
     this.externalMode = on
-    this.points.visible = !on
     this.externalCloud.visible = on
     if (!on) {
       this.pendingExternal = null
       this.externalCount = 0
       this.externalCloud.geometry.setDrawRange(0, 0)
-      this.points.geometry.setDrawRange(0, POINT_COUNT)
-      if (this.lastState) this.update(this.lastState)
-      else this.restoreDemoPositions()
     }
   }
   exitExternalMode() { this.setExternalMode(false) }
 
-  /** Source reset / CARLA waiting: show an empty external viewport, never Demo. */
+  /** Clear the current frame while waiting for data from the current source. */
   clearExternalFrame() {
     if (this.disposed) return
     this.pendingExternal = null
@@ -475,17 +421,6 @@ export class LidarView {
       ageMs: this.externalStats.lastReceiveAt > 0 ? Math.max(0, performance.now() - this.externalStats.lastReceiveAt) : 0 }
   }
 
-  /** Restore the static demo point positions (colours are rebuilt by the next update()). */
-  private restoreDemoPositions() {
-    const pos = this.points.geometry.getAttribute('position') as THREE.BufferAttribute
-    const col = this.points.geometry.getAttribute('color') as THREE.BufferAttribute
-    for (let i = 0; i < POINT_COUNT; i++) {
-      pos.setXYZ(i, this.positions[i * 3], this.positions[i * 3 + 1], this.positions[i * 3 + 2])
-      col.setXYZ(i, 0.9, 0.9, 0.9)
-    }
-    pos.needsUpdate = true; col.needsUpdate = true
-  }
-
   update(state: RunState) {
     this.lastState = state
     const e = state.ego
@@ -551,38 +486,7 @@ export class LidarView {
       this.entityMap.unregister(id)
       disposeObject3D(m)
     }
-    // External (CARLA) mode: the real point cloud is fed via
-    // setExternalPoints(); never overwrite it with demo vehicle clusters.
-    // Markers/trajectory above still follow the live state.
     ;(this.externalCloud.material.uniforms.egoThree.value as THREE.Vector3).set(e.x, 0, -e.y)
-    if (this.externalMode) return
-    // Reuse the same BufferGeometry: refresh positions/colours in place.
-    // Static points stay; a band of points (last 400) is re-placed as vehicle clusters.
-    const pos = this.points.geometry.getAttribute('position') as THREE.BufferAttribute
-    const col = this.points.geometry.getAttribute('color') as THREE.BufferAttribute
-    const vehicles: Array<{ x: number; z: number; len: number; wid: number }> = [
-      { x: e.x, z: -e.y, len: 4.4, wid: 1.9 },
-      ...state.npcs.map((n) => ({ x: n.x, z: -n.y, len: n.length, wid: n.width }))
-    ]
-    for (let i = 0; i < POINT_COUNT; i++) {
-      let x = this.positions[i * 3], y = this.positions[i * 3 + 1], z = this.positions[i * 3 + 2]
-      if (i >= POINT_COUNT - 400) {
-        const v = vehicles[i % Math.max(1, vehicles.length)]
-        x = v.x + (Math.random() - 0.5) * v.len; y = 0.4 + Math.random() * 1.2; z = v.z + (Math.random() - 0.5) * v.wid
-      }
-      pos.setXYZ(i, x, y, z)
-      const dist = Math.hypot(x - e.x, z + e.y)
-      let r = 0.9, g = 0.9, b = 0.9
-      if (this.colorMode === 'distance') {
-        const t = Math.min(1, dist / 60)
-        r = 0.2 + t * 0.8; g = 0.9 - t * 0.6; b = 1 - t * 0.7 // near = cyan/blue, far = white/red-ish
-      } else {
-        const t = Math.min(1, y / 15)
-        r = 0.3 + t * 0.7; g = 0.3 + t * 0.4; b = 1 - t * 0.5 // low = blue, high = orange/white
-      }
-      col.setXYZ(i, r, g, b)
-    }
-    pos.needsUpdate = true; col.needsUpdate = true
   }
 
   private render() {
