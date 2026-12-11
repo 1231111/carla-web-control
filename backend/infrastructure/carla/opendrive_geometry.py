@@ -1,4 +1,4 @@
-"""OpenDRIVE 真值几何：把 CARLA 地图的 OpenDRIVE 描述解析成可直接绘制的路面/标线/斑马线。
+"""OpenDRIVE 真值几何：解析 CARLA 地图的路面、标线、斑马线及已知导向箭头。
 
 为什么不用 waypoint API
 -----------------------
@@ -36,6 +36,7 @@ ASPHALT_LANE_TYPES = frozenset({
     "entry", "exit", "onramp", "offramp", "connectingRamp", "slipLane",
 })
 WALK_LANE_TYPES = frozenset({"sidewalk", "walking", "crosswalk"})
+NATIVE_TURN_STENCILS = {"Stencil_ArrowType4L": "left", "Stencil_ArrowType4R": "right"}
 
 # 采样步长（米）。1.0m 在半径 15m 的弯道上弦高约 2cm，屏幕上看不出来。
 SAMPLE_STEP = 1.0
@@ -174,6 +175,17 @@ class _Crosswalk:
 
 
 @dataclass
+class _DirectionArrow:
+    object_id: str
+    direction: str
+    s: float
+    t: float
+    hdg: float
+    length: float
+    width: float
+
+
+@dataclass
 class _Road:
     road_id: int
     junction_id: int
@@ -181,6 +193,7 @@ class _Road:
     geoms: list[_Geometry]
     sections: list[_LaneSection]
     crosswalks: list[_Crosswalk]
+    direction_arrows: list[_DirectionArrow]
     bbox: tuple[float, float, float, float]
 
     def frame_at(self, s_abs: float) -> tuple[float, float, float]:
@@ -292,7 +305,16 @@ def _parse_road(el: ET.Element) -> _Road | None:
     sections.sort(key=lambda item: item.s)
 
     crosswalks: list[_Crosswalk] = []
+    direction_arrows: list[_DirectionArrow] = []
     for obj in el.findall("objects/object"):
+        direction = NATIVE_TURN_STENCILS.get(obj.get("name"))
+        if direction is not None:
+            object_id = obj.get("id")
+            s, t, hdg, arrow_length, width = (_num(obj, key, math.nan) for key in ("s", "t", "hdg", "length", "width"))
+            if (object_id and len(object_id) <= 64 and all(math.isfinite(value) for value in (s, t, hdg, arrow_length, width))
+                    and 0 <= s <= length and abs(t) <= 40 and 0 < arrow_length <= 12 and 0 < width <= 12):
+                direction_arrows.append(_DirectionArrow(object_id, direction, s, t, hdg, arrow_length, width))
+            continue
         if (obj.get("type") or "").strip().lower() != "crosswalk":
             continue
         corners = []
@@ -316,7 +338,7 @@ def _parse_road(el: ET.Element) -> _Road | None:
     bbox = (min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad)
 
     return _Road(road_id=road_id, junction_id=junction_id, length=length,
-                 geoms=geoms, sections=sections, crosswalks=crosswalks, bbox=bbox)
+                 geoms=geoms, sections=sections, crosswalks=crosswalks, direction_arrows=direction_arrows, bbox=bbox)
 
 
 def _sample_marks(marks: list[dict[str, Any]], sec_span: float) -> list[dict[str, Any]]:
@@ -432,6 +454,7 @@ class OpenDriveGeometry:
         surfaces: list[dict[str, Any]] = []
         markings: list[dict[str, Any]] = []
         crosswalks: list[dict[str, Any]] = []
+        direction_arrows: list[dict[str, Any]] = []
 
         reach = max(max_ahead, max_behind) + max_lateral
         x_min, x_max = ego_x - reach, ego_x + reach
@@ -442,6 +465,16 @@ class OpenDriveGeometry:
             if bx1 < x_min or bx0 > x_max or by1 < y_min or by0 > y_max:
                 continue
             self._emit_road(road, opendrive_to_ego, in_range, surfaces, markings)
+            for arrow in road.direction_arrows:
+                x, y, heading = road.frame_at(arrow.s)
+                center = opendrive_to_ego(x - math.sin(heading) * arrow.t, y + math.cos(heading) * arrow.t)
+                if in_range(*center):
+                    # Native stencil hdg is already relative to the road reference line.
+                    local_yaw = -(heading + arrow.hdg) - yaw
+                    direction_arrows.append({"id": arrow.object_id, "road_id": road.road_id,
+                        "direction": arrow.direction, "center": list(center),
+                        "forward": [math.cos(local_yaw), math.sin(local_yaw)],
+                        "length": arrow.length, "width": arrow.width})
 
         for road in self.roads:
             if not road.crosswalks:
@@ -467,6 +500,7 @@ class OpenDriveGeometry:
             "surfaces": surfaces,
             "markings": markings,
             "crosswalks": crosswalks,
+            "direction_arrows": direction_arrows,
             "junctions": self.junctions,
         }
 

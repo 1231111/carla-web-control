@@ -1,0 +1,81 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "CARLA native wheel parameters and stopping response",
+  "simulationStepSeconds": 0.05,
+  "stopSpeedThresholdMps": 0.15,
+  "targetInitialSpeedMps": 6.0,
+  "passed": false,
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 6274052096,
+    "observedLiveOwnersAtStart": [
+      29028
+    ],
+    "samples": [
+      {
+        "elapsedSec": 0.235,
+        "availablePhysicalBytes": 12036067328,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 4.36,
+        "availablePhysicalBytes": 8349904896,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 8.485,
+        "availablePhysicalBytes": 7151001600,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 12.625,
+        "availablePhysicalBytes": 6274052096,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 16.782,
+        "availablePhysicalBytes": 8455438336,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 20.907,
+        "availablePhysicalBytes": 7873028096,
+        "liveOwners": [
+          29028
+        ]
+      }
+    ]
+  },
+  "stage": "native-wheel-control-and-braking",
+  "enginePid": 11608,
+  "ports": [
+    24920,
+    24921,
+    24922
+  ],
+  "rendering": "NullRHI",
+  "wheelField": "friction_force_multiplier",
+  "engineVersion": "1.0",
+  "worldId": "12539601863114863892",
+  "map": "Carla/Maps/Town10HD_Opt",
+  "road": {
+    "id": 7,
+    "lane": -2,
+    "startM": 2.220446049250313e-15
+  },
+  "vehicles": {
+    "vehicle.tesla.model3": {
+      "trials": {}
+    }
+  },
+  "error": "RuntimeError: Wheel control readback mismatch: [2.0, 2.0, 2.0, 2.0], expected [0.1, 0.1, 0.1, 0.1]"
+}

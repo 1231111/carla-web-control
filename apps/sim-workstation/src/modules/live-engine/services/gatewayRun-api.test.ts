@@ -13,13 +13,16 @@ it('真实Run接口编码记录ID、只读对账、显式CARLA目标且不泄露
   await api.advanceGatewayRun('record/1', undefined, abort.signal)
   await api.releaseGatewayRun('record/1', abort.signal)
   await api.runBaselineLoop('record/1', 40, abort.signal)
+  await api.runSensorAlgorithmLoop('record/1', 24, abort.signal)
   expect(fetch.mock.calls.map(call => call[0])).toEqual(['/api/v1/scenarios/capture-existing', '/api/v1/engine/run',
     '/api/v1/engine/run/record%2F1/initialize', '/api/v1/engine/run/record%2F1/reconcile',
-    '/api/v1/engine/run/record%2F1/advance', '/api/v1/engine/run/record%2F1/release', '/api/v1/engine/run/record%2F1/baseline-loop'])
+    '/api/v1/engine/run/record%2F1/advance', '/api/v1/engine/run/record%2F1/release', '/api/v1/engine/run/record%2F1/baseline-loop',
+    '/api/v1/engine/run/record%2F1/algorithm-loop'])
   expect(JSON.parse(fetch.mock.calls[1][1].body).executionTarget).toBe('carla-gateway')
   expect(fetch.mock.calls[3][1]).toMatchObject({ cache: 'no-store' })
   expect(fetch.mock.calls[3][1].method).toBeUndefined()
   expect(JSON.parse(fetch.mock.calls[6][1].body)).toEqual({ maxSteps: 40 })
+  expect(JSON.parse(fetch.mock.calls[7][1].body)).toEqual({ maxSteps: 24 })
   for (const [, init] of fetch.mock.calls) {
     expect(init.signal).toBeInstanceOf(AbortSignal)
     expect(init.headers).not.toHaveProperty('X-AIStar-Execution-Key')

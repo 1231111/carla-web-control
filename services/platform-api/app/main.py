@@ -30,6 +30,7 @@ import subprocess
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from time import perf_counter
 from typing import Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
@@ -57,6 +58,8 @@ from .standard_scene_files import create_standard_scene_router
 from .replay_store import (
     JsonFileReplayStore, REPLAY_FILE_FORMAT_VERSION, replay_summary,
 )
+from .carla_run_archive import CarlaRunArchive, recover_carla_archives, validate_recorded_frame
+from .carla_raw_sensors import RAW_SENSOR_ERRORS
 from .management_store import JsonFileManagementStore
 from .evaluation import (
     DEFAULT_METRICS, DEFAULT_RULE_METRICS, DEFAULT_RULE_REQUIRED,
@@ -73,11 +76,13 @@ from .engine_gateway_controller import create_engine_gateway_router
 from .carla_versions import create_version_router, local_versions
 from .engine_gateway import gateway_client
 from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown
-from .gateway_execution import GatewayExecutionAdapter, enabled as gateway_execution_enabled
+from .gateway_execution import (ALGORITHM_LOOP_MAX_STEPS, LEGACY_ALGORITHM_LOOP_MAX_STEPS,
+    GatewayExecutionAdapter, algorithm_loop_limit, enabled as gateway_execution_enabled)
 from .execution_preflight import (
     algorithm_configuration, execution_target, preflight as execution_preflight, same_gateway,
 )
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
+from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_registration, validate_sensor_rest_step
 
 logger = logging.getLogger(__name__)
 from .carla_adapter import CARLAAdapter
@@ -95,7 +100,11 @@ async def lifespan(app):
     # never blocked, and without a server the platform just stays on Demo.
     if os.environ.get("AW_HIL_ADAPTER", "demo").lower() == "carla":
         asyncio.create_task(_autoconnect_carla_task())
-    yield
+    recovery = asyncio.create_task(_recover_carla_run_archives())
+    try:
+        yield
+    finally:
+        await recovery
 
 
 app = FastAPI(title="AW-HIL Platform API", version="0.1.0", lifespan=lifespan)
@@ -1103,6 +1112,10 @@ def _check_algorithm_contract(algorithm: dict) -> list[dict]:
         validate_braking_registration(algorithm)
     except ValueError as exc:
         checks.append({"name": "braking.standard_contract", "passed": False, "detail": str(exc)})
+    try:
+        validate_sensor_rest_registration(algorithm)
+    except ValueError as exc:
+        checks.append({"name": "sensor_rest.standard_contract", "passed": False, "detail": str(exc)})
     contract = algorithm.get("contract") or {}
     for side in ("input", "output"):
         fields = contract.get(side)
@@ -1482,9 +1495,10 @@ class EngineManager:
         self._starting_run = False
         self._start_outcome_unknown = False
         self._gateway_executor = None
+        self._gateway_archive = None
         self._gateway_action_busy = False
-        self._baseline_task = None
-        self._baseline_requested_action = None
+        self._gateway_loop_task = None
+        self._gateway_loop_requested_action = None
 
     def next_ws_seq(self) -> int:
         """P14: allocate the next WS message sequence number."""
@@ -1671,21 +1685,81 @@ class EngineManager:
             self._gateway_executor = GatewayExecutionAdapter(gateway_client)
         return self._gateway_executor
 
-    def _gateway_confirmed(self, record, result):
+    async def _gateway_confirmed(self, record, result):
+        # The gateway has already committed the command. A disconnected
+        # caller must not drop a confirmed frame or free admission while the
+        # corresponding checkpoint is being written.
+        committed = asyncio.create_task(self._apply_gateway_confirmation(record, result))
+        try:
+            return await asyncio.shield(committed)
+        except asyncio.CancelledError:
+            await committed
+            raise
+
+    async def _apply_gateway_confirmation(self, record, result):
         action = result.get("action")
         if not action:
             return record
+        receipt = result.get("receipt") or {}
+        evidence = receipt.get("result") or {}
         if action in {"step", "advance"}:
-            step = (result.get("receipt", {}).get("result") or {}).get("algorithmStep") or {}
-            observation = step.get("observation") or {}
-            if observation.get("brakePluginPolicy"):
-                gateway_state = record["gatewayExecution"]
-                gateway_state["algorithmRuntimeConnected"] = (observation.get("brakePluginOutput") is not None
-                    and observation["brakePluginPolicy"].get("state") == "ok")
-                record["lastBrakeDecision"] = {
-                    "frame": observation.get("frame"), "policy": observation["brakePluginPolicy"],
-                    "requested": observation.get("brakePluginOutput"), "local": observation.get("brakingOutput"),
-                    "applied": step.get("control")}
+            if evidence.get("collisionStopRequired") is True:
+                record["collisionStopRequired"] = True
+            algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot")
+            sensor_rest = is_sensor_rest(algorithm)
+            decision = None
+            if sensor_rest:
+                step = evidence.get("algorithmStep")
+                clock = evidence["frame"]
+                previous = record.get("lastSensorAlgorithmDecision")
+                try:
+                    gateway = record["executionBinding"]["gateway"]
+                    sensors = sensor_rest_sensors(gateway, algorithm["params"]["sensors"])
+                    measurement = evidence.get("recordedFrame")
+                    previous_clock = result.get("previousClock")
+                    if not previous_clock or set(sensors) != set(algorithm["params"]["sensors"]):
+                        raise ValueError("sensor REST: receipt clock or binding is incomplete")
+                    validate_recorded_frame(measurement, {"frame": clock, "simulationTime": evidence["simulationTime"]},
+                        gateway["source"]["egoId"])
+                    decision = validate_sensor_rest_step(step, measurement, sensors,
+                        first_frame=previous is None, input_clock=previous_clock)
+                except (ValueError, TypeError, KeyError):
+                    logger.warning("Invalid sensor REST step evidence for run %s", record.get("runId"), exc_info=True)
+                if decision is None:
+                    record["lastSensorAlgorithmDecision"] = {"state": "invalid-evidence", "inputFrame": None,
+                        "outputFrame": clock, "reason": "sensor REST evidence missing or inconsistent; stop the Run"}
+                else:
+                    record["lastSensorAlgorithmDecision"] = {key: decision[key] for key in ("state", "reason", "requestId") if key in decision}
+                    record["lastSensorAlgorithmDecision"].update(inputFrame=step["observation"]["frame"], outputFrame=clock)
+                record["gatewayExecution"]["algorithmRuntimeConnected"] = bool(decision and decision["state"] == "applied")
+            archive = self._gateway_archive
+            continuous = result.get("continuousSensorLoop") is True
+            before_checkpoints = archive.frames_written if continuous and archive is not None else 0
+            if archive is not None:
+                try:
+                    await asyncio.to_thread(archive.append, receipt,
+                        include_algorithm_step=not sensor_rest or decision is not None)
+                except (OSError, ValueError, KeyError, TypeError):
+                    record["replayNote"] = "CARLA evidence capture incomplete; see replay gaps"
+                    logger.warning("CARLA evidence checkpoint failed for run %s", record.get("runId"),
+                                   exc_info=True)
+            if continuous and (archive is None or archive.frames_written != before_checkpoints + 1):
+                loop = record["algorithmLoop"]
+                loop["checkpointFailures"] += 1
+                reason = "confirmed CARLA advance is missing its durable replay checkpoint"
+                loop["lastError"] = f"{loop['lastError']}; {reason}" if loop["lastError"] else reason
+                record["replayNote"] = "CARLA replay evidence incomplete after a confirmed advance"
+            if not sensor_rest:
+                step = evidence.get("algorithmStep") or {}
+                observation = step.get("observation") or {}
+                if observation.get("brakePluginPolicy"):
+                    gateway_state = record["gatewayExecution"]
+                    gateway_state["algorithmRuntimeConnected"] = (observation.get("brakePluginOutput") is not None
+                        and observation["brakePluginPolicy"].get("state") == "ok")
+                    record["lastBrakeDecision"] = {
+                        "frame": observation.get("frame"), "policy": observation["brakePluginPolicy"],
+                        "requested": observation.get("brakePluginOutput"), "local": observation.get("brakingOutput"),
+                        "applied": step.get("control")}
         if action == "initialize":
             if record["state"] == "CREATED":
                 self._transition(record, "VALIDATING", "resumed confirmed initialization")
@@ -1694,6 +1768,14 @@ class EngineManager:
         elif action == "start":
             self.run_id = record["pendingRunId"]
             record["runId"] = self.run_id
+            if evidence.get("rawSensorArchiveError") in RAW_SENSOR_ERRORS:
+                record["rawSensorArchiveError"] = evidence["rawSensorArchiveError"]
+            try:
+                self._gateway_archive = CarlaRunArchive(replay_store, record, evidence)
+            except (TypeError, ValueError, KeyError):
+                self._gateway_archive = None
+                record["replayNote"] = "CARLA recording could not be bound to the confirmed start"
+                logger.warning("CARLA archive setup failed for run %s", self.run_id, exc_info=True)
             self.started_at = _now()
             self.status = "running"
             self._transition(record, "RUNNING", "provider confirmed explicit external-step start; no automatic algorithm loop")
@@ -1705,23 +1787,70 @@ class EngineManager:
             record["gatewayExecution"]["algorithmRuntimeConnected"] = False
             if record["state"] != "STOPPING":
                 self._transition(record, "STOPPING", "provider confirmed stop requested")
-            self.status = "stopped"; self._transition(record, "STOPPED", "provider confirmed stop; no Demo recording/evaluation was generated")
+            self.status = "stopped"; self._transition(record, "STOPPED", "provider confirmed stop")
+            archive, self._gateway_archive = self._gateway_archive, None
+            if archive is not None:
+                try:
+                    replay = await asyncio.to_thread(archive.finish, record["stateReason"], _now(),
+                        raw_sensor_archive=evidence.get("rawSensorArchive"),
+                        raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
+                        collision_evidence=evidence.get("collisionEvidence"))
+                except (OSError, ValueError, KeyError, TypeError):
+                    record["replayNote"] = "CARLA replay publication failed; durable checkpoints retained"
+                    logger.warning("CARLA replay publication failed for run %s", record.get("runId"),
+                                   exc_info=True)
+                else:
+                    if replay is not None:
+                        recording = replay["recording"]
+                        raw_summary = recording.get("rawSensorArchive")
+                        if recording.get("rawSensorArchiveError"):
+                            record["rawSensorArchiveError"] = recording["rawSensorArchiveError"]
+                        if raw_summary is not None:
+                            record["rawSensorArchive"] = raw_summary
+                            note = f"CARLA raw-sensor coverage {recording['rawSensorCoverage']}"
+                        elif recording.get("rawSensorArchiveError"):
+                            note = "CARLA raw-sensor archive evidence was rejected"
+                        else:
+                            note = "partial CARLA replay; raw sensors unavailable"
+                        collision = recording.get("collisionEvidence")
+                        if collision is not None:
+                            record["collisionEvidence"] = collision
+                            note += f"; {collision['sampleCount']} confirmed native collision events (sparse coverage)"
+                        else:
+                            note += "; collision events unavailable"
+                        if recording.get("collisionEvidenceError"):
+                            record["collisionEvidenceError"] = recording["collisionEvidenceError"]
+                        record["replayNote"] = note
+                        await _auto_evaluate_run(record)
+                    elif record.get("replayNote") is None:
+                        record["replayNote"] = "No native step evidence was received for this Run"
+            if (record.get("algorithmLoop") or {}).get("checkpointFailures"):
+                record["replayNote"] = "CARLA replay evidence incomplete after a confirmed advance; check replay gaps and coverage"
         record["executionReady"] = False
         record["gatewayOutcomeUnknown"] = False
         return record
 
-    async def gateway_action(self, action, payload=None, *, record_id=None):
+    def _active_gateway_loop(self):
+        task = self._gateway_loop_task
+        return task if task is not None and not task.done() else None
+
+    async def gateway_action(self, action, payload=None, *, record_id=None, continuous=False):
         if local_versions.switching():
             raise HTTPException(409, "CARLA version switch in progress")
+        owner = self._active_gateway_loop()
+        if owner is not None and owner is not asyncio.current_task():
+            raise HTTPException(409, "the active gateway loop owns Run actions; pause or stop the loop first")
+        if continuous and (owner is not asyncio.current_task() or action != "advance"):
+            raise HTTPException(409, "continuous advance requires the active gateway loop")
         if self._gateway_action_busy:
             raise HTTPException(409, "one gateway lifecycle action is in flight; nothing was queued")
         self._gateway_action_busy = True
         try:
-            return await self._gateway_action_admitted(action, payload, record_id=record_id)
+            return await self._gateway_action_admitted(action, payload, record_id=record_id, continuous=continuous)
         finally:
             self._gateway_action_busy = False
 
-    async def _gateway_action_admitted(self, action, payload=None, *, record_id=None):
+    async def _gateway_action_admitted(self, action, payload=None, *, record_id=None, continuous=False):
         record = self.run_record
         if not record or record.get("executionTarget") != "carla-gateway" or record_id and record_id != record["id"]:
             raise HTTPException(404, "matching CARLA gateway Run record not found")
@@ -1734,6 +1863,19 @@ class EngineManager:
             raise _run_illegal(record, action, ", ".join(sorted(allowed.get(action, set()))))
         if record.get("gatewayOutcomeUnknown"):
             raise HTTPException(409, "gateway action result is unknown; use read-only reconciliation")
+        if record.get("collisionStopRequired") and action in {"step", "advance", "resume"}:
+            raise HTTPException(409, "native_collision_stop_required")
+        algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot")
+        sensor_rest = is_sensor_rest(algorithm)
+        if sensor_rest and action in {"step", "advance"}:
+            if payload not in (None, {}):
+                raise HTTPException(409, "bound sensor REST algorithm owns this Run's control input")
+            state = (record.get("lastSensorAlgorithmDecision") or {}).get("state")
+            if state in {"safe-stop", "invalid-evidence"}:
+                raise HTTPException(409, "sensor REST Run requires stop after safety or evidence failure")
+            state = (record.get("algorithmLoop") or {}).get("state")
+            if state in {"failed", "unknown", "reconciled-stop-required", "cancelled"}:
+                raise HTTPException(409, "sensor REST Run requires stop after a failed or interrupted loop")
         if self._creating_run or self._starting_run:
             raise HTTPException(409, "Run creation/start admission is in flight")
         try:
@@ -1741,40 +1883,100 @@ class EngineManager:
                 report = await self.execution_preflight({"executionTarget": "carla-gateway"}, bound=record["executionBinding"])
                 hard = {"scene_binding", "algorithm_binding", "algorithm_contract", "gateway_available",
                         "gateway_connected", "gateway_identity", "gateway_clock", "gateway_run_lifecycle"}
+                if sensor_rest:
+                    hard.add("gateway_algorithm_sensors")
                 checks = {row["name"]: row["passed"] for row in report["checks"]}
                 if not all(checks.get(key) is True for key in hard):
                     raise HTTPException(409, "gateway initialization preflight gates failed")
+                if sensor_rest:
+                    status = await gateway_client.execute_request("GET", "/api/engine/execution/status")
+                    capabilities = status.get("providerCapabilities") if isinstance(status, dict) else None
+                    if (not isinstance(capabilities, dict) or status.get("enabled") is not True
+                            or capabilities.get("sensorRestAlgorithm") is not True):
+                        raise HTTPException(409, "the deployed CARLA gateway does not declare the sensor REST runtime")
+                    record["algorithmLoopMaxSteps"] = algorithm_loop_limit(status)
                 self._transition(record, "VALIDATING", "explicit gateway initialization requested")
                 self._transition(record, "INITIALIZING", "acquiring existing-world lease and preparing bound scene")
-            result = await self._gateway_adapter().perform(record, action, payload)
-            return self._gateway_confirmed(record, result)
+            adapter = self._gateway_adapter()
+            if not continuous:
+                return await self._gateway_confirmed(record, await adapter.perform(record, action, payload))
+            started = perf_counter()
+            result = await adapter.perform(record, action, payload, continuous=True)
+            received = perf_counter()
+            result["continuousSensorLoop"] = True
+            await self._gateway_confirmed(record, result)
+            finished = perf_counter()
+            timing = {**result.get("adapterTimingMs", {}),
+                "platformConfirmationMs": round((finished - received) * 1000, 3),
+                "totalMs": round((finished - started) * 1000, 3)}
+            provider = result["receipt"]["result"].get("providerTimingMs")
+            if (isinstance(provider, dict) and 0 < len(provider) <= 12
+                    and all(type(key) is str and len(key) <= 40 and type(value) in (int, float)
+                            and 0 <= value < 2**53 and math.isfinite(value) for key, value in provider.items())):
+                timing["provider"] = provider
+            record["algorithmLoop"]["stageTimingsMs"].append(timing)
+            return record
         except GatewayOutcomeUnknown as exc:
             record["gatewayOutcomeUnknown"] = True
             record["stateReason"] = str(exc)
             raise HTTPException(409, str(exc)) from None
         except EngineGatewayError as exc:
+            self._apply_collision_rejection(record)
             if record["state"] == "INITIALIZING" and not record.get("gatewayExecution", {}).get("pending"):
                 self._transition(record, "FAILED", str(exc))
             raise HTTPException(409, str(exc)) from None
 
+    @staticmethod
+    def _apply_collision_rejection(record):
+        receipt = (record.get("gatewayExecution") or {}).get("lastReceipt") or {}
+        if receipt.get("status") == "rejected" and receipt.get("code") == "native_collision_stop_required":
+            record["collisionStopRequired"] = True
+
     async def reconcile_gateway(self, record_id):
+        owner = self._active_gateway_loop()
+        if owner is not None and owner is not asyncio.current_task():
+            raise HTTPException(409, "the active gateway loop owns reconciliation; nothing was queued")
         if self._gateway_action_busy:
             raise HTTPException(409, "a gateway action is in flight; no reconciliation was queued")
+        self._gateway_action_busy = True
+        try:
+            return await self._reconcile_gateway_admitted(record_id)
+        finally:
+            self._gateway_action_busy = False
+
+    async def _reconcile_gateway_admitted(self, record_id):
         record = self.run_record
         if not record or record.get("executionTarget") != "carla-gateway" or record["id"] != record_id:
             raise HTTPException(404, "CARLA gateway Run not found")
         try:
             result = await self._gateway_adapter().reconcile(record)
+            loop = record.get("algorithmLoop")
+            if result.get("action") == "advance" and loop and loop["state"] == "unknown":
+                result["continuousSensorLoop"] = True
             record["gatewayOutcomeUnknown"] = False
-            return self._gateway_confirmed(record, result)
+            return await self._gateway_confirmed(record, result)
         except EngineGatewayError as exc:
             if not record.get("gatewayExecution", {}).get("pending"):
+                self._apply_collision_rejection(record)
                 record["gatewayOutcomeUnknown"] = False
                 if record["state"] == "INITIALIZING":
                     self._transition(record, "FAILED", "gateway reconciliation confirmed rejection: " + str(exc))
             raise HTTPException(409, str(exc)) from None
+        finally:
+            loop = record.get("algorithmLoop")
+            if loop and loop["state"] == "unknown" and not record.get("gatewayOutcomeUnknown"):
+                loop["state"] = {"STOPPED": "stopped", "PAUSED": "paused"}.get(record["state"], "reconciled-stop-required")
 
     async def release_gateway(self, record_id):
+        if self._gateway_action_busy:
+            raise HTTPException(409, "a gateway action is in flight; no release was queued")
+        self._gateway_action_busy = True
+        try:
+            return await self._release_gateway_admitted(record_id)
+        finally:
+            self._gateway_action_busy = False
+
+    async def _release_gateway_admitted(self, record_id):
         record = self.run_record
         if not record or record.get("executionTarget") != "carla-gateway" or record["id"] != record_id:
             raise HTTPException(404, "CARLA gateway Run not found")
@@ -1792,101 +1994,166 @@ class EngineManager:
             raise HTTPException(409, str(exc)) from None
 
     async def start_baseline_loop(self, record_id, max_steps):
-        record = self.run_record
-        if (not record or record["id"] != record_id or record.get("executionTarget") != "carla-gateway"
-                or record["state"] != "RUNNING"):
-            raise HTTPException(409, "an initialized and confirmed RUNNING CARLA gateway Run is required")
-        if type(max_steps) is not int or not 1 <= max_steps <= 60:
-            raise HTTPException(400, "maxSteps must be an integer from 1 to 60")
-        algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot") or {}
+        record, algorithm = self._gateway_loop_binding(record_id, max_steps, limit=LEGACY_ALGORITHM_LOOP_MAX_STEPS)
         if (algorithm.get("type") != "control" or algorithm.get("protocol") != "none"
                 or (algorithm.get("params") or {}).get("runtime") != "carla-pid-baseline/v1"):
             raise HTTPException(409, "the bound algorithm must explicitly declare the CARLA PID functional baseline, not a tested AI")
         configured_limit = (algorithm.get("params") or {}).get("maxSteps")
         if type(configured_limit) is not int or not 1 <= configured_limit <= 60 or max_steps > configured_limit:
             raise HTTPException(400, "maxSteps must not exceed the immutable baseline algorithm limit")
-        if self._baseline_task is not None and not self._baseline_task.done():
-            raise HTTPException(409, "one baseline loop is already active; nothing was queued")
+        plugin = algorithm["params"].get("brakePlugin")
+        source = ("CARLA official PID / map ground truth / version-bound " + plugin["transport"].upper() + " brake plugin"
+                  if plugin else "CARLA official PID / map-ground-truth functional baseline; not tested AI")
+        return self._start_gateway_loop(record, max_steps, "baselineLoop", source)
+
+    async def start_algorithm_loop(self, record_id, max_steps):
+        record, algorithm = self._gateway_loop_binding(record_id, max_steps, limit=ALGORITHM_LOOP_MAX_STEPS)
+        if not is_sensor_rest(algorithm):
+            raise HTTPException(409, "continuous algorithm runs require the bound carla-sensor-rest/v1 runtime")
+        decision = (record.get("lastSensorAlgorithmDecision") or {}).get("state")
+        existing = (record.get("algorithmLoop") or {}).get("state")
+        if decision in {"safe-stop", "invalid-evidence"} or existing in {"failed", "unknown", "reconciled-stop-required", "cancelled"}:
+            raise HTTPException(409, "sensor REST Run requires stop after safety, evidence or loop failure")
+        if record.get("collisionStopRequired"):
+            raise HTTPException(409, "native_collision_stop_required")
+        if self._gateway_archive is None or self._gateway_archive.truncated:
+            raise HTTPException(409, "continuous algorithm runs require an available native replay journal")
+        self._check_gateway_loop_start(record)
+        self._gateway_action_busy = True
+        try:
+            record["algorithmLoopMaxSteps"] = await self._gateway_adapter().admit_algorithm_loop(record, max_steps)
+        except EngineGatewayError as exc:
+            # Admission is read-only; a status failure did not send a command.
+            raise HTTPException(409, str(exc)) from None
+        finally:
+            self._gateway_action_busy = False
+        return self._start_gateway_loop(record, max_steps, "algorithmLoop", "CARLA native sensor REST / version-bound control")
+
+    def _gateway_loop_binding(self, record_id, max_steps, *, limit):
+        record = self.run_record
+        if (not record or record["id"] != record_id or record.get("executionTarget") != "carla-gateway"
+                or record["state"] != "RUNNING"):
+            raise HTTPException(409, "an initialized and confirmed RUNNING CARLA gateway Run is required")
+        if type(max_steps) is not int or not 1 <= max_steps <= limit:
+            raise HTTPException(400, f"maxSteps must be an integer from 1 to {limit}")
+        algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot") or {}
+        return record, algorithm
+
+    def _check_gateway_loop_start(self, record):
+        if self._active_gateway_loop() is not None:
+            raise HTTPException(409, "one gateway loop is already active; nothing was queued")
+        if local_versions.switching():
+            raise HTTPException(409, "CARLA version switch in progress")
         if record.get("gatewayOutcomeUnknown") or self._gateway_action_busy:
             raise HTTPException(409, "a gateway result is unknown or an action is in flight")
         if not gateway_execution_enabled():
-            self._guard_gateway_execution(record, "run a PID baseline loop")
-        record["baselineLoop"] = {"state": "running", "completedSteps": 0, "maxSteps": max_steps,
+            self._guard_gateway_execution(record, "run a gateway loop")
+
+    def _start_gateway_loop(self, record, max_steps, loop_name, source):
+        self._check_gateway_loop_start(record)
+        loop = {"state": "running", "completedSteps": 0, "maxSteps": max_steps,
             "startedAt": _now(), "finishedAt": None, "totalWallMs": 0.0, "stepWallMs": [],
-            "lastError": None, "source": ("CARLA official PID / map ground truth / version-bound "
-                + algorithm["params"]["brakePlugin"]["transport"].upper() + " brake plugin"
-                if algorithm["params"].get("brakePlugin") else "CARLA official PID / map-ground-truth functional baseline; not tested AI")}
-        self._baseline_requested_action = None
-        self._baseline_task = asyncio.create_task(self._run_baseline_loop(record), name="carla-pid-baseline-loop")
+            "lastError": None, "source": source}
+        if loop_name == "algorithmLoop":
+            loop.update(stepP95Ms=None, simulationDurationSec=0., stageTimingsMs=[], checkpointFailures=0)
+        record[loop_name] = loop
+        self._gateway_loop_requested_action = None
+        self._gateway_loop_task = asyncio.create_task(self._run_gateway_loop(record, loop_name), name=f"carla-{loop_name}")
         return record
 
-    async def _run_baseline_loop(self, record):
-        loop = record["baselineLoop"]
-        clock = asyncio.get_running_loop().time
-        began = clock()
+    async def _run_gateway_loop(self, record, loop_name):
+        loop = record[loop_name]
+        external = loop_name == "algorithmLoop"
+        initial_time = record["gatewayExecution"]["clock"]["simulationTime"]
+        began = perf_counter()
+        action = "advance"
+        started = None
+        before_frame = None
         try:
             for _ in range(loop["maxSteps"]):
                 if self.run_record is not record:
-                    raise HTTPException(409, "Run ownership changed while the baseline loop was active")
-                if self._baseline_requested_action:
+                    raise HTTPException(409, "Run ownership changed while the gateway loop was active")
+                if self._gateway_loop_requested_action:
                     break
-                started = clock()
-                await self.gateway_action("advance", {}, record_id=record["id"])
-                loop["completedSteps"] += 1
-                loop["stepWallMs"].append(round((clock() - started) * 1000, 3))
-                policy = (record.get("lastBrakeDecision") or {}).get("policy") or {}
-                if policy.get("state") == "safe-stop":
-                    loop["lastError"] = policy.get("reason") or "brake_plugin_safe_stop"
-                    self._baseline_requested_action = "stop"
+                started = perf_counter()
+                before_frame = record["gatewayExecution"]["clock"]["frame"]
+                await self.gateway_action("advance", {}, record_id=record["id"], continuous=external)
+                self._record_gateway_loop_step(loop, record, started, initial_time, external=external)
+                if external:
+                    policy = record.get("lastSensorAlgorithmDecision") or {}
+                else:
+                    policy = (record.get("lastBrakeDecision") or {}).get("policy") or {}
+                if policy.get("state") in {"safe-stop", "invalid-evidence"}:
+                    reason = policy.get("reason") or policy["state"]
+                    loop["lastError"] = f"{reason}; {loop['lastError']}" if loop["lastError"] else reason
+                if record.get("collisionStopRequired"):
+                    reason = "native_collision_stop_required"
+                    loop["lastError"] = f"{reason}; {loop['lastError']}" if loop["lastError"] else reason
+                if loop["lastError"]:
+                    self._gateway_loop_requested_action = "stop"
                     break
-            action = self._baseline_requested_action or "stop"
-            if record["state"] in ({"RUNNING"} if action == "pause" else {"RUNNING", "PAUSED", "READY"}):
+            reached_limit = external and loop["completedSteps"] == loop["maxSteps"]
+            action = "stop" if reached_limit else self._gateway_loop_requested_action or "stop"
+            await self.gateway_action(action, record_id=record["id"])
+            if action == "pause" and self._gateway_loop_requested_action == "stop":
+                action = "stop"
                 await self.gateway_action(action, record_id=record["id"])
             loop["state"] = "paused" if action == "pause" else "stopped"
         except asyncio.CancelledError:
             loop["state"] = "cancelled"
-            loop["lastError"] = "baseline runner cancelled; no command is automatically retried"
+            loop["lastError"] = "gateway runner cancelled; no command is automatically retried"
             raise
         except Exception as exc:
-            loop["state"] = "unknown" if record.get("gatewayOutcomeUnknown") else "failed"
-            loop["lastError"] = str(getattr(exc, "detail", exc))
-            if record.get("gatewayOutcomeUnknown"):
-                # One bounded read-only reconciliation, no automatic write or
-                # repeated POST after an uncertain world mutation.
+            reason = str(getattr(exc, "detail", exc))
+            loop["lastError"] = f"{loop['lastError']}; {reason}" if loop["lastError"] else reason
+            loop["state"] = "failed"
+            if (not record.get("gatewayOutcomeUnknown") and self.run_record is record
+                    and record["state"] in {"RUNNING", "PAUSED", "READY"}
+                    and (action == "advance" or action == "pause" and self._gateway_loop_requested_action == "stop")):
+                # A rejected advance permits one different action to restore settings.
+                # A rejected stop cannot automatically be sent again.
                 try:
-                    await self.reconcile_gateway(record["id"])
-                    loop["state"] = {"STOPPED": "stopped", "PAUSED": "paused"}.get(
-                        record["state"], "reconciled-stop-required")
-                except Exception:
-                    pass
-            elif self.run_record is record and record["state"] in {"RUNNING", "PAUSED", "READY"}:
-                try:
+                    action = "stop"
                     await self.gateway_action("stop", record_id=record["id"])
                 except Exception as stop_error:
                     loop["lastError"] += "; stop result: " + str(getattr(stop_error, "detail", stop_error))
+            if record.get("gatewayOutcomeUnknown"):
+                loop["state"] = "unknown"
+                # The original write may have committed. Read its receipt once.
+                try:
+                    await self.reconcile_gateway(record["id"])
+                except Exception:
+                    pass
+                if not record.get("gatewayOutcomeUnknown"):
+                    loop["state"] = {"STOPPED": "stopped", "PAUSED": "paused"}.get(record["state"], "reconciled-stop-required")
+                    if (external and action == "advance" and started is not None
+                            and record["gatewayExecution"]["clock"]["frame"] == before_frame + 1):
+                        self._record_gateway_loop_step(loop, record, started, initial_time, external=True)
         finally:
-            loop["totalWallMs"] = round((clock() - began) * 1000, 3)
+            loop["totalWallMs"] = round((perf_counter() - began) * 1000, 3)
             loop["finishedAt"] = _now()
-            self._baseline_requested_action = None
+            self._gateway_loop_requested_action = None
 
-    async def _request_baseline_action(self, action):
-        task = self._baseline_task
-        if task is None or task.done() or task is asyncio.current_task():
+    @staticmethod
+    def _record_gateway_loop_step(loop, record, started, initial_time, *, external):
+        loop["completedSteps"] += 1
+        loop["stepWallMs"].append(round((perf_counter() - started) * 1000, 3))
+        if external:
+            elapsed = sorted(loop["stepWallMs"])
+            loop["stepP95Ms"] = elapsed[math.ceil(len(elapsed) * .95) - 1]
+            loop["simulationDurationSec"] = round(record["gatewayExecution"]["clock"]["simulationTime"] - initial_time, 9)
+
+    async def _request_gateway_loop_action(self, action):
+        task = self._active_gateway_loop()
+        if task is None or task is asyncio.current_task():
             return False
-        # Safety intent is monotonic: a later pause cannot demote an already
-        # requested stop while the current native step still owns its slot.
-        if action == "stop" or self._baseline_requested_action != "stop":
-            self._baseline_requested_action = action
-        # Complete the already admitted native step before pause/stop. This
-        # only waits on the existing owner; it never queues another write.
-        await asyncio.shield(task)
         record = self.run_record
-        if action == "stop" and record and record["state"] in {"RUNNING", "PAUSED", "READY"}:
-            # A pause may already have been submitted before stop arrived.
-            # Its receipt must finish first, then the still-explicit stop
-            # proceeds once under the same owner instead of returning PAUSED.
-            await self.gateway_action("stop", record_id=record["id"])
-            record["baselineLoop"]["state"] = "stopped"
+        if action == "stop" or self._gateway_loop_requested_action != "stop":
+            self._gateway_loop_requested_action = action
+        await asyncio.shield(task)
+        states = {"STOPPED", "PAUSED"} if action == "pause" else {"STOPPED"}
+        if self.run_record is not record or record["state"] not in states or record.get("gatewayOutcomeUnknown"):
+            raise HTTPException(409, f"gateway loop could not confirm {action}; check the Run status")
         return True
 
     def _apply_gateway_precheck(self, record, report):
@@ -2435,7 +2702,7 @@ class EngineManager:
         return record
 
     async def stop_run(self) -> dict:
-        if await self._request_baseline_action("stop"):
+        if await self._request_gateway_loop_action("stop"):
             return self.run_record
         if self._starting_run or self._start_outcome_unknown:
             raise HTTPException(409, "adapter start is in flight or its result is unknown; no stop was sent")
@@ -2456,7 +2723,7 @@ class EngineManager:
         raise _run_illegal(record, "stop a run", "RUNNING, PAUSED, READY or INITIALIZING")
 
     async def pause_run(self) -> dict:
-        if await self._request_baseline_action("pause"):
+        if await self._request_gateway_loop_action("pause"):
             return self.run_record
         record = self.run_record
         if record and record.get("executionTarget") == "carla-gateway" and gateway_execution_enabled():
@@ -2639,6 +2906,14 @@ def _find_terminal_run(run_id: str) -> tuple[dict | None, dict | None]:
     live = manager.run_record
     live_match = live if (live and live.get("runId") == run_id) else None
     history = next((h for h in run_history if h.get("runId") == run_id), None)
+    if live_match is None and history is None:
+        try:
+            archive = replay_store.load(run_id)
+        except (FileNotFoundError, ValueError):
+            archive = None
+        if isinstance(archive, dict) and (archive.get("recording") or {}).get("source") == "carla-gateway":
+            history = {"runId": run_id, "runRecordId": archive["recordId"],
+                       "runState": archive["terminalState"], "executionTarget": "carla-gateway"}
     return live_match, history
 
 
@@ -2665,6 +2940,8 @@ async def _gather_evaluation_sources(run_id: str) -> dict:
         replay = replay_store.load(run_id)
     except (FileNotFoundError, ValueError):
         replay = None
+    native = ((live or history or {}).get("executionTarget") == "carla-gateway"
+              or ((replay or {}).get("recording") or {}).get("source") == "carla-gateway")
     live_matches = live is not None
     scan = None
     step_stats = None
@@ -2683,7 +2960,7 @@ async def _gather_evaluation_sources(run_id: str) -> dict:
             logger.warning("P17: live scan failed for run %s", run_id,
                            exc_info=True)
             scan = None
-    node_info = dict(_node_info())
+    node_info = {} if native else dict(_node_info())
     # Windows has no getloadavg; a missing or unsupported OS probe must
     # not turn an otherwise valid evaluation into HTTP 500. This is a
     # one-minute system load average, never a synthetic CPU percentage.
@@ -2711,6 +2988,7 @@ async def _gather_evaluation_sources(run_id: str) -> dict:
             node_info["load1MinReason"] = "OS load-average probe returned invalid data"
     return {
         "runId": run_id,
+        "carlaNative": native,
         "recordId": (record or {}).get("id"),
         "history": history,
         "liveRecord": live,
@@ -2720,7 +2998,7 @@ async def _gather_evaluation_sources(run_id: str) -> dict:
         "stepStats": step_stats,
         "latencyStats": latency_stats,
         "nodeInfo": node_info,
-        "dynamicsModel": (record or {}).get("boundDynamicsModel"),
+        "dynamicsModel": "carla-native" if native else (record or {}).get("boundDynamicsModel"),
         "dynamicsParams": (record or {}).get("boundDynamicsParams"),
     }
 
@@ -2807,7 +3085,7 @@ async def _auto_evaluate_run(record: dict | None) -> None:
     Runs that failed during initialization have no execution data, so
     they are left for manual evaluation.
     """
-    if not record or record.get("executionTarget") == "carla-gateway":
+    if not record:
         return
     run_id = record.get("runId")
     if not run_id:
@@ -2822,6 +3100,18 @@ async def _auto_evaluate_run(record: dict | None) -> None:
     except Exception:  # noqa: BLE001 - auto-evaluation must never break a run
         logger.warning("P17: auto-evaluation failed for run %s", run_id,
                        exc_info=True)
+
+
+async def _recover_carla_run_archives():
+    """Recover terminal publication and evaluation without contacting CARLA."""
+    try:
+        await asyncio.to_thread(recover_carla_archives, replay_store)
+        archives = await asyncio.to_thread(replay_store.list)
+        for archive in archives:
+            if (archive.get("recording") or {}).get("source") == "carla-gateway":
+                await _auto_evaluate_run(archive)
+    except (OSError, ValueError):
+        logger.warning("Could not finish CARLA archive recovery", exc_info=True)
 
 
 # ---------------------------------------------------------------------------
@@ -2907,8 +3197,30 @@ async def root():
 # Scenarios
 # ---------------------------------------------------------------------------
 
+async def _request_opendrive_operation(method, source_id, request_id, **kwargs):
+    if not gateway_execution_enabled():
+        raise HTTPException(503, "opendrive_execution_disabled")
+    if method == "GET":
+        return await gateway_client.opendrive_request(method, source_id, request_id)
+    execution = (manager.run_record or {}).get("gatewayExecution") or {}
+    if (local_versions.switching() or _run_blocks_version_change()
+            or execution.get("lease") is not None or execution.get("pending") is not None):
+        raise HTTPException(409, "opendrive_run_or_engine_change_active")
+    manager._gateway_action_busy = True
+    try:
+        return await gateway_client.opendrive_request(method, source_id, request_id, **kwargs)
+    finally:
+        manager._gateway_action_busy = False
+
+
+async def _current_opendrive_source():
+    session = (await gateway_client.observe())["session"]
+    return {"gatewayId": session["gatewayId"], "worldId": session["source"]["worldId"]}
+
+
 app.include_router(create_standard_scene_router(
-    scenario_storage.data_dir / "source-files", ok, _require_perm, _audit))
+    scenario_storage.data_dir / "source-files", ok, _require_perm, _audit, map_request=_request_opendrive_operation,
+    current_map_source=_current_opendrive_source))
 
 
 @app.get("/api/v1/scenarios")
@@ -3514,12 +3826,13 @@ async def engine_execution_preflight(body: ExecutionPreflightRequest):
 
 
 @app.post("/api/v1/engine/run")
-async def run_create(body: RunCreate):
+async def run_create(request: Request, body: RunCreate):
     """P13: create a Run bound to an immutable snapshot (VALIDATING ->
     INITIALIZING -> READY). The returned record carries the binding
     (scenarioId / version / snapshotId / snapshotHash) and, when the
     precheck fails, the full issue list in `precheck` (state CREATED).
     """
+    _require_perm(request, "write")
     record = await manager.create_run({
         "executionTarget": body.executionTarget, "algorithmVersionId": body.algorithmVersionId,
         "expectedGateway": body.expectedGateway,
@@ -3573,21 +3886,32 @@ async def run_gateway_baseline_loop(request: Request, run_id: str, body: dict):
     return ok(await manager.start_baseline_loop(run_id, body["maxSteps"]))
 
 
+@app.post("/api/v1/engine/run/{run_id}/algorithm-loop")
+async def run_gateway_algorithm_loop(request: Request, run_id: str, body: dict):
+    _require_perm(request, "write")
+    if set(body) != {"maxSteps"}:
+        raise HTTPException(400, "algorithm loop body requires exactly maxSteps")
+    return ok(await manager.start_algorithm_loop(run_id, body["maxSteps"]))
+
+
 @app.post("/api/v1/engine/run/{run_id}/retry")
-async def run_retry(run_id: str):
+async def run_retry(request: Request, run_id: str):
     """P13: retry a FAILED Run (FAILED -> VALIDATING -> ... -> READY)."""
+    _require_perm(request, "write")
     record = await manager.retry_run(run_id)
     return ok(record)
 
 
 @app.post("/api/v1/engine/run/participants/{participant_id}/trigger")
-async def run_trigger_participant(participant_id: str):
+async def run_trigger_participant(request: Request, participant_id: str):
     """P13: manually trigger a waiting 'manual' participant (RUNNING/PAUSED)."""
+    _require_perm(request, "write")
     return ok(await manager.trigger_participant(participant_id))
 
 
 @app.post("/api/v1/engine/run/start")
-async def run_start(body: RunStart):
+async def run_start(request: Request, body: RunStart):
+    _require_perm(request, "write")
     data = await manager.start_run({
         "executionTarget": body.executionTarget, "algorithmVersionId": body.algorithmVersionId,
         "expectedGateway": body.expectedGateway,
@@ -3603,27 +3927,32 @@ async def run_start(body: RunStart):
 
 
 @app.post("/api/v1/engine/run/pause")
-async def run_pause():
+async def run_pause(request: Request):
+    _require_perm(request, "write")
     return ok(await manager.pause_run())
 
 
 @app.post("/api/v1/engine/run/resume")
-async def run_resume():
+async def run_resume(request: Request):
+    _require_perm(request, "write")
     return ok(await manager.resume_run())
 
 
 @app.post("/api/v1/engine/run/stop")
-async def run_stop():
+async def run_stop(request: Request):
+    _require_perm(request, "write")
     return ok(await manager.stop_run())
 
 
 @app.post("/api/v1/engine/run/step")
-async def run_step():
+async def run_step(request: Request):
+    _require_perm(request, "write")
     return ok(await manager.step_once())
 
 
 @app.post("/api/v1/engine/run/restart")
-async def run_restart():
+async def run_restart(request: Request):
+    _require_perm(request, "write")
     return ok(await manager.restart_run())
 
 
@@ -3653,6 +3982,9 @@ async def get_replay(
         raise HTTPException(400, str(exc))
     frames = record.get("frames") or []
     total = len(frames)
+    if not total and fromFrame == 0 and (record.get("recording") or {}).get("source") == "carla-gateway":
+        return ok({**replay_summary(record), "events": record.get("events") or [], "gaps": record.get("gaps") or [],
+                   "frames": [], "fromFrame": 0, "toFrame": -1, "totalFrames": 0})
     if fromFrame >= total:
         raise HTTPException(
             400, f"fromFrame {fromFrame} out of range (total frames: {total})")
@@ -4205,7 +4537,9 @@ async def create_algorithm(request: Request, body: AlgorithmCreate):
             or not contract.get("output")):
         return err(400, "contract: must declare non-empty input and output objects")
     try:
-        validate_braking_registration({"type": body.type, "protocol": body.protocol, "contract": contract, "params": body.params or {}})
+        registration = {"type": body.type, "protocol": body.protocol, "contract": contract, "params": body.params or {}}
+        validate_braking_registration(registration)
+        validate_sensor_rest_registration(registration)
     except ValueError as exc:
         return err(400, str(exc))
     now = _now()
@@ -4256,6 +4590,7 @@ async def update_algorithm(request: Request, algorithm_id: str, body: AlgorithmU
     candidate = {**rec, **{key: getattr(body, key) for key in ("type", "protocol", "contract", "params") if getattr(body, key) is not None}}
     try:
         validate_braking_registration(candidate)
+        validate_sensor_rest_registration(candidate)
     except ValueError as exc:
         return err(400, str(exc))
     previous = copy.deepcopy(rec)

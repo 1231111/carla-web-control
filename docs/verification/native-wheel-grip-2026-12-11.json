@@ -1,0 +1,1793 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "CARLA native wheel parameters and stopping response",
+  "simulationStepSeconds": 0.05,
+  "stopSpeedThresholdMps": 0.15,
+  "targetInitialSpeedMps": 6.0,
+  "passed": true,
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 6043869184,
+    "observedLiveOwnersAtStart": [
+      29028
+    ],
+    "samples": [
+      {
+        "elapsedSec": 0.234,
+        "availablePhysicalBytes": 11596005376,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 4.406,
+        "availablePhysicalBytes": 7837978624,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 8.593,
+        "availablePhysicalBytes": 6985912320,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 12.796,
+        "availablePhysicalBytes": 6043869184,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 17.0,
+        "availablePhysicalBytes": 8386273280,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 21.218,
+        "availablePhysicalBytes": 7773413376,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 25.453,
+        "availablePhysicalBytes": 7678836736,
+        "liveOwners": [
+          29028
+        ]
+      }
+    ]
+  },
+  "stage": "complete",
+  "enginePid": 30740,
+  "ports": [
+    24920,
+    24921,
+    24922
+  ],
+  "rendering": "NullRHI",
+  "wheelField": "friction_force_multiplier",
+  "engineVersion": "1.0",
+  "worldId": "17346594084162735424",
+  "map": "Carla/Maps/Town10HD_Opt",
+  "road": {
+    "id": 7,
+    "lane": -2,
+    "startM": 2.220446049250313e-15
+  },
+  "vehicles": {
+    "vehicle.tesla.model3": {
+      "trials": {
+        "0.1": {
+          "actorId": 26,
+          "configuredValue": 0.1,
+          "baseline": [
+            2.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "applyReadback": [
+            {
+              "frame": 315,
+              "values": [
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ]
+            },
+            {
+              "frame": 316,
+              "values": [
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ]
+            },
+            {
+              "frame": 317,
+              "values": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.10000000149011612,
+                0.10000000149011612
+              ]
+            }
+          ],
+          "restoreReadback": [
+            {
+              "frame": 445,
+              "values": [
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ]
+            }
+          ],
+          "restoredBaseline": true,
+          "readback": [
+            0.10000000149011612,
+            0.10000000149011612,
+            0.10000000149011612,
+            0.10000000149011612
+          ],
+          "otherActorControlUnchanged": true,
+          "startFrame": 321,
+          "initialSpeedMps": 5.968834872120488,
+          "stopDistanceM": 25.167657675515525,
+          "stopTimeS": 6.050000000000001,
+          "samples": [
+            {
+              "frame": 322,
+              "speedMps": 5.937813472200279,
+              "distanceM": 0.29718316504692055
+            },
+            {
+              "frame": 323,
+              "speedMps": 5.9069502596634225,
+              "distanceM": 0.5927287615806485
+            },
+            {
+              "frame": 324,
+              "speedMps": 5.876163412721278,
+              "distanceM": 0.8867054901569169
+            },
+            {
+              "frame": 325,
+              "speedMps": 5.846219716465302,
+              "distanceM": 1.179197229834216
+            },
+            {
+              "frame": 326,
+              "speedMps": 5.818004831937353,
+              "distanceM": 1.4703907317226381
+            },
+            {
+              "frame": 327,
+              "speedMps": 5.7903147374498305,
+              "distanceM": 1.7604005099915163
+            },
+            {
+              "frame": 328,
+              "speedMps": 5.762666824054907,
+              "distanceM": 2.0491406988785172
+            },
+            {
+              "frame": 329,
+              "speedMps": 5.7357709901504235,
+              "distanceM": 2.3365085455200365
+            },
+            {
+              "frame": 330,
+              "speedMps": 5.709188957366983,
+              "distanceM": 2.6224567263506238
+            },
+            {
+              "frame": 331,
+              "speedMps": 5.682445660902099,
+              "distanceM": 2.9069890558606346
+            },
+            {
+              "frame": 332,
+              "speedMps": 5.655591946363326,
+              "distanceM": 3.1901362088902445
+            },
+            {
+              "frame": 333,
+              "speedMps": 5.628731427049856,
+              "distanceM": 3.4719172578912314
+            },
+            {
+              "frame": 334,
+              "speedMps": 5.601900593288262,
+              "distanceM": 3.7523532620192164
+            },
+            {
+              "frame": 335,
+              "speedMps": 5.575122995988885,
+              "distanceM": 4.031457651449109
+            },
+            {
+              "frame": 336,
+              "speedMps": 5.548386347877275,
+              "distanceM": 4.3092322936967555
+            },
+            {
+              "frame": 337,
+              "speedMps": 5.52165204930486,
+              "distanceM": 4.585677307950153
+            },
+            {
+              "frame": 338,
+              "speedMps": 5.495095757375736,
+              "distanceM": 4.860794482266481
+            },
+            {
+              "frame": 339,
+              "speedMps": 5.4695425869013174,
+              "distanceM": 5.134652636389472
+            },
+            {
+              "frame": 340,
+              "speedMps": 5.4446707573268585,
+              "distanceM": 5.407339583055968
+            },
+            {
+              "frame": 341,
+              "speedMps": 5.419706904199345,
+              "distanceM": 5.67883994511655
+            },
+            {
+              "frame": 342,
+              "speedMps": 5.393527335087378,
+              "distanceM": 5.949123087460375
+            },
+            {
+              "frame": 343,
+              "speedMps": 5.365996657484383,
+              "distanceM": 6.218166043686644
+            },
+            {
+              "frame": 344,
+              "speedMps": 5.338457404158598,
+              "distanceM": 6.485930589433135
+            },
+            {
+              "frame": 345,
+              "speedMps": 5.311240648652411,
+              "distanceM": 6.752371030274247
+            },
+            {
+              "frame": 346,
+              "speedMps": 5.284217709021383,
+              "distanceM": 7.017455062229956
+            },
+            {
+              "frame": 347,
+              "speedMps": 5.2572986832093,
+              "distanceM": 7.281175135778216
+            },
+            {
+              "frame": 348,
+              "speedMps": 5.23043206695095,
+              "distanceM": 7.5435254894541615
+            },
+            {
+              "frame": 349,
+              "speedMps": 5.203592892487282,
+              "distanceM": 7.804513871426501
+            },
+            {
+              "frame": 350,
+              "speedMps": 5.176785451891525,
+              "distanceM": 8.06414783121728
+            },
+            {
+              "frame": 351,
+              "speedMps": 5.150053542514948,
+              "distanceM": 8.32244079900141
+            },
+            {
+              "frame": 352,
+              "speedMps": 5.123278068165796,
+              "distanceM": 8.579396509810579
+            },
+            {
+              "frame": 353,
+              "speedMps": 5.095413415190051,
+              "distanceM": 8.834948249792898
+            },
+            {
+              "frame": 354,
+              "speedMps": 5.066388252670474,
+              "distanceM": 9.088958339731573
+            },
+            {
+              "frame": 355,
+              "speedMps": 5.037477200265691,
+              "distanceM": 9.3414154156142
+            },
+            {
+              "frame": 356,
+              "speedMps": 5.008406896254411,
+              "distanceM": 9.59238825745518
+            },
+            {
+              "frame": 357,
+              "speedMps": 4.977971976339463,
+              "distanceM": 9.841934162068512
+            },
+            {
+              "frame": 358,
+              "speedMps": 4.9468467952446575,
+              "distanceM": 10.09006262595075
+            },
+            {
+              "frame": 359,
+              "speedMps": 4.915981296022924,
+              "distanceM": 10.336745278800226
+            },
+            {
+              "frame": 360,
+              "speedMps": 4.885356407706413,
+              "distanceM": 10.581940280411025
+            },
+            {
+              "frame": 361,
+              "speedMps": 4.8548455287914445,
+              "distanceM": 10.825619022105482
+            },
+            {
+              "frame": 362,
+              "speedMps": 4.8243762976212485,
+              "distanceM": 11.06776441813566
+            },
+            {
+              "frame": 363,
+              "speedMps": 4.793913965514307,
+              "distanceM": 11.308368760062184
+            },
+            {
+              "frame": 364,
+              "speedMps": 4.763449815079943,
+              "distanceM": 11.547431133991797
+            },
+            {
+              "frame": 365,
+              "speedMps": 4.732998440844733,
+              "distanceM": 11.784958175553289
+            },
+            {
+              "frame": 366,
+              "speedMps": 4.702597243729379,
+              "distanceM": 12.020959460701881
+            },
+            {
+              "frame": 367,
+              "speedMps": 4.67217976970592,
+              "distanceM": 12.25544075090244
+            },
+            {
+              "frame": 368,
+              "speedMps": 4.64115028185376,
+              "distanceM": 12.48837538445181
+            },
+            {
+              "frame": 369,
+              "speedMps": 4.608816450500391,
+              "distanceM": 12.719639390413434
+            },
+            {
+              "frame": 370,
+              "speedMps": 4.5757899054432425,
+              "distanceM": 12.949151671137923
+            },
+            {
+              "frame": 371,
+              "speedMps": 4.542997490092192,
+              "distanceM": 13.176945722603886
+            },
+            {
+              "frame": 372,
+              "speedMps": 4.511093524188518,
+              "distanceM": 13.403075980757556
+            },
+            {
+              "frame": 373,
+              "speedMps": 4.480580490598647,
+              "distanceM": 13.62757923946797
+            },
+            {
+              "frame": 374,
+              "speedMps": 4.4507134046041195,
+              "distanceM": 13.850493802556013
+            },
+            {
+              "frame": 375,
+              "speedMps": 4.420653739450513,
+              "distanceM": 14.07186524525929
+            },
+            {
+              "frame": 376,
+              "speedMps": 4.390409679787494,
+              "distanceM": 14.291721858420804
+            },
+            {
+              "frame": 377,
+              "speedMps": 4.360089031070393,
+              "distanceM": 14.510081562223082
+            },
+            {
+              "frame": 378,
+              "speedMps": 4.329732070491807,
+              "distanceM": 14.726946184452636
+            },
+            {
+              "frame": 379,
+              "speedMps": 4.299372406795928,
+              "distanceM": 14.942314612569547
+            },
+            {
+              "frame": 380,
+              "speedMps": 4.2690652452910935,
+              "distanceM": 15.156182118190202
+            },
+            {
+              "frame": 381,
+              "speedMps": 4.238803566854024,
+              "distanceM": 15.368542939849736
+            },
+            {
+              "frame": 382,
+              "speedMps": 4.208551659110497,
+              "distanceM": 15.579396163654891
+            },
+            {
+              "frame": 383,
+              "speedMps": 4.178301305076961,
+              "distanceM": 15.78873598841147
+            },
+            {
+              "frame": 384,
+              "speedMps": 4.148074181865515,
+              "distanceM": 15.996556811571939
+            },
+            {
+              "frame": 385,
+              "speedMps": 4.118079167473413,
+              "distanceM": 16.202878540022663
+            },
+            {
+              "frame": 386,
+              "speedMps": 4.089554829252217,
+              "distanceM": 16.407795900234607
+            },
+            {
+              "frame": 387,
+              "speedMps": 4.061645200295866,
+              "distanceM": 16.611390188503822
+            },
+            {
+              "frame": 388,
+              "speedMps": 4.033689037132293,
+              "distanceM": 16.813672848301376
+            },
+            {
+              "frame": 389,
+              "speedMps": 4.005778174393541,
+              "distanceM": 17.014592026443474
+            },
+            {
+              "frame": 390,
+              "speedMps": 3.9784062644548865,
+              "distanceM": 17.214109220462564
+            },
+            {
+              "frame": 391,
+              "speedMps": 3.951669894297896,
+              "distanceM": 17.4122144571101
+            },
+            {
+              "frame": 392,
+              "speedMps": 3.9253846633928697,
+              "distanceM": 17.608913299204282
+            },
+            {
+              "frame": 393,
+              "speedMps": 3.8990046646274124,
+              "distanceM": 17.8042381301838
+            },
+            {
+              "frame": 394,
+              "speedMps": 3.872533616845711,
+              "distanceM": 17.998215730939812
+            },
+            {
+              "frame": 395,
+              "speedMps": 3.8460178401194813,
+              "distanceM": 18.190861518351067
+            },
+            {
+              "frame": 396,
+              "speedMps": 3.819501397403249,
+              "distanceM": 18.38218896232181
+            },
+            {
+              "frame": 397,
+              "speedMps": 3.793011697486293,
+              "distanceM": 18.572203864046237
+            },
+            {
+              "frame": 398,
+              "speedMps": 3.7665293638286497,
+              "distanceM": 18.760906302983017
+            },
+            {
+              "frame": 399,
+              "speedMps": 3.740076886019802,
+              "distanceM": 18.948294332157637
+            },
+            {
+              "frame": 400,
+              "speedMps": 3.713638899073673,
+              "distanceM": 19.13436421653841
+            },
+            {
+              "frame": 401,
+              "speedMps": 3.6872006691579964,
+              "distanceM": 19.319115876666665
+            },
+            {
+              "frame": 402,
+              "speedMps": 3.660758693048455,
+              "distanceM": 19.502543630536206
+            },
+            {
+              "frame": 403,
+              "speedMps": 3.634267627953708,
+              "distanceM": 19.6846474384177
+            },
+            {
+              "frame": 404,
+              "speedMps": 3.6079835295496814,
+              "distanceM": 19.865431075072166
+            },
+            {
+              "frame": 405,
+              "speedMps": 3.582124987313391,
+              "distanceM": 20.044923109447943
+            },
+            {
+              "frame": 406,
+              "speedMps": 3.5569166200810023,
+              "distanceM": 20.223192003724765
+            },
+            {
+              "frame": 407,
+              "speedMps": 3.5322618481391714,
+              "distanceM": 20.400268234096146
+            },
+            {
+              "frame": 408,
+              "speedMps": 3.5075702355631595,
+              "distanceM": 20.57615561505244
+            },
+            {
+              "frame": 409,
+              "speedMps": 3.4826855683464184,
+              "distanceM": 20.75082184261362
+            },
+            {
+              "frame": 410,
+              "speedMps": 3.4574893801876305,
+              "distanceM": 20.924251897194267
+            },
+            {
+              "frame": 411,
+              "speedMps": 3.4314328244902557,
+              "distanceM": 21.09642285212291
+            },
+            {
+              "frame": 412,
+              "speedMps": 3.405133290073908,
+              "distanceM": 21.267323343387147
+            },
+            {
+              "frame": 413,
+              "speedMps": 3.3788340942707116,
+              "distanceM": 21.436938232213556
+            },
+            {
+              "frame": 414,
+              "speedMps": 3.352659135890042,
+              "distanceM": 21.605256194319068
+            },
+            {
+              "frame": 415,
+              "speedMps": 3.3266146043622755,
+              "distanceM": 21.77226960072297
+            },
+            {
+              "frame": 416,
+              "speedMps": 3.3006271358984063,
+              "distanceM": 21.93797463693491
+            },
+            {
+              "frame": 417,
+              "speedMps": 3.2746379368534373,
+              "distanceM": 22.10237138241355
+            },
+            {
+              "frame": 418,
+              "speedMps": 3.24867311496487,
+              "distanceM": 22.265463572190583
+            },
+            {
+              "frame": 419,
+              "speedMps": 3.2227123560676874,
+              "distanceM": 22.42725124599534
+            },
+            {
+              "frame": 420,
+              "speedMps": 3.196720376054774,
+              "distanceM": 22.587738178588843
+            },
+            {
+              "frame": 421,
+              "speedMps": 3.1707434639073098,
+              "distanceM": 22.746922462725916
+            },
+            {
+              "frame": 422,
+              "speedMps": 3.144775533111869,
+              "distanceM": 22.90480604538107
+            },
+            {
+              "frame": 423,
+              "speedMps": 3.1187891244024732,
+              "distanceM": 23.06139083379948
+            },
+            {
+              "frame": 424,
+              "speedMps": 3.0928460060738123,
+              "distanceM": 23.216678735226324
+            },
+            {
+              "frame": 425,
+              "speedMps": 3.0669346727153215,
+              "distanceM": 23.37067161717745
+            },
+            {
+              "frame": 426,
+              "speedMps": 3.0410224062924938,
+              "distanceM": 23.5233714663567
+            },
+            {
+              "frame": 427,
+              "speedMps": 3.0149539163545067,
+              "distanceM": 23.674766799563674
+            },
+            {
+              "frame": 428,
+              "speedMps": 2.9886671404517604,
+              "distanceM": 23.824846213056638
+            },
+            {
+              "frame": 429,
+              "speedMps": 2.9617921852661557,
+              "distanceM": 23.973560039002304
+            },
+            {
+              "frame": 430,
+              "speedMps": 2.934738847702442,
+              "distanceM": 24.12089301943925
+            },
+            {
+              "frame": 431,
+              "speedMps": 2.9076397261230733,
+              "distanceM": 24.266839432631944
+            },
+            {
+              "frame": 432,
+              "speedMps": 2.880636005571812,
+              "distanceM": 24.411420337736004
+            },
+            {
+              "frame": 433,
+              "speedMps": 2.853764023162502,
+              "distanceM": 24.5546471782225
+            },
+            {
+              "frame": 434,
+              "speedMps": 2.826966619565135,
+              "distanceM": 24.696535251782183
+            },
+            {
+              "frame": 435,
+              "speedMps": 2.800430511318912,
+              "distanceM": 24.83708849209341
+            },
+            {
+              "frame": 436,
+              "speedMps": 1.1393383644127704,
+              "distanceM": 24.975158658100487
+            },
+            {
+              "frame": 437,
+              "speedMps": 1.1287761718525668,
+              "distanceM": 25.031659685968865
+            },
+            {
+              "frame": 438,
+              "speedMps": 0.9149993420472946,
+              "distanceM": 25.08429488915127
+            },
+            {
+              "frame": 439,
+              "speedMps": 0.6941741766836764,
+              "distanceM": 25.123125855197554
+            },
+            {
+              "frame": 440,
+              "speedMps": 0.44526624293745454,
+              "distanceM": 25.1499078401555
+            },
+            {
+              "frame": 441,
+              "speedMps": 0.22494048744799378,
+              "distanceM": 25.163779761252027
+            },
+            {
+              "frame": 442,
+              "speedMps": 0.11676242630951661,
+              "distanceM": 25.167657675515525
+            },
+            {
+              "frame": 443,
+              "speedMps": 0.08383708081728806,
+              "distanceM": 25.16791011297063
+            },
+            {
+              "frame": 444,
+              "speedMps": 0.06372491355785422,
+              "distanceM": 25.167236303007535
+            }
+          ]
+        },
+        "0.9": {
+          "actorId": 27,
+          "configuredValue": 0.9,
+          "baseline": [
+            2.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "applyReadback": [
+            {
+              "frame": 462,
+              "values": [
+                0.8999999761581421,
+                0.8999999761581421,
+                0.8999999761581421,
+                0.8999999761581421
+              ]
+            }
+          ],
+          "restoreReadback": [
+            {
+              "frame": 494,
+              "values": [
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ]
+            }
+          ],
+          "restoredBaseline": true,
+          "readback": [
+            0.8999999761581421,
+            0.8999999761581421,
+            0.8999999761581421,
+            0.8999999761581421
+          ],
+          "otherActorControlUnchanged": true,
+          "startFrame": 466,
+          "initialSpeedMps": 5.762500902611327,
+          "stopDistanceM": 3.585346085529906,
+          "stopTimeS": 1.25,
+          "samples": [
+            {
+              "frame": 467,
+              "speedMps": 5.526658357871139,
+              "distanceM": 0.28031282659204493
+            },
+            {
+              "frame": 468,
+              "speedMps": 5.292128677821256,
+              "distanceM": 0.5488128124593885
+            },
+            {
+              "frame": 469,
+              "speedMps": 5.05855187678686,
+              "distanceM": 0.8057537006693423
+            },
+            {
+              "frame": 470,
+              "speedMps": 4.8260080840624635,
+              "distanceM": 1.0512538198815946
+            },
+            {
+              "frame": 471,
+              "speedMps": 4.596811499941962,
+              "distanceM": 1.2854655113343725
+            },
+            {
+              "frame": 472,
+              "speedMps": 4.370558636341711,
+              "distanceM": 1.508560427093677
+            },
+            {
+              "frame": 473,
+              "speedMps": 4.143141709870277,
+              "distanceM": 1.7204946210617535
+            },
+            {
+              "frame": 474,
+              "speedMps": 3.914367029674829,
+              "distanceM": 1.921096441172601
+            },
+            {
+              "frame": 475,
+              "speedMps": 3.6859445737705525,
+              "distanceM": 2.110257214180418
+            },
+            {
+              "frame": 476,
+              "speedMps": 3.458003473289455,
+              "distanceM": 2.2879503975700466
+            },
+            {
+              "frame": 477,
+              "speedMps": 3.230422580156223,
+              "distanceM": 2.4541970504971076
+            },
+            {
+              "frame": 478,
+              "speedMps": 3.0026075769106186,
+              "distanceM": 2.609001066910622
+            },
+            {
+              "frame": 479,
+              "speedMps": 2.77458507381273,
+              "distanceM": 2.7523776650426797
+            },
+            {
+              "frame": 480,
+              "speedMps": 2.5465434223878955,
+              "distanceM": 2.8843440100998805
+            },
+            {
+              "frame": 481,
+              "speedMps": 2.3185901652851664,
+              "distanceM": 3.004915360043647
+            },
+            {
+              "frame": 482,
+              "speedMps": 2.090792506156972,
+              "distanceM": 3.114108880080579
+            },
+            {
+              "frame": 483,
+              "speedMps": 1.8631359133515033,
+              "distanceM": 3.2119302124875446
+            },
+            {
+              "frame": 484,
+              "speedMps": 1.635597307637465,
+              "distanceM": 3.298386986245255
+            },
+            {
+              "frame": 485,
+              "speedMps": 1.4081221971095155,
+              "distanceM": 3.3734792013537103
+            },
+            {
+              "frame": 486,
+              "speedMps": 1.180666713735122,
+              "distanceM": 3.437206897542243
+            },
+            {
+              "frame": 487,
+              "speedMps": 0.9532110620921428,
+              "distanceM": 3.48956808810701
+            },
+            {
+              "frame": 488,
+              "speedMps": 0.7257216273956699,
+              "distanceM": 3.530562773048011
+            },
+            {
+              "frame": 489,
+              "speedMps": 0.4981786586561032,
+              "distanceM": 3.5601852306297133
+            },
+            {
+              "frame": 490,
+              "speedMps": 0.27046322380032223,
+              "distanceM": 3.5784297788459156
+            },
+            {
+              "frame": 491,
+              "speedMps": 0.04843109657708627,
+              "distanceM": 3.585346085529906
+            },
+            {
+              "frame": 492,
+              "speedMps": 0.002266902130384798,
+              "distanceM": 3.586185273408134
+            },
+            {
+              "frame": 493,
+              "speedMps": 0.0009270763386927994,
+              "distanceM": 3.5867937243491816
+            }
+          ]
+        }
+      },
+      "initialSpeedDeltaMps": 0.20633396950916083,
+      "distanceDeltaM": 21.58231158998562
+    },
+    "vehicle.nissan.patrol": {
+      "trials": {
+        "0.9": {
+          "actorId": 28,
+          "configuredValue": 0.9,
+          "baseline": [
+            2.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "applyReadback": [
+            {
+              "frame": 511,
+              "values": [
+                0.8999999761581421,
+                0.8999999761581421,
+                0.8999999761581421,
+                0.8999999761581421
+              ]
+            }
+          ],
+          "restoreReadback": [
+            {
+              "frame": 544,
+              "values": [
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ]
+            }
+          ],
+          "restoredBaseline": true,
+          "readback": [
+            0.8999999761581421,
+            0.8999999761581421,
+            0.8999999761581421,
+            0.8999999761581421
+          ],
+          "otherActorControlUnchanged": true,
+          "startFrame": 515,
+          "initialSpeedMps": 5.817304375583387,
+          "stopDistanceM": 3.7026898187617405,
+          "stopTimeS": 1.3,
+          "samples": [
+            {
+              "frame": 516,
+              "speedMps": 5.584218442003689,
+              "distanceM": 0.28352220350773294
+            },
+            {
+              "frame": 517,
+              "speedMps": 5.351298302289016,
+              "distanceM": 0.5552242154153824
+            },
+            {
+              "frame": 518,
+              "speedMps": 5.119058686392771,
+              "distanceM": 0.815296521864731
+            },
+            {
+              "frame": 519,
+              "speedMps": 4.8879927227093125,
+              "distanceM": 1.063893450797849
+            },
+            {
+              "frame": 520,
+              "speedMps": 4.660106593841903,
+              "distanceM": 1.3011902701244296
+            },
+            {
+              "frame": 521,
+              "speedMps": 4.4360451141855,
+              "distanceM": 1.5274082202850963
+            },
+            {
+              "frame": 522,
+              "speedMps": 4.213532760182636,
+              "distanceM": 1.7426675371847153
+            },
+            {
+              "frame": 523,
+              "speedMps": 3.9914187287772704,
+              "distanceM": 1.946932102352907
+            },
+            {
+              "frame": 524,
+              "speedMps": 3.7687562281969234,
+              "distanceM": 2.140114420887489
+            },
+            {
+              "frame": 525,
+              "speedMps": 3.544842908320065,
+              "distanceM": 2.3221058990013255
+            },
+            {
+              "frame": 526,
+              "speedMps": 3.3197445717135983,
+              "distanceM": 2.4928168564417277
+            },
+            {
+              "frame": 527,
+              "speedMps": 3.0939846186122826,
+              "distanceM": 2.652201439865763
+            },
+            {
+              "frame": 528,
+              "speedMps": 2.867937101244782,
+              "distanceM": 2.8002481660730325
+            },
+            {
+              "frame": 529,
+              "speedMps": 2.6419432470807895,
+              "distanceM": 2.936966531560092
+            },
+            {
+              "frame": 530,
+              "speedMps": 2.4162847307200783,
+              "distanceM": 3.062387052249786
+            },
+            {
+              "frame": 531,
+              "speedMps": 2.1910618171129332,
+              "distanceM": 3.176540323523625
+            },
+            {
+              "frame": 532,
+              "speedMps": 1.9662941418925999,
+              "distanceM": 3.279458649361633
+            },
+            {
+              "frame": 533,
+              "speedMps": 1.741884084447482,
+              "distanceM": 3.3711630491900983
+            },
+            {
+              "frame": 534,
+              "speedMps": 1.5177501542168264,
+              "distanceM": 3.4516725557314665
+            },
+            {
+              "frame": 535,
+              "speedMps": 1.2937428377314226,
+              "distanceM": 3.5209910232054256
+            },
+            {
+              "frame": 536,
+              "speedMps": 1.069763039521004,
+              "distanceM": 3.579120398586486
+            },
+            {
+              "frame": 537,
+              "speedMps": 0.8457249951275558,
+              "distanceM": 3.6260530131646043
+            },
+            {
+              "frame": 538,
+              "speedMps": 0.6215873738455446,
+              "distanceM": 3.661786959694602
+            },
+            {
+              "frame": 539,
+              "speedMps": 0.3972782085634255,
+              "distanceM": 3.6863107947054132
+            },
+            {
+              "frame": 540,
+              "speedMps": 0.17281109670996866,
+              "distanceM": 3.6996170084043243
+            },
+            {
+              "frame": 541,
+              "speedMps": 0.013473277029481404,
+              "distanceM": 3.7026898187617405
+            },
+            {
+              "frame": 542,
+              "speedMps": 0.004222201125454044,
+              "distanceM": 3.703221940166344
+            },
+            {
+              "frame": 543,
+              "speedMps": 0.005657321199711595,
+              "distanceM": 3.703908588159681
+            }
+          ]
+        },
+        "0.1": {
+          "actorId": 29,
+          "configuredValue": 0.1,
+          "baseline": [
+            2.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "applyReadback": [
+            {
+              "frame": 561,
+              "values": [
+                0.10000000149011612,
+                0.10000000149011612,
+                0.10000000149011612,
+                0.10000000149011612
+              ]
+            }
+          ],
+          "restoreReadback": [
+            {
+              "frame": 687,
+              "values": [
+                2.0,
+                2.0,
+                2.0,
+                2.0
+              ]
+            }
+          ],
+          "restoredBaseline": true,
+          "readback": [
+            0.10000000149011612,
+            0.10000000149011612,
+            0.10000000149011612,
+            0.10000000149011612
+          ],
+          "otherActorControlUnchanged": true,
+          "startFrame": 565,
+          "initialSpeedMps": 5.968635354858679,
+          "stopDistanceM": 24.95614670092247,
+          "stopTimeS": 5.95,
+          "samples": [
+            {
+              "frame": 566,
+              "speedMps": 5.955702211961063,
+              "distanceM": 0.2978797860515989
+            },
+            {
+              "frame": 567,
+              "speedMps": 5.924563260405705,
+              "distanceM": 0.5944988433113458
+            },
+            {
+              "frame": 568,
+              "speedMps": 5.8934073564025935,
+              "distanceM": 0.8894946760074625
+            },
+            {
+              "frame": 569,
+              "speedMps": 5.862766200644787,
+              "distanceM": 1.1829128593775522
+            },
+            {
+              "frame": 570,
+              "speedMps": 5.833994589067558,
+              "distanceM": 1.474898224867129
+            },
+            {
+              "frame": 571,
+              "speedMps": 5.806696060737986,
+              "distanceM": 1.7656087957206203
+            },
+            {
+              "frame": 572,
+              "speedMps": 5.7801459455687825,
+              "distanceM": 2.055063803307135
+            },
+            {
+              "frame": 573,
+              "speedMps": 5.753678992051258,
+              "distanceM": 2.3432255397457773
+            },
+            {
+              "frame": 574,
+              "speedMps": 5.726991907825488,
+              "distanceM": 2.6300617010565226
+            },
+            {
+              "frame": 575,
+              "speedMps": 5.7001232778836926,
+              "distanceM": 2.9155437580203696
+            },
+            {
+              "frame": 576,
+              "speedMps": 5.673140815738856,
+              "distanceM": 3.199663962468609
+            },
+            {
+              "frame": 577,
+              "speedMps": 5.646116017553842,
+              "distanceM": 3.48241663239504
+            },
+            {
+              "frame": 578,
+              "speedMps": 5.6191044416454226,
+              "distanceM": 3.7638037147741734
+            },
+            {
+              "frame": 579,
+              "speedMps": 5.592120327939388,
+              "distanceM": 4.043832679669389
+            },
+            {
+              "frame": 580,
+              "speedMps": 5.565219269857425,
+              "distanceM": 4.322509209086888
+            },
+            {
+              "frame": 581,
+              "speedMps": 5.538340408078787,
+              "distanceM": 4.599840932007382
+            },
+            {
+              "frame": 582,
+              "speedMps": 5.511587219462964,
+              "distanceM": 4.875829715946715
+            },
+            {
+              "frame": 583,
+              "speedMps": 5.485770468774625,
+              "distanceM": 5.150519546731974
+            },
+            {
+              "frame": 584,
+              "speedMps": 5.460667080336359,
+              "distanceM": 5.423988820062114
+            },
+            {
+              "frame": 585,
+              "speedMps": 5.434205612415026,
+              "distanceM": 5.696252555522559
+            },
+            {
+              "frame": 586,
+              "speedMps": 5.4067303967078,
+              "distanceM": 5.967278051839958
+            },
+            {
+              "frame": 587,
+              "speedMps": 5.379364230362765,
+              "distanceM": 6.237034872550133
+            },
+            {
+              "frame": 588,
+              "speedMps": 5.352184138293812,
+              "distanceM": 6.5054830449630145
+            },
+            {
+              "frame": 589,
+              "speedMps": 5.325089402506734,
+              "distanceM": 6.772592092885091
+            },
+            {
+              "frame": 590,
+              "speedMps": 5.298079044748295,
+              "distanceM": 7.0383354738012045
+            },
+            {
+              "frame": 591,
+              "speedMps": 5.271115489634485,
+              "distanceM": 7.3026997972657774
+            },
+            {
+              "frame": 592,
+              "speedMps": 5.244216923131733,
+              "distanceM": 7.565686970523988
+            },
+            {
+              "frame": 593,
+              "speedMps": 5.217313263063678,
+              "distanceM": 7.827298940550346
+            },
+            {
+              "frame": 594,
+              "speedMps": 5.190458755061619,
+              "distanceM": 8.087547150815919
+            },
+            {
+              "frame": 595,
+              "speedMps": 5.16366046178068,
+              "distanceM": 8.346444872578285
+            },
+            {
+              "frame": 596,
+              "speedMps": 5.136919031111082,
+              "distanceM": 8.604005496283023
+            },
+            {
+              "frame": 597,
+              "speedMps": 5.109335235421133,
+              "distanceM": 8.86020422774282
+            },
+            {
+              "frame": 598,
+              "speedMps": 5.080323598090003,
+              "distanceM": 9.114928181928192
+            },
+            {
+              "frame": 599,
+              "speedMps": 5.050157566782929,
+              "distanceM": 9.36811823423863
+            },
+            {
+              "frame": 600,
+              "speedMps": 5.019027927892465,
+              "distanceM": 9.619780066680331
+            },
+            {
+              "frame": 601,
+              "speedMps": 4.987958302558023,
+              "distanceM": 9.869932910622406
+            },
+            {
+              "frame": 602,
+              "speedMps": 4.9571997715455165,
+              "distanceM": 10.118584633421563
+            },
+            {
+              "frame": 603,
+              "speedMps": 4.926635117396668,
+              "distanceM": 10.365737301240308
+            },
+            {
+              "frame": 604,
+              "speedMps": 4.896178623634587,
+              "distanceM": 10.611383285097933
+            },
+            {
+              "frame": 605,
+              "speedMps": 4.865798380961436,
+              "distanceM": 10.855516783800237
+            },
+            {
+              "frame": 606,
+              "speedMps": 4.835413778272362,
+              "distanceM": 11.098124446630976
+            },
+            {
+              "frame": 607,
+              "speedMps": 4.805027616681051,
+              "distanceM": 11.33920432661564
+            },
+            {
+              "frame": 608,
+              "speedMps": 4.774618641272271,
+              "distanceM": 11.578755430402307
+            },
+            {
+              "frame": 609,
+              "speedMps": 4.744203627442235,
+              "distanceM": 11.816777718261644
+            },
+            {
+              "frame": 610,
+              "speedMps": 4.7138255999526875,
+              "distanceM": 12.053274051061418
+            },
+            {
+              "frame": 611,
+              "speedMps": 4.683485115470092,
+              "distanceM": 12.288254918650107
+            },
+            {
+              "frame": 612,
+              "speedMps": 4.65271140374308,
+              "distanceM": 12.521708917285977
+            },
+            {
+              "frame": 613,
+              "speedMps": 4.62051931548547,
+              "distanceM": 12.753550141477362
+            },
+            {
+              "frame": 614,
+              "speedMps": 4.587669931802563,
+              "distanceM": 12.983691533463343
+            },
+            {
+              "frame": 615,
+              "speedMps": 4.556386170194212,
+              "distanceM": 13.212135516970424
+            },
+            {
+              "frame": 616,
+              "speedMps": 4.526129242422144,
+              "distanceM": 13.43893342858247
+            },
+            {
+              "frame": 617,
+              "speedMps": 4.49592390000744,
+              "distanceM": 13.66412996937316
+            },
+            {
+              "frame": 618,
+              "speedMps": 4.465632637629537,
+              "distanceM": 13.88776848950026
+            },
+            {
+              "frame": 619,
+              "speedMps": 4.435316232276558,
+              "distanceM": 14.109884908787485
+            },
+            {
+              "frame": 620,
+              "speedMps": 4.404964647871429,
+              "distanceM": 14.330504855856738
+            },
+            {
+              "frame": 621,
+              "speedMps": 4.3746266419941975,
+              "distanceM": 14.549640648343008
+            },
+            {
+              "frame": 622,
+              "speedMps": 4.344294351413155,
+              "distanceM": 14.767295147114062
+            },
+            {
+              "frame": 623,
+              "speedMps": 4.31398615665582,
+              "distanceM": 14.983461716541111
+            },
+            {
+              "frame": 624,
+              "speedMps": 4.283687786784335,
+              "distanceM": 15.198132807102109
+            },
+            {
+              "frame": 625,
+              "speedMps": 4.253400911536085,
+              "distanceM": 15.411299875923088
+            },
+            {
+              "frame": 626,
+              "speedMps": 4.223155927289053,
+              "distanceM": 15.622955294023338
+            },
+            {
+              "frame": 627,
+              "speedMps": 4.192925128299839,
+              "distanceM": 15.833093339667325
+            },
+            {
+              "frame": 628,
+              "speedMps": 4.162679032733155,
+              "distanceM": 16.04171111225795
+            },
+            {
+              "frame": 629,
+              "speedMps": 4.132659803146233,
+              "distanceM": 16.248817194398512
+            },
+            {
+              "frame": 630,
+              "speedMps": 4.104014333542211,
+              "distanceM": 16.454481558101996
+            },
+            {
+              "frame": 631,
+              "speedMps": 4.076247254846882,
+              "distanceM": 16.658784704959196
+            },
+            {
+              "frame": 632,
+              "speedMps": 4.049140815423398,
+              "distanceM": 16.86176855463469
+            },
+            {
+              "frame": 633,
+              "speedMps": 4.022663144628035,
+              "distanceM": 17.063426670264956
+            },
+            {
+              "frame": 634,
+              "speedMps": 3.996496262501731,
+              "distanceM": 17.26374899914278
+            },
+            {
+              "frame": 635,
+              "speedMps": 3.9701490583901227,
+              "distanceM": 17.46272028330674
+            },
+            {
+              "frame": 636,
+              "speedMps": 3.94365477365713,
+              "distanceM": 17.660340681674167
+            },
+            {
+              "frame": 637,
+              "speedMps": 3.9170826802933205,
+              "distanceM": 17.85661420738208
+            },
+            {
+              "frame": 638,
+              "speedMps": 3.8905360443084795,
+              "distanceM": 18.051550555573698
+            },
+            {
+              "frame": 639,
+              "speedMps": 3.863993794632348,
+              "distanceM": 18.24515942139224
+            },
+            {
+              "frame": 640,
+              "speedMps": 3.837465157501554,
+              "distanceM": 18.437442672353555
+            },
+            {
+              "frame": 641,
+              "speedMps": 3.8110010485993913,
+              "distanceM": 18.62840988441286
+            },
+            {
+              "frame": 642,
+              "speedMps": 3.7845790896400398,
+              "distanceM": 18.81806093838216
+            },
+            {
+              "frame": 643,
+              "speedMps": 3.7581931793466627,
+              "distanceM": 19.006399728210475
+            },
+            {
+              "frame": 644,
+              "speedMps": 3.7318385261016314,
+              "distanceM": 19.193422359948784
+            },
+            {
+              "frame": 645,
+              "speedMps": 3.705486953283816,
+              "distanceM": 19.379128833597086
+            },
+            {
+              "frame": 646,
+              "speedMps": 3.6791218244834507,
+              "distanceM": 19.563519228614048
+            },
+            {
+              "frame": 647,
+              "speedMps": 3.652705924002525,
+              "distanceM": 19.746585876289625
+            },
+            {
+              "frame": 648,
+              "speedMps": 3.626453438102616,
+              "distanceM": 19.928336445333862
+            },
+            {
+              "frame": 649,
+              "speedMps": 3.6006563996152128,
+              "distanceM": 20.108786074520182
+            },
+            {
+              "frame": 650,
+              "speedMps": 3.5755948054297613,
+              "distanceM": 20.28799750429279
+            },
+            {
+              "frame": 651,
+              "speedMps": 3.5509387469332965,
+              "distanceM": 20.466003038631708
+            },
+            {
+              "frame": 652,
+              "speedMps": 3.5257736575480783,
+              "distanceM": 20.642812213762827
+            },
+            {
+              "frame": 653,
+              "speedMps": 3.4999982966420533,
+              "distanceM": 20.818394553492634
+            },
+            {
+              "frame": 654,
+              "speedMps": 3.473825667057489,
+              "distanceM": 20.992727290066995
+            },
+            {
+              "frame": 655,
+              "speedMps": 3.447737719925951,
+              "distanceM": 21.16578777491977
+            },
+            {
+              "frame": 656,
+              "speedMps": 3.4217351179988653,
+              "distanceM": 21.33755896203236
+            },
+            {
+              "frame": 657,
+              "speedMps": 3.395792253579914,
+              "distanceM": 21.508031315178876
+            },
+            {
+              "frame": 658,
+              "speedMps": 3.369913687216907,
+              "distanceM": 21.67719339088825
+            },
+            {
+              "frame": 659,
+              "speedMps": 3.3440889463702206,
+              "distanceM": 21.845047056676325
+            },
+            {
+              "frame": 660,
+              "speedMps": 3.3182834033803923,
+              "distanceM": 22.01159223308444
+            },
+            {
+              "frame": 661,
+              "speedMps": 3.2924910654735475,
+              "distanceM": 22.17683650936397
+            },
+            {
+              "frame": 662,
+              "speedMps": 3.266713465766845,
+              "distanceM": 22.340781832489427
+            },
+            {
+              "frame": 663,
+              "speedMps": 3.2409370884527173,
+              "distanceM": 22.50343579171219
+            },
+            {
+              "frame": 664,
+              "speedMps": 3.215146754256452,
+              "distanceM": 22.664802280981277
+            },
+            {
+              "frame": 665,
+              "speedMps": 3.189373811770983,
+              "distanceM": 22.82488308835387
+            },
+            {
+              "frame": 666,
+              "speedMps": 3.1636012910686375,
+              "distanceM": 22.983678253559304
+            },
+            {
+              "frame": 667,
+              "speedMps": 3.137819511623866,
+              "distanceM": 23.14118590908173
+            },
+            {
+              "frame": 668,
+              "speedMps": 3.1120833203504406,
+              "distanceM": 23.29740978995284
+            },
+            {
+              "frame": 669,
+              "speedMps": 3.0863758356813635,
+              "distanceM": 23.45234802865679
+            },
+            {
+              "frame": 670,
+              "speedMps": 3.06067608164515,
+              "distanceM": 23.606002572168087
+            },
+            {
+              "frame": 671,
+              "speedMps": 3.0347999864050075,
+              "distanceM": 23.75836575177669
+            },
+            {
+              "frame": 672,
+              "speedMps": 3.008565793386881,
+              "distanceM": 23.909424256495686
+            },
+            {
+              "frame": 673,
+              "speedMps": 2.9818549058326065,
+              "distanceM": 24.059132113794146
+            },
+            {
+              "frame": 674,
+              "speedMps": 2.9549301867551407,
+              "distanceM": 24.2074721981948
+            },
+            {
+              "frame": 675,
+              "speedMps": 2.928067754632964,
+              "distanceM": 24.354442642181805
+            },
+            {
+              "frame": 676,
+              "speedMps": 2.9015358420076156,
+              "distanceM": 24.500055167331556
+            },
+            {
+              "frame": 677,
+              "speedMps": 2.8751002451976246,
+              "distanceM": 24.64432705803865
+            },
+            {
+              "frame": 678,
+              "speedMps": 1.255760601908786,
+              "distanceM": 24.727612043573572
+            },
+            {
+              "frame": 679,
+              "speedMps": 1.2319827290244305,
+              "distanceM": 24.790330807063054
+            },
+            {
+              "frame": 680,
+              "speedMps": 1.2064977135453057,
+              "distanceM": 24.851224217729392
+            },
+            {
+              "frame": 681,
+              "speedMps": 0.764659877314643,
+              "distanceM": 24.899479983708904
+            },
+            {
+              "frame": 682,
+              "speedMps": 0.510543043432952,
+              "distanceM": 24.930652793244153
+            },
+            {
+              "frame": 683,
+              "speedMps": 0.26934351856655164,
+              "distanceM": 24.94906295395616
+            },
+            {
+              "frame": 684,
+              "speedMps": 0.07778851474194923,
+              "distanceM": 24.95614670092247
+            },
+            {
+              "frame": 685,
+              "speedMps": 0.015553268811843348,
+              "distanceM": 24.957275551691726
+            },
+            {
+              "frame": 686,
+              "speedMps": 0.017570923115898827,
+              "distanceM": 24.95650073339755
+            }
+          ]
+        }
+      },
+      "initialSpeedDeltaMps": 0.1513309792752926,
+      "distanceDeltaM": 21.25345688216073
+    }
+  }
+}

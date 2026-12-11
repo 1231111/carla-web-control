@@ -202,7 +202,7 @@ class ExecutionService:
     def status(self):
         return {"enabled": self.enabled, **self.kernel.snapshot(),
             "providerCapabilities": {**self.provider.capabilities(),
-                "algorithmExecution": False, "rawRecording": False},
+                "algorithmExecution": False, "rawRecording": False, "confirmedCommandLease": True},
             "mutationGate": self.gate.snapshot(), "controlPolicy": "external-step",
             "requestCount": len(self._ledger), "requestCapacity": self._capacity,
             "commandCount": len(self._commands), "commandCapacity": self._command_capacity}

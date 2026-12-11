@@ -8,16 +8,22 @@ import threading
 import uuid
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 try:
     from ...application.runtime.execution_kernel import ExecutionError
     from ...application.runtime.mutation_gate import MutationDenied
+    from ...application.runtime.opendrive_loads import MAX_OPENDRIVE_BYTES
 except ImportError:  # Existing bootstrap runs with backend on sys.path.
     from application.runtime.execution_kernel import ExecutionError
     from application.runtime.mutation_gate import MutationDenied
+    from application.runtime.opendrive_loads import MAX_OPENDRIVE_BYTES
 
 MAX_BODY = 65536
+try:
+    from ...application.runtime.raw_sensor_archive import MAX_SAMPLE_BYTES, RAW_SENSOR_KINDS
+except ImportError:
+    from application.runtime.raw_sensor_archive import MAX_SAMPLE_BYTES, RAW_SENSOR_KINDS
 
 
 def valid_execution_key(value):
@@ -25,10 +31,11 @@ def valid_execution_key(value):
         and all(33 <= ord(char) <= 126 for char in value))
 
 
-def create_engine_execution_router(service, *, execution_key: str, enabled: bool):
+def create_engine_execution_router(service, *, execution_key: str, enabled: bool, raw_archive=None, opendrive_loads=None):
     router = APIRouter(prefix="/api/engine/execution", tags=["引擎执行"])
     available = enabled is True and valid_execution_key(execution_key)
     native_read_task = None
+    archive_read_task = None
 
     def authorize(request):
         if not available:
@@ -37,14 +44,7 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
         if not hmac.compare_digest(supplied.encode("utf-8"), execution_key.encode("utf-8")):
             raise ExecutionError("unauthorized", "Deployment execution credential is required", 401)
 
-    async def body(request):
-        authorize(request)
-        chunks, size = [], 0
-        async for chunk in request.stream():
-            size += len(chunk)
-            if size > MAX_BODY:
-                raise ExecutionError("request_too_large", "Execution body exceeds 64 KiB", 413)
-            chunks.append(chunk)
+    def decode_object(raw):
         def invalid_constant(value):
             raise ValueError("Non-finite JSON is forbidden")
         def unique_object(items):
@@ -55,12 +55,21 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
                 result[key] = value
             return result
         try:
-            value = json.loads(b"".join(chunks), parse_constant=invalid_constant, object_pairs_hook=unique_object)
+            value = json.loads(raw, parse_constant=invalid_constant, object_pairs_hook=unique_object)
         except (ValueError, UnicodeError, RecursionError):
             raise ExecutionError("invalid_json", "A bounded finite JSON object is required", 400)
         if not isinstance(value, dict):
             raise ExecutionError("invalid_request", "JSON object required", 400)
         return value
+
+    async def body(request):
+        authorize(request)
+        payload = bytearray()
+        async for chunk in request.stream():
+            if len(payload) + len(chunk) > MAX_BODY:
+                raise ExecutionError("request_too_large", "Execution body exceeds 64 KiB", 413)
+            payload.extend(chunk)
+        return decode_object(payload)
 
     def failure(exc):
         return JSONResponse(status_code=exc.status, content={"status": "rejected", "code": exc.code})
@@ -135,6 +144,103 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
             authorize(request)
             value = service.receipt(command_id)
             return value if value is not None else JSONResponse(status_code=404, content={"code": "receipt_not_found"})
+        except ExecutionError as exc:
+            return failure(exc)
+
+    @router.post("/maps/opendrive/{sha256}/{request_id}")
+    async def load_opendrive(sha256: str, request_id: str, request: Request):
+        try:
+            authorize(request)
+            if opendrive_loads is None:
+                raise ExecutionError("opendrive_unavailable", "Native OpenDRIVE generation is unavailable", 503)
+            if request.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "application/xml":
+                raise ExecutionError("invalid_opendrive_content_type", "Expected application/xml", 415)
+            source = request.headers.get("X-AIStar-Expected-Gateway", "")
+            if not 0 < len(source) <= 8192 or not source.isascii():
+                raise ExecutionError("invalid_identity", "Bounded gateway identity header is required", 400)
+            identity = decode_object(source)
+            payload = bytearray()
+            async for chunk in request.stream():
+                if len(payload) + len(chunk) > MAX_OPENDRIVE_BYTES:
+                    raise ExecutionError("request_too_large", "OpenDRIVE body exceeds 2 MiB", 413)
+                payload.extend(chunk)
+            return await asyncio.to_thread(opendrive_loads.submit, request_id, sha256, bytes(payload), identity)
+        except ExecutionError as exc:
+            return failure(exc)
+        except MutationDenied as exc:
+            return JSONResponse(status_code=409, content={"status": "rejected", "code": exc.code})
+
+    @router.get("/maps/opendrive/{sha256}/{request_id}")
+    async def opendrive_receipt(sha256: str, request_id: str, request: Request):
+        try:
+            authorize(request)
+            if opendrive_loads is None:
+                raise ExecutionError("opendrive_unavailable", "Native OpenDRIVE generation is unavailable", 503)
+            value = opendrive_loads.get(request_id, sha256)
+            if value is None:
+                raise ExecutionError("receipt_not_found", "OpenDRIVE receipt is absent", 404)
+            return JSONResponse(value, headers={"Cache-Control": "no-store"})
+        except ExecutionError as exc:
+            return failure(exc)
+
+    async def read_archive(operation, *arguments):
+        nonlocal archive_read_task
+        if raw_archive is None:
+            raise ExecutionError("raw_archive_unavailable", "Raw sensor archive is unavailable", 503)
+        if archive_read_task is not None and not archive_read_task.done():
+            raise ExecutionError("raw_archive_busy", "One archive read is already in progress", 503)
+        task = asyncio.create_task(asyncio.to_thread(getattr(raw_archive, operation), *arguments))
+        archive_read_task = task
+        task.add_done_callback(lambda completed: None if completed.cancelled() else completed.exception())
+        try:
+            return await asyncio.wait_for(asyncio.shield(task), 2.)
+        except TimeoutError:
+            raise ExecutionError("raw_archive_timeout", "The archive read exceeded its deadline", 503) from None
+        except FileNotFoundError:
+            raise ExecutionError("raw_sample_not_found", "The finalized Run or sample is absent", 404) from None
+        except (OSError, ValueError, KeyError, TypeError):
+            raise ExecutionError("raw_archive_corrupt", "The stored evidence could not be verified", 503) from None
+
+    def check_raw_identity(run_id, kind):
+        try:
+            valid_run = str(uuid.UUID(run_id)) == run_id
+        except ValueError:
+            valid_run = False
+        if not valid_run or kind not in RAW_SENSOR_KINDS:
+            raise ExecutionError("invalid_raw_sample", "Invalid Run or sensor kind", 400)
+
+    @router.get("/raw-sensors/{run_id}/{kind}")
+    async def raw_index(run_id: str, kind: str, request: Request, offset: int = 0, limit: int = 50):
+        try:
+            authorize(request)
+            check_raw_identity(run_id, kind)
+            if not 0 <= offset <= 3600 or not 1 <= limit <= 50:
+                raise ExecutionError("invalid_raw_page", "Invalid archive index page", 400)
+            manifest = await read_archive("manifest", run_id)
+            sensor = next((row for row in manifest["sensors"] if row["kind"] == kind), None)
+            if sensor is None:
+                raise ExecutionError("raw_sample_not_found", "The sensor is absent from this Run", 404)
+            rows = sensor["samples"]
+            return {"runId": run_id, "kind": kind, "status": manifest["status"],
+                    "total": len(rows), "offset": offset, "samples": rows[offset:offset + limit]}
+        except ExecutionError as exc:
+            return failure(exc)
+
+    @router.get("/raw-sensors/{run_id}/{kind}/{frame}")
+    async def raw_sample(run_id: str, kind: str, frame: int, request: Request):
+        try:
+            authorize(request)
+            check_raw_identity(run_id, kind)
+            if not 0 <= frame < 2**53:
+                raise ExecutionError("invalid_raw_sample", "Invalid Run, sensor kind or frame", 400)
+            sample, payload = await read_archive("read_sample", run_id, kind, frame)
+            if (len(payload) > MAX_SAMPLE_BYTES or sample["frame"] != frame or sample["bytes"] != len(payload)):
+                raise ExecutionError("raw_archive_corrupt", "The sample manifest differs from the payload", 503)
+            return Response(payload, media_type="application/octet-stream", headers={
+                "Cache-Control": "no-store", "X-AIStar-SHA256": sample["sha256"],
+                "X-AIStar-Raw-Format": sample["metadata"]["format"],
+                "X-AIStar-Simulation-Time": str(sample["timestamp"]),
+            })
         except ExecutionError as exc:
             return failure(exc)
 

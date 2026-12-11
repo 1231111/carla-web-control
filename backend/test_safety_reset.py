@@ -16,6 +16,7 @@ import time
 import unittest
 from unittest.mock import Mock
 
+from backend.application.runtime.collision_evidence import CollisionEvidence
 from backend.application.runtime.mutation_gate import MutationGate
 
 
@@ -131,6 +132,8 @@ class CollisionEdgeTests(unittest.TestCase):
         namespace = {
             "state": self.state,
             "time": __import__("time"),
+            "collision_source": lambda: (1, 2),
+            "collision_evidence": CollisionEvidence(),
             "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
             "log_backend_exception": lambda *args: None,
         }
@@ -175,6 +178,7 @@ class CollisionEdgeTests(unittest.TestCase):
         namespace = {"state": self.state, "time": time, "carla": NS(VehicleControl=VehicleControl),
                      "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
                      "keyboard_control": NS(is_controlling=manual), "mutation_gate": gate,
+                     "collision_evidence": CollisionEvidence(),
                      "collision_source": lambda: source, "log_backend_exception": Mock(),
                      "record_event": events, "actor_snapshot": lambda _ego: {}, "logger": Mock()}
         callback = load_collision_callback(namespace)

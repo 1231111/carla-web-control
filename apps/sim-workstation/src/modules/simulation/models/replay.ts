@@ -25,6 +25,12 @@ export interface ReplayEvent {
   frame?: number
   type: string
   message: string
+  source?: 'carla-collision-sensor'
+  simulationTime?: number
+  sensorId?: number
+  otherActorId?: number
+  otherActorType?: string
+  normalImpulse?: { x: number; y: number; z: number }
 }
 
 /** 一帧回放记录：引擎 snapshot 的修剪版。 */
@@ -56,6 +62,7 @@ export interface ReplaySummary {
   truncated: boolean
   gapCount: number
   createdAt: string
+  recording?: CarlaRunRecording | null
 }
 
 /** 完整回放记录（GET /api/v1/replays/{runId} 的一页）。 */
@@ -66,6 +73,81 @@ export interface ReplayRecord extends ReplaySummary {
   fromFrame: number
   toFrame: number
   totalFrames: number
+}
+
+export interface CarlaRunRecording {
+  schemaVersion: 'aw-hil.carla-run-frame/1'
+  source: 'carla-gateway'
+  scenarioVersionId: string | null
+  algorithmVersionId: string | null
+  observedFrames: number
+  expectedFrames: number
+  missingEgoFrames: number
+  rawSensors: boolean
+  rawSensorArchive?: {
+    schemaVersion: 'aw-hil.carla-raw-sensors/1'
+    status: 'complete' | 'partial' | 'failed'
+    sensors: { kind: 'camera' | 'lidar' | 'radar'; sampleCount: number
+      droppedCount: number; missingCount: number | null }[]
+  } | null
+  rawSensorArchiveError?: string | null
+  rawSensorCoverage?: 'complete' | 'partial' | 'failed' | null
+  sensorAlgorithmCoverage?: {
+    primingFrames: number; appliedFrames: number; safeStopFrames: number; missingFrames: number
+  }
+  collisionEvents: boolean
+  collisionEvidence?: {
+    schemaVersion: 'aw-hil.carla-collision-evidence/1'
+    sensorId: number
+    sampleCount: number
+    droppedCount: number
+    unverifiedCount: number
+    coverage: 'sparse'
+  }
+  collisionEvidenceError?: 'invalid_summary' | 'missing_summary'
+  participants: boolean
+}
+
+export interface CarlaRecordedFrame {
+  schemaVersion: 'aw-hil.carla-run-frame/1'
+  frame: number
+  simulationTime: number
+  wallStepMs: number
+  ego: {
+    actorId: number
+    x: number; y: number; z: number
+    pitch: number; yaw: number; roll: number
+    vx: number; vy: number; vz: number
+    ax: number; ay: number; az: number
+    wx: number; wy: number; wz: number
+  } | null
+  control: { source: 'algorithm' | 'external'; throttle: number; steer: number; brake: number } | null
+}
+
+interface CarlaSensorAlgorithmStep {
+  observation: {
+    frame: number
+    simulationTime: number
+    sensorAlgorithm?: {
+      state: 'priming' | 'applied' | 'safe-stop'
+      reason?: string
+      requestId?: string
+      inputSensors?: { kind: 'lidar' | 'radar'; frame: number; sha256: string }[]
+      plan?: { x: number; y: number; relativeTimeSec: number }[]
+    }
+  }
+}
+
+export interface CarlaRunReplayPage extends Omit<ReplayRecord, 'frames' | 'recording'> {
+  recording: CarlaRunRecording
+  frames: { frameId: number; simTime: number; recordedFrame: CarlaRecordedFrame; algorithmStep?: CarlaSensorAlgorithmStep }[]
+}
+
+export type ReplayPage = ReplayRecord | CarlaRunReplayPage
+
+export function isCarlaRunReplay(page: ReplayPage): page is CarlaRunReplayPage {
+  return page.recording?.schemaVersion === 'aw-hil.carla-run-frame/1'
+    && page.recording.source === 'carla-gateway'
 }
 
 /** 回放倍速档位（任务书规定）。 */

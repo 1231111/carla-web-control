@@ -43,7 +43,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
         record = await self.running()
         began = record["gatewayExecution"]["clock"]["simulationTime"]
         await self.manager.start_baseline_loop(record["id"], 3)
-        await self.manager._baseline_task
+        await self.manager._gateway_loop_task
         self.assertEqual(record["state"], "STOPPED")
         loop = record["baselineLoop"]
         self.assertEqual(loop["state"], "stopped")
@@ -95,7 +95,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
             await asyncio.sleep(0)
             pause = asyncio.create_task(self.manager.pause_run())
             await asyncio.sleep(0)
-            self.assertEqual(self.manager._baseline_requested_action, "stop")
+            self.assertEqual(self.manager._gateway_loop_requested_action, "stop")
             release.set()
             stopped, paused_response = await asyncio.gather(stop, pause)
         self.assertEqual(stopped["state"], "STOPPED")
@@ -135,7 +135,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
         self.client.timeout = .04
         self.wire.lose = "/api/engine/execution/command"
         await self.manager.start_baseline_loop(record["id"], 10)
-        await self.manager._baseline_task
+        await self.manager._gateway_loop_task
         self.assertEqual(record["baselineLoop"]["state"], "reconciled-stop-required")
         self.assertEqual(record["baselineLoop"]["completedSteps"], 0)
         self.assertEqual(self.provider_calls.count("advance"), 1)
@@ -158,7 +158,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
                     self.client.timeout = 1.0
         with patch.object(self.client, "execute_request", side_effect=lose_stop):
             await self.manager.start_baseline_loop(record["id"], 1)
-            await self.manager._baseline_task
+            await self.manager._gateway_loop_task
         self.assertEqual(record["state"], "STOPPED")
         self.assertEqual(record["baselineLoop"]["state"], "stopped")
         self.assertEqual(record["baselineLoop"]["completedSteps"], 1)
@@ -175,7 +175,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
         record["executionBinding"]["algorithm"]["snapshot"]["params"]["runtime"] = "external-ai"
         with self.assertRaises(HTTPException): await self.manager.start_baseline_loop(record["id"], 1)
         self.assertEqual(len(self.wire.calls), before)
-        self.assertIsNone(self.manager._baseline_task)
+        self.assertIsNone(self.manager._gateway_loop_task)
 
     async def test_actual_native_capture_to_real_pid_provider_loop_and_settings_restore(self):
         fixture, service, provider, read_native = make_chain()
@@ -205,7 +205,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
             self.assertTrue(provider.has_active_settings)
             await self.manager.start_run({})
             await self.manager.start_baseline_loop(record["id"], 3)
-            await self.manager._baseline_task
+            await self.manager._gateway_loop_task
             self.assertEqual(record["state"], "STOPPED")
             self.assertEqual(record["baselineLoop"]["completedSteps"], 3)
             self.assertEqual(fixture.world.ticks, 3)
@@ -220,6 +220,14 @@ class BaselineLoopTests(ActualGatewayChainTests):
         self.assertAlmostEqual(record["gatewayExecution"]["clock"]["simulationTime"], 500.15)
         receipt = record["gatewayExecution"]["lastReceipt"]
         self.assertEqual(receipt["status"], "succeeded")
+        archive = self.replay.load(record["runId"])
+        self.assertEqual(archive["recordId"], record["id"])
+        self.assertEqual(archive["recording"]["gateway"]["source"], expected["source"])
+        self.assertEqual(archive["recording"]["algorithmVersionId"], "r02-alg@v1")
+        self.assertEqual([f["frameId"] for f in archive["frames"]], [101, 102, 103])
+        self.assertEqual([f["simTime"] for f in archive["frames"]], [.05, .1, .15])
+        self.assertEqual(archive["gaps"], [])
+        self.auto_evaluate.assert_awaited_once_with(record)
 
     def plugin_gateway(self, plugin_factory):
         fixture, service, provider, read_native = make_chain(plugin_factory)
@@ -271,7 +279,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
             await self.manager.gateway_action("initialize")
             await self.manager.start_run({})
             await self.manager.start_baseline_loop(record["id"], 2)
-            await self.manager._baseline_task
+            await self.manager._gateway_loop_task
             decision = record["lastBrakeDecision"]
             self.assertEqual(decision["policy"]["state"], "ok", decision)
             self.assertEqual(decision["requested"]["algorithmVersionId"], reference)
@@ -283,6 +291,14 @@ class BaselineLoopTests(ActualGatewayChainTests):
             self.assertFalse(provider.has_active_settings)
             await self.manager.release_gateway(record["id"])
             self.assertIsNone(service.kernel.snapshot()["lease"])
+            archive = self.replay.load(record["runId"])
+            self.assertEqual(archive["recording"]["algorithmVersionId"], reference)
+            self.assertEqual(archive["recording"]["algorithmSnapshotHash"],
+                             record["executionBinding"]["algorithm"]["snapshotHash"])
+            self.assertEqual([frame["recordedFrame"]["control"]["brake"] for frame in archive["frames"]],
+                             [.35, .35])
+            self.assertEqual([frame["algorithmStep"]["observation"]["brakePluginOutput"]["brake"]
+                              for frame in archive["frames"]], [.35, .35])
 
     async def test_brake_contract_to_http_plugin_and_acknowledged_controls_across_runs(self):
         endpoint = http_fixture.RemoteBrakeHttpTests()
@@ -307,7 +323,7 @@ class BaselineLoopTests(ActualGatewayChainTests):
                 await self.manager.gateway_action("initialize")
                 await self.manager.start_run({})
                 await self.manager.start_baseline_loop(record["id"], 2)
-                await self.manager._baseline_task
+                await self.manager._gateway_loop_task
                 self.assertEqual(record["state"], "STOPPED")
                 self.assertEqual(record["baselineLoop"]["completedSteps"], expected_steps)
                 decision = record["lastBrakeDecision"]

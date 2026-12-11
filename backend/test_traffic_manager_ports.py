@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from backend.infrastructure.carla.traffic_manager_adapter import CarlaTrafficManagerAdapter
 from backend.shared.config import load_carla_settings
+from shared.errors import TrafficManagerBindError
 
 
 class TrafficManagerPortTests(unittest.TestCase):
@@ -28,10 +29,24 @@ class TrafficManagerPortTests(unittest.TestCase):
     def test_port_search_never_uses_business_ports_even_when_they_are_free(self):
         adapter = CarlaTrafficManagerAdapter(NS(host="127.0.0.1", traffic_manager_port=7999))
         adapter._is_port_open = lambda port: port == 7999
-        client = NS(get_trafficmanager=Mock(return_value=object()))
+        manager = Mock()
+        client = NS(get_trafficmanager=Mock(return_value=manager))
         handle = adapter.get_or_create(client, port_span=5)
         self.assertEqual(handle.port, 8002)
+        self.assertIs(adapter.get_or_create(client), handle)
         client.get_trafficmanager.assert_called_once_with(8002)
+        manager.set_hybrid_physics_mode.assert_called_once_with(False)
+
+    def test_manager_with_unconfirmed_physics_policy_is_not_published(self):
+        adapter = CarlaTrafficManagerAdapter(NS(host="127.0.0.1", traffic_manager_port=8100))
+        adapter._is_port_open = Mock(return_value=False)
+        manager = Mock()
+        manager.set_hybrid_physics_mode.side_effect = RuntimeError("engine rejected policy")
+        client = NS(get_trafficmanager=Mock(return_value=manager))
+        with self.assertRaisesRegex(TrafficManagerBindError, "could not disable hybrid physics"):
+            adapter.get_or_create(client)
+        self.assertIsNone(adapter.handle)
+        client.get_trafficmanager.assert_called_once_with(8100)
 
     def test_all_native_autopilot_calls_declare_the_explicit_traffic_manager_port(self):
         root = Path(__file__).resolve().parent

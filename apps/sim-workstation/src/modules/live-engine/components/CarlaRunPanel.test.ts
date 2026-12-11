@@ -6,7 +6,8 @@ import CarlaRunPanel from './CarlaRunPanel.vue'
 
 vi.mock('../../../api', () => ({ api: { nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
   reconcileGatewayRun: vi.fn(), advanceGatewayRun: vi.fn(), releaseGatewayRun: vi.fn(), gatewayRunAction: vi.fn(),
-  runBaselineLoop: vi.fn(), getGatewayRun: vi.fn(), getGatewayEngineStatus: vi.fn(), listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn() } }))
+  runBaselineLoop: vi.fn(), runSensorAlgorithmLoop: vi.fn(), getGatewayRun: vi.fn(), getGatewayEngineStatus: vi.fn(),
+  listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn() } }))
 vi.mock('../services/engineGateway', async original => ({ ...await original<any>(), fetchEngineGateway: vi.fn() }))
 const source = { worldId: '13359419336507122940', egoId: 34, cameraId: 42 }
 const observation = () => ({ status: 'available', checkedAt: 100, roundTripMs: 2, executionReady: false,
@@ -87,6 +88,36 @@ describe('统一CARLA Run真实确认工作流', () => {
     expect(w.get('[data-testid="carla-run-state"]').text()).toContain('123 / 50.75 s')
     expect(api.advanceGatewayRun).not.toHaveBeenCalled(); expect(api.runBaselineLoop).not.toHaveBeenCalled()
   })
+  it('显示外部算法的输入和确认帧，故障后仍可停止并恢复设置', async () => {
+    const w = await setup({ ...record('RUNNING', true),
+      executionBinding: { algorithm: { snapshot: { params: { runtime: 'carla-sensor-rest/v1' } } } },
+      lastSensorAlgorithmDecision: { state: 'safe-stop', inputFrame: 122, outputFrame: 123, reason: 'algorithm_timeout' } })
+    const decision = w.get('[data-testid="carla-sensor-algorithm-decision"]')
+    expect(decision.text()).toContain('122 → 123')
+    expect(decision.text()).toContain('故障制动已确认')
+    expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+  })
+  it('检测到受管碰撞时锁住推进和循环，保留停止归档', async () => {
+    const w = await setup({ ...record('RUNNING', true), collisionStopRequired: true })
+    expect(w.text()).toContain('CARLA 已检测到碰撞')
+    expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-baseline-loop"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+  })
+  it('晚到碰撞只读确认停车状态，推进指令仅提交一次', async () => {
+    const running = record('RUNNING', true)
+    vi.mocked(api.advanceGatewayRun).mockRejectedValue(new Error('gateway rejected command: native_collision_stop_required'))
+    vi.mocked(api.getGatewayRun).mockResolvedValue({ ...running, collisionStopRequired: true } as any)
+    const w = await setup(running)
+    await w.get('[data-testid="run-advance"]').trigger('click')
+    await flushPromises()
+    expect(api.advanceGatewayRun).toHaveBeenCalledTimes(1)
+    expect(api.getGatewayRun).toHaveBeenCalledExactlyOnceWith('record', expect.any(AbortSignal))
+    expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+    expect(w.text()).not.toContain('存在未确认的执行结果')
+  })
   it('写响应未知时禁用重发，只读对账才解锁；并发点击不排队', async () => {
     const w = await setup(record('READY', true))
     let fail!: (value: unknown) => void
@@ -163,6 +194,53 @@ describe('统一CARLA Run真实确认工作流', () => {
     expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
     expect(w.get('[data-testid="run-pause"]').attributes('disabled')).toBeUndefined()
     expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
+  })
+  it('连续运行仅提交一次批次并读回确认进度和停止结果', async () => {
+    vi.useFakeTimers()
+    const running = { ...record('RUNNING', true),
+      executionBinding: { algorithm: { snapshot: { params: { runtime: 'carla-sensor-rest/v1' } } } } }
+    const admitted = { ...running, algorithmLoop: { state: 'running', completedSteps: 0, maxSteps: 24 } }
+    const stopped = { ...admitted, state: 'STOPPED', algorithmLoop: { ...admitted.algorithmLoop,
+      state: 'stopped', completedSteps: 24, stepP95Ms: 45.18 } }
+    vi.mocked(api.runSensorAlgorithmLoop).mockResolvedValue(admitted as any)
+    vi.mocked(api.getGatewayRun).mockResolvedValueOnce({ ...admitted,
+      gatewayExecution: { ...admitted.gatewayExecution, pending: { kind: 'command', action: 'advance' } } } as any)
+      .mockResolvedValueOnce(stopped as any)
+    const w = await setup(running)
+    const limit = w.get('input[aria-label="连续运行步数（1–60）"]')
+    const begin = w.get('[data-testid="run-sensor-algorithm-loop"]')
+    await limit.setValue('61')
+    expect(begin.attributes('disabled')).toBeDefined()
+    await limit.setValue('24')
+    expect(begin.attributes('disabled')).toBeUndefined()
+    await begin.trigger('click')
+    await flushPromises()
+    expect(api.runSensorAlgorithmLoop).toHaveBeenCalledExactlyOnceWith('record', 24, expect.any(AbortSignal))
+    expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
+    expect(w.get('[data-testid="run-pause"]').attributes('disabled')).toBeUndefined()
+    expect(w.text()).not.toContain('存在未确认的执行结果')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(w.get('[data-testid="carla-sensor-algorithm-loop"]').text()).toContain('24 / 24 步')
+    expect(w.get('[data-testid="carla-sensor-algorithm-loop"]').text()).toContain('45.18 ms')
+    expect(api.advanceGatewayRun).not.toHaveBeenCalled()
+  })
+  it('按服务端声明的批次上限校验扩展步数', async () => {
+    const running = { ...record('RUNNING', true), algorithmLoopMaxSteps: 240,
+      executionBinding: { algorithm: { snapshot: { params: { runtime: 'carla-sensor-rest/v1' } } } } }
+    const w = await setup(running)
+    const limit = w.get('input[aria-label="连续运行步数（1–240）"]')
+    const begin = w.get('[data-testid="run-sensor-algorithm-loop"]')
+    await limit.setValue('241')
+    expect(begin.attributes('disabled')).toBeDefined()
+    await limit.setValue('240')
+    expect(begin.attributes('disabled')).toBeUndefined()
+    vi.mocked(api.runSensorAlgorithmLoop).mockResolvedValue(running as any)
+    await begin.trigger('click')
+    await flushPromises()
+    expect(api.runSensorAlgorithmLoop).toHaveBeenCalledExactlyOnceWith('record', 240, expect.any(AbortSignal))
   })
   it('后台长循环超过10秒仍可暂停/停止，同源健康断线则禁止写入', async () => {
     vi.useFakeTimers()

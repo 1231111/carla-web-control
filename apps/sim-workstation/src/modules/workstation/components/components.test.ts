@@ -872,6 +872,82 @@ describe('BottomPanel', () => {
     wrapper.unmount()
   })
 
+  it('CARLA 归档只显示原生遥测并按页读帧，不进入双视口回放', async () => {
+    const sim = useSimulationStore()
+    const ws = useWorkstationStore()
+    const recording = {
+      schemaVersion: 'aw-hil.carla-run-frame/1', source: 'carla-gateway',
+      scenarioVersionId: 'scene-v1', algorithmVersionId: 'algo-v3',
+      observedFrames: 2, expectedFrames: 3, missingEgoFrames: 0,
+      rawSensors: false, collisionEvents: true, participants: false,
+      collisionEvidence: { schemaVersion: 'aw-hil.carla-collision-evidence/1', sensorId: 35,
+        sampleCount: 1, droppedCount: 0, unverifiedCount: 0, coverage: 'sparse' },
+      sensorAlgorithmCoverage: { primingFrames: 0, appliedFrames: 1, safeStopFrames: 0, missingFrames: 2 },
+    } as const
+    const summary = fakeReplaySummary({ runId: 'native-run', engine: 'carla', frameCount: 2, gapCount: 1, recording })
+    vi.mocked(api.listReplays).mockResolvedValue({ replays: [summary] })
+    vi.mocked(api.getReplay).mockImplementation(async (runId, index = 0) => ({
+      ...summary, runId, recording: index === 0 ? recording : {
+        ...recording, rawSensors: true, rawSensorCoverage: 'partial',
+        rawSensorArchive: { schemaVersion: 'aw-hil.carla-raw-sensors/1', status: 'partial',
+          sensors: [{ kind: 'radar', sampleCount: 1, droppedCount: 0, missingCount: null }] },
+      },
+      gaps: [{ fromFrameId: 101, toFrameId: 101, fromSimTime: 0.05, toSimTime: 0.15 }],
+      events: [{ type: 'collision', source: 'carla-collision-sensor', time: 0.15, frame: 102,
+        simulationTime: 999.15, message: 'native collision', sensorId: 35, otherActorId: 82,
+        otherActorType: 'vehicle.audi.tt', normalImpulse: { x: 20, y: -2, z: 0 } },
+      { type: 'collision', source: 'carla-collision-sensor', time: 0.05, frame: 100,
+        message: 'wrong source', sensorId: 64, otherActorId: 99, otherActorType: 'vehicle.unbound' }],
+      totalFrames: 2, fromFrame: index, toFrame: index,
+      frames: [{
+        frameId: index === 0 ? 100 : 102, simTime: index === 0 ? 0.05 : 0.15,
+        algorithmStep: index === 0 ? { observation: { frame: 99, simulationTime: 999,
+          sensorAlgorithm: { state: 'applied', inputSensors: [{ kind: 'radar', frame: 99, sha256: 'a'.repeat(64) }],
+            plan: [{ x: 1, y: 0, relativeTimeSec: 0.5 }] } } } : undefined,
+        recordedFrame: {
+          schemaVersion: recording.schemaVersion, frame: index === 0 ? 100 : 102,
+          simulationTime: index === 0 ? 999.05 : 999.15, wallStepMs: 19,
+          ego: { actorId: 27, x: 4, y: -5, z: 0, pitch: 0, yaw: 0, roll: 0,
+            vx: 3, vy: 0, vz: 0, ax: 0, ay: 0, az: 0, wx: 0, wy: 0, wz: 0 },
+          control: index === 0 ? { source: 'algorithm', throttle: 0, steer: 0, brake: 0.5 } : null,
+        },
+      }],
+    }))
+    const wrapper = mount(BottomPanel, { global: { plugins: [pinia, router] } })
+    ws.bottomTab = 'replay'
+    await flushPromises()
+    await wrapper.findAll('button').find(btn => btn.text() === '查看 CARLA 遥测')?.trigger('click')
+    await flushPromises()
+    const native = wrapper.get('[data-testid="carla-replay-viewer"]')
+    expect(sim.replayActive).toBe(false)
+    expect(api.getReplay).toHaveBeenCalledWith('native-run', 0, 0, expect.any(AbortSignal))
+    expect(native.text()).toContain('未归档相机、LiDAR')
+    expect(native.text()).toContain('4.000 / -5.000 / 0.000 m')
+    expect(native.text()).toContain('制动 0.500')
+    expect(native.text()).toContain('缺证 2')
+    expect(native.text()).toContain('99 · 999.000 s')
+    expect(native.text()).toContain('a'.repeat(64))
+    expect(native.text()).toContain('1 个返回点')
+    const collision = native.get('[data-testid="carla-collision-evidence"]')
+    expect(collision.text()).toContain('碰撞传感器 35 · 已确认 1 条')
+    expect(collision.text()).toContain('帧 102 · vehicle.audi.tt #82')
+    expect(collision.text()).toContain('法向冲量 20.000 / -2.000 / 0.000 N·s')
+    expect(collision.text()).not.toContain('vehicle.unbound')
+    await native.findAll('button').find(btn => btn.text() === '下一帧')?.trigger('click')
+    await flushPromises()
+    expect(api.getReplay).toHaveBeenCalledWith('native-run', 1, 1, expect.any(AbortSignal))
+    const rawSummary = native.get('[data-testid="carla-raw-sensor-summary"]')
+    expect(rawSummary.text()).toContain('部分记录')
+    expect(rawSummary.text()).toContain('毫米波雷达 · 1 个样本')
+    expect(rawSummary.text()).toContain('采样完整性未核实')
+    expect(native.text()).toContain('999.150 s')
+    expect(native.text()).toContain('无本帧指令记录')
+    expect(native.text()).not.toContain('制动 0.500')
+    await native.findAll('button').find(btn => btn.text() === '关闭遥测回放')?.trigger('click')
+    expect(wrapper.find('[data-testid="carla-replay-viewer"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
   it('P15 回放事件：事件列表显示归档事件，点击定位到对应帧', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()

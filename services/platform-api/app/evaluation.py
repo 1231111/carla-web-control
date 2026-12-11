@@ -31,6 +31,9 @@ from __future__ import annotations
 
 import math
 
+from .carla_raw_sensors import raw_sensor_samples
+from .carla_collision_evidence import native_collision_count
+
 GRAVITY = 9.81
 # Road-wheel steer angle at full lock (BicycleParams.max_steer_rad default).
 MAX_STEER_RAD = 0.55
@@ -899,6 +902,29 @@ def check_completeness(sources: dict) -> dict:
         out["liveScan"] = {"status": "missing", "detail": "终态时刻扫描不可用"}
     else:
         out["liveScan"] = {"status": "complete", "detail": ""}
+    if sources.get("carlaNative"):
+        recording = (replay or {}).get("recording") or {}
+        collision_count = native_collision_count(recording, (replay or {}).get("events", []))
+        if collision_count is None:
+            out["events"] = {"status": "missing", "detail": "此 CARLA Run 缺可核验的原生碰撞证据"}
+        else:
+            out["events"] = {"status": "incomplete", "eventCount": collision_count,
+                "detail": f"已确认 {collision_count} 条原生碰撞事件；稀疏事件不能证明全程无碰撞"}
+        out["bsm"] = {"status": "missing", "detail": "此 CARLA Run 无按车归档的 BSM"}
+        samples = raw_sensor_samples(recording)
+        detail = (f"已归档 {samples} 份原始样本，尚未关联算法输出及测评真值"
+                  if samples else "此 CARLA Run 未归档可读的原始传感器帧")
+        external = recording.get("sensorAlgorithmCoverage")
+        if external is not None:
+            detail = "此 CARLA Run 尚未建立原始传感器、完整算法输出与独立测评真值的关联"
+            algorithm_detail = (f"预热 {external['primingFrames']} 帧，已应用 {external['appliedFrames']} 帧，"
+                                f"安全停车 {external['safeStopFrames']} 帧，证据缺失 {external['missingFrames']} 帧")
+            out["sensorAlgorithm"] = {
+                "status": "complete" if (external["appliedFrames"] > 0
+                    and not external["safeStopFrames"] and not external["missingFrames"]) else "incomplete",
+                "detail": algorithm_detail,
+            }
+        out["liveScan"] = {"status": "missing", "detail": detail}
     return out
 
 
@@ -937,6 +963,31 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
         bool(sources.get("liveMatches"))))
     values.update(compute_bsm_metric(history))
     values.update(compute_system_metrics(sources.get("nodeInfo")))
+    if sources.get("carlaNative"):
+        # Native replay does not have CARLA's per-wheel steering angle or
+        # a matched scenario model; never use the Demo angle/road defaults.
+        values["control.steer_smoothness"] = (None, "missing", "未记录实际车轮转角")
+        values["dynamics.braking_distance"] = (None, "missing", "缺对应车型制动基线和路面附着数据")
+        collision_count = completeness["events"].get("eventCount")
+        values["safety.collisions"] = (collision_count or None, completeness["events"]["status"],
+                                       completeness["events"]["detail"])
+        values["safety.near_misses"] = (None, "missing", "未按本次 CARLA Run 归档险情事件")
+        for metric_id in ("safety.min_ttc", "safety.min_nearest_distance", "trajectory.participants_finished_ratio"):
+            values[metric_id] = (None, "missing", "未归档本次 CARLA Run 的同帧交通参与者")
+        for metric_id in values.keys():
+            if metric_id.startswith(("sensor.", "perception.", "localization.")):
+                values[metric_id] = (None, "missing", "缺少同帧原始传感器、算法输出及测评真值的关联")
+        duration = _num(replay.get("durationSec"))
+        if frames and duration and duration > 0:
+            sim_rate = round(len(frames) / duration, 3)
+            values["execution.sim_rate_hz"] = (sim_rate, "incomplete" if replay_partial else "complete",
+                "归档帧数/仿真时长，仅反映仿真时间采样率")
+        timings = [_num((f.get("recordedFrame") or {}).get("wallStepMs")) for f in frames]
+        timings = [value for value in timings if value is not None]
+        if timings:
+            values["execution.step_time_mean_ms"] = (round(sum(timings) / len(timings), 3), "incomplete",
+                "仅含已归档 CARLA tick 与快照读取，不含算法、数据采集和闭环传输")
+        values["execution.closed_loop_latency_ms"] = (None, "missing", "未测量本次 CARLA Run 的端到端闭环耗时")
 
     replay_ids = {
         "safety.collisions", "safety.near_misses", "safety.min_ttc",
@@ -967,7 +1018,11 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
             data_status = "missing"
         passed = judge(value, definition.get("threshold"),
                        definition.get("rule") or "")
-        if passed is False:
+        # A confirmed native contact violates the zero-collision rule even
+        # when sparse evidence cannot establish a complete collision count.
+        violates_zero_collisions = (metric_id == "safety.collisions" and value is not None and value > 0
+            and definition.get("rule") in {"le", "eq"} and definition.get("threshold") == 0)
+        if passed is False and (not sources.get("carlaNative") or data_status == "complete" or violates_zero_collisions):
             result = "failed"
         elif passed is True and data_status == "complete":
             result = "passed"
@@ -995,7 +1050,7 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
                              if by_id.get(m, {}).get("result") == "inconclusive"]
     if failed_required:
         verdict = "failed"
-    elif inconclusive_required:
+    elif inconclusive_required or sources.get("carlaNative"):
         verdict = "incomplete"
     else:
         verdict = "passed"

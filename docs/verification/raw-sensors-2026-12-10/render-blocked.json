@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Dedicated real CARLA and raw recorder; no production gateway or HIL throughput claim",
+  "rendering": "offscreen-low",
+  "simulationStepSeconds": 0.05,
+  "passed": false,
+  "enginePid": 36988,
+  "ports": [
+    24744,
+    24745,
+    24746
+  ],
+  "stage": "warm-up-sensor-stream",
+  "engineVersion": "1.0",
+  "worldId": "11404304178264521433",
+  "map": "Carla/Maps/Town10HD_Opt",
+  "engineLogTail": "[2026.12.10-06.33.23:883][  0]LogMemory: Platform Memory Stats for Windows\r\n[2026.12.10-06.33.23:884][  0]LogMemory: Process Physical Memory: 312.98 MB used, 348.13 MB peak\r\n[2026.12.10-06.33.23:884][  0]LogMemory: Process Virtual Memory: 311.02 MB used, 315.00 MB peak\r\n[2026.12.10-06.33.23:884][  0]LogMemory: Physical Memory: 23166.78 MB used,  9082.86 MB free, 32249.63 MB total\r\n[2026.12.10-06.33.23:884][  0]LogMemory: Virtual Memory: 46563.24 MB used,  11216.05 MB free, 57779.29 MB total\r\n[2026.12.10-06.34.53:630][ 46]LogMemory: Platform Memory Stats for Windows\r\n[2026.12.10-06.34.53:631][ 46]LogMemory: Process Physical Memory: 8823.44 MB used, 9140.06 MB peak\r\n[2026.12.10-06.34.53:631][ 46]LogMemory: Process Virtual Memory: 13324.54 MB used, 13325.49 MB peak\r\n[2026.12.10-06.34.53:632][ 46]LogMemory: Physical Memory: 31333.09 MB used,  916.54 MB free, 32249.63 MB total\r\n[2026.12.10-06.34.53:632][ 46]LogMemory: Virtual Memory: 59469.82 MB used,  584.70 MB free, 60054.52 MB total\r\n",
+  "error": "RuntimeError: time-out of 20000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24744"
+}

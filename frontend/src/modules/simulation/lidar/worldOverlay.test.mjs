@@ -54,7 +54,7 @@ test('actual scene replaces road resources, follows ego, removes Actors, and rel
   const road = { ok: true, ego: ego(), surfaces: [{ left: [[0, -2], [10, -2]], right: [[0, 2], [10, 2]] }],
     markings: [{ type: 'solid', points: [[0, 0], [10, 0]] }], crosswalks: [{ polygon: [[10, -2], [10, 2], [13, 2], [13, -2]] }],
     traffic_lights: [{ fwd: 15, right: 4, color: 'red' }] };
-  overlay.setRoad(road); assert.deepEqual(overlay.counts, { surfaces: 1, markings: 1, crosswalks: 1, trafficLights: 1, actors: 0 });
+  overlay.setRoad(road); assert.deepEqual(overlay.counts, { surfaces: 1, markings: 1, crosswalks: 1, directionArrows: 0, trafficLights: 1, actors: 0 });
   let disposed = 0; overlay.road.children[0].geometry.addEventListener('dispose', () => { disposed += 1; });
   overlay.setEgo(ego(3)); near(overlay.road.position.toArray(), [0, 0, 3]);
   overlay.setActors([{ id: 7, type: 'walker.pedestrian.001', location: { x: 10, y: 1, z: 0 }, rotation: { yaw: 0 } }], ego(3));

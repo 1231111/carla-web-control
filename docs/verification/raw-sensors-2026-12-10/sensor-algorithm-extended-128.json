@@ -1,0 +1,959 @@
+{
+  "schemaVersion": "1.0",
+  "verificationDateShanghai": "2026-12-10",
+  "checkoutBase": "d28f14d plus tested working-tree changes",
+  "fixture": {
+    "os": "Windows 11 10.0.26300 x64",
+    "cpu": "Intel Core Ultra 5 225H, 14 logical processors",
+    "engineVersion": "1.0",
+    "rendering": "NullRHI",
+    "simulationStepSeconds": 0.05,
+    "ports": [24840, 24841, 24842, 24843, 24844, 24845],
+    "worldId": "11805059377898284599",
+    "egoControlFixture": "speed-gated low speed",
+    "leadDistanceM": 30,
+    "gatewayCapacity": {
+      "commandLedger": 2048,
+      "kernelReceipts": 512
+    },
+    "lidar": {
+      "channels": 16,
+      "pointsPerSecond": 32000,
+      "rotationHz": 20,
+      "rangeM": 55
+    },
+    "radar": {
+      "pointsPerSecond": 3000,
+      "horizontalFovDeg": 24,
+      "verticalFovDeg": 10,
+      "rangeM": 55
+    },
+    "algorithm": "Independent loopback HTTP test service with speed-gated low-speed control using the actual ego and verifying raw input hashes. The stale-response case deliberately echoes the wrong world frame."
+  },
+  "method": {
+    "verifier": "backend/scripts/verify_sensor_algorithm.py",
+    "arguments": "--continuous --continuous-steps 128 --compare-confirmation",
+    "legacyComparison": "The same isolated gateway omitted its advance lease proof and capability on the wire. The same management and native provider code ran both 35-step batches by different confirmation paths. Trials were sequential under uncontrolled load, so request counts and the measured confirmation segment are directly reported alongside the end-to-end distributions.",
+    "gatewayTrace": "ASGI request observation confirms the real sequence of source observation and lease status before each advance, optional renewal, command, and the separate post-command status where required. Admission and terminal stop calls are distinct.",
+    "timing": "Nearest-rank P95 and individual confirmed step times. Effective stepping-only rate uses their summed wall time. Complete elapsed rate includes terminal stop, settings restoration, archive and evaluation handling.",
+    "scope": "Isolated CARLA with native LiDAR and radar, no rendered RGB camera, physical HIL, or production algorithm. No live CARLA or platform services were connected.",
+    "evidence": "Each applied input checked against actual native callback SHA-256 and bytes read from the raw sensor archive. Same-Run replay read in pages of at most 60, verified all contiguous F-to-F+1 steps and canonical digest before and after restart. Gateway authenticated sample GET matched native samples. Successful stop restored native settings and explicit release cleared the lease."
+  },
+  "functionalFixturePassed": true,
+  "production20HzPassed": false,
+  "observations": {
+    "legacy35": {
+      "runId": "4fe18b8b-d0ea-46e1-b9e7-130d4523f23b",
+      "recordId": "525183a3-12dc-4108-8c0c-a4fcc41126aa",
+      "algorithmVersionId": "fb40ca45-f582-444f-b5ae-1f00123f06b0@v1",
+      "gatewaySource": {
+        "worldId": "11805059377898284599",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "negotiatedMaxSteps": 60,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "advanceRequests": 140,
+        "requestsPerAdvance": {
+          "4": 35
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 0,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 73,
+          "GET /api/engine/session": 36,
+          "POST /api/engine/execution/command": 36
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 34,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "confirmedSensorSamples": {
+        "lidar": 35,
+        "radar": 35
+      },
+      "archiveManifestStatus": "complete",
+      "authenticatedArchiveReadback": true,
+      "staleFaultBrake": null,
+      "evaluationVerdict": "failed",
+      "evaluationFailedMetrics": [{"metricId": "control.accel_smoothness", "metricVersion": 1, "name": "加加速度均方根", "category": "control", "value": 11.517, "unit": "m/s³", "threshold": 5.0, "rule": "le", "result": "failed", "dataStatus": "complete", "detail": "", "dataSource": "回放帧（ego.accel）"}],
+      "vehicleMovementM": 2.148299217224121,
+      "replaySurvivesManagementRestart": true,
+      "replayFramesSha256": "aa607c518641d247b40e50667bbaeaaa0baa75410404fae18f7517d13a2998b2",
+      "realTime20Hz": false,
+      "effectiveFullLoopHz": 19.179448399064043,
+      "effectiveSteppingOnlyHz": 30.23635325390675,
+      "confirmedStepWallMs": {
+        "count": 35,
+        "median": 31.65,
+        "p95": 46.748,
+        "max": 46.953,
+        "over50ms": 0
+      },
+      "stageTimingStatsMs": {
+        "observationMs": {
+          "count": 35,
+          "median": 2.588,
+          "p95": 3.295,
+          "max": 3.681,
+          "over50ms": 0
+        },
+        "leaseMs": {
+          "count": 35,
+          "median": 2.027,
+          "p95": 2.868,
+          "max": 2.985,
+          "over50ms": 0
+        },
+        "commandMs": {
+          "count": 35,
+          "median": 19.232,
+          "p95": 30.745,
+          "max": 31.926,
+          "over50ms": 0
+        },
+        "confirmationMs": {
+          "count": 35,
+          "median": 2.045,
+          "p95": 3.023,
+          "max": 3.216,
+          "over50ms": 0
+        },
+        "platformConfirmationMs": {
+          "count": 35,
+          "median": 5.367,
+          "p95": 9.585,
+          "max": 10.487,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 35,
+          "median": 31.587,
+          "p95": 46.692,
+          "max": 46.892,
+          "over50ms": 0
+        }
+      },
+      "providerTimingStatsMs": {
+        "admissionAndSettingsMs": {
+          "count": 35,
+          "median": 0.486,
+          "p95": 0.571,
+          "max": 0.614,
+          "over50ms": 0
+        },
+        "inputSnapshotMs": {
+          "count": 35,
+          "median": 0.016,
+          "p95": 0.024,
+          "max": 0.037,
+          "over50ms": 0
+        },
+        "algorithmMs": {
+          "count": 35,
+          "median": 3.22,
+          "p95": 7.789,
+          "max": 9.462,
+          "over50ms": 0
+        },
+        "preWriteChecksMs": {
+          "count": 35,
+          "median": 0.453,
+          "p95": 0.553,
+          "max": 0.964,
+          "over50ms": 0
+        },
+        "applyControlAndGuardMs": {
+          "count": 35,
+          "median": 0.205,
+          "p95": 0.283,
+          "max": 0.38,
+          "over50ms": 0
+        },
+        "beforeTickMs": {
+          "count": 35,
+          "median": 0.109,
+          "p95": 0.217,
+          "max": 0.22,
+          "over50ms": 0
+        },
+        "tickAndSnapshotMs": {
+          "count": 35,
+          "median": 10.663,
+          "p95": 16.951,
+          "max": 17.728,
+          "over50ms": 0
+        },
+        "resultMs": {
+          "count": 35,
+          "median": 0.116,
+          "p95": 0.692,
+          "max": 2.432,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 35,
+          "median": 14.593,
+          "p95": 24.347,
+          "max": 26.202,
+          "over50ms": 0
+        }
+      },
+      "loop": {
+        "state": "stopped",
+        "completedSteps": 35,
+        "maxSteps": 35,
+        "startedAt": "2026-12-10T08:34:37.558479+00:00",
+        "finishedAt": "2026-12-10T08:34:39.384591+00:00",
+        "lastError": null,
+        "totalWallMs": 1824.87,
+        "simulationDurationSec": 1.750000026,
+        "stepP95Ms": 46.748,
+        "checkpointFailures": 0
+      },
+      "confirmedSteps": [
+        {"inputFrame": 4454, "confirmedFrame": 4455, "simulationTime": 5.620672531425953, "decision": "priming", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 1.0}, "stepWallMs": 27.914, "engineTickAndSnapshotMs": 4.007, "algorithmTotalMs": 0.0, "gatewayCommandMs": 10.071, "leaseConfirmationMs": 2.297, "platformConfirmationMs": 9.585},
+        {"inputFrame": 4455, "confirmedFrame": 4456, "simulationTime": 5.670672532171011, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 42.737, "engineTickAndSnapshotMs": 16.864, "algorithmTotalMs": 7.721, "gatewayCommandMs": 30.745, "leaseConfirmationMs": 1.929, "platformConfirmationMs": 5.147, "inputs": {"lidar": {"bytes": 11856, "sha256": "63e0aebc0a21f622f4ee0f4479149bcc4256828065368686e021aa3f96082de4"}, "radar": {"bytes": 1008, "sha256": "0f179e1db768a6a883631a23af58db208e39a9411feb4983b08a0f08bc1689cb"}}},
+        {"inputFrame": 4456, "confirmedFrame": 4457, "simulationTime": 5.720672532916069, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.876, "engineTickAndSnapshotMs": 8.587, "algorithmTotalMs": 5.018, "gatewayCommandMs": 20.028, "leaseConfirmationMs": 2.016, "platformConfirmationMs": 5.367, "inputs": {"lidar": {"bytes": 11600, "sha256": "ea32cc836e8f19370aae7b7b6ce0db887925eed41768c42703da19aba55a8876"}, "radar": {"bytes": 944, "sha256": "3f77196a4f0e693902951f04dc8c8285f4f3a2d14c8e4566d74a955acda75fed"}}},
+        {"inputFrame": 4457, "confirmedFrame": 4458, "simulationTime": 5.770672533661127, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.629, "engineTickAndSnapshotMs": 7.892, "algorithmTotalMs": 2.931, "gatewayCommandMs": 17.448, "leaseConfirmationMs": 1.929, "platformConfirmationMs": 4.408, "inputs": {"lidar": {"bytes": 11808, "sha256": "fc763933ebb8bcbacc2e5c4a3f51efde5b3d36e8073f5c267df1da43103a7270"}, "radar": {"bytes": 1152, "sha256": "4c35cbef20d1adc90c60e2bf987138049f1e18ae59aedb3d2d3ffee285551a6f"}}},
+        {"inputFrame": 4458, "confirmedFrame": 4459, "simulationTime": 5.820672534406185, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.039, "engineTickAndSnapshotMs": 11.81, "algorithmTotalMs": 2.753, "gatewayCommandMs": 20.816, "leaseConfirmationMs": 1.965, "platformConfirmationMs": 4.901, "inputs": {"lidar": {"bytes": 11840, "sha256": "b73827c52ad3b0180973fedf70d758140cf11645cc7bfc579a5fbfa6f94fbe93"}, "radar": {"bytes": 736, "sha256": "822e8d7f977b05aa74f665b2e8e793b583fe604b0229dc4f6970625f4c33a576"}}},
+        {"inputFrame": 4459, "confirmedFrame": 4460, "simulationTime": 5.870672535151243, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.558, "engineTickAndSnapshotMs": 10.938, "algorithmTotalMs": 2.589, "gatewayCommandMs": 19.075, "leaseConfirmationMs": 1.876, "platformConfirmationMs": 4.44, "inputs": {"lidar": {"bytes": 11632, "sha256": "6d71883df000c765c9c1b683fcbdc3a62f7bc32a7d1920a52dd7a1569112f3cd"}, "radar": {"bytes": 768, "sha256": "732a4442d606f91ac03d512deec17d5f143986e6e8d31e90f5e3cc6a86b3d652"}}},
+        {"inputFrame": 4460, "confirmedFrame": 4461, "simulationTime": 5.920672535896301, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.589, "engineTickAndSnapshotMs": 11.686, "algorithmTotalMs": 2.96, "gatewayCommandMs": 20.311, "leaseConfirmationMs": 1.803, "platformConfirmationMs": 4.264, "inputs": {"lidar": {"bytes": 11552, "sha256": "60eceb3927acc0b1c1ccaecd039ba171d35d9a70b4da0ca5cbf3d5066640011a"}, "radar": {"bytes": 784, "sha256": "c54ce9aa6e6a268160a6bfc4752e5dda28962cb7e84d79cb81e51905f9b7e678"}}},
+        {"inputFrame": 4461, "confirmedFrame": 4462, "simulationTime": 5.970672536641359, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.267, "engineTickAndSnapshotMs": 11.927, "algorithmTotalMs": 2.462, "gatewayCommandMs": 20.003, "leaseConfirmationMs": 2.787, "platformConfirmationMs": 4.421, "inputs": {"lidar": {"bytes": 11808, "sha256": "d6693db8ee5f1e6797fdeaef3b389d3014b9590f0d67270ec4cf77a1c35ecf76"}, "radar": {"bytes": 784, "sha256": "a8419d54264506d9d1282a8a914152e9e48b28517726312c793d27dd9b35d8ef"}}},
+        {"inputFrame": 4462, "confirmedFrame": 4463, "simulationTime": 6.020672537386417, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.408, "engineTickAndSnapshotMs": 8.181, "algorithmTotalMs": 2.741, "gatewayCommandMs": 18.258, "leaseConfirmationMs": 1.993, "platformConfirmationMs": 4.406, "inputs": {"lidar": {"bytes": 12304, "sha256": "8a1f3663465006ed30ed6669945987472cc1fcc6805d41a8296e77202e4c8d32"}, "radar": {"bytes": 864, "sha256": "aaf1d22fceca0d066788c3bf4542bdca3be85555b4ae0ab16d9e5a5b3db47802"}}},
+        {"inputFrame": 4463, "confirmedFrame": 4464, "simulationTime": 6.0706725381314754, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.332, "engineTickAndSnapshotMs": 11.453, "algorithmTotalMs": 3.168, "gatewayCommandMs": 21.311, "leaseConfirmationMs": 1.897, "platformConfirmationMs": 4.658, "inputs": {"lidar": {"bytes": 11920, "sha256": "9816cfb7787e426fd42dca0320f6b51a3aa45342e3b9c4ec46119f014e7ed57d"}, "radar": {"bytes": 928, "sha256": "da35664de88005b7e49a4b1dbc833b202ab6c7e5d2cf8b6617f67c09a1fcbfea"}}},
+        {"inputFrame": 4464, "confirmedFrame": 4465, "simulationTime": 6.1206725388765335, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.722, "engineTickAndSnapshotMs": 10.657, "algorithmTotalMs": 2.902, "gatewayCommandMs": 19.886, "leaseConfirmationMs": 2.697, "platformConfirmationMs": 5.56, "inputs": {"lidar": {"bytes": 12112, "sha256": "ae4af3c1a2a7365533e2bd45dc22bf2ba1463f182693eba6e61251cba5063086"}, "radar": {"bytes": 832, "sha256": "5ed3e542a8e6d7f65c80f43c37da1ec04634832a3c7a2ea06d6cada94aa4d8b2"}}},
+        {"inputFrame": 4465, "confirmedFrame": 4466, "simulationTime": 6.170672539621592, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.075, "engineTickAndSnapshotMs": 8.626, "algorithmTotalMs": 3.333, "gatewayCommandMs": 19.069, "leaseConfirmationMs": 2.05, "platformConfirmationMs": 5.792, "inputs": {"lidar": {"bytes": 11664, "sha256": "8b496ded0d2a62a41e70367558fefb6c4e8f6d1508741451502c79c95b83d175"}, "radar": {"bytes": 816, "sha256": "d64ab523d8ea5db2047b161344a9034434e6d27b09f0f8cfa3933843c34f72ec"}}},
+        {"inputFrame": 4466, "confirmedFrame": 4467, "simulationTime": 6.22067254036665, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.603, "engineTickAndSnapshotMs": 5.672, "algorithmTotalMs": 3.324, "gatewayCommandMs": 16.066, "leaseConfirmationMs": 2.201, "platformConfirmationMs": 5.449, "inputs": {"lidar": {"bytes": 11984, "sha256": "86db904ca05bb7ea7207d8ed7b5c92ad987c3292ce8d63f7d020c1e00bbd1b4a"}, "radar": {"bytes": 912, "sha256": "18a0c4d95db6d6b2bc483871f5493ae483e69446566ebb6d7390b82aeddd19b9"}}},
+        {"inputFrame": 4467, "confirmedFrame": 4468, "simulationTime": 6.270672541111708, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 34.555, "engineTickAndSnapshotMs": 8.842, "algorithmTotalMs": 3.264, "gatewayCommandMs": 18.751, "leaseConfirmationMs": 2.333, "platformConfirmationMs": 8.634, "inputs": {"lidar": {"bytes": 11808, "sha256": "d24a51bb85c884a3ddef09fa450fd2b5516a7b9093f9f1613581578e364dc697"}, "radar": {"bytes": 704, "sha256": "b4323f2ba55822b93728b8185d99b4c0706ba4eab352e3387354abb5eff95dbb"}}},
+        {"inputFrame": 4468, "confirmedFrame": 4469, "simulationTime": 6.320672541856766, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 24.318, "engineTickAndSnapshotMs": 3.782, "algorithmTotalMs": 3.106, "gatewayCommandMs": 12.814, "leaseConfirmationMs": 1.99, "platformConfirmationMs": 4.27, "inputs": {"lidar": {"bytes": 11840, "sha256": "8bff1640f1045899d36e4f1e85db359a6ac07308bbf74535f5966e482e7bed68"}, "radar": {"bytes": 768, "sha256": "8268e6a45ca4f84422a1f9c8e1c31e33571586c70e6d3b0c1ef351902a45ad30"}}},
+        {"inputFrame": 4469, "confirmedFrame": 4470, "simulationTime": 6.370672542601824, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.325, "engineTickAndSnapshotMs": 10.981, "algorithmTotalMs": 4.587, "gatewayCommandMs": 21.982, "leaseConfirmationMs": 2.035, "platformConfirmationMs": 5.193, "inputs": {"lidar": {"bytes": 12160, "sha256": "f47daed8dad22f4f5ada5e789bb0630b21778b3a218950dbb0999b16cf9218be"}, "radar": {"bytes": 928, "sha256": "b304a49068d33a159522fbf4af6e344aed7eea58d3381447ac6e4f92c48bb028"}}},
+        {"inputFrame": 4470, "confirmedFrame": 4471, "simulationTime": 6.420672543346882, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.838, "engineTickAndSnapshotMs": 9.146, "algorithmTotalMs": 2.749, "gatewayCommandMs": 18.238, "leaseConfirmationMs": 1.888, "platformConfirmationMs": 4.492, "inputs": {"lidar": {"bytes": 11632, "sha256": "68aceb04bcb3e98ca315d715239ad366e6816b786c257d21565a394e4b173f34"}, "radar": {"bytes": 976, "sha256": "4a455b951f961df50e1034b976c3e13d1a7ff1bea65788c1049996f73c54669e"}}},
+        {"inputFrame": 4471, "confirmedFrame": 4472, "simulationTime": 6.47067254409194, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.827, "engineTickAndSnapshotMs": 12.092, "algorithmTotalMs": 2.549, "gatewayCommandMs": 20.238, "leaseConfirmationMs": 1.834, "platformConfirmationMs": 4.53, "inputs": {"lidar": {"bytes": 11696, "sha256": "2ea74d7632295b67d47b1238d39710b97637f5796d8febd6d36107b7e260f634"}, "radar": {"bytes": 1008, "sha256": "bef66b48f181e0b158b7c1270a1b3ecd69ef3fe55e2f1dc9d0d8f39e42e07584"}}},
+        {"inputFrame": 4472, "confirmedFrame": 4473, "simulationTime": 6.520672544836998, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.518, "engineTickAndSnapshotMs": 11.038, "algorithmTotalMs": 4.572, "gatewayCommandMs": 21.121, "leaseConfirmationMs": 1.722, "platformConfirmationMs": 4.312, "inputs": {"lidar": {"bytes": 11872, "sha256": "b62f562086430a3f8f8b2a45b4a96ee59c7fe89d21250d1d49c2a319ce0e6b88"}, "radar": {"bytes": 944, "sha256": "5401303e8577bfd7fff63f5325dd9e81f18accf4842692c568db6ad7282e00a3"}}},
+        {"inputFrame": 4473, "confirmedFrame": 4474, "simulationTime": 6.570672545582056, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 38.25, "engineTickAndSnapshotMs": 13.903, "algorithmTotalMs": 2.806, "gatewayCommandMs": 22.522, "leaseConfirmationMs": 2.17, "platformConfirmationMs": 9.398, "inputs": {"lidar": {"bytes": 11600, "sha256": "0278ae978c3d043faa182e47afeb79dd9636f6e45e7c44a915294c00781c8c92"}, "radar": {"bytes": 1184, "sha256": "5696e35128ab5f2d073a9faf2818b3358312b1fa1ad5ab3f8ffc24dbdbdfe154"}}},
+        {"inputFrame": 4474, "confirmedFrame": 4475, "simulationTime": 6.620672546327114, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 43.384, "engineTickAndSnapshotMs": 16.944, "algorithmTotalMs": 5.281, "gatewayCommandMs": 28.709, "leaseConfirmationMs": 2.142, "platformConfirmationMs": 5.804, "inputs": {"lidar": {"bytes": 11744, "sha256": "dd7fa8546c89c56af90b6071986d3bb69edf5f0710fa739f257473c1f7ca21c8"}, "radar": {"bytes": 1056, "sha256": "2f19e04255bf2b4afc7120d99cfcd29d509e00b8b1de97f39a60500e4731610f"}}},
+        {"inputFrame": 4475, "confirmedFrame": 4476, "simulationTime": 6.670672547072172, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 38.883, "engineTickAndSnapshotMs": 7.855, "algorithmTotalMs": 3.27, "gatewayCommandMs": 19.495, "leaseConfirmationMs": 3.216, "platformConfirmationMs": 10.487, "inputs": {"lidar": {"bytes": 12080, "sha256": "7d6a01dfb4a8cb10e854ef768a1e2e7b34417cd7fea18910c1b829a876b78040"}, "radar": {"bytes": 1072, "sha256": "9a90aa526cedea8076a7b5f1d28ac3cec1c8a29669de176918a4b75e1aafa6a9"}}},
+        {"inputFrame": 4476, "confirmedFrame": 4477, "simulationTime": 6.72067254781723, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.953, "engineTickAndSnapshotMs": 16.64, "algorithmTotalMs": 3.775, "gatewayCommandMs": 30.717, "leaseConfirmationMs": 3.023, "platformConfirmationMs": 6.97, "inputs": {"lidar": {"bytes": 12080, "sha256": "bf18d66598638425c7aaace37e93e9fd7fec2a41ba3a7751bcd553b8ed12dd97"}, "radar": {"bytes": 1136, "sha256": "f544eafeab687ae85e53b9cf0c4a7111dda0c62ff6c7e1ff1d7dedab986f7ec4"}}},
+        {"inputFrame": 4477, "confirmedFrame": 4478, "simulationTime": 6.770672548562288, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 40.901, "engineTickAndSnapshotMs": 17.722, "algorithmTotalMs": 2.496, "gatewayCommandMs": 26.796, "leaseConfirmationMs": 2.241, "platformConfirmationMs": 6.434, "inputs": {"lidar": {"bytes": 12032, "sha256": "80c8f1c8708987d8b2eaab977d6d66331735f17293e0264f1dbe437bbf3826d8"}, "radar": {"bytes": 1152, "sha256": "3441b5e4d0f14605dd0e3252db55920cff5e7810c5513a65e3622a7b949ddb14"}}},
+        {"inputFrame": 4478, "confirmedFrame": 4479, "simulationTime": 6.820672549307346, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.729, "engineTickAndSnapshotMs": 4.465, "algorithmTotalMs": 4.283, "gatewayCommandMs": 16.98, "leaseConfirmationMs": 2.045, "platformConfirmationMs": 6.842, "inputs": {"lidar": {"bytes": 11968, "sha256": "926dfdd761d6f3831f3e38a791ff3614ed6d9aac5e8916183b339f850162a045"}, "radar": {"bytes": 1120, "sha256": "40850d9b89d5615a29ef0f08164d5095fea5657feb9afeebd66021e280969e78"}}},
+        {"inputFrame": 4479, "confirmedFrame": 4480, "simulationTime": 6.870672550052404, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.65, "engineTickAndSnapshotMs": 6.222, "algorithmTotalMs": 3.483, "gatewayCommandMs": 16.407, "leaseConfirmationMs": 2.321, "platformConfirmationMs": 7.682, "inputs": {"lidar": {"bytes": 11520, "sha256": "f0d33640336be40deb9958080ff2f40d89fb0ff30a6e2bcd401331a6bfbd0c36"}, "radar": {"bytes": 1344, "sha256": "07d2e17e616e9ce5b093a1cafd109bb08c3cadbca61e026aad79a23e0e9e9af9"}}},
+        {"inputFrame": 4480, "confirmedFrame": 4481, "simulationTime": 6.9206725507974625, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.748, "engineTickAndSnapshotMs": 13.228, "algorithmTotalMs": 9.404, "gatewayCommandMs": 31.926, "leaseConfirmationMs": 2.439, "platformConfirmationMs": 7.167, "inputs": {"lidar": {"bytes": 12176, "sha256": "503397949a58b753a85d55a43f1c1e1f3638770bc26bf3ceb5baf1d3185a1bfe"}, "radar": {"bytes": 1184, "sha256": "f81bcc435943cf2bfd13294b09141610ab31407cb9ba59d688195f8ec6eb7042"}}},
+        {"inputFrame": 4481, "confirmedFrame": 4482, "simulationTime": 6.9706725515425205, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.017, "engineTickAndSnapshotMs": 5.988, "algorithmTotalMs": 3.464, "gatewayCommandMs": 16.261, "leaseConfirmationMs": 2.292, "platformConfirmationMs": 6.735, "inputs": {"lidar": {"bytes": 11264, "sha256": "c4876db28cb98bce13cf0956f9404278a2a9c75dcd8d265a9271200f5b8e5af6"}, "radar": {"bytes": 1104, "sha256": "2d983cf48ee92d743b08180b06d96411c31931ca4f68085584b926de1def7050"}}},
+        {"inputFrame": 4482, "confirmedFrame": 4483, "simulationTime": 7.020672552287579, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.908, "engineTickAndSnapshotMs": 6.903, "algorithmTotalMs": 2.978, "gatewayCommandMs": 18.282, "leaseConfirmationMs": 2.111, "platformConfirmationMs": 6.343, "inputs": {"lidar": {"bytes": 12016, "sha256": "ca897d70196a995cddb646a24053b159086f9d93a028f0b9d837419cf37d0184"}, "radar": {"bytes": 1008, "sha256": "d584da70475da4dbd470998aed2ae3867c39b1efacbf2f35405b6dd6c989b126"}}},
+        {"inputFrame": 4483, "confirmedFrame": 4484, "simulationTime": 7.070672553032637, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.321, "engineTickAndSnapshotMs": 7.292, "algorithmTotalMs": 2.766, "gatewayCommandMs": 17.312, "leaseConfirmationMs": 2.127, "platformConfirmationMs": 5.686, "inputs": {"lidar": {"bytes": 11504, "sha256": "c7d61ce171003318df40b2fc74522383b21851153612d5177e801abf3d405186"}, "radar": {"bytes": 1136, "sha256": "17c440e23bfbaec848320a50cd1db6c9104474cec25fca79f9b0bf15cdfb9369"}}},
+        {"inputFrame": 4484, "confirmedFrame": 4485, "simulationTime": 7.120672553777695, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.068, "engineTickAndSnapshotMs": 6.966, "algorithmTotalMs": 3.255, "gatewayCommandMs": 16.984, "leaseConfirmationMs": 2.484, "platformConfirmationMs": 7.465, "inputs": {"lidar": {"bytes": 12272, "sha256": "0abbd9051782def363e635433c2263769feca57075224d9528d7acc068639609"}, "radar": {"bytes": 1024, "sha256": "b479101d36340b1a8e2c3d466490ea943b9a6eb2d9a75384feb152e68f4118f9"}}},
+        {"inputFrame": 4485, "confirmedFrame": 4486, "simulationTime": 7.170672554522753, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.521, "engineTickAndSnapshotMs": 6.487, "algorithmTotalMs": 2.596, "gatewayCommandMs": 15.411, "leaseConfirmationMs": 1.953, "platformConfirmationMs": 5.041, "inputs": {"lidar": {"bytes": 11792, "sha256": "6d1e634efcbd0524e6ce24cc8724ed06e344fcc6c0a08440c223b0354722f8e2"}, "radar": {"bytes": 1040, "sha256": "0dabda521df6a5c4fc3b3fb3a49822d007c0157b3139a4d07350d485847f96d2"}}},
+        {"inputFrame": 4486, "confirmedFrame": 4487, "simulationTime": 7.220672555267811, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.516, "engineTickAndSnapshotMs": 11.362, "algorithmTotalMs": 2.064, "gatewayCommandMs": 18.369, "leaseConfirmationMs": 1.6, "platformConfirmationMs": 4.455, "inputs": {"lidar": {"bytes": 11552, "sha256": "2a48ec469322978764067d476f0ef7e3f776a3ed8e13d1748f33d9ab5e65ebca"}, "radar": {"bytes": 1248, "sha256": "2356c4b11e6bc1e1eee1e460a5c305a1619fdad4e202422199904b4c754c5057"}}},
+        {"inputFrame": 4487, "confirmedFrame": 4488, "simulationTime": 7.270672556012869, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.475, "engineTickAndSnapshotMs": 11.645, "algorithmTotalMs": 3.868, "gatewayCommandMs": 20.415, "leaseConfirmationMs": 1.916, "platformConfirmationMs": 4.926, "inputs": {"lidar": {"bytes": 12128, "sha256": "ad5f599e2fc5d3faab542412e183a0fe21dcf4193765b2b11a64986d3235a453"}, "radar": {"bytes": 1232, "sha256": "98dfd91729c1c6261283e0b4b91ac040388dc897df3e21f0b7d68aa677ec5139"}}},
+        {"inputFrame": 4488, "confirmedFrame": 4489, "simulationTime": 7.320672556757927, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.093, "engineTickAndSnapshotMs": 11.087, "algorithmTotalMs": 2.217, "gatewayCommandMs": 19.232, "leaseConfirmationMs": 1.811, "platformConfirmationMs": 4.967, "inputs": {"lidar": {"bytes": 11824, "sha256": "794ee1a24f0531c07cc51cdeaba5091360b28fb5c1d95e37d1276f779f071284"}, "radar": {"bytes": 1152, "sha256": "cbea0df93ffbecc59655ef0dc7b29ed1eebae1084e24417b4e30d10e88bf3c0c"}}}
+      ]
+    },
+    "embedded35": {
+      "runId": "6f1de697-4f1c-4946-9d2e-43b78649273e",
+      "recordId": "c1b00e54-90ee-41c2-b643-40f9c77d1a72",
+      "algorithmVersionId": "5224752b-2cc9-4f89-94dc-7a5bfd32c710@v1",
+      "gatewaySource": {
+        "worldId": "11805059377898284599",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "negotiatedMaxSteps": 240,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "advanceRequests": 105,
+        "requestsPerAdvance": {
+          "3": 35
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 35,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 38,
+          "GET /api/engine/session": 36,
+          "POST /api/engine/execution/command": 36
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 34,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "confirmedSensorSamples": {
+        "lidar": 35,
+        "radar": 35
+      },
+      "archiveManifestStatus": "complete",
+      "authenticatedArchiveReadback": true,
+      "staleFaultBrake": null,
+      "evaluationVerdict": "failed",
+      "evaluationFailedMetrics": [{"metricId": "control.accel_smoothness", "metricVersion": 1, "name": "加加速度均方根", "category": "control", "value": 11.268, "unit": "m/s³", "threshold": 5.0, "rule": "le", "result": "failed", "dataStatus": "complete", "detail": "", "dataSource": "回放帧（ego.accel）"}],
+      "vehicleMovementM": 2.1542413234710693,
+      "replaySurvivesManagementRestart": true,
+      "replayFramesSha256": "80b23cb5312d57f524d3dae475b5536fb40f6466e78d1e63e100ef6c1c719c6d",
+      "realTime20Hz": false,
+      "effectiveFullLoopHz": 18.33395668786072,
+      "effectiveSteppingOnlyHz": 27.513106064596055,
+      "confirmedStepWallMs": {
+        "count": 35,
+        "median": 32.204,
+        "p95": 48.373,
+        "max": 49.639,
+        "over50ms": 0
+      },
+      "stageTimingStatsMs": {
+        "observationMs": {
+          "count": 35,
+          "median": 2.813,
+          "p95": 5.843,
+          "max": 6.168,
+          "over50ms": 0
+        },
+        "leaseMs": {
+          "count": 35,
+          "median": 2.253,
+          "p95": 3.426,
+          "max": 3.614,
+          "over50ms": 0
+        },
+        "commandMs": {
+          "count": 35,
+          "median": 20.186,
+          "p95": 34.43,
+          "max": 34.871,
+          "over50ms": 0
+        },
+        "confirmationMs": {
+          "count": 35,
+          "median": 0.169,
+          "p95": 0.237,
+          "max": 0.26,
+          "over50ms": 0
+        },
+        "platformConfirmationMs": {
+          "count": 35,
+          "median": 7.051,
+          "p95": 11.126,
+          "max": 14.58,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 35,
+          "median": 32.138,
+          "p95": 48.309,
+          "max": 49.575,
+          "over50ms": 0
+        }
+      },
+      "providerTimingStatsMs": {
+        "admissionAndSettingsMs": {
+          "count": 35,
+          "median": 0.524,
+          "p95": 1.476,
+          "max": 2.062,
+          "over50ms": 0
+        },
+        "inputSnapshotMs": {
+          "count": 35,
+          "median": 0.019,
+          "p95": 0.029,
+          "max": 0.059,
+          "over50ms": 0
+        },
+        "algorithmMs": {
+          "count": 35,
+          "median": 3.414,
+          "p95": 10.647,
+          "max": 11.671,
+          "over50ms": 0
+        },
+        "preWriteChecksMs": {
+          "count": 35,
+          "median": 0.481,
+          "p95": 0.68,
+          "max": 0.706,
+          "over50ms": 0
+        },
+        "applyControlAndGuardMs": {
+          "count": 35,
+          "median": 0.216,
+          "p95": 0.307,
+          "max": 0.358,
+          "over50ms": 0
+        },
+        "beforeTickMs": {
+          "count": 35,
+          "median": 0.114,
+          "p95": 1.64,
+          "max": 3.139,
+          "over50ms": 0
+        },
+        "tickAndSnapshotMs": {
+          "count": 35,
+          "median": 9.354,
+          "p95": 18.222,
+          "max": 18.635,
+          "over50ms": 0
+        },
+        "resultMs": {
+          "count": 35,
+          "median": 0.102,
+          "p95": 0.342,
+          "max": 0.951,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 35,
+          "median": 14.99,
+          "p95": 26.354,
+          "max": 26.822,
+          "over50ms": 0
+        }
+      },
+      "loop": {
+        "state": "stopped",
+        "completedSteps": 35,
+        "maxSteps": 35,
+        "startedAt": "2026-12-10T08:34:41.121493+00:00",
+        "finishedAt": "2026-12-10T08:34:43.033231+00:00",
+        "lastError": null,
+        "totalWallMs": 1909.026,
+        "simulationDurationSec": 1.750000026,
+        "stepP95Ms": 48.373,
+        "checkpointFailures": 0
+      },
+      "confirmedSteps": [
+        {"inputFrame": 6074, "confirmedFrame": 6075, "simulationTime": 9.890680059790611, "decision": "priming", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 1.0}, "stepWallMs": 27.175, "engineTickAndSnapshotMs": 2.347, "algorithmTotalMs": 0.0, "gatewayCommandMs": 8.419, "leaseConfirmationMs": 0.225, "platformConfirmationMs": 10.194},
+        {"inputFrame": 6075, "confirmedFrame": 6076, "simulationTime": 9.94068006053567, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.386, "engineTickAndSnapshotMs": 7.286, "algorithmTotalMs": 2.568, "gatewayCommandMs": 16.092, "leaseConfirmationMs": 0.172, "platformConfirmationMs": 7.259, "inputs": {"lidar": {"bytes": 12192, "sha256": "c239964cd75703b815920399c3667ad619f997f16cf2b0e224055eff0b0b57dc"}, "radar": {"bytes": 1088, "sha256": "82bdc2146689782bc1fed3ad74ec7b837e1713a1b915f8ce52c48911828217ad"}}},
+        {"inputFrame": 6076, "confirmedFrame": 6077, "simulationTime": 9.990680061280727, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 47.922, "engineTickAndSnapshotMs": 14.324, "algorithmTotalMs": 10.591, "gatewayCommandMs": 33.985, "leaseConfirmationMs": 0.169, "platformConfirmationMs": 8.072, "inputs": {"lidar": {"bytes": 11520, "sha256": "3ac937ba4f132b89ea361cedcf7fc14d1eb56d59b91820c365506b2e8f635120"}, "radar": {"bytes": 1200, "sha256": "8b3d698ffba015fb5ee26acd685900920b2bd01847e7af8fb11190abc37b1a50"}}},
+        {"inputFrame": 6077, "confirmedFrame": 6078, "simulationTime": 10.040680062025785, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.492, "engineTickAndSnapshotMs": 7.048, "algorithmTotalMs": 3.377, "gatewayCommandMs": 19.122, "leaseConfirmationMs": 0.16, "platformConfirmationMs": 8.608, "inputs": {"lidar": {"bytes": 12080, "sha256": "3f3974b67b5a28ab0d26aa250c97347c4bda52fc184930aae83bb4d5a648e002"}, "radar": {"bytes": 1264, "sha256": "f470e3cfa5bff846fb86816128e07ff1a756c60f9e881db62cb307eb9f428274"}}},
+        {"inputFrame": 6078, "confirmedFrame": 6079, "simulationTime": 10.090680062770844, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 43.186, "engineTickAndSnapshotMs": 18.013, "algorithmTotalMs": 4.138, "gatewayCommandMs": 30.003, "leaseConfirmationMs": 0.16, "platformConfirmationMs": 7.522, "inputs": {"lidar": {"bytes": 12048, "sha256": "96ec0f730d6ea10e7a78579ec0df7b91a0bee2f1952f22c8ff0938bbeaabeab1"}, "radar": {"bytes": 1136, "sha256": "027e62bcc3582a0f4946e6226fc0129b0ce85a33108612da368bd2545cef4a8b"}}},
+        {"inputFrame": 6079, "confirmedFrame": 6080, "simulationTime": 10.140680063515902, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.544, "engineTickAndSnapshotMs": 18.217, "algorithmTotalMs": 6.139, "gatewayCommandMs": 32.172, "leaseConfirmationMs": 0.169, "platformConfirmationMs": 6.541, "inputs": {"lidar": {"bytes": 11600, "sha256": "20a793f2c458343a2745a4f83c31dd1d56d18579a8742be4ab5de2ac6d6e9b2b"}, "radar": {"bytes": 1040, "sha256": "2d93a6beb8e7ef7e7f6f54f01ff93d50a130802539ad472a7a490a4203c04222"}}},
+        {"inputFrame": 6080, "confirmedFrame": 6081, "simulationTime": 10.19068006426096, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 39.412, "engineTickAndSnapshotMs": 10.333, "algorithmTotalMs": 4.119, "gatewayCommandMs": 23.197, "leaseConfirmationMs": 0.208, "platformConfirmationMs": 11.126, "inputs": {"lidar": {"bytes": 12256, "sha256": "b3fbae4e2ba50993b1d02b62890269efe7fe67b7c6f91bd4f783b169ada12587"}, "radar": {"bytes": 976, "sha256": "d7dabdfe5cf2a006bab1cf00ffd310e11c799441450766eb62f21cc7fd3d35b5"}}},
+        {"inputFrame": 6081, "confirmedFrame": 6082, "simulationTime": 10.240680065006018, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 49.639, "engineTickAndSnapshotMs": 18.63, "algorithmTotalMs": 3.286, "gatewayCommandMs": 28.734, "leaseConfirmationMs": 0.164, "platformConfirmationMs": 14.58, "inputs": {"lidar": {"bytes": 11440, "sha256": "d17840cd6d79c0bb4da1b45387ef33e428b6ebb5f9dddb6447bbc7bbb9cdfb79"}, "radar": {"bytes": 1072, "sha256": "7498877a8d0f5ed80433b44ad4365268a3b8f3e7eedce9863ccb74c4351b720e"}}},
+        {"inputFrame": 6082, "confirmedFrame": 6083, "simulationTime": 10.290680065751076, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 38.816, "engineTickAndSnapshotMs": 9.012, "algorithmTotalMs": 4.738, "gatewayCommandMs": 21.888, "leaseConfirmationMs": 0.215, "platformConfirmationMs": 10.641, "inputs": {"lidar": {"bytes": 12032, "sha256": "b43543ffb7b6698c0495831c0dd5e0a0ed3026fe9f55ea95018b703acdf2bd00"}, "radar": {"bytes": 1024, "sha256": "f668a1a69709c823b630c7ac494f303e899b2ecf6075b07963325744d3b8fbe5"}}},
+        {"inputFrame": 6083, "confirmedFrame": 6084, "simulationTime": 10.340680066496134, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 43.049, "engineTickAndSnapshotMs": 10.813, "algorithmTotalMs": 10.528, "gatewayCommandMs": 30.949, "leaseConfirmationMs": 0.151, "platformConfirmationMs": 6.728, "inputs": {"lidar": {"bytes": 11344, "sha256": "eecbb04327c8293036fca2ca3c5b4e59e2dd98b4d62846af5dc6532941afb45b"}, "radar": {"bytes": 1088, "sha256": "f161f89d79169f725aaaedd13d4bf8264b6e7fe292623b1ae6734805b09a2313"}}},
+        {"inputFrame": 6084, "confirmedFrame": 6085, "simulationTime": 10.390680067241192, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.954, "engineTickAndSnapshotMs": 6.545, "algorithmTotalMs": 3.953, "gatewayCommandMs": 19.249, "leaseConfirmationMs": 0.26, "platformConfirmationMs": 6.31, "inputs": {"lidar": {"bytes": 12128, "sha256": "632ad95cb03d1c182d4cfa94defa6b85f14fa013689874adb1d7e91ae5bafc4c"}, "radar": {"bytes": 992, "sha256": "509c84b97f259909e33234f7198a74a4ffbb7cb9bf849c9c1eb470026801029b"}}},
+        {"inputFrame": 6085, "confirmedFrame": 6086, "simulationTime": 10.44068006798625, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.354, "engineTickAndSnapshotMs": 7.524, "algorithmTotalMs": 3.357, "gatewayCommandMs": 18.191, "leaseConfirmationMs": 0.173, "platformConfirmationMs": 6.354, "inputs": {"lidar": {"bytes": 12240, "sha256": "bafff432d0b8b2bcc0b44b3f524cfab5d3e72b9b3217dba96367c1807df129a0"}, "radar": {"bytes": 1168, "sha256": "44ffa868bb70a50471b18b3615e757bfe135ace5753cc1115cb13319a8f640db"}}},
+        {"inputFrame": 6086, "confirmedFrame": 6087, "simulationTime": 10.490680068731308, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.729, "engineTickAndSnapshotMs": 9.621, "algorithmTotalMs": 2.503, "gatewayCommandMs": 19.354, "leaseConfirmationMs": 0.171, "platformConfirmationMs": 6.408, "inputs": {"lidar": {"bytes": 12176, "sha256": "08799a551d0c1a0b4ac9926e8f62aa84e3de1f28a3c24172da320b6eee8dba51"}, "radar": {"bytes": 1040, "sha256": "773e80f1f66fda12d820f05f9f6bd89000d569ba13ab51027bfa0fd629599e97"}}},
+        {"inputFrame": 6087, "confirmedFrame": 6088, "simulationTime": 10.540680069476366, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.544, "engineTickAndSnapshotMs": 12.069, "algorithmTotalMs": 2.6, "gatewayCommandMs": 20.427, "leaseConfirmationMs": 0.161, "platformConfirmationMs": 6.378, "inputs": {"lidar": {"bytes": 12128, "sha256": "08d6b7d0001165a49c1d7626f9accc7004df52a8f739788eb50a758c3c6c51ca"}, "radar": {"bytes": 1168, "sha256": "c884a2701565a6916bd9ebbc4d690c813b81ddcc160fa3e5dd1245c462c35db4"}}},
+        {"inputFrame": 6088, "confirmedFrame": 6089, "simulationTime": 10.590680070221424, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.419, "engineTickAndSnapshotMs": 11.498, "algorithmTotalMs": 2.311, "gatewayCommandMs": 20.186, "leaseConfirmationMs": 0.17, "platformConfirmationMs": 6.364, "inputs": {"lidar": {"bytes": 11936, "sha256": "a224f8801376a38caf069bebca244d4d34906270a2d34ecbd4120af4b89eafa5"}, "radar": {"bytes": 1232, "sha256": "8b1c5eec8f01aec7f01b6e553581a2726aa4bb679dd3806133e63b6170739d9e"}}},
+        {"inputFrame": 6089, "confirmedFrame": 6090, "simulationTime": 10.640680070966482, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 48.373, "engineTickAndSnapshotMs": 18.06, "algorithmTotalMs": 6.03, "gatewayCommandMs": 34.062, "leaseConfirmationMs": 0.172, "platformConfirmationMs": 7.224, "inputs": {"lidar": {"bytes": 12416, "sha256": "44112cafe8c55b6b3f5b885eaf4fd33118acdb788d3e8a50d3cf3ed7af7982f8"}, "radar": {"bytes": 1200, "sha256": "b395b734632e9f021d8262a0d0ffe00d90647b74bc78ff88ec9290e87129de84"}}},
+        {"inputFrame": 6090, "confirmedFrame": 6091, "simulationTime": 10.69068007171154, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.204, "engineTickAndSnapshotMs": 6.583, "algorithmTotalMs": 4.194, "gatewayCommandMs": 19.209, "leaseConfirmationMs": 0.159, "platformConfirmationMs": 7.181, "inputs": {"lidar": {"bytes": 11456, "sha256": "c9c3d2edf831d62b3289fbb189e25db3bde96761a97515747fb0c766bf710b6e"}, "radar": {"bytes": 1056, "sha256": "93c508f6b39fa9f3b56b1d6cc0b9ce341164619b65801b926684e5e75d63f6ba"}}},
+        {"inputFrame": 6091, "confirmedFrame": 6092, "simulationTime": 10.740680072456598, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 48.08, "engineTickAndSnapshotMs": 10.536, "algorithmTotalMs": 8.854, "gatewayCommandMs": 34.43, "leaseConfirmationMs": 0.176, "platformConfirmationMs": 7.051, "inputs": {"lidar": {"bytes": 11664, "sha256": "f26661bbb8c251cdb1c64a1a74bc3d270a14c69632d527a76a6c1719809d2351"}, "radar": {"bytes": 1152, "sha256": "906a48c1b1d569d6a4d7bcf1ba290b2c8d678c2c73f3a594e27a77d9e13dd7bd"}}},
+        {"inputFrame": 6092, "confirmedFrame": 6093, "simulationTime": 10.790680073201656, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 47.546, "engineTickAndSnapshotMs": 11.122, "algorithmTotalMs": 11.609, "gatewayCommandMs": 33.04, "leaseConfirmationMs": 0.169, "platformConfirmationMs": 8.253, "inputs": {"lidar": {"bytes": 11440, "sha256": "c82010d108d7f4afc6d5ad1ba36627d4e36a8baa28afcfdb13c710005ad7a5fa"}, "radar": {"bytes": 1056, "sha256": "4a45b8d09b092d54bbe13e1f84a30aaf4567ed59959e7ab476ea5462b0857ab1"}}},
+        {"inputFrame": 6093, "confirmedFrame": 6094, "simulationTime": 10.840680073946714, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 45.696, "engineTickAndSnapshotMs": 9.582, "algorithmTotalMs": 6.839, "gatewayCommandMs": 27.44, "leaseConfirmationMs": 0.165, "platformConfirmationMs": 9.266, "inputs": {"lidar": {"bytes": 11888, "sha256": "0048b83fb2a7e390e4b8af08561a1f24d036707372869a6cfcef642f199f3334"}, "radar": {"bytes": 1024, "sha256": "4ee27a55a11b8cb96b075b1717927886b7ecf8211ec193c91ac4b335c21eb717"}}},
+        {"inputFrame": 6094, "confirmedFrame": 6095, "simulationTime": 10.890680074691772, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 43.876, "engineTickAndSnapshotMs": 8.859, "algorithmTotalMs": 8.373, "gatewayCommandMs": 31.656, "leaseConfirmationMs": 0.16, "platformConfirmationMs": 6.385, "inputs": {"lidar": {"bytes": 11872, "sha256": "725e8735b7a90281c856113e8f68214306e1205b3b9ef731d6b98e64d3f156af"}, "radar": {"bytes": 1184, "sha256": "37de3424be6a12ba277923722361f9a537690a6e9124172c9ada07c8487bc39a"}}},
+        {"inputFrame": 6095, "confirmedFrame": 6096, "simulationTime": 10.94068007543683, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.461, "engineTickAndSnapshotMs": 7.263, "algorithmTotalMs": 4.813, "gatewayCommandMs": 19.083, "leaseConfirmationMs": 0.158, "platformConfirmationMs": 5.874, "inputs": {"lidar": {"bytes": 12016, "sha256": "ccf38ca4d1da87aa344dc8181edcccd7cbb7756132daf0866050d94782153dc7"}, "radar": {"bytes": 1264, "sha256": "ab50b81c0ab528745807d18cedc00522fddb8df5343b6198e064283a9ac5a548"}}},
+        {"inputFrame": 6096, "confirmedFrame": 6097, "simulationTime": 10.990680076181889, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.839, "engineTickAndSnapshotMs": 17.376, "algorithmTotalMs": 6.966, "gatewayCommandMs": 34.871, "leaseConfirmationMs": 0.18, "platformConfirmationMs": 6.285, "inputs": {"lidar": {"bytes": 11968, "sha256": "8ddb60d3a324455981941338332df508b408cb13a3a5bf543c02702eb9c17475"}, "radar": {"bytes": 1216, "sha256": "7d313920f5a577447524ae32f3bf833bb8bb41e029256dc07d14033af36a934e"}}},
+        {"inputFrame": 6097, "confirmedFrame": 6098, "simulationTime": 11.040680076926947, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.432, "engineTickAndSnapshotMs": 11.247, "algorithmTotalMs": 2.839, "gatewayCommandMs": 21.139, "leaseConfirmationMs": 0.167, "platformConfirmationMs": 6.883, "inputs": {"lidar": {"bytes": 11776, "sha256": "2e987612aefc77a24365823ddcceaf7b8c6d6c5630083b61b4d1e2df77a8ddce"}, "radar": {"bytes": 1296, "sha256": "50450a7bf55a01807fe9c6c6fb6ae78c5de3017881b89a7bc1fd8bf84e28be9a"}}},
+        {"inputFrame": 6098, "confirmedFrame": 6099, "simulationTime": 11.090680077672005, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.527, "engineTickAndSnapshotMs": 7.893, "algorithmTotalMs": 2.786, "gatewayCommandMs": 17.725, "leaseConfirmationMs": 0.14, "platformConfirmationMs": 6.277, "inputs": {"lidar": {"bytes": 11792, "sha256": "3f951b8a37021c5cf25c827b0c727f47521e9e1d101dd39409f9a4a25f6e9e01"}, "radar": {"bytes": 1216, "sha256": "57e9340c1086bba56e3c614d351812bd04179c2f6c9e7721c0a3c18092f0fa8a"}}},
+        {"inputFrame": 6099, "confirmedFrame": 6100, "simulationTime": 11.140680078417063, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.604, "engineTickAndSnapshotMs": 9.349, "algorithmTotalMs": 3.18, "gatewayCommandMs": 20.423, "leaseConfirmationMs": 0.168, "platformConfirmationMs": 6.046, "inputs": {"lidar": {"bytes": 11936, "sha256": "47338d0283c4685b1478bb718da31ad3f24c57af8d789a6a5ceb650ffa976882"}, "radar": {"bytes": 1264, "sha256": "1ce5fa2ae5ce87d2feed52aed7b3494167a402560ac9b07a4b807f59558d5175"}}},
+        {"inputFrame": 6100, "confirmedFrame": 6101, "simulationTime": 11.19068007916212, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.175, "engineTickAndSnapshotMs": 10.708, "algorithmTotalMs": 2.76, "gatewayCommandMs": 19.809, "leaseConfirmationMs": 0.166, "platformConfirmationMs": 6.483, "inputs": {"lidar": {"bytes": 12208, "sha256": "44efce6a3d756746b826022060b0ecbfcb8616f609bc3d3d119401824e07e5cc"}, "radar": {"bytes": 1168, "sha256": "ab3d697216df8d3fc9f98a2d2ea54ce7bb6c13e29157443fcf1d5866bc221755"}}},
+        {"inputFrame": 6101, "confirmedFrame": 6102, "simulationTime": 11.240680079907179, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.931, "engineTickAndSnapshotMs": 7.451, "algorithmTotalMs": 2.601, "gatewayCommandMs": 16.081, "leaseConfirmationMs": 0.17, "platformConfirmationMs": 7.806, "inputs": {"lidar": {"bytes": 11808, "sha256": "c167ba423ba40b5c812b5bb98e6bad90e7764f1163360382536d24002bf25de5"}, "radar": {"bytes": 1424, "sha256": "bb6c0ba2fc5fce3d33805a0157dd9b4401517f846244e86f408e7b4e4943824d"}}},
+        {"inputFrame": 6102, "confirmedFrame": 6103, "simulationTime": 11.290680080652237, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.672, "engineTickAndSnapshotMs": 8.193, "algorithmTotalMs": 2.881, "gatewayCommandMs": 17.136, "leaseConfirmationMs": 0.163, "platformConfirmationMs": 5.418, "inputs": {"lidar": {"bytes": 11728, "sha256": "7da33fe494c45bc8823651603549c62cb85e69d582c62b2627321d5ada04a8fe"}, "radar": {"bytes": 1216, "sha256": "dd610b8016b7b229bea78c022610e72af7c5b646d2923e376173b87ea51faf71"}}},
+        {"inputFrame": 6103, "confirmedFrame": 6104, "simulationTime": 11.340680081397295, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 37.482, "engineTickAndSnapshotMs": 12.547, "algorithmTotalMs": 2.736, "gatewayCommandMs": 22.879, "leaseConfirmationMs": 0.237, "platformConfirmationMs": 8.86, "inputs": {"lidar": {"bytes": 11968, "sha256": "ae5fde93e4b65e1a8488969599cf543e29343bed74cdf1e359a3327c33022909"}, "radar": {"bytes": 1296, "sha256": "23713bd1811a0e47d3036d255f4d3944587e1ce8b73728fc27306ee38f49c03d"}}},
+        {"inputFrame": 6104, "confirmedFrame": 6105, "simulationTime": 11.390680082142353, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.043, "engineTickAndSnapshotMs": 3.1, "algorithmTotalMs": 3.153, "gatewayCommandMs": 14.804, "leaseConfirmationMs": 0.171, "platformConfirmationMs": 7.804, "inputs": {"lidar": {"bytes": 12048, "sha256": "46b77a31ab382acfcdcb25a1a58ffec357f48019a5274f94a748dcf53ecf8300"}, "radar": {"bytes": 1344, "sha256": "87924cfd9a62a814e4b883be6be927b8612bb20664871030943e684f3e32a7d6"}}},
+        {"inputFrame": 6105, "confirmedFrame": 6106, "simulationTime": 11.440680082887411, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.367, "engineTickAndSnapshotMs": 5.037, "algorithmTotalMs": 3.249, "gatewayCommandMs": 14.625, "leaseConfirmationMs": 0.159, "platformConfirmationMs": 9.127, "inputs": {"lidar": {"bytes": 12208, "sha256": "986a41aed373cc4949a2c99fe4dc103af904d94b5f15d1615b007e5bc7403397"}, "radar": {"bytes": 1312, "sha256": "6febb027e7b5576e14e7a00c5c041be14f6f1f8400b37e3b2bd9bd2c05c0f758"}}},
+        {"inputFrame": 6106, "confirmedFrame": 6107, "simulationTime": 11.49068008363247, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.427, "engineTickAndSnapshotMs": 7.014, "algorithmTotalMs": 2.962, "gatewayCommandMs": 18.054, "leaseConfirmationMs": 0.175, "platformConfirmationMs": 6.682, "inputs": {"lidar": {"bytes": 11920, "sha256": "75f88534ccfd1b0ff3b01cc394f37ea3f6e02001008b0563065241d35e89a6b6"}, "radar": {"bytes": 1376, "sha256": "d9ef871422232013f707b16ed75e7bcd9df9cc411a3b892ab13cb236d153b1f9"}}},
+        {"inputFrame": 6107, "confirmedFrame": 6108, "simulationTime": 11.540680084377527, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.24, "engineTickAndSnapshotMs": 6.346, "algorithmTotalMs": 3.095, "gatewayCommandMs": 17.414, "leaseConfirmationMs": 0.165, "platformConfirmationMs": 6.519, "inputs": {"lidar": {"bytes": 12144, "sha256": "4c19b71feff6005b3959157bdf130f52455f8d4df87004837d54a0687e95a1d6"}, "radar": {"bytes": 1152, "sha256": "25ff28ff42c7b33a103511ea9dd7e93356f5311fa8323c871fa2e39e0cd54bdf"}}},
+        {"inputFrame": 6108, "confirmedFrame": 6109, "simulationTime": 11.590680085122585, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.525, "engineTickAndSnapshotMs": 6.894, "algorithmTotalMs": 4.129, "gatewayCommandMs": 18.851, "leaseConfirmationMs": 0.17, "platformConfirmationMs": 8.346, "inputs": {"lidar": {"bytes": 12224, "sha256": "cbeecca32c94053647790d9b7c25d59c6b2c94f97953fa34b0c1853caa43e6b5"}, "radar": {"bytes": 1216, "sha256": "4584a6c66ec927ccb4042dbed251ec6ab66fbfa3c2d589e519565c3dd08260e9"}}}
+      ]
+    },
+    "extended128": {
+      "runId": "92babcfb-e1c4-48fb-bff1-b57dcd42be22",
+      "recordId": "ef5c5243-356d-4be3-a7c3-ddac5012bc56",
+      "algorithmVersionId": "b194cb69-df8c-4ed2-84a5-d49075f16b2c@v1",
+      "gatewaySource": {
+        "worldId": "11805059377898284599",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "negotiatedMaxSteps": 240,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "advanceRequests": 384,
+        "requestsPerAdvance": {
+          "3": 128
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 128,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 131,
+          "GET /api/engine/session": 129,
+          "POST /api/engine/execution/command": 129
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 127,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "confirmedSensorSamples": {
+        "lidar": 128,
+        "radar": 128
+      },
+      "archiveManifestStatus": "complete",
+      "authenticatedArchiveReadback": true,
+      "staleFaultBrake": null,
+      "evaluationVerdict": "failed",
+      "evaluationFailedMetrics": [{"metricId": "control.accel_smoothness", "metricVersion": 1, "name": "加加速度均方根", "category": "control", "value": 8.283, "unit": "m/s³", "threshold": 5.0, "rule": "le", "result": "failed", "dataStatus": "complete", "detail": "", "dataSource": "回放帧（ego.accel）"}],
+      "vehicleMovementM": 9.196990013122559,
+      "replaySurvivesManagementRestart": true,
+      "replayFramesSha256": "f4e1977b94f1c486d8f79389eb4ffb38f2f39f1812bf833821dfe743521269ef",
+      "realTime20Hz": false,
+      "effectiveFullLoopHz": 15.051593452227593,
+      "effectiveSteppingOnlyHz": 20.306378836438146,
+      "confirmedStepWallMs": {
+        "count": 128,
+        "median": 36.449,
+        "p95": 105.351,
+        "max": 176.431,
+        "over50ms": 39
+      },
+      "stageTimingStatsMs": {
+        "observationMs": {
+          "count": 128,
+          "median": 2.83,
+          "p95": 7.52,
+          "max": 23.944,
+          "over50ms": 0
+        },
+        "leaseMs": {
+          "count": 128,
+          "median": 2.2075,
+          "p95": 4.836,
+          "max": 22.719,
+          "over50ms": 0
+        },
+        "commandMs": {
+          "count": 128,
+          "median": 22.344,
+          "p95": 69.693,
+          "max": 153.923,
+          "over50ms": 21
+        },
+        "confirmationMs": {
+          "count": 128,
+          "median": 0.1685,
+          "p95": 0.288,
+          "max": 1.478,
+          "over50ms": 0
+        },
+        "platformConfirmationMs": {
+          "count": 128,
+          "median": 7.2829999999999995,
+          "p95": 17.792,
+          "max": 30.575,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 128,
+          "median": 36.3885,
+          "p95": 105.213,
+          "max": 176.363,
+          "over50ms": 39
+        }
+      },
+      "providerTimingStatsMs": {
+        "admissionAndSettingsMs": {
+          "count": 128,
+          "median": 0.5435000000000001,
+          "p95": 26.005,
+          "max": 77.835,
+          "over50ms": 2
+        },
+        "inputSnapshotMs": {
+          "count": 128,
+          "median": 0.018,
+          "p95": 0.033,
+          "max": 0.065,
+          "over50ms": 0
+        },
+        "algorithmMs": {
+          "count": 128,
+          "median": 3.845,
+          "p95": 24.328,
+          "max": 31.42,
+          "over50ms": 0
+        },
+        "preWriteChecksMs": {
+          "count": 128,
+          "median": 0.4785,
+          "p95": 2.202,
+          "max": 79.167,
+          "over50ms": 1
+        },
+        "applyControlAndGuardMs": {
+          "count": 128,
+          "median": 0.217,
+          "p95": 0.406,
+          "max": 4.656,
+          "over50ms": 0
+        },
+        "beforeTickMs": {
+          "count": 128,
+          "median": 0.113,
+          "p95": 0.314,
+          "max": 17.222,
+          "over50ms": 0
+        },
+        "tickAndSnapshotMs": {
+          "count": 128,
+          "median": 10.3565,
+          "p95": 27.889,
+          "max": 63.788,
+          "over50ms": 1
+        },
+        "resultMs": {
+          "count": 128,
+          "median": 0.1045,
+          "p95": 0.316,
+          "max": 10.475,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 128,
+          "median": 17.517000000000003,
+          "p95": 54.15,
+          "max": 123.206,
+          "over50ms": 9
+        }
+      },
+      "loop": {
+        "state": "stopped",
+        "completedSteps": 128,
+        "maxSteps": 128,
+        "startedAt": "2026-12-10T08:34:45.478241+00:00",
+        "finishedAt": "2026-12-10T08:34:53.983880+00:00",
+        "lastError": null,
+        "totalWallMs": 8504.083,
+        "simulationDurationSec": 6.400000095,
+        "stepP95Ms": 105.351,
+        "checkpointFailures": 0
+      },
+      "confirmedSteps": [
+        {"inputFrame": 7330, "confirmedFrame": 7331, "simulationTime": 13.793023388832808, "decision": "priming", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 1.0}, "stepWallMs": 24.367, "engineTickAndSnapshotMs": 4.351, "algorithmTotalMs": 0.0, "gatewayCommandMs": 9.086, "leaseConfirmationMs": 0.155, "platformConfirmationMs": 9.638},
+        {"inputFrame": 7331, "confirmedFrame": 7332, "simulationTime": 13.843023389577866, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.509, "engineTickAndSnapshotMs": 12.064, "algorithmTotalMs": 2.324, "gatewayCommandMs": 19.311, "leaseConfirmationMs": 0.156, "platformConfirmationMs": 5.82, "inputs": {"lidar": {"bytes": 12304, "sha256": "762044ae12df1d7f8989a4c0a34c30b34033971bd99009a0964ee1b36a8c6095"}, "radar": {"bytes": 1408, "sha256": "6118328a53280629866457a7535c40156ab4e202bf2e0f86f6f9b6bd4942deae"}}},
+        {"inputFrame": 7332, "confirmedFrame": 7333, "simulationTime": 13.893023390322924, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.716, "engineTickAndSnapshotMs": 11.555, "algorithmTotalMs": 4.141, "gatewayCommandMs": 20.6, "leaseConfirmationMs": 0.129, "platformConfirmationMs": 5.454, "inputs": {"lidar": {"bytes": 11760, "sha256": "ba32d6085db6a1b40cf3ccd0d169c7b98e488adac7572d8de556a5e753b3e220"}, "radar": {"bytes": 1520, "sha256": "76ec851f7c334265169b14cc62ee816b70349c0642abaf0c2dc02dd99144fd17"}}},
+        {"inputFrame": 7333, "confirmedFrame": 7334, "simulationTime": 13.943023391067982, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.333, "engineTickAndSnapshotMs": 13.917, "algorithmTotalMs": 2.464, "gatewayCommandMs": 21.59, "leaseConfirmationMs": 0.162, "platformConfirmationMs": 5.566, "inputs": {"lidar": {"bytes": 12320, "sha256": "299870952c4e32e4744c886d54da6ca8e249270a3ff58764a937bdab7d7b5999"}, "radar": {"bytes": 1392, "sha256": "efd721df691e91440ce4764ed4a081fac9d463b3f59affd0afa6664d128c71a7"}}},
+        {"inputFrame": 7334, "confirmedFrame": 7335, "simulationTime": 13.99302339181304, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.5, "engineTickAndSnapshotMs": 12.148, "algorithmTotalMs": 2.803, "gatewayCommandMs": 20.681, "leaseConfirmationMs": 0.12, "platformConfirmationMs": 7.32, "inputs": {"lidar": {"bytes": 11680, "sha256": "d02ffc8e5e4530f08c113a105379e281a1920c7082617004aa7b8c55d5346cb2"}, "radar": {"bytes": 1232, "sha256": "6124e7e11418d0fefa05a85b9c25e21ca178545ba73ab2d64ebe474749b1f811"}}},
+        {"inputFrame": 7335, "confirmedFrame": 7336, "simulationTime": 14.043023392558098, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.045, "engineTickAndSnapshotMs": 10.784, "algorithmTotalMs": 2.768, "gatewayCommandMs": 19.391, "leaseConfirmationMs": 0.152, "platformConfirmationMs": 5.02, "inputs": {"lidar": {"bytes": 11760, "sha256": "54133cedf288f7b56491d9175e91f25d92f74bad7117c84bc69150baae464f5e"}, "radar": {"bytes": 1152, "sha256": "e63f9981d08aabefbb78d21469e05ffa3b6b40a6fc9da0b494318112e6d19374"}}},
+        {"inputFrame": 7336, "confirmedFrame": 7337, "simulationTime": 14.093023393303156, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 34.619, "engineTickAndSnapshotMs": 15.219, "algorithmTotalMs": 1.981, "gatewayCommandMs": 23.901, "leaseConfirmationMs": 0.129, "platformConfirmationMs": 6.169, "inputs": {"lidar": {"bytes": 11920, "sha256": "331499a580f3a7cca2d340bc7d8ac5215834f0c1e26d3533713ce5af7e6348b9"}, "radar": {"bytes": 1168, "sha256": "4cbbc1715523ad826bd2f000e765ee993bd2123bb635a002053e3816afdb7675"}}},
+        {"inputFrame": 7337, "confirmedFrame": 7338, "simulationTime": 14.143023394048214, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.244, "engineTickAndSnapshotMs": 11.887, "algorithmTotalMs": 2.284, "gatewayCommandMs": 20.603, "leaseConfirmationMs": 0.163, "platformConfirmationMs": 5.154, "inputs": {"lidar": {"bytes": 11872, "sha256": "8c6f87dedb4d85edaf116f71b7467e4ba675b57945839c27c731449549818bac"}, "radar": {"bytes": 1216, "sha256": "7020627e06e6f0affd92e6f04e1c7cb5ca9ac090cba90eca3695c24550c18d43"}}},
+        {"inputFrame": 7338, "confirmedFrame": 7339, "simulationTime": 14.193023394793272, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 47.328, "engineTickAndSnapshotMs": 12.935, "algorithmTotalMs": 16.476, "gatewayCommandMs": 35.782, "leaseConfirmationMs": 0.158, "platformConfirmationMs": 7.071, "inputs": {"lidar": {"bytes": 12064, "sha256": "71e48279ff31c200e66efaa2e0620f0146492b97f29df8b29fccac49462315d9"}, "radar": {"bytes": 1264, "sha256": "3898d9545e4f646ff05edc8df858a6b9a6aabf5fefbfd6acd3498c74b2387c0b"}}},
+        {"inputFrame": 7339, "confirmedFrame": 7340, "simulationTime": 14.24302339553833, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.959, "engineTickAndSnapshotMs": 9.85, "algorithmTotalMs": 2.025, "gatewayCommandMs": 18.251, "leaseConfirmationMs": 0.147, "platformConfirmationMs": 6.969, "inputs": {"lidar": {"bytes": 11648, "sha256": "882b541c5e5476846272a904c87b156b9edef7df1a18b5dd6b530b82d0d5a91b"}, "radar": {"bytes": 1248, "sha256": "1647473dfdafca281242dce3eac195efb69d4a642a5f65946e01f80ca5f2f4a2"}}},
+        {"inputFrame": 7340, "confirmedFrame": 7341, "simulationTime": 14.293023396283388, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.127, "engineTickAndSnapshotMs": 6.529, "algorithmTotalMs": 5.284, "gatewayCommandMs": 21.103, "leaseConfirmationMs": 0.171, "platformConfirmationMs": 6.034, "inputs": {"lidar": {"bytes": 12288, "sha256": "5a638902453c76284f138277c587257df51d083c1dcd66e97a8719e3f301c2e1"}, "radar": {"bytes": 1248, "sha256": "b55e1f4f7917497d0532c735ae83dfa0c4118d15a02cca2b5bc1ccc5323b3cb6"}}},
+        {"inputFrame": 7341, "confirmedFrame": 7342, "simulationTime": 14.343023397028446, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.581, "engineTickAndSnapshotMs": 10.354, "algorithmTotalMs": 2.357, "gatewayCommandMs": 18.918, "leaseConfirmationMs": 0.193, "platformConfirmationMs": 6.523, "inputs": {"lidar": {"bytes": 12240, "sha256": "3055c7d9c640671cc594644f8182b9ca0d3dc2544b5cbca2ec97d6b42a207bc9"}, "radar": {"bytes": 1280, "sha256": "e8ecb964412d814032e8699216ddf03cc166350dabfed8ce6801b2938c15c8a9"}}},
+        {"inputFrame": 7342, "confirmedFrame": 7343, "simulationTime": 14.393023397773504, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 36.07, "engineTickAndSnapshotMs": 11.773, "algorithmTotalMs": 2.576, "gatewayCommandMs": 21.438, "leaseConfirmationMs": 0.173, "platformConfirmationMs": 9.383, "inputs": {"lidar": {"bytes": 12000, "sha256": "b6a9dfc02074e2ae0bbef5162cdb5e31f8edaf4c4c1aacfb435459fcbc67735f"}, "radar": {"bytes": 1152, "sha256": "04573eb961f4bf7284402b9970f238679fb12276849b4bf7c42cc1292b9ebbb6"}}},
+        {"inputFrame": 7343, "confirmedFrame": 7344, "simulationTime": 14.443023398518562, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 73.171, "engineTickAndSnapshotMs": 16.301, "algorithmTotalMs": 6.336, "gatewayCommandMs": 60.351, "leaseConfirmationMs": 0.181, "platformConfirmationMs": 6.247, "inputs": {"lidar": {"bytes": 12000, "sha256": "e0dbcd912c7b84fc63188d3ab9423cbbc4d1b9deed97fe2531df5cbe7fb981f0"}, "radar": {"bytes": 1328, "sha256": "b2bd959375e1056c98a8117047f9f631af4a5b58b190e6a2885b112f6e5d791f"}}},
+        {"inputFrame": 7344, "confirmedFrame": 7345, "simulationTime": 14.49302339926362, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.363, "engineTickAndSnapshotMs": 7.689, "algorithmTotalMs": 3.63, "gatewayCommandMs": 19.457, "leaseConfirmationMs": 0.159, "platformConfirmationMs": 5.361, "inputs": {"lidar": {"bytes": 11824, "sha256": "5231ade5092402b5c30399880bd665c7334d13d099f85eefb0a771f446a3af5e"}, "radar": {"bytes": 1280, "sha256": "ecba6ba254fd5b9891b274f20ccdb32bb64e63b29b4c8305ac6df6b512babc7b"}}},
+        {"inputFrame": 7345, "confirmedFrame": 7346, "simulationTime": 14.543023400008678, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 34.876, "engineTickAndSnapshotMs": 7.696, "algorithmTotalMs": 4.872, "gatewayCommandMs": 20.494, "leaseConfirmationMs": 0.156, "platformConfirmationMs": 9.203, "inputs": {"lidar": {"bytes": 12192, "sha256": "aa7fc5570bd10265492c7652af82d73078e87812d96f0e3106de5bf21d9c2994"}, "radar": {"bytes": 1392, "sha256": "3b82d08c22f3219f02b0cf259252d15e76d1757ac717b9ffdef6e5a317a4571d"}}},
+        {"inputFrame": 7346, "confirmedFrame": 7347, "simulationTime": 14.593023400753736, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 45.836, "engineTickAndSnapshotMs": 8.519, "algorithmTotalMs": 13.087, "gatewayCommandMs": 30.748, "leaseConfirmationMs": 0.171, "platformConfirmationMs": 9.431, "inputs": {"lidar": {"bytes": 11968, "sha256": "222023a6ae2e25047a66e6e70928a717f237b23025f918b35ce8b6b5da4d8c08"}, "radar": {"bytes": 1440, "sha256": "78b74eca4b537937127209d1427524fc11eeb18e136c78c06e7ebf4b260663bc"}}},
+        {"inputFrame": 7347, "confirmedFrame": 7348, "simulationTime": 14.643023401498795, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.97, "engineTickAndSnapshotMs": 7.124, "algorithmTotalMs": 3.146, "gatewayCommandMs": 17.507, "leaseConfirmationMs": 0.151, "platformConfirmationMs": 7.808, "inputs": {"lidar": {"bytes": 12272, "sha256": "5a8c1a83fdfc0a2c2930e4ff0db05acc62779dc6f938dd1610afc7249039fc79"}, "radar": {"bytes": 1264, "sha256": "a589fab27629739f11eba28ccf753d03a707ea50942689889fadbee94beb78a1"}}},
+        {"inputFrame": 7348, "confirmedFrame": 7349, "simulationTime": 14.693023402243853, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.81, "engineTickAndSnapshotMs": 7.376, "algorithmTotalMs": 4.136, "gatewayCommandMs": 19.077, "leaseConfirmationMs": 0.172, "platformConfirmationMs": 8.185, "inputs": {"lidar": {"bytes": 11808, "sha256": "0fbb1406dba3a7abdba6311ceba9c7de7973d31f49755f0444edd11e58f52f86"}, "radar": {"bytes": 1392, "sha256": "04ed02554b18d17cfc0a79c3bc9051075c5544f702e98516cbc9d9a0ff410ee2"}}},
+        {"inputFrame": 7349, "confirmedFrame": 7350, "simulationTime": 14.74302340298891, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 26.337, "engineTickAndSnapshotMs": 4.778, "algorithmTotalMs": 3.505, "gatewayCommandMs": 14.88, "leaseConfirmationMs": 0.167, "platformConfirmationMs": 5.683, "inputs": {"lidar": {"bytes": 12096, "sha256": "d4d7e9ab845d917f56e99716844eb34c06dd2d36baef0b3befb103d9ba77af5e"}, "radar": {"bytes": 1248, "sha256": "4d89445ac849719bea26bd3cdd2a850a18289b39430b7b8c5083e75a0cc151d9"}}},
+        {"inputFrame": 7350, "confirmedFrame": 7351, "simulationTime": 14.793023403733969, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 45.438, "engineTickAndSnapshotMs": 17.818, "algorithmTotalMs": 6.667, "gatewayCommandMs": 33.217, "leaseConfirmationMs": 0.158, "platformConfirmationMs": 5.955, "inputs": {"lidar": {"bytes": 12064, "sha256": "e033a0c032499ecc17b3d2eac834c03d2a03bd7acd82020804ef5a6237ba45f7"}, "radar": {"bytes": 1392, "sha256": "814a89bebc3fcebb88a3c0d5a41b384cc13d4b2a0526115e0fc87f72a6d0a0ce"}}},
+        {"inputFrame": 7351, "confirmedFrame": 7352, "simulationTime": 14.843023404479027, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 34.281, "engineTickAndSnapshotMs": 9.503, "algorithmTotalMs": 6.549, "gatewayCommandMs": 23.299, "leaseConfirmationMs": 0.162, "platformConfirmationMs": 5.708, "inputs": {"lidar": {"bytes": 11712, "sha256": "abf09d7c22b28884ef3cd89f2278dcf7775cb7870f84e84fd88219102c2d9a24"}, "radar": {"bytes": 1248, "sha256": "5c0614e46dfeb1d9e9e72381abd056adfd6a966414fbdf9691e3e880da8ed462"}}},
+        {"inputFrame": 7352, "confirmedFrame": 7353, "simulationTime": 14.893023405224085, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.235, "engineTickAndSnapshotMs": 6.9, "algorithmTotalMs": 2.734, "gatewayCommandMs": 16.31, "leaseConfirmationMs": 0.155, "platformConfirmationMs": 6.396, "inputs": {"lidar": {"bytes": 11408, "sha256": "474987ba9acc1ebf395d36fbf57d06b9315b7819b12f16e8503dfc4f40604180"}, "radar": {"bytes": 1472, "sha256": "b6ef2a3351fa45c3f4927b8c558a7a0e7b331d9297fd4cd5c0ed222812aae01b"}}},
+        {"inputFrame": 7353, "confirmedFrame": 7354, "simulationTime": 14.943023405969143, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 173.077, "engineTickAndSnapshotMs": 15.495, "algorithmTotalMs": 4.825, "gatewayCommandMs": 153.923, "leaseConfirmationMs": 0.166, "platformConfirmationMs": 8.303, "inputs": {"lidar": {"bytes": 11728, "sha256": "a38c800ce09202b6caff48c02b69ec6d645999522ec2cdbe40b33a761d6c6ad0"}, "radar": {"bytes": 1200, "sha256": "6d3ae1a3a0372914876d068adbd1af8bc517ad6c66c20ecb93ac3340c14d4d12"}}},
+        {"inputFrame": 7354, "confirmedFrame": 7355, "simulationTime": 14.993023406714201, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 47.413, "engineTickAndSnapshotMs": 6.419, "algorithmTotalMs": 7.421, "gatewayCommandMs": 21.566, "leaseConfirmationMs": 0.19, "platformConfirmationMs": 10.241, "inputs": {"lidar": {"bytes": 12032, "sha256": "b81a8dc77b7eede4844bede6c421785fcbd011e49fe37a4bf3d8d4b0f1ac7fd9"}, "radar": {"bytes": 1584, "sha256": "857511df2e1600a9c9f58579105d99c67c0fc3a5962cb9e98240d1384604c971"}}},
+        {"inputFrame": 7355, "confirmedFrame": 7356, "simulationTime": 15.043023407459259, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 42.447, "engineTickAndSnapshotMs": 7.773, "algorithmTotalMs": 3.849, "gatewayCommandMs": 18.97, "leaseConfirmationMs": 0.158, "platformConfirmationMs": 5.299, "inputs": {"lidar": {"bytes": 11920, "sha256": "e002a6ef3b924e301cd36ee5877eff51dbff1cda2b1e877c0ee699e8f6e2e63e"}, "radar": {"bytes": 1424, "sha256": "44db2c103c3f98edbd65abefe6e8a10fab18136186434a1ceae1c1051b8df4c3"}}},
+        {"inputFrame": 7356, "confirmedFrame": 7357, "simulationTime": 15.093023408204317, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 73.158, "engineTickAndSnapshotMs": 19.008, "algorithmTotalMs": 18.186, "gatewayCommandMs": 57.533, "leaseConfirmationMs": 0.192, "platformConfirmationMs": 9.242, "inputs": {"lidar": {"bytes": 11776, "sha256": "be77a1a3b196dce4e16716c6b5cb20edb71d45215b48a2bb005741266b53f039"}, "radar": {"bytes": 1344, "sha256": "b40247ca6612ebba9304953f14b1d432c188b75ae3e0af38fa474641af67805f"}}},
+        {"inputFrame": 7357, "confirmedFrame": 7358, "simulationTime": 15.143023408949375, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 54.865, "engineTickAndSnapshotMs": 27.883, "algorithmTotalMs": 4.689, "gatewayCommandMs": 40.805, "leaseConfirmationMs": 0.215, "platformConfirmationMs": 7.912, "inputs": {"lidar": {"bytes": 12160, "sha256": "f1cd1c1e1d61d9c90541a8b3975a62ab1641995897b17ad0d58683a8c572292e"}, "radar": {"bytes": 1200, "sha256": "1a1a3331280a70e592e52797e325506110a8188a4bc4d2559d3bc7dfa518cc39"}}},
+        {"inputFrame": 7358, "confirmedFrame": 7359, "simulationTime": 15.193023409694433, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 48.843, "engineTickAndSnapshotMs": 7.706, "algorithmTotalMs": 3.812, "gatewayCommandMs": 32.394, "leaseConfirmationMs": 0.173, "platformConfirmationMs": 9.619, "inputs": {"lidar": {"bytes": 11840, "sha256": "961b95d3ad904a391263ff4e2dd34b17202732253368d50b0718d9ec2fb07718"}, "radar": {"bytes": 1552, "sha256": "9381ac0a56673910d66ae7ff9a103a9f329587f9c6a8414909e2b7bba8b1be7f"}}},
+        {"inputFrame": 7359, "confirmedFrame": 7360, "simulationTime": 15.243023410439491, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 105.351, "engineTickAndSnapshotMs": 4.092, "algorithmTotalMs": 28.776, "gatewayCommandMs": 52.737, "leaseConfirmationMs": 0.178, "platformConfirmationMs": 24.494, "inputs": {"lidar": {"bytes": 11504, "sha256": "c04730d87297a4492fbb0f8986acc08b16cd327f97749da92a14f4f401175656"}, "radar": {"bytes": 1248, "sha256": "5c1b41ddcdf4cff409e7b072404c3fc624c2c897a3b6fa7e1e5e85f896dfcf2d"}}},
+        {"inputFrame": 7360, "confirmedFrame": 7361, "simulationTime": 15.29302341118455, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 58.104, "engineTickAndSnapshotMs": 30.523, "algorithmTotalMs": 5.542, "gatewayCommandMs": 44.243, "leaseConfirmationMs": 0.233, "platformConfirmationMs": 6.881, "inputs": {"lidar": {"bytes": 11408, "sha256": "a7ce47959f04129ea536512844bf6d55226b803f5cf9b129f63286504b68f16b"}, "radar": {"bytes": 1584, "sha256": "e8ad69457e0708dc398fb9da5810257ac962128503d7da3ca257adcde0f905c8"}}},
+        {"inputFrame": 7361, "confirmedFrame": 7362, "simulationTime": 15.343023411929607, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 94.178, "engineTickAndSnapshotMs": 31.324, "algorithmTotalMs": 13.294, "gatewayCommandMs": 57.484, "leaseConfirmationMs": 0.315, "platformConfirmationMs": 9.529, "inputs": {"lidar": {"bytes": 11888, "sha256": "c147d1b82b6c391a92c20d3ca02743a61d1213267fa827c5e6382c61411dfa38"}, "radar": {"bytes": 1248, "sha256": "a44689817bf5e7782cee8eb33f1b283ced43d5e265060756ad5eb0bad47436d7"}}},
+        {"inputFrame": 7362, "confirmedFrame": 7363, "simulationTime": 15.393023412674665, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 90.298, "engineTickAndSnapshotMs": 22.583, "algorithmTotalMs": 13.016, "gatewayCommandMs": 63.085, "leaseConfirmationMs": 0.226, "platformConfirmationMs": 17.792, "inputs": {"lidar": {"bytes": 11808, "sha256": "650a4970d49a2e7fb6b5f20f61e951689ec067ab237e13dfb63bbfb19d313908"}, "radar": {"bytes": 1376, "sha256": "38e6b70f08c7f6ce587dd7f1a1ad70f17c8e42f18010cd117ddd2d3a243b7557"}}},
+        {"inputFrame": 7363, "confirmedFrame": 7364, "simulationTime": 15.443023413419724, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 176.431, "engineTickAndSnapshotMs": 33.265, "algorithmTotalMs": 27.925, "gatewayCommandMs": 142.48, "leaseConfirmationMs": 0.215, "platformConfirmationMs": 9.207, "inputs": {"lidar": {"bytes": 12416, "sha256": "af2b2d76a6f43e963da8df7213073a7b8a885a66dab0a1614ab70d85c44f3f39"}, "radar": {"bytes": 1472, "sha256": "581eae2d69d20393f86b6b122a5fe5bf343a9c853ced50aea7f040946a99d66d"}}},
+        {"inputFrame": 7364, "confirmedFrame": 7365, "simulationTime": 15.493023414164782, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 89.558, "engineTickAndSnapshotMs": 25.955, "algorithmTotalMs": 14.114, "gatewayCommandMs": 71.599, "leaseConfirmationMs": 0.228, "platformConfirmationMs": 9.719, "inputs": {"lidar": {"bytes": 12144, "sha256": "95c56961879025e928e09c529b0b36ecef2a997b8f5b67e59f31c8cb68df3b7a"}, "radar": {"bytes": 1520, "sha256": "dd879e1374c343a5ff2d629002c58404c07e773b9df7240bf3ff75e7995a796e"}}},
+        {"inputFrame": 7365, "confirmedFrame": 7366, "simulationTime": 15.54302341490984, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 112.178, "engineTickAndSnapshotMs": 32.16, "algorithmTotalMs": 7.57, "gatewayCommandMs": 52.024, "leaseConfirmationMs": 0.213, "platformConfirmationMs": 30.575, "inputs": {"lidar": {"bytes": 11568, "sha256": "0f89db311ed8bce648ee4cb60b14d4d492918720b0bcb35c974e4df47534333a"}, "radar": {"bytes": 1488, "sha256": "af98feade2fa6cdaa87cc9fdc5169abb35ebbaa54c5dd3d56facfe97c6171494"}}},
+        {"inputFrame": 7366, "confirmedFrame": 7367, "simulationTime": 15.593023415654898, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 58.146, "engineTickAndSnapshotMs": 26.633, "algorithmTotalMs": 6.228, "gatewayCommandMs": 41.903, "leaseConfirmationMs": 0.251, "platformConfirmationMs": 9.604, "inputs": {"lidar": {"bytes": 11568, "sha256": "23a647f1bb82237ce15aa6ebb313a5df497656d918b1cbbe629186ea3ce611ed"}, "radar": {"bytes": 1280, "sha256": "3734bf71d7c04e30fe671ccf9833f20ad731f86e9b4c56a4a37b4b88899d8d1c"}}},
+        {"inputFrame": 7367, "confirmedFrame": 7368, "simulationTime": 15.643023416399956, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 74.232, "engineTickAndSnapshotMs": 20.582, "algorithmTotalMs": 6.617, "gatewayCommandMs": 40.22, "leaseConfirmationMs": 0.416, "platformConfirmationMs": 12.062, "inputs": {"lidar": {"bytes": 12400, "sha256": "6ec463e70f00ca0bed593ce6999d715a7ffe6a2125f0e3638fa89082d2a0bdbe"}, "radar": {"bytes": 1504, "sha256": "f36e71055a49a223906f4ad726949b4ffa027c6f7bffcae6f510a502ca0e3bee"}}},
+        {"inputFrame": 7368, "confirmedFrame": 7369, "simulationTime": 15.693023417145014, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 82.214, "engineTickAndSnapshotMs": 14.568, "algorithmTotalMs": 9.268, "gatewayCommandMs": 49.327, "leaseConfirmationMs": 0.278, "platformConfirmationMs": 25.99, "inputs": {"lidar": {"bytes": 12384, "sha256": "2a57a34b38e19036a8aaaf5a5aa45dd01cde532e433b5b51584bf297b359a79e"}, "radar": {"bytes": 1376, "sha256": "605092a2db9b20d2fe798d85f81ac92673a9541f02316c2395fbc0dd72b7f414"}}},
+        {"inputFrame": 7369, "confirmedFrame": 7370, "simulationTime": 15.743023417890072, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 147.356, "engineTickAndSnapshotMs": 9.508, "algorithmTotalMs": 26.706, "gatewayCommandMs": 127.662, "leaseConfirmationMs": 0.2, "platformConfirmationMs": 12.531, "inputs": {"lidar": {"bytes": 12016, "sha256": "44ddadc60952668fba6fc31083686af2c15ef6964c0f798098b6d49b89e0b348"}, "radar": {"bytes": 1264, "sha256": "32457d26ba344f57ea35608115243036ca92bd178d95a24bab28dc667c453bc3"}}},
+        {"inputFrame": 7370, "confirmedFrame": 7371, "simulationTime": 15.79302341863513, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 107.602, "engineTickAndSnapshotMs": 16.565, "algorithmTotalMs": 24.266, "gatewayCommandMs": 69.693, "leaseConfirmationMs": 1.478, "platformConfirmationMs": 14.874, "inputs": {"lidar": {"bytes": 12176, "sha256": "6cbaa6d32b3efe85a2536556f60ac3c641b51ccc5ab569d3322b4556f2e69d28"}, "radar": {"bytes": 1376, "sha256": "1ff0be9f561a1cc833e85001aa3425b5bbe661bf5dae4a1469d56ee8bbe15667"}}},
+        {"inputFrame": 7371, "confirmedFrame": 7372, "simulationTime": 15.843023419380188, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 84.923, "engineTickAndSnapshotMs": 13.754, "algorithmTotalMs": 10.365, "gatewayCommandMs": 68.379, "leaseConfirmationMs": 0.238, "platformConfirmationMs": 10.035, "inputs": {"lidar": {"bytes": 12416, "sha256": "72f45c41c94211af4e38efb0dc8b70aaaac569b5ea1629c81556b9af1a97f910"}, "radar": {"bytes": 1392, "sha256": "4d6cc438d996a02d9b4b93a9183fd9629e5eda0e23cc6070cb675b838c2ed8e5"}}},
+        {"inputFrame": 7372, "confirmedFrame": 7373, "simulationTime": 15.893023420125246, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 78.654, "engineTickAndSnapshotMs": 9.374, "algorithmTotalMs": 24.352, "gatewayCommandMs": 43.005, "leaseConfirmationMs": 0.223, "platformConfirmationMs": 27.326, "inputs": {"lidar": {"bytes": 12048, "sha256": "970c63f164c9f4f13ba6b4db01df06ef7ae78627376a75b8b211e57e3a3b8964"}, "radar": {"bytes": 1184, "sha256": "125a86302f3e048cf7013a87bb27c582a19eab7f9d987a4cab0aacdd72c605c5"}}},
+        {"inputFrame": 7373, "confirmedFrame": 7374, "simulationTime": 15.943023420870304, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 96.966, "engineTickAndSnapshotMs": 38.96, "algorithmTotalMs": 5.068, "gatewayCommandMs": 76.871, "leaseConfirmationMs": 0.292, "platformConfirmationMs": 12.498, "inputs": {"lidar": {"bytes": 12208, "sha256": "bacefdb142f9eebc3234add8f7f297d0a470ea2338c756c1118fa2c86d6ce08d"}, "radar": {"bytes": 1408, "sha256": "651b460e662dd74624684230d4ab7180c3460a9a40b8ed261854491442ac88d8"}}},
+        {"inputFrame": 7374, "confirmedFrame": 7375, "simulationTime": 15.993023421615362, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 87.384, "engineTickAndSnapshotMs": 25.042, "algorithmTotalMs": 13.814, "gatewayCommandMs": 67.63, "leaseConfirmationMs": 0.227, "platformConfirmationMs": 11.92, "inputs": {"lidar": {"bytes": 12336, "sha256": "4034e335ef458ad9a44ff294d7b728c3599891e70a09893ee0c6c16615f52903"}, "radar": {"bytes": 1216, "sha256": "4c234da9cb0b5245f1ca8bec0cd4203ed2e27818d8d46c2833c0c2d6fcc1d67a"}}},
+        {"inputFrame": 7375, "confirmedFrame": 7376, "simulationTime": 16.04302342236042, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 150.199, "engineTickAndSnapshotMs": 63.78, "algorithmTotalMs": 10.654, "gatewayCommandMs": 106.192, "leaseConfirmationMs": 0.274, "platformConfirmationMs": 20.843, "inputs": {"lidar": {"bytes": 12160, "sha256": "6306f3ca9a5aea902e1b1707cbf05dcc04297779367279138d6f5177a7aa230b"}, "radar": {"bytes": 1456, "sha256": "b8e184bb06d2ccf79defe64f841684c2e3c1e7cabc6bfc7f49fbb65aad9cebbc"}}},
+        {"inputFrame": 7376, "confirmedFrame": 7377, "simulationTime": 16.09302342310548, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 50.658, "engineTickAndSnapshotMs": 6.025, "algorithmTotalMs": 10.375, "gatewayCommandMs": 31.38, "leaseConfirmationMs": 0.183, "platformConfirmationMs": 10.9, "inputs": {"lidar": {"bytes": 12320, "sha256": "cb102bf0f533428e7954c99032c1754a310b38efdea1814868fa78226bc6453d"}, "radar": {"bytes": 1376, "sha256": "2c74135d7198d4b102970fdc3ebf3e3482d9c07ef87307e59da779df36bcaccf"}}},
+        {"inputFrame": 7377, "confirmedFrame": 7378, "simulationTime": 16.143023423850536, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 73.284, "engineTickAndSnapshotMs": 7.938, "algorithmTotalMs": 4.699, "gatewayCommandMs": 48.726, "leaseConfirmationMs": 0.227, "platformConfirmationMs": 17.435, "inputs": {"lidar": {"bytes": 11888, "sha256": "c47e60c9f0bc8f278d7bd4b666ebb8790c7f6720b80789bc1f32d11b71419864"}, "radar": {"bytes": 1328, "sha256": "707fde9e59fa3c15d0c87bb80002dce47e5ac212ce5ea5993215ed993e8450fd"}}},
+        {"inputFrame": 7378, "confirmedFrame": 7379, "simulationTime": 16.193023424595594, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 58.743, "engineTickAndSnapshotMs": 14.444, "algorithmTotalMs": 5.475, "gatewayCommandMs": 32.133, "leaseConfirmationMs": 0.234, "platformConfirmationMs": 18.499, "inputs": {"lidar": {"bytes": 12832, "sha256": "8e155c6cdbe416eb2caf82cf16a8d5138e93f8a51b47f9b58ee8fb9907b6cdd6"}, "radar": {"bytes": 1280, "sha256": "004b5e19ec344b3aac0a5a9fab37d107d9edb9dfde8dc42ffe05db0a69801b4d"}}},
+        {"inputFrame": 7379, "confirmedFrame": 7380, "simulationTime": 16.243023425340652, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 54.093, "engineTickAndSnapshotMs": 11.325, "algorithmTotalMs": 5.408, "gatewayCommandMs": 35.083, "leaseConfirmationMs": 0.253, "platformConfirmationMs": 11.496, "inputs": {"lidar": {"bytes": 12112, "sha256": "10862f884b3bfe6082a4392b8f72e04c46887cf05ba2d07aafc2db6c50dc0bf7"}, "radar": {"bytes": 1360, "sha256": "094d1c127ccad2b08f7cd3f6579cd857cd36f098719ac54e3bd2d612958bc7c9"}}},
+        {"inputFrame": 7380, "confirmedFrame": 7381, "simulationTime": 16.29302342608571, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 52.082, "engineTickAndSnapshotMs": 6.755, "algorithmTotalMs": 9.09, "gatewayCommandMs": 28.862, "leaseConfirmationMs": 0.871, "platformConfirmationMs": 13.548, "inputs": {"lidar": {"bytes": 12128, "sha256": "1557e4410802178ef84e518c61c91d1302dfc2d70ecee57946c70f55f2f11091"}, "radar": {"bytes": 1376, "sha256": "a7f0a50e46251f54301b4d11e3d0ac9df67292b257f6ceaed56a4227dced1f82"}}},
+        {"inputFrame": 7381, "confirmedFrame": 7382, "simulationTime": 16.34302342683077, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 54.826, "engineTickAndSnapshotMs": 15.989, "algorithmTotalMs": 10.161, "gatewayCommandMs": 37.03, "leaseConfirmationMs": 0.251, "platformConfirmationMs": 10.674, "inputs": {"lidar": {"bytes": 11680, "sha256": "054b107c4c9d6ecc57cba5979f8f1460fd522d5037604411038872aa26f0cb9c"}, "radar": {"bytes": 1360, "sha256": "acdd86ce1e8516332f48ca0393b434328488a1198ac975cfa5825e97b32ec002"}}},
+        {"inputFrame": 7382, "confirmedFrame": 7383, "simulationTime": 16.393023427575827, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 53.406, "engineTickAndSnapshotMs": 9.09, "algorithmTotalMs": 13.321, "gatewayCommandMs": 32.126, "leaseConfirmationMs": 0.201, "platformConfirmationMs": 13.555, "inputs": {"lidar": {"bytes": 11696, "sha256": "b5dcc14eb2c3dc794cb7ad72519a6fcec8f683cc62fa1b60019fbd1b3e6625e8"}, "radar": {"bytes": 1408, "sha256": "d663b6236aa9dfec70e06a61e14eb692e95a6d8440e8310112b9b405a4159a18"}}},
+        {"inputFrame": 7383, "confirmedFrame": 7384, "simulationTime": 16.443023428320885, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 70.691, "engineTickAndSnapshotMs": 9.314, "algorithmTotalMs": 24.502, "gatewayCommandMs": 54.246, "leaseConfirmationMs": 0.204, "platformConfirmationMs": 9.129, "inputs": {"lidar": {"bytes": 12064, "sha256": "04ad7a3bd7c78819fb293eeec630983b402119ed751b36895debdfeea1b99ebb"}, "radar": {"bytes": 1392, "sha256": "f40057793e51d13bf3e7ce6adde619f728786a47813f1b1a4ec9b122000c5144"}}},
+        {"inputFrame": 7384, "confirmedFrame": 7385, "simulationTime": 16.493023429065943, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 48.896, "engineTickAndSnapshotMs": 17.822, "algorithmTotalMs": 4.694, "gatewayCommandMs": 32.608, "leaseConfirmationMs": 0.193, "platformConfirmationMs": 9.657, "inputs": {"lidar": {"bytes": 11648, "sha256": "139cc69ef7f835e273f04f2bf18098c9ffd416bf854fc39f18854c6cb155f8be"}, "radar": {"bytes": 1056, "sha256": "2393ce894f459fa466ef2d2a3572cd922980be6338198b776a6263e78d5c28ab"}}},
+        {"inputFrame": 7385, "confirmedFrame": 7386, "simulationTime": 16.543023429811, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 42.252, "engineTickAndSnapshotMs": 14.916, "algorithmTotalMs": 3.603, "gatewayCommandMs": 27.945, "leaseConfirmationMs": 0.206, "platformConfirmationMs": 7.764, "inputs": {"lidar": {"bytes": 12080, "sha256": "37dad942d411d73be6e09009b00b843fdefbbc008360cdf432d88e0cc5ba1cfa"}, "radar": {"bytes": 1424, "sha256": "63d24d4a5f139f5d72daf1eb9bc52c02f7c484efdf97833171697dd37b8d2c01"}}},
+        {"inputFrame": 7386, "confirmedFrame": 7387, "simulationTime": 16.59302343055606, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 89.732, "engineTickAndSnapshotMs": 8.228, "algorithmTotalMs": 11.191, "gatewayCommandMs": 65.045, "leaseConfirmationMs": 0.245, "platformConfirmationMs": 16.635, "inputs": {"lidar": {"bytes": 12080, "sha256": "ef1c9e40b2ff91c7331acc0e7d3d9ad3c2199b3f5c371f0e25f07c0e5263388c"}, "radar": {"bytes": 1296, "sha256": "5a1ea0f1c75f8f72974afb5eaf5d37e5cfb85f4adee4f73d295608175173e13a"}}},
+        {"inputFrame": 7387, "confirmedFrame": 7388, "simulationTime": 16.643023431301117, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.193, "engineTickAndSnapshotMs": 16.154, "algorithmTotalMs": 3.948, "gatewayCommandMs": 30.426, "leaseConfirmationMs": 0.215, "platformConfirmationMs": 7.158, "inputs": {"lidar": {"bytes": 12016, "sha256": "58ddf40b35ca504db3d74bf6b30cf28f2f9ca12c080dda14abc29f9c61f2a2d2"}, "radar": {"bytes": 1280, "sha256": "ded49e1611af159a35e566b5b43fe47fb86a3358e92abc5d4fa7165abe8db8f1"}}},
+        {"inputFrame": 7388, "confirmedFrame": 7389, "simulationTime": 16.693023432046175, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 70.751, "engineTickAndSnapshotMs": 9.496, "algorithmTotalMs": 8.659, "gatewayCommandMs": 50.858, "leaseConfirmationMs": 0.206, "platformConfirmationMs": 13.742, "inputs": {"lidar": {"bytes": 12640, "sha256": "f45fd3c07e4bcea0f8f9e9fe7f8bfcb5bcc3c5c12063132b1a559b2534860c07"}, "radar": {"bytes": 1472, "sha256": "d1f6459a6b682043f14d8b41f9a42a091dddeb43575e9ef0e3786a4852c72778"}}},
+        {"inputFrame": 7389, "confirmedFrame": 7390, "simulationTime": 16.743023432791233, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 37.907, "engineTickAndSnapshotMs": 10.209, "algorithmTotalMs": 6.107, "gatewayCommandMs": 25.008, "leaseConfirmationMs": 0.188, "platformConfirmationMs": 6.835, "inputs": {"lidar": {"bytes": 12064, "sha256": "6640c9cb294deaaca728bd78786f44f56b881ef36ba03f9173765b00f7664e17"}, "radar": {"bytes": 1264, "sha256": "0db154e3fc251e62d77af3e175da57010e8b125dcb726a46b286c2e4bd0fb8e9"}}},
+        {"inputFrame": 7390, "confirmedFrame": 7391, "simulationTime": 16.79302343353629, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 74.199, "engineTickAndSnapshotMs": 3.761, "algorithmTotalMs": 4.347, "gatewayCommandMs": 58.439, "leaseConfirmationMs": 0.178, "platformConfirmationMs": 7.379, "inputs": {"lidar": {"bytes": 12384, "sha256": "44648536261b8f4d882ec537131120dbc97dfd243ad9fed4db1a96884a5c6a25"}, "radar": {"bytes": 1152, "sha256": "64a256ae65317147d3e86316d7cc5e8775c6301657fd4c3a62cdb4e3303de7aa"}}},
+        {"inputFrame": 7391, "confirmedFrame": 7392, "simulationTime": 16.84302343428135, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 36.78, "engineTickAndSnapshotMs": 7.482, "algorithmTotalMs": 2.931, "gatewayCommandMs": 17.23, "leaseConfirmationMs": 0.18, "platformConfirmationMs": 13.26, "inputs": {"lidar": {"bytes": 12096, "sha256": "6ed63302ecf44284c77b747f6881323e772c57184dc3b5ca26b329ec098a07d2"}, "radar": {"bytes": 1296, "sha256": "176ce33fa94825a23733c48285ba8ae760df70f890cd3937e13a292aef069dbf"}}},
+        {"inputFrame": 7392, "confirmedFrame": 7393, "simulationTime": 16.893023435026407, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 42.147, "engineTickAndSnapshotMs": 17.972, "algorithmTotalMs": 3.598, "gatewayCommandMs": 28.601, "leaseConfirmationMs": 0.174, "platformConfirmationMs": 7.894, "inputs": {"lidar": {"bytes": 12688, "sha256": "4f2d7bcd549d7a81ea615989fecfd0385f9e8e58e161ae142fb1bdd8f14fb233"}, "radar": {"bytes": 1360, "sha256": "d676ff2851b3f15765022bd878438ec9c8cc1b1c4749ef099d66eb9c5f28833c"}}},
+        {"inputFrame": 7393, "confirmedFrame": 7394, "simulationTime": 16.943023435771465, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.117, "engineTickAndSnapshotMs": 5.735, "algorithmTotalMs": 2.876, "gatewayCommandMs": 15.195, "leaseConfirmationMs": 0.177, "platformConfirmationMs": 7.253, "inputs": {"lidar": {"bytes": 11984, "sha256": "348ab44149f7f75e8f232822e87ca6132acf03d2d9329f5690a2819b7c665011"}, "radar": {"bytes": 1472, "sha256": "df454e346e100f3b64f4695fe8e5cc030d32328cb892b1f4c09dca25ed872e4a"}}},
+        {"inputFrame": 7394, "confirmedFrame": 7395, "simulationTime": 16.993023436516523, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.369, "engineTickAndSnapshotMs": 6.181, "algorithmTotalMs": 2.846, "gatewayCommandMs": 16.363, "leaseConfirmationMs": 0.288, "platformConfirmationMs": 8.185, "inputs": {"lidar": {"bytes": 12400, "sha256": "aae7c717ad4bf3b91448b01104aba6ee8543dc4e1f05f4dd8cc80bbe50f6f3c6"}, "radar": {"bytes": 1264, "sha256": "2eba54f86cd4f5b2cf7e62bda8549b43084ea847214dd6b8e526d2b8a72161c0"}}},
+        {"inputFrame": 7395, "confirmedFrame": 7396, "simulationTime": 17.04302343726158, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.315, "engineTickAndSnapshotMs": 6.459, "algorithmTotalMs": 2.802, "gatewayCommandMs": 15.772, "leaseConfirmationMs": 0.16, "platformConfirmationMs": 6.409, "inputs": {"lidar": {"bytes": 12032, "sha256": "70db22f69bfe035e662e6147fe0d9bfd317387a1c7e67cd2a1f6464e2c5dd5b0"}, "radar": {"bytes": 1232, "sha256": "5baf8f548c9c0804fbe9b92f2dda13e7221418a8d62271006096c1758f634127"}}},
+        {"inputFrame": 7396, "confirmedFrame": 7397, "simulationTime": 17.09302343800664, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.188, "engineTickAndSnapshotMs": 9.272, "algorithmTotalMs": 2.492, "gatewayCommandMs": 18.527, "leaseConfirmationMs": 0.162, "platformConfirmationMs": 6.627, "inputs": {"lidar": {"bytes": 12320, "sha256": "628f891f78c2fb37627749ab38182a2a407f251ae87049021d5c5997874bcc53"}, "radar": {"bytes": 1200, "sha256": "bc1c2f1fe4b5ea83144b1e6457f1c4f3f5241283c0b452efc1695bfafa4a9044"}}},
+        {"inputFrame": 7397, "confirmedFrame": 7398, "simulationTime": 17.143023438751698, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.111, "engineTickAndSnapshotMs": 8.901, "algorithmTotalMs": 2.95, "gatewayCommandMs": 18.26, "leaseConfirmationMs": 0.132, "platformConfirmationMs": 5.858, "inputs": {"lidar": {"bytes": 12304, "sha256": "4ad47630dff88db8a769993b07e72293010bca05c54305d9a15c91a973365f87"}, "radar": {"bytes": 1248, "sha256": "d9cffc562e8b69b78a8a4d33fd3b7dcaeb70253f51886f0cac351502ddc662c2"}}},
+        {"inputFrame": 7398, "confirmedFrame": 7399, "simulationTime": 17.193023439496756, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 34.386, "engineTickAndSnapshotMs": 11.385, "algorithmTotalMs": 2.827, "gatewayCommandMs": 22.929, "leaseConfirmationMs": 0.179, "platformConfirmationMs": 6.364, "inputs": {"lidar": {"bytes": 11712, "sha256": "02478cb81e2a38524a59944d6989fa88c3ebc3a94bc3d80270dedf9e7a4f4426"}, "radar": {"bytes": 1248, "sha256": "3dcddd076ef052564bb15a5beecccac52536e3e90ecb74a53cb4279b80df8db9"}}},
+        {"inputFrame": 7399, "confirmedFrame": 7400, "simulationTime": 17.243023440241814, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.967, "engineTickAndSnapshotMs": 6.165, "algorithmTotalMs": 3.002, "gatewayCommandMs": 17.653, "leaseConfirmationMs": 0.153, "platformConfirmationMs": 5.727, "inputs": {"lidar": {"bytes": 12560, "sha256": "cd40e3d14f4e12705afd5e6d68ed5f69f240c7c890c4e50e53fb4a45441758ef"}, "radar": {"bytes": 1200, "sha256": "d2ec32576f514f6835035df15eb97fdb267c170490d332c5d832f74e609b28bc"}}},
+        {"inputFrame": 7400, "confirmedFrame": 7401, "simulationTime": 17.29302344098687, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.4, "engineTickAndSnapshotMs": 9.118, "algorithmTotalMs": 3.07, "gatewayCommandMs": 18.684, "leaseConfirmationMs": 0.163, "platformConfirmationMs": 7.899, "inputs": {"lidar": {"bytes": 12016, "sha256": "bee17f2e4e2a4f84997859867518cf7fa319afc181f75bc7415ec2d5ccb36016"}, "radar": {"bytes": 1344, "sha256": "b8f227f00c5bac0457b49564afd7397f5e1620c2a06255f4b1796164347faafd"}}},
+        {"inputFrame": 7401, "confirmedFrame": 7402, "simulationTime": 17.34302344173193, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 44.591, "engineTickAndSnapshotMs": 17.236, "algorithmTotalMs": 3.089, "gatewayCommandMs": 26.647, "leaseConfirmationMs": 0.162, "platformConfirmationMs": 6.851, "inputs": {"lidar": {"bytes": 11888, "sha256": "1aed783f6ca85fcebad3422db05a0d814e0115acca14744cbce5b7ab8e7f191c"}, "radar": {"bytes": 1440, "sha256": "3150828a15044e4131ba201c8236ba22d6a10bd1f61fb354e89714c54a40ae80"}}},
+        {"inputFrame": 7402, "confirmedFrame": 7403, "simulationTime": 17.393023442476988, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.211, "engineTickAndSnapshotMs": 12.797, "algorithmTotalMs": 3.658, "gatewayCommandMs": 22.367, "leaseConfirmationMs": 0.161, "platformConfirmationMs": 6.089, "inputs": {"lidar": {"bytes": 12352, "sha256": "f3b81325c04a5eebd4c7ab3816b6ea6b7c99be03d24e76c7110ad685106f849d"}, "radar": {"bytes": 1216, "sha256": "f5800b4e4ed8a499f5fecaadd0cbdb5c44126f4adee2e8e06e0c823f1731cba3"}}},
+        {"inputFrame": 7403, "confirmedFrame": 7404, "simulationTime": 17.443023443222046, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.328, "engineTickAndSnapshotMs": 8.743, "algorithmTotalMs": 2.784, "gatewayCommandMs": 17.446, "leaseConfirmationMs": 0.176, "platformConfirmationMs": 5.792, "inputs": {"lidar": {"bytes": 12016, "sha256": "75061c75382a8397c17d77effea5e0b7abf29371d8e22e8c3a3c833fe38b66e3"}, "radar": {"bytes": 1312, "sha256": "b73b3713d719d07e8c13ff3556cab129cdec1c57d0ca751eb0999978e2ccda63"}}},
+        {"inputFrame": 7404, "confirmedFrame": 7405, "simulationTime": 17.493023443967104, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.047, "engineTickAndSnapshotMs": 14.132, "algorithmTotalMs": 2.48, "gatewayCommandMs": 21.57, "leaseConfirmationMs": 0.138, "platformConfirmationMs": 4.32, "inputs": {"lidar": {"bytes": 12208, "sha256": "02a1c7ebbaee1eeecd4e5a07d413c404f8c7c56fd249297a130da7b2589f2e56"}, "radar": {"bytes": 1248, "sha256": "4fcb99f1a697b2bbb7610f401a3e1fb3de3a07a63378b69166da26bdfbddc5a1"}}},
+        {"inputFrame": 7405, "confirmedFrame": 7406, "simulationTime": 17.543023444712162, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.138, "engineTickAndSnapshotMs": 13.415, "algorithmTotalMs": 2.881, "gatewayCommandMs": 21.294, "leaseConfirmationMs": 0.157, "platformConfirmationMs": 6.517, "inputs": {"lidar": {"bytes": 12352, "sha256": "4af4fdf44498675e9e0d1f62c8facf73e16d922c45be8d2f0d0f9181678aa57b"}, "radar": {"bytes": 1296, "sha256": "6c383a6fa57a800cdc5d24db3240e675998398a3a56e10b0117596df84591ed6"}}},
+        {"inputFrame": 7406, "confirmedFrame": 7407, "simulationTime": 17.59302344545722, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.179, "engineTickAndSnapshotMs": 11.502, "algorithmTotalMs": 2.188, "gatewayCommandMs": 18.68, "leaseConfirmationMs": 0.124, "platformConfirmationMs": 6.038, "inputs": {"lidar": {"bytes": 12640, "sha256": "81017a926cee4aa812358e2bdd941675bfdd2836e77ce849ac05856ba93b8281"}, "radar": {"bytes": 1120, "sha256": "7d75a02eddc064877311f71761d2cd4f5d66e7366b71a1b8080371af5921128f"}}},
+        {"inputFrame": 7407, "confirmedFrame": 7408, "simulationTime": 17.643023446202278, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.375, "engineTickAndSnapshotMs": 9.582, "algorithmTotalMs": 4.033, "gatewayCommandMs": 19.864, "leaseConfirmationMs": 0.121, "platformConfirmationMs": 5.269, "inputs": {"lidar": {"bytes": 12560, "sha256": "7e140c9956e1abab71dd359213b33f8a7a03433527468cb395361f8c8ee955ed"}, "radar": {"bytes": 1312, "sha256": "bca05c5317043c7ec145971f4cd16cd37cda8e304560c97f55cecb0106cf2c98"}}},
+        {"inputFrame": 7408, "confirmedFrame": 7409, "simulationTime": 17.693023446947336, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.281, "engineTickAndSnapshotMs": 13.551, "algorithmTotalMs": 2.511, "gatewayCommandMs": 20.827, "leaseConfirmationMs": 0.139, "platformConfirmationMs": 5.841, "inputs": {"lidar": {"bytes": 12112, "sha256": "39892c7e59786eb1d13e468fa2199917e8343b893388d11b0483bb09a48e325c"}, "radar": {"bytes": 1232, "sha256": "4d193453b56df2a51bc5cdf071a9d06c1d6d76fb4156430f7e9321b99254ffd4"}}},
+        {"inputFrame": 7409, "confirmedFrame": 7410, "simulationTime": 17.743023447692394, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.433, "engineTickAndSnapshotMs": 13.713, "algorithmTotalMs": 2.237, "gatewayCommandMs": 20.844, "leaseConfirmationMs": 0.131, "platformConfirmationMs": 5.274, "inputs": {"lidar": {"bytes": 12064, "sha256": "ed78a50e2e6e71bfe8e58db96b74454c2f2a1c4881a940eb5fcb1ddad8490eeb"}, "radar": {"bytes": 1328, "sha256": "0339fb1328ae222331d57a0fd27203e2cc91fd2fb141fc944cc5b6f24dba7dbb"}}},
+        {"inputFrame": 7410, "confirmedFrame": 7411, "simulationTime": 17.793023448437452, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.03, "engineTickAndSnapshotMs": 14.868, "algorithmTotalMs": 2.316, "gatewayCommandMs": 22.477, "leaseConfirmationMs": 0.131, "platformConfirmationMs": 5.433, "inputs": {"lidar": {"bytes": 12352, "sha256": "b2ecd756171485f5acacb65c51f8eddc3e5e80d8b821c5fedf40c143a9d8f074"}, "radar": {"bytes": 1312, "sha256": "757c22246cd0df2a836b092622f7d810c8fd515b5b8cee0261eb00cae0351ad5"}}},
+        {"inputFrame": 7411, "confirmedFrame": 7412, "simulationTime": 17.84302344918251, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 40.803, "engineTickAndSnapshotMs": 9.641, "algorithmTotalMs": 4.429, "gatewayCommandMs": 25.07, "leaseConfirmationMs": 0.189, "platformConfirmationMs": 10.456, "inputs": {"lidar": {"bytes": 12384, "sha256": "d11046c49ef0b040289682340d09ad1a49663faa8358506508c3b2d5be99cbb4"}, "radar": {"bytes": 1264, "sha256": "452bccdecfb95a203bf28ee4e0c56659ca72a57322ef77b759442190e71886af"}}},
+        {"inputFrame": 7412, "confirmedFrame": 7413, "simulationTime": 17.89302344992757, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 43.166, "engineTickAndSnapshotMs": 12.181, "algorithmTotalMs": 5.703, "gatewayCommandMs": 27.725, "leaseConfirmationMs": 0.217, "platformConfirmationMs": 8.951, "inputs": {"lidar": {"bytes": 12336, "sha256": "5665dcb0a11119595d7b92ea0c94a73548f345ebc19c335160593e08a98c0bc2"}, "radar": {"bytes": 1136, "sha256": "a20412c0ee7af16822f8a5c8f3da6a54c529103d78a9f3a62baf5aab075f6544"}}},
+        {"inputFrame": 7413, "confirmedFrame": 7414, "simulationTime": 17.943023450672626, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 61.11, "engineTickAndSnapshotMs": 14.45, "algorithmTotalMs": 3.904, "gatewayCommandMs": 45.809, "leaseConfirmationMs": 0.152, "platformConfirmationMs": 8.755, "inputs": {"lidar": {"bytes": 12480, "sha256": "a80c697eeffa4ec2e402d214c77c08714e5d513fa106626e120d82a67d62bae3"}, "radar": {"bytes": 1392, "sha256": "e53cae3bf109fa97fb88c4f6fa78df223c421ca1abbbeff9733910f9b9b4ebc6"}}},
+        {"inputFrame": 7414, "confirmedFrame": 7415, "simulationTime": 17.993023451417685, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 41.435, "engineTickAndSnapshotMs": 9.872, "algorithmTotalMs": 9.002, "gatewayCommandMs": 30.105, "leaseConfirmationMs": 0.175, "platformConfirmationMs": 6.036, "inputs": {"lidar": {"bytes": 12160, "sha256": "0b639da2aa1f10d3ad8c814433406c53f8dbc16d9741163ecc9709e7bc2c5791"}, "radar": {"bytes": 1200, "sha256": "31160feefdf16cdb5d1363f9c4d9a35f98fc2a27526703152629880a8bbb2bf1"}}},
+        {"inputFrame": 7415, "confirmedFrame": 7416, "simulationTime": 18.043023452162743, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 35.801, "engineTickAndSnapshotMs": 8.32, "algorithmTotalMs": 3.132, "gatewayCommandMs": 22.086, "leaseConfirmationMs": 0.144, "platformConfirmationMs": 8.003, "inputs": {"lidar": {"bytes": 12288, "sha256": "dfb9ef145a831f2a73f8d19fdf17542ea8b2b5ef8046dc977c38c73bdf6c46f8"}, "radar": {"bytes": 1248, "sha256": "2306ca7fe82fa4dbf3feade0432ba2f686e0612add5b85efb4349916ff5ea36d"}}},
+        {"inputFrame": 7416, "confirmedFrame": 7417, "simulationTime": 18.0930234529078, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 27.386, "engineTickAndSnapshotMs": 7.324, "algorithmTotalMs": 2.49, "gatewayCommandMs": 15.704, "leaseConfirmationMs": 0.143, "platformConfirmationMs": 6.495, "inputs": {"lidar": {"bytes": 12000, "sha256": "f2b274f1ab0916c78d4329822c03a18af0ad20911117aac569385641902e675e"}, "radar": {"bytes": 1392, "sha256": "9fd89099b52987fbf3f1da38a6dd053e87a23d2155ab5206c50b546af7081172"}}},
+        {"inputFrame": 7417, "confirmedFrame": 7418, "simulationTime": 18.14302345365286, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 40.2, "engineTickAndSnapshotMs": 11.672, "algorithmTotalMs": 2.782, "gatewayCommandMs": 21.687, "leaseConfirmationMs": 0.173, "platformConfirmationMs": 13.885, "inputs": {"lidar": {"bytes": 12784, "sha256": "3e007f3e16d2618d339ef681f82a71c6bb292b95f3eef92aaa74d9bd9212bd2b"}, "radar": {"bytes": 1248, "sha256": "7736ff08d84a1202ecde846977bfc961759a2988c8d455287dadc0564ad256ee"}}},
+        {"inputFrame": 7418, "confirmedFrame": 7419, "simulationTime": 18.193023454397917, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 37.458, "engineTickAndSnapshotMs": 17.55, "algorithmTotalMs": 2.613, "gatewayCommandMs": 26.221, "leaseConfirmationMs": 0.166, "platformConfirmationMs": 5.842, "inputs": {"lidar": {"bytes": 12208, "sha256": "5966a889c6cf294675b5f70100a1f048147ba2529fa7b5a0da5a4153abf8638b"}, "radar": {"bytes": 1248, "sha256": "550c471c473a3fec099ef118a3ebc9afcdee5cb9d1a54bd1cbc18093975627bb"}}},
+        {"inputFrame": 7419, "confirmedFrame": 7420, "simulationTime": 18.243023455142975, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 32.851, "engineTickAndSnapshotMs": 7.555, "algorithmTotalMs": 7.087, "gatewayCommandMs": 21.007, "leaseConfirmationMs": 0.167, "platformConfirmationMs": 6.772, "inputs": {"lidar": {"bytes": 12560, "sha256": "e3ece5a79bf75f67736f28a5390fdb7845ca69d91c13524d4e8aed89aa5aac51"}, "radar": {"bytes": 1072, "sha256": "8a1f914ee7b270a9ac41c9223bf7f5b470a2d5f12bc7810c5200b1c3b5ec461e"}}},
+        {"inputFrame": 7420, "confirmedFrame": 7421, "simulationTime": 18.293023455888033, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 80.598, "engineTickAndSnapshotMs": 14.155, "algorithmTotalMs": 5.798, "gatewayCommandMs": 69.081, "leaseConfirmationMs": 0.173, "platformConfirmationMs": 6.376, "inputs": {"lidar": {"bytes": 11968, "sha256": "818175e796188c830a0052b1360fb3cc28690175193565cb1e672a9503aa0039"}, "radar": {"bytes": 1216, "sha256": "ca0cec55f41ab064ea61dcca5f6f2d0831de28d2ff10f3c453e5a7672f741b8e"}}},
+        {"inputFrame": 7421, "confirmedFrame": 7422, "simulationTime": 18.34302345663309, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.933, "engineTickAndSnapshotMs": 7.131, "algorithmTotalMs": 5.6, "gatewayCommandMs": 18.575, "leaseConfirmationMs": 0.156, "platformConfirmationMs": 5.292, "inputs": {"lidar": {"bytes": 12400, "sha256": "0dac6cd42c0af9e0eca60a185de3723f601a78ce96d821531c4996a2f28f5d8a"}, "radar": {"bytes": 1104, "sha256": "a69a5ecf7c1c02c2ccd9f7f1f6cbea2d6e2ea80f4cc96b357c922979ea0639b3"}}},
+        {"inputFrame": 7422, "confirmedFrame": 7423, "simulationTime": 18.39302345737815, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 45.099, "engineTickAndSnapshotMs": 16.685, "algorithmTotalMs": 6.251, "gatewayCommandMs": 32.051, "leaseConfirmationMs": 0.155, "platformConfirmationMs": 7.313, "inputs": {"lidar": {"bytes": 11952, "sha256": "8049e5ccefd0c6b5fd7a7e8b6a5ac2a152467777a63bf00423f2869fbe5a2106"}, "radar": {"bytes": 1104, "sha256": "0b9eb51158fe237f2b09a4f2de37efcfc5f3d8ee7c7b3f29a5a4c22a303c3a5a"}}},
+        {"inputFrame": 7423, "confirmedFrame": 7424, "simulationTime": 18.443023458123207, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.838, "engineTickAndSnapshotMs": 9.594, "algorithmTotalMs": 3.521, "gatewayCommandMs": 19.342, "leaseConfirmationMs": 0.181, "platformConfirmationMs": 7.806, "inputs": {"lidar": {"bytes": 12384, "sha256": "4d97809f697d8a544ffe8ad9882e24fe38a60feee613ae3a65b2b31c01fd4370"}, "radar": {"bytes": 1024, "sha256": "a3949225d6f7ed69d81da1e56acf09a1a4e79b94c74f597a32968b9737db8e4b"}}},
+        {"inputFrame": 7424, "confirmedFrame": 7425, "simulationTime": 18.493023458868265, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 34.762, "engineTickAndSnapshotMs": 7.166, "algorithmTotalMs": 2.723, "gatewayCommandMs": 18.012, "leaseConfirmationMs": 0.128, "platformConfirmationMs": 10.428, "inputs": {"lidar": {"bytes": 13040, "sha256": "35cf6388d6e0d56b72d2f2b7bc071ccbac25ba283b28c3d6a2f59810ca8091f2"}, "radar": {"bytes": 1120, "sha256": "a18f344b49b2165015e7ae06c992fa70ea9406a3fa95af0fc45ac576b10b0b93"}}},
+        {"inputFrame": 7425, "confirmedFrame": 7426, "simulationTime": 18.543023459613323, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 26.491, "engineTickAndSnapshotMs": 5.362, "algorithmTotalMs": 2.679, "gatewayCommandMs": 14.234, "leaseConfirmationMs": 0.128, "platformConfirmationMs": 6.132, "inputs": {"lidar": {"bytes": 12704, "sha256": "50286009e768ff8bd536c56cf70c5d14efe84faf465e70c45bcd3f0c4a1f45c8"}, "radar": {"bytes": 1200, "sha256": "8d2dcbbca26074ac47befb55eaf29756ce1468ff1c9151581bbe4e46bd0500bd"}}},
+        {"inputFrame": 7426, "confirmedFrame": 7427, "simulationTime": 18.59302346035838, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.247, "engineTickAndSnapshotMs": 7.176, "algorithmTotalMs": 2.84, "gatewayCommandMs": 19.707, "leaseConfirmationMs": 0.127, "platformConfirmationMs": 5.132, "inputs": {"lidar": {"bytes": 11904, "sha256": "26f328a65807f087da68adea6d2d810750782f19d51117db1ebfbb441a5659c6"}, "radar": {"bytes": 1152, "sha256": "fa51729b42d33434d30ac6c78bf72a7796b1041011057e8c0651fd97ee86adf1"}}},
+        {"inputFrame": 7427, "confirmedFrame": 7428, "simulationTime": 18.64302346110344, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.029, "engineTickAndSnapshotMs": 9.263, "algorithmTotalMs": 3.074, "gatewayCommandMs": 21.504, "leaseConfirmationMs": 0.166, "platformConfirmationMs": 6.312, "inputs": {"lidar": {"bytes": 12448, "sha256": "24938fc5c83326a7349f4dec1848d3c3b407558e89eb0accbed68cce2b298b94"}, "radar": {"bytes": 1088, "sha256": "bca2a0ee14e2309b0427fca5a908cec6a6a665cbb1c416b125c14af0574c7f9d"}}},
+        {"inputFrame": 7428, "confirmedFrame": 7429, "simulationTime": 18.693023461848497, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.697, "engineTickAndSnapshotMs": 8.388, "algorithmTotalMs": 3.164, "gatewayCommandMs": 18.777, "leaseConfirmationMs": 0.132, "platformConfirmationMs": 5.413, "inputs": {"lidar": {"bytes": 12688, "sha256": "e77dcd24ca403a618febec23a5c3f3f1e29c97a9cd7d6306cefa46fe0648d256"}, "radar": {"bytes": 1264, "sha256": "f8abaf8314839368e9ff147b6501a03d5f0bdc04a0b52ca78509c4414504e317"}}},
+        {"inputFrame": 7429, "confirmedFrame": 7430, "simulationTime": 18.743023462593555, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 36.118, "engineTickAndSnapshotMs": 10.451, "algorithmTotalMs": 2.573, "gatewayCommandMs": 20.774, "leaseConfirmationMs": 0.151, "platformConfirmationMs": 10.408, "inputs": {"lidar": {"bytes": 12880, "sha256": "d02e91c13d7256dde7579b6ee8e39301b3955f12e7954f51525318d6bf4ef528"}, "radar": {"bytes": 1152, "sha256": "2c9875f59aad2c1d8ef0dad5e2ed6226e9cbe178d4832bb25c021ccd31ed9441"}}},
+        {"inputFrame": 7430, "confirmedFrame": 7431, "simulationTime": 18.793023463338614, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 27.24, "engineTickAndSnapshotMs": 7.455, "algorithmTotalMs": 2.431, "gatewayCommandMs": 17.286, "leaseConfirmationMs": 0.131, "platformConfirmationMs": 5.084, "inputs": {"lidar": {"bytes": 12128, "sha256": "2694935a51465cb68b943f754260ac5798012acb6b1e2365c6ed2c66370c386b"}, "radar": {"bytes": 1040, "sha256": "8530f3842b2e2244141521416a8ca4638f4bff717735cd0d437ca83dfd00573e"}}},
+        {"inputFrame": 7431, "confirmedFrame": 7432, "simulationTime": 18.84302346408367, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.792, "engineTickAndSnapshotMs": 10.505, "algorithmTotalMs": 3.625, "gatewayCommandMs": 20.495, "leaseConfirmationMs": 0.145, "platformConfirmationMs": 6.647, "inputs": {"lidar": {"bytes": 12048, "sha256": "48fab8de93b5dc09890cc96b5b77af7394d025832581e24a36070b65dd4dc018"}, "radar": {"bytes": 1200, "sha256": "b93a7729cb0c00bbe4ce8cbf6f41304b4ff16d4d488c4cd61bf6f9e7e9736e2d"}}},
+        {"inputFrame": 7432, "confirmedFrame": 7433, "simulationTime": 18.89302346482873, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.138, "engineTickAndSnapshotMs": 2.687, "algorithmTotalMs": 3.332, "gatewayCommandMs": 16.824, "leaseConfirmationMs": 0.154, "platformConfirmationMs": 7.44, "inputs": {"lidar": {"bytes": 12352, "sha256": "744b46cf275369b19e3032087249987475c0ec09fb79193a578c0da2c1a561f2"}, "radar": {"bytes": 1120, "sha256": "a0b5f981ac7d837dddbcb975a0ef30cc3ec0c24b6e81d498fea9cd5c1a4d5e27"}}},
+        {"inputFrame": 7433, "confirmedFrame": 7434, "simulationTime": 18.943023465573788, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 33.616, "engineTickAndSnapshotMs": 6.398, "algorithmTotalMs": 4.516, "gatewayCommandMs": 18.297, "leaseConfirmationMs": 0.161, "platformConfirmationMs": 9.833, "inputs": {"lidar": {"bytes": 12496, "sha256": "09997677e6887f6beab086d67f726299f2c5ec80bec746488612c93e36d989c3"}, "radar": {"bytes": 1008, "sha256": "65c816f1c5f5d9f83ddb9a8098c00875a809d02e2b445fb1b4a7fb428dffb904"}}},
+        {"inputFrame": 7434, "confirmedFrame": 7435, "simulationTime": 18.993023466318846, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 75.228, "engineTickAndSnapshotMs": 23.796, "algorithmTotalMs": 31.371, "gatewayCommandMs": 62.685, "leaseConfirmationMs": 0.168, "platformConfirmationMs": 6.447, "inputs": {"lidar": {"bytes": 12688, "sha256": "48ba075dcb1ff11f8c2adb11c73b2b9beac3dd6eda1da2eaba6868b6ba77d5bc"}, "radar": {"bytes": 1136, "sha256": "cf45a06d46cce26c15146da82f061d472e54d75333e6f9f08f1ec70fdc16d212"}}},
+        {"inputFrame": 7435, "confirmedFrame": 7436, "simulationTime": 19.043023467063904, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 35.216, "engineTickAndSnapshotMs": 9.916, "algorithmTotalMs": 3.377, "gatewayCommandMs": 22.321, "leaseConfirmationMs": 0.175, "platformConfirmationMs": 6.882, "inputs": {"lidar": {"bytes": 12960, "sha256": "8919ab8491b6650b91f265bb8ecc801393bb4a2fb22f61148fbc2efdf4d48b5b"}, "radar": {"bytes": 1264, "sha256": "c3b3d6ed539d3a8eb40ffc0305142b046ff88060b7fbe3396655f7e1c736df3e"}}},
+        {"inputFrame": 7436, "confirmedFrame": 7437, "simulationTime": 19.093023467808962, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 61.284, "engineTickAndSnapshotMs": 5.715, "algorithmTotalMs": 4.144, "gatewayCommandMs": 46.508, "leaseConfirmationMs": 0.156, "platformConfirmationMs": 8.391, "inputs": {"lidar": {"bytes": 12416, "sha256": "5a82d4e8d66dc5dd5a4c6446705f8a01241e03d68c73b5b0783ffd4972630717"}, "radar": {"bytes": 1296, "sha256": "14e33d99c561b4ea666b1a0cd53fd0ad2e9c1fa1cfb967f5f3499b2b5170e8cf"}}},
+        {"inputFrame": 7437, "confirmedFrame": 7438, "simulationTime": 19.14302346855402, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 35.655, "engineTickAndSnapshotMs": 4.857, "algorithmTotalMs": 3.434, "gatewayCommandMs": 15.071, "leaseConfirmationMs": 0.191, "platformConfirmationMs": 14.782, "inputs": {"lidar": {"bytes": 12864, "sha256": "fa87f701c4460303845eaa4ae6dc4b66fb78ca50466bb169595f837ef2880e90"}, "radar": {"bytes": 1024, "sha256": "2edfa4ca0a283eee878804269ec713fbfac6b70edc4972999bdce8acb4e4fd38"}}},
+        {"inputFrame": 7438, "confirmedFrame": 7439, "simulationTime": 19.193023469299078, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 38.465, "engineTickAndSnapshotMs": 10.351, "algorithmTotalMs": 3.77, "gatewayCommandMs": 24.972, "leaseConfirmationMs": 0.16, "platformConfirmationMs": 7.033, "inputs": {"lidar": {"bytes": 12656, "sha256": "6b0e6d9070848ee7049e24fef2dc450114b1a7c2a81cf35f7480c67d26441840"}, "radar": {"bytes": 864, "sha256": "4fda96fd5121feaf53e012a63f3d2e8e69a8f6a4b0303b28312db05856355f4b"}}},
+        {"inputFrame": 7439, "confirmedFrame": 7440, "simulationTime": 19.243023470044136, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 28.169, "engineTickAndSnapshotMs": 5.711, "algorithmTotalMs": 3.347, "gatewayCommandMs": 17.119, "leaseConfirmationMs": 0.15, "platformConfirmationMs": 6.013, "inputs": {"lidar": {"bytes": 12032, "sha256": "675e24e6a91fedf0c041aebb9b5bae51ac48c84cdd0987b2f6a8f7e3db57d72b"}, "radar": {"bytes": 1168, "sha256": "fd9a07b4dff353bdcfde4247c96556cd6b1965032caea36e3aaa0d18be7077c7"}}},
+        {"inputFrame": 7440, "confirmedFrame": 7441, "simulationTime": 19.293023470789194, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.337, "engineTickAndSnapshotMs": 10.13, "algorithmTotalMs": 2.237, "gatewayCommandMs": 19.846, "leaseConfirmationMs": 0.154, "platformConfirmationMs": 5.416, "inputs": {"lidar": {"bytes": 12448, "sha256": "c2160c92f63018805fd5744063eebdc214431f8074d42d0844ad384a60519e2e"}, "radar": {"bytes": 1056, "sha256": "efaca635e4e88b313ab4b07311b9ac7bfbab9ea09d5c27c0decb348b69137acd"}}},
+        {"inputFrame": 7441, "confirmedFrame": 7442, "simulationTime": 19.343023471534252, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 35.407, "engineTickAndSnapshotMs": 11.682, "algorithmTotalMs": 2.55, "gatewayCommandMs": 21.098, "leaseConfirmationMs": 0.254, "platformConfirmationMs": 9.564, "inputs": {"lidar": {"bytes": 12448, "sha256": "61ea1063aab603a0ba8d320a7c2d21f34093b25a350e1f4b1ec9b33c2d6e3965"}, "radar": {"bytes": 1120, "sha256": "998a02656bfd233039d97f956d9fc793874e50f3d0b0df62969cb454bac08af5"}}},
+        {"inputFrame": 7442, "confirmedFrame": 7443, "simulationTime": 19.39302347227931, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.463, "engineTickAndSnapshotMs": 19.483, "algorithmTotalMs": 3.085, "gatewayCommandMs": 29.709, "leaseConfirmationMs": 0.143, "platformConfirmationMs": 10.299, "inputs": {"lidar": {"bytes": 12128, "sha256": "8e94585cf554c0d11f051eef7a8a5b20c6e2f3f4db5429effadf3d87af62d8f1"}, "radar": {"bytes": 960, "sha256": "9ff0df4bf398da8b52bb9b7abe28b192a20e52728c8c6c46dac52bf916525670"}}},
+        {"inputFrame": 7443, "confirmedFrame": 7444, "simulationTime": 19.44302347302437, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 31.803, "engineTickAndSnapshotMs": 7.086, "algorithmTotalMs": 2.874, "gatewayCommandMs": 19.59, "leaseConfirmationMs": 0.362, "platformConfirmationMs": 6.395, "inputs": {"lidar": {"bytes": 12464, "sha256": "b66fec39900a1e7d8ace917affc5303f78116f38e65a0241e79c3d991ac6c316"}, "radar": {"bytes": 960, "sha256": "fc36e635f520c207f3fe47b3c03f25da24a0181e9ea029ab6fd9b0bd76cd1620"}}},
+        {"inputFrame": 7444, "confirmedFrame": 7445, "simulationTime": 19.493023473769426, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 27.986, "engineTickAndSnapshotMs": 6.262, "algorithmTotalMs": 2.98, "gatewayCommandMs": 15.781, "leaseConfirmationMs": 0.159, "platformConfirmationMs": 5.789, "inputs": {"lidar": {"bytes": 12800, "sha256": "f2eb75646b0868b5b597d3f54652cdc5d714bcddbf71659267f731cc5b6fff71"}, "radar": {"bytes": 928, "sha256": "d490f9adc13454fb90d6226b7569458971e48f23e3fc39f0afa7434dc96c93d6"}}},
+        {"inputFrame": 7445, "confirmedFrame": 7446, "simulationTime": 19.543023474514484, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.237, "engineTickAndSnapshotMs": 9.905, "algorithmTotalMs": 2.946, "gatewayCommandMs": 19.467, "leaseConfirmationMs": 0.135, "platformConfirmationMs": 5.906, "inputs": {"lidar": {"bytes": 12160, "sha256": "231299ac942661b2e9775d3a990fd88ea307259ad18041a7dec726761bb5f28f"}, "radar": {"bytes": 1072, "sha256": "ba98176131d8daeed7fca669a6800638243b8c3a679d6ee248fa0429af681a1e"}}},
+        {"inputFrame": 7446, "confirmedFrame": 7447, "simulationTime": 19.593023475259542, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 39.96, "engineTickAndSnapshotMs": 10.983, "algorithmTotalMs": 2.184, "gatewayCommandMs": 19.952, "leaseConfirmationMs": 0.177, "platformConfirmationMs": 14.503, "inputs": {"lidar": {"bytes": 12464, "sha256": "5c8200db5750a23d408365621fef53640e8472046aa1f06b60b3177b41ed90ee"}, "radar": {"bytes": 1040, "sha256": "4bbb5ce6f253a6595abb84f91ae152cb7a846199b1527bf736c0f453ef23c4b3"}}},
+        {"inputFrame": 7447, "confirmedFrame": 7448, "simulationTime": 19.6430234760046, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 41.676, "engineTickAndSnapshotMs": 18.066, "algorithmTotalMs": 2.12, "gatewayCommandMs": 30.017, "leaseConfirmationMs": 0.155, "platformConfirmationMs": 6.337, "inputs": {"lidar": {"bytes": 12544, "sha256": "bef05deeac3788cb70c0b199abc6587b3f90e33406a445e39872e79e1ca942a1"}, "radar": {"bytes": 960, "sha256": "3d084770a64ca069cca7f962da24bad89dc8c5430bd7518b5bda33889288e7ca"}}},
+        {"inputFrame": 7448, "confirmedFrame": 7449, "simulationTime": 19.69302347674966, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 27.531, "engineTickAndSnapshotMs": 5.521, "algorithmTotalMs": 2.689, "gatewayCommandMs": 14.797, "leaseConfirmationMs": 0.194, "platformConfirmationMs": 6.44, "inputs": {"lidar": {"bytes": 12400, "sha256": "35ad84c1c2e3e19327d806966f3dd63239b0187c9ce405e311f030b5041a83d8"}, "radar": {"bytes": 880, "sha256": "db1f8aec879dd8a73b2d7b8fd88a1a1ed78689700fb76f01b94ffbf2564c8ee5"}}},
+        {"inputFrame": 7449, "confirmedFrame": 7450, "simulationTime": 19.743023477494717, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.824, "engineTickAndSnapshotMs": 8.453, "algorithmTotalMs": 3.906, "gatewayCommandMs": 19.544, "leaseConfirmationMs": 0.172, "platformConfirmationMs": 5.988, "inputs": {"lidar": {"bytes": 12160, "sha256": "4305c446e037901d83201e7348a36401fd27a4ce1f5725aa60e381ed368034e6"}, "radar": {"bytes": 1120, "sha256": "272c93329c71ae6f8aa0a1261af667c046f5a581a959b4c11cd1edbded1cf06c"}}},
+        {"inputFrame": 7450, "confirmedFrame": 7451, "simulationTime": 19.793023478239775, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 63.122, "engineTickAndSnapshotMs": 25.592, "algorithmTotalMs": 11.362, "gatewayCommandMs": 49.118, "leaseConfirmationMs": 0.174, "platformConfirmationMs": 8.419, "inputs": {"lidar": {"bytes": 12336, "sha256": "1f1447c729e074317ff1ebfb09d8fb1af8edf4f91280b99c3b4e22b369a94bf7"}, "radar": {"bytes": 1088, "sha256": "0ffbb861e9178802ad0893745a086a9c6d4e9c8dfdc80c280017fddd074ba70c"}}},
+        {"inputFrame": 7451, "confirmedFrame": 7452, "simulationTime": 19.843023478984833, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 62.905, "engineTickAndSnapshotMs": 16.435, "algorithmTotalMs": 15.464, "gatewayCommandMs": 40.964, "leaseConfirmationMs": 0.131, "platformConfirmationMs": 8.772, "inputs": {"lidar": {"bytes": 12320, "sha256": "8e6fbdd5a701f90d15010269aa49f590f962bed0894e65b8c0b0124b2653a437"}, "radar": {"bytes": 928, "sha256": "6ab23f746a48cfa20103188dc17d703638c76fc8c8432460432db0dea83f2ccf"}}},
+        {"inputFrame": 7452, "confirmedFrame": 7453, "simulationTime": 19.89302347972989, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 49.402, "engineTickAndSnapshotMs": 19.288, "algorithmTotalMs": 8.967, "gatewayCommandMs": 36.689, "leaseConfirmationMs": 0.171, "platformConfirmationMs": 6.902, "inputs": {"lidar": {"bytes": 12432, "sha256": "40029a284417e98a80c19e93e1214c65ba28991dc283b73278599f818937ca6f"}, "radar": {"bytes": 976, "sha256": "0bfec2b81ca4d4ac13d3ea45bc290745bd66b7d98dadd80504cb6423f10ddee6"}}},
+        {"inputFrame": 7453, "confirmedFrame": 7454, "simulationTime": 19.94302348047495, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 46.184, "engineTickAndSnapshotMs": 17.046, "algorithmTotalMs": 5.546, "gatewayCommandMs": 31.608, "leaseConfirmationMs": 0.169, "platformConfirmationMs": 9.1, "inputs": {"lidar": {"bytes": 12512, "sha256": "18fe962e572a98877223c62d670e1bc8eeb916fc1c7b49bf276e271ee02eec12"}, "radar": {"bytes": 864, "sha256": "1c4b26f6bf53f2b2f356ac72cd8dc60d8db1f2398bb93b9d9a3a8749a7367834"}}},
+        {"inputFrame": 7454, "confirmedFrame": 7455, "simulationTime": 19.993023481220007, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 59.88, "engineTickAndSnapshotMs": 18.709, "algorithmTotalMs": 17.153, "gatewayCommandMs": 47.836, "leaseConfirmationMs": 0.165, "platformConfirmationMs": 6.027, "inputs": {"lidar": {"bytes": 12288, "sha256": "afe4d61da057baca17b103a5f3c19b7e2c51a4b4435c5281d62b77922c2a8953"}, "radar": {"bytes": 944, "sha256": "11d1485d0fa9f7ded0672f2e336094e1c1a9a4eb806a4bc721eae1558f7acc9b"}}},
+        {"inputFrame": 7455, "confirmedFrame": 7456, "simulationTime": 20.043023481965065, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.48, "engineTickAndSnapshotMs": 9.882, "algorithmTotalMs": 2.639, "gatewayCommandMs": 18.939, "leaseConfirmationMs": 0.125, "platformConfirmationMs": 6.968, "inputs": {"lidar": {"bytes": 11680, "sha256": "2a8e460f925c3c488085cee1a0c69e086be5a774f46584164402ddb109961d63"}, "radar": {"bytes": 1024, "sha256": "a30a1b6dfb2dad73ed6ad0a4423deffd5fd308af1d23e3537e1f662be13dad1a"}}},
+        {"inputFrame": 7456, "confirmedFrame": 7457, "simulationTime": 20.093023482710123, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 0.0}, "stepWallMs": 29.668, "engineTickAndSnapshotMs": 10.675, "algorithmTotalMs": 2.713, "gatewayCommandMs": 19.956, "leaseConfirmationMs": 0.143, "platformConfirmationMs": 5.079, "inputs": {"lidar": {"bytes": 12848, "sha256": "7026010053ca56c5cb215bcc366041ba864d08e5e05854c5a602dda926ebb2f5"}, "radar": {"bytes": 928, "sha256": "cfd01a3a9bac669a465d127864dfaa0dabeb7f1f83007b8b114e1296dc626f84"}}},
+        {"inputFrame": 7457, "confirmedFrame": 7458, "simulationTime": 20.14302348345518, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 30.35, "engineTickAndSnapshotMs": 9.828, "algorithmTotalMs": 2.731, "gatewayCommandMs": 20.104, "leaseConfirmationMs": 0.124, "platformConfirmationMs": 5.472, "inputs": {"lidar": {"bytes": 12528, "sha256": "78f53cde5e31b89f1b0fcdae7b32e136ba6982cca84651ebc5b65d40959fa9ab"}, "radar": {"bytes": 816, "sha256": "2e8cc1e80f562bba3475eb6cb0ff6c073d2b97ef9c630dca55ebd1965a71559d"}}}
+      ]
+    },
+    "staleResponse": {
+      "runId": "d7bfd09e-ef3f-4746-8350-ba7a5a381218",
+      "recordId": "91f425cc-11e2-40ec-953a-fa8003c4dbb7",
+      "algorithmVersionId": "a2d54b9a-9d29-4df4-af2c-025921074332@v1",
+      "gatewaySource": {
+        "worldId": "11805059377898284599",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "negotiatedMaxSteps": 240,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "advanceRequests": 21,
+        "requestsPerAdvance": {
+          "3": 7
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 7,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 10,
+          "GET /api/engine/session": 8,
+          "POST /api/engine/execution/command": 8
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 5,
+        "safeStopFrames": 1,
+        "missingFrames": 0
+      },
+      "confirmedSensorSamples": {
+        "lidar": 7,
+        "radar": 7
+      },
+      "archiveManifestStatus": "complete",
+      "authenticatedArchiveReadback": true,
+      "staleFaultBrake": 1.0,
+      "evaluationVerdict": "incomplete",
+      "evaluationFailedMetrics": [],
+      "vehicleMovementM": 0.06592648476362228,
+      "replaySurvivesManagementRestart": true,
+      "replayFramesSha256": "2fb484e01413c9237dec18ce4ae460397846adb36b7184bbe52c1ef1159cd47c",
+      "realTime20Hz": false,
+      "effectiveFullLoopHz": 8.27739195934145,
+      "effectiveSteppingOnlyHz": 13.125475798497696,
+      "confirmedStepWallMs": {
+        "count": 7,
+        "median": 73.439,
+        "p95": 102.873,
+        "max": 102.873,
+        "over50ms": 7
+      },
+      "stageTimingStatsMs": {
+        "observationMs": {
+          "count": 7,
+          "median": 3.793,
+          "p95": 17.634,
+          "max": 17.634,
+          "over50ms": 0
+        },
+        "leaseMs": {
+          "count": 7,
+          "median": 3.28,
+          "p95": 5.423,
+          "max": 5.423,
+          "over50ms": 0
+        },
+        "commandMs": {
+          "count": 7,
+          "median": 53.399,
+          "p95": 70.096,
+          "max": 70.096,
+          "over50ms": 4
+        },
+        "confirmationMs": {
+          "count": 7,
+          "median": 0.207,
+          "p95": 0.341,
+          "max": 0.341,
+          "over50ms": 0
+        },
+        "platformConfirmationMs": {
+          "count": 7,
+          "median": 12.984,
+          "p95": 18.632,
+          "max": 18.632,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 7,
+          "median": 73.38,
+          "p95": 102.802,
+          "max": 102.802,
+          "over50ms": 7
+        }
+      },
+      "providerTimingStatsMs": {
+        "admissionAndSettingsMs": {
+          "count": 7,
+          "median": 1.191,
+          "p95": 2.465,
+          "max": 2.465,
+          "over50ms": 0
+        },
+        "inputSnapshotMs": {
+          "count": 7,
+          "median": 0.027,
+          "p95": 0.155,
+          "max": 0.155,
+          "over50ms": 0
+        },
+        "algorithmMs": {
+          "count": 7,
+          "median": 16.239,
+          "p95": 33.904,
+          "max": 33.904,
+          "over50ms": 0
+        },
+        "preWriteChecksMs": {
+          "count": 7,
+          "median": 0.831,
+          "p95": 8.458,
+          "max": 8.458,
+          "over50ms": 0
+        },
+        "applyControlAndGuardMs": {
+          "count": 7,
+          "median": 0.326,
+          "p95": 0.475,
+          "max": 0.475,
+          "over50ms": 0
+        },
+        "beforeTickMs": {
+          "count": 7,
+          "median": 0.132,
+          "p95": 0.176,
+          "max": 0.176,
+          "over50ms": 0
+        },
+        "tickAndSnapshotMs": {
+          "count": 7,
+          "median": 8.869,
+          "p95": 37.776,
+          "max": 37.776,
+          "over50ms": 0
+        },
+        "resultMs": {
+          "count": 7,
+          "median": 0.208,
+          "p95": 0.706,
+          "max": 0.706,
+          "over50ms": 0
+        },
+        "totalMs": {
+          "count": 7,
+          "median": 40.475,
+          "p95": 56.638,
+          "max": 56.638,
+          "over50ms": 1
+        }
+      },
+      "loop": {
+        "state": "stopped",
+        "completedSteps": 7,
+        "maxSteps": 12,
+        "startedAt": "2026-12-10T08:35:00.734258+00:00",
+        "finishedAt": "2026-12-10T08:35:01.581092+00:00",
+        "lastError": "algorithm-response-invalid",
+        "totalWallMs": 845.677,
+        "simulationDurationSec": 0.350000005,
+        "stepP95Ms": 102.873,
+        "checkpointFailures": 0
+      },
+      "confirmedSteps": [
+        {"inputFrame": 11190, "confirmedFrame": 11191, "simulationTime": 29.22464368864894, "decision": "priming", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 1.0}, "stepWallMs": 73.439, "engineTickAndSnapshotMs": 11.447, "algorithmTotalMs": 0.0, "gatewayCommandMs": 43.056, "leaseConfirmationMs": 0.289, "platformConfirmationMs": 18.632},
+        {"inputFrame": 11191, "confirmedFrame": 11192, "simulationTime": 29.274643689393997, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 81.581, "engineTickAndSnapshotMs": 6.053, "algorithmTotalMs": 33.71, "gatewayCommandMs": 60.805, "leaseConfirmationMs": 0.151, "platformConfirmationMs": 12.984, "inputs": {"lidar": {"bytes": 11584, "sha256": "544d03cd640099b6a73f173700c9794d5ef8a503a4f7e89868642ecbb327c327"}, "radar": {"bytes": 992, "sha256": "b89880b4cb023cc4e7a04333044246b6af330ea163a103c99bca012d1b2526ba"}}},
+        {"inputFrame": 11192, "confirmedFrame": 11193, "simulationTime": 29.324643690139055, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 79.475, "engineTickAndSnapshotMs": 8.863, "algorithmTotalMs": 16.165, "gatewayCommandMs": 53.399, "leaseConfirmationMs": 0.223, "platformConfirmationMs": 17.494, "inputs": {"lidar": {"bytes": 12416, "sha256": "e17db8eec878e18b1908cfd83caf7bc7fbca5f3c781c6bf22ef6424aff0f8c95"}, "radar": {"bytes": 928, "sha256": "e31ef5c6e4c76680c2a7737c558221b76498ed268a4e0dc9531fa4668a13352d"}}},
+        {"inputFrame": 11193, "confirmedFrame": 11194, "simulationTime": 29.374643690884113, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 70.914, "engineTickAndSnapshotMs": 34.665, "algorithmTotalMs": 6.761, "gatewayCommandMs": 54.299, "leaseConfirmationMs": 0.201, "platformConfirmationMs": 9.568, "inputs": {"lidar": {"bytes": 12560, "sha256": "268e15506878a8dc535e1a8153defa09bd5b79d08bdde956d9db6eaf8afa7192"}, "radar": {"bytes": 1024, "sha256": "3389134b5272ef3ff731533f5b76654ef2e880d37668f93331c35f4d5c2f34fa"}}},
+        {"inputFrame": 11194, "confirmedFrame": 11195, "simulationTime": 29.42464369162917, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 57.591, "engineTickAndSnapshotMs": 8.649, "algorithmTotalMs": 25.052, "gatewayCommandMs": 44.813, "leaseConfirmationMs": 0.341, "platformConfirmationMs": 6.205, "inputs": {"lidar": {"bytes": 11968, "sha256": "e1745172cc6c9134fecc3d40fda5f3fc78b0f3e5fdfa576d2bc2ca3960981ef4"}, "radar": {"bytes": 976, "sha256": "5322af1dc24a0964fdbb19586e7c8c6aceae7fa56be4c0f99e3dc791f3452b2c"}}},
+        {"inputFrame": 11195, "confirmedFrame": 11196, "simulationTime": 29.47464369237423, "decision": "applied", "control": {"source": "algorithm", "throttle": 0.55, "steer": 0.0, "brake": 0.0}, "stepWallMs": 67.441, "engineTickAndSnapshotMs": 6.606, "algorithmTotalMs": 30.475, "gatewayCommandMs": 46.713, "leaseConfirmationMs": 0.207, "platformConfirmationMs": 13.879, "inputs": {"lidar": {"bytes": 12544, "sha256": "73f897c9bd9aee68a7120e5bf612df34e096cbc57913d495d24cfc46c5765569"}, "radar": {"bytes": 816, "sha256": "02740f8b5f21a9dfee49955e3433eca88730b6c12006035319351fd974e525b8"}}},
+        {"inputFrame": 11196, "confirmedFrame": 11197, "simulationTime": 29.524643693119287, "decision": "safe-stop", "control": {"source": "algorithm", "throttle": 0.0, "steer": 0.0, "brake": 1.0}, "stepWallMs": 102.873, "engineTickAndSnapshotMs": 37.769, "algorithmTotalMs": 8.924, "gatewayCommandMs": 70.096, "leaseConfirmationMs": 0.157, "platformConfirmationMs": 9.27, "inputs": {"lidar": {"bytes": 12640, "sha256": "d59e1a65bebb7bac382de1b396e46fb7a66788ff429e1350e8743d6bbb6bbb94"}, "radar": {"bytes": 768, "sha256": "e8076e6aa6ad6ad6f1d3b27d5e7bbed476a57524b12877513fb43e13a4521f35"}}, "staleEcho": true, "reason": "algorithm-response-invalid"}
+      ]
+    }
+  }
+}

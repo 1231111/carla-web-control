@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from fastapi import HTTPException
 
 from app import main
+from app.engine_gateway import GatewayCaptureRejected
 from app.execution_preflight import content_hash
 from app.models import CaptureExistingScenarioRequest, ScenarioUpdate
 from app.native_scene_models import NATIVE_SCHEMA, parse_scene_snapshot, validate_scene_snapshot
@@ -160,6 +161,18 @@ class NativeCaptureTests(ExecutionPreflightTests):
         with self.assertRaises(HTTPException):
             await main.capture_existing_scenario(None, CaptureExistingScenarioRequest(name="Native", expectedGateway=self.expected))
         self.assertEqual((set(main.scenarios), set(main.scenario_versions)), before)
+        self.audit.assert_not_called()
+
+    async def test_grounded_capture_rejection_exposes_reason_without_writing_a_scenario(self):
+        before = set(main.scenarios), set(main.scenario_versions)
+        self.capture.side_effect = GatewayCaptureRejected("native_capture_timeout", 503)
+        with self.assertRaises(HTTPException) as caught:
+            await main.capture_existing_scenario(None, CaptureExistingScenarioRequest(name="Native", expectedGateway=self.expected))
+        self.assertEqual(caught.exception.status_code, 503)
+        self.assertIn("native_capture_timeout", caught.exception.detail)
+        self.assertEqual((set(main.scenarios), set(main.scenario_versions)), before)
+        self.capture.assert_awaited_once()
+        self.persist.assert_not_called()
         self.audit.assert_not_called()
 
 

@@ -6,7 +6,7 @@ from typing import Callable
 
 from fastapi import APIRouter
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 
 router = APIRouter(prefix="/api", tags=["运行外设"])
@@ -22,6 +22,13 @@ class ConfigureSensorRequest(BaseModel):
     noise: float = 0.0
     dropout: float = 0.0
     fault: str = "none"
+    fps: int | None = Field(default=None, strict=True, ge=1, le=100)
+
+    @model_validator(mode="after")
+    def validate_radar_rate(self):
+        if self.fps is not None and self.sensor_type != "radar":
+            raise ValueError("fps is supported here for the native radar only")
+        return self
 
 
 @dataclass
@@ -73,7 +80,7 @@ def configure_video_stream(command: ConfigureVideoStreamRequest):
 
 @router.post("/sensor")
 def configure_sensor(command: ConfigureSensorRequest):
-    return require_peripheral_controller_dependencies().configure_sensor(command.model_dump())
+    return require_peripheral_controller_dependencies().configure_sensor(command.model_dump(exclude_none=True))
 
 
 @router.get("/camera.mjpg")

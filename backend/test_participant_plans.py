@@ -442,6 +442,28 @@ class ParticipantPlanTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.tm.clock_modes, [])
         self.gate.release(owner)
 
+    async def test_gateway_owned_manager_is_synchronized_without_a_participant_batch(self):
+        self.service = ParticipantPlans(self.gate, self.gateway_id, lambda: tuple(self.runtime),
+            self.native, existing_traffic_manager=lambda: self.tm, background=False)
+        owner = self.gate.claim("platform-run")
+        with self.gate.execution(owner):
+            self.service.traffic_clock(World(), True, lambda: self.gate.check(owner))
+            self.assertEqual(self.tm.clock_modes, [])
+            self.service.traffic_clock(self.world, True, lambda: self.gate.check(owner))
+            self.service.traffic_clock(self.world, False, lambda: self.gate.check(owner))
+        self.assertEqual(self.tm.clock_modes, [True, False])
+        self.gate.release(owner)
+
+    async def test_shared_gateway_manager_is_synchronized_once_when_a_batch_uses_it(self):
+        self.service = ParticipantPlans(self.gate, self.gateway_id, lambda: tuple(self.runtime),
+            self.native, existing_traffic_manager=lambda: self.tm, background=False)
+        self.service.apply(ApplyParticipants.model_validate(self.command(count=1)))
+        owner = self.gate.claim("platform-run")
+        with self.gate.execution(owner):
+            self.service.traffic_clock(self.world, True, lambda: self.gate.check(owner))
+        self.assertEqual(self.tm.clock_modes, [True])
+        self.gate.release(owner)
+
 
 if __name__ == "__main__":
     unittest.main()

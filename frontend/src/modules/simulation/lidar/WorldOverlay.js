@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ACTOR_STYLES, actorPlacement, crosswalkTriangles, markingTriangles, planarPose, roadTransform, surfaceTriangles } from './worldOverlay.mjs';
+import { ACTOR_STYLES, actorPlacement, crosswalkTriangles, directionArrowTriangles, markingTriangles, planarPose, roadTransform, surfaceTriangles } from './worldOverlay.mjs';
 
 function releaseGeometry(root) {
   const geometries = new Set();
@@ -108,7 +108,7 @@ export class WorldOverlay {
     this.signalActorIds = new Set();
     this.signalObjects = [];
     this.ego = null; this.anchor = null; this.disposed = false;
-    this.counts = { surfaces: 0, markings: 0, crosswalks: 0, trafficLights: 0, actors: 0 };
+    this.counts = { surfaces: 0, markings: 0, crosswalks: 0, directionArrows: 0, trafficLights: 0, actors: 0 };
     if (scene) this.attach(scene);
   }
   attach(scene) { scene.add(this.root); return this; }
@@ -129,7 +129,7 @@ export class WorldOverlay {
     this.signalActorIds.clear();
     this.signalObjects = [];
     this.anchor = data?.ok && planarPose(data.ego) ? data.ego : null;
-    Object.assign(this.counts, { surfaces: 0, markings: 0, crosswalks: 0, trafficLights: 0 });
+    Object.assign(this.counts, { surfaces: 0, markings: 0, crosswalks: 0, directionArrows: 0, trafficLights: 0 });
     if (!this.anchor) { this.road.visible = false; return; }
     const features = [];
     const addFeature = (kind, vertices, color, opacity) => {
@@ -145,6 +145,9 @@ export class WorldOverlay {
     }
     for (const crossing of (Array.isArray(data.crosswalks) ? data.crosswalks : []).slice(0, 200)) {
       addFeature('crosswalks', crosswalkTriangles(crossing), 0xd9ecff, 0.36);
+    }
+    for (const arrow of (Array.isArray(data.direction_arrows) ? data.direction_arrows : []).slice(0, 200)) {
+      addFeature('directionArrows', directionArrowTriangles(arrow), 0xf2f7ff, 0.86);
     }
     if (features.length) {
       if (!this.materials.has('road-features')) {

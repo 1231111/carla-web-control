@@ -10,18 +10,24 @@ import copy
 import json
 from pathlib import Path
 import sys
+from threading import Event
 from unittest.mock import patch
 
 from fastapi import FastAPI, HTTPException
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from backend.application.runtime.execution_service import ExecutionService
+from backend.application.runtime.execution_kernel import ExecutionNotApplied
 from backend.application.runtime.mutation_gate import MutationGate, MutationDenied
 from backend.interfaces.http.engine_execution_controller import create_engine_execution_router
 from backend.application.runtime.carla_runtime_provider import CarlaRuntimeProvider
 from backend.test_carla_runtime_provider import World, Ego
 
 from app import main
+from app import carla_run_archive
+from app.carla_raw_sensors import RAW_SENSOR_SCHEMA
+from app.sensor_rest_contract import SENSOR_REST_RUNTIME, sensor_rest_contract
+from test_carla_run_archive import collision_event, collision_summary, sensor_step_receipt
 from test_gateway_execution import GatewayExecutionTests
 
 
@@ -74,19 +80,56 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         gate = MutationGate(lambda: self.session["source"])
         parent = self
         class IsolatedProvider:
-            def capabilities(self): return {"runLifecycle": True, "pause": True, "synchronousStep": True}
+            def capabilities(self):
+                return {"runLifecycle": True, "pause": True, "synchronousStep": True,
+                        "sensorRestAlgorithm": parent.sensor_capability}
             def execute(self, *, binding, action, payload, guard):
                 with gate.execution(parent.service.read_ticket()):
                     guard()
                     parent.provider_calls.append(action)
+                    if action == parent.provider_rejection:
+                        raise ExecutionNotApplied(parent.provider_rejection_code, "isolated known rejection")
+                    if action == "start":
+                        parent.start_frame = parent.session["clock"]["frame"]
                     if action in {"step", "advance"}:
                         parent.session["clock"]["frame"] += 1
-                        parent.session["clock"]["simulationTime"] += .075
+                        parent.session["clock"]["simulationTime"] += .05 if parent.sensor_evidence else .075
                     states = {"initialize": "READY", "start": "RUNNING", "pause": "PAUSED", "resume": "RUNNING",
                               "step": "PAUSED", "advance": "RUNNING", "stop": "STOPPED"}
-                    return {"state": states[action], "frame": parent.session["clock"]["frame"],
-                            "simulationTime": parent.session["clock"]["simulationTime"]}
+                    result = {"state": states[action], "frame": parent.session["clock"]["frame"],
+                              "simulationTime": parent.session["clock"]["simulationTime"]}
+                    if action == "start" and parent.collision_fixture:
+                        result["collisionSensorId"] = 45
+                    if action in {"step", "advance"} and parent.sensor_evidence:
+                        state = parent.sensor_evidence.pop(0)
+                        evidence = sensor_step_receipt(parent.manager.run_record, result["frame"], result["simulationTime"], state)
+                        result.update(evidence["result"])
+                        if parent.sensor_receipt_mutation:
+                            parent.sensor_receipt_mutation(result)
+                        if result.get("collisionStopRequired") is True:
+                            parent.collision_event = collision_event(result["frame"], result["simulationTime"])
+                    if action == "stop" and parent.collision_fixture:
+                        result["collisionEvidence"] = collision_summary(parent.manager.run_record,
+                            start=parent.start_frame, end=result["frame"],
+                            events=[parent.collision_event] if parent.collision_event else [])
+                    if action == "stop" and parent.raw_sensor_fixture:
+                        sensor = next(row for row in binding["sensors"] if row["kind"] == "camera")
+                        result["rawSensorArchive"] = {
+                            "schemaVersion": RAW_SENSOR_SCHEMA, "runId": binding["runId"], "recordId": binding["runRecordId"],
+                            "gatewayId": binding["gatewayId"], "source": binding["source"], "status": "partial",
+                            "startFrame": parent.start_frame, "endFrame": result["frame"], "sensors": [
+                                {**sensor, "sampleCount": 1, "droppedCount": 0, "missingCount": None}],
+                        }
+                    return result
         self.provider_calls = []
+        self.provider_rejection = None
+        self.provider_rejection_code = "fixture_rejected"
+        self.collision_fixture = False
+        self.collision_event = None
+        self.raw_sensor_fixture = False
+        self.sensor_capability = False
+        self.sensor_evidence = []
+        self.sensor_receipt_mutation = None
         self.service = ExecutionService(lambda: copy.deepcopy(self.session), IsolatedProvider(), gate, enabled=True)
         self.gate = gate
         application = FastAPI()
@@ -191,6 +234,421 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(posts, len([row for row in self.wire.calls if row[0] == "POST"]))
         self.assertEqual(self.provider_calls, ["initialize", "start"])
 
+    def configure_sensor_algorithm(self):
+        self.algorithm.update(contract=sensor_rest_contract(), params={"runtime": SENSOR_REST_RUNTIME,
+            "endpoint": "http://127.0.0.1:9440/infer", "sensors": ["lidar", "radar"]})
+        for sensor_id, kind in enumerate(("lidar", "radar"), 43):
+            self.session["sensors"].append({"kind": kind, "sensorId": sensor_id, "parentId": self.session["source"]["egoId"],
+                "generation": 2, "frame": self.session["clock"]["frame"], "ageMs": 1, "status": "live"})
+
+    async def test_sensor_registration_versions_the_standard_contract_without_connecting(self):
+        self.configure_sensor_algorithm()
+        self.stack.enter_context(patch.object(main, "_require_perm", return_value={"id": "isolated-operator"}))
+        persistence = self.stack.enter_context(patch.object(main, "_mgmt_persist"))
+        self.stack.enter_context(patch.object(main, "_audit"))
+        data = {key: self.algorithm[key] for key in ("name", "type", "protocol", "contract", "params")}
+        for params in ({**data["params"], "endpoint": "http://example.test/infer"},
+                       {**data["params"], "endpoint": "http://localhost/infer"},
+                       {**data["params"], "endpoint": "https://example.test/infer?token=x"},
+                       {**data["params"], "endpoint": "https://user@example.test/infer"},
+                       {**data["params"], "sensors": ["camera"]},
+                       {**data["params"], "sensors": ["lidar", "lidar"]}):
+            rejected = await main.create_algorithm(None, main.AlgorithmCreate(**{**data, "params": params}))
+            self.assertEqual(rejected.status_code, 400)
+        wrong_contract = copy.deepcopy(data["contract"])
+        del wrong_contract["output"]["plan"]
+        rejected = await main.create_algorithm(None, main.AlgorithmCreate(**{**data, "contract": wrong_contract}))
+        self.assertEqual(rejected.status_code, 400)
+        persistence.assert_not_called()
+        saved = (await main.create_algorithm(None, main.AlgorithmCreate(**data)))["data"]
+        algorithm_id = saved["id"]
+        self.assertEqual(saved["health"], "unverified")
+        checked = (await main.health_check_algorithm(None, algorithm_id))["data"]
+        self.assertEqual(checked["algorithm"]["health"], "contract_valid")
+        rejected = await main.update_algorithm(None, algorithm_id, main.AlgorithmUpdate(protocol="grpc"))
+        self.assertEqual(rejected.status_code, 400)
+        params = {**data["params"], "endpoint": "https://example.test/infer"}
+        saved = (await main.update_algorithm(None, algorithm_id, main.AlgorithmUpdate(params=params, expectedVersion=1)))["data"]
+        self.assertEqual((saved["version"], saved["health"]), (2, "unverified"))
+        self.assertEqual(main.algorithm_configuration(main.algorithms[algorithm_id])["contract"], sensor_rest_contract())
+        self.assertEqual(main.algorithms[algorithm_id]["history"][0]["params"], data["params"])
+        self.assertEqual(self.wire.calls, [])
+
+    async def test_sensor_runtime_requires_frozen_sensors_before_a_lease(self):
+        self.configure_sensor_algorithm()
+        self.session["sensors"].pop()
+        self.sensor_capability = True
+        record = await self.candidate()
+        self.assertFalse(self.checks(record["precheck"])["gateway_algorithm_sensors"]["passed"])
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.gateway_action("initialize")
+        self.assertEqual(error.exception.status_code, 409)
+        self.assertEqual(record["state"], "CREATED")
+        self.assertFalse(any(method == "POST" for method, _, _ in self.wire.calls))
+        self.assertIsNone(self.service.kernel.snapshot()["lease"])
+
+    async def test_sensor_runtime_rejects_older_gateway_before_a_lease(self):
+        self.configure_sensor_algorithm()
+        record = await self.candidate()
+        self.assertTrue(self.checks(record["precheck"])["gateway_algorithm_sensors"]["passed"])
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.gateway_action("initialize")
+        self.assertIn("does not declare the sensor REST runtime", error.exception.detail)
+        self.assertEqual(record["state"], "CREATED")
+        self.assertTrue(any(method == "GET" and path.endswith("/status") for method, path, _ in self.wire.calls))
+        self.assertFalse(any(method == "POST" for method, _, _ in self.wire.calls))
+        self.assertIsNone(self.service.kernel.snapshot()["lease"])
+
+    async def test_sensor_runtime_reconciles_applied_frame_and_blocks_advance_after_safe_stop(self):
+        self.configure_sensor_algorithm()
+        self.sensor_capability = True
+        self.sensor_evidence = ["priming", "applied", "safe-stop"]
+        record = await self.initialized()
+        await self.manager.start_run({})
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.gateway_action("advance", {"control": {"throttle": .1, "steer": 0., "brake": 0.}})
+        self.assertIn("owns this Run's control input", error.exception.detail)
+        await self.manager.gateway_action("advance", {})
+        self.assertEqual(record["lastSensorAlgorithmDecision"], {"state": "priming", "inputFrame": 101, "outputFrame": 102})
+        self.assertFalse(record["gatewayExecution"]["algorithmRuntimeConnected"])
+        self.wire.lose = "/api/engine/execution/command"
+        self.client.timeout = .05
+        with self.assertRaises(HTTPException):
+            await self.manager.gateway_action("advance", {})
+        self.client.timeout = 1.0
+        await self.manager.reconcile_gateway(record["id"])
+        applied = record["lastSensorAlgorithmDecision"]
+        self.assertEqual((applied["state"], applied["inputFrame"], applied["outputFrame"]), ("applied", 102, 103))
+        self.assertTrue(record["gatewayExecution"]["algorithmRuntimeConnected"])
+        await self.manager.gateway_action("advance", {})
+        self.assertEqual(record["lastSensorAlgorithmDecision"], {"state": "safe-stop", "reason": "algorithm-response-invalid",
+            "inputFrame": 103, "outputFrame": 104})
+        self.assertFalse(record["gatewayExecution"]["algorithmRuntimeConnected"])
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.gateway_action("advance", {})
+        self.assertIn("requires stop", error.exception.detail)
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "advance", "stop"])
+        self.assertIsNone(self.service.kernel.snapshot()["lease"])
+        page = (await main.get_replay(record["runId"], fromFrame=0, toFrame=3))["data"]
+        self.assertEqual(page["recording"]["sensorAlgorithmCoverage"],
+            {"primingFrames": 1, "appliedFrames": 1, "safeStopFrames": 1, "missingFrames": 0})
+        evidence = page["frames"][1]["algorithmStep"]["observation"]["sensorAlgorithm"]
+        self.assertEqual(evidence["requestId"], applied["requestId"])
+        self.assertEqual([row["kind"] for row in evidence["inputSensors"]], ["lidar", "radar"])
+        self.assertEqual(page["frames"][2]["recordedFrame"]["control"],
+            {"source": "algorithm", "throttle": 0., "steer": 0., "brake": 1.})
+
+    async def test_sensor_runtime_rejects_receipt_with_foreign_observation_clock(self):
+        self.configure_sensor_algorithm()
+        self.sensor_capability = True
+        self.sensor_evidence = ["priming"]
+        record = await self.initialized()
+        await self.manager.start_run({})
+        def wrong_clock(result):
+            result["frame"] += 1
+            result["recordedFrame"]["frame"] += 1
+            result["algorithmStep"]["observation"]["frame"] += 1
+        self.sensor_receipt_mutation = wrong_clock
+        with self.assertLogs("app.main", level="WARNING"):
+            await self.manager.gateway_action("advance", {})
+        self.assertEqual(record["lastSensorAlgorithmDecision"]["state"], "invalid-evidence")
+        self.assertFalse(record["gatewayExecution"]["algorithmRuntimeConnected"])
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.gateway_action("advance", {})
+        self.assertIn("requires stop", error.exception.detail)
+
+    async def running_sensor_loop(self, evidence):
+        self.configure_sensor_algorithm()
+        self.sensor_capability = True
+        self.sensor_evidence = list(evidence)
+        record = await self.initialized()
+        await self.manager.start_run({})
+        return record
+
+    async def test_sensor_loop_strict_admission_owns_steps_and_archives_before_stop(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        permissions = self.stack.enter_context(patch.object(main, "_require_perm"))
+        for body in ({}, {"maxSteps": 1, "override": True}, {"maxSteps": True}, {"maxSteps": 0}, {"maxSteps": 241}):
+            with self.assertRaises(HTTPException) as error:
+                await main.run_gateway_algorithm_loop(None, record["id"], body)
+            self.assertEqual(error.exception.status_code, 400)
+        self.assertIsNone(self.manager._gateway_loop_task)
+        response = await main.run_gateway_algorithm_loop(None, record["id"], {"maxSteps": 3})
+        permissions.assert_called_with(None, "write")
+        self.assertEqual(response["data"]["algorithmLoop"]["state"], "running")
+        for conflicting in (self.manager.start_algorithm_loop(record["id"], 3),
+                self.manager.gateway_action("advance"), self.manager.reconcile_gateway(record["id"])):
+            with self.assertRaises(HTTPException) as error:
+                await conflicting
+            self.assertEqual(error.exception.status_code, 409)
+        await self.manager._gateway_loop_task
+        loop = (await main.run_detail(record["id"]))["data"]["algorithmLoop"]
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual((loop["state"], loop["lastError"], loop["completedSteps"]), ("stopped", None, 3))
+        self.assertEqual(loop["simulationDurationSec"], .15)
+        self.assertEqual(len(loop["stepWallMs"]), 3)
+        self.assertEqual(len(loop["stageTimingsMs"]), 3)
+        self.assertGreater(loop["stepP95Ms"], 0)
+        self.assertGreaterEqual(loop["totalWallMs"], sum(loop["stepWallMs"]))
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "advance", "stop"])
+        self.assertIsNotNone(record["gatewayExecution"]["lease"])
+        archive = self.replay.load(record["runId"])
+        self.assertEqual(archive["frameCount"], 3)
+        self.assertEqual(archive["recording"]["sensorAlgorithmCoverage"]["appliedFrames"], 2)
+
+    async def test_extended_sensor_loop_reserves_stop_in_both_ledgers_before_admission(self):
+        self.service.kernel._capacity = 512
+        self.service._command_capacity = 2048
+        record = await self.running_sensor_loop(["priming"])
+        self.assertEqual(record["algorithmLoopMaxSteps"], 240)
+        status = self.service.status
+        for values in ({"receiptCount": 272}, {"commandCount": 1808},
+                       {"receiptCount": True}, {"commandCount": 2049}):
+            with patch.object(self.service, "status", side_effect=lambda: {**status(), **values}):
+                before = len(self.wire.calls)
+                with self.assertRaises(HTTPException) as error:
+                    await self.manager.start_algorithm_loop(record["id"], 240)
+                self.assertIn("budget" if values in ({"receiptCount": 272}, {"commandCount": 1808}) else "capacity counters",
+                              error.exception.detail)
+            self.assertEqual([method for method, _, _ in self.wire.calls[before:]], ["GET"])
+            self.assertNotIn("algorithmLoop", record)
+        with patch.object(self.service, "status", side_effect=lambda: {**status(), "receiptCount": 271, "commandCount": 1807}):
+            await self.manager.start_algorithm_loop(record["id"], 240)
+            await self.manager.stop_run()
+        self.assertEqual(record["algorithmLoop"]["maxSteps"], 240)
+        self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+
+    async def test_loop_budget_admission_requires_the_current_confirmed_healthy_owner(self):
+        record = await self.running_sensor_loop(["priming"])
+        status = self.service.status
+        for mutate in (
+            lambda value: value.update(inFlight=True),
+            lambda value: value["lease"].update(phase="PAUSED"),
+            lambda value: value["lease"].update(remainingMs=0),
+            lambda value: value["lease"].update(recoveryRequired=True),
+            lambda value: value["lease"].update(fence=value["lease"]["fence"] + 1),
+        ):
+            def rejected_status():
+                value = status()
+                mutate(value)
+                return value
+            with patch.object(self.service, "status", side_effect=rejected_status):
+                before = len(self.wire.calls)
+                with self.assertRaises(HTTPException) as error:
+                    await self.manager.start_algorithm_loop(record["id"], 1)
+                self.assertEqual(error.exception.status_code, 409)
+            self.assertEqual([method for method, _, _ in self.wire.calls[before:]], ["GET"])
+            self.assertNotIn("algorithmLoop", record)
+            self.assertFalse(record.get("gatewayOutcomeUnknown", False))
+        self.assertEqual(self.provider_calls, ["initialize", "start"])
+
+    async def test_old_gateway_keeps_sixty_steps_and_independent_confirmation(self):
+        self.service.kernel._capacity = 512
+        self.service._command_capacity = 2048
+        status = self.service.status
+        def old_status():
+            value = status()
+            value["providerCapabilities"].pop("confirmedCommandLease", None)
+            return value
+        with patch.object(self.service, "status", side_effect=old_status):
+            record = await self.running_sensor_loop(["priming", "applied"])
+            self.assertEqual(record["algorithmLoopMaxSteps"], 60)
+            with self.assertRaises(HTTPException) as error:
+                await self.manager.start_algorithm_loop(record["id"], 61)
+            self.assertIn("at most 60", error.exception.detail)
+            self.assertEqual(self.provider_calls, ["initialize", "start"])
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            await self.manager._gateway_loop_task
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 2)
+        self.assertFalse(record["gatewayExecution"].get("confirmedCommandLease", False))
+
+    async def test_algorithm_loop_admission_claims_local_slot_before_reading_gateway_budget(self):
+        record = await self.running_sensor_loop(["priming"])
+        entered, release = asyncio.Event(), asyncio.Event()
+        transport = self.client.execute_request
+        async def hold_status(method, path, data=None):
+            if method == "GET" and path.endswith("/status") and not entered.is_set():
+                entered.set()
+                await release.wait()
+            return await transport(method, path, data)
+        with patch.object(self.client, "execute_request", side_effect=hold_status):
+            admission = asyncio.create_task(self.manager.start_algorithm_loop(record["id"], 1))
+            try:
+                await asyncio.wait_for(entered.wait(), 2)
+                with self.assertRaises(HTTPException):
+                    await self.manager.start_algorithm_loop(record["id"], 1)
+                with self.assertRaises(HTTPException):
+                    await self.manager.gateway_action("advance")
+                self.assertEqual(self.provider_calls, ["initialize", "start"])
+            finally:
+                release.set()
+            await admission
+            await self.manager._gateway_loop_task
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 1)
+
+    async def test_sensor_loop_stops_after_confirmed_full_brake_or_invalid_evidence(self):
+        record = await self.running_sensor_loop(["priming", "applied", "safe-stop", "applied"])
+        await self.manager.start_algorithm_loop(record["id"], 4)
+        await self.manager._gateway_loop_task
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(record["lastSensorAlgorithmDecision"]["state"], "safe-stop")
+        self.assertEqual(record["algorithmLoop"]["lastError"], "algorithm-response-invalid")
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 3)
+        self.assertEqual(self.provider_calls[-2:], ["advance", "stop"])
+        self.assertEqual(self.sensor_evidence, ["applied"])
+
+    async def test_loop_stops_after_durable_collision_frame_and_publishes_native_event(self):
+        self.collision_fixture = True
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        def mark_collision(result):
+            if result["frame"] == 103:
+                result["collisionStopRequired"] = True
+        self.sensor_receipt_mutation = mark_collision
+        await self.manager.start_algorithm_loop(record["id"], 3)
+        await self.manager._gateway_loop_task
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "stop"])
+        self.assertEqual(record["algorithmLoop"]["lastError"], "native_collision_stop_required")
+        self.assertTrue(record["collisionStopRequired"])
+        self.assertEqual(record["collisionEvidence"]["sampleCount"], 1)
+        replay = self.replay.load(record["runId"])
+        self.assertEqual([frame["frameId"] for frame in replay["frames"]], [102, 103])
+        self.assertEqual(replay["events"][0]["frame"], 103)
+
+    async def test_collision_rejection_latches_manual_commands_without_losing_explicit_stop(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        await self.manager.gateway_action("advance", {})
+        self.provider_rejection = "advance"
+        self.provider_rejection_code = "native_collision_stop_required"
+        for _ in range(2):
+            with self.assertRaises(HTTPException) as error:
+                await self.manager.gateway_action("advance", {})
+            self.assertIn("native_collision_stop_required", error.exception.detail)
+        self.assertTrue(record["collisionStopRequired"])
+        self.assertEqual(record["state"], "RUNNING")
+        self.assertEqual(self.provider_calls.count("advance"), 2)
+        await self.manager.stop_run()
+        self.assertEqual(record["state"], "STOPPED")
+
+    async def test_loop_stops_once_when_a_late_collision_rejects_the_next_advance(self):
+        self.collision_fixture = True
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        def report_collision_on_next_command(result):
+            self.provider_rejection = "advance"
+            self.provider_rejection_code = "native_collision_stop_required"
+            self.collision_event = collision_event(result["frame"], result["simulationTime"])
+        self.sensor_receipt_mutation = report_collision_on_next_command
+        await self.manager.start_algorithm_loop(record["id"], 3)
+        await self.manager._gateway_loop_task
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "stop"])
+        self.assertTrue(record["collisionStopRequired"])
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 1)
+        self.assertIn("native_collision_stop_required", record["algorithmLoop"]["lastError"])
+        self.assertEqual(record["collisionEvidence"]["sampleCount"], 1)
+
+    async def test_sensor_loop_invalid_evidence_prevents_further_steps_and_restores(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        def corrupt_result(result):
+            result["algorithmStep"]["observation"]["simulationTime"] -= .4
+        self.sensor_receipt_mutation = corrupt_result
+        with self.assertLogs("app.main", level="WARNING"):
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            await self.manager._gateway_loop_task
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(record["lastSensorAlgorithmDecision"]["state"], "invalid-evidence")
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 1)
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+
+    async def test_sensor_loop_reconciles_lost_advance_and_requires_explicit_stop(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        self.client.timeout = .05
+        self.wire.lose = "/api/engine/execution/command"
+        await self.manager.start_algorithm_loop(record["id"], 2)
+        await self.manager._gateway_loop_task
+        self.client.timeout = 1.0
+        loop = record["algorithmLoop"]
+        self.assertEqual((loop["state"], loop["completedSteps"], loop["simulationDurationSec"]),
+            ("reconciled-stop-required", 1, .05))
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance"])
+        with self.assertRaises(HTTPException):
+            await self.manager.start_algorithm_loop(record["id"], 1)
+        with self.assertRaises(HTTPException):
+            await self.manager.gateway_action("advance")
+        await self.manager.stop_run()
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 1)
+
+    async def test_loop_known_stop_rejection_never_retries_the_stop(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        self.provider_rejection = "stop"
+        await self.manager.start_algorithm_loop(record["id"], 2)
+        await self.manager._gateway_loop_task
+        self.assertEqual(record["algorithmLoop"]["state"], "failed")
+        self.assertIn("fixture_rejected", record["algorithmLoop"]["lastError"])
+        self.assertEqual(self.provider_calls.count("stop"), 1)
+        self.assertFalse(record.get("gatewayOutcomeUnknown", False))
+        self.assertEqual(record["state"], "RUNNING")
+
+    async def test_sensor_loop_flushes_in_flight_checkpoint_before_operator_stop(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        entered, thread_release = asyncio.Event(), Event()
+        event_loop = asyncio.get_running_loop()
+        archive = self.manager._gateway_archive
+        append = archive.append
+        def hold_checkpoint(receipt, **options):
+            event_loop.call_soon_threadsafe(entered.set)
+            if not thread_release.wait(5):
+                raise RuntimeError("fixture never released checkpoint")
+            return append(receipt, **options)
+        with patch.object(archive, "append", side_effect=hold_checkpoint):
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            try:
+                await asyncio.wait_for(entered.wait(), timeout=5)
+                stop = asyncio.create_task(self.manager.stop_run())
+                await asyncio.sleep(0)
+                self.assertFalse(stop.done())
+                self.assertEqual(self.provider_calls, ["initialize", "start", "advance"])
+                self.assertEqual(record["algorithmLoop"]["completedSteps"], 0)
+            finally:
+                thread_release.set()
+            await stop
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 1)
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 1)
+
+    async def test_sensor_loop_requires_journal_and_stops_after_a_durable_checkpoint_failure(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        archive = self.manager._gateway_archive
+        self.manager._gateway_archive = None
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.start_algorithm_loop(record["id"], 3)
+        self.assertIn("native replay journal", error.exception.detail)
+        self.assertEqual(self.provider_calls, ["initialize", "start"])
+        self.manager._gateway_archive = archive
+        write = carla_run_archive.write_replay_json
+        def fail_second_frame(path, value):
+            if path.name.startswith("frame-") and value["recordedFrame"]["frame"] == 103:
+                raise OSError("isolated disk failure")
+            write(path, value)
+        with patch.object(carla_run_archive, "write_replay_json", side_effect=fail_second_frame), \
+                self.assertLogs("app.main", level="WARNING"):
+            await self.manager.start_algorithm_loop(record["id"], 3)
+            await self.manager._gateway_loop_task
+        self.assertEqual(record["state"], "STOPPED")
+        loop = record["algorithmLoop"]
+        self.assertEqual((loop["completedSteps"], loop["checkpointFailures"]), (2, 1))
+        self.assertIn("missing its durable replay checkpoint", loop["lastError"])
+        self.assertIn("evidence incomplete", record["replayNote"])
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "stop"])
+        replay = self.replay.load(record["runId"])
+        self.assertEqual([frame["frameId"] for frame in replay["frames"]], [102])
+        self.assertEqual(replay["gaps"][0]["fromFrameId"], 103)
+        self.assertEqual(replay["recording"]["sensorAlgorithmCoverage"]["missingFrames"], 1)
+
     async def test_chain_native_provider_default_collector_rejects_unproven_scene_before_writes(self):
         # Use the actual production provider and its actual default collector;
         # deliberately do not inject a matching fictional preparation profile.
@@ -256,6 +714,28 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(posts, len([row for row in self.wire.calls if row[0] == "POST"]))
         await self.manager.release_gateway(record["id"])
         self.assertIsNone(record["gatewayExecution"]["lease"])
+
+    async def test_raw_archive_is_published_from_reconciled_stop_even_without_ego_checkpoint(self):
+        self.raw_sensor_fixture = True
+        record = await self.initialized()
+        await self.manager.start_run({})
+        await self.manager.gateway_action("advance", {})
+        self.client.timeout = .05
+        self.wire.lose = "/api/engine/execution/command"
+        with self.assertRaises(HTTPException):
+            await self.manager.stop_run()
+        self.client.timeout = 1.0
+        self.replay.save.assert_not_called()
+        await self.manager.reconcile_gateway(record["id"])
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(self.provider_calls.count("stop"), 1)
+        self.auto_evaluate.assert_awaited_once()
+        page = (await main.get_replay(record["runId"], fromFrame=0, toFrame=0))["data"]
+        self.assertEqual(page["frames"], [])
+        self.assertEqual(page["gaps"][0]["fromFrameId"], page["gaps"][0]["toFrameId"])
+        self.assertEqual(page["recording"]["rawSensorArchive"], record["rawSensorArchive"])
+        self.assertEqual(page["recording"]["rawSensorArchive"]["sensors"][0]["sampleCount"], 1)
+        self.assertTrue(page["recording"]["rawSensors"])
 
     async def test_chain_new_initialize_still_rejects_stale_clock_before_acquiring(self):
         record = await self.candidate()

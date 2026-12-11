@@ -37,3 +37,4 @@ road_check.json
 # 平台运行时数据（评审/审计/回放/用户，本机产生，不入库）
 services/platform-api/app/data/
 services/platform-api/data/
+backend/data/raw-sensor-archives/

@@ -1,0 +1,426 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Isolated native OpenDRIVE verification",
+  "rendering": "Low/RenderOffScreen",
+  "managed": true,
+  "passed": false,
+  "stage": "generated-world-managed-loop",
+  "ports": [
+    24880,
+    24881,
+    24882,
+    24883,
+    24884,
+    24885,
+    24886
+  ],
+  "engineVersion": "1.0",
+  "oldWorldId": "14809594580781768040",
+  "oldMap": "Carla/Maps/Town10HD_Opt",
+  "importSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+  "importBytes": 5320,
+  "import": {
+    "id": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+    "fileName": "connected-junction-1.4.xodr",
+    "format": "OpenDRIVE",
+    "revision": "1.4",
+    "bytes": 5320,
+    "mapReference": null,
+    "roads": 6,
+    "junctions": 1,
+    "entities": 0,
+    "stories": 0
+  },
+  "initialGateway": {
+    "gatewayId": "3d7e5459-17de-4b2c-960f-4db19e2f088b",
+    "source": {
+      "worldId": "14809594580781768040",
+      "egoId": null,
+      "cameraId": 26
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "wrongExpectedSource": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "tamperedOriginal": {
+    "http": 400,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "gatewayWrongDigest": {
+    "http": 400,
+    "nativeWorldUnchanged": true
+  },
+  "load": {
+    "admitted": {
+      "requestId": "f0611bc9-a23b-4820-988e-f9a17dfdf0f1",
+      "operationId": "op-5ef98a0949",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "pending",
+      "code": null,
+      "world": null
+    },
+    "terminal": {
+      "requestId": "f0611bc9-a23b-4820-988e-f9a17dfdf0f1",
+      "operationId": "op-5ef98a0949",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "succeeded",
+      "code": null,
+      "world": {
+        "worldId": "9682002008828172075",
+        "mapName": "Carla/Maps/OpenDriveMap",
+        "opendriveSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4"
+      }
+    },
+    "wallMs": 6858.919
+  },
+  "adoptedGateway": {
+    "gatewayId": "3d7e5459-17de-4b2c-960f-4db19e2f088b",
+    "source": {
+      "worldId": "9682002008828172075",
+      "egoId": null,
+      "cameraId": 29
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "duplicateActivation": {
+    "sameReceipt": true,
+    "nativeWorldUnchanged": true
+  },
+  "staleSourceAfterLoad": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "recommendedSpawnPoints": 6,
+  "gatewaySpawn": {
+    "ok": true,
+    "ego": {
+      "id": 30,
+      "type": "vehicle.tesla.model3",
+      "location": {
+        "x": 179.17,
+        "y": -120.63,
+        "z": 0.01
+      },
+      "rotation": {
+        "pitch": 0.0,
+        "yaw": -34.38,
+        "roll": 0.0
+      },
+      "speed_mps": 0.07,
+      "speed_kmh": 0.24,
+      "control": {
+        "steer": 0.0,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "reverse": false,
+        "hand_brake": false
+      },
+      "control_source": "carla_vehicle_control"
+    }
+  },
+  "gatewaySpawnSource": {
+    "gatewayId": "3d7e5459-17de-4b2c-960f-4db19e2f088b",
+    "source": {
+      "worldId": "9682002008828172075",
+      "egoId": 30,
+      "cameraId": 36
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": 36,
+        "parentId": 30,
+        "generation": 7
+      },
+      {
+        "kind": "gnss",
+        "sensorId": 34,
+        "parentId": 30,
+        "generation": 5
+      },
+      {
+        "kind": "imu",
+        "sensorId": 35,
+        "parentId": 30,
+        "generation": 6
+      },
+      {
+        "kind": "lidar",
+        "sensorId": 32,
+        "parentId": 30,
+        "generation": 3
+      },
+      {
+        "kind": "radar",
+        "sensorId": 33,
+        "parentId": 30,
+        "generation": 4
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": 30,
+        "generation": 5
+      }
+    ]
+  },
+  "staleWorldGatewaySpawnRejected": true,
+  "cameraReadback": {
+    "source": {
+      "worldId": "9682002008828172075",
+      "egoId": 30,
+      "cameraId": 36
+    },
+    "generation": 7,
+    "frames": [
+      4415,
+      4424,
+      4425
+    ],
+    "jpegSha256": [
+      "af95eeb935348904acfbdf1c95993758fc157778554f6b867b08c19669bb8dd5",
+      "1870ca1150fab2fa711c2235eb498f60f88b8027bf0f568c0b2c290af15b1646",
+      "8479d49910cef779d3271547463b45ef53e04d47a287c31440068351ba056ad4"
+    ]
+  },
+  "managedLoop": {
+    "stage": "algorithm-loop",
+    "requestedSteps": 128,
+    "fixtureController": "speed-gated local test sidecar",
+    "nativeSensorCadence": {
+      "lidar": {
+        "sensorId": 32,
+        "sensorTickSec": 0.0
+      },
+      "radar": {
+        "sensorId": 37,
+        "sensorTickSec": 0.05
+      }
+    },
+    "runId": "3c8a5fb7-df77-4f91-b702-35a35cde2c2e",
+    "recordId": "fab1a981-8bd1-4c75-a0ab-e02c38beb88e",
+    "algorithmVersionId": "34469510-7d22-407c-b03c-64b980a3b608@v1",
+    "source": {
+      "worldId": "9682002008828172075",
+      "egoId": 30,
+      "cameraId": 36
+    },
+    "negotiatedMaxSteps": 240,
+    "confirmedSteps": 75,
+    "runState": "STOPPED",
+    "loopState": "stopped",
+    "loopError": "sensor-deadline-expired",
+    "checkpointFailures": 0,
+    "lastDecision": {
+      "state": "safe-stop",
+      "reason": "sensor-deadline-expired",
+      "inputFrame": 4526,
+      "outputFrame": 4527
+    },
+    "simulationDurationSec": 3.750000056,
+    "totalWallMs": 8618.344,
+    "effectiveFullLoopHz": 8.702367879490538,
+    "confirmedStepWallMs": {
+      "count": 75,
+      "median": 72.723,
+      "p95": 152.75,
+      "max": 321.356,
+      "over50ms": 72
+    },
+    "sidecarRequestCount": 74,
+    "sidecarErrors": [],
+    "realTime20Hz": false,
+    "stageTimingStatsMs": {
+      "observationMs": {
+        "count": 75,
+        "median": 5.167,
+        "p95": 10.4,
+        "max": 12.166,
+        "over50ms": 0
+      },
+      "leaseMs": {
+        "count": 75,
+        "median": 2.92,
+        "p95": 9.758,
+        "max": 16.645,
+        "over50ms": 0
+      },
+      "commandMs": {
+        "count": 75,
+        "median": 47.974,
+        "p95": 135.572,
+        "max": 288.01,
+        "over50ms": 37
+      },
+      "confirmationMs": {
+        "count": 75,
+        "median": 0.277,
+        "p95": 0.762,
+        "max": 3.068,
+        "over50ms": 0
+      },
+      "platformConfirmationMs": {
+        "count": 75,
+        "median": 10.31,
+        "p95": 21.619,
+        "max": 24.52,
+        "over50ms": 0
+      },
+      "totalMs": {
+        "count": 75,
+        "median": 72.642,
+        "p95": 152.649,
+        "max": 321.287,
+        "over50ms": 72
+      }
+    },
+    "providerTimingStatsMs": {
+      "admissionAndSettingsMs": {
+        "count": 75,
+        "median": 3.622,
+        "p95": 68.438,
+        "max": 196.735,
+        "over50ms": 8
+      },
+      "inputSnapshotMs": {
+        "count": 75,
+        "median": 0.034,
+        "p95": 0.059,
+        "max": 0.194,
+        "over50ms": 0
+      },
+      "algorithmMs": {
+        "count": 75,
+        "median": 9.653,
+        "p95": 29.884,
+        "max": 56.584,
+        "over50ms": 1
+      },
+      "preWriteChecksMs": {
+        "count": 75,
+        "median": 0.682,
+        "p95": 2.113,
+        "max": 12.401,
+        "over50ms": 0
+      },
+      "applyControlAndGuardMs": {
+        "count": 75,
+        "median": 1.802,
+        "p95": 4.497,
+        "max": 40.119,
+        "over50ms": 0
+      },
+      "beforeTickMs": {
+        "count": 75,
+        "median": 3.507,
+        "p95": 14.927,
+        "max": 53.403,
+        "over50ms": 1
+      },
+      "tickAndSnapshotMs": {
+        "count": 75,
+        "median": 13.609,
+        "p95": 23.739,
+        "max": 32.151,
+        "over50ms": 0
+      },
+      "resultMs": {
+        "count": 75,
+        "median": 0.143,
+        "p95": 0.426,
+        "max": 2.559,
+        "over50ms": 0
+      },
+      "totalMs": {
+        "count": 75,
+        "median": 35.818,
+        "p95": 125.855,
+        "max": 241.112,
+        "over50ms": 22
+      }
+    }
+  },
+  "engineLogTail": "th id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\n",
+  "gatewayLogTail": "2026-12-11 10:03:58,978 INFO [aistar.backend] \ufffd\u0536\ufffd\ufffd\ufffd\ufffd\ufffd CARLA \u03b4\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd AISTAR_AUTO_START_CARLA=1 \ufffd\u027f\ufffd\ufffd\ufffd\r\nWARNING: cannot find the type of projection, using default transverse mercator \nWARNING: cannot find the type of projection, using default transverse mercator \n",
+  "managementLogTail": "",
+  "error": "RuntimeError: Native rendered sensor loop did not complete at its bound"
+}

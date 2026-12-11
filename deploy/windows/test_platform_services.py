@@ -95,6 +95,11 @@ class PlatformStartupTests(unittest.TestCase):
         self.server.replies["/api/v1/engine/preflight"]["data"]["checks"][1]["passed"] = False
         self.assertIn("gateway_connected", services.route_problem("carla", "gateway-A", self.origin))
 
+    def test_both_proxies_must_confirm_the_native_startup_world(self):
+        self.preflight()
+        self.assertIsNone(services.route_problem("carla", "gateway-A", self.origin, expected_world=self.source["worldId"]))
+        self.assertIn("identities differ", services.route_problem("carla", "gateway-A", self.origin, expected_world="43"))
+
     def test_demo_never_contacts_gateway(self):
         self.preflight(mode="demo", enabled=False)
         self.assertTrue(services.verify_routes("demo", ui_origin=self.origin))

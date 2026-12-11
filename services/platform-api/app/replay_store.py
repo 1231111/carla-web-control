@@ -15,6 +15,7 @@ import json
 import logging
 import os
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ class ReplayStore(Protocol):
 
 def replay_summary(record: dict) -> dict:
     """从完整记录抽取列表摘要（不含 frames/events，体积小）。"""
-    return {
+    result = {
         "runId": record.get("runId"),
         "recordId": record.get("recordId"),
         "scenarioId": record.get("scenarioId"),
@@ -66,6 +67,32 @@ def replay_summary(record: dict) -> dict:
         "eventCount": len(record.get("events") or []),
         "createdAt": record.get("createdAt"),
     }
+    if record.get("recording") is not None:
+        result["recording"] = record["recording"]
+    return result
+
+
+def write_replay_json(path: Path, payload: dict) -> None:
+    """Commit a complete JSON file without sharing a temporary file name."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+                                prefix=f".{path.name}.", suffix=".tmp", delete=False) as out:
+            tmp = Path(out.name)
+            json.dump(payload, out, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            out.flush()
+            os.fsync(out.fileno())
+        os.replace(tmp, path)
+        if os.name != "nt":
+            directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(directory)
+            finally:
+                os.close(directory)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 class JsonFileReplayStore:
@@ -79,16 +106,13 @@ class JsonFileReplayStore:
         return self.directory / f"{safe}.json"
 
     def save(self, record: dict) -> None:
-        self.directory.mkdir(parents=True, exist_ok=True)
         payload = {
             "format": REPLAY_FILE_FORMAT,
             "formatVersion": REPLAY_FILE_FORMAT_VERSION,
             "record": record,
         }
         path = self._path(str(record.get("runId")))
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
-        os.replace(tmp, path)
+        write_replay_json(path, payload)
 
     def load(self, run_id: str) -> dict:
         path = self._path(run_id)

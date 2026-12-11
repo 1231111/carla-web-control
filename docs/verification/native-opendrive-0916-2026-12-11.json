@@ -1,0 +1,2044 @@
+{
+  "schemaVersion": "1.0",
+  "verifier": "backend/scripts/verify_opendrive_0916.py",
+  "engineVersion": "0.9.16",
+  "environment": "Windows, isolated Unreal 4 shipping engine and matching Python 3.12.14 wheel. NullRHI and rendered diagnostics were run separately.",
+  "nativeCapabilityConfirmed": true,
+  "managedChainConfirmed": false,
+  "managedFinding": "Low rendered Town01_Opt trials confirmed managed OpenDRIVE success twice by polling each original ID after two transient GET 503 responses. One trial independently confirmed matching generated CARLA world ID, map, and gateway source; negative controls and duplicate checks passed. Stage of first post-load failure varied between guarded ego spawn group and independent native readback. No managed spawn, attached camera, or Run is accepted. Native RGB on the pre-load Town01_Opt fixture returned an actual 1280x720 frame. Engine ownership at live port 2000 was read-only and unchanged.",
+  "native": {
+    "schemaVersion": "1.0",
+    "targetVersion": "0.9.16",
+    "scope": "Isolated OpenDRIVE management, gateway and native engine",
+    "rendering": "NullRHI",
+    "managed": false,
+    "passed": true,
+    "stage": "complete",
+    "ports": [
+      24870,
+      24871,
+      24872
+    ],
+    "engineVersion": "0.9.16",
+    "oldWorldId": "13927387086477210667",
+    "oldMap": "Carla/Maps/Town10HD_Opt",
+    "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+    "importBytes": 985,
+    "worldGenerationWallMs": 5820.034,
+    "generatedWorldId": "10532680986931897249",
+    "geometry": {
+      "map": "Carla/Maps/OpenDriveMap",
+      "sourceSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "drivingWaypoints": [
+        {
+          "roadId": 7,
+          "laneId": -1,
+          "s": 10.0,
+          "xyz": [
+            110.0,
+            -98.25,
+            0.0
+          ],
+          "laneWidthM": 3.5
+        },
+        {
+          "roadId": 7,
+          "laneId": -1,
+          "s": 40.0,
+          "xyz": [
+            140.0,
+            -98.25,
+            0.0
+          ],
+          "laneWidthM": 3.5
+        },
+        {
+          "roadId": 7,
+          "laneId": -1,
+          "s": 70.0,
+          "xyz": [
+            170.0,
+            -98.25,
+            0.0
+          ],
+          "laneWidthM": 3.5
+        },
+        {
+          "roadId": 7,
+          "laneId": 1,
+          "s": 10.0,
+          "xyz": [
+            110.0,
+            -101.75,
+            0.0
+          ],
+          "laneWidthM": 3.5
+        },
+        {
+          "roadId": 7,
+          "laneId": 1,
+          "s": 40.0,
+          "xyz": [
+            140.0,
+            -101.75,
+            0.0
+          ],
+          "laneWidthM": 3.5
+        },
+        {
+          "roadId": 7,
+          "laneId": 1,
+          "s": 70.0,
+          "xyz": [
+            170.0,
+            -101.75,
+            0.0
+          ],
+          "laneWidthM": 3.5
+        }
+      ],
+      "offRoadRejected": true
+    },
+    "egoDrive": {
+      "actorId": 25,
+      "blueprint": "vehicle.tesla.model3",
+      "initialFrame": 723,
+      "finalFrame": 749,
+      "displacementM": 0.8996429448535442,
+      "initialXYZ": [
+        112.0,
+        -98.25,
+        -0.014048270881175995
+      ],
+      "finalXYZ": [
+        112.89964294433594,
+        -98.25003051757812,
+        0.00139446253888309
+      ],
+      "roadId": 7,
+      "laneId": -1,
+      "roadTravelM": 0.8996429443359375
+    }
+  },
+  "managed": {
+    "schemaVersion": "1.0",
+    "targetVersion": "0.9.16",
+    "scope": "Isolated OpenDRIVE management, gateway and native engine",
+    "rendering": "NullRHI",
+    "managed": true,
+    "passed": false,
+    "stage": "managed-import-and-generate",
+    "ports": [
+      24870,
+      24871,
+      24872,
+      24873,
+      24874,
+      24875
+    ],
+    "engineVersion": "0.9.16",
+    "oldWorldId": "8445710281755095836",
+    "oldMap": "Carla/Maps/Town10HD_Opt",
+    "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+    "importBytes": 985,
+    "import": {
+      "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "fileName": "native-opendrive-acceptance.xodr",
+      "format": "OpenDRIVE",
+      "revision": "1.4",
+      "bytes": 985,
+      "mapReference": null,
+      "roads": 1,
+      "junctions": 0,
+      "entities": 0,
+      "stories": 0
+    },
+    "initialGateway": {
+      "gatewayId": "ff336066-dc17-4932-939d-427b791a6408",
+      "source": {
+        "worldId": "8445710281755095836",
+        "egoId": null,
+        "cameraId": 25
+      },
+      "sensors": [
+        {
+          "kind": "camera",
+          "sensorId": null,
+          "parentId": null,
+          "generation": null
+        },
+        {
+          "kind": "gnss",
+          "sensorId": null,
+          "parentId": null,
+          "generation": null
+        },
+        {
+          "kind": "imu",
+          "sensorId": null,
+          "parentId": null,
+          "generation": null
+        },
+        {
+          "kind": "lidar",
+          "sensorId": null,
+          "parentId": null,
+          "generation": null
+        },
+        {
+          "kind": "radar",
+          "sensorId": null,
+          "parentId": null,
+          "generation": null
+        },
+        {
+          "kind": "ultrasonic",
+          "sensorId": null,
+          "parentId": null,
+          "generation": null
+        }
+      ]
+    },
+    "wrongExpectedSource": {
+      "http": 409,
+      "nativeWorldUnchanged": true,
+      "response": {}
+    },
+    "tamperedOriginal": {
+      "http": 400,
+      "nativeWorldUnchanged": true,
+      "response": {}
+    },
+    "gatewayWrongDigest": {
+      "http": 400,
+      "nativeWorldUnchanged": true
+    },
+    "load": {
+      "admitted": {
+        "requestId": "ebcf1203-3d13-4909-ae7c-c3847cd4fd2a",
+        "operationId": "op-ecc750f72a",
+        "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "status": "pending",
+        "code": null,
+        "world": null
+      },
+      "terminal": {
+        "requestId": "ebcf1203-3d13-4909-ae7c-c3847cd4fd2a",
+        "operationId": "op-ecc750f72a",
+        "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "status": "rejected",
+        "code": "opendrive_native_precheck_failed",
+        "world": null
+      },
+      "wallMs": 30092.007
+    },
+    "engineLogTail": "",
+    "gatewayLogTail": "2026-12-11 09:45:26,207 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\n",
+    "managementLogTail": "",
+    "error": "RuntimeError: Managed receipt did not verify generated road source: {'requestId': 'ebcf1203-3d13-4909-ae7c-c3847cd4fd2a', 'operationId': 'op-ecc750f72a', 'sha256': '7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc', 'status': 'rejected', 'code': 'opendrive_native_precheck_failed', 'world': None}"
+  },
+  "renderedDiagnostics": {
+    "low": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "managed": true,
+      "passed": false,
+      "stage": "isolated-engine",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          18312
+        ],
+        "24871": [
+          18312
+        ],
+        "24872": [
+          18312
+        ]
+      },
+      "engineLogTail": "",
+      "error": "RuntimeError: Isolated CARLA did not become ready: RuntimeError: time-out of 2000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870"
+    },
+    "mediumD3d11": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Medium/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "isolated-engine",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "engineRenderArguments": [
+        "-quality-level=Medium",
+        "-carla-rpc-port=24870",
+        "-RenderOffScreen",
+        "-nosound",
+        "-benchmark",
+        "-fps=30",
+        "-ResX=960",
+        "-ResY=540",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          23564
+        ],
+        "24871": [
+          23564
+        ],
+        "24872": [
+          23564
+        ]
+      },
+      "engineLogTail": "[2026.12.11-01.55.16:088][  0]LogMemory: Platform Memory Stats for WindowsNoEditor\r\n[2026.12.11-01.55.16:088][  0]LogMemory: Process Physical Memory: 75.01 MB used, 75.01 MB peak\r\n[2026.12.11-01.55.16:088][  0]LogMemory: Process Virtual Memory: 79.02 MB used, 79.02 MB peak\r\n[2026.12.11-01.55.16:088][  0]LogMemory: Physical Memory: 19486.03 MB used,  12763.60 MB free, 32249.63 MB total\r\n[2026.12.11-01.55.16:088][  0]LogMemory: Virtual Memory: 134206904.00 MB used,  10825.12 MB free, 134217728.00 MB total\r\n",
+      "error": "RuntimeError: Isolated CARLA did not become ready: RuntimeError: time-out of 2000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870"
+    },
+    "mediumD3d11FreshClient": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Medium/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "managed-import-and-generate",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "engineRenderArguments": [
+        "-quality-level=Medium",
+        "-carla-rpc-port=24870",
+        "-RenderOffScreen",
+        "-nosound",
+        "-benchmark",
+        "-fps=30",
+        "-ResX=960",
+        "-ResY=540",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 11
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "7231652226985928868",
+      "oldMap": "Carla/Maps/Town10HD_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          8084
+        ],
+        "24871": [
+          8084
+        ],
+        "24872": [
+          8084
+        ]
+      },
+      "engineLogTail": "[2026.12.11-01.57.49:742][  0]LogMemory: Platform Memory Stats for WindowsNoEditor\r\n[2026.12.11-01.57.49:742][  0]LogMemory: Process Physical Memory: 74.44 MB used, 74.44 MB peak\r\n[2026.12.11-01.57.49:742][  0]LogMemory: Process Virtual Memory: 78.80 MB used, 78.80 MB peak\r\n[2026.12.11-01.57.49:742][  0]LogMemory: Physical Memory: 20107.91 MB used,  12141.72 MB free, 32249.63 MB total\r\n[2026.12.11-01.57.49:742][  0]LogMemory: Virtual Memory: 134207168.00 MB used,  10559.68 MB free, 134217728.00 MB total\r\nINFO:  Listening at  0.0.0.0:24872 \r\n[2026.12.11-01.58.08:060][111]g.TimeoutForBlockOnRenderFence = \"300000\"\r\n",
+      "gatewayLogTail": "2026-12-11 09:58:06,675 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\n",
+      "error": "TimeoutError: timed out"
+    },
+    "mediumD3d11FreshClientLightweightQueue": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Medium/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "managed-import-and-generate",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "engineRenderArguments": [
+        "-quality-level=Medium",
+        "-carla-rpc-port=24870",
+        "-RenderOffScreen",
+        "-nosound",
+        "-benchmark",
+        "-fps=30",
+        "-ResX=960",
+        "-ResY=540",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 12
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "13702231486029579372",
+      "oldMap": "Carla/Maps/Town10HD_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "import": {
+        "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "fileName": "native-opendrive-acceptance.xodr",
+        "format": "OpenDRIVE",
+        "revision": "1.4",
+        "bytes": 985,
+        "mapReference": null,
+        "roads": 1,
+        "junctions": 0,
+        "entities": 0,
+        "stories": 0
+      },
+      "initialGateway": {
+        "gatewayId": "107b5d5f-2d69-426a-9932-06675c2f054f",
+        "source": {
+          "worldId": "13702231486029579372",
+          "egoId": null,
+          "cameraId": 25
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "gnss",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "imu",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "lidar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "radar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "ultrasonic",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          }
+        ]
+      },
+      "wrongExpectedSource": {
+        "http": 409,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "tamperedOriginal": {
+        "http": 400,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "gatewayWrongDigest": {
+        "http": 400,
+        "nativeWorldUnchanged": true
+      },
+      "load": {
+        "admitted": {
+          "requestId": "8d4332d5-17ee-4eba-80f7-12da7bb7d4af",
+          "operationId": "op-fc927bdab7",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "pending",
+          "code": null,
+          "world": null
+        },
+        "terminal": {
+          "requestId": "8d4332d5-17ee-4eba-80f7-12da7bb7d4af",
+          "operationId": "op-fc927bdab7",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "rejected",
+          "code": "opendrive_native_precheck_failed",
+          "world": null
+        },
+        "wallMs": 30098.882
+      },
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          24428
+        ],
+        "24871": [
+          24428
+        ],
+        "24872": [
+          24428
+        ]
+      },
+      "engineLogTail": "[2026.12.11-02.00.38:664][  0]LogMemory: Platform Memory Stats for WindowsNoEditor\r\n[2026.12.11-02.00.38:664][  0]LogMemory: Process Physical Memory: 75.07 MB used, 75.07 MB peak\r\n[2026.12.11-02.00.38:664][  0]LogMemory: Process Virtual Memory: 79.17 MB used, 79.17 MB peak\r\n[2026.12.11-02.00.38:664][  0]LogMemory: Physical Memory: 20112.14 MB used,  12137.49 MB free, 32249.63 MB total\r\n[2026.12.11-02.00.38:664][  0]LogMemory: Virtual Memory: 134207376.00 MB used,  10354.28 MB free, 134217728.00 MB total\r\nINFO:  Listening at  0.0.0.0:24872 \r\n[2026.12.11-02.01.02:336][167]g.TimeoutForBlockOnRenderFence = \"300000\"\r\n",
+      "gatewayLogTail": "2026-12-11 10:00:58,641 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\n",
+      "managementLogTail": "",
+      "error": "RuntimeError: Managed receipt did not verify generated road source: {'requestId': '8d4332d5-17ee-4eba-80f7-12da7bb7d4af', 'operationId': 'op-fc927bdab7', 'sha256': '7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc', 'status': 'rejected', 'code': 'opendrive_native_precheck_failed', 'world': None}"
+    }
+  },
+  "runtimeScope": "This is OpenDRIVE workflow evidence, not a simulation throughput claim. The live CARLA and gateway were not used.",
+  "lightweightMapDiagnostics": {
+    "resourceAbortTown10": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Medium/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": false,
+      "passed": false,
+      "stage": "isolated-engine",
+      "ports": [
+        24870,
+        24871,
+        24872
+      ],
+      "engineRenderArguments": [
+        "-quality-level=Medium",
+        "-carla-rpc-port=24870",
+        "-RenderOffScreen",
+        "-nosound",
+        "-benchmark",
+        "-fps=30",
+        "-ResX=960",
+        "-ResY=540",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput",
+        "-norhithread"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 1724772352,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "aborted": "available physical memory fell below 2 GiB"
+      },
+      "engineStartupProbe": {
+        "lastPhase": "getServerVersion",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870"
+      },
+      "engineExitCodeBeforeCleanup": 1,
+      "engineListenersBeforeCleanup": {
+        "24870": [],
+        "24871": [],
+        "24872": []
+      },
+      "engineLogTail": "[2026.12.11-04.44.27:420][  0]LogMemory: Platform Memory Stats for WindowsNoEditor\r\n[2026.12.11-04.44.27:420][  0]LogMemory: Process Physical Memory: 74.61 MB used, 74.61 MB peak\r\n[2026.12.11-04.44.27:420][  0]LogMemory: Process Virtual Memory: 78.79 MB used, 78.79 MB peak\r\n[2026.12.11-04.44.27:420][  0]LogMemory: Physical Memory: 24593.90 MB used,  7655.73 MB free, 32249.63 MB total\r\n[2026.12.11-04.44.27:420][  0]LogMemory: Virtual Memory: 134208208.00 MB used,  9523.73 MB free, 134217728.00 MB total\r\n",
+      "error": "RuntimeError: Isolated CARLA 0.9.16 exited early: 1"
+    },
+    "positionalMapIgnored": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": false,
+      "passed": false,
+      "stage": "isolated-engine",
+      "ports": [
+        24870,
+        24871,
+        24872
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 2928128000,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.219,
+            "availablePhysicalBytes": 10882568192,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 4.485,
+            "availablePhysicalBytes": 8306061312,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 14.016,
+            "availablePhysicalBytes": 3856912384,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 18.516,
+            "availablePhysicalBytes": 2928128000,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 15
+      },
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          4364
+        ],
+        "24871": [
+          4364
+        ],
+        "24872": [
+          4364
+        ]
+      },
+      "engineLogTail": "[2026.12.11-04.50.34:576][  0]LogMemory: Platform Memory Stats for WindowsNoEditor\r\n[2026.12.11-04.50.34:576][  0]LogMemory: Process Physical Memory: 75.47 MB used, 75.47 MB peak\r\n[2026.12.11-04.50.34:576][  0]LogMemory: Process Virtual Memory: 79.38 MB used, 79.38 MB peak\r\n[2026.12.11-04.50.34:576][  0]LogMemory: Physical Memory: 22005.77 MB used,  10243.86 MB free, 32249.63 MB total\r\n[2026.12.11-04.50.34:576][  0]LogMemory: Virtual Memory: 134208224.00 MB used,  9502.11 MB free, 134217728.00 MB total\r\n[2026.12.11-04.50.40:450][  0]r.DefaultFeature.MotionBlur = \"0\"\r\n[2026.12.11-04.50.40:450][  0]r.DefaultFeature.Bloom = \"0\"\r\n[2026.12.11-04.50.40:450][  0]r.DefaultFeature.AmbientOcclusion = \"0\"\r\n[2026.12.11-04.50.40:450][  0]r.AmbientOcclusionLevels = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.DefaultFeature.AmbientOcclusionStaticFraction = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.RHICmdBypass = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.DefaultFeature.AntiAliasing = \"1\"\r\n[2026.12.11-04.50.40:451][  0]r.Streaming.PoolSize = \"2000\"\r\n[2026.12.11-04.50.40:451][  0]r.HZBOcclusion = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.MinScreenRadiusForLights = \"0.03\"\r\n[2026.12.11-04.50.40:451][  0]r.SeparateTranslucency = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.FinishCurrentFrame = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.MotionBlurQuality = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.PostProcessAAQuality = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.BloomQuality = \"1\"\r\n[2026.12.11-04.50.40:451][  0]r.SSR.Quality = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.DepthOfFieldQuality = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.SceneColorFormat = \"2\"\r\n[2026.12.11-04.50.40:451][  0]r.TranslucencyVolumeBlur = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.TranslucencyLightingVolumeDim = \"4\"\r\n[2026.12.11-04.50.40:451][  0]r.MaxAnisotropy = \"8\"\r\n[2026.12.11-04.50.40:451][  0]r.LensFlareQuality = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.SceneColorFringeQuality = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.FastBlurThreshold = \"0\"\r\n[2026.12.11-04.50.40:451][  0]r.SSR.MaxRoughness = \"0.1\"\r\n[2026.12.11-04.50.40:451][  0]r.AllowOcclusionQueries = \"1\"\r\n[2026.12.11-04.50.41:178][  0]r.EarlyZPass = \"2\"\r\n[2026.12.11-04.50.41:179][  0]foliage.DitheredLOD = \"0\"\r\n[2026.12.11-04.50.41:179][  0]sg.PostProcessQuality = \"0\"\r\n[2026.12.11-04.50.41:179][  0]sg.ShadowQuality = \"0\"\r\n[2026.12.11-04.50.41:233][  0]sg.TextureQuality = \"0\"\r\n[2026.12.11-04.50.41:233][  0]sg.EffectsQuality = \"0\"\r\n[2026.12.11-04.50.41:238][  0]sg.FoliageQuality = \"0\"\r\n[2026.12.11-04.50.41:238][  0]foliage.DensityScale = \"0\"\r\n[2026.12.11-04.50.41:238][  0]grass.densityScale = \"0.0\"\r\n[2026.12.11-04.50.41:238][  0]r.TranslucentLightingVolume = \"0\"\r\n[2026.12.11-04.50.41:239][  0]r.LightShaftDownSampleFactor = \"4\"\r\n[2026.12.11-04.50.41:239][  0]r.DefaultFeature.AutoExposure = \"1\"\r\n",
+      "error": "RuntimeError: CARLA ignored the requested fixture startup map"
+    },
+    "nativeRgbTown01": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": false,
+      "passed": true,
+      "stage": "complete",
+      "ports": [
+        24870,
+        24871,
+        24872
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 3717427200,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.25,
+            "availablePhysicalBytes": 11786711040,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 4.516,
+            "availablePhysicalBytes": 8795803648,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 13.266,
+            "availablePhysicalBytes": 5186318336,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 18.719,
+            "availablePhysicalBytes": 3717427200,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 22.891,
+            "availablePhysicalBytes": 7104962560,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 27.079,
+            "availablePhysicalBytes": 7509401600,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 31.282,
+            "availablePhysicalBytes": 7371866112,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 14
+      },
+      "startupMapConfirmed": {
+        "worldId": "10036778525192765597",
+        "name": "Carla/Maps/Town01_Opt"
+      },
+      "engineVersion": "0.9.16",
+      "rgbProbe": [
+        {
+          "action": "before-sensors",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 35,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 59.301
+        },
+        {
+          "action": "spawn-spectator-gnss",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 40,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 19.697
+        },
+        {
+          "action": "spawn-attached-native-rgb",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 42,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 14.624
+        },
+        {
+          "action": "listen-native-rgb",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 44,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 191.461
+        },
+        {
+          "action": "wait-for-native-rgb",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 47,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 79.494
+        },
+        {
+          "action": "stop-native-rgb",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 48,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 28.122
+        },
+        {
+          "action": "destroy-native-rgb",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 50,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 36.669
+        },
+        {
+          "action": "destroy-spectator-gnss",
+          "confirmedWorld": "10036778525192765597",
+          "snapshotFrame": 52,
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "wallMs": 25.891
+        }
+      ],
+      "rgbProbeImage": {
+        "frame": 44,
+        "width": 1280,
+        "height": 720
+      }
+    },
+    "managedTown01": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "managed-import-and-generate",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 4078592000,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.235,
+            "availablePhysicalBytes": 12147478528,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 4.469,
+            "availablePhysicalBytes": 9589731328,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 13.938,
+            "availablePhysicalBytes": 5020520448,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 18.703,
+            "availablePhysicalBytes": 4078592000,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 22.907,
+            "availablePhysicalBytes": 7672721408,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 27.157,
+            "availablePhysicalBytes": 7096918016,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 31.453,
+            "availablePhysicalBytes": 7067774976,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 35.641,
+            "availablePhysicalBytes": 6780198912,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 39.875,
+            "availablePhysicalBytes": 6785200128,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 13
+      },
+      "startupMapConfirmed": {
+        "worldId": "5999022938246384885",
+        "name": "Carla/Maps/Town01_Opt"
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "5999022938246384885",
+      "oldMap": "Carla/Maps/Town01_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "import": {
+        "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "fileName": "native-opendrive-acceptance.xodr",
+        "format": "OpenDRIVE",
+        "revision": "1.4",
+        "bytes": 985,
+        "mapReference": null,
+        "roads": 1,
+        "junctions": 0,
+        "entities": 0,
+        "stories": 0
+      },
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          31516
+        ],
+        "24871": [
+          31516
+        ],
+        "24872": [
+          31516
+        ]
+      },
+      "engineLogTail": "03\"\r\n[2026.12.11-04.54.32:230][  0]r.SeparateTranslucency = \"0\"\r\n[2026.12.11-04.54.32:230][  0]r.FinishCurrentFrame = \"0\"\r\n[2026.12.11-04.54.32:230][  0]r.MotionBlurQuality = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.PostProcessAAQuality = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.BloomQuality = \"1\"\r\n[2026.12.11-04.54.32:231][  0]r.SSR.Quality = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.DepthOfFieldQuality = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.SceneColorFormat = \"2\"\r\n[2026.12.11-04.54.32:231][  0]r.TranslucencyVolumeBlur = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.TranslucencyLightingVolumeDim = \"4\"\r\n[2026.12.11-04.54.32:231][  0]r.MaxAnisotropy = \"8\"\r\n[2026.12.11-04.54.32:231][  0]r.LensFlareQuality = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.SceneColorFringeQuality = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.FastBlurThreshold = \"0\"\r\n[2026.12.11-04.54.32:231][  0]r.SSR.MaxRoughness = \"0.1\"\r\n[2026.12.11-04.54.32:231][  0]r.AllowOcclusionQueries = \"1\"\r\n[2026.12.11-04.54.32:469][  0]r.EarlyZPass = \"2\"\r\n[2026.12.11-04.54.32:470][  0]foliage.DitheredLOD = \"0\"\r\n[2026.12.11-04.54.32:470][  0]sg.PostProcessQuality = \"0\"\r\n[2026.12.11-04.54.32:470][  0]sg.ShadowQuality = \"0\"\r\n[2026.12.11-04.54.32:531][  0]sg.TextureQuality = \"0\"\r\n[2026.12.11-04.54.32:532][  0]sg.EffectsQuality = \"0\"\r\n[2026.12.11-04.54.32:538][  0]sg.FoliageQuality = \"0\"\r\n[2026.12.11-04.54.32:539][  0]foliage.DensityScale = \"0\"\r\n[2026.12.11-04.54.32:539][  0]grass.densityScale = \"0.0\"\r\n[2026.12.11-04.54.32:539][  0]r.TranslucentLightingVolume = \"0\"\r\n[2026.12.11-04.54.32:539][  0]r.LightShaftDownSampleFactor = \"4\"\r\n[2026.12.11-04.54.32:539][  0]r.DefaultFeature.AutoExposure = \"1\"\r\nINFO:  Listening at  0.0.0.0:24872 \r\nINFO:  session 0 : error sending data : Զ������ǿ�ȹر���һ�����е����ӡ� \r\n[2026.12.11-04.54.49:338][ 13]r.DefaultFeature.MotionBlur = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.DefaultFeature.Bloom = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.DefaultFeature.AmbientOcclusion = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.AmbientOcclusionLevels = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.DefaultFeature.AmbientOcclusionStaticFraction = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.RHICmdBypass = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.DefaultFeature.AntiAliasing = \"1\"\r\n[2026.12.11-04.54.49:338][ 13]r.Streaming.PoolSize = \"2000\"\r\n[2026.12.11-04.54.49:338][ 13]r.HZBOcclusion = \"0\"\r\n[2026.12.11-04.54.49:338][ 13]r.MinScreenRadiusForLights = \"0.01\"\r\n[2026.12.11-04.54.49:338][ 13]r.SeparateTranslucency = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.FinishCurrentFrame = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.MotionBlurQuality = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.PostProcessAAQuality = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.BloomQuality = \"1\"\r\n[2026.12.11-04.54.49:339][ 13]r.SSR.Quality = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.DepthOfFieldQuality = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.SceneColorFormat = \"2\"\r\n[2026.12.11-04.54.49:339][ 13]r.TranslucencyVolumeBlur = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.TranslucencyLightingVolumeDim = \"4\"\r\n[2026.12.11-04.54.49:339][ 13]r.MaxAnisotropy = \"8\"\r\n[2026.12.11-04.54.49:339][ 13]r.LensFlareQuality = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.SceneColorFringeQuality = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.FastBlurThreshold = \"0\"\r\n[2026.12.11-04.54.49:339][ 13]r.SSR.MaxRoughness = \"0.1\"\r\n[2026.12.11-04.54.49:339][ 13]r.AllowOcclusionQueries = \"1\"\r\n[2026.12.11-04.54.49:494][ 13]r.EarlyZPass = \"2\"\r\n[2026.12.11-04.54.49:495][ 13]foliage.DitheredLOD = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]sg.PostProcessQuality = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]sg.ShadowQuality = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]sg.TextureQuality = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]sg.EffectsQuality = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]sg.FoliageQuality = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]foliage.DensityScale = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]grass.densityScale = \"0.0\"\r\n[2026.12.11-04.54.49:495][ 13]r.TranslucentLightingVolume = \"0\"\r\n[2026.12.11-04.54.49:495][ 13]r.LightShaftDownSampleFactor = \"4\"\r\n[2026.12.11-04.54.49:495][ 13]r.DefaultFeature.AutoExposure = \"1\"\r\n[2026.12.11-04.54.58:418][864]g.TimeoutForBlockOnRenderFence = \"300000\"\r\n",
+      "gatewayLogTail": "2026-12-11 12:54:55,646 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\n",
+      "managementLogTail": "",
+      "error": "TimeoutError: timed out"
+    },
+    "managedTown01BeforeReceiptRecovery": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "managed-import-and-generate",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 4242620416,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.234,
+            "availablePhysicalBytes": 12279320576,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 4.484,
+            "availablePhysicalBytes": 9507553280,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 13.812,
+            "availablePhysicalBytes": 5350731776,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 18.546,
+            "availablePhysicalBytes": 4242620416,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 22.765,
+            "availablePhysicalBytes": 8060821504,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 26.953,
+            "availablePhysicalBytes": 7338696704,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 31.187,
+            "availablePhysicalBytes": 7307124736,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 35.39,
+            "availablePhysicalBytes": 6832435200,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 13
+      },
+      "startupMapConfirmed": {
+        "worldId": "8072841777330020293",
+        "name": "Carla/Maps/Town01_Opt"
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "8072841777330020293",
+      "oldMap": "Carla/Maps/Town01_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "loadProbeStage": "management-activation-readback",
+      "import": {
+        "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "fileName": "native-opendrive-acceptance.xodr",
+        "format": "OpenDRIVE",
+        "revision": "1.4",
+        "bytes": 985,
+        "mapReference": null,
+        "roads": 1,
+        "junctions": 0,
+        "entities": 0,
+        "stories": 0
+      },
+      "initialGateway": {
+        "gatewayId": "2b280cc6-8c02-4b00-919d-612a6333e105",
+        "source": {
+          "worldId": "8072841777330020293",
+          "egoId": null,
+          "cameraId": 193
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "gnss",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "imu",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "lidar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "radar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "ultrasonic",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          }
+        ]
+      },
+      "wrongExpectedSource": {
+        "http": 409,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "tamperedOriginal": {
+        "http": 400,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "gatewayWrongDigest": {
+        "http": 400,
+        "nativeWorldUnchanged": true
+      },
+      "nativePreActivation": {
+        "existingClient": {
+          "stage": "complete",
+          "worldId": "8072841777330020293",
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "frame": 1062,
+          "wallMs": 7.349
+        },
+        "freshClient": {
+          "stage": "complete",
+          "worldId": "8072841777330020293",
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "frame": 1069,
+          "wallMs": 127.94
+        }
+      },
+      "load": {
+        "admitted": {
+          "requestId": "3aad64a7-2eb5-4c73-96d1-fd704604a57b",
+          "operationId": "op-8ba67e263f",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "pending",
+          "code": null,
+          "world": null
+        }
+      },
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          28748
+        ],
+        "24871": [
+          28748
+        ],
+        "24872": [
+          28748
+        ]
+      },
+      "engineLogTail": " id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\n",
+      "gatewayLogTail": "2026-12-11 12:59:27,130 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\n",
+      "managementLogTail": "",
+      "error": "RuntimeError: /api/v1/scenarios/source-files/7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc/load-opendrive/3aad64a7-2eb5-4c73-96d1-fd704604a57b returned HTTP 503: {'code': 503, 'message': 'gateway_execution_unreachable', 'data': {}, 'traceId': '13555574-9c52-4786-a5a3-77dbee590240'}"
+    },
+    "managedSameIdActivation": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "generated-world-gateway-spawn",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 5946261504,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.36,
+            "availablePhysicalBytes": 13928493056,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 4.579,
+            "availablePhysicalBytes": 12588773376,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 14.157,
+            "availablePhysicalBytes": 7245934592,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 19.875,
+            "availablePhysicalBytes": 5946261504,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 24.157,
+            "availablePhysicalBytes": 9810825216,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 28.391,
+            "availablePhysicalBytes": 9147457536,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 32.594,
+            "availablePhysicalBytes": 8681451520,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 36.86,
+            "availablePhysicalBytes": 9536094208,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 41.172,
+            "availablePhysicalBytes": 8834592768,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 45.563,
+            "availablePhysicalBytes": 8557039616,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 49.907,
+            "availablePhysicalBytes": 9086001152,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 13
+      },
+      "startupMapConfirmed": {
+        "worldId": "11434080824894530026",
+        "name": "Carla/Maps/Town01_Opt"
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "11434080824894530026",
+      "oldMap": "Carla/Maps/Town01_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "loadProbeStage": "complete",
+      "import": {
+        "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "fileName": "native-opendrive-acceptance.xodr",
+        "format": "OpenDRIVE",
+        "revision": "1.4",
+        "bytes": 985,
+        "mapReference": null,
+        "roads": 1,
+        "junctions": 0,
+        "entities": 0,
+        "stories": 0
+      },
+      "initialGateway": {
+        "gatewayId": "b6e5e4f1-6a36-4940-ab6e-2b9787cdc1e5",
+        "source": {
+          "worldId": "11434080824894530026",
+          "egoId": null,
+          "cameraId": 193
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "gnss",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "imu",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "lidar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "radar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "ultrasonic",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          }
+        ]
+      },
+      "wrongExpectedSource": {
+        "http": 409,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "tamperedOriginal": {
+        "http": 400,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "gatewayWrongDigest": {
+        "http": 400,
+        "nativeWorldUnchanged": true
+      },
+      "nativePreActivation": {
+        "existingClient": {
+          "stage": "complete",
+          "worldId": "11434080824894530026",
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "frame": 1003,
+          "wallMs": 4.831
+        },
+        "freshClient": {
+          "stage": "complete",
+          "worldId": "11434080824894530026",
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "frame": 1011,
+          "wallMs": 119.424
+        }
+      },
+      "load": {
+        "admitted": {
+          "requestId": "5b6d41ad-3775-4894-8179-9e5ac6fc91bf",
+          "operationId": "op-70b962f276",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "pending",
+          "code": null,
+          "world": null
+        },
+        "receiptReadAvailability": {
+          "attempts": 6,
+          "transientFailures": [
+            {
+              "http": 503,
+              "reason": "gateway_execution_unreachable"
+            },
+            {
+              "http": 503,
+              "reason": "gateway_execution_unreachable"
+            }
+          ]
+        },
+        "terminal": {
+          "requestId": "5b6d41ad-3775-4894-8179-9e5ac6fc91bf",
+          "operationId": "op-70b962f276",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "succeeded",
+          "code": null,
+          "world": {
+            "worldId": "10285853547602156463",
+            "mapName": "Carla/Maps/OpenDriveMap",
+            "opendriveSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc"
+          }
+        },
+        "wallMs": 6089.424
+      },
+      "adoptedGateway": {
+        "gatewayId": "b6e5e4f1-6a36-4940-ab6e-2b9787cdc1e5",
+        "source": {
+          "worldId": "10285853547602156463",
+          "egoId": null,
+          "cameraId": 196
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "gnss",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "imu",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "lidar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "radar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "ultrasonic",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          }
+        ]
+      },
+      "duplicateActivation": {
+        "sameReceipt": true,
+        "nativeWorldUnchanged": true
+      },
+      "staleSourceAfterLoad": {
+        "http": 409,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "recommendedSpawnPoints": 1,
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          32408
+        ],
+        "24871": [
+          32408
+        ],
+        "24872": [
+          32408
+        ]
+      },
+      "engineLogTail": " id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\n",
+      "gatewayLogTail": "2026-12-11 13:03:36,045 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\nINFO:  Found the required file in cache!  Carla/Maps/Nav/Town01_Opt.bin \nWARNING: cannot parse georeference: ''. Using default values. \n",
+      "managementLogTail": "",
+      "error": "TimeoutError: timed out"
+    },
+    "managedSameIdActivationRepeat": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "managed-import-and-generate",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 5786955776,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.39,
+            "availablePhysicalBytes": 13672624128,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 4.656,
+            "availablePhysicalBytes": 11697016832,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 13.062,
+            "availablePhysicalBytes": 7075782656,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 17.672,
+            "availablePhysicalBytes": 5786955776,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 21.89,
+            "availablePhysicalBytes": 7235948544,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 26.109,
+            "availablePhysicalBytes": 8604082176,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 30.422,
+            "availablePhysicalBytes": 8745512960,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 34.687,
+            "availablePhysicalBytes": 8311787520,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 38.953,
+            "availablePhysicalBytes": 8388464640,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 43.234,
+            "availablePhysicalBytes": 8596062208,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 47.562,
+            "availablePhysicalBytes": 8760209408,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 51.937,
+            "availablePhysicalBytes": 8822050816,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 56.281,
+            "availablePhysicalBytes": 8816885760,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 60.656,
+            "availablePhysicalBytes": 8813985792,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 65.047,
+            "availablePhysicalBytes": 8822632448,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 12
+      },
+      "startupMapConfirmed": {
+        "worldId": "14787118650896034218",
+        "name": "Carla/Maps/Town01_Opt"
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "14787118650896034218",
+      "oldMap": "Carla/Maps/Town01_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "loadProbeStage": "management-activation-readback",
+      "import": {
+        "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "fileName": "native-opendrive-acceptance.xodr",
+        "format": "OpenDRIVE",
+        "revision": "1.4",
+        "bytes": 985,
+        "mapReference": null,
+        "roads": 1,
+        "junctions": 0,
+        "entities": 0,
+        "stories": 0
+      },
+      "initialGateway": {
+        "gatewayId": "1dbe1bc1-e13e-42c6-af5e-bbb130037126",
+        "source": {
+          "worldId": "14787118650896034218",
+          "egoId": null,
+          "cameraId": 193
+        },
+        "sensors": [
+          {
+            "kind": "camera",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "gnss",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "imu",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "lidar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "radar",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          },
+          {
+            "kind": "ultrasonic",
+            "sensorId": null,
+            "parentId": null,
+            "generation": null
+          }
+        ]
+      },
+      "wrongExpectedSource": {
+        "http": 409,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "tamperedOriginal": {
+        "http": 400,
+        "nativeWorldUnchanged": true,
+        "response": {}
+      },
+      "gatewayWrongDigest": {
+        "http": 400,
+        "nativeWorldUnchanged": true
+      },
+      "nativePreActivation": {
+        "existingClient": {
+          "stage": "complete",
+          "worldId": "14787118650896034218",
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "frame": 1055,
+          "wallMs": 3.812
+        },
+        "freshClient": {
+          "stage": "complete",
+          "worldId": "14787118650896034218",
+          "synchronousMode": false,
+          "noRenderingMode": false,
+          "frame": 1063,
+          "wallMs": 143.122
+        }
+      },
+      "load": {
+        "admitted": {
+          "requestId": "d940fa88-4fb0-4632-b0cb-452bd007610c",
+          "operationId": "op-d74890465b",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "pending",
+          "code": null,
+          "world": null
+        },
+        "receiptReadAvailability": {
+          "attempts": 5,
+          "transientFailures": [
+            {
+              "http": 503,
+              "reason": "gateway_execution_unreachable"
+            },
+            {
+              "http": 503,
+              "reason": "gateway_execution_unreachable"
+            }
+          ]
+        },
+        "terminal": {
+          "requestId": "d940fa88-4fb0-4632-b0cb-452bd007610c",
+          "operationId": "op-d74890465b",
+          "sha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+          "status": "succeeded",
+          "code": null,
+          "world": {
+            "worldId": "10752686291344302984",
+            "mapName": "Carla/Maps/OpenDriveMap",
+            "opendriveSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc"
+          }
+        },
+        "wallMs": 6796.642
+      },
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          37056
+        ],
+        "24871": [
+          37056
+        ],
+        "24872": [
+          37056
+        ]
+      },
+      "engineLogTail": " id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id 3 \r\nERROR: Invalid session: no stream available with id ",
+      "gatewayLogTail": "2026-12-11 13:06:19,348 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\nINFO:  Found the required file in cache!  Carla/Maps/Nav/Town01_Opt.bin \nWARNING: cannot parse georeference: ''. Using default values. \n",
+      "managementLogTail": "",
+      "error": "RuntimeError: time-out of 25000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+      "parallelSoftwareRegression": "Management API software suite ran concurrently. This is a compatibility check, without a throughput claim."
+    },
+    "managedWithFreshPostLoadClientRetest": {
+      "schemaVersion": "1.0",
+      "targetVersion": "0.9.16",
+      "scope": "Isolated OpenDRIVE management, gateway and native engine",
+      "rendering": "Low/RenderOffScreen",
+      "explicitD3d11": true,
+      "managed": true,
+      "passed": false,
+      "stage": "managed-import-and-generate",
+      "ports": [
+        24870,
+        24871,
+        24872,
+        24873,
+        24874,
+        24875
+      ],
+      "requestedStartupMap": "Town01_Opt",
+      "engineRenderArguments": [
+        "-RenderOffScreen",
+        "-norhithread",
+        "-quality-level=Low",
+        "-ResX=640",
+        "-ResY=360",
+        "-benchmark",
+        "-fps=30",
+        "-nosound",
+        "-carla-rpc-port=24870",
+        "-d3d11",
+        "-log",
+        "-stdout",
+        "-FullStdOutLogOutput"
+      ],
+      "resourceGuard": {
+        "minimumAvailablePhysicalBytes": 4658663424,
+        "observedLiveOwnersAtStart": [
+          29028
+        ],
+        "samples": [
+          {
+            "elapsedSec": 0.578,
+            "availablePhysicalBytes": 12295811072,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 5.359,
+            "availablePhysicalBytes": 11506749440,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 9.843,
+            "availablePhysicalBytes": 9678839808,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 20.531,
+            "availablePhysicalBytes": 6290956288,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 27.359,
+            "availablePhysicalBytes": 5214781440,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 31.984,
+            "availablePhysicalBytes": 4658663424,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 37.109,
+            "availablePhysicalBytes": 8236507136,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 41.531,
+            "availablePhysicalBytes": 8244682752,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 46.312,
+            "availablePhysicalBytes": 7890464768,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 50.937,
+            "availablePhysicalBytes": 7832334336,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 55.453,
+            "availablePhysicalBytes": 7789023232,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 60.218,
+            "availablePhysicalBytes": 7479279616,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 64.625,
+            "availablePhysicalBytes": 7448170496,
+            "liveOwners": [
+              29028
+            ]
+          },
+          {
+            "elapsedSec": 68.968,
+            "availablePhysicalBytes": 7451127808,
+            "liveOwners": [
+              29028
+            ]
+          }
+        ]
+      },
+      "engineStartupProbe": {
+        "lastPhase": "ready",
+        "lastError": "time-out of 6000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24870",
+        "map": "Carla/Maps/Town10HD_Opt",
+        "frame": 12
+      },
+      "startupMapConfirmed": {
+        "worldId": "16358864040017385913",
+        "name": "Carla/Maps/Town01_Opt"
+      },
+      "engineVersion": "0.9.16",
+      "oldWorldId": "16358864040017385913",
+      "oldMap": "Carla/Maps/Town01_Opt",
+      "importSha256": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+      "importBytes": 985,
+      "loadProbeStage": "gateway-current-source",
+      "import": {
+        "id": "7ac82b3de728a178813ce2bff02c7cc2939af6f77c9c926d52f7a1c194fcd5fc",
+        "fileName": "native-opendrive-acceptance.xodr",
+        "format": "OpenDRIVE",
+        "revision": "1.4",
+        "bytes": 985,
+        "mapReference": null,
+        "roads": 1,
+        "junctions": 0,
+        "entities": 0,
+        "stories": 0
+      },
+      "engineExitCodeBeforeCleanup": null,
+      "engineListenersBeforeCleanup": {
+        "24870": [
+          24840
+        ],
+        "24871": [
+          24840
+        ],
+        "24872": [
+          24840
+        ]
+      },
+      "engineLogTail": "03\"\r\n[2026.12.11-05.17.14:909][  0]r.SeparateTranslucency = \"0\"\r\n[2026.12.11-05.17.14:909][  0]r.FinishCurrentFrame = \"0\"\r\n[2026.12.11-05.17.14:909][  0]r.MotionBlurQuality = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.PostProcessAAQuality = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.BloomQuality = \"1\"\r\n[2026.12.11-05.17.14:910][  0]r.SSR.Quality = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.DepthOfFieldQuality = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.SceneColorFormat = \"2\"\r\n[2026.12.11-05.17.14:910][  0]r.TranslucencyVolumeBlur = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.TranslucencyLightingVolumeDim = \"4\"\r\n[2026.12.11-05.17.14:910][  0]r.MaxAnisotropy = \"8\"\r\n[2026.12.11-05.17.14:910][  0]r.LensFlareQuality = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.SceneColorFringeQuality = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.FastBlurThreshold = \"0\"\r\n[2026.12.11-05.17.14:910][  0]r.SSR.MaxRoughness = \"0.1\"\r\n[2026.12.11-05.17.14:910][  0]r.AllowOcclusionQueries = \"1\"\r\n[2026.12.11-05.17.17:091][  0]r.EarlyZPass = \"2\"\r\n[2026.12.11-05.17.17:091][  0]foliage.DitheredLOD = \"0\"\r\n[2026.12.11-05.17.17:091][  0]sg.PostProcessQuality = \"0\"\r\n[2026.12.11-05.17.17:091][  0]sg.ShadowQuality = \"0\"\r\n[2026.12.11-05.17.17:169][  0]sg.TextureQuality = \"0\"\r\n[2026.12.11-05.17.17:169][  0]sg.EffectsQuality = \"0\"\r\n[2026.12.11-05.17.17:185][  0]sg.FoliageQuality = \"0\"\r\n[2026.12.11-05.17.17:185][  0]foliage.DensityScale = \"0\"\r\n[2026.12.11-05.17.17:185][  0]grass.densityScale = \"0.0\"\r\n[2026.12.11-05.17.17:185][  0]r.TranslucentLightingVolume = \"0\"\r\n[2026.12.11-05.17.17:185][  0]r.LightShaftDownSampleFactor = \"4\"\r\n[2026.12.11-05.17.17:185][  0]r.DefaultFeature.AutoExposure = \"1\"\r\nINFO:  Listening at  0.0.0.0:24872 \r\nINFO:  session 0 : error sending data : Զ������ǿ�ȹر���һ�����е����ӡ� \r\n[2026.12.11-05.17.43:395][ 12]r.DefaultFeature.MotionBlur = \"0\"\r\n[2026.12.11-05.17.43:395][ 12]r.DefaultFeature.Bloom = \"0\"\r\n[2026.12.11-05.17.43:395][ 12]r.DefaultFeature.AmbientOcclusion = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.AmbientOcclusionLevels = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.DefaultFeature.AmbientOcclusionStaticFraction = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.RHICmdBypass = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.DefaultFeature.AntiAliasing = \"1\"\r\n[2026.12.11-05.17.43:396][ 12]r.Streaming.PoolSize = \"2000\"\r\n[2026.12.11-05.17.43:396][ 12]r.HZBOcclusion = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.MinScreenRadiusForLights = \"0.01\"\r\n[2026.12.11-05.17.43:396][ 12]r.SeparateTranslucency = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.FinishCurrentFrame = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.MotionBlurQuality = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.PostProcessAAQuality = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.BloomQuality = \"1\"\r\n[2026.12.11-05.17.43:396][ 12]r.SSR.Quality = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.DepthOfFieldQuality = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.SceneColorFormat = \"2\"\r\n[2026.12.11-05.17.43:396][ 12]r.TranslucencyVolumeBlur = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.TranslucencyLightingVolumeDim = \"4\"\r\n[2026.12.11-05.17.43:396][ 12]r.MaxAnisotropy = \"8\"\r\n[2026.12.11-05.17.43:396][ 12]r.LensFlareQuality = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.SceneColorFringeQuality = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.FastBlurThreshold = \"0\"\r\n[2026.12.11-05.17.43:396][ 12]r.SSR.MaxRoughness = \"0.1\"\r\n[2026.12.11-05.17.43:396][ 12]r.AllowOcclusionQueries = \"1\"\r\n[2026.12.11-05.17.43:628][ 12]r.EarlyZPass = \"2\"\r\n[2026.12.11-05.17.43:628][ 12]foliage.DitheredLOD = \"0\"\r\n[2026.12.11-05.17.43:628][ 12]sg.PostProcessQuality = \"0\"\r\n[2026.12.11-05.17.43:628][ 12]sg.ShadowQuality = \"0\"\r\n[2026.12.11-05.17.43:629][ 12]sg.TextureQuality = \"0\"\r\n[2026.12.11-05.17.43:629][ 12]sg.EffectsQuality = \"0\"\r\n[2026.12.11-05.17.43:629][ 12]sg.FoliageQuality = \"0\"\r\n[2026.12.11-05.17.43:629][ 12]foliage.DensityScale = \"0\"\r\n[2026.12.11-05.17.43:629][ 12]grass.densityScale = \"0.0\"\r\n[2026.12.11-05.17.43:629][ 12]r.TranslucentLightingVolume = \"0\"\r\n[2026.12.11-05.17.43:629][ 12]r.LightShaftDownSampleFactor = \"4\"\r\n[2026.12.11-05.17.43:629][ 12]r.DefaultFeature.AutoExposure = \"1\"\r\n[2026.12.11-05.18.00:911][672]g.TimeoutForBlockOnRenderFence = \"300000\"\r\n",
+      "gatewayLogTail": "2026-12-11 13:17:55,620 INFO [aistar.backend] �Զ����� CARLA δ���������� AISTAR_AUTO_START_CARLA=1 �ɿ���\r\n",
+      "managementLogTail": "",
+      "error": "TimeoutError: timed out",
+      "assessment": "The installed UE4 and version-matched client established the isolated light map. Management imported and downloaded the original byte-for-byte. The gateway source read timed out before an activation request was submitted, so post-load fresh readback, guarded vehicle creation, attached camera and Run were not exercised in this trial.",
+      "isolationEnd": {
+        "liveCarlaListenerPid": 29028,
+        "isolatedListenersRemaining": []
+      }
+    }
+  },
+  "managedOpenDriveActivationConfirmed": true,
+  "latestRetestFinding": "The latest fresh-post-load-client run stopped earlier than the two successful same-ID map activations. Production gateway source read /api/engine/session timed out before POST. Previous positive map activation and native camera evidence are retained; full managed 0.9.16 workflow remains unaccepted."
+}

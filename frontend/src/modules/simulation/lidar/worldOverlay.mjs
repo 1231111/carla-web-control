@@ -99,6 +99,26 @@ export function crosswalkTriangles(crosswalk) {
   }
   return out;
 }
+export function directionArrowTriangles(arrow) {
+  const { center, forward, direction, length, width } = arrow ?? {};
+  if ((!valid2(center) || !valid2(forward)) || !['left', 'right'].includes(direction)
+    || ![length, width].every(value => Number.isFinite(value) && value > 0 && value <= 20)) return [];
+  const magnitude = Math.hypot(...forward.slice(0, 2));
+  if (Math.abs(magnitude - 1) > 0.02) return [];
+  const f = forward[0] / magnitude, r = forward[1] / magnitude;
+  const side = direction === 'right' ? 1 : -1;
+  // The map contains an object pose and dimensions. Draw one mirrored
+  // symbol for each turn without altering these measured bounds.
+  const at = (along, across) => [
+    center[0] + f * along * length - r * across * width * side,
+    center[1] + r * along * length + f * across * width * side,
+  ];
+  const height = 0.035;
+  const tail = [at(-0.5, -0.5), at(0.12, -0.5), at(0.12, -0.3), at(-0.5, -0.3)];
+  const bend = [at(0.12, -0.5), at(0.32, -0.5), at(0.32, 0.17), at(0.12, 0.17)];
+  const tip = [at(-0.06, 0.17), at(0.5, 0.17), at(0.22, 0.5)];
+  return [...quadTriangles(...tail, height), ...quadTriangles(...bend, height), ...tip.flatMap(p => localToThree(p, height))];
+}
 export function actorKind(type) {
   const text = String(type || '').toLowerCase();
   return text.startsWith('walker') || text.startsWith('pedestrian') ? 'pedestrian'

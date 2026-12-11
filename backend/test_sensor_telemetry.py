@@ -199,6 +199,7 @@ class BootstrapTelemetryIntegrationTests(unittest.TestCase):
         self.cache = SensorTelemetry()
         self.ns["_sensor_telemetry"] = self.cache
         self.path = Path(__file__).with_name("bootstrap.py")
+        load_functions(self.path, {"record_raw_sensor"}, self.ns)
 
     def test_spectator_media_has_its_own_world_parent_and_generation(self):
         from fastapi.responses import Response

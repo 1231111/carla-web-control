@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import unittest
 from contextlib import ExitStack
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 import start_all as app
@@ -55,7 +56,8 @@ class OneClickTests(unittest.TestCase):
         self.mock(app, "wait_until", side_effect=check_ready)
         self.mock(app, "prepare_carla", return_value=app.client_python(self.directory, "1.0"))
         self.mock(app.gateway, "engine_command", return_value=[str(self.home / "CarlaUnreal.exe")])
-        self.mock(app.gateway, "engine_ready", side_effect=lambda version: self.running.get(2000))
+        self.mock(app.gateway, "engine_world_id", side_effect=lambda version: "42" if self.running.get(2000) else None)
+        self.authenticated_session = app.authenticated_session
         self.mock(app, "authenticated_session", side_effect=lambda *args: self.session if self.running.get(8001) == {8001} else None)
         self.mock(app, "gateway_session", return_value=None)
         self.mock(app.gateway, "choose_manifest", return_value=None)
@@ -128,6 +130,91 @@ class OneClickTests(unittest.TestCase):
         self.start()
         self.assertEqual([name for name, _ in self.launched], ["gateway", "management", "workstation"])
         self.assertEqual(dict(self.launched)["gateway"]["AISTAR_RESUME_SESSION_FILE"], str(manifest))
+
+    def test_engine_recovery_waits_for_current_world_without_replacing_gateway(self):
+        self.running.update({8001: {8001}, 8000: {8000}, 5173: {5173}})
+        stale = {**self.session, "source": {**self.session["source"], "worldId": "41"}}
+        self.mock(app, "gateway_session", side_effect=[stale, stale, stale, self.session])
+        self.mock(app.gateway, "gateway_ready", return_value=True)
+        self.mock(app, "authenticated_session", side_effect=self.authenticated_session)
+        self.mock(app, "execution_status", return_value={"enabled": True, "providerCapabilities": {"runLifecycle": True}})
+        migrated = self.mock(app, "migrate_observer")
+
+        def wait_for_current_source(name, probe, *args):
+            if name == "existing execution gateway reconnection":
+                self.assertIsNone(probe())
+            result = probe()
+            self.assertTrue(result, name)
+            return result
+
+        self.mock(app, "wait_until", side_effect=wait_for_current_source)
+        self.start()
+        self.assertEqual([name for name, _ in self.launched], ["carla"])
+        migrated.assert_not_called()
+        self.routes.assert_called_once_with("carla", self.session["gatewayId"], require_ego=True, expected_world="42")
+
+    def test_existing_execution_gateway_with_wrong_key_is_never_replaced(self):
+        self.running.update({2000: {2000}, 8001: {8001}})
+        self.mock(app, "gateway_session", return_value=self.session)
+        self.mock(app.gateway, "gateway_ready", return_value=True)
+        self.mock(app, "authenticated_session", return_value=None)
+        self.mock(app, "execution_status", side_effect=HTTPError(app.EXECUTION, 401, "unauthorized", {}, None))
+        migrated = self.mock(app, "migrate_observer")
+        with self.assertRaisesRegex(RuntimeError, "could not be authenticated"):
+            self.start()
+        migrated.assert_not_called()
+        self.assertEqual(self.running[8001], {8001})
+
+    def test_reconnection_wait_does_not_accept_a_different_gateway_instance(self):
+        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})
+        replacement = {**self.session, "gatewayId": "replacement-gateway"}
+        self.mock(app, "gateway_session", return_value=self.session)
+        self.mock(app.gateway, "gateway_ready", return_value=True)
+        self.mock(app, "authenticated_session", side_effect=[None, replacement])
+        self.mock(app, "execution_status", return_value={"enabled": True, "providerCapabilities": {"runLifecycle": True}})
+        stop = self.mock(app.runtime, "stop_gateway")
+
+        def expire(name, probe, *args):
+            self.assertEqual(name, "existing execution gateway reconnection")
+            self.assertIsNone(probe())
+            raise RuntimeError("existing execution gateway reconnection timed out")
+
+        self.mock(app, "wait_until", side_effect=expire)
+        with self.assertRaisesRegex(RuntimeError, "reconnection timed out"):
+            self.start()
+        self.assertEqual(self.launched, [])
+        self.browser.assert_not_called()
+        stop.assert_not_called()
+
+    def test_final_proxy_check_rejects_old_world_after_native_replacement(self):
+        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})
+        native_world = self.mock(app.gateway, "engine_world_id", side_effect=["42", "43"])
+
+        def expire(name, probe, *args):
+            self.assertEqual(name, "workstation proxy routes")
+            self.assertFalse(probe())
+            raise RuntimeError("proxy readiness timed out")
+
+        self.mock(app, "wait_until", side_effect=expire)
+        with self.assertRaisesRegex(RuntimeError, "native CARLA world changed"):
+            self.start()
+        self.assertEqual(native_world.call_count, 2)
+        self.browser.assert_not_called()
+
+    def test_check_reports_missing_client_when_execution_key_exists(self):
+        (self.directory / "execution-key.txt").write_text(self.key, encoding="ascii")
+        self.mock(app.gateway, "engine_world_id", side_effect=ImportError("missing carla"))
+        self.assertEqual(app.check("carla", self.directory), 1)
+        app.authenticated_session.assert_not_called()
+
+    def test_transient_execution_status_error_does_not_cancel_reconnection(self):
+        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})
+        self.mock(app, "gateway_session", return_value=self.session)
+        self.mock(app.gateway, "gateway_ready", return_value=True)
+        self.mock(app, "authenticated_session", side_effect=[None, self.session])
+        self.mock(app, "execution_status", side_effect=TimeoutError())
+        self.start()
+        self.assertEqual(self.launched, [])
 
     def test_failing_proxy_is_reported_and_no_browser_opened(self):
         self.mock(app, "wait_for_routes", return_value="5173 -> 8000: wrong gateway")

@@ -26,6 +26,7 @@ const { status, vehicleStatus, sensorFeed, connected, statusReceivedAtMs } = sto
 const busy = ref(false), error = ref(''), result = ref('')
 const runOwnsWorld = ref(false)
 const switchingVersion = ref(false)
+const loadingMap = ref(false)
 let disposed = false, generation = 0, controller: AbortController | null = null
 let spawnController: AbortController | null = null
 const worldId = computed(() => sensorFeed.value?.session?.world_id ?? status.value?.sensor_session?.world_id
@@ -37,7 +38,7 @@ watch(() => `${live.sourceGeneration}:${status.value?.connected}:${liveSourceKey
   generation++; controller?.abort(); result.value = ''
 }, { flush: 'sync' })
 const ego = computed(() => vehicleStatus.value?.ego ?? status.value?.ego)
-const blocked = computed(() => busy.value || runOwnsWorld.value || !connected.value || !ego.value)
+const blocked = computed(() => busy.value || runOwnsWorld.value || loadingMap.value || !connected.value || !ego.value)
 const emergency = computed(() => status.value?.safety?.emergency_stop === true)
 const emptyWorld = computed(() => connected.value && status.value?.ego === null && !ego.value)
 const safetyReason = computed(() => String(status.value?.safety?.reason || '').trim())
@@ -53,11 +54,11 @@ const gateMessages: [RegExp, string][] = [
 const clean = (value: string) => gateMessages.reduce((text, [pattern, text_]) => text.replace(pattern, text_),
   String(value).replace(/carla/gi, '仿真引擎'))
 const keyboardBusy = computed(() => props.takeoverActive === true)
-watch(() => busy.value || runOwnsWorld.value || switchingVersion.value,
+watch(() => busy.value || runOwnsWorld.value || switchingVersion.value || loadingMap.value,
   locked => emit('takeoverBlocked', locked), { immediate: true })
 async function createEgo() {
   const observed = status.value
-  if (!emptyWorld.value || !observed || busy.value || switchingVersion.value || runOwnsWorld.value || emergency.value) return
+  if (!emptyWorld.value || !observed || busy.value || switchingVersion.value || loadingMap.value || runOwnsWorld.value || emergency.value) return
   busy.value = true; error.value = ''; result.value = ''
   const owned = new AbortController()
   // The new ego and camera can appear on the WebSocket before the spawn POST returns.
@@ -96,7 +97,7 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
 <template>
     <div class="live-control" :class="{ compact: props.compact }" data-testid="live-carla-controls">
       <div v-if="visited.has('version')" v-show="section === 'version'"><CarlaVersionPanel
-        :active="visible && section === 'version'" :run-locked="runOwnsWorld" :control-busy="busy || keyboardBusy"
+        :active="visible && section === 'version'" :run-locked="runOwnsWorld" :control-busy="busy || keyboardBusy || loadingMap"
         @switching="switchingVersion = $event" /></div>
       <p v-if="switchingVersion && section !== 'version'" class="notice">正在切换 CARLA 引擎，请在「引擎版本」中查看进度。</p>
       <div class="existing-controls" :inert="switchingVersion">
@@ -104,16 +105,18 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
         :source-key="liveSourceKey(status)" :ownership="runOwnsWorld" @saved="savedAlgorithm = $event" /></div>
       <div v-for="mode in (['traffic','pedestrians'] as const).filter(value => visited.has(value))"
         :key="mode" v-show="section === mode" :data-section="mode">
-        <CarlaTrafficPanel :mode="mode" :status="status" :locked="busy || runOwnsWorld"
+        <CarlaTrafficPanel :mode="mode" :status="status" :locked="busy || runOwnsWorld || loadingMap"
           :sensor-feed="sensorFeed" :status-received-at-ms="statusReceivedAtMs" @changed="live.refresh" />
       </div>
-      <div v-if="visited.has('import')" v-show="section === 'import'"><CarlaSceneImportPanel @imported="importedScene = $event" /></div>
-      <div v-show="section === 'driving'" class="driving-controls">
+      <div v-if="visited.has('import')" v-show="section === 'import'"><CarlaSceneImportPanel
+        :locked="busy || runOwnsWorld || keyboardBusy || switchingVersion || emergency" :world-id="worldId"
+        @imported="importedScene = $event" @loading-map="loadingMap = $event" @changed="live.refresh" /></div>
+      <div v-show="section === 'driving'" class="driving-controls" :inert="loadingMap">
       <div class="overview"><LiveConnectionBadge :status="status" :sensor-feed="sensorFeed" :received-at-ms="statusReceivedAtMs" :channel-connected="live.wsState === 'open'" /><AwButton :disabled="busy" @click="live.refresh">刷新状态</AwButton></div>
       <p v-if="!connected" class="notice">等待现有真实引擎会话。连接尚未确认时控制不可用，页面不会自动切换到演示引擎。</p>
       <div v-if="emptyWorld" class="actions">
         <span class="hint">当前地图没有自车。创建后可查看车载相机和已启用的传感器。</span>
-        <AwButton variant="primary" :disabled="busy || runOwnsWorld || switchingVersion || emergency" data-testid="live-create-ego" @click="createEgo">创建自车并挂载传感器</AwButton>
+        <AwButton variant="primary" :disabled="busy || runOwnsWorld || switchingVersion || loadingMap || emergency" data-testid="live-create-ego" @click="createEgo">创建自车并挂载传感器</AwButton>
       </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="result" class="notice" role="status">{{ result }}</p>
       <CarlaRuntimePanel :status="status" :locked="busy || runOwnsWorld || keyboardBusy" @changed="live.refresh" />

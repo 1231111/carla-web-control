@@ -270,6 +270,35 @@ describe('Vue统一真实工作站与车辆运行', () => {
     expect(liveEngineApi.keyboardControl).toHaveBeenLastCalledWith(expect.objectContaining({ ego_id: 34, release: true, throttle: 0, brake: 1 }))
     wrapper.unmount()
   })
+  it('人工驾驶评估等待接管回执，释放后保留报告并在换源时清空', async () => {
+    let confirm!: () => void
+    vi.mocked(liveEngineApi.keyboardControl).mockImplementationOnce(() => new Promise<void>(resolve => { confirm = resolve }))
+    const fetchReview = vi.fn(async () => {
+      const command = vi.mocked(liveEngineApi.keyboardControl).mock.lastCall![0]
+      return new Response(JSON.stringify({ scope: 'manual-driving', worldId: command.world_id, egoId: command.ego_id,
+        sessionId: command.session_id, active: !command.release, coverage: command.release ? 'inactive' : 'observing',
+        counts: { confirmed: 1, reviewRequired: 0 }, coveredTransitions: 1,
+        events: [{ id: 'evt-51', kind: 'red-stop-line', status: 'confirmed', worldId: command.world_id,
+          egoId: command.ego_id, frame: 51, simulationTime: 5.1 }] }))
+    })
+    vi.stubGlobal('fetch', fetchReview)
+    const { wrapper, live } = setup(LiveWorkstationView)
+    try {
+      const toggle = wrapper.get('[data-testid="manual-takeover-toggle"]')
+      const review = '[data-testid="manual-traffic-review"]'
+      await toggle.trigger('click'); await flushPromises()
+      expect(wrapper.find(review).exists()).toBe(false)
+      expect(fetchReview).not.toHaveBeenCalled()
+      confirm(); await flushPromises()
+      expect(wrapper.get('[data-testid="native-driver"]').get(review).text()).toContain('闯红灯')
+      expect(fetchReview).toHaveBeenLastCalledWith('/engine-api/manual-driving/traffic-review', expect.any(Object))
+      await toggle.trigger('click'); await flushPromises()
+      expect(wrapper.get(review).text()).toContain('确认 1')
+      expect(fetchReview).toHaveBeenCalledTimes(2)
+      live.status = { ...session(), world_id: '1002' }; await flushPromises()
+      expect(wrapper.find(review).exists()).toBe(false)
+    } finally { wrapper.unmount() }
+  })
   it('引擎门禁的英文原因翻成中文，不给操作员裸英文', async () => {
     vi.mocked(liveEngineApi.manualControl).mockRejectedValue(new Error('Safety stop requires an explicit reset'))
     const { wrapper } = setup(LiveControlView)

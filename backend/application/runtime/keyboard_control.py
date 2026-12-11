@@ -46,6 +46,10 @@ class KeyboardControl:
         return bool(lease and self._clock() < lease.deadline and lease.source == self._read_source()
                     and self._can_drive())
 
+    def observation_session(self):
+        lease = self._lease
+        return lease.session_id if lease and self.is_controlling() and self._lease is lease else None
+
     def _retire(self):
         if self._lease is not None:
             self._retired.append((self._lease.source, self._lease.session_id))

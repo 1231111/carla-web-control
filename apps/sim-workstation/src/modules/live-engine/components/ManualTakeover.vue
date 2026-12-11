@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import type { LiveObject } from '../models/merge'
 import { useManualDriving, type CalibratedWheel, type ManualSteeringDisplay } from '../services/keyboardDriving'
 import WheelCalibrationPanel from './WheelCalibrationPanel.vue'
+import ManualTrafficReview from './ManualTrafficReview.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed?: LiveObject | null; locked?: boolean }>()
 const emit = defineEmits<{ active: [value: boolean]; steering: [value: ManualSteeringDisplay | null] }>()
@@ -32,8 +33,14 @@ const blockedReason = computed(() => {
   return ''
 })
 const canStart = computed(() => !blockedReason.value)
-const { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse } =
+const { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse, confirmedSession } =
   useManualDriving(source, canStart, message => { error.value = message }, wheel)
+const reviewSession = computed(() => {
+  const current = source.value, confirmed = confirmedSession.value
+  return props.status?.connected === true && current && confirmed
+    && current.world_id === confirmed.source.world_id && current.ego_id === confirmed.source.ego_id
+    && current.connected_at === confirmed.source.connected_at ? confirmed : null
+})
 
 watch(() => enabled.value || stopping.value, active => emit('active', active))
 watch(steeringDisplay, value => emit('steering', value))
@@ -84,6 +91,8 @@ onBeforeUnmount(() => window.removeEventListener('gamepaddisconnected', discardD
     <p v-else-if="collisionAllowsTakeover && !enabled" class="takeover-hint">碰撞后可人工接管，自动运行仍锁定</p>
     <p v-else-if="enabled && mode === 'keyboard'" class="takeover-hint">W 前进 · S 倒车 · A / D 转向 · 松开油门滑行 · 空格制动</p>
     <p v-else-if="enabled" class="takeover-hint">方向盘转向 · 踏板加速和制动</p>
+    <ManualTrafficReview v-if="reviewSession" :world-id="reviewSession.source.world_id"
+      :ego-id="reviewSession.source.ego_id" :session-id="reviewSession.id" :active="enabled || stopping" />
     <WheelCalibrationPanel v-if="mode === 'wheel' && settingsOpen && !enabled && !stopping" @calibrated="calibrated" />
   </div>
 </template>

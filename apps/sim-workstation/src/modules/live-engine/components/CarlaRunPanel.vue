@@ -4,6 +4,7 @@ import { api, type Algorithm, type GatewayRunAction, type NativeScenarioCapture,
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
 import { currentGatewaySource, fetchEngineGateway, gatewaySourceIdentity, sameGatewaySource, type EngineGatewaySession } from '../services/engineGateway'
+import CarlaReplayViewer from './CarlaReplayViewer.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
   configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null }>()
@@ -11,7 +12,9 @@ const emit = defineEmits<{ (event: 'ownership', value: boolean): void }>()
 const session = shallowRef<EngineGatewaySession | null>(null), run = shallowRef<RunRecord | null>(null)
 const captured = shallowRef<NativeScenarioCapture | null>(null), algorithms = shallowRef<Algorithm[]>([])
 const selectedAlgorithm = ref<string | number | null>(null), sceneName = ref('当前CARLA场景快照')
+const algorithmSteps = ref('40')
 const busy = ref(false), error = ref(''), message = ref(''), uncertain = ref(false), sourceChanged = ref(false)
+const replayOpen = ref(false)
 const now = ref(performance.now()), checkedAt = ref<number | null>(null)
 let disposed = false, generation = 0, controller: AbortController | null = null, readController: AbortController | null = null
 let timer: ReturnType<typeof setInterval> | undefined, readTimer: ReturnType<typeof setTimeout> | undefined
@@ -37,8 +40,14 @@ const runSourceMatches = computed(() => {
   const bound = run.value?.executionBinding?.gateway
   return !bound || !!(session.value && bound.gatewayId === session.value.gatewayId && sameGatewaySource(bound.source, session.value.source))
 })
-const pending = computed(() => uncertain.value || run.value?.gatewayOutcomeUnknown === true || !!run.value?.gatewayExecution?.pending)
-const loopRunning = computed(() => ['running', 'starting', 'stopping'].includes(String(run.value?.baselineLoop?.state ?? run.value?.baselineLoop?.status)))
+const algorithmLoop = computed(() => run.value?.algorithmLoop)
+const activeLoopStates = ['running', 'starting', 'stopping']
+const loopRunning = computed(() => activeLoopStates.includes(String(algorithmLoop.value?.state))
+  || activeLoopStates.includes(String(run.value?.baselineLoop?.state ?? run.value?.baselineLoop?.status)))
+const pending = computed(() => uncertain.value || run.value?.gatewayOutcomeUnknown === true
+  || (!loopRunning.value && !!run.value?.gatewayExecution?.pending))
+const stoppedRunId = computed(() => run.value?.state === 'STOPPED' ? run.value.runId : null)
+watch(stoppedRunId, () => { replayOpen.value = false })
 const ownsWorld = computed(() => !!lease.value || pending.value || loopRunning.value || ['INITIALIZING', 'READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(run.value?.state ?? ''))
 // Management availability is not a lease. Confirmed ownership and unknown
 // submitted writes remain locked; the engine MutationGate is the final guard.
@@ -56,7 +65,8 @@ const options = computed(() => algorithms.value.flatMap(item => {
     const params = row.params as Record<string, unknown>
     const transport = (params?.brakePlugin as { transport?: string } | undefined)?.transport
     const adapter = transport === 'wasm' ? 'WASM 文件制动' : transport === 'rest' ? 'REST 制动'
-      : params?.runtime === 'carla-pid-baseline/v1' && !params?.brakePlugin ? '道路真值 PID' : '适配待核验'
+      : params?.runtime === 'carla-pid-baseline/v1' && !params?.brakePlugin ? '道路真值 PID'
+      : params?.runtime === 'carla-sensor-rest/v1' ? '原生传感器 HTTP' : '适配待核验'
     return { value: `${item.id}@v${row.version}`, label: `${item.name} · v${row.version} · ${adapter}` }
   })
 }))
@@ -77,7 +87,23 @@ const importMatches = computed(() => {
 function selectImport() {
   if (!baseBlocked.value && !ownsWorld.value && importMatches.value && props.importedScene?.currentVersionId) captured.value = props.importedScene
 }
-const pidSelected = computed(() => (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.runtime === 'carla-pid-baseline/v1')
+const runtime = computed(() => (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.runtime)
+const pidSelected = computed(() => runtime.value === 'carla-pid-baseline/v1')
+const sensorSelected = computed(() => runtime.value === 'carla-sensor-rest/v1')
+const algorithmStepCount = computed(() => Number(algorithmSteps.value))
+const algorithmLoopLimit = computed(() => {
+  const limit = run.value?.algorithmLoopMaxSteps
+  return typeof limit === 'number' && Number.isInteger(limit) && limit >= 1 && limit <= 240 ? limit : 60
+})
+const validAlgorithmStepCount = computed(() => Number.isInteger(algorithmStepCount.value)
+  && algorithmStepCount.value >= 1 && algorithmStepCount.value <= algorithmLoopLimit.value)
+const algorithmLoopLabels = { running: '运行中', starting: '正在启动', stopping: '正在停止', paused: '已暂停',
+  stopped: '已停止', failed: '失败', unknown: '待对账', cancelled: '已取消', 'reconciled-stop-required': '已对账，待停止' }
+const sensorDecision = computed(() => run.value?.lastSensorAlgorithmDecision)
+const sensorDecisionLabels = { priming: '制动采集首帧', applied: '控制指令已确认', 'safe-stop': '故障制动已确认', 'invalid-evidence': '证据校验失败' }
+const sensorBlocked = computed(() => sensorDecision.value?.state === 'safe-stop' || sensorDecision.value?.state === 'invalid-evidence'
+  || ['failed', 'unknown', 'cancelled', 'reconciled-stop-required'].includes(String(algorithmLoop.value?.state)))
+const collisionBlocked = computed(() => run.value?.collisionStopRequired === true)
 const stepLimit = computed(() => {
   const steps = (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.maxSteps
   return typeof steps === 'number' && Number.isInteger(steps) && steps >= 1 && steps <= 60 ? steps : 40
@@ -85,11 +111,14 @@ const stepLimit = computed(() => {
 const canCreate = computed(() => !baseBlocked.value && !ownsWorld.value && !!captured.value?.currentVersionId && !!selected.value
   && (!run.value || ['CREATED', 'FAILED', 'STOPPED', 'COMPLETED'].includes(run.value.state)))
 const canInitialize = computed(() => !baseBlocked.value && !!run.value && run.value.state === 'CREATED')
-const canRelease = computed(() => !ownerBlocked.value && !!run.value && !!lease.value
+const canRelease = computed(() => !ownerBlocked.value && !loopRunning.value && !!run.value && !!lease.value
   && (run.value.state === 'STOPPED' || lease.value.phase === 'LEASED'))
-const can = (action: GatewayRunAction | 'advance' | 'baseline') => {
+type RunAction = GatewayRunAction | 'advance' | 'baseline' | 'algorithm-loop'
+const can = (action: RunAction) => {
   if ((['pause', 'stop'].includes(action) ? ownerBlocked.value : baseBlocked.value) || !run.value) return false
   if (loopRunning.value && !['pause', 'stop'].includes(action)) return false
+  if (sensorBlocked.value && ['resume', 'step', 'advance', 'algorithm-loop'].includes(action)) return false
+  if (collisionBlocked.value && ['resume', 'step', 'advance', 'baseline', 'algorithm-loop'].includes(action)) return false
   const state = run.value.state
   if (action === 'start') return state === 'READY'
   if (action === 'pause') return state === 'RUNNING' && session.value?.capabilities.pause === true
@@ -97,6 +126,7 @@ const can = (action: GatewayRunAction | 'advance' | 'baseline') => {
   if (action === 'step') return state === 'PAUSED' && session.value?.capabilities.synchronousStep === true
   if (action === 'advance') return state === 'RUNNING' && session.value?.capabilities.synchronousStep === true
   if (action === 'baseline') return state === 'RUNNING' && pidSelected.value
+  if (action === 'algorithm-loop') return state === 'RUNNING' && sensorSelected.value && validAlgorithmStepCount.value
   return ['READY', 'RUNNING', 'PAUSED'].includes(state)
 }
 function acceptRun(value: RunRecord) {
@@ -175,19 +205,28 @@ async function create() {
       source: session.value!.source, sensors: session.value!.sensors.map(({ kind, sensorId, parentId, generation }) => ({ kind, sensorId, parentId, generation })) } }
   await perform(async signal => { const value = await api.createGatewayRun(input, signal); if (current(signal, version)) acceptRun(value) }, true)
 }
-async function act(action: GatewayRunAction | 'initialize' | 'advance' | 'release' | 'baseline' | 'reconcile') {
+async function act(action: RunAction | 'initialize' | 'release' | 'reconcile') {
   if (!run.value || busy.value || action === 'initialize' && !canInitialize.value || action === 'release' && !canRelease.value
-      || !['initialize', 'release', 'reconcile'].includes(action) && !can(action as GatewayRunAction | 'advance' | 'baseline')) return
+      || !['initialize', 'release', 'reconcile'].includes(action) && !can(action as RunAction)) return
   const version = generation, id = run.value.id
   await perform(async signal => {
-    const value = action === 'initialize' ? await api.initializeGatewayRun(id, signal)
-      : action === 'advance' ? await api.advanceGatewayRun(id, undefined, signal)
-      : action === 'release' ? await api.releaseGatewayRun(id, signal)
-      : action === 'baseline' ? await api.runBaselineLoop(id, stepLimit.value, signal)
-      : action === 'reconcile' ? await api.reconcileGatewayRun(id, signal)
-      : await api.gatewayRunAction(action, signal)
-    if (!current(signal, version)) return
-    acceptRun(value); uncertain.value = false
+    try {
+      const value = action === 'initialize' ? await api.initializeGatewayRun(id, signal)
+        : action === 'advance' ? await api.advanceGatewayRun(id, undefined, signal)
+        : action === 'release' ? await api.releaseGatewayRun(id, signal)
+        : action === 'baseline' ? await api.runBaselineLoop(id, stepLimit.value, signal)
+        : action === 'algorithm-loop' ? await api.runSensorAlgorithmLoop(id, algorithmStepCount.value, signal)
+        : action === 'reconcile' ? await api.reconcileGatewayRun(id, signal)
+        : await api.gatewayRunAction(action, signal)
+      if (!current(signal, version)) return
+      acceptRun(value); uncertain.value = false
+    } catch (cause) {
+      if (!(cause instanceof Error) || !cause.message.includes('native_collision_stop_required') || !current(signal, version)) throw cause
+      const confirmed = await api.getGatewayRun(id, signal)
+      if (!current(signal, version)) return
+      if (confirmed.id !== id || confirmed.collisionStopRequired !== true || confirmed.gatewayOutcomeUnknown) throw cause
+      acceptRun(confirmed); uncertain.value = false
+    }
   }, action !== 'reconcile')
 }
 function scheduleRead() {
@@ -236,6 +275,7 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="message" role="status">{{ message }}</p>
       <p v-if="pending" class="warning">存在未确认的执行结果；只允许读取对账，不会自动重发命令或释放所有权。</p>
       <p v-if="!runSourceMatches" class="warning">原Run绑定的网关或世界来源与当前会话不符，执行已禁用；请只读对账。</p>
+      <p v-if="collisionBlocked && run?.state !== 'STOPPED'" class="warning" role="alert">CARLA 已检测到碰撞，推进已锁定。请停止当前 Run 并归档。</p>
       <div class="setup"><AwInput v-model="sceneName" aria-label="捕获场景名称" :disabled="busy || ownsWorld" /><AwButton :disabled="baseBlocked || ownsWorld" data-testid="run-capture" @click="capture">捕获并保存当前场景</AwButton><span data-testid="captured-scene">{{ captured ? `${captured.name} · ${captured.currentVersionId}` : '尚未捕获原生场景版本' }}</span></div>
       <div v-if="importedScene" class="setup"><AwButton :disabled="baseBlocked || ownsWorld || !importMatches" @click="selectImport">使用导入的原生版本</AwButton><span>{{ importedScene.name }} · {{ importMatches ? '来源一致' : '网关、世界或传感器身份尚未匹配' }}</span></div>
       <div class="setup"><AwSelect v-model="selectedAlgorithm" :options="options" :disabled="busy || ownsWorld" placeholder="明确选择算法版本" aria-label="真实Run算法版本" data-testid="run-algorithm" /><AwButton :disabled="busy || ownsWorld" data-testid="run-register-baseline" @click="registerBaseline">登记CARLA PID基准（非被测AI）</AwButton><AwButton :disabled="!canCreate" data-testid="run-create" @click="create">创建CARLA Run</AwButton></div>
@@ -243,8 +283,31 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       <dl v-if="run?.lastBrakeDecision"><dt>制动输入帧</dt><dd>{{ run.lastBrakeDecision.frame }}</dd>
         <dt>插件返回 / 实际施加</dt><dd>{{ run.lastBrakeDecision.requested?.brake ?? '无外部输出' }} / {{ run.lastBrakeDecision.applied.brake }}</dd>
         <dt>控制策略</dt><dd>{{ run.lastBrakeDecision.policy.state }} · {{ run.lastBrakeDecision.policy.reason }}</dd></dl>
+      <dl v-if="sensorDecision" data-testid="carla-sensor-algorithm-decision">
+        <dt>外部传感器算法</dt><dd>{{ sensorDecisionLabels[sensorDecision.state] }}<template v-if="sensorDecision.reason"> · {{ sensorDecision.reason }}</template></dd>
+        <dt>输入帧 → 确认帧</dt><dd>{{ sensorDecision.inputFrame ?? '—' }} → {{ sensorDecision.outputFrame }}</dd>
+      </dl>
       <dl v-if="run" data-testid="carla-run-state"><dt>Run记录</dt><dd>{{ run.id }} · {{ run.state }}</dd><dt>已确认执行</dt><dd>{{ run.runId ?? '尚未开始' }}</dd><dt>状态原因</dt><dd>{{ run.stateReason }}</dd><dt>真实帧 / 仿真时间</dt><dd>{{ run.gatewayExecution?.clock?.frame ?? '—' }} / {{ run.gatewayExecution?.clock?.simulationTime ?? '—' }} s</dd><dt>租约</dt><dd>{{ lease ? `${lease.phase} · ${lease.leaseId}` : '未持有世界租约' }}</dd><dt v-if="run.baselineLoop">基准循环</dt><dd v-if="run.baselineLoop">{{ run.baselineLoop.state ?? run.baselineLoop.status }} · {{ run.baselineLoop.completedSteps ?? run.baselineLoop.steps ?? '—' }} 步<template v-if="run.baselineLoop.lastError"> · {{ run.baselineLoop.lastError }}</template></dd></dl>
+      <div v-if="sensorSelected && run?.state === 'RUNNING'" class="actions">
+        <label for="algorithm-loop-step-count">连续运行步数（1–{{ algorithmLoopLimit }}）</label>
+        <AwInput id="algorithm-loop-step-count" v-model="algorithmSteps" type="number" inputmode="numeric" min="1" :max="algorithmLoopLimit"
+          :aria-label="`连续运行步数（1–${algorithmLoopLimit}）`" :disabled="loopRunning || busy" />
+        <AwButton :disabled="!can('algorithm-loop')" data-testid="run-sensor-algorithm-loop" @click="act('algorithm-loop')">连续运行后停车</AwButton>
+      </div>
+      <dl v-if="algorithmLoop" data-testid="carla-sensor-algorithm-loop">
+        <dt>连续运行</dt><dd>{{ algorithmLoopLabels[algorithmLoop.state] }} · {{ algorithmLoop.completedSteps }} / {{ algorithmLoop.maxSteps }} 步</dd>
+        <template v-if="algorithmLoop.stepP95Ms != null">
+          <dt>管理端推进 P95</dt><dd>{{ algorithmLoop.stepP95Ms.toFixed(2) }} ms</dd>
+        </template>
+        <template v-if="algorithmLoop.lastError">
+          <dt>运行原因</dt><dd class="warning">{{ algorithmLoop.lastError }}</dd>
+        </template>
+      </dl>
       <div class="actions"><AwButton :disabled="!canInitialize" data-testid="run-initialize" @click="act('initialize')">初始化</AwButton><AwButton :disabled="!can('start')" data-testid="run-start" @click="act('start')">开始</AwButton><AwButton :disabled="!can('pause')" data-testid="run-pause" @click="act('pause')">暂停</AwButton><AwButton :disabled="!can('resume')" data-testid="run-resume" @click="act('resume')">恢复</AwButton><AwButton :disabled="!can('step')" data-testid="run-step" @click="act('step')">暂停单步</AwButton><AwButton :disabled="!can('advance')" data-testid="run-advance" @click="act('advance')">运行推进一步</AwButton><AwButton :disabled="!can('baseline')" data-testid="run-baseline-loop" @click="act('baseline')">运行{{ stepLimit }}步并停车</AwButton><AwButton variant="danger" :disabled="!can('stop')" data-testid="run-stop" @click="act('stop')">停止并恢复设置</AwButton><AwButton :disabled="!canRelease" data-testid="run-release" @click="act('release')">释放世界租约</AwButton><AwButton :disabled="busy || !run" data-testid="run-reconcile" @click="act('reconcile')">只读对账</AwButton></div>
+      <CarlaReplayViewer v-if="stoppedRunId && replayOpen" :run-id="stoppedRunId" @close="replayOpen = false" />
+      <div v-else-if="stoppedRunId" class="actions">
+        <AwButton size="small" data-testid="run-telemetry-replay" @click="replayOpen = true">查看本次 Run 遥测</AwButton>
+      </div>
       <p class="hint">页面不运行仿真计时或tick循环。离开页面不会停止真实执行或释放租约；响应未知时先对账。</p>
     </div>
   </AwPanel>

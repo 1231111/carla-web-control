@@ -29,7 +29,7 @@ import type { MonitorEvent } from '../models/monitor'
 import { mergeMonitorEvents, normalizeRunTransition, normalizeSimEvent } from '../models/monitor'
 // P15：回放模型（纯函数）与线上传输类型。
 import type { ReplayEvent, ReplayFrame, ReplayGap, ReplaySpeed, ReplaySummary } from '../models/replay'
-import { REPLAY_PAGE_SIZE, findFrameIndexForFrameId, findFrameIndexForTime, replayCurvePoints, replayDurationSec, replayFrameToRunState } from '../models/replay'
+import { REPLAY_PAGE_SIZE, findFrameIndexForFrameId, findFrameIndexForTime, isCarlaRunReplay, replayCurvePoints, replayDurationSec, replayFrameToRunState } from '../models/replay'
 import type { CurvePoint } from '../models/types'
 import { LidarBinaryClient } from '../runtime/lidarBinary'
 import type { LidarStreamState } from '../runtime/lidarBinary'
@@ -290,12 +290,14 @@ export const useSimulationStore = defineStore('simulation', () => {
     stopReplayTimer()
     try {
       const first = await api.getReplay(runIdToLoad, 0, REPLAY_PAGE_SIZE - 1)
+      if (isCarlaRunReplay(first)) throw new Error('请使用 CARLA 遥测回放查看此记录')
       const total = first.totalFrames
       const frames: ReplayFrame[] = [...first.frames]
       let from = first.toFrame + 1
       while (from < total) {
         const page = await api.getReplay(
           runIdToLoad, from, Math.min(from + REPLAY_PAGE_SIZE - 1, total - 1))
+        if (isCarlaRunReplay(page)) throw new Error('回放数据来源变化，请重新加载')
         frames.push(...page.frames)
         from = page.toFrame + 1
       }

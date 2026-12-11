@@ -1,0 +1,137 @@
+{
+  "verifiedLocally": true,
+  "engine": "CARLA 1.0",
+  "mode": "isolated NullRHI engine, real CARLA ActorSnapshot with a sensor-free test session, production execution service and platform HTTP routes",
+  "simStepSeconds": 0.05,
+  "step": "archive",
+  "passed": true,
+  "runId": "d0bd3c40-e5f5-4f90-af9d-7702942f005e",
+  "recordId": "1b3a0549-e35c-4f88-9f0f-19f76d5ac3f0",
+  "recording": {
+    "schemaVersion": "aw-hil.carla-run-frame/1",
+    "source": "carla-gateway",
+    "scenarioVersionId": "ec3b0a80-6a29-440f-a867-6168300b2eb3",
+    "egoBlueprint": "vehicle.tesla.model3",
+    "algorithmVersionId": "755c53e5-9820-4917-97c6-af70e63b88ed@v1",
+    "algorithmSnapshotHash": "5497501618bc802fd044c4488b9a51d4682314f7d41d8e067a32ce7ff08253e7",
+    "gateway": {
+      "gatewayId": "c29e4c74-3d51-4443-adc8-3530e6d11532",
+      "source": {
+        "worldId": "4281765842002030989",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "sensors": [],
+      "clock": {
+        "frame": 10955,
+        "simulationTime": 7.996945731341839,
+        "ageMs": 0
+      },
+      "observedAt": 1796883574.1882381
+    },
+    "start": {
+      "frame": 11038,
+      "simulationTime": 8.14951503276825
+    },
+    "end": {
+      "frame": 11041,
+      "simulationTime": 8.299515035003424
+    },
+    "observedFrames": 3,
+    "expectedFrames": 3,
+    "issuedControlFrames": 3,
+    "missingEgoFrames": 0,
+    "rawSensors": false,
+    "collisionEvents": false,
+    "participants": false
+  },
+  "frames": [
+    {
+      "frameId": 11039,
+      "simTime": 0.050000001,
+      "ego": {
+        "actorId": 25,
+        "x": -27.835283279418945,
+        "y": -57.77971649169922,
+        "z": -0.05958441644906998,
+        "pitch": 0.22540819644927979,
+        "yaw": 0.5950264930725098,
+        "roll": -0.6076732277870178,
+        "vx": 0.00007391499093500897,
+        "vy": 7.462344342457072e-7,
+        "vz": -0.02189681865274906,
+        "ax": 0.0006988212116993964,
+        "ay": 0.000006827841389167588,
+        "az": -0.11697416007518768,
+        "wx": 0.11499889940023422,
+        "wy": -0.01941625215113163,
+        "wz": -0.000453206361271441
+      },
+      "control": {
+        "source": "algorithm",
+        "throttle": 0,
+        "steer": -0.002124471589922905,
+        "brake": 0.057773370295763016
+      }
+    },
+    {
+      "frameId": 11040,
+      "simTime": 0.100000001,
+      "ego": {
+        "actorId": 25,
+        "x": -27.83527374267578,
+        "y": -57.77967834472656,
+        "z": -0.0606674887239933,
+        "pitch": 0.22636160254478455,
+        "yaw": 0.5949922800064087,
+        "roll": -0.613550066947937,
+        "vx": 0.00008039965177886188,
+        "vy": 8.084702471933269e-7,
+        "vz": -0.020775070413947105,
+        "ax": 0.0001296931877732277,
+        "ay": 0.0000012447169410734205,
+        "az": 0.02243499644100666,
+        "wx": 0.1158372163772583,
+        "wy": -0.01612454280257225,
+        "wz": -0.00004831417027162388
+      },
+      "control": {
+        "source": "algorithm",
+        "throttle": 0,
+        "steer": -0.002144523663446307,
+        "brake": 0.07882899791002274
+      }
+    },
+    {
+      "frameId": 11041,
+      "simTime": 0.150000002,
+      "ego": {
+        "actorId": 25,
+        "x": -27.83526611328125,
+        "y": -57.77964782714844,
+        "z": -0.06157369539141655,
+        "pitch": 0.22705921530723572,
+        "yaw": 0.5949801206588745,
+        "roll": -0.6188017725944519,
+        "vx": 0.00006808918988099322,
+        "vy": 6.872106723676552e-7,
+        "vz": -0.01592729613184929,
+        "ax": -0.0002462092670612037,
+        "ay": -0.0000024251914965134347,
+        "az": 0.09695548564195633,
+        "wx": 0.09549226611852646,
+        "wy": -0.010429821908473969,
+        "wz": 0.00031267001759260893
+      },
+      "control": {
+        "source": "algorithm",
+        "throttle": 0,
+        "steer": -0.002165148500353098,
+        "brake": 0.07479081302881241
+      }
+    }
+  ],
+  "evaluationId": "7822d92c-0851-42f1-bc1d-fd4bd43ae0f2",
+  "verdict": "incomplete",
+  "apiRestartReplayAndEvaluation": true
+}

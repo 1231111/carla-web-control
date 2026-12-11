@@ -1,0 +1,588 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Isolated native OpenDRIVE verification",
+  "rendering": "Low/RenderOffScreen",
+  "managed": true,
+  "passed": true,
+  "stage": "complete",
+  "ports": [
+    24880,
+    24881,
+    24882,
+    24883,
+    24884,
+    24885
+  ],
+  "engineVersion": "1.0",
+  "oldWorldId": "1518726574210265422",
+  "oldMap": "Carla/Maps/Town10HD_Opt",
+  "importSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+  "importBytes": 5320,
+  "import": {
+    "id": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+    "fileName": "connected-junction-1.4.xodr",
+    "format": "OpenDRIVE",
+    "revision": "1.4",
+    "bytes": 5320,
+    "mapReference": null,
+    "roads": 6,
+    "junctions": 1,
+    "entities": 0,
+    "stories": 0
+  },
+  "initialGateway": {
+    "gatewayId": "75ad8689-e447-4352-a4bb-16dbf9b54a08",
+    "source": {
+      "worldId": "1518726574210265422",
+      "egoId": null,
+      "cameraId": 26
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "wrongExpectedSource": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "tamperedOriginal": {
+    "http": 400,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "gatewayWrongDigest": {
+    "http": 400,
+    "nativeWorldUnchanged": true
+  },
+  "load": {
+    "admitted": {
+      "requestId": "f459ef95-6f8b-4903-a4ee-6020b3ff8626",
+      "operationId": "op-93068686ee",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "pending",
+      "code": null,
+      "world": null
+    },
+    "terminal": {
+      "requestId": "f459ef95-6f8b-4903-a4ee-6020b3ff8626",
+      "operationId": "op-93068686ee",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "succeeded",
+      "code": null,
+      "world": {
+        "worldId": "8919482473660094492",
+        "mapName": "Carla/Maps/OpenDriveMap",
+        "opendriveSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4"
+      }
+    },
+    "wallMs": 7073.352
+  },
+  "adoptedGateway": {
+    "gatewayId": "75ad8689-e447-4352-a4bb-16dbf9b54a08",
+    "source": {
+      "worldId": "8919482473660094492",
+      "egoId": null,
+      "cameraId": 29
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "duplicateActivation": {
+    "sameReceipt": true,
+    "nativeWorldUnchanged": true
+  },
+  "staleSourceAfterLoad": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "recommendedSpawnPoints": 6,
+  "gatewaySpawn": {
+    "ok": true,
+    "ego": {
+      "id": 30,
+      "type": "vehicle.tesla.model3",
+      "location": {
+        "x": 179.17,
+        "y": -120.63,
+        "z": 0.0
+      },
+      "rotation": {
+        "pitch": 0.0,
+        "yaw": -34.38,
+        "roll": 0.0
+      },
+      "speed_mps": 0.01,
+      "speed_kmh": 0.03,
+      "control": {
+        "steer": 0.0,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "reverse": false,
+        "hand_brake": false
+      },
+      "control_source": "carla_vehicle_control"
+    }
+  },
+  "gatewaySpawnSource": {
+    "gatewayId": "75ad8689-e447-4352-a4bb-16dbf9b54a08",
+    "source": {
+      "worldId": "8919482473660094492",
+      "egoId": 30,
+      "cameraId": 36
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": 36,
+        "parentId": 30,
+        "generation": 7
+      },
+      {
+        "kind": "gnss",
+        "sensorId": 34,
+        "parentId": 30,
+        "generation": 5
+      },
+      {
+        "kind": "imu",
+        "sensorId": 35,
+        "parentId": 30,
+        "generation": 6
+      },
+      {
+        "kind": "lidar",
+        "sensorId": 32,
+        "parentId": 30,
+        "generation": 3
+      },
+      {
+        "kind": "radar",
+        "sensorId": 33,
+        "parentId": 30,
+        "generation": 4
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": 30,
+        "generation": 5
+      }
+    ]
+  },
+  "staleWorldGatewaySpawnRejected": true,
+  "cameraReadback": {
+    "source": {
+      "worldId": "8919482473660094492",
+      "egoId": 30,
+      "cameraId": 36
+    },
+    "generation": 7,
+    "frames": [
+      3204,
+      3205,
+      3206
+    ],
+    "jpegSha256": [
+      "b4a50bf61b1c500fb322c05f08ad3db049e69457a12c0b1f633f6a51e925f431",
+      "9c913aaec5e74173713a4804c4ae22f83be7f9abe2f131f3db6bbd027a6fb852",
+      "66bf9feb075db13bf4d4b75b0cc09b3bcebd303c8c05ed510590983a7bec6c2d"
+    ]
+  },
+  "managedRun": {
+    "runId": "8421c557-3ba6-456b-bb23-983893180628",
+    "recordId": "6ffa8ef2-35c7-4302-b49f-bbf680dd13b7",
+    "sceneId": "bdf47348-083f-4876-a4b0-348bf3383ffa",
+    "versionId": "a98fe8b3-ab00-4cac-a8bf-6f4c15dc59a5",
+    "initialFrame": 3229,
+    "source": {
+      "worldId": "8919482473660094492",
+      "egoId": 30,
+      "cameraId": 36
+    },
+    "steps": [
+      {
+        "frame": 3230,
+        "httpWallMs": 139.822
+      },
+      {
+        "frame": 3231,
+        "httpWallMs": 74.563
+      },
+      {
+        "frame": 3232,
+        "httpWallMs": 81.566
+      },
+      {
+        "frame": 3233,
+        "httpWallMs": 107.997
+      },
+      {
+        "frame": 3234,
+        "httpWallMs": 100.687
+      },
+      {
+        "frame": 3235,
+        "httpWallMs": 104.651
+      },
+      {
+        "frame": 3236,
+        "httpWallMs": 89.154
+      },
+      {
+        "frame": 3237,
+        "httpWallMs": 68.936
+      },
+      {
+        "frame": 3238,
+        "httpWallMs": 65.322
+      },
+      {
+        "frame": 3239,
+        "httpWallMs": 90.6
+      },
+      {
+        "frame": 3240,
+        "httpWallMs": 140.596
+      },
+      {
+        "frame": 3241,
+        "httpWallMs": 79.638
+      }
+    ],
+    "leaseReleased": true,
+    "restoredNativeSettings": true,
+    "replaySha256": "a390c7255b5368b60f43eab7b7e90b804ab7547f723f4c9811ee6d7b1d6cc7c9",
+    "evaluationId": "396be017-6fbf-459f-9edb-7f4b3e8859c6",
+    "evaluationVerdict": "incomplete",
+    "rawCoverage": "partial",
+    "cameraArchive": {
+      "status": "partial",
+      "cameraCoverage": {
+        "kind": "camera",
+        "sensorId": 36,
+        "parentId": 30,
+        "generation": 7,
+        "droppedCount": 0,
+        "missingCount": 0,
+        "sampleCount": 12
+      },
+      "verifiedSamples": [
+        {
+          "frame": 3230,
+          "sha256": "ddb6bb99da5d1a40d891d732e5c113c001ed7ee046f6c468181222f96f96be6e",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3231,
+          "sha256": "db20cc6f8ac072d935fc8eac7c12ddcfd639f1fc0f573c9d31189ba306692611",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3232,
+          "sha256": "ef108e9fdddf06fd45eb1d15aec800bb5b18b62fca7b621b6942c1351b5155a2",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3233,
+          "sha256": "60afb612643235edb6b359a71ded0ec9af6224d3d3cc40a534eea8fde53d06e5",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3234,
+          "sha256": "d5f61f1dc6ec96baf160137a5b35d2e8e25a27db0042b9b3e2afcbcc55be0e7c",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3235,
+          "sha256": "a62f4f77fcc70ea0dfd3c04ff4512004627aba43906bb3e8d5c1faccf8acef1d",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3236,
+          "sha256": "2362b75e1e43e69c4a574a9a60cf738acaa9dcf89586ce62156f93830c26c908",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3237,
+          "sha256": "a3368414b5f64c5abada74426e117e5de1f21c145962c6b97793e88e33c5c881",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3238,
+          "sha256": "683ece44084dc7296589b22096bb10432096607cd7002fb762d262258cbca49a",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3239,
+          "sha256": "8ffba1e4b9a03ca810d84341f079ef1c4496ec89e290896e903b93f13e0f1752",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3240,
+          "sha256": "9008fa893584eeea7e5e73f476fad5cef453c0fe392f5056d13624001508334a",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "frame": 3241,
+          "sha256": "3e7a5936ddb1fcd96897b0befe2e49bb871d64f1a023a1afa4da2f57e981ecb3",
+          "bytes": 3686400,
+          "width": 1280,
+          "height": 720
+        }
+      ]
+    }
+  },
+  "generatedWorldId": "8919482473660094492",
+  "geometry": {
+    "map": "Carla/Maps/OpenDriveMap",
+    "sourceSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+    "drivingWaypoints": [
+      {
+        "roadId": 7,
+        "laneId": -1,
+        "s": 10.0,
+        "xyz": [
+          110.0,
+          -98.375,
+          0.0
+        ],
+        "laneWidthM": 3.25,
+        "yawDeg": -0.0,
+        "junction": false,
+        "positionErrorM": 0.0,
+        "yawErrorDeg": 0.0
+      },
+      {
+        "roadId": 7,
+        "laneId": -1,
+        "s": 40.0,
+        "xyz": [
+          140.28114318847656,
+          -99.28155517578125,
+          0.0
+        ],
+        "laneWidthM": 3.5,
+        "yawDeg": -10.742958068847656,
+        "junction": false,
+        "positionErrorM": 5.351255089147226e-06,
+        "yawErrorDeg": 5.898552899452625e-07
+      },
+      {
+        "roadId": 7,
+        "laneId": -1,
+        "s": 55.0,
+        "xyz": [
+          154.90017700195312,
+          -104.4205551147461,
+          0.0
+        ],
+        "laneWidthM": 3.875,
+        "yawDeg": -27.931692123413086,
+        "junction": false,
+        "positionErrorM": 1.310341061054509e-05,
+        "yawErrorDeg": 3.8921453437978926e-07
+      },
+      {
+        "roadId": 11,
+        "laneId": -1,
+        "s": 12.0,
+        "xyz": [
+          189.40286254882812,
+          -124.48583984375,
+          0.0
+        ],
+        "laneWidthM": 4.0,
+        "yawDeg": -6.875493049621582,
+        "junction": true,
+        "positionErrorM": 7.659346969330502e-06,
+        "yawErrorDeg": 4.919482989862445e-07
+      },
+      {
+        "roadId": 12,
+        "laneId": -1,
+        "s": 12.0,
+        "xyz": [
+          187.7369842529297,
+          -130.19216918945312,
+          0.0
+        ],
+        "laneWidthM": 4.0,
+        "yawDeg": -61.87944030761719,
+        "junction": true,
+        "positionErrorM": 9.146494582884796e-06,
+        "yawErrorDeg": 1.5665117416574503e-06
+      }
+    ],
+    "connectedSuccessors": [
+      {
+        "roadId": 7,
+        "laneId": -1,
+        "s": 58.0,
+        "distanceM": 8.0,
+        "successors": [
+          {
+            "roadId": 8,
+            "laneId": -1
+          }
+        ]
+      },
+      {
+        "roadId": 8,
+        "laneId": -1,
+        "s": 22.0,
+        "distanceM": 9.0,
+        "successors": [
+          {
+            "roadId": 11,
+            "laneId": -1
+          },
+          {
+            "roadId": 12,
+            "laneId": -1
+          }
+        ]
+      },
+      {
+        "roadId": 11,
+        "laneId": -1,
+        "s": 13.0,
+        "distanceM": 7.0,
+        "successors": [
+          {
+            "roadId": 9,
+            "laneId": -1
+          }
+        ]
+      },
+      {
+        "roadId": 12,
+        "laneId": -1,
+        "s": 13.0,
+        "distanceM": 7.0,
+        "successors": [
+          {
+            "roadId": 13,
+            "laneId": -1
+          }
+        ]
+      }
+    ],
+    "junctionId": 10,
+    "offRoadRejected": true
+  },
+  "egoDrive": {
+    "actorId": 37,
+    "blueprint": "vehicle.tesla.model3",
+    "initialFrame": 3644,
+    "finalFrame": 3670,
+    "displacementM": 1.0478420790692444,
+    "initialXYZ": [
+      140.2811279296875,
+      -99.28157806396484,
+      -0.0034476500004529953
+    ],
+    "finalXYZ": [
+      141.31060791015625,
+      -99.47688293457031,
+      0.003979466389864683
+    ],
+    "roadId": 7,
+    "laneId": -1,
+    "roadTravelM": 1.0476127862930298
+  }
+}

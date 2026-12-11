@@ -45,7 +45,9 @@ onBeforeUnmount(() => live.release())
         <template #takeover><ManualTakeover :status="status" :sensor-feed="sensorFeed" :locked="takeoverBlocked"
           @active="takeoverActive = $event" @steering="manualSteering = $event" /></template>
       </LiveDrivingViewport>
-      <LiveLidarViewport :connected="connected" :actors="actors" :ego="vehicleStatus?.ego || status?.ego || null" :actor-ego="actorEgo" :current-map="status?.current_map || ''" :camera-geometry="status?.camera_geometry || null" />
+      <LiveLidarViewport :connected="connected" :actors="actors" :ego="vehicleStatus?.ego || status?.ego || null" :actor-ego="actorEgo"
+        :current-map="status?.current_map || ''" :world-id="sensorFeed?.session?.world_id ?? status?.sensor_session?.world_id ?? status?.connection_health?.world_id ?? null"
+        :camera-geometry="status?.camera_geometry || null" />
     </div>
     <div class="sensors-toolbar"><strong>传感器数据</strong><span>真实会话数据 · 延迟每3秒更新</span><button type="button" :aria-expanded="sensorsOpen" @click="sensorsOpen = !sensorsOpen">{{ sensorsOpen ? '收起' : '展开' }}</button></div>
     <LiveSensorPanel v-if="sensorsOpen" :status="status" :telemetry="telemetry" :sensor-feed="sensorFeed" :connected="connected"

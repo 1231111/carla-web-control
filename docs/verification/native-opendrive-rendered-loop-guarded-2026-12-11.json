@@ -1,0 +1,190 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Isolated native OpenDRIVE verification",
+  "rendering": "Low/RenderOffScreen",
+  "managed": true,
+  "passed": false,
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 2044362752,
+    "observedLiveOwnersAtStart": [
+      29028
+    ],
+    "samples": [
+      {
+        "elapsedSec": 0.312,
+        "availablePhysicalBytes": 12243267584,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 4.64,
+        "availablePhysicalBytes": 11961217024,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 8.953,
+        "availablePhysicalBytes": 10733957120,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 13.281,
+        "availablePhysicalBytes": 6953496576,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 17.594,
+        "availablePhysicalBytes": 5380038656,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 21.922,
+        "availablePhysicalBytes": 4561739776,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 28.203,
+        "availablePhysicalBytes": 5743349760,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 32.39,
+        "availablePhysicalBytes": 5404962816,
+        "liveOwners": [
+          29028
+        ]
+      },
+      {
+        "elapsedSec": 36.765,
+        "availablePhysicalBytes": 2044362752,
+        "liveOwners": [
+          29028
+        ]
+      }
+    ],
+    "aborted": "available physical memory fell below 2 GiB"
+  },
+  "stage": "managed-import-and-generate",
+  "ports": [
+    24880,
+    24881,
+    24882,
+    24883,
+    24884,
+    24885,
+    24886
+  ],
+  "engineVersion": "1.0",
+  "oldWorldId": "4124597022922177762",
+  "oldMap": "Carla/Maps/Town10HD_Opt",
+  "importSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+  "importBytes": 5320,
+  "loadProbeStage": "management-activation-readback",
+  "import": {
+    "id": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+    "fileName": "connected-junction-1.4.xodr",
+    "format": "OpenDRIVE",
+    "revision": "1.4",
+    "bytes": 5320,
+    "mapReference": null,
+    "roads": 6,
+    "junctions": 1,
+    "entities": 0,
+    "stories": 0
+  },
+  "initialGateway": {
+    "gatewayId": "49f87ee8-15b6-4070-bc16-a5bf95ae6eaa",
+    "source": {
+      "worldId": "4124597022922177762",
+      "egoId": null,
+      "cameraId": 26
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "wrongExpectedSource": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "tamperedOriginal": {
+    "http": 400,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "gatewayWrongDigest": {
+    "http": 400,
+    "nativeWorldUnchanged": true
+  },
+  "load": {
+    "admitted": {
+      "requestId": "350865be-441a-4bd7-98e2-b03ffd65513c",
+      "operationId": "op-f860efbb5a",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "pending",
+      "code": null,
+      "world": null
+    },
+    "terminal": {
+      "requestId": "350865be-441a-4bd7-98e2-b03ffd65513c",
+      "operationId": "op-f860efbb5a",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "rejected",
+      "code": "opendrive_native_precheck_failed",
+      "world": null
+    },
+    "wallMs": 30058.656
+  },
+  "engineLogTail": "",
+  "gatewayLogTail": "2026-12-11 13:01:38,772 INFO [aistar.backend] \ufffd\u0536\ufffd\ufffd\ufffd\ufffd\ufffd CARLA \u03b4\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd AISTAR_AUTO_START_CARLA=1 \ufffd\u027f\ufffd\ufffd\ufffd\r\n2026-12-11 13:02:10,815 ERROR [aistar.backend] detection_snapshot failed: time-out of 30000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24880\r\nTraceback (most recent call last):\r\n  File \"D:\\AI-STAR v1\\carla-web-control\\backend\\bootstrap.py\", line 3554, in detection_snapshot\r\n    for actor in world.get_actors():\r\n                 ^^^^^^^^^^^^^^^^^^\r\nRuntimeError: time-out of 30000ms while waiting for the simulator, make sure the simulator is ready and connected to 127.0.0.1:24880\r\n2026-12-11 13:02:13,012 WARNING [application.runtime.opendrive_loads] Could not prepare OpenDRIVE generation at read_current_settings (RuntimeError)\r\n",
+  "managementLogTail": "",
+  "error": "RuntimeError: Managed receipt did not verify generated road source: {'requestId': '350865be-441a-4bd7-98e2-b03ffd65513c', 'operationId': 'op-f860efbb5a', 'sha256': '91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4', 'status': 'rejected', 'code': 'opendrive_native_precheck_failed', 'world': None}"
+}

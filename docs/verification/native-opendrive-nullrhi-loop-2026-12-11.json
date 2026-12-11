@@ -1,0 +1,266 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Isolated native OpenDRIVE verification",
+  "rendering": "NullRHI",
+  "managed": true,
+  "passed": false,
+  "stage": "generated-world-managed-loop",
+  "ports": [
+    24880,
+    24881,
+    24882,
+    24883,
+    24884,
+    24885,
+    24886
+  ],
+  "engineVersion": "1.0",
+  "oldWorldId": "16644709944832941834",
+  "oldMap": "Carla/Maps/Town10HD_Opt",
+  "importSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+  "importBytes": 5320,
+  "import": {
+    "id": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+    "fileName": "connected-junction-1.4.xodr",
+    "format": "OpenDRIVE",
+    "revision": "1.4",
+    "bytes": 5320,
+    "mapReference": null,
+    "roads": 6,
+    "junctions": 1,
+    "entities": 0,
+    "stories": 0
+  },
+  "initialGateway": {
+    "gatewayId": "d5479f01-2be7-4cc0-abd5-0dc2f76c3b19",
+    "source": {
+      "worldId": "16644709944832941834",
+      "egoId": null,
+      "cameraId": null
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "wrongExpectedSource": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "tamperedOriginal": {
+    "http": 400,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "gatewayWrongDigest": {
+    "http": 400,
+    "nativeWorldUnchanged": true
+  },
+  "load": {
+    "admitted": {
+      "requestId": "9e951784-aa68-45e8-a49e-6d8a40d8a221",
+      "operationId": "op-bb572b6adf",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "pending",
+      "code": null,
+      "world": null
+    },
+    "terminal": {
+      "requestId": "9e951784-aa68-45e8-a49e-6d8a40d8a221",
+      "operationId": "op-bb572b6adf",
+      "sha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4",
+      "status": "succeeded",
+      "code": null,
+      "world": {
+        "worldId": "80201192975884837",
+        "mapName": "Carla/Maps/OpenDriveMap",
+        "opendriveSha256": "91955b4fbca5a0652ac79cefeb803e1dd9119b6cf847e0bd83ce55cafd155ec4"
+      }
+    },
+    "wallMs": 2335.12
+  },
+  "adoptedGateway": {
+    "gatewayId": "d5479f01-2be7-4cc0-abd5-0dc2f76c3b19",
+    "source": {
+      "worldId": "80201192975884837",
+      "egoId": null,
+      "cameraId": null
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "imu",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "lidar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "radar",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      }
+    ]
+  },
+  "duplicateActivation": {
+    "sameReceipt": true,
+    "nativeWorldUnchanged": true
+  },
+  "staleSourceAfterLoad": {
+    "http": 409,
+    "nativeWorldUnchanged": true,
+    "response": {}
+  },
+  "recommendedSpawnPoints": 6,
+  "gatewaySpawn": {
+    "ok": true,
+    "ego": {
+      "id": 30,
+      "type": "vehicle.tesla.model3",
+      "location": {
+        "x": 159.36,
+        "y": -107.08,
+        "z": 0.49
+      },
+      "rotation": {
+        "pitch": 0.0,
+        "yaw": -34.38,
+        "roll": 0.0
+      },
+      "speed_mps": 0.37,
+      "speed_kmh": 1.32,
+      "control": {
+        "steer": 0.0,
+        "throttle": 0.0,
+        "brake": 0.0,
+        "reverse": false,
+        "hand_brake": false
+      },
+      "control_source": "carla_vehicle_control"
+    }
+  },
+  "gatewaySpawnSource": {
+    "gatewayId": "d5479f01-2be7-4cc0-abd5-0dc2f76c3b19",
+    "source": {
+      "worldId": "80201192975884837",
+      "egoId": 30,
+      "cameraId": null
+    },
+    "sensors": [
+      {
+        "kind": "camera",
+        "sensorId": null,
+        "parentId": null,
+        "generation": null
+      },
+      {
+        "kind": "gnss",
+        "sensorId": 34,
+        "parentId": 30,
+        "generation": 5
+      },
+      {
+        "kind": "imu",
+        "sensorId": 35,
+        "parentId": 30,
+        "generation": 6
+      },
+      {
+        "kind": "lidar",
+        "sensorId": 32,
+        "parentId": 30,
+        "generation": 3
+      },
+      {
+        "kind": "radar",
+        "sensorId": 33,
+        "parentId": 30,
+        "generation": 4
+      },
+      {
+        "kind": "ultrasonic",
+        "sensorId": null,
+        "parentId": 30,
+        "generation": 5
+      }
+    ]
+  },
+  "staleWorldGatewaySpawnRejected": true,
+  "managedLoop": {
+    "stage": "run-admission",
+    "requestedSteps": 128,
+    "fixtureController": "speed-gated local test sidecar",
+    "nativeSensorCadence": {
+      "lidar": {
+        "sensorId": 32,
+        "sensorTickSec": 0.0
+      },
+      "radar": {
+        "sensorId": 37,
+        "sensorTickSec": 0.05
+      }
+    }
+  },
+  "engineLogTail": "WARNING: cannot find the type of projection, using default transverse mercator \r\nWARNING: cannot find the type of projection, using default transverse mercator \r\nFiltered from 6 roads \r\nTo 6 roads \r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nMesh validation error: there are no vertices in the mesh.\r\nFiltered from 6 roads \r\nTo 6 roads \r\nFiltered from 6 roads \r\nTo 6 roads \r\nFiltered from 6 roads \r\nTo 6 roads \r\n",
+  "gatewayLogTail": "2026-12-11 10:08:22,105 INFO [aistar.backend] \ufffd\u0536\ufffd\ufffd\ufffd\ufffd\ufffd CARLA \u03b4\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd\ufffd AISTAR_AUTO_START_CARLA=1 \ufffd\u027f\ufffd\ufffd\ufffd\r\nWARNING: cannot find the type of projection, using default transverse mercator \nWARNING: cannot find the type of projection, using default transverse mercator \n",
+  "managementLogTail": "",
+  "error": "RuntimeError: /api/v1/scenarios/capture-existing returned HTTP 503: {'code': 503, 'message': 'native capture unavailable: gateway_outcome_unknown: execution request was sent but no trustworthy receipt was confirmed; use read-only reconciliation', 'data': {}, 'traceId': 'fcf67574-06a0-49cd-8252-5ed5ee550e8e'}"
+}

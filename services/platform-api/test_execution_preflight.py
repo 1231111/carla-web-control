@@ -55,6 +55,44 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
     def checks(self, report):
         return {row["name"]: row for row in report["checks"]}
 
+    async def test_run_write_routes_enforce_existing_roles_before_a_manager_action(self):
+        routes = {
+            "": "create_run", "/start": "start_run", "/pause": "pause_run", "/resume": "resume_run",
+            "/stop": "stop_run", "/step": "step_once", "/restart": "restart_run", "/fixture/retry": "retry_run",
+            "/participants/fixture/trigger": "trigger_participant",
+        }
+        manager = Mock(run_record={"id": "fixture", "state": "READY"}, snapshot=AsyncMock(return_value={"status": "ready"}))
+        for method in routes.values():
+            setattr(manager, method, AsyncMock(return_value={"state": "READY"}))
+        users = {"run-role-viewer": {"role": "viewer"}, "run-role-operator": {"role": "operator"}}
+
+        async def call(method, suffix, identity):
+            sent = []
+            path = "/api/v1/engine/run" + suffix
+            headers = [(b"content-type", b"application/json")]
+            if identity is not None:
+                headers.append((b"x-aw-user", identity.encode()))
+            async def receive():
+                return {"type": "http.request", "body": b"{}", "more_body": False}
+            async def send(message):
+                sent.append(message)
+            await main.app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method,
+                "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"", "headers": headers,
+                "client": ("fixture", 1), "server": ("fixture", 80)}, receive, send)
+            return sent[0]["status"]
+
+        with patch.object(main, "manager", manager), patch.dict(main.users, users):
+            for route, method in routes.items():
+                with self.subTest(route=route):
+                    self.assertEqual(await call("POST", route, "run-role-viewer"), 403)
+                    self.assertEqual(await call("POST", route, "run-role-unknown"), 403)
+                    dispatch = getattr(manager, method)
+                    dispatch.assert_not_awaited()
+                    for authorized in ("run-role-operator", "admin", None):
+                        self.assertEqual(await call("POST", route, authorized), 200)
+                    self.assertEqual(dispatch.await_count, 3)
+            self.assertEqual(await call("GET", "/fixture", "run-role-viewer"), 200)
+
     def forbid_adapter(self):
         adapter = Mock()
         for name in ("connect", "start_run", "load_scenario", "set_environment", "step",
@@ -419,7 +457,8 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
             async def receive(): return {"type": "http.request", "body": json.dumps(body or {}).encode(), "more_body": False}
             async def send(value): sent.append(value)
             await main.app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method,
-                "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"", "headers": [],
+                "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
+                "headers": [(b"content-type", b"application/json")] if body is not None else [],
                 "client": ("fixture", 1), "server": ("fixture", 80)}, receive, send)
             return sent[0]["status"], json.loads(b"".join(v.get("body", b"") for v in sent[1:]))
         status, response = await call("POST", "/api/v1/engine/preflight", self.cfg)

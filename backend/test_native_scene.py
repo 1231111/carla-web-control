@@ -108,7 +108,8 @@ class NativeSceneTests(unittest.TestCase):
         profile["ego"]["speedMps"] = 3.
         prepared = compile_native_scene(snapshot, profile, self.identity())
         self.assertTrue(prepared["preparationReady"], prepared)
-        self.assertEqual(snapshot["captureEvidence"]["speedMps"], 0.)
+        # The ActorSnapshot fixture reports velocity (6, 8, 0) m/s.
+        self.assertEqual(snapshot["captureEvidence"]["speedMps"], 10.)
         self.assertEqual(self.world.applied, [])
     def test_map_model_mass_weather_attributes_or_source_changes_block_before_write(self):
         snapshot = self.captured()["snapshot"]

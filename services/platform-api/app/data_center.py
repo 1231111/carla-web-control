@@ -29,6 +29,9 @@ import io
 import json
 from datetime import datetime, timezone
 
+from .carla_raw_sensors import raw_sensor_coverage, raw_sensor_samples
+from .carla_collision_evidence import native_collision_count
+
 CATALOG_CATEGORIES = (
     "Scene", "Vehicle", "Control", "Trajectory", "Sensor",
     "Event", "Log", "Metric", "Report",
@@ -159,9 +162,10 @@ def build_catalog(ctx: dict) -> list[dict]:
         task_id = task.get("id") if task else None
         project_id = task.get("projectId") if task else None
         created = h.get("endedAt") or h.get("startedAt")
-        add("Control", f"control:{run_id}", f"run-history/{run_id}",
-            created, project_id=project_id, task_id=task_id, run_id=run_id,
-            size=_json_size(h), count=1)
+        if ((replay_by_run.get(run_id) or {}).get("recording") or {}).get("source") != "carla-gateway":
+            add("Control", f"control:{run_id}", f"run-history/{run_id}",
+                created, project_id=project_id, task_id=task_id, run_id=run_id,
+                size=_json_size(h), count=1)
         bsm_count = h.get("bsmCount")
         if isinstance(bsm_count, int) and bsm_count > 0:
             add("Sensor", f"sensor-bsm:{run_id}", f"run-history/{run_id}",
@@ -178,15 +182,28 @@ def build_catalog(ctx: dict) -> list[dict]:
         project_id = task.get("projectId") if task else None
         created = rep.get("createdAt")
         size = sizes.get(f"replays/{run_id}")
-        truncated = bool(rep.get("truncated"))
+        recording = rep.get("recording") or {}
+        native = recording.get("source") == "carla-gateway"
+        partial = bool(rep.get("truncated") or rep.get("gapCount"))
+        if native and recording.get("issuedControlFrames"):
+            add("Control", f"control:{run_id}", f"replays/{run_id}",
+                created, project_id=project_id, task_id=task_id, run_id=run_id,
+                size=size, count=recording["issuedControlFrames"], completeness="partial")
+        raw_samples = raw_sensor_samples(recording) if native else 0
+        if raw_samples:
+            add("Sensor", f"sensor-raw:{run_id}", f"replays/{run_id}#rawSensorArchive",
+                created, project_id=project_id, task_id=task_id, run_id=run_id,
+                count=raw_samples, completeness="complete" if raw_sensor_coverage(recording) == "complete" else "partial")
         add("Trajectory", f"trajectory:{run_id}", f"replays/{run_id}",
             created, project_id=project_id, task_id=task_id, run_id=run_id,
             size=size, count=rep.get("frameCount") or 0,
-            completeness="partial" if truncated else "complete")
-        add("Event", f"events:{run_id}", f"replays/{run_id}",
-            created, project_id=project_id, task_id=task_id, run_id=run_id,
-            size=size, count=rep.get("eventCount"),
-            completeness="partial" if truncated else "complete")
+            completeness="partial" if partial or native else "complete")
+        collisions = native_collision_count(recording) if native else None
+        if not native or collisions:
+            add("Event", f"events:{run_id}", f"replays/{run_id}",
+                created, project_id=project_id, task_id=task_id, run_id=run_id,
+                size=size, count=collisions if native else rep.get("eventCount"),
+                completeness="partial" if native or partial else "complete")
     # Log：每条审计日志一条（内存最新 1000 条，P16 上限）。
     for entry in audit_logs:
         add("Log", f"log:{entry.get('id')}",
@@ -305,6 +322,8 @@ def build_lineage(run_id: str, ctx: dict) -> dict | None:
     if record is None and history is None and replay is None:
         if not any(e.get("runId") == run_id for e in evaluations.values()):
             return None
+    recording = (replay or {}).get("recording") or {}
+    native = recording.get("source") == "carla-gateway"
 
     links: list[dict] = []
 
@@ -351,11 +370,15 @@ def build_lineage(run_id: str, ctx: dict) -> dict | None:
         link("scenarioSnapshot", "场景快照", "missing", scenario_id,
              "场景记录不存在" if scenario_id else "Run 未绑定场景")
     # 算法版本
-    algo_ref = (record or {}).get("algorithmVersionId")
+    algo_ref = recording.get("algorithmVersionId") if native else (record or {}).get("algorithmVersionId")
     if algo_ref:
         algo_id = str(algo_ref).split("@")[0]
         algo = algorithms.get(algo_id)
-        if algo:
+        if native:
+            snapshot_hash = recording.get("algorithmSnapshotHash")
+            link("algorithmVersion", "算法版本", "present", algo_ref,
+                 f"Run 绑定 {algo_ref}" + (f"，快照 {snapshot_hash[:12]}" if snapshot_hash else ""))
+        elif algo:
             link("algorithmVersion", "算法版本", "present", algo_ref,
                  f"{algo.get('name') or algo_id}（{algo_ref}）")
         else:
@@ -379,7 +402,29 @@ def build_lineage(run_id: str, ctx: dict) -> dict | None:
         versions = scenario.get("versions") or []
         if versions:
             snapshot = (versions[-1].get("snapshot") or snapshot)
-    if snapshot:
+    if native:
+        source = (recording.get("gateway") or {}).get("source") or {}
+        ego = source.get("egoId")
+        model = recording.get("egoBlueprint")
+        link("vehicles", "车辆", "present" if ego is not None else "missing", str(ego) if ego is not None else None,
+             f"CARLA 自车 {ego}" + (f"（{model}）" if model else ""))
+        raw_samples = raw_sensor_samples(recording)
+        raw_coverage = raw_sensor_coverage(recording)
+        if raw_samples:
+            detail = f"同一 Run 原始传感器样本 {raw_samples} 份"
+            if raw_coverage == "failed":
+                detail += "，归档失败，仅部分样本可读"
+            elif raw_coverage == "partial":
+                detail += "，覆盖不完整"
+            link("sensors", "传感器", "present", run_id, detail)
+        else:
+            detail = "此 Run 未归档可读的原始传感器数据"
+            if recording.get("rawSensorArchiveError") == "invalid_summary":
+                detail += "，清单校验失败"
+            elif raw_coverage == "failed":
+                detail += "，清单封存失败"
+            link("sensors", "传感器", "missing", None, detail)
+    elif snapshot:
         ego = snapshot.get("egoVehicle") or {}
         model = ego.get("model") or ego.get("id") or "ego"
         link("vehicles", "车辆", "present", None, f"自车模型：{model}")
@@ -390,7 +435,12 @@ def build_lineage(run_id: str, ctx: dict) -> dict | None:
         link("vehicles", "车辆", "missing", None, "无场景快照")
         link("sensors", "传感器", "missing", None, "无场景快照")
     # 事件（回放归档的事件表）
-    if replay is not None:
+    if native:
+        collisions = native_collision_count(recording)
+        link("events", "事件", "present" if collisions else "missing", None,
+             f"已确认 {collisions} 条原生碰撞事件（稀疏覆盖）" if collisions is not None
+             else "此 CARLA Run 缺可核验的原生碰撞证据")
+    elif replay is not None:
         events = replay.get("events") or []
         link("events", "事件", "present", None, f"{len(events)} 条事件")
     else:
@@ -716,6 +766,7 @@ def _export_run_json(view: dict) -> dict:
             "durationSec": (view["replay"] or {}).get("durationSec"),
             "terminalState": (view["replay"] or {}).get("terminalState"),
             "truncated": (view["replay"] or {}).get("truncated"),
+            **({"recording": view["replay"]["recording"]} if view["replay"].get("recording") else {}),
         } if view["replay"] else None),
         "taskId": (view["task"] or {}).get("id"),
         "scenarioId": view["scenarioId"],
@@ -738,16 +789,32 @@ def build_archive_record(run_id: str, policy: dict | None, ctx: dict,
                       "sha256": _sha256_json(view["history"])})
     if view["replay"] is not None:
         rep = view["replay"]
+        recording = rep.get("recording") or {}
+        native = recording.get("source") == "carla-gateway"
+        if native and recording.get("issuedControlFrames"):
+            items.append({"category": "Control", "source": f"replays/{run_id}",
+                          "size": None, "sha256": None, "frameCount": recording["issuedControlFrames"],
+                          "completeness": "partial"})
+        raw_samples = raw_sensor_samples(recording) if native else 0
+        if raw_samples:
+            raw_coverage = raw_sensor_coverage(recording)
+            items.append({"category": "Sensor", "source": f"replays/{run_id}#rawSensorArchive",
+                          "size": None, "sha256": None, "sampleCount": raw_samples,
+                          "completeness": "complete" if raw_coverage == "complete" else "partial",
+                          "archiveStatus": raw_coverage})
         items.append({"category": "Trajectory",
                       "source": f"replays/{run_id}",
                       "size": (ctx.get("sizes") or {}).get(f"replays/{run_id}"),
                       "sha256": None,
                       "frameCount": rep.get("frameCount"),
                       "truncated": bool(rep.get("truncated"))})
-        items.append({"category": "Event", "source": f"replays/{run_id}",
-                      "size": (ctx.get("sizes") or {}).get(f"replays/{run_id}"),
-                      "sha256": None,
-                      "eventCount": rep.get("eventCount")})
+        collisions = native_collision_count(recording) if native else None
+        if not native or collisions:
+            items.append({"category": "Event", "source": f"replays/{run_id}",
+                          "size": (ctx.get("sizes") or {}).get(f"replays/{run_id}"),
+                          "sha256": None,
+                          "eventCount": collisions if native else rep.get("eventCount"),
+                          **({"completeness": "partial"} if native else {})})
     for ev in view["evaluations"]:
         items.append({"category": "Report",
                       "source": f"evaluations/{ev.get('id')}",

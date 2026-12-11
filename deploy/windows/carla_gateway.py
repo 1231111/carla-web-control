@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "backend"))
 from infrastructure.carla.existing_session import resolve_existing_session, save_manifest
 from shared.config import CARLA_VERSIONS, RENDER_PROFILES, load_render_profile, resolve_carla_executable, resolve_carla_root, selected_carla_version
 
-__all__ = ["CARLA_VERSIONS", "RENDER_PROFILES", "engine_command", "engine_ready", "render_profile",
+__all__ = ["CARLA_VERSIONS", "RENDER_PROFILES", "engine_command", "engine_ready", "engine_world_id", "render_profile",
            "resolve_carla_root", "selected_carla_version"]
 
 
@@ -39,17 +39,22 @@ def _client(timeout):
     return client
 
 
-def engine_ready(version=None):
+def engine_world_id(version=None):
     try:
         client = _client(1.5)
         if version is not None:
             full = client.get_client_version()
             if (client.get_server_version() != full or
                     not (full == version or full.startswith(version + ".") or full.startswith(version + "-"))):
-                return False
-        return isinstance(client.get_world().id, int)
-    except (RuntimeError, OSError):
-        return False
+                return None
+        world_id = client.get_world().id
+        return str(world_id) if type(world_id) is int and 0 <= world_id < (1 << 64) else None
+    except (RuntimeError, OSError, UnicodeDecodeError):
+        return None
+
+
+def engine_ready(version=None):
+    return engine_world_id(version) is not None
 
 
 def gateway_environment(carla_root, key, manifest):

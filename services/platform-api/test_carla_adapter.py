@@ -111,6 +111,7 @@ class TestTrafficManagerPortIsolation(unittest.TestCase):
         with patch("socket.socket", return_value=probe):
             adapter._connect_blocking(carla_api, "fixture.invalid", 2000, "Town03", 1)
         client.get_trafficmanager.assert_called_once_with(8110)
+        tm.set_hybrid_physics_mode.assert_called_once_with(False)
         probe.close.assert_called_once()
         self.assertTrue(settings.synchronous_mode)
         ego, npc = Mock(), Mock()

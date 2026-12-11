@@ -5,7 +5,7 @@
 import type {
   ParticipantEntity, SceneSnapshot, ScenarioVersion, ValidationIssue,
 } from './modules/simulation/models/scene'
-import type { ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
+import type { ReplayPage, ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
 
 export type { ReplayRecord, ReplaySummary }
@@ -42,6 +42,9 @@ export interface RunRecord {
   pendingRunId?: string; gatewayOutcomeUnknown?: boolean;
   lastBrakeDecision?: { frame: number; policy: { state: string; reason: string; consecutiveTimeouts: number };
     requested: { brake: number; reason: string } | null; local: { brake: number } | null; applied: { brake: number } };
+  lastSensorAlgorithmDecision?: { state: 'priming' | 'applied' | 'safe-stop' | 'invalid-evidence';
+    inputFrame: number | null; outputFrame: number; reason?: string; requestId?: string };
+  collisionStopRequired?: boolean;
   gatewayExecution?: {
     lease: { leaseId: string; phase: string; remainingMs?: number; [key: string]: unknown } | null;
     pending: Record<string, unknown> | null; confirmedPhase: string | null;
@@ -51,6 +54,12 @@ export interface RunRecord {
     [key: string]: unknown;
   };
   baselineLoop?: { state?: string; status?: string; steps?: number; completedSteps?: number; lastError?: string | null; [key: string]: unknown };
+  algorithmLoopMaxSteps?: number;
+  algorithmLoop?: {
+    state: 'running' | 'starting' | 'stopping' | 'paused' | 'stopped' | 'failed' | 'unknown' | 'cancelled' | 'reconciled-stop-required';
+    completedSteps: number; maxSteps: number; stepP95Ms?: number | null; simulationDurationSec?: number;
+    lastError?: string | null;
+  };
   scenarioId: string | null; scenarioName: string | null;
   versionId: string | null; version: string | null;
   snapshotId: string | null; snapshotHash: string | null;
@@ -364,6 +373,12 @@ export interface StandardSceneFile {
   id: string; fileName: string; format: 'OpenDRIVE' | 'OpenSCENARIO'; revision: string; bytes: number;
   mapReference: string | null; roads: number; junctions: number; entities: number; stories: number;
 }
+export interface OpenDriveLoadReceipt {
+  requestId: string; operationId: string | number | null; sha256: string;
+  status: 'pending' | 'running' | 'succeeded' | 'rejected' | 'unknown';
+  code: string | null;
+  world: { worldId: string; mapName: string; opendriveSha256: string } | null;
+}
 export type GatewayRunAction = 'start' | 'pause' | 'resume' | 'step' | 'stop'
 export interface ScenarioValidation {
   valid: boolean;
@@ -518,6 +533,8 @@ export const api = {
     boundedRequest<RunRecord>(`/api/v1/engine/run/${action}`, { method: 'POST', body: '{}' }, signal),
   runBaselineLoop: (id: string, maxSteps = 40, signal?: AbortSignal) =>
     boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/baseline-loop`, { method: 'POST', body: JSON.stringify({ maxSteps }) }, signal),
+  runSensorAlgorithmLoop: (id: string, maxSteps: number, signal?: AbortSignal) =>
+    boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/algorithm-loop`, { method: 'POST', body: JSON.stringify({ maxSteps }) }, signal),
   getGatewayRun: (id: string, signal?: AbortSignal) =>
     boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}`, { cache: 'no-store' }, signal),
   getGatewayEngineStatus: (signal?: AbortSignal) => boundedRequest<EngineStatus>('/api/v1/engine/status', { cache: 'no-store' }, signal),
@@ -556,9 +573,10 @@ export const api = {
   getRunState: () => request<RunState>('/api/v1/engine/run/state'),
   // P15 回放：归档 Run 的列表/分页取帧/删除（只删记录文件）。
   listReplays: () => request<{ replays: ReplaySummary[] }>('/api/v1/replays'),
-  getReplay: (runId: string, fromFrame = 0, toFrame = REPLAY_PAGE_SIZE - 1) =>
-    request<ReplayRecord>(
-      `/api/v1/replays/${encodeURIComponent(runId)}?fromFrame=${fromFrame}&toFrame=${toFrame}`),
+  getReplay: (runId: string, fromFrame = 0, toFrame = REPLAY_PAGE_SIZE - 1, signal?: AbortSignal) => {
+    const path = `/api/v1/replays/${encodeURIComponent(runId)}?fromFrame=${fromFrame}&toFrame=${toFrame}`
+    return signal ? boundedRequest<ReplayPage>(path, { cache: 'no-store' }, signal) : request<ReplayPage>(path)
+  },
   deleteReplay: (runId: string) =>
     request<{ deleted: string }>(`/api/v1/replays/${encodeURIComponent(runId)}`, { method: 'DELETE' }),
   setEnvironment: (env: EnvironmentInput) =>
@@ -589,6 +607,12 @@ export const api = {
     }, signal, 30000),
   listStandardSceneFiles: (signal?: AbortSignal) =>
     boundedRequest<{ files: StandardSceneFile[] }>('/api/v1/scenarios/source-files', {}, signal),
+  loadOpenDrive: (sha256: string, input: { requestId: string; expectedGateway: Record<string, unknown> }, signal?: AbortSignal) =>
+    boundedRequest<OpenDriveLoadReceipt>(`/api/v1/scenarios/source-files/${encodeURIComponent(sha256)}/load-opendrive`,
+      { method: 'POST', body: JSON.stringify(input) }, signal),
+  getOpenDriveLoad: (sha256: string, requestId: string, signal?: AbortSignal) =>
+    boundedRequest<OpenDriveLoadReceipt>(`/api/v1/scenarios/source-files/${encodeURIComponent(sha256)}/load-opendrive/${encodeURIComponent(requestId)}`,
+      { cache: 'no-store' }, signal),
   listScenarioVersions: (id: string) =>
     request<{ versions: ScenarioVersion[] }>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions`),
   getScenarioVersion: (id: string, versionId: string) =>

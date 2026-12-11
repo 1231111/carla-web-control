@@ -85,7 +85,7 @@ def _canonical(value):
     _fail("invalid_request", "Request must be bounded finite JSON", 400)
 
 
-def _identity(gateway_id, source, sensors):
+def _identity(gateway_id, source, sensors, *, allow_missing_ego=False):
     try:
         if not isinstance(gateway_id, str) or str(uuid.UUID(gateway_id)) != gateway_id:
             raise ValueError
@@ -93,7 +93,8 @@ def _identity(gateway_id, source, sensors):
             raise ValueError
         world = source["worldId"]
         if (not isinstance(world, str) or not re.fullmatch(r"(?:0|[1-9][0-9]{0,19})", world)
-                or int(world) > UINT64_MAX or not _id(source["egoId"]) or not _id(source["cameraId"], True)):
+                or int(world) > UINT64_MAX or not _id(source["egoId"], allow_missing_ego)
+                or not _id(source["cameraId"], True)):
             raise ValueError
         if not isinstance(sensors, list) or len(sensors) > 32:
             raise ValueError
@@ -170,7 +171,7 @@ class ExecutionKernel:
             _fail("invalid_ttl", "Lease TTL is outside its bounded range", 400)
         return value
 
-    def _authorized(self, lease_id, fence, *, expiry=True, action=None):
+    def _authorized(self, lease_id, fence, *, expiry=True, action=None, invalidate_unsupported=True):
         lease = self._lease
         if lease is None or lease["leaseId"] != lease_id or lease["fence"] != fence or not _id(fence):
             _fail("stale_fence", "No matching world lease exists")
@@ -179,8 +180,6 @@ class ExecutionKernel:
             expected = {key: lease["binding"][key] for key in ("gatewayId", "source", "sensors")}
             if identity != expected:
                 _fail("source_changed", "Gateway/world/Actor/sensor generation changed")
-            if action is not None:
-                self._support(action, session)
         except ExecutionError as exc:
             lease["invalidReason"] = exc.code
             raise
@@ -189,6 +188,13 @@ class ExecutionKernel:
         if expiry and self._mono() >= lease["expiresMono"]:
             lease["invalidReason"] = "lease_expired"
             _fail("lease_expired", "World lease expired")
+        if action is not None:
+            try:
+                self._support(action, session)
+            except ExecutionError as exc:
+                if invalidate_unsupported:
+                    lease["invalidReason"] = exc.code
+                raise
         return lease
 
     def acquire(self, binding, *, ttl=5.):
@@ -267,8 +273,7 @@ class ExecutionKernel:
                 if old["fingerprint"] != fingerprint:
                     _fail("idempotency_conflict", "Command ID was already used with different contents")
                 return {**deepcopy(old["receipt"]), "replayed": True}
-            self._authorized(body["leaseId"], body["fence"])
-            self._support(action, self._session()[0])
+            self._authorized(body["leaseId"], body["fence"], action=action, invalidate_unsupported=False)
             if self._inflight is not None:
                 _fail("busy", "One command is in flight; commands are never queued")
             allowed, target, _ = TRANSITIONS[action]
@@ -304,15 +309,25 @@ class ExecutionKernel:
                         _fail("invalid_provider_result", "Provider did not confirm the requested state")
                     with self._lock:
                         self._authorized(body["leaseId"], body["fence"], expiry=False)
+                        now = self._mono()
+                        late = now >= entry["deadlineMono"]
+                        remaining_ms = (lease["expiresMono"] - now) * 1000
+                        receipt = entry["receipt"]
+                        if receipt["status"] == "pending" and not late and remaining_ms > 0:
+                            receipt["leaseConfirmation"] = {"leaseId": lease["leaseId"], "fence": lease["fence"],
+                                "binding": deepcopy(lease["binding"]), "phase": target, "remainingMs": remaining_ms,
+                                "invalidReason": None, "recoveryRequired": False}
                         lease["phase"] = target
-                        entry["receipt"].update(status="succeeded", result=deepcopy(result), code=None,
-                            completedAfterDeadline=self._mono() >= entry["deadlineMono"])
+                        receipt.update(status="succeeded", result=deepcopy(result), code=None, completedAfterDeadline=late)
+                        self._inflight = None
+                        future.set_result(deepcopy(receipt))
                 except BaseException as exc:
                     # The trusted provider runs on this thread boundary.
                     # SystemExit/KeyboardInterrupt can follow an actual write;
                     # neither proves that the world stayed unchanged.
                     with self._lock:
                         uncertain = entered and not isinstance(exc, ExecutionNotApplied)
+                        entry["receipt"].pop("leaseConfirmation", None)
                         entry["receipt"].update(status="unknown" if uncertain else "rejected",
                             code=exc.code if isinstance(exc, ExecutionError) else "provider_failed")
                         preparation = getattr(exc, "preparation", None)
@@ -324,11 +339,8 @@ class ExecutionKernel:
                                 pass
                         if uncertain:
                             lease["phase"] = "UNKNOWN"
-                finally:
-                    with self._lock:
-                        result = deepcopy(entry["receipt"])
                         self._inflight = None
-                        future.set_result(result)
+                        future.set_result(deepcopy(entry["receipt"]))
             try:
                 threading.Thread(target=run, daemon=True, name="engine-execution-command").start()
             except Exception:

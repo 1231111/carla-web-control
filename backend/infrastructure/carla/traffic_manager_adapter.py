@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import socket
 from dataclasses import dataclass
+from threading import Lock
 from typing import Any
 
 from shared.config import CarlaSettings
@@ -30,6 +31,7 @@ class CarlaTrafficManagerAdapter:
     def __init__(self, settings: CarlaSettings):
         self.settings = settings
         self._handle: TrafficManagerHandle | None = None
+        self._lock = Lock()
 
     @property
     def handle(self) -> TrafficManagerHandle | None:
@@ -38,12 +40,16 @@ class CarlaTrafficManagerAdapter:
     def reset(self):
         """CARLA 重启或断开连接后清理缓存句柄。"""
 
-        self._handle = None
+        with self._lock:
+            self._handle = None
 
     def get_or_create(self, client: Any, port_span: int = 20) -> TrafficManagerHandle:
-        if self._handle is not None:
+        with self._lock:
+            if self._handle is None:
+                self._handle = self._bind_full_physics_manager(client, port_span)
             return self._handle
 
+    def _bind_full_physics_manager(self, client: Any, port_span: int) -> TrafficManagerHandle:
         last_error: Exception | None = None
         start_port = self.settings.traffic_manager_port
         for port in range(start_port, start_port + port_span):
@@ -54,12 +60,18 @@ class CarlaTrafficManagerAdapter:
                 continue
             try:
                 manager = client.get_trafficmanager(port)
-                self._handle = TrafficManagerHandle(manager=manager, port=port)
-                logger.info("Traffic Manager 已绑定端口 %s", port)
-                return self._handle
             except Exception as exc:
                 last_error = exc
                 logger.exception("Traffic Manager 绑定端口 %s 失败", port)
+                continue
+            try:
+                manager.set_hybrid_physics_mode(False)
+            except Exception as exc:
+                raise TrafficManagerBindError(
+                    f"Traffic Manager on port {port} could not disable hybrid physics: {exc}"
+                ) from exc
+            logger.info("Traffic Manager 已绑定端口 %s，已关闭混合物理模式", port)
+            return TrafficManagerHandle(manager=manager, port=port)
 
         raise TrafficManagerBindError(
             f"Traffic Manager ports {start_port}-{start_port + port_span - 1} are unavailable: {last_error}"

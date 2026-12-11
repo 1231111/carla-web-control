@@ -155,6 +155,34 @@ describe('native live LiDAR observation', () => {
     expect(scene.setCloud).toHaveBeenCalledTimes(count)
     expect(callbacks.feed).not.toHaveBeenLastCalledWith(expect.objectContaining({ state: 'live' }))
   })
+  it('clears old world arrows and rejects late road data when a reload reuses the same map and ego IDs', async () => {
+    const oldRoad = deferred<Response>()
+    const arrow = { id: '27', direction: 'left' }
+    const fromOldWorld = { ...road, world_id: '100', direction_arrows: [arrow] }
+    const fromNewWorld = { ...road, world_id: '101', direction_arrows: [{ ...arrow, id: '28' }] }
+    let nextRoad: Promise<Response> = oldRoad.promise
+    request.mockImplementation(async (path: string) => path.endsWith('/road') ? nextRoad : response(measured()))
+    feed.setContext({ ...context, worldId: '100' })
+    const oldSignal = (request.mock.calls[1][1] as RequestInit).signal!
+    nextRoad = Promise.resolve(response(fromOldWorld))
+    feed.setContext({ ...context, worldId: '101' }); await flush()
+    expect(oldSignal.aborted).toBe(true)
+    expect(scene.setRoad).toHaveBeenLastCalledWith(null)
+    expect(callbacks.road).toHaveBeenLastCalledWith('missing', expect.stringContaining('世界来源已改变'))
+    const roadCalls = vi.mocked(scene.setRoad).mock.calls.length
+    oldRoad.resolve(response(fromOldWorld)); await flush()
+    expect(scene.setRoad).toHaveBeenCalledTimes(roadCalls)
+    nextRoad = Promise.resolve(response(fromNewWorld))
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(scene.setRoad).toHaveBeenLastCalledWith(fromNewWorld)
+  })
+  it('retains legacy surfaces but does not show arrows from a source lacking world identity', async () => {
+    const unverified = { ...road, direction_arrows: [{ id: 'unknown' }] }
+    request.mockImplementation(async (path: string) => response(path.endsWith('/road') ? unverified : measured()))
+    feed.setContext({ ...context, worldId: '101' }); await flush()
+    expect(scene.setRoad).toHaveBeenLastCalledWith({ ...unverified, direction_arrows: [] })
+    expect(callbacks.road).toHaveBeenLastCalledWith('ready', '')
+  })
   it('road errors preserve existing truth geometry while mismatch explicitly clears it', async () => {
     feed.setContext(context); await flush()
     const count = vi.mocked(scene.setRoad).mock.calls.length

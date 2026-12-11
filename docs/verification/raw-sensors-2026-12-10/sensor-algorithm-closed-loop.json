@@ -1,0 +1,967 @@
+{
+  "schemaVersion": "1.0",
+  "rendering": "NullRHI",
+  "simulationStepSeconds": 0.05,
+  "scope": "Isolated real LiDAR and radar, with a deterministic external test service",
+  "passed": true,
+  "stage": "complete",
+  "engineVersion": "1.0",
+  "enginePid": 5412,
+  "worldId": "17494140149979386934",
+  "ports": [
+    24840,
+    24841,
+    24842,
+    24843,
+    24844,
+    24845
+  ],
+  "runId": "a8498505-0b05-4f95-ad7c-6b046fc8de20",
+  "recordId": "0fb963b0-8ea8-4277-aeee-7fdebd3cc379",
+  "algorithmVersionId": "d1d588c6-33e1-400b-b00b-dc215f215a53@v1",
+  "source": {
+    "worldId": "17494140149979386934",
+    "egoId": 25,
+    "cameraId": null
+  },
+  "algorithmAppliedFramesObserved": 15,
+  "safeStopFrameObserved": 4429,
+  "observedEvaluationVerdicts": [
+    "failed"
+  ],
+  "frames": [
+    {
+      "frame": 4413,
+      "simulationTime": 5.1712491735816,
+      "wallStepMs": 21.512300008907914,
+      "managementHttpRoundTripMs": 64.89050001255237,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0,
+        "steer": 0,
+        "brake": 1
+      },
+      "inputFrame": 4412,
+      "state": "priming",
+      "reason": null,
+      "plan": null,
+      "timing": {
+        "acquisitionMs": 0,
+        "requestBuildMs": 0,
+        "transportMs": 0,
+        "validationMs": 0,
+        "decisionMs": 0,
+        "totalMs": 0
+      }
+    },
+    {
+      "frame": 4414,
+      "simulationTime": 5.221249174326658,
+      "wallStepMs": 16.434599994681776,
+      "managementHttpRoundTripMs": 59.52020001132041,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4413,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.03989998367615044,
+        "requestBuildMs": 0.13259999104775488,
+        "transportMs": 2.088500012177974,
+        "validationMs": 0.0501000031363219,
+        "totalMs": 2.311099990038201,
+        "decisionMs": 2.2712000063620508
+      }
+    },
+    {
+      "frame": 4415,
+      "simulationTime": 5.271249175071716,
+      "wallStepMs": 12.73869999567978,
+      "managementHttpRoundTripMs": 120.0945999880787,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4414,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.053099996875971556,
+        "requestBuildMs": 0.17079999088309705,
+        "transportMs": 26.379200018709525,
+        "validationMs": 0.07559999357908964,
+        "totalMs": 26.678700000047684,
+        "decisionMs": 26.625600003171712
+      }
+    },
+    {
+      "frame": 4416,
+      "simulationTime": 5.321249175816774,
+      "wallStepMs": 8.77559999935329,
+      "managementHttpRoundTripMs": 48.54960000375286,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4415,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.0425000034738332,
+        "requestBuildMs": 0.17610000213608146,
+        "transportMs": 14.917399996193126,
+        "validationMs": 0.055899989092722535,
+        "totalMs": 15.191899990895763,
+        "decisionMs": 15.14939998742193
+      }
+    },
+    {
+      "frame": 4417,
+      "simulationTime": 5.371249176561832,
+      "wallStepMs": 13.599199999589473,
+      "managementHttpRoundTripMs": 69.60660000913776,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4416,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.056500022765249014,
+        "requestBuildMs": 0.23439998039975762,
+        "transportMs": 6.500500021502376,
+        "validationMs": 0.06029999349266291,
+        "totalMs": 6.851700018160045,
+        "decisionMs": 6.795199995394796
+      }
+    },
+    {
+      "frame": 4418,
+      "simulationTime": 5.4212491773068905,
+      "wallStepMs": 20.709100004751235,
+      "managementHttpRoundTripMs": 82.838600006653,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4417,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.03409999771974981,
+        "requestBuildMs": 0.15100001473911107,
+        "transportMs": 21.429599990369752,
+        "validationMs": 0.066100008552894,
+        "totalMs": 21.680800011381507,
+        "decisionMs": 21.646700013661757
+      }
+    },
+    {
+      "frame": 4419,
+      "simulationTime": 5.4712491780519485,
+      "wallStepMs": 3.89809999614954,
+      "managementHttpRoundTripMs": 46.06779999448918,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4418,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.044599990360438824,
+        "requestBuildMs": 0.18130001262761652,
+        "transportMs": 6.155799987027422,
+        "validationMs": 0.07919999188743532,
+        "totalMs": 6.460899981902912,
+        "decisionMs": 6.416299991542473
+      }
+    },
+    {
+      "frame": 4420,
+      "simulationTime": 5.521249178797007,
+      "wallStepMs": 17.004900000756606,
+      "managementHttpRoundTripMs": 49.61249997722916,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4419,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.05199998850002885,
+        "requestBuildMs": 0.2094999945256859,
+        "transportMs": 5.951099999947473,
+        "validationMs": 0.053800002206116915,
+        "totalMs": 6.266399985179305,
+        "decisionMs": 6.214399996679276
+      }
+    },
+    {
+      "frame": 4421,
+      "simulationTime": 5.571249179542065,
+      "wallStepMs": 5.055899993749335,
+      "managementHttpRoundTripMs": 33.31060000346042,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4420,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.044199987314641476,
+        "requestBuildMs": 0.17870002193376422,
+        "transportMs": 3.2287999929394573,
+        "validationMs": 0.0838999985717237,
+        "totalMs": 3.5356000007595867,
+        "decisionMs": 3.491400013444945
+      }
+    },
+    {
+      "frame": 4422,
+      "simulationTime": 5.621249180287123,
+      "wallStepMs": 3.809499990893528,
+      "managementHttpRoundTripMs": 35.499999998137355,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4421,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.05750000127591193,
+        "requestBuildMs": 0.2313000150024891,
+        "transportMs": 4.451699991477653,
+        "validationMs": 0.08669999078847468,
+        "totalMs": 4.827199998544529,
+        "decisionMs": 4.769699997268617
+      }
+    },
+    {
+      "frame": 4423,
+      "simulationTime": 5.671249181032181,
+      "wallStepMs": 19.753200002014637,
+      "managementHttpRoundTripMs": 71.326900011627,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4422,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.04959999932907522,
+        "requestBuildMs": 0.2041999832727015,
+        "transportMs": 4.997100011678413,
+        "validationMs": 0.06910000229254365,
+        "totalMs": 5.319999996572733,
+        "decisionMs": 5.270399997243658
+      }
+    },
+    {
+      "frame": 4424,
+      "simulationTime": 5.721249181777239,
+      "wallStepMs": 11.413400003220886,
+      "managementHttpRoundTripMs": 46.91179998917505,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4423,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.07159999222494662,
+        "requestBuildMs": 0.1888000115286559,
+        "transportMs": 5.601199984084815,
+        "validationMs": 0.06680001388303936,
+        "totalMs": 5.928400001721457,
+        "decisionMs": 5.85680000949651
+      }
+    },
+    {
+      "frame": 4425,
+      "simulationTime": 5.771249182522297,
+      "wallStepMs": 13.850700022885576,
+      "managementHttpRoundTripMs": 65.99169998662546,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4424,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.048299989430233836,
+        "requestBuildMs": 0.17929999739862978,
+        "transportMs": 3.251900023315102,
+        "validationMs": 0.07289997301995754,
+        "totalMs": 3.552399983163923,
+        "decisionMs": 3.504099993733689
+      }
+    },
+    {
+      "frame": 4426,
+      "simulationTime": 5.821249183267355,
+      "wallStepMs": 13.286000001244247,
+      "managementHttpRoundTripMs": 111.50840000482276,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4425,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.056200020480901,
+        "requestBuildMs": 0.2474999928381294,
+        "transportMs": 20.894099987344816,
+        "validationMs": 0.09899999713525176,
+        "totalMs": 21.2967999977991,
+        "decisionMs": 21.240599977318197
+      }
+    },
+    {
+      "frame": 4427,
+      "simulationTime": 5.871249184012413,
+      "wallStepMs": 5.01080002868548,
+      "managementHttpRoundTripMs": 40.41319998214021,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4426,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.04600000102072954,
+        "requestBuildMs": 0.19439999596215785,
+        "transportMs": 4.1631000058259815,
+        "validationMs": 0.08490000618621707,
+        "totalMs": 4.488400008995086,
+        "decisionMs": 4.442400007974356
+      }
+    },
+    {
+      "frame": 4428,
+      "simulationTime": 5.921249184757471,
+      "wallStepMs": 11.972100008279085,
+      "managementHttpRoundTripMs": 50.67659998894669,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0.72,
+        "steer": 0,
+        "brake": 0
+      },
+      "inputFrame": 4427,
+      "state": "applied",
+      "reason": null,
+      "plan": [
+        {
+          "x": 1,
+          "y": 0,
+          "relativeTimeSec": 0.25
+        },
+        {
+          "x": 2,
+          "y": 0,
+          "relativeTimeSec": 0.5
+        }
+      ],
+      "timing": {
+        "acquisitionMs": 0.04689997876994312,
+        "requestBuildMs": 0.1742000167723745,
+        "transportMs": 6.059899984393269,
+        "validationMs": 0.07530002039857209,
+        "totalMs": 6.3563000003341585,
+        "decisionMs": 6.309400021564215
+      }
+    },
+    {
+      "frame": 4429,
+      "simulationTime": 5.971249185502529,
+      "wallStepMs": 13.84269999107346,
+      "managementHttpRoundTripMs": 46.85919999610633,
+      "control": {
+        "source": "algorithm",
+        "throttle": 0,
+        "steer": 0,
+        "brake": 1
+      },
+      "inputFrame": 4428,
+      "state": "safe-stop",
+      "reason": "algorithm-response-invalid",
+      "plan": null,
+      "timing": {
+        "acquisitionMs": 0.05040000542066991,
+        "requestBuildMs": 0.16840000171214342,
+        "transportMs": 3.4940000041387975,
+        "validationMs": 0.05019997479394078,
+        "totalMs": 3.7629999860655516,
+        "decisionMs": 3.7125999806448817
+      }
+    }
+  ],
+  "algorithmRequests": [
+    {
+      "frame": 4413,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11856,
+          "sha256": "8d839a3a7cf0f496c4d30ea67d238e34f6164fb19b4b357dbd7c3eb8f97223a4",
+          "frame": 4413
+        },
+        {
+          "kind": "radar",
+          "bytes": 1056,
+          "sha256": "7ee6b0b051707deb9f8754b88afbfe57a4fcd74f05c3aaecc121f6d6c2b85a9e",
+          "frame": 4413
+        }
+      ]
+    },
+    {
+      "frame": 4414,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11968,
+          "sha256": "7ff6477985f8b6332cce1ce0ab0252825a5d23de8aa5c614ccf2be6b6d91e0bd",
+          "frame": 4414
+        },
+        {
+          "kind": "radar",
+          "bytes": 1200,
+          "sha256": "03458027ecc55766335733bfe31196f843aa544ff23c16dd7183c3b2f10749fc",
+          "frame": 4414
+        }
+      ]
+    },
+    {
+      "frame": 4415,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11696,
+          "sha256": "457dac7754c0c0f86e9d66fb8041db8f6c4fc7e825f06932078747ac8035c423",
+          "frame": 4415
+        },
+        {
+          "kind": "radar",
+          "bytes": 1072,
+          "sha256": "8f54d87f5d99ac5362305e56fe98f6b549ccb529c1b63050cc3b610905970a9b",
+          "frame": 4415
+        }
+      ]
+    },
+    {
+      "frame": 4416,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 12368,
+          "sha256": "b19bcf510e1f8abf529e02a210a79b657d7f21f88049677f553085bd32e751e2",
+          "frame": 4416
+        },
+        {
+          "kind": "radar",
+          "bytes": 1216,
+          "sha256": "f7ae9314d13c394d7b1aaa4d71bff579ce971a77ff238632b39cce3643ed54dc",
+          "frame": 4416
+        }
+      ]
+    },
+    {
+      "frame": 4417,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11776,
+          "sha256": "3a4f1ce110a91eb9c203779633df821db14cc390a7b3fd51d61661add66103ce",
+          "frame": 4417
+        },
+        {
+          "kind": "radar",
+          "bytes": 1232,
+          "sha256": "3c20566154191d310b584b6ce614ebaf07d0e2369bb87ce783308bd7eebef16a",
+          "frame": 4417
+        }
+      ]
+    },
+    {
+      "frame": 4418,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11904,
+          "sha256": "46e42cd489ed2adb05065fba4d58c06befd9415b274caccba77638a62c273882",
+          "frame": 4418
+        },
+        {
+          "kind": "radar",
+          "bytes": 1008,
+          "sha256": "30c9cda3186401050b827fa756cd5aa477130bddb9917cdc3f924085973ea3d8",
+          "frame": 4418
+        }
+      ]
+    },
+    {
+      "frame": 4419,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11472,
+          "sha256": "97e2cf8ae45e15ac457f7e48454c2813577958a0b5be9bc1f04805e6fb099d15",
+          "frame": 4419
+        },
+        {
+          "kind": "radar",
+          "bytes": 912,
+          "sha256": "de0a316d64d90df16578f3663ba917105649bd97e1e83fa5ec041b4251d8e24a",
+          "frame": 4419
+        }
+      ]
+    },
+    {
+      "frame": 4420,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 12112,
+          "sha256": "a17aac99e34e9136dbda30b0fc23f4e17d337114e43958fb1a3f7cd555794629",
+          "frame": 4420
+        },
+        {
+          "kind": "radar",
+          "bytes": 880,
+          "sha256": "5400adfe29107a5e4c5409681752a74b0479db6e479dff9c75f192382801d975",
+          "frame": 4420
+        }
+      ]
+    },
+    {
+      "frame": 4421,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11712,
+          "sha256": "21a50a090b08e8d5e5e2cf357e08041e9fc1bf3896dda7c65c3ba97aa3b65f71",
+          "frame": 4421
+        },
+        {
+          "kind": "radar",
+          "bytes": 976,
+          "sha256": "60184706ec6ebc134d5cd7dadd5149383c371fbb355436597856f5cfb015a91b",
+          "frame": 4421
+        }
+      ]
+    },
+    {
+      "frame": 4422,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 12160,
+          "sha256": "8463583d19ea59666b1ce93d0e1c95916417a73a89cc7ac9bad3fded6c665fdb",
+          "frame": 4422
+        },
+        {
+          "kind": "radar",
+          "bytes": 1056,
+          "sha256": "469a6921ae4f661fa45549f82e94263a7e2a467cd21f000ee02e769a1d5cf677",
+          "frame": 4422
+        }
+      ]
+    },
+    {
+      "frame": 4423,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11696,
+          "sha256": "4636cb3e49e216003e69d0474d9baa3702862936bc4a0065b7fd774dfae0bbc7",
+          "frame": 4423
+        },
+        {
+          "kind": "radar",
+          "bytes": 1104,
+          "sha256": "1548f46e3b83cf1de3070169cde898b3db33af3befe16c4a50d36a477fa334b8",
+          "frame": 4423
+        }
+      ]
+    },
+    {
+      "frame": 4424,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11936,
+          "sha256": "f0273027628316fc90466aa686c0cea5f2f3d248727949e487d229e655c56e68",
+          "frame": 4424
+        },
+        {
+          "kind": "radar",
+          "bytes": 976,
+          "sha256": "496e39d8e48588c0d356a3f1e31f4ab52579bcf2791b10984e37af5db8df5686",
+          "frame": 4424
+        }
+      ]
+    },
+    {
+      "frame": 4425,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 12160,
+          "sha256": "696c52164a3d5da1cd594159174a77cb71ed9c1f055a1e0c7361d193701b60f5",
+          "frame": 4425
+        },
+        {
+          "kind": "radar",
+          "bytes": 1136,
+          "sha256": "ba872ee114a6750c704c7cf53da78ae396456da1370738442327ae8619fdc357",
+          "frame": 4425
+        }
+      ]
+    },
+    {
+      "frame": 4426,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11840,
+          "sha256": "8e780f1162aad56831dd33c1344a5468be141951658f3c817cb24ca2c62e0d92",
+          "frame": 4426
+        },
+        {
+          "kind": "radar",
+          "bytes": 1088,
+          "sha256": "0d88a39e7822298f24f8253f5ca31b7fdbb04b9afe31abb0de43320bf13c0e4d",
+          "frame": 4426
+        }
+      ]
+    },
+    {
+      "frame": 4427,
+      "staleEcho": false,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11872,
+          "sha256": "75438ca1e8d9d9411d5ce3ad219ef3a9890851987ad36bf8849b12ad6ecc16b0",
+          "frame": 4427
+        },
+        {
+          "kind": "radar",
+          "bytes": 1120,
+          "sha256": "5596912e9305780b82543eaef3420c8e78aaf0539185d4e54b4b8303246b47f9",
+          "frame": 4427
+        }
+      ]
+    },
+    {
+      "frame": 4428,
+      "staleEcho": true,
+      "sensors": [
+        {
+          "kind": "lidar",
+          "bytes": 11936,
+          "sha256": "1d51daaa377c677f6872a0c07267b8175a3fc9afd24bc7d09c8ade8b7b1c260d",
+          "frame": 4428
+        },
+        {
+          "kind": "radar",
+          "bytes": 1168,
+          "sha256": "4b3c950c4fdcaa726a8c33c084edf1ac104c7bb6613d715eaf9f47c4a2a3fb83",
+          "frame": 4428
+        }
+      ]
+    }
+  ],
+  "vehicleMovementM": 0.9992583990097046,
+  "staleEchoSafeBrake": 1,
+  "rejectedAdvanceNoTick": true,
+  "sameRunReplay": true,
+  "sensorAlgorithmCoverage": {
+    "primingFrames": 1,
+    "appliedFrames": 15,
+    "safeStopFrames": 1,
+    "missingFrames": 0
+  },
+  "evaluationVerdict": "failed",
+  "evaluationFailedMetrics": [
+    {
+      "metricId": "control.accel_smoothness",
+      "metricVersion": 1,
+      "name": "加加速度均方根",
+      "category": "control",
+      "value": 38.575,
+      "unit": "m/s³",
+      "threshold": 5,
+      "rule": "le",
+      "result": "failed",
+      "dataStatus": "complete",
+      "detail": "",
+      "dataSource": "回放帧（ego.accel）"
+    },
+    {
+      "metricId": "control.max_accel",
+      "metricVersion": 1,
+      "name": "最大加速度幅值",
+      "category": "control",
+      "value": 3.71,
+      "unit": "m/s²",
+      "threshold": 3.5,
+      "rule": "le",
+      "result": "failed",
+      "dataStatus": "complete",
+      "detail": "",
+      "dataSource": "回放帧（ego.accel）"
+    }
+  ],
+  "authenticatedArchiveReadback": true,
+  "confirmedSensorSamples": {
+    "lidar": 17,
+    "radar": 17
+  },
+  "replaySurvivesManagementRestart": true,
+  "normalAppliedFrameTiming": {
+    "algorithmTotalMs": {
+      "count": 15,
+      "median": 6.266399985179305,
+      "p95": 26.678700000047684,
+      "max": 26.678700000047684,
+      "over50ms": 0
+    },
+    "carlaTickAndSnapshotMs": {
+      "count": 15,
+      "median": 12.73869999567978,
+      "p95": 20.709100004751235,
+      "max": 20.709100004751235,
+      "over50ms": 0
+    },
+    "managementHttpRoundTripMs": {
+      "count": 15,
+      "median": 50.67659998894669,
+      "p95": 120.0945999880787,
+      "max": 120.0945999880787,
+      "over50ms": 8
+    }
+  }
+}

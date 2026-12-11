@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenDRIVE>
+  <header revMajor="1" revMinor="4" name="AI-STAR Connected Junction" version="1.00" date="2026-12-11" north="160" south="90" east="225" west="90"/>
+  <road name="Approach and widening bend" length="60" id="7" junction="-1">
+    <link><successor elementType="road" elementId="8" contactPoint="start"/></link>
+    <type s="0" type="town"><speed max="30" unit="km/h"/></type>
+    <planView>
+      <geometry s="0" x="100" y="100" hdg="0" length="30"><line/></geometry>
+      <geometry s="30" x="130" y="100" hdg="0" length="30"><arc curvature="0.02"/></geometry>
+    </planView>
+    <elevationProfile><elevation s="0" a="0" b="0" c="0" d="0"/></elevationProfile>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none" level="false"><roadMark sOffset="0" type="solid" color="white" width="0.15"/></lane></center>
+        <right><lane id="-1" type="driving" level="false">
+          <link><successor id="-1"/></link>
+          <width sOffset="0" a="3.25" b="0" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+      <laneSection s="30">
+        <center><lane id="0" type="none" level="false"><roadMark sOffset="0" type="solid" color="white" width="0.15"/></lane></center>
+        <right><lane id="-1" type="driving" level="false">
+          <link><predecessor id="-1"/><successor id="-1"/></link>
+          <width sOffset="0" a="3.25" b="0.025" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+  <road name="Junction approach" length="24" id="8" junction="-1">
+    <link><predecessor elementType="road" elementId="7" contactPoint="end"/><successor elementType="junction" elementId="10"/></link>
+    <type s="0" type="town"><speed max="30" unit="km/h"/></type>
+    <planView><geometry s="0" x="158.232123669752" y="108.733219254516" hdg="0.6" length="24"><line/></geometry></planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none" level="false"/></center>
+        <right><lane id="-1" type="driving" level="false">
+          <link><predecessor id="-1"/></link>
+          <width sOffset="0" a="4" b="0" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+  <road name="Junction right connector" length="15" id="11" junction="10">
+    <link><predecessor elementType="road" elementId="8" contactPoint="end"/><successor elementType="road" elementId="9" contactPoint="start"/></link>
+    <type s="0" type="town"><speed max="20" unit="km/h"/></type>
+    <planView><geometry s="0" x="178.040178427584" y="122.284638615997" hdg="0.6" length="15"><arc curvature="-0.04"/></geometry></planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none" level="false"/></center>
+        <right><lane id="-1" type="driving" level="false">
+          <link><predecessor id="-1"/><successor id="-1"/></link>
+          <width sOffset="0" a="4" b="0" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+  <road name="Junction left connector" length="15" id="12" junction="10">
+    <link><predecessor elementType="road" elementId="8" contactPoint="end"/><successor elementType="road" elementId="13" contactPoint="start"/></link>
+    <type s="0" type="town"><speed max="20" unit="km/h"/></type>
+    <planView><geometry s="0" x="178.040178427584" y="122.284638615997" hdg="0.6" length="15"><arc curvature="0.04"/></geometry></planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none" level="false"/></center>
+        <right><lane id="-1" type="driving" level="false">
+          <link><predecessor id="-1"/><successor id="-1"/></link>
+          <width sOffset="0" a="4" b="0" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+  <road name="East exit" length="28" id="9" junction="-1">
+    <link><predecessor elementType="junction" elementId="10"/></link>
+    <type s="0" type="town"><speed max="30" unit="km/h"/></type>
+    <planView><geometry s="0" x="192.156240262460" y="126.651248243255" hdg="0" length="28"><line/></geometry></planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none" level="false"/></center>
+        <right><lane id="-1" type="driving" level="false">
+          <width sOffset="0" a="4" b="0" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+  <road name="Northeast exit" length="28" id="13" junction="-1">
+    <link><predecessor elementType="junction" elementId="10"/></link>
+    <type s="0" type="town"><speed max="30" unit="km/h"/></type>
+    <planView><geometry s="0" x="187.225093741889" y="133.859085126822" hdg="1.2" length="28"><line/></geometry></planView>
+    <lanes>
+      <laneSection s="0">
+        <center><lane id="0" type="none" level="false"/></center>
+        <right><lane id="-1" type="driving" level="false">
+          <width sOffset="0" a="4" b="0" c="0" d="0"/>
+        </lane></right>
+      </laneSection>
+    </lanes>
+  </road>
+  <junction id="10" name="Y junction">
+    <connection id="0" incomingRoad="8" connectingRoad="11" contactPoint="start"><laneLink from="-1" to="-1"/></connection>
+    <connection id="1" incomingRoad="8" connectingRoad="12" contactPoint="start"><laneLink from="-1" to="-1"/></connection>
+  </junction>
+</OpenDRIVE>

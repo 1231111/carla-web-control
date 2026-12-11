@@ -340,11 +340,12 @@ class CARLAAdapter(SimulatorAdapter):
             world = client.load_world(map_id)
         except Exception:
             world = client.get_world()
+        tm = client.get_trafficmanager(self._tm_port)
+        tm.set_hybrid_physics_mode(False)
         settings = world.get_settings()
         settings.synchronous_mode = True
         settings.fixed_delta_seconds = DT
         world.apply_settings(settings)
-        tm = client.get_trafficmanager(self._tm_port)
         tm.set_synchronous_mode(True)
         self._tm = tm
         return client, world

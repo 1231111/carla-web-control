@@ -1,0 +1,842 @@
+"""Exercise native LiDAR/radar -> external HTTP algorithm -> CARLA -> Run archive.
+
+Run on Windows with the CARLA 1.0 Python wheel and repository runtime dependencies.
+The script owns an isolated CARLA executable, isolated HTTP services and temporary
+data folders. It never connects to the live CARLA port or management service.
+The remote algorithm is a deterministic test service, with an intentional stale
+frame reply after normal sensor-driven control. It is not a driving model.
+"""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+from contextlib import ExitStack
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.metadata import version as package_version
+import json
+import math
+import os
+from pathlib import Path
+import secrets
+import statistics
+import struct
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from threading import Lock, Thread
+import time
+from urllib.error import HTTPError, URLError
+from urllib.request import ProxyHandler, Request, build_opener
+import uuid
+
+from verify_raw_sensor_archive import native_payload_metadata, sensor_configs
+from verify_world_dynamics import DT, isolated_port, lane_fixture, listener_pids, require_available, wait_for_child
+
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.append(str(ROOT / "services/platform-api"))
+MEDIA_TYPE = "application/vnd.aw-hil.carla-sensor-frame"
+SCHEMA = "aw-hil.carla-sensor-rest/1"
+KINDS = ("lidar", "radar")
+RESPONSE_PLAN = [{"x": 1.0, "y": 0.0, "relativeTimeSec": .25},
+                 {"x": 2.0, "y": 0.0, "relativeTimeSec": .5}]
+MAX_BODY = 8 * 1024 * 1024
+OPENER = build_opener(ProxyHandler({}))
+EXECUTION_PREFIX = "/api/engine/execution"
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--carla-root", required=True, type=Path)
+    parser.add_argument("--port", type=isolated_port, default=24840)
+    parser.add_argument("--request-count", type=int, choices=range(8, 59), metavar="[8-58]", default=15)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--continuous", action="store_true", help="run an automatic bounded healthy loop and a stale-frame recovery loop")
+    mode.add_argument("--pause-resume", action="store_true", help="pause an active automatic loop and resume through a fresh bounded batch")
+    parser.add_argument("--continuous-steps", type=int, choices=range(31, 241), metavar="[31-240]", default=35)
+    parser.add_argument("--compare-confirmation", action="store_true",
+                        help="also compare equal native batches with embedded and legacy confirmation")
+    parser.add_argument("--startup-timeout", type=int, choices=range(15, 181), metavar="[15-180]", default=75)
+    result = parser.parse_args()
+    if result.compare_confirmation and not result.continuous:
+        parser.error("--compare-confirmation requires --continuous")
+    return result
+
+
+def http(port, path, payload=None, *, expected_status=200, headers=None):
+    data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    request_headers = {"Content-Type": "application/json"} if data is not None else {}
+    request_headers.update(headers or {})
+    request = Request(f"http://127.0.0.1:{port}{path}", data=data, headers=request_headers)
+    try:
+        response = OPENER.open(request, timeout=8)
+    except HTTPError as error:
+        response = error
+    with response:
+        status = response.code
+        value = json.load(response)
+    require(status == expected_status, f"{path} returned HTTP {status}: {value}")
+    return value.get("data", value)
+
+
+class TestAlgorithm:
+    def __init__(self, witness, lock, normal_requests):
+        self.witness, self.lock = witness, lock
+        self.speed_limited = False
+        self.reset(normal_requests)
+
+    def reset(self, normal_requests):
+        self.normal_requests = normal_requests
+        self.requests, self.errors = [], []
+
+    def respond(self, packet):
+        header_size, = struct.unpack_from("!I", packet)
+        require(0 < header_size <= 65536 and header_size + 4 <= len(packet), "Invalid algorithm header length")
+        header = json.loads(packet[4:4 + header_size])
+        require(header["schemaVersion"] == SCHEMA, "Invalid algorithm schema")
+        frame = header["frame"]
+        descriptors = header["sensors"]
+        require({row["kind"] for row in descriptors} == set(KINDS) and len(descriptors) == len(KINDS),
+                "Algorithm expected both configured native sensors")
+        offset = header_size + 4
+        evidence, nonempty = [], False
+        for sensor in descriptors:
+            size = sensor["bytes"]
+            require(type(size) is int and size >= 0 and offset + size <= len(packet), "Invalid native packet size")
+            payload = packet[offset:offset + size]
+            digest = hashlib.sha256(payload).hexdigest()
+            key = (sensor["kind"], frame)
+            with self.lock:
+                callback = self.witness.get(key)
+            require(callback is not None and (size, digest) == callback,
+                    f"Input is not equal to native {sensor['kind']} callback for frame {frame}")
+            require(digest == sensor["sha256"] and sensor["frame"] == frame
+                    and abs(sensor["timestamp"] - header["simulationTime"]) <= 1e-6,
+                    "Algorithm metadata does not match the source callback")
+            evidence.append({key: sensor[key] for key in ("kind", "bytes", "sha256", "frame")})
+            offset += size
+            nonempty |= size > 0
+        require(offset == len(packet) and nonempty, "Binary payload does not contain valid native sensor data")
+        stale = self.normal_requests is not None and len(self.requests) >= self.normal_requests
+        speed = math.hypot(header["ego"]["vx"], header["ego"]["vy"])
+        response_control = {"throttle": .72, "steer": 0., "brake": 0.}
+        if self.speed_limited:
+            response_control.update(throttle=.55 if speed < 1.5 else 0., brake=.15 if speed > 1.8 else 0.)
+        self.requests.append({"frame": frame, "simulationTime": header["simulationTime"], "runId": header["runId"],
+                              "runRecordId": header["runRecordId"], "algorithmVersionId": header["algorithmVersionId"],
+                              "source": header["source"], "sensors": evidence, "staleEcho": stale,
+                              "responseControl": response_control})
+        return {"schemaVersion": SCHEMA, "requestId": header["requestId"], "frame": frame - stale,
+                "control": response_control, "plan": RESPONSE_PLAN}
+
+    def handler(self):
+        algorithm = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_):
+                pass
+
+            def do_POST(self):
+                try:
+                    size = int(self.headers["Content-Length"])
+                    require(self.path == "/sense" and self.headers.get("Content-Type") == MEDIA_TYPE
+                            and 4 <= size <= MAX_BODY, "Unsupported algorithm request")
+                    self.connection.settimeout(.8)
+                    reply = algorithm.respond(self.rfile.read(size))
+                    status = 200
+                except Exception as exc:
+                    algorithm.errors.append(str(exc))
+                    reply, status = {"error": str(exc)}, 400
+                encoded = json.dumps(reply).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(encoded)))
+                self.end_headers()
+                self.wfile.write(encoded)
+
+        return Handler
+
+
+class GatewayTrace:
+    def __init__(self):
+        self.events = []
+        self.advance_proofs = []
+        self.legacy_confirmation = False
+
+    def wrap(self, app):
+        async def traced(scope, receive, send):
+            if scope["type"] == "http":
+                tag = f"{scope['method']} {scope['path']}"
+                event = {"path": tag}
+                self.events.append(event)
+                if tag == f"POST {EXECUTION_PREFIX}/command":
+                    body = bytearray()
+
+                    async def record_command():
+                        item = await receive()
+                        body.extend(item.get("body", b"")[:65536 - len(body)])
+                        if not item.get("more_body") and body:
+                            event["action"] = json.loads(body).get("action")
+                        return item
+
+                    await app(scope, record_command, send)
+                    return
+            await app(scope, receive, send)
+
+        return traced
+
+
+def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, speed_limited):
+    from fastapi import FastAPI
+    from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
+    from application.runtime.execution_service import ExecutionService
+    from application.runtime.mutation_gate import MutationGate
+    from interfaces.http.engine_execution_controller import create_engine_execution_router
+
+    require(not len(world.get_actors().filter("vehicle.*")), "The isolated world has unexpected vehicles")
+    settings = world.get_settings()
+    settings.no_rendering_mode = True
+    world.apply_settings(settings)
+    library = world.get_blueprint_library()
+    start, lead, distant_lead = lane_fixture(world.get_map())
+    for index, waypoint in enumerate((start, distant_lead if speed_limited else lead)):
+        transform = waypoint.transform
+        transform.location.z += .45
+        actor = world.spawn_actor(library.find("vehicle.tesla.model3"), transform)
+        actor.apply_control(carla.VehicleControl(hand_brake=index == 1, brake=1.0))
+        if not index:
+            ego = actor
+    source = {"worldId": str(world.id), "egoId": ego.id, "cameraId": None}
+    gateway_id = str(uuid.uuid4())
+    sensors = {}
+
+    def received(kind, identity, data):
+        payload = data.raw_data
+        descriptor = native_payload_metadata(kind, data)
+        raw.ingest(kind, identity, data.frame, data.timestamp, payload, descriptor)
+        with witness_lock:
+            witness[(kind, data.frame)] = (len(payload), hashlib.sha256(payload).hexdigest())
+            for name, frame in tuple(witness):
+                if frame < data.frame - 48:
+                    del witness[name, frame]
+        live.ingest(kind, identity, data.frame, data.timestamp, payload, descriptor)
+
+    for kind, (blueprint_id, attributes, mount) in sensor_configs(carla, False).items():
+        blueprint = library.find(blueprint_id)
+        for name, value in {**attributes, "sensor_tick": "0.0"}.items():
+            blueprint.set_attribute(name, value)
+        actor = world.spawn_actor(blueprint, carla.Transform(mount), attach_to=ego)
+        sensors[kind] = actor
+        identity = (source["worldId"], actor.id, ego.id, 1)
+        actor.listen(lambda data, kind=kind, identity=identity: received(kind, identity, data))
+
+    detector = dict.fromkeys(("model", "modelId", "inputWidth", "inputHeight", "confidenceThreshold", "inferenceMs", "measuredHz"))
+
+    def session():
+        snapshot = world.get_snapshot()
+        rows = [{"kind": kind, "sensorId": actor.id, "parentId": ego.id, "generation": 1,
+                 "frame": None, "ageMs": None, "status": "waiting"} for kind, actor in sensors.items()]
+        return {"schemaVersion": "1.0", "engine": "carla", "gatewayId": gateway_id, "source": source, "sensors": rows,
+                "connected": True, "observedAt": time.time(), "detector": detector,
+                "clock": {"frame": snapshot.frame, "simulationTime": snapshot.timestamp.elapsed_seconds, "ageMs": 0.},
+                "capabilities": {**{name: provider.capabilities()[name] for name in
+                                     ("runLifecycle", "synchronousStep", "pause", "algorithmExecution", "rawRecording")},
+                                 "observe": True}, "limitations": ["Isolated NullRHI test"]}
+
+    gate = MutationGate(lambda: source)
+    provider = CarlaRuntimeProvider(lambda: {"world": world, "ego": ego, "sensors": sensors}, session, gate,
+                                    lambda: service.read_ticket(), control_factory=carla.VehicleControl,
+                                    settings_factory=carla.WorldSettings, raw_sensor_archive=raw, live_sensor_frames=live)
+    class ObservedExecutionService(ExecutionService):
+        def status(self):
+            status = super().status()
+            if trace.legacy_confirmation:
+                status["providerCapabilities"].pop("confirmedCommandLease", None)
+            return status
+
+        async def command(self, body):
+            receipt = await super().command(body)
+            if trace.legacy_confirmation:
+                receipt.pop("leaseConfirmation", None)
+            if body.get("action") == "advance" and receipt.get("status") == "succeeded":
+                trace.advance_proofs.append("leaseConfirmation" in receipt)
+            return receipt
+
+    service = ObservedExecutionService(session, provider, gate, enabled=True,
+                                       command_capacity=2048, kernel_options={"receipt_capacity": 512})
+    app = FastAPI()
+    app.get("/api/engine/session")(session)
+    app.include_router(create_engine_execution_router(service, execution_key=key, enabled=True, raw_archive=raw))
+    return trace.wrap(app), ego, sensors
+
+
+def wait_http(port, health, alive, timeout=30):
+    deadline, error = time.monotonic() + timeout, None
+    while alive() and time.monotonic() < deadline:
+        try:
+            return http(port, health)
+        except (OSError, URLError, ValueError, RuntimeError) as exc:
+            error = exc
+        time.sleep(.2)
+    raise RuntimeError(f"Isolated HTTP service {port} not ready: {error}")
+
+
+def stop_child(child):
+    if child.poll() is None:
+        child.terminate()
+        child.wait(timeout=15)
+
+
+def verify_authenticated_archive(gateway_port, key, run_id, requests, completed_steps):
+    headers = {"X-AIStar-Execution-Key": key}
+    base = f"/api/engine/execution/raw-sensors/{run_id}"
+    for kind in KINDS:
+        index = http(gateway_port, f"{base}/{kind}", headers=headers)
+        require(index["kind"] == kind and index["total"] == completed_steps and index["status"] == "complete",
+                "Authenticated same-Run archive index does not reflect all committed world steps")
+        descriptor = next(row for row in requests[0]["sensors"] if row["kind"] == kind)
+        route = f"{base}/{kind}/{descriptor['frame']}"
+        require(http(gateway_port, route, expected_status=401)["code"] == "unauthorized",
+                "Raw archive sample is accessible without the deployment execution key")
+        request = Request(f"http://127.0.0.1:{gateway_port}{route}", headers=headers)
+        with OPENER.open(request, timeout=8) as response:
+            payload = response.read(MAX_BODY + 1)
+            require(response.headers.get("X-AIStar-SHA256") == descriptor["sha256"]
+                    and hashlib.sha256(payload).hexdigest() == descriptor["sha256"]
+                    and len(payload) == descriptor["bytes"], "Binary GET did not return the exact input sensor bytes")
+
+
+def open_run(gateway_port, platform_port, endpoint, label):
+    from app.sensor_rest_contract import sensor_rest_contract
+
+    session = http(gateway_port, "/api/engine/session")
+    binding = {key: session[key] for key in ("gatewayId", "source")}
+    binding["sensors"] = [{key: row[key] for key in ("kind", "sensorId", "parentId", "generation")}
+                          for row in session["sensors"]]
+    scenario = http(platform_port, "/api/v1/scenarios/capture-existing",
+                    {"name": f"Sensor REST acceptance / {label}", "expectedGateway": binding})
+    registration = http(platform_port, "/api/v1/algorithms", {
+        "name": f"Separate native binary HTTP test service / {label}", "type": "control", "protocol": "http",
+        "params": {"runtime": "carla-sensor-rest/v1", "endpoint": endpoint, "sensors": list(KINDS)},
+        "contract": sensor_rest_contract(),
+    })
+    reference = f"{registration['id']}@v{registration['version']}"
+    record = http(platform_port, "/api/v1/engine/run", {"executionTarget": "carla-gateway",
+                  "scenarioId": scenario["id"], "versionId": scenario["currentVersionId"],
+                  "algorithmVersionId": reference, "expectedGateway": binding})
+    record_id = record["id"]
+    prefix = "/api/v1/engine/run"
+    base = f"{prefix}/{record_id}"
+    require(http(platform_port, base + "/initialize", {})["state"] == "READY", "Run did not initialize")
+    run = http(platform_port, prefix + "/start", {})
+    require(run["state"] == "RUNNING", "Run did not start")
+    return run["runId"], record_id, reference, binding
+
+
+def verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, execution_key, report):
+    run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, "manual")
+    prefix = "/api/v1/engine/run"
+    base = f"{prefix}/{record_id}"
+    initial = ego.get_transform().location
+    report.update(runId=run_id, recordId=record_id, algorithmVersionId=reference, source=binding["source"])
+    advancing = []
+    for index in range(sidecar.normal_requests + 2):
+        wall_started = time.perf_counter()
+        result = http(platform_port, base + "/advance", {})
+        round_trip = (time.perf_counter() - wall_started) * 1000
+        receipt = result["gatewayExecution"]["lastReceipt"]["result"]
+        row = receipt["recordedFrame"]
+        control = row["control"]
+        advancing.append({"frame": row["frame"], "simulationTime": row["simulationTime"],
+                          "wallStepMs": row["wallStepMs"], "managementHttpRoundTripMs": round_trip,
+                          "control": control, "algorithmStep": receipt.get("algorithmStep")})
+        require(result["state"] == "RUNNING", "Unexpected Run state during advance")
+        require(row["ego"]["actorId"] == ego.id, "Recorded step uses a different CARLA vehicle")
+        if 0 < index <= sidecar.normal_requests:
+            request = sidecar.requests[index - 1]
+            require(request["runId"] == run_id and request["runRecordId"] == record_id
+                    and request["algorithmVersionId"] == reference
+                    and request["source"] == {**binding["source"], "gatewayId": binding["gatewayId"]}
+                    and row["frame"] == request["frame"] + 1
+                    and abs(row["simulationTime"] - request["simulationTime"] - DT) <= 1e-6,
+                    "No exact causal mapping between the sensor request and applied CARLA step")
+            require(math.isclose(control["throttle"], .72, abs_tol=1e-7) and control["brake"] == 0.,
+                    "Valid algorithm output did not drive the native throttle")
+            algorithm = receipt["algorithmStep"]["observation"]["sensorAlgorithm"]
+            require(algorithm["state"] == "applied" and algorithm["plan"] == RESPONSE_PLAN,
+                    "Validated external plan is missing from the step receipt")
+        else:
+            require(control["throttle"] == 0. and control["brake"] == 1.,
+                    "Prime and rejected algorithm frames must apply full brake")
+    require(advancing[0]["algorithmStep"]["observation"]["sensorAlgorithm"] == {"state": "priming"}
+            and advancing[-1]["algorithmStep"]["observation"]["sensorAlgorithm"] ==
+                {"state": "safe-stop", "reason": "algorithm-response-invalid"},
+            "The source of the two brake commands is not known")
+    last_frame = world.get_snapshot().frame
+    report["algorithmAppliedFramesObserved"] = sidecar.normal_requests
+    report["safeStopFrameObserved"] = last_frame
+    require(ego.get_control().brake == 1., "CARLA did not observe the safe-stop brake")
+    http(platform_port, base + "/advance", {}, expected_status=409)
+    require(world.get_snapshot().frame == last_frame, "A rejected advance ticked the world")
+    final = ego.get_transform().location
+    movement = initial.distance(final)
+    require(movement > .05, "Remote valid commands did not move the native vehicle")
+    require(len(sidecar.requests) == sidecar.normal_requests + 1 and not sidecar.errors,
+            f"Unexpected external requests or callback integrity errors: {sidecar.errors}")
+    require(sidecar.requests[-1]["staleEcho"], "Fault injection did not run")
+    require(http(platform_port, prefix + "/stop", {})["state"] == "STOPPED", "Could not stop the faulted Run")
+    http(platform_port, base + "/release", {})
+    replay = http(platform_port, f"/api/v1/replays/{run_id}")
+    evaluations = http(platform_port, f"/api/v1/evaluations?runId={run_id}")["evaluations"]
+    require(replay["recordId"] == record_id and replay["totalFrames"] == len(advancing),
+            "A same-Run replay is missing confirmed native steps")
+    report["observedEvaluationVerdicts"] = [row["verdict"] for row in evaluations]
+    require(len(evaluations) == 1 and evaluations[0]["verdict"] in {"incomplete", "failed"},
+            f"Expected exactly one non-passing automatic evaluation, found {report['observedEvaluationVerdicts']}")
+    evaluation = http(platform_port, f"/api/v1/evaluations/{evaluations[0]['id']}")
+    evaluated_metrics = evaluation.get("metrics") or []
+    failed_metrics = [row for row in evaluated_metrics if row["result"] == "failed"]
+    require(evaluations[0]["verdict"] != "failed" or any(row["dataStatus"] == "complete" for row in failed_metrics),
+            "Evaluation failed without a measured metric failure")
+    coverage = replay["recording"]["sensorAlgorithmCoverage"]
+    require(coverage == {"primingFrames": 1, "appliedFrames": sidecar.normal_requests,
+                         "safeStopFrames": 1, "missingFrames": 0},
+            f"Native replay does not preserve the full sensor-algorithm step evidence: {coverage}")
+    manifest = raw.manifest(run_id)
+    require(manifest["status"] == "complete" and manifest["recordId"] == record_id
+            and all(len(row["samples"]) == len(advancing) for row in manifest["sensors"]),
+            "Same-Run raw sensor archive does not cover the two verified native streams")
+    for sample in sidecar.requests:
+        for descriptor in sample["sensors"]:
+            info, payload = raw.read_sample(run_id, descriptor["kind"], descriptor["frame"])
+            require(len(payload) == descriptor["bytes"] and info["sha256"] == descriptor["sha256"],
+                    "Archived raw bytes cannot be matched to the external algorithm input")
+    verify_authenticated_archive(gateway_port, execution_key, run_id, sidecar.requests, len(advancing))
+    report.update({"frames": advancing, "algorithmRequests": sidecar.requests,
+                   "vehicleMovementM": movement, "staleEchoSafeBrake": ego.get_control().brake,
+                   "rejectedAdvanceNoTick": True, "sameRunReplay": True, "sensorAlgorithmCoverage": coverage,
+                   "evaluationVerdict": evaluations[0]["verdict"], "evaluationFailedMetrics": failed_metrics,
+                   "authenticatedArchiveReadback": True,
+                   "confirmedSensorSamples": {row["kind"]: len(row["samples"]) for row in manifest["sensors"]},
+                   "passed": True})
+    return run_id
+
+
+def timing_stats(values):
+    ordered = sorted(values)
+    require(bool(ordered) and all(math.isfinite(value) and value >= 0 for value in ordered),
+            "Loop has missing or invalid timing samples")
+    return {"count": len(ordered), "median": statistics.median(ordered),
+            "p95": ordered[math.ceil(len(ordered) * .95) - 1], "max": ordered[-1],
+            "over50ms": sum(value > 50 for value in ordered)}
+
+
+def verify_gateway_trace(events, proofs, expected_steps, legacy):
+    observe = {"path": "GET /api/engine/session"}
+    status = {"path": f"GET {EXECUTION_PREFIX}/status"}
+    renew = {"path": f"POST {EXECUTION_PREFIX}/lease/renew"}
+    command = {"path": f"POST {EXECUTION_PREFIX}/command"}
+    advance = {**command, "action": "advance"}
+    stop = {**command, "action": "stop"}
+    require(events and events[0] == status, "Continuous admission did not independently read the gateway budget")
+    offset = 1
+    counts = []
+    for _ in range(expected_steps):
+        require(events[offset:offset + 2] == [observe, status], "A step bypassed source or lease observation")
+        index = offset + 2
+        if events[index:index + 1] == [renew]:
+            index += 1
+        require(events[index:index + 1] == [advance], "Observed unexpected gateway request before an advance")
+        index += 1
+        if legacy:
+            require(events[index:index + 1] == [status], "Legacy advance did not independently confirm lease")
+            index += 1
+        counts.append(index - offset)
+        offset = index
+    require(events[offset:] == [observe, status, stop, status], "Unexpected extra gateway calls or missing stop confirmation")
+    require(proofs == [not legacy] * expected_steps, "Actual successful advance receipts differ from negotiated confirmation")
+    return {"admissionRequests": 1, "stopRequests": len(events) - offset,
+            "advanceRequests": sum(counts), "requestsPerAdvance": dict(sorted(Counter(counts).items())),
+            "periodicRenewals": sum(event == renew for event in events),
+            "embeddedLeaseConfirmations": sum(proofs), "pathCounts": dict(Counter(event["path"] for event in events))}
+
+
+def read_replay(port, run_id, expected_steps):
+    base = f"/api/v1/replays/{run_id}"
+    frames = []
+    replay = None
+    for start in range(0, expected_steps, 60):
+        end = min(start + 59, expected_steps - 1)
+        page = http(port, f"{base}?fromFrame={start}&toFrame={end}")
+        require(page["fromFrame"] == start and page["toFrame"] == end and page["totalFrames"] == expected_steps
+                and len(page["frames"]) == end - start + 1, "Replay pagination does not cover the complete confirmed Run")
+        if replay is None:
+            replay = page
+        elif page["recordId"] != replay["recordId"] or page["recording"] != replay["recording"]:
+            raise RuntimeError("Replay source or coverage changed between pages")
+        frames.extend(page["frames"])
+    return {**replay, "frames": frames, "toFrame": expected_steps - 1}
+
+
+def replay_digest(replay):
+    payload = json.dumps(replay["frames"], sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(payload).hexdigest()
+
+
+def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace, max_steps, fail_after, report):
+    label = "healthy automated loop" if fail_after is None else "deliberate stale-frame fault"
+    sidecar.reset(fail_after)
+    run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, label)
+    initial = ego.get_transform().location
+    report.update(scenario=label, runId=run_id, recordId=record_id, algorithmVersionId=reference, expectedMaxSteps=max_steps)
+    base = f"/api/v1/engine/run/{record_id}"
+    event_index, proof_index = len(trace.events), len(trace.advance_proofs)
+    started = time.perf_counter()
+    admission = http(platform_port, base + "/algorithm-loop", {"maxSteps": max_steps})
+    admitted = admission["algorithmLoop"]
+    admission_ms = (time.perf_counter() - started) * 1000
+    require(admitted["maxSteps"] == max_steps, "Loop admission does not match requested bounded work")
+    reported_limit = admission["algorithmLoopMaxSteps"]
+    require(reported_limit == (60 if trace.legacy_confirmation else 240), "Gateway negotiated an unexpected continuous batch limit")
+    deadline = started + max(30, max_steps * .25)
+    while True:
+        record = http(platform_port, base)
+        loop = record["algorithmLoop"]
+        report["loop"] = loop
+        if loop["state"] != "running":
+            break
+        require(time.perf_counter() < deadline, "Isolated loop did not reach a terminal state within the verifier budget")
+        time.sleep(.14)
+    management_observed_ms = (time.perf_counter() - started) * 1000
+    expected_applied = max_steps - 1 if fail_after is None else fail_after
+    expected_safe_stops = 0 if fail_after is None else 1
+    expected_steps = 1 + expected_applied + expected_safe_stops
+    require(loop["state"] == "stopped" and record["state"] == "STOPPED", f"Loop failed to stop: {loop}")
+    require(loop["completedSteps"] == expected_steps, f"Unexpected number of confirmed steps: {loop}, {record.get('lastSensorAlgorithmDecision')}")
+    require(loop["checkpointFailures"] == 0, "A continuous native step could not be durably recorded")
+    report["gatewayTraffic"] = verify_gateway_trace(trace.events[event_index:], trace.advance_proofs[proof_index:],
+                                                   expected_steps, trace.legacy_confirmation)
+    if expected_safe_stops:
+        decision = record["lastSensorAlgorithmDecision"]
+        require(decision["state"] == "safe-stop" and decision["reason"] == "algorithm-response-invalid" and loop["lastError"],
+                f"Wrong observed loop fault: {loop}, {decision}")
+        require(sidecar.requests and sidecar.requests[-1]["staleEcho"] and ego.get_control().brake == 1.,
+                "Stale-frame stop did not brake native ego")
+    else:
+        require(not loop.get("lastError") and record["lastSensorAlgorithmDecision"]["state"] == "applied",
+                f"Healthy loop did not stop cleanly at the configured bound: {loop}")
+    require(not world.get_settings().synchronous_mode, "Stopping did not restore the isolated engine settings")
+    http(platform_port, base + "/advance", {}, expected_status=409)
+    require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
+            "Terminal automated Run did not release its execution lease")
+    replay = read_replay(platform_port, run_id, expected_steps)
+    coverage = replay["recording"]["sensorAlgorithmCoverage"]
+    expected_coverage = {"primingFrames": 1, "appliedFrames": expected_applied,
+                         "safeStopFrames": expected_safe_stops, "missingFrames": 0}
+    require(replay["recordId"] == record_id and replay["totalFrames"] == expected_steps and coverage == expected_coverage,
+            f"Replay and frozen algorithm evidence differ: {coverage}")
+    for index, frame in enumerate(replay["frames"]):
+        row = frame["recordedFrame"]
+        observation = frame["algorithmStep"]["observation"]
+        decision = observation["sensorAlgorithm"]
+        require(row["ego"]["actorId"] == ego.id and observation["frame"] + 1 == row["frame"]
+                and abs(row["simulationTime"] - observation["simulationTime"] - DT) <= 1e-6,
+                "Replay misses an exact F→F+1 native observation")
+        if index:
+            prior = replay["frames"][index - 1]["recordedFrame"]
+            require(row["frame"] == prior["frame"] + 1, "The same-Run replay contains a native frame gap")
+        if 1 <= index <= expected_applied:
+            request = sidecar.requests[index - 1]
+            require(request["runId"] == run_id and request["runRecordId"] == record_id and request["algorithmVersionId"] == reference
+                    and request["source"] == {**binding["source"], "gatewayId": binding["gatewayId"]}
+                    and request["frame"] == observation["frame"] and not request["staleEcho"],
+                    "An applied plan used a different Run, frame, or source")
+            require(decision["state"] == "applied" and decision["plan"] == RESPONSE_PLAN
+                    and all(math.isclose(row["control"][key], value, abs_tol=1e-7)
+                            for key, value in request["responseControl"].items()),
+                    "A valid external plan or native command is absent from replay")
+        else:
+            expected_state = "priming" if index == 0 else "safe-stop"
+            require(decision["state"] == expected_state and row["control"]["throttle"] == 0. and row["control"]["brake"] == 1.,
+                    "A priming or stale-feedback safety brake is missing")
+            if index:
+                require(sidecar.requests[-1]["frame"] == observation["frame"],
+                        "Stale-frame response does not match the recorded safe-stop decision")
+    requests = sidecar.requests
+    require(len(requests) == expected_applied + expected_safe_stops and not sidecar.errors,
+            f"Wrong HTTP count or callback integrity errors: {sidecar.errors}")
+    manifest = raw.manifest(run_id)
+    require(manifest["status"] == "complete" and manifest["recordId"] == record_id
+            and {row["kind"]: len(row["samples"]) for row in manifest["sensors"]} == dict.fromkeys(KINDS, expected_steps),
+            "Same-Run raw streams do not cover each confirmed world frame")
+    for sample in requests:
+        for row in sample["sensors"]:
+            info, payload = raw.read_sample(run_id, row["kind"], row["frame"])
+            require(len(payload) == row["bytes"] and info["sha256"] == row["sha256"]
+                    and hashlib.sha256(payload).hexdigest() == row["sha256"], "Raw archive differs from external sensor input")
+    verify_authenticated_archive(gateway_port, key, run_id, requests, expected_steps)
+    evaluations = http(platform_port, f"/api/v1/evaluations?runId={run_id}")["evaluations"]
+    require(len(evaluations) == 1 and evaluations[0]["verdict"] in {"incomplete", "failed"},
+            "Evidence-limited automated loop did not yield one truthful evaluation")
+    evaluation = http(platform_port, f"/api/v1/evaluations/{evaluations[0]['id']}")
+    failed_metrics = [row for row in evaluation["metrics"] if row["result"] == "failed"]
+    require(evaluations[0]["verdict"] != "failed" or any(row["dataStatus"] == "complete" for row in failed_metrics),
+            "Evaluation failed without a measured metric failure")
+    steps = loop["stepWallMs"]
+    require(len(steps) == expected_steps, "A confirmed step lacks its internal elapsed time measurement")
+    stats = timing_stats(steps)
+    require(loop["stepP95Ms"] == stats["p95"], "Loop P95 does not match its recorded step timings")
+    stages = loop["stageTimingsMs"]
+    require(len(stages) == expected_steps, "A confirmed step lacks its execution stage timings")
+    stage_stats = {name: timing_stats([stage[name] for stage in stages])
+                   for name in ("observationMs", "leaseMs", "commandMs", "confirmationMs", "platformConfirmationMs", "totalMs")}
+    provider_stages = ("admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs", "preWriteChecksMs",
+                       "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs", "resultMs", "totalMs")
+    provider_stats = {name: timing_stats([stage["provider"][name] for stage in stages]) for name in provider_stages}
+    wall = loop["totalWallMs"]
+    require(math.isfinite(wall) and wall > 0, "Invalid elapsed wall-clock time for continuous loop")
+    duration = loop["simulationDurationSec"]
+    require(math.isclose(duration, expected_steps * DT, abs_tol=1e-5), "Loop's simulated duration differs from native frame interval")
+    effective_hz = expected_steps / (wall / 1000)
+    final = ego.get_transform().location
+    movement = initial.distance(final)
+    require(expected_safe_stops or movement > .05, "Healthy loop did not move the native vehicle")
+    report.update(passed=True, gatewaySource=binding["source"], sensorAlgorithmCoverage=coverage,
+                  replayFramesSha256=replay_digest(replay), negotiatedMaxSteps=reported_limit,
+                  archiveManifestStatus=manifest["status"],
+                  vehicleMovementM=movement, staleFaultBrake=(ego.get_control().brake if expected_safe_stops else None),
+                  realTime20Hz=effective_hz >= 20 and stats["p95"] <= 50,
+                  effectiveFullLoopHz=effective_hz, confirmedStepWallMs=stats, admissionHttpRoundTripMs=admission_ms,
+                  effectiveSteppingOnlyHz=expected_steps / (sum(steps) / 1000), stageTimingStatsMs=stage_stats,
+                  providerTimingStatsMs=provider_stats,
+                  managementObservedStopWallMs=management_observed_ms, authenticatedArchiveReadback=True,
+                  confirmedSensorSamples=dict.fromkeys(KINDS, expected_steps), evaluationVerdict=evaluations[0]["verdict"],
+                  evaluationFailedMetrics=failed_metrics,
+                  frames=[{"frame": row["frameId"], "native": row["recordedFrame"], "algorithmStep": row["algorithmStep"]}
+                          for row in replay["frames"]],
+                  algorithmRequests=requests)
+    return run_id
+
+
+def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report):
+    sidecar.reset(None)
+    run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, "operator pause/resume")
+    prefix = "/api/v1/engine/run"
+    base = f"{prefix}/{record_id}"
+    loop_route = base + "/algorithm-loop"
+    report.update(runId=run_id, recordId=record_id, algorithmVersionId=reference, source=binding["source"])
+    first_bound = 35
+    http(platform_port, loop_route, {"maxSteps": first_bound})
+    deadline = time.monotonic() + 20
+    while True:
+        loop = http(platform_port, base)["algorithmLoop"]
+        require(loop["state"] == "running" and time.monotonic() < deadline, "Loop ended before the operator could pause it")
+        if loop["completedSteps"] >= 3:
+            break
+        time.sleep(.025)
+    paused = http(platform_port, prefix + "/pause", {})
+    batch = paused["algorithmLoop"]
+    report["pausedBatch"] = batch
+    completed = batch["completedSteps"]
+    require(paused["state"] == "PAUSED" and batch["state"] == "paused" and not batch["lastError"]
+            and batch["checkpointFailures"] == 0 and 3 <= completed < first_bound,
+            "Operator pause did not interrupt the active batch before its configured bound")
+    snapshot = world.get_snapshot()
+    require(snapshot.frame == paused["gatewayExecution"]["clock"]["frame"] and world.get_settings().synchronous_mode,
+            "Pause did not retain native world ownership or its confirmed frame")
+    input_count = len(sidecar.requests)
+    observe_started = time.monotonic()
+    while time.monotonic() - observe_started < .3:
+        current = world.get_snapshot()
+        require(current.frame == snapshot.frame and current.timestamp.elapsed_seconds == snapshot.timestamp.elapsed_seconds
+                and len(sidecar.requests) == input_count, "The PAUSED Run consumed input or advanced native simulation")
+        time.sleep(.02)
+    report.update(pausedFrame=snapshot.frame, pausedSimTime=snapshot.timestamp.elapsed_seconds,
+                  pausedObservedStableSec=time.monotonic() - observe_started, requestsAtPause=input_count)
+    resumed = http(platform_port, prefix + "/resume", {})
+    require(resumed["state"] == "RUNNING" and resumed["gatewayExecution"]["clock"]["frame"] == snapshot.frame,
+            "Resume did not retain the paused native frame")
+    second_bound = 8
+    http(platform_port, loop_route, {"maxSteps": second_bound})
+    deadline = time.monotonic() + 20
+    while True:
+        stopped = http(platform_port, base)
+        resumed_batch = stopped["algorithmLoop"]
+        if resumed_batch["state"] != "running":
+            break
+        require(time.monotonic() < deadline, "Resumed batch did not finish")
+        time.sleep(.05)
+    report["resumedBatch"] = resumed_batch
+    require(stopped["state"] == "STOPPED" and resumed_batch["state"] == "stopped" and not resumed_batch["lastError"]
+            and resumed_batch["checkpointFailures"] == 0 and resumed_batch["completedSteps"] == second_bound
+            and not world.get_settings().synchronous_mode, "Resumed batch did not finish and restore native settings")
+    require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
+            "Could not release ownership after the resumed batch")
+    expected_total = completed + second_bound
+    replay = http(platform_port, f"/api/v1/replays/{run_id}")
+    coverage = replay["recording"]["sensorAlgorithmCoverage"]
+    require(replay["totalFrames"] == expected_total and len(sidecar.requests) == expected_total - 1 and not sidecar.errors
+            and coverage == {"primingFrames": 1, "appliedFrames": expected_total - 1, "safeStopFrames": 0, "missingFrames": 0},
+            "The two batches did not leave continuous same-Run replay and algorithm evidence")
+    native_frames = [frame["recordedFrame"]["frame"] for frame in replay["frames"]]
+    require(native_frames == list(range(snapshot.frame - completed + 1, snapshot.frame + second_bound + 1)),
+            "Confirmed frame sequence has a gap or duplicate across pause and resume")
+    verify_authenticated_archive(gateway_port, key, run_id, sidecar.requests, expected_total)
+    require(raw.manifest(run_id)["status"] == "complete", "Pause/resume raw archive is incomplete")
+    report.update(frames=native_frames, sensorAlgorithmCoverage=coverage, leaseReleased=True, archiveAuthenticatedReadback=True)
+
+
+def verify(args, report):
+    require(sys.platform == "win32", "This verifier launches a Windows CARLA package")
+    import carla
+    import uvicorn
+    from application.runtime.raw_sensor_archive import RawSensorArchive
+    from application.runtime.sensor_algorithm import LiveSensorFrames
+
+    require(package_version("carla") == "1.0", "Use the CARLA 1.0 Python wheel")
+    root = args.carla_root.resolve(strict=True)
+    game = root / "CarlaUnreal/Binaries/Win64/CarlaUnreal-Win64-Shipping.exe"
+    require(game.is_file(), f"Cannot find CARLA 1.0 shipping executable at {game}")
+    ports = tuple(range(args.port, args.port + 6))
+    require_available(ports)
+    rpc, streaming, secondary, algorithm_port, gateway_port, platform_port = ports
+    endpoint = f"http://127.0.0.1:{algorithm_port}/sense"
+    os.environ["AW_HIL_SENSOR_ALGORITHM_ENDPOINTS"] = endpoint
+    with TemporaryDirectory(prefix="aistar-sensor-rest-qa-", ignore_cleanup_errors=True) as temp, ExitStack() as stack:
+        directory = Path(temp)
+        engine_log, platform_log = directory / "engine.log", directory / "platform.log"
+        def spawn(argv, cwd, log, env=None):
+            with log.open("wb") as stream:
+                process = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                           stdout=stream, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
+            stack.callback(stop_child, process)
+            return process
+
+        engine = spawn([str(game), "CarlaUnreal", "-nullrhi", "-nosound", "-unattended", "-SaveToUserDir", f"-UserDir={temp}",
+                        f"-carla-rpc-port={rpc}", f"-carla-streaming-port={streaming}", f"-carla-secondary-port={secondary}"],
+                       root, engine_log)
+        try:
+            report["stage"] = "isolated-engine"
+            client, world, version = wait_for_child(carla, engine, (rpc, streaming, secondary), args.startup_timeout)
+            client.set_timeout(8.)
+            report.update(engineVersion=version, enginePid=engine.pid, worldId=str(world.id), ports=ports)
+            report["stage"] = "isolated-http-services"
+            witness, witness_lock = {}, Lock()
+            raw = RawSensorArchive(directory / "raw")
+            stack.callback(raw.shutdown)
+            live = LiveSensorFrames()
+            key = secrets.token_urlsafe(48)
+            sidecar = TestAlgorithm(witness, witness_lock, args.request_count)
+            sidecar.speed_limited = args.continuous and (args.continuous_steps > 60 or args.compare_confirmation)
+            algorithm = ThreadingHTTPServer(("127.0.0.1", algorithm_port), sidecar.handler())
+            stack.callback(algorithm.server_close)
+            Thread(target=algorithm.serve_forever, daemon=True).start()
+            stack.callback(algorithm.shutdown)
+            trace = GatewayTrace()
+            gateway, ego, sensors = make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, sidecar.speed_limited)
+            report.update(egoControlFixture="speed-gated low speed" if sidecar.speed_limited else "constant throttle",
+                          leadDistanceM=30 if sidecar.speed_limited else 16,
+                          gatewayCapacity={"commandLedger": 2048, "kernelReceipts": 512})
+            for sensor in sensors.values():
+                stack.callback(sensor.stop)
+            server = uvicorn.Server(uvicorn.Config(gateway, host="127.0.0.1", port=gateway_port,
+                                                    log_level="error", access_log=False))
+            gateway_thread = Thread(target=server.run, daemon=True)
+            gateway_thread.start()
+
+            def stop_gateway():
+                server.should_exit = True
+                gateway_thread.join(5.)
+                require(not gateway_thread.is_alive(), "Isolated gateway failed to stop")
+
+            stack.callback(stop_gateway)
+            wait_http(gateway_port, "/api/engine/session", gateway_thread.is_alive)
+            require(listener_pids((gateway_port, algorithm_port)) == {gateway_port: {os.getpid()}, algorithm_port: {os.getpid()}},
+                    "Local gateway or algorithm bind did not belong to the verifier")
+            platform_env = {**os.environ, "AW_HIL_ADAPTER": "demo",
+                            "AW_HIL_CARLA_GATEWAY_URL": f"http://127.0.0.1:{gateway_port}",
+                            "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1", "AW_HIL_CARLA_EXECUTION_KEY": key,
+                            "PYTHONPATH": os.pathsep.join(str(Path(path).resolve()) for path in sys.path if path),
+                            "AW_HIL_CARLA_VERSION_STATE_DIR": str(directory / "version")}
+            for name in ("SCENARIO", "REPLAY", "MANAGEMENT", "EVALUATION", "DATA_CENTER"):
+                platform_env[f"AW_HIL_{name}_DIR"] = str(directory / name.lower())
+            platform_env["AW_HIL_GATEWAY_REQUEST_TIMEOUT"] = "2"
+            platform_path = ROOT / "services/platform-api"
+            command = [sys._base_executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
+                       "--port", str(platform_port), "--log-level", "warning"]
+            platform = spawn(command, platform_path, platform_log, platform_env)
+            wait_http(platform_port, "/health", lambda: platform.poll() is None)
+            require(listener_pids((platform_port,)) == {platform_port: {platform.pid}},
+                    "Management API bind did not belong to the verifier child")
+            report["stage"] = "sensor-algorithm-run"
+            if args.pause_resume:
+                verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report)
+                runs = (report,)
+            elif args.continuous:
+                healthy, fault = {}, {}
+                report["runs"] = {"healthy": healthy, "staleFrame": fault}
+                comparisons = []
+                if args.compare_confirmation:
+                    legacy, embedded = {}, {}
+                    report["confirmationComparison"] = {"legacy": legacy, "embedded": embedded}
+                    trace.legacy_confirmation = True
+                    verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
+                                      35, None, legacy)
+                    trace.legacy_confirmation = False
+                    verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
+                                      35, None, embedded)
+                    comparisons.extend((legacy, embedded))
+                verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
+                                  args.continuous_steps, None, healthy)
+                verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
+                                  12, 5, fault)
+                runs = (*comparisons, healthy, fault)
+                require(len({run["runId"] for run in runs}) == len({run["recordId"] for run in runs}) == len(runs),
+                        "Continuous cases reused a Run identity")
+            else:
+                verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, report)
+                runs = (report,)
+            report["stage"] = "restart-replay"
+            stop_child(platform)
+            platform = spawn(command, platform_path, platform_log, platform_env)
+            wait_http(platform_port, "/health", lambda: platform.poll() is None)
+            require(listener_pids((platform_port,)) == {platform_port: {platform.pid}},
+                    "Restarted management API bind did not belong to the verifier child")
+            for run in runs:
+                replay = read_replay(platform_port, run["runId"], len(run["frames"]))
+                require(replay["recordId"] == run["recordId"] and replay["totalFrames"] == len(run["frames"])
+                        and replay["recording"]["sensorAlgorithmCoverage"] == run["sensorAlgorithmCoverage"],
+                        "Native replay or decision coverage did not survive restart")
+                if run.get("replayFramesSha256"):
+                    require(replay_digest(replay) == run["replayFramesSha256"], "Native replay frames changed after restart")
+                run["replaySurvivesManagementRestart"] = True
+            report.update(replaySurvivesManagementRestart=True, stage="complete", passed=True)
+        except Exception:
+            for label, path in (("engineLogTail", engine_log), ("platformLogTail", platform_log)):
+                if path.exists():
+                    with path.open("rb") as log:
+                        log.seek(max(0, path.stat().st_size - 4096))
+                        report[label] = log.read().decode("utf-8", errors="replace")
+            raise
+
+
+def main():
+    args = arguments()
+    report = {"schemaVersion": "1.0", "rendering": "NullRHI", "simulationStepSeconds": DT,
+              "scope": "Isolated real LiDAR and radar, with a deterministic external test service", "passed": False}
+    try:
+        verify(args, report)
+    except Exception as exc:
+        report.update(passed=False, error=f"{type(exc).__name__}: {exc}")
+    print(json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2))
+    return 0 if report["passed"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

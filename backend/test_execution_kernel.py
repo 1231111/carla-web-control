@@ -101,8 +101,13 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         command = self.envelope()
         response = await self.kernel.execute(command)
         self.assertEqual((response["runRecordId"], response["runId"]), ("platform-record", "platform-execution"))
+        self.assertEqual(response["leaseConfirmation"], {"leaseId": self.lease["leaseId"], "fence": self.lease["fence"],
+            "binding": saved, "phase": "RUNNING", "remainingMs": 5000., "invalidReason": None, "recoveryRequired": False})
+        self.assertFalse(self.kernel.snapshot()["inFlight"])
         response["result"]["state"] = "FAKE"
+        response["leaseConfirmation"]["binding"]["source"]["egoId"] = 999
         self.assertEqual(self.kernel.receipt("command-1")["result"]["state"], "RUNNING")
+        self.assertEqual(self.kernel.receipt("command-1")["leaseConfirmation"]["binding"], saved)
         self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "RUNNING")
 
     async def test_single_lease_concurrent_claims_have_one_owner_and_monotonic_fence(self):
@@ -125,6 +130,7 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second["status"], "succeeded")
         self.assertTrue(second["replayed"])
         self.assertEqual(first["result"], second["result"])
+        self.assertEqual(first["leaseConfirmation"], second["leaseConfirmation"])
         self.assertEqual(self.provider.writes, ["start"])
         await self.assert_command_error("idempotency_conflict", {**command, "payload": {"new": 1}})
         self.data["connected"] = False
@@ -143,6 +149,8 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(stop["status"], "succeeded")
         self.assertEqual(self.kernel.snapshot()["receiptCount"], 4)
         self.assertTrue((await self.kernel.execute(command))["replayed"])
+        self.assertEqual(stop["leaseConfirmation"]["phase"], "STOPPED")
+        self.assertEqual(self.kernel.release(self.lease["leaseId"], self.lease["fence"]), {"released": True})
 
     async def test_illegal_state_and_unsupported_capability_never_call_provider(self):
         await self.assert_command_error("illegal_state", self.envelope("pause"))
@@ -150,6 +158,10 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.data["capabilities"]["runLifecycle"] = False
         await self.assert_command_error("unsupported", self.envelope())
         self.assertEqual(self.provider.calls, [])
+        self.assertIsNone(self.kernel.snapshot()["lease"]["invalidReason"])
+        self.data["capabilities"]["runLifecycle"] = True
+        stop = await self.kernel.execute(self.envelope("stop"))
+        self.assertEqual(stop["leaseConfirmation"]["phase"], "STOPPED")
 
     async def test_stale_fence_run_binding_and_bad_identity_are_rejected(self):
         await self.assert_command_error("binding_mismatch", self.envelope(fence=True))
@@ -333,9 +345,48 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         completed = self.kernel.receipt(command["commandId"])
         self.assertEqual(completed["status"], "succeeded")
         self.assertTrue(completed["completedAfterDeadline"])
+        self.assertNotIn("leaseConfirmation", response)
+        self.assertNotIn("leaseConfirmation", completed)
         self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "READY")
         self.assertTrue((await self.kernel.execute(command))["replayed"])
         self.assertEqual(provider.writes, ["initialize"])
+
+    async def test_source_change_after_native_write_prevents_confirmation(self):
+        original = self.provider.execute
+
+        def change_source(**kwargs):
+            result = original(**kwargs)
+            self.data["sensors"][0]["generation"] += 1
+            return result
+
+        with patch.object(self.provider, "execute", side_effect=change_source):
+            receipt = await self.kernel.execute(self.envelope())
+        self.assertEqual((receipt["status"], receipt["code"]), ("unknown", "source_changed"))
+        self.assertNotIn("leaseConfirmation", receipt)
+        self.assertEqual(self.provider.writes, ["start"])
+        snapshot = self.kernel.snapshot()
+        self.assertFalse(snapshot["inFlight"])
+        self.assertEqual(snapshot["lease"]["phase"], "UNKNOWN")
+        self.assertTrue(snapshot["lease"]["recoveryRequired"])
+
+    async def test_lease_expiry_after_native_write_keeps_receipt_but_not_current_confirmation(self):
+        original = self.provider.execute
+
+        def expire_lease(**kwargs):
+            result = original(**kwargs)
+            self.clock.mono += 6.
+            return result
+
+        with patch.object(self.provider, "execute", side_effect=expire_lease):
+            receipt = await self.kernel.execute(self.envelope(deadlineAt=self.clock.wall + 9.))
+        self.assertEqual(receipt["status"], "succeeded")
+        self.assertFalse(receipt["completedAfterDeadline"])
+        self.assertNotIn("leaseConfirmation", receipt)
+        self.assertEqual(self.provider.writes, ["start"])
+        snapshot = self.kernel.snapshot()
+        self.assertFalse(snapshot["inFlight"])
+        self.assertEqual(snapshot["lease"]["remainingMs"], 0.)
+        self.assertTrue(snapshot["lease"]["recoveryRequired"])
 
     async def test_clock_deduplicates_real_frame_and_sim_time_without_polling_dt(self):
         observe = lambda: self.kernel.observe_clock(self.lease["leaseId"], self.lease["fence"])

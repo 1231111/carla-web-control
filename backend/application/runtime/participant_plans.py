@@ -96,8 +96,9 @@ def _deny(message):
 
 
 class ParticipantPlans:
-    def __init__(self, gate, gateway_id, runtime, native, *, background=True):
+    def __init__(self, gate, gateway_id, runtime, native, *, existing_traffic_manager=None, background=True):
         self.gate, self.gateway_id, self.runtime, self.native = gate, gateway_id, runtime, native
+        self._existing_traffic_manager = existing_traffic_manager
         self.lock = threading.RLock()
         self.batches: dict[str, Batch] = {}
         self.receipts = {}
@@ -281,8 +282,7 @@ class ParticipantPlans:
                     self._advance(batch, now, lambda: self._guard(batch, guard))
 
     def traffic_clock(self, world, synchronous, guard):
-        # Only transition the gateway-created TM used by these batches. The
-        # provider admits initialization exclusively from an asynchronous world.
+        # Legacy autopilot and traffic batches can share the gateway-owned TM.
         with self.lock:
             managers = {}
             for batch in self.batches.values():
@@ -291,6 +291,12 @@ class ParticipantPlans:
             for batch in managers.values():
                 self._guard(batch, guard)
                 batch.traffic_manager.set_synchronous_mode(synchronous)
+            if self._existing_traffic_manager is not None and self.runtime()[0] is world:
+                guard()
+                manager = self._existing_traffic_manager()
+                if manager is not None and id(manager) not in managers:
+                    guard()
+                    manager.set_synchronous_mode(synchronous)
 
     def _walkers(self):
         return [b for b in self.batches.values() if b.state == "running" and isinstance(b.command.plan, Pedestrians)]

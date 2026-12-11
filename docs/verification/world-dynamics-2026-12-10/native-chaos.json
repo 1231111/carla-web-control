@@ -1,0 +1,618 @@
+{
+  "schemaVersion": "1.0",
+  "backend": "carla-native-chaos",
+  "stepSeconds": 0.05,
+  "scope": "two vehicles, local engine only",
+  "passed": true,
+  "enginePid": 33508,
+  "ports": [
+    24600,
+    24601,
+    24602
+  ],
+  "rendering": "NullRHI",
+  "stage": "complete",
+  "engineVersion": "1.0",
+  "worldId": "3904630761915246484",
+  "map": "Carla/Maps/Town10HD_Opt",
+  "road": {
+    "id": 7,
+    "lane": -2,
+    "startM": 2.220446049250313e-15
+  },
+  "drive": {
+    "vehicles": [
+      {
+        "actorId": 25,
+        "blueprint": "vehicle.tesla.model3",
+        "acceleratedMps": 8.453291457851577,
+        "coastingMps": 7.904583695169947,
+        "rollingDistanceM": 10.21917453887851,
+        "brakedMps": 0,
+        "coastThrottle": 0,
+        "coastBrake": 0,
+        "passed": true
+      },
+      {
+        "actorId": 26,
+        "blueprint": "vehicle.nissan.patrol",
+        "acceleratedMps": 3.5531924633139242,
+        "coastingMps": 3.18656268056392,
+        "rollingDistanceM": 4.221766044068986,
+        "brakedMps": 0,
+        "coastThrottle": 0,
+        "coastBrake": 0,
+        "passed": true
+      }
+    ],
+    "minimumCenterGapM": 15.114729249066151,
+    "passed": true
+  },
+  "steering": {
+    "vehicles": [
+      {
+        "actorId": 27,
+        "blueprint": "vehicle.tesla.model3",
+        "steerInput": 0.32,
+        "yawChangeDeg": 7.63414853811264,
+        "passed": true
+      },
+      {
+        "actorId": 28,
+        "blueprint": "vehicle.nissan.patrol",
+        "steerInput": -0.32,
+        "yawChangeDeg": -5.759276866912842,
+        "passed": true
+      }
+    ],
+    "passed": true
+  },
+  "contact": {
+    "actorIds": [
+      29,
+      30
+    ],
+    "events": [
+      {
+        "frame": 622,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 9808.194903539841
+      },
+      {
+        "frame": 622,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 9808.194903539841
+      },
+      {
+        "frame": 639,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 1576.4742544033973
+      },
+      {
+        "frame": 639,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 1576.4742544033973
+      },
+      {
+        "frame": 642,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 304.60431683157265
+      },
+      {
+        "frame": 642,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 304.60431683157265
+      },
+      {
+        "frame": 643,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 25.94170607111764
+      },
+      {
+        "frame": 643,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 25.94170607111764
+      },
+      {
+        "frame": 644,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 26.94252963846109
+      },
+      {
+        "frame": 644,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 26.94252963846109
+      },
+      {
+        "frame": 645,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 26.872656676165057
+      },
+      {
+        "frame": 645,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 26.872656676165057
+      },
+      {
+        "frame": 646,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 26.78275393350734
+      },
+      {
+        "frame": 646,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 26.78275393350734
+      },
+      {
+        "frame": 647,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 26.993270184067992
+      },
+      {
+        "frame": 647,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 26.993270184067992
+      },
+      {
+        "frame": 648,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 26.653813492465744
+      },
+      {
+        "frame": 648,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 26.653813492465744
+      },
+      {
+        "frame": 649,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 26.97762979384228
+      },
+      {
+        "frame": 649,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 26.97762979384228
+      },
+      {
+        "frame": 650,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.09867781946978
+      },
+      {
+        "frame": 650,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.09867781946978
+      },
+      {
+        "frame": 651,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.20406689600787
+      },
+      {
+        "frame": 651,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.20406689600787
+      },
+      {
+        "frame": 652,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.557142247655825
+      },
+      {
+        "frame": 652,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.557142247655825
+      },
+      {
+        "frame": 653,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.76051677585788
+      },
+      {
+        "frame": 653,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.76051677585788
+      },
+      {
+        "frame": 654,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 28.02202558073307
+      },
+      {
+        "frame": 654,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 28.02202558073307
+      },
+      {
+        "frame": 655,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.94314281820824
+      },
+      {
+        "frame": 655,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.94314281820824
+      },
+      {
+        "frame": 656,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.894968880203525
+      },
+      {
+        "frame": 656,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.894968880203525
+      },
+      {
+        "frame": 657,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 27.776609077617426
+      },
+      {
+        "frame": 657,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 27.776609077617426
+      },
+      {
+        "frame": 658,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 120.46949023748
+      },
+      {
+        "frame": 658,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 120.46949023748
+      },
+      {
+        "frame": 659,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 25.064553268498443
+      },
+      {
+        "frame": 659,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 25.064553268498443
+      },
+      {
+        "frame": 660,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 25.25826895009009
+      },
+      {
+        "frame": 660,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 25.25826895009009
+      },
+      {
+        "frame": 661,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 25.248406767990875
+      },
+      {
+        "frame": 661,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 25.248406767990875
+      },
+      {
+        "frame": 662,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 53.559587274875526
+      },
+      {
+        "frame": 662,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 53.559587274875526
+      },
+      {
+        "frame": 663,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.198977490784383
+      },
+      {
+        "frame": 663,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.198977490784383
+      },
+      {
+        "frame": 664,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.894533612977675
+      },
+      {
+        "frame": 664,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.894533612977675
+      },
+      {
+        "frame": 665,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 24.00910109058834
+      },
+      {
+        "frame": 665,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 24.00910109058834
+      },
+      {
+        "frame": 666,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.912029158679744
+      },
+      {
+        "frame": 666,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.912029158679744
+      },
+      {
+        "frame": 669,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 244.99048423139416
+      },
+      {
+        "frame": 669,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 244.99048423139416
+      },
+      {
+        "frame": 670,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 19.324429057573443
+      },
+      {
+        "frame": 670,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 19.324429057573443
+      },
+      {
+        "frame": 671,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 29.901571976305043
+      },
+      {
+        "frame": 671,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 29.901571976305043
+      },
+      {
+        "frame": 672,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.645622386250174
+      },
+      {
+        "frame": 672,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.645622386250174
+      },
+      {
+        "frame": 673,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.750157375170176
+      },
+      {
+        "frame": 673,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.750157375170176
+      },
+      {
+        "frame": 674,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.979849996842105
+      },
+      {
+        "frame": 674,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.979849996842105
+      },
+      {
+        "frame": 675,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 10.469986420579868
+      },
+      {
+        "frame": 675,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 10.469986420579868
+      },
+      {
+        "frame": 676,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.965132896987843
+      },
+      {
+        "frame": 676,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.965132896987843
+      },
+      {
+        "frame": 677,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.69016823557261
+      },
+      {
+        "frame": 677,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.69016823557261
+      },
+      {
+        "frame": 678,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.65287273377419
+      },
+      {
+        "frame": 678,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.65287273377419
+      },
+      {
+        "frame": 679,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.603815597400473
+      },
+      {
+        "frame": 679,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.603815597400473
+      },
+      {
+        "frame": 680,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.859620569031087
+      },
+      {
+        "frame": 680,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.859620569031087
+      },
+      {
+        "frame": 681,
+        "actor": 29,
+        "other": 30,
+        "normalImpulseNs": 23.58800015126067
+      },
+      {
+        "frame": 681,
+        "actor": 30,
+        "other": 29,
+        "normalImpulseNs": 23.58800015126067
+      }
+    ],
+    "passed": true,
+    "firstContactFrame": 622,
+    "rearBeforeMps": 8.042491529613985,
+    "leadBeforeMps": 0,
+    "rearSpeedReductionMps": 5.249635430091306,
+    "leadSpeedIncreaseMps": 4.123066768526238
+  },
+  "trafficManager": {
+    "port": 24603,
+    "hybridModeRequested": false,
+    "vehicles": [
+      {
+        "actorId": 33,
+        "blueprint": "vehicle.tesla.model3",
+        "before": {
+          "throttle": 0,
+          "brake": 0,
+          "steer": 0,
+          "handBrake": true
+        },
+        "firstThrottleFrame": 708,
+        "firstDrivingControl": {
+          "throttle": 0.08500000089406967,
+          "brake": 0,
+          "steer": -0.010899590328335762,
+          "handBrake": false
+        },
+        "endSpeedMps": 6.57863026006644,
+        "travelM": 11.182564125331382,
+        "passed": true
+      },
+      {
+        "actorId": 34,
+        "blueprint": "vehicle.nissan.patrol",
+        "before": {
+          "throttle": 0,
+          "brake": 0,
+          "steer": 0,
+          "handBrake": true
+        },
+        "firstThrottleFrame": 708,
+        "firstDrivingControl": {
+          "throttle": 0.08500000089406967,
+          "brake": 0,
+          "steer": -0.009505506604909897,
+          "handBrake": false
+        },
+        "endSpeedMps": 6.731120636300965,
+        "travelM": 10.475186468477567,
+        "passed": true
+      }
+    ],
+    "passed": true
+  },
+  "tickWallTime": {
+    "samples": 432,
+    "medianMs": 15.507450007135049,
+    "p95Ms": 16.547500010346994,
+    "maxMs": 301.4254000154324,
+    "exceeding50Ms": 1
+  }
+}

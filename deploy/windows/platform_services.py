@@ -178,7 +178,7 @@ def frontend_ready(origin: str = WORKSTATION) -> bool:
 
 
 def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WORKSTATION,
-                  require_ego: bool = True) -> str | None:
+                  require_ego: bool = True, expected_world: str | None = None) -> str | None:
     """Check the frontend's actual same-origin requests. Return the failing link for diagnostics."""
     target = "carla-gateway" if mode == "carla" else "demo"
     report = _preflight(ui_origin, target)
@@ -215,6 +215,7 @@ def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WOR
     source = session.get("source")
     if (session.get("gatewayId") != gateway_id or not isinstance(source, dict)
             or set(source) != {"worldId", "egoId", "cameraId"}
+            or (expected_world is not None and source.get("worldId") != expected_world)
             or (require_ego and (not source.get("worldId") or not source.get("egoId")))
             or (not session["connected"] and source.get("egoId") is not None)
             or observed.get("source") != source):

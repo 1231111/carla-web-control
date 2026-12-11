@@ -341,8 +341,8 @@ class BootstrapRecoveryTests(unittest.TestCase):
             invalidate_lidar_source=Mock(),
             register_sensor_telemetry=Mock(side_effect=lambda kind, actor, parent: (actor.id, parent.id, 1, True)),
             camera_callback=Mock(), lidar_callback=Mock(), sensor_telemetry_callback=Mock(),
-            logger=Mock())
-        load({"resume_existing_session"}, ns)
+            logger=Mock(), ego_collision_callback=Mock())
+        load({"resume_existing_session", "listen_to_ego_collisions", "collision_source"}, ns)
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "resume.json"
             path.write_text(json.dumps(manifest), encoding="utf-8")

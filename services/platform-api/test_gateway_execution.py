@@ -12,6 +12,7 @@ import json
 import time
 import unittest
 import uuid
+from tempfile import TemporaryDirectory
 from unittest.mock import AsyncMock, Mock, patch
 
 from fastapi import HTTPException
@@ -53,6 +54,8 @@ class Wire:
         self.calls = []
         self.lose = None
         self.bad_receipt = False
+        self.confirms_commands = False
+        self.mutate_command_response = None
         self.real_frame = session["clock"]["frame"]
         self.real_time = session["clock"]["simulationTime"]
     async def open(self, *args, **kwargs):
@@ -63,7 +66,9 @@ class Wire:
         base = "/api/engine/execution"
         if path == base + "/status":
             return 200, {"enabled": True, "lease": copy.deepcopy(self.lease), "inFlight": False,
-                         "receiptCount": len(self.receipts), "providerCapabilities": {"runLifecycle": True}}
+                         "receiptCount": len(self.receipts), "receiptCapacity": 512,
+                         "commandCount": len(self.receipts), "commandCapacity": 2048,
+                         "providerCapabilities": {"runLifecycle": True, "confirmedCommandLease": self.confirms_commands}}
         if path.startswith(base + "/lease-request/"):
             return 200, copy.deepcopy(self.ledger.get(path.rsplit("/", 1)[1]))
         if path.startswith(base + "/receipt/"):
@@ -94,8 +99,13 @@ class Wire:
                 self.real_frame += 1; self.real_time += .075
             value = {"commandId": body["commandId"], "runRecordId": body["binding"]["runRecordId"],
                 "runId": body["binding"]["runId"], "status": "succeeded", "code": None, "replayed": False,
+                "completedAfterDeadline": False,
                 "result": {"state": self.lease["phase"], "frame": self.real_frame, "simulationTime": self.real_time}}
             self.receipts[body["commandId"]] = copy.deepcopy(value)
+            if self.confirms_commands:
+                value["leaseConfirmation"] = copy.deepcopy(self.lease)
+            if self.mutate_command_response:
+                self.mutate_command_response(value)
             if self.bad_receipt:
                 value["runId"] = "wrong-run"
             return 200, value
@@ -106,6 +116,11 @@ class GatewayExecutionTests(ExecutionPreflightTests):
     # Inherit the established manager/store fixtures, not their test cases.
     async def asyncSetUp(self):
         await super().asyncSetUp()
+        store_directory = self.stack.enter_context(TemporaryDirectory())
+        store = main.JsonFileReplayStore(store_directory)
+        self.replay.directory = store.directory
+        self.replay.save.side_effect = store.save
+        self.replay.load.side_effect = store.load
         self.session["capabilities"].update(runLifecycle=True, pause=True, synchronousStep=True)
         self.wire = Wire(self.session)
         self.client = EngineGatewayClient("http://127.0.0.1:1", timeout=.04)
@@ -169,6 +184,118 @@ class GatewayExecutionTests(ExecutionPreflightTests):
         await self.manager.reconcile_gateway(record["id"])
         self.assertEqual(record["state"], "RUNNING")
         self.assertEqual(len([c for c in self.wire.calls if c[0] == "POST"]), posts)
+
+    async def test_continuous_advance_renews_only_near_expiry_and_retains_confirmation(self):
+        record = await self.initialized()
+        await self.manager.start_run({})
+        adapter = self.manager._gateway_adapter()
+        prefix = "/api/engine/execution"
+        self.wire.lease["remainingMs"] = 10_001
+        self.wire.calls.clear()
+        result = await adapter.perform(record, "advance", {}, continuous=True)
+        self.assertEqual([(method, path) for method, path, _ in self.wire.calls],
+            [("GET", "/api/engine/session"), ("GET", prefix + "/status"),
+             ("POST", prefix + "/command"), ("GET", prefix + "/status")])
+        self.assertEqual(result["receipt"]["status"], "succeeded")
+        self.assertEqual(set(result["adapterTimingMs"]), {"observationMs", "leaseMs", "commandMs", "confirmationMs"})
+        self.assertTrue(all(value >= 0 for value in result["adapterTimingMs"].values()))
+
+        self.wire.lease["remainingMs"] = 10_000
+        self.wire.calls.clear()
+        await adapter.perform(record, "advance", {}, continuous=True)
+        self.assertEqual([path.rsplit("/", 1)[-1] for method, path, _ in self.wire.calls if method == "POST"],
+                         ["renew", "command"])
+        self.wire.lease.update(remainingMs=29_000, recoveryRequired=True)
+        self.wire.calls.clear()
+        with self.assertRaises(EngineGatewayError):
+            await adapter.perform(record, "advance", {}, continuous=True)
+        self.assertFalse(any(method == "POST" for method, _, _ in self.wire.calls))
+
+    async def test_ambiguous_continuous_renewal_is_read_only_until_reconciled(self):
+        record = await self.initialized()
+        await self.manager.start_run({})
+        adapter = self.manager._gateway_adapter()
+        self.wire.lease["remainingMs"] = 3_000
+        self.wire.calls.clear()
+        self.wire.lose = "/api/engine/execution/lease/renew"
+        with self.assertRaises(GatewayOutcomeUnknown):
+            await adapter.perform(record, "advance", {}, continuous=True)
+        with self.assertRaises(GatewayOutcomeUnknown):
+            await adapter.perform(record, "advance", {}, continuous=True)
+        self.assertEqual([path.rsplit("/", 1)[-1] for method, path, _ in self.wire.calls if method == "POST"],
+                         ["renew"])
+        self.wire.calls.clear()
+        await adapter.reconcile(record)
+        self.assertTrue(self.wire.calls)
+        self.assertTrue(all(method == "GET" for method, _, _ in self.wire.calls))
+
+    async def test_fresh_atomic_continuous_confirmation_replaces_only_post_status(self):
+        self.wire.confirms_commands = True
+        record = await self.initialized()
+        await self.manager.start_run({})
+        self.wire.lease["remainingMs"] = 29_000
+        self.wire.calls.clear()
+        result = await self.manager._gateway_adapter().perform(record, "advance", {}, continuous=True)
+        self.assertEqual([(method, path.rsplit("/", 1)[-1]) for method, path, _ in self.wire.calls],
+            [("GET", "session"), ("GET", "status"), ("POST", "command")])
+        self.assertEqual(result["receipt"]["leaseConfirmation"], record["gatewayExecution"]["lease"])
+        self.wire.calls.clear()
+        await self.manager.stop_run()
+        self.assertEqual([(method, path.rsplit("/", 1)[-1]) for method, path, _ in self.wire.calls],
+            [("GET", "session"), ("GET", "status"), ("POST", "command"), ("GET", "status")])
+
+    async def test_invalid_declared_proof_never_falls_back_or_retries_before_explicit_reconciliation(self):
+        self.wire.confirms_commands = True
+        record = await self.initialized()
+        await self.manager.start_run({})
+        adapter = self.manager._gateway_adapter()
+        self.wire.lease["remainingMs"] = 29_000
+        for mutation in (
+            lambda value: value.pop("leaseConfirmation"),
+            lambda value: value.update(replayed=True),
+            lambda value: value.update(replayed=0),
+            lambda value: value.update(completedAfterDeadline=True),
+            lambda value: value.pop("completedAfterDeadline"),
+            lambda value: value["leaseConfirmation"].update(fence=2),
+            lambda value: value["leaseConfirmation"].update(fence=True),
+            lambda value: value["leaseConfirmation"].update(leaseId=str(uuid.uuid4())),
+            lambda value: value["leaseConfirmation"].update(phase="PAUSED"),
+            lambda value: value["leaseConfirmation"].update(remainingMs=0),
+            lambda value: value["leaseConfirmation"].update(recoveryRequired=0),
+            lambda value: value["leaseConfirmation"].update(invalidReason="world_changed"),
+            lambda value: value["leaseConfirmation"].update(extra=True),
+            lambda value: value["leaseConfirmation"]["binding"]["source"].update(egoId=34.0),
+        ):
+            self.wire.calls.clear()
+            self.wire.mutate_command_response = mutation
+            previous_frame = record["gatewayExecution"]["clock"]["frame"]
+            with self.assertRaises(GatewayOutcomeUnknown):
+                await adapter.perform(record, "advance", {}, continuous=True)
+            self.assertEqual(record["gatewayExecution"]["clock"]["frame"], previous_frame)
+            self.assertIsNotNone(record["gatewayExecution"]["pending"])
+            self.assertEqual([method for method, _, _ in self.wire.calls], ["GET", "GET", "POST"])
+            self.wire.calls.clear()
+            reconciled = await adapter.reconcile(record)
+            self.assertEqual(reconciled["action"], "advance")
+            self.assertEqual([method for method, _, _ in self.wire.calls], ["GET", "GET", "GET"])
+
+    async def test_declared_proof_rejects_expired_or_downgraded_direct_receipts(self):
+        self.wire.confirms_commands = True
+        record = await self.initialized()
+        await self.manager.start_run({})
+        self.wire.lease["remainingMs"] = 29_000
+        adapter = self.manager._gateway_adapter()
+        now = time.time()
+        with patch.object(adapter, "clock", side_effect=[now, now + 2]):
+            with self.assertRaises(GatewayOutcomeUnknown):
+                await adapter.perform(record, "advance", {}, continuous=True)
+        await adapter.reconcile(record)
+        self.wire.confirms_commands = False
+        self.wire.calls.clear()
+        with self.assertRaises(GatewayOutcomeUnknown):
+            await adapter.perform(record, "advance", {}, continuous=True)
+        self.assertEqual([method for method, _, _ in self.wire.calls], ["GET", "GET", "POST"])
+        self.assertTrue(record["gatewayExecution"]["confirmedCommandLease"])
 
     async def test_c_lost_lease_response_never_reacquires_and_resumes_explicit_initialize(self):
         record = await self.candidate()

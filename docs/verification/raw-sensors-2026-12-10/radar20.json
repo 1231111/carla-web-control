@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Dedicated real CARLA and raw recorder; no production gateway or HIL throughput claim",
+  "rendering": "NullRHI",
+  "simulationStepSeconds": 0.05,
+  "passed": true,
+  "enginePid": 36984,
+  "ports": [
+    24748,
+    24749,
+    24750
+  ],
+  "stage": "finish-and-read-back",
+  "engineVersion": "1.0",
+  "worldId": "13668497290661881602",
+  "map": "Carla/Maps/Town10HD_Opt",
+  "confirmedFrames": 8,
+  "sensorTicks": {
+    "lidar": 0,
+    "radar": 0
+  },
+  "engineTickWallMs": [
+    50.36289998679422,
+    29.59210000699386,
+    20.538500015391037,
+    15.3582000057213,
+    14.71389998914674,
+    18.258199997944757,
+    16.071699996246025,
+    14.94500000262633
+  ],
+  "summary": {
+    "schemaVersion": "aw-hil.carla-raw-sensors/1",
+    "runId": "ee91fde7-232c-47a2-9630-06ee6b3ce9a6",
+    "recordId": "34f388fa-821c-498b-a76e-2858f5fbcbfb",
+    "gatewayId": "637a24d6-8582-4e6f-86bd-53d4dabd4c3d",
+    "source": {
+      "worldId": "13668497290661881602",
+      "egoId": 25,
+      "cameraId": null
+    },
+    "startFrame": 789,
+    "endFrame": 797,
+    "status": "complete",
+    "sensors": [
+      {
+        "kind": "lidar",
+        "sensorId": 27,
+        "parentId": 25,
+        "generation": 1,
+        "droppedCount": 0,
+        "missingCount": 0,
+        "sampleCount": 8
+      },
+      {
+        "kind": "radar",
+        "sensorId": 28,
+        "parentId": 25,
+        "generation": 1,
+        "droppedCount": 0,
+        "missingCount": 0,
+        "sampleCount": 8
+      }
+    ]
+  },
+  "payloadReadback": [
+    {
+      "kind": "lidar",
+      "verifiedSampleCount": 8,
+      "firstNonemptySample": {
+        "frame": 790,
+        "timestamp": 2.7922557592391968,
+        "bytes": 11968,
+        "sha256": "9cf2ebefa2ac519f867bbe2ad48bb44ad960a62f4628f07bc392d3d86cc1beca",
+        "format": "carla-lidar-xyzi-f32le"
+      },
+      "frames": [
+        790,
+        791,
+        792,
+        793,
+        794,
+        795,
+        796,
+        797
+      ],
+      "intervalsInWorldFrames": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "everyWorldFrame": true
+    },
+    {
+      "kind": "radar",
+      "verifiedSampleCount": 8,
+      "firstNonemptySample": {
+        "frame": 790,
+        "timestamp": 2.7922557592391968,
+        "bytes": 1392,
+        "sha256": "9a3f96c811cb4def765ab47c8da6b6f5a5fa1c615a9544d4835dad14ec47f210",
+        "format": "carla-radar-velocity-azimuth-altitude-depth-f32le"
+      },
+      "frames": [
+        790,
+        791,
+        792,
+        793,
+        794,
+        795,
+        796,
+        797
+      ],
+      "intervalsInWorldFrames": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "everyWorldFrame": true
+    }
+  ],
+  "callbackErrors": []
+}

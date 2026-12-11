@@ -14,6 +14,7 @@ import uuid
 
 from .engine_gateway import EngineGatewayError, validate_session
 from .braking_plugin_contract import validate_braking_registration
+from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_registration
 
 
 EXECUTION_TARGETS = ("demo", "carla-gateway")
@@ -153,9 +154,17 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
                 for field in contract[side].values()) for side in ("input", "output"))
     try:
         validate_braking_registration(algorithm or {})
-    except ValueError:
+        validate_sensor_rest_registration(algorithm or {})
+    except ValueError as exc:
         valid_contract = False
-    check("algorithm_contract", valid_contract, "declared input/output structure is valid; no live connection is implied" if valid_contract else "complete input/output field contracts with supported types are required")
+        invalid_detail = str(exc)
+    else:
+        invalid_detail = "complete input/output field contracts with supported types are required"
+    external_sensor_control = is_sensor_rest(algorithm)
+    if external_sensor_control and target != "carla-gateway":
+        valid_contract = False
+        invalid_detail = "sensor REST requires the carla-gateway execution target"
+    check("algorithm_contract", valid_contract, "declared input/output structure is valid; no live connection is implied" if valid_contract else invalid_detail)
     check("algorithm_runtime", False, "read-only preflight does not call the algorithm; a matching execution receipt verifies the bound plugin")
     if target == "carla-gateway":
         try:
@@ -176,6 +185,13 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
                   f"observed frame={session['clock']['frame']}, simulationTime={session['clock']['simulationTime']}, ageMs={session['clock']['ageMs']}; no timing performance is certified")
             check("gateway_run_lifecycle", session["capabilities"]["runLifecycle"],
                   "gateway Run lifecycle is declared" if session["capabilities"]["runLifecycle"] else "gateway Run lifecycle is not implemented")
+            if external_sensor_control and valid_contract:
+                requested = set(algorithm["params"]["sensors"])
+                available = sensor_rest_sensors(current, requested)
+                detail = sorted(requested - set(available))
+                check("gateway_algorithm_sensors", not detail and identity_matches and session["connected"],
+                      f"Requested native sensor identity is missing: {', '.join(detail)}" if detail
+                      else "Requested native sensor actors are frozen; frame cadence and live response remain to be verified")
         except EngineGatewayError as exc:
             check("gateway_available", False, str(exc))
     else:

@@ -19,6 +19,12 @@ from .execution_preflight import content_hash, same_gateway
 PREFIX = "/api/engine/execution"
 TARGET_STATE = {"initialize": "READY", "start": "RUNNING", "pause": "PAUSED",
                 "resume": "RUNNING", "step": "PAUSED", "advance": "RUNNING", "stop": "STOPPED"}
+CONTINUOUS_RENEWAL_MARGIN_MS = 10_000
+COMMAND_DEADLINE_SEC = 1.5
+LEGACY_ALGORITHM_LOOP_MAX_STEPS = 60
+ALGORITHM_LOOP_MAX_STEPS = 240
+_LEASE_CONFIRMATION_FIELDS = {"leaseId", "fence", "binding", "phase", "remainingMs", "invalidReason", "recoveryRequired"}
+_CAPACITY_FIELDS = {"receiptCount", "receiptCapacity", "commandCount", "commandCapacity"}
 
 
 class GatewayExecutionRejected(EngineGatewayError):
@@ -42,6 +48,27 @@ def _uuid(value):
 
 def _number(value, *, integer=False):
     return type(value) in ((int,) if integer else (int, float)) and 0 <= value <= 2**53 - 1 and math.isfinite(value)
+
+
+def _commands_confirm_lease(status):
+    capabilities = status.get("providerCapabilities")
+    return isinstance(capabilities, dict) and capabilities.get("confirmedCommandLease") is True
+
+
+def _loop_capacity(status):
+    values = {name: status.get(name) for name in _CAPACITY_FIELDS}
+    if not all(_number(value, integer=True) for value in values.values()):
+        return None
+    remaining = [values[f"{ledger}Capacity"] - values[f"{ledger}Count"] for ledger in ("receipt", "command")]
+    if min(remaining) < 0:
+        return None
+    return min(values["receiptCapacity"], values["commandCapacity"]), min(remaining)
+
+
+def algorithm_loop_limit(status):
+    capacity = _loop_capacity(status)
+    return (ALGORITHM_LOOP_MAX_STEPS if _commands_confirm_lease(status) and capacity is not None
+            and capacity[0] > ALGORITHM_LOOP_MAX_STEPS else LEGACY_ALGORITHM_LOOP_MAX_STEPS)
 
 
 def _control_payload(payload):
@@ -144,8 +171,36 @@ class GatewayExecutionAdapter:
         current = self._state(record).get("lease")
         if current and (lease["leaseId"] != current["leaseId"] or lease["fence"] != current["fence"]):
             raise GatewayOutcomeUnknown()
-        self._state(record)["lease"] = lease
+        state = self._state(record)
+        state["lease"] = lease
+        if _commands_confirm_lease(value):
+            state["confirmedCommandLease"] = True
         return value
+
+    async def admit_algorithm_loop(self, record, max_steps):
+        state = self._state(record)
+        if self._busy or state["pending"] is not None or state["lease"] is None:
+            _fail("a confirmed idle world lease is required to run the algorithm continuously")
+        self._busy = True
+        try:
+            status = await self._status(record)
+        finally:
+            self._busy = False
+        lease = state["lease"]
+        if (status["inFlight"] or lease["phase"] != "RUNNING" or lease["remainingMs"] <= 0
+                or lease.get("invalidReason") is not None or lease.get("recoveryRequired") is not False
+                or content_hash(lease["binding"]) != content_hash(self._flat(record))):
+            _fail("the current world lease is not healthy and RUNNING")
+        capacity = _loop_capacity(status)
+        if capacity is None:
+            if state.get("confirmedCommandLease") is True or _CAPACITY_FIELDS & status.keys():
+                _fail("gateway did not provide valid command and receipt capacity counters")
+        limit = algorithm_loop_limit(status)
+        if max_steps > limit:
+            _fail(f"the deployed gateway supports at most {limit} continuous algorithm steps")
+        if capacity is not None and max_steps >= capacity[1]:
+            _fail(f"gateway command or receipt budget allows {max(0, capacity[1] - 1)} more steps after reserving stop")
+        return limit
 
     def _receipt(self, value, record, pending):
         if (not isinstance(value, dict) or value.get("commandId") != pending["command"]["commandId"]
@@ -173,14 +228,15 @@ class GatewayExecutionAdapter:
         if receipt["status"] == "rejected":
             state["pending"] = None
             _fail("gateway rejected command: " + str(receipt.get("code")))
+        previous_clock = state["clock"]
         state["confirmedPhase"] = receipt["result"]["state"]
         state["clock"] = {"frame": receipt["result"]["frame"],
                           "simulationTime": receipt["result"]["simulationTime"]}
         state["confirmedAt"] = self.clock()
         state["pending"] = None
-        return {"action": pending["action"], "receipt": receipt}
+        return {"action": pending["action"], "receipt": receipt, "previousClock": previous_clock}
 
-    async def _renew(self, record, *, renew=True):
+    async def _renew(self, record, *, renew=True, continuous=False):
         state = self._state(record)
         status = await self._status(record)
         lease = state["lease"]
@@ -193,6 +249,10 @@ class GatewayExecutionAdapter:
             # Requiring a new admission-ledger slot here could make that
             # emergency exit unreachable when normal renewal capacity is full.
             return
+        if continuous and lease["remainingMs"] > CONTINUOUS_RENEWAL_MARGIN_MS:
+            # The fresh gateway status already checked lease identity, phase
+            # and recovery. The command still rechecks the fence and expiry.
+            return
         request = {"requestId": str(uuid.uuid4()), "leaseId": lease["leaseId"], "fence": lease["fence"], "ttl": 30.0}
         state["pending"] = {"kind": "renew", "request": request}
         response = await self._post(PREFIX + "/lease/renew", request, state)
@@ -202,28 +262,54 @@ class GatewayExecutionAdapter:
             raise GatewayOutcomeUnknown()
         state["lease"], state["pending"] = renewed, None
 
+    def _lease_confirmation(self, record, receipt, command, elapsed):
+        value = receipt.get("leaseConfirmation")
+        if (receipt.get("replayed") is not False or receipt.get("completedAfterDeadline") is not False
+                or elapsed > COMMAND_DEADLINE_SEC or self.clock() > command["deadlineAt"]
+                or not isinstance(value, dict) or set(value) != _LEASE_CONFIRMATION_FIELDS
+                or value.get("invalidReason") is not None or value.get("recoveryRequired") is not False):
+            raise GatewayOutcomeUnknown()
+        lease = self._lease(value, record)
+        if (lease["leaseId"] != command["leaseId"] or lease["fence"] != command["fence"]
+                or lease["phase"] != TARGET_STATE[command["action"]] or lease["remainingMs"] <= 0
+                or content_hash(lease["binding"]) != content_hash(command["binding"])):
+            raise GatewayOutcomeUnknown()
+        return lease
+
     def _command_envelope(self, record, action, payload, lease):
         return {"commandId": str(uuid.uuid4()), "leaseId": lease["leaseId"], "fence": lease["fence"],
             "binding": self._flat(record), "action": action, "expectedState": lease["phase"],
-            "deadlineAt": self.clock() + 1.5, "payload": payload}
+            "deadlineAt": self.clock() + COMMAND_DEADLINE_SEC, "payload": payload}
 
-    async def _command(self, record, action, payload):
+    async def _command(self, record, action, payload, timing):
         state = self._state(record)
         command = self._command_envelope(record, action, copy.deepcopy(payload), state["lease"])
         pending = {"kind": "command", "action": action, "command": command,
                    "fingerprint": content_hash(command)}
         state["pending"] = pending
+        started = time.perf_counter()
         response = await self._post(PREFIX + "/command", command, state)
+        elapsed = time.perf_counter() - started
+        if timing is not None:
+            timing["commandMs"] = round(elapsed * 1000, 3)
         receipt = self._receipt(response, record, pending)
-        # Receipt has no source/fence fields: confirm the lease independently
-        # before trusting it as this Run's current world-owner transition.
-        status = await self._status(record)
-        if receipt["status"] == "succeeded" and (status["inFlight"] or state["lease"].get("invalidReason")
-                or state["lease"]["phase"] != TARGET_STATE[action]):
-            raise GatewayOutcomeUnknown()
-        return self._confirm(record, receipt, pending)
+        started = time.perf_counter()
+        if timing is not None and state.get("confirmedCommandLease") is True and receipt["status"] == "succeeded":
+            state["lease"] = self._lease_confirmation(record, receipt, command, elapsed)
+        else:
+            # Legacy gateways and other actions use a separate lease read.
+            status = await self._status(record)
+            if receipt["status"] == "succeeded" and (status["inFlight"] or state["lease"].get("invalidReason")
+                    or state["lease"]["phase"] != TARGET_STATE[action]):
+                raise GatewayOutcomeUnknown()
+        if timing is not None:
+            timing["confirmationMs"] = round((time.perf_counter() - started) * 1000, 3)
+        result = self._confirm(record, receipt, pending)
+        if timing is not None:
+            result["adapterTimingMs"] = timing
+        return result
 
-    async def perform(self, record, action, payload=None):
+    async def perform(self, record, action, payload=None, *, continuous=False):
         if self._busy:
             _fail("one explicit execution action is in flight; no action was queued")
         self._busy = True
@@ -231,6 +317,9 @@ class GatewayExecutionAdapter:
         try:
             if state["pending"] is not None:
                 raise GatewayOutcomeUnknown()
+            if continuous and (action != "advance" or payload not in (None, {})):
+                _fail("continuous mode accepts only bound algorithm advances")
+            timing = {} if continuous else None
             if action in {"step", "advance"}:
                 payload = _control_payload(payload)
             elif payload not in (None, {}):
@@ -239,7 +328,10 @@ class GatewayExecutionAdapter:
             # An initialized external-step world intentionally keeps its last
             # frame while paused. Its native provider verifies actual clock
             # and ownership for each write; telemetry frame age is not a lease.
+            started = time.perf_counter()
             await self._current(record, capability=capability, require_fresh=action == "initialize")
+            if timing is not None:
+                timing["observationMs"] = round((time.perf_counter() - started) * 1000, 3)
             if action == "initialize":
                 binding = record["executionBinding"]
                 payload = {"mode": "bind-existing", "snapshot": binding["scene"]["snapshot"],
@@ -269,8 +361,11 @@ class GatewayExecutionAdapter:
             else:
                 if state["lease"] is None:
                     _fail("no initialized world lease exists")
-                await self._renew(record, renew=action != "stop")
-            return await self._command(record, action, payload or {})
+                started = time.perf_counter()
+                await self._renew(record, renew=action != "stop", continuous=continuous)
+                if timing is not None:
+                    timing["leaseMs"] = round((time.perf_counter() - started) * 1000, 3)
+            return await self._command(record, action, payload or {}, timing)
         except GatewayOutcomeUnknown:
             raise
         except EngineGatewayError:

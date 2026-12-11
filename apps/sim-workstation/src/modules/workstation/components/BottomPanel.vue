@@ -50,7 +50,8 @@
         <template #replay>
           <div class="tab-body replay-tab" data-testid="replay-tab">
             <!-- P15 回放：回放中显示播放器，否则显示归档列表。 -->
-            <div v-if="sim.replayActive" class="replay-player">
+            <CarlaReplayViewer v-if="nativeReplayId && !sim.replayActive" :run-id="nativeReplayId" @close="nativeReplayId = null" />
+            <div v-else-if="sim.replayActive" class="replay-player">
               <div class="replay-head">
                 <AwStatusTag status="warning" label="回放" />
                 <span>{{ sim.replayLabel }}</span>
@@ -148,8 +149,8 @@
                       size="small"
                       variant="primary"
                       :disabled="!!sim.replayBlockedReason"
-                      @click="onLoadReplay(r.runId)"
-                      >回放</AwButton
+                      @click="onLoadReplay(r)"
+                      >{{ r.recording?.source === 'carla-gateway' ? '查看 CARLA 遥测' : '回放' }}</AwButton
                     >
                   </AwTooltip>
                   <AwButton size="small" @click="onDeleteReplay(r.runId)">删除</AwButton>
@@ -507,13 +508,15 @@ import {
   nearestCurveSample,
 } from '../../simulation/models/monitor'
 // P15：回放倍速档位与缺失帧段类型。
-import type { ReplayGap, ReplaySpeed } from '../../simulation/models/replay'
+import type { ReplayGap, ReplaySpeed, ReplaySummary } from '../../simulation/models/replay'
 import { REPLAY_SPEEDS } from '../../simulation/models/replay'
+import CarlaReplayViewer from '../../live-engine/components/CarlaReplayViewer.vue'
 import CurveChart from './CurveChart.vue'
 import HistoryPanel from './HistoryPanel.vue'
 
 const sim = useSimulationStore()
 const ws = useWorkstationStore()
+const nativeReplayId = ref<string | null>(null)
 
 // ---- 底部高度拖动（纵向，单位 px；120–480） ----
 let dragStartY = 0
@@ -750,6 +753,7 @@ watch(
     else sim.stopSensorPolling()
     // P15：切到回放页签时刷新归档列表（回放中不刷新，以免打断播放）。
     if (tab === 'replay' && !sim.replayActive) void sim.refreshReplayList()
+    else if (tab !== 'replay') nativeReplayId.value = null
   },
   { immediate: true },
 )
@@ -774,8 +778,12 @@ function onReplaySpeed(value: string | number | null) {
 async function onRefreshReplayList() {
   await sim.refreshReplayList()
 }
-async function onLoadReplay(runId: string) {
-  if (!(await sim.loadReplay(runId))) {
+async function onLoadReplay(replay: ReplaySummary) {
+  if (replay.recording?.source === 'carla-gateway') {
+    nativeReplayId.value = replay.runId
+    return
+  }
+  if (!(await sim.loadReplay(replay.runId))) {
     toast.show({ message: sim.replayError || '回放加载失败', type: 'error' })
   }
 }

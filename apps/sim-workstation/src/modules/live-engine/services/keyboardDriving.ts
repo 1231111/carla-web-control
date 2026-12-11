@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
 import { liveEngineApi, type KeyboardSource, type ManualControl } from './liveEngine'
 import { readWheelDevice, readWheelInput, type WheelCalibration, type WheelDevice, type WheelInput } from './steeringWheel'
 
@@ -19,6 +19,7 @@ function editing(target: EventTarget | null) {
 export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, available: Readonly<Ref<boolean>>,
   onError: (message: string) => void, wheel: Readonly<Ref<CalibratedWheel | null>>) {
   const enabled = ref(false), stopping = ref(false)
+  const confirmedSession = shallowRef<{ source: KeyboardSource; id: string } | null>(null)
   const wheelAngle = ref<number | null>(null), wheelReverse = ref(false), wheelPedalsIdle = ref(false)
   const keyboardDirection = ref(0)
   const steeringDisplay = computed<ManualSteeringDisplay | null>(() => {
@@ -63,6 +64,9 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     try {
       await liveEngineApi.keyboardControl({ ...active.source, session_id: active.id,
         seq: ++active.seq, release, ...control })
+      if (!disposed && !release && enabled.value && active.seq === 1) {
+        confirmedSession.value = { source: active.source, id: active.id }
+      }
     } catch (cause) {
       if (!disposed) onError(cause instanceof Error ? cause.message : String(cause))
       if (!release) disarm()
@@ -128,6 +132,7 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     }
     const id = crypto.randomUUID?.() ??
       Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('')
+    confirmedSession.value = null
     session = { source: source.value, id, seq: 0 }
     enabled.value = true
     void send()
@@ -185,5 +190,5 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     document.removeEventListener('visibilitychange', visibility)
     document.removeEventListener('focusin', focus)
   })
-  return { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse }
+  return { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse, confirmedSession }
 }

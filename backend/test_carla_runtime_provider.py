@@ -8,10 +8,11 @@ import inspect
 from types import SimpleNamespace as NS
 import unittest
 
-from backend.application.runtime.carla_runtime_provider import CarlaRuntimeProvider
+from backend.application.runtime.carla_runtime_provider import CarlaRuntimeProvider, FULL_BRAKE
+from backend.application.runtime.collision_evidence import CollisionEvidence
 from backend.application.runtime.execution_kernel import ExecutionError, ExecutionKernel, ExecutionNotApplied
 from backend.application.runtime.mutation_gate import MutationGate
-from backend.test_scene_preparation import snapshot, profile
+from backend.test_scene_preparation import snapshot, profile, lidar_profile, lidar_snapshot
 
 
 @dataclass
@@ -40,6 +41,7 @@ class World:
     def __init__(self):
         self.settings, self.applied, self.frame, self.sim = Settings(), [], 100, 500.
         self.ticks, self.fail_apply, self.fail_tick, self.bad_tick, self.restore_bad = 0, False, False, False, False
+        self.snapshot_reads = []
     def get_settings(self):
         result = copy(self.settings)
         if self.restore_bad and self.applied and not self.settings.synchronous_mode:
@@ -51,8 +53,10 @@ class World:
             raise RuntimeError("Native settings outcome is unknown")
         return self.frame
     def get_snapshot(self):
+        self.snapshot_reads.append(self.frame)
         transform = NS(location=NS(x=10., y=20., z=1.), rotation=NS(yaw=90., pitch=0., roll=0.))
-        actor = NS(get_transform=lambda: transform, get_velocity=lambda: NS(x=0., y=0., z=0.))
+        actor = NS(id=34, get_transform=lambda: transform, get_velocity=lambda: NS(x=6., y=8., z=0.),
+            get_acceleration=lambda: NS(x=-1., y=.5, z=0.), get_angular_velocity=lambda: NS(x=0., y=0., z=4.))
         return NS(frame=self.frame, timestamp=NS(elapsed_seconds=self.sim), find=lambda actor_id: actor if actor_id == 34 else None)
     def get_map(self):
         return NS(name="/Game/Carla/Maps/Town03")
@@ -91,6 +95,119 @@ class ProviderTests(unittest.TestCase):
         self.guards += 1
     def run_action(self, action, payload=None):
         return self.provider.execute(binding=deepcopy(self.binding), action=action, payload=self.payload if action == "initialize" and payload is None else payload or {}, guard=self.guard)
+
+    def setup_collision_evidence(self, *, sensor=True, **changes):
+        collector = CollisionEvidence()
+        native_sensor = (NS(id=45, parent=self.ego, is_alive=True, is_listening=lambda: True,
+                            type_id="sensor.other.collision") if sensor else None)
+        self.runtime["collisionSensor"] = native_sensor
+        source = (id(self.world), id(self.ego), id(native_sensor), self.world.id, self.ego.id, object())
+        self.provider = self.make_provider(collision_evidence=collector, read_collision_source=lambda: source, **changes)
+        self.run_action("initialize")
+        start = self.run_action("start")
+        self.assertEqual(start.get("collisionSensorId"), 45 if sensor else None)
+        return collector, source
+
+    def collision_event(self, *, frame=None, sim=None, other=61):
+        return NS(frame=self.world.frame if frame is None else frame, actor=self.ego,
+                  timestamp=self.world.sim if sim is None else sim,
+                  other_actor=NS(id=other, type_id="vehicle.audi.a2"),
+                  normal_impulse=NS(x=2.5, y=-.25, z=0.))
+
+    def test_collision_during_tick_preserves_known_outcome_and_can_stop(self):
+        collector, source = self.setup_collision_evidence()
+        original = self.world.tick
+        def tick():
+            frame = original()
+            self.assertTrue(collector.observe(self.collision_event(), source))
+            self.assertTrue(collector.observe(self.collision_event(), source))
+            return frame
+        self.world.tick = tick
+        original_control = {"throttle": .4, "steer": 0., "brake": 0.}
+        result = self.run_action("advance", {"control": original_control})
+        self.assertTrue(result["collisionStopRequired"])
+        self.assertEqual(result["recordedFrame"]["control"], {"source": "external", **original_control})
+        self.assertEqual(vars(self.ego.controls[-1]), FULL_BRAKE)
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance")
+        self.assertEqual(caught.exception.code, "native_collision_stop_required")
+        result = self.run_action("stop")
+        evidence = result["collisionEvidence"]
+        self.assertEqual((evidence["runId"], evidence["recordId"], evidence["gatewayId"], evidence["worldId"],
+                          evidence["egoId"], evidence["sensorId"]),
+                         (self.binding["runId"], self.binding["runRecordId"], self.binding["gatewayId"],
+                          self.binding["source"]["worldId"], 34, 45))
+        self.assertEqual((evidence["startFrame"], evidence["endFrame"], evidence["droppedCount"]), (100, 101, 0))
+        self.assertEqual(evidence["events"], [{"frame": 101, "simulationTime": 500.05, "otherActorId": 61,
+            "otherActorType": "vehicle.audi.a2", "normalImpulse": {"x": 2.5, "y": -.25, "z": 0.}}])
+        self.assertEqual(vars(self.ego.controls[-1]), FULL_BRAKE)
+        self.assertEqual(self.world.ticks, 1)
+        self.assertFalse(self.world.settings.synchronous_mode)
+        self.assertFalse(self.gate.snapshot()["safetyLatched"])
+        self.assertTrue(collector.observe(self.collision_event(), source))
+        self.assertFalse(collector.observe(self.collision_event(frame=102), source))
+
+    def test_late_owned_collision_before_tick_compensates_pushed_control(self):
+        collector, source = self.setup_collision_evidence()
+        self.run_action("advance")
+        original = self.ego.apply_control
+        def apply_control(value):
+            original(value)
+            if value.throttle > 0.:
+                self.assertTrue(collector.observe(self.collision_event(), source))
+        self.ego.apply_control = apply_control
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance", {"control": {"throttle": .8, "steer": 0., "brake": 0.}})
+        self.assertEqual(caught.exception.code, "native_collision_stop_required")
+        self.assertEqual(self.world.ticks, 1)
+        self.assertEqual(vars(self.ego.controls[-1]), FULL_BRAKE)
+        self.assertEqual(self.run_action("stop")["collisionEvidence"]["endFrame"], 101)
+
+    def test_late_collision_after_algorithm_wait_blocks_control(self):
+        import hashlib, json
+        self.algorithm["params"]["runtime"] = "carla-pid-baseline/v1"
+        self.binding["algorithmSnapshotHash"] = hashlib.sha256(
+            json.dumps(self.algorithm, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        def step():
+            if self.world.frame == 101:
+                self.assertTrue(collector.observe(self.collision_event(), source))
+            return {"control": {"throttle": .8, "steer": 0., "brake": 0.},
+                    "observation": {"frame": self.world.frame, "simulationTime": self.world.sim}, "timing": {}}
+        collector, source = self.setup_collision_evidence(baseline_factory=lambda *_: NS(step=step))
+        self.run_action("advance")
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance")
+        self.assertEqual(caught.exception.code, "native_collision_stop_required")
+        self.assertEqual(len(self.ego.controls), 1)
+        self.assertEqual(self.run_action("stop")["collisionEvidence"]["events"][0]["frame"], 101)
+
+    def test_collision_silence_is_sparse_and_missing_sensor_has_no_attachment_evidence(self):
+        collector, source = self.setup_collision_evidence()
+        self.assertFalse(collector.observe(self.collision_event(frame=99), source))
+        self.assertFalse(collector.observe(self.collision_event(frame=101), source))
+        self.run_action("advance")
+        self.assertFalse(collector.observe(self.collision_event(), (*source[:-1], object())))
+        evidence = self.run_action("stop")["collisionEvidence"]
+        self.assertEqual((evidence["endFrame"], evidence["events"], evidence["droppedCount"]), (101, [], 0))
+        self.setup_collision_evidence(sensor=False)
+        self.assertNotIn("collisionEvidence", self.run_action("stop"))
+
+    def test_collision_evidence_capacity_orders_accepted_events_and_counts_overflow(self):
+        collector, source = self.setup_collision_evidence()
+        self.run_action("advance")
+        for other_id in range(300, 170, -1):
+            self.assertTrue(collector.observe(self.collision_event(other=other_id), source))
+        evidence = self.run_action("stop")["collisionEvidence"]
+        self.assertEqual([event["otherActorId"] for event in evidence["events"]], list(range(173, 301)))
+        self.assertEqual(evidence["droppedCount"], 2)
+
+    def test_sensor_algorithm_rejects_native_listener_reporting_false(self):
+        self.bind_sensor_algorithm()
+        actor = self.runtime["sensors"]["lidar"]
+        actor.is_listening = lambda: False
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.provider._check_algorithm_sensors(NS(kinds=("lidar",)), self.runtime, self.binding)
+        self.assertEqual(caught.exception.code, "sensor_algorithm_source_unavailable")
 
     def test_explicit_initialize_matches_profile_and_saves_only_native_settings(self):
         before = copy(self.world.settings)
@@ -181,6 +298,236 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(self.world.ticks, 1); self.assertAlmostEqual(self.world.sim, 500.05)
         self.run_action("pause"); self.assertEqual(self.run_action("step")["state"], "PAUSED")
         self.assertEqual(self.world.ticks, 2)
+
+    def bind_sensor_algorithm(self):
+        from hashlib import sha256
+        import json
+        self.gate.release(self.ticket)
+        self.algorithm["params"] = {"runtime": "carla-sensor-rest/v1"}
+        sensor = lidar_profile()
+        sensor["attributes"]["sensor_tick"] = "0.05"
+        scene_sensor = lidar_snapshot()
+        scene_sensor["frequencyHz"] = 20.
+        self.snap["sensors"], self.native["sensors"] = [scene_sensor], [sensor]
+        identity = {key: sensor[key] for key in ("kind", "sensorId", "parentId", "generation")}
+        self.data["sensors"] = self.binding["sensors"] = [identity]
+        self.ticket = self.gate.claim("platform-run")
+        self.runtime["sensors"]["lidar"] = NS(id=36, parent=self.ego, is_listening=True,
+                                               attributes=sensor["attributes"])
+        for key, value in (("sceneSnapshotHash", self.snap), ("algorithmSnapshotHash", self.algorithm)):
+            self.binding[key] = sha256(json.dumps(value, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.payload["snapshotHash"] = self.binding["sceneSnapshotHash"]
+
+    def test_sensor_algorithm_primes_once_uses_current_snapshot_and_latches_confirmed_fault(self):
+        from unittest.mock import Mock, patch
+        self.bind_sensor_algorithm()
+        live, algorithm = Mock(), Mock(kinds=("lidar",))
+        self.provider = self.make_provider(live_sensor_frames=live)
+        with patch("backend.application.runtime.carla_runtime_provider.SensorAlgorithm", return_value=algorithm):
+            self.run_action("initialize")
+        self.assertEqual(self.world.ticks, 0)
+        self.run_action("start")
+        live.begin.assert_called_once_with(self.binding, 100, ("lidar",))
+        self.assertEqual(self.world.ticks, 0)
+        with self.assertRaisesRegex(ExecutionNotApplied, "overrides"):
+            self.run_action("advance", {"control": FULL_BRAKE})
+        with patch.object(self.world, "get_settings", wraps=self.world.get_settings) as settings_read:
+            first = self.run_action("advance")
+            settings_read.assert_called_once_with()
+        algorithm.step.assert_not_called()
+        self.assertEqual(first["algorithmStep"]["observation"]["sensorAlgorithm"], {"state": "priming"})
+        self.assertEqual(first["recordedFrame"]["control"], {"source": "algorithm", **FULL_BRAKE})
+        algorithm.step.side_effect = lambda frame, sim, ego: {"control": FULL_BRAKE,
+            "observation": {"frame": frame, "simulationTime": sim,
+                "sensorAlgorithm": {"state": "safe-stop", "reason": "sensor_input_unavailable"}}, "timing": {}}
+        with patch.object(self.world, "get_settings", wraps=self.world.get_settings) as settings_read:
+            second = self.run_action("advance")
+            self.assertEqual(settings_read.call_count, 2)
+        self.assertEqual(algorithm.step.call_args.args, (101, first["simulationTime"], first["recordedFrame"]["ego"]))
+        self.assertEqual(second["frame"], 102)
+        self.assertEqual(second["algorithmStep"]["observation"]["sensorAlgorithm"]["state"], "safe-stop")
+        stages = second["providerTimingMs"]
+        self.assertEqual(set(stages), {"admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs", "preWriteChecksMs",
+            "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs", "resultMs", "totalMs"})
+        self.assertTrue(all(value >= 0 for value in stages.values()))
+        self.assertNotIn("providerTimingMs", second["recordedFrame"])
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance")
+        self.assertEqual(caught.exception.code, "sensor_algorithm_safe_stop")
+        self.assertEqual(self.world.ticks, 2)
+        self.assertEqual(self.run_action("stop")["state"], "STOPPED")
+        live.close.assert_called_once()
+        self.assertFalse(self.world.settings.synchronous_mode)
+
+    def test_sensor_algorithm_refuses_slow_sensor_and_foreign_tick_during_inference(self):
+        from unittest.mock import Mock, patch
+        self.bind_sensor_algorithm()
+        live, algorithm = Mock(), Mock(kinds=("lidar",))
+        self.provider = self.make_provider(live_sensor_frames=live)
+        attributes = self.runtime["sensors"]["lidar"].attributes
+        attributes["sensor_tick"] = "0.1"
+        with patch("backend.application.runtime.carla_runtime_provider.SensorAlgorithm", return_value=algorithm):
+            with self.assertRaises(ExecutionNotApplied) as caught:
+                self.run_action("initialize")
+            self.assertEqual(caught.exception.code, "sensor_algorithm_cadence_mismatch")
+            self.assertEqual(self.world.applied, [])
+            attributes["sensor_tick"] = "0.05"
+            self.run_action("initialize")
+        self.run_action("start")
+        self.run_action("advance")
+        def foreign_tick(*args):
+            self.world.tick()
+            return None
+        algorithm.step.side_effect = foreign_tick
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance")
+        self.assertEqual(caught.exception.code, "foreign_tick")
+        self.assertEqual(len(self.ego.controls), 1)
+        self.run_action("stop")
+
+    def test_owned_settings_change_before_or_during_sensor_inference_blocks_writes(self):
+        from unittest.mock import Mock, patch
+        self.bind_sensor_algorithm()
+        live, algorithm = Mock(), Mock(kinds=("lidar",))
+        archive = Mock()
+        archive.begin.return_value = True
+        archive.finish.return_value = None
+        self.provider = self.make_provider(live_sensor_frames=live, raw_sensor_archive=archive)
+        with patch("backend.application.runtime.carla_runtime_provider.SensorAlgorithm", return_value=algorithm):
+            self.run_action("initialize")
+        self.assertTrue(self.run_action("start")["rawSensorArchiveArmed"])
+        self.assertEqual(self.run_action("advance")["frame"], 101)
+
+        self.world.settings.fixed_delta_seconds = .1
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance")
+        self.assertEqual(caught.exception.code, "settings_changed")
+        algorithm.step.assert_not_called()
+        self.world.settings.fixed_delta_seconds = .05
+
+        def change_settings(frame, sim, ego):
+            self.world.settings.fixed_delta_seconds = .1
+            return {"control": {"throttle": .2, "steer": 0., "brake": 0.},
+                "observation": {"frame": frame, "simulationTime": sim,
+                                "sensorAlgorithm": {"state": "applied"}}, "timing": {}}
+
+        algorithm.step.side_effect = change_settings
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.run_action("advance")
+        self.assertEqual(caught.exception.code, "settings_changed")
+        algorithm.step.assert_called_once()
+        self.assertEqual(self.world.ticks, 1)
+        self.assertEqual(len(self.ego.controls), 1)
+        archive.confirm.assert_called_once_with(101)
+
+    def test_recorded_frame_uses_only_confirmed_native_snapshot_and_submitted_control(self):
+        monotonic = iter((1., 1.025))
+        self.provider = self.make_provider(monotonic=lambda: next(monotonic))
+        self.assertNotIn("recordedFrame", self.run_action("initialize"))
+        self.assertNotIn("recordedFrame", self.run_action("start"))
+        self.world.snapshot_reads.clear()
+        control = {"throttle": .2, "brake": 0., "steer": -.1}
+        result = self.run_action("advance", {"control": control})
+        sample = result["recordedFrame"]
+        self.assertEqual(self.world.snapshot_reads, [100, 101])
+        self.assertEqual(sample["schemaVersion"], "aw-hil.carla-run-frame/1")
+        self.assertEqual((sample["frame"], sample["simulationTime"]), (result["frame"], result["simulationTime"]))
+        self.assertAlmostEqual(sample["wallStepMs"], 25.)
+        self.assertEqual(sample["ego"], {"actorId": 34, "x": 10., "y": 20., "z": 1.,
+            "pitch": 0., "yaw": 90., "roll": 0., "vx": 6., "vy": 8., "vz": 0.,
+            "ax": -1., "ay": .5, "az": 0., "wx": 0., "wy": 0., "wz": 4.})
+        self.assertEqual(sample["control"], {"source": "external", **control})
+        self.assertEqual(vars(self.ego.controls[-1]), control)
+        self.assertNotIn("recordedFrame", self.run_action("stop"))
+
+    def test_raw_archive_uses_start_and_confirmed_world_frames_only(self):
+        from unittest.mock import Mock
+        recorder = Mock()
+        recorder.begin.return_value = True
+        recorder.finish.return_value = {"status": "partial", "endFrame": 102}
+        self.provider = self.make_provider(raw_sensor_archive=recorder)
+        self.run_action("initialize")
+        self.assertTrue(self.run_action("start")["rawSensorArchiveArmed"])
+        self.run_action("advance")
+        self.run_action("pause")
+        self.run_action("step")
+        result = self.run_action("stop")
+        recorder.begin.assert_called_once_with(self.binding, 100, step_seconds=.05, sensor_ticks={})
+        self.assertEqual([call.args for call in recorder.confirm.call_args_list], [(101,), (102,)])
+        recorder.finish.assert_called_once_with(timeout=.75)
+        self.assertEqual(result["rawSensorArchive"], {"status": "partial", "endFrame": 102})
+
+    def test_archive_failure_never_reclassifies_confirmed_carla_stop(self):
+        from unittest.mock import Mock
+        recorder = Mock()
+        recorder.begin.return_value = True
+        recorder.confirm.side_effect = OSError("test archive unavailable")
+        recorder.finish.return_value = None
+        self.provider = self.make_provider(raw_sensor_archive=recorder)
+        self.run_action("initialize")
+        self.run_action("start")
+        with self.assertLogs("backend.application.runtime.carla_runtime_provider", level="ERROR"):
+            self.assertEqual(self.run_action("advance")["recordedFrame"]["frame"], 101)
+        result = self.run_action("stop")
+        self.assertEqual(result["state"], "STOPPED")
+        self.assertEqual(result["rawSensorArchiveError"], "raw_sensor_confirm_failed")
+        self.assertNotIn("rawSensorArchive", result)
+        self.assertFalse(self.provider.has_active_settings)
+
+    def test_unarmed_run_cannot_stop_an_older_archive_writer(self):
+        from unittest.mock import Mock
+        archive = Mock()
+        archive.begin.return_value = False
+        self.provider = self.make_provider(raw_sensor_archive=archive)
+        self.run_action("initialize")
+        self.assertFalse(self.run_action("start")["rawSensorArchiveArmed"])
+        self.run_action("advance")
+        result = self.run_action("stop")
+        self.assertEqual(result["rawSensorArchiveError"], "raw_sensor_begin_failed")
+        archive.confirm.assert_not_called()
+        archive.finish.assert_not_called()
+
+    def test_missing_or_invalid_ego_evidence_cannot_change_confirmed_tick(self):
+        self.run_action("initialize")
+        self.run_action("start")
+        read = self.world.get_snapshot
+
+        def missing():
+            snapshot = read()
+            snapshot.find = lambda _: None
+            return snapshot
+
+        def invalid():
+            snapshot = read()
+            actor = snapshot.find(34)
+            actor.get_angular_velocity = lambda: NS(x=0., y=0., z=float("nan"))
+            snapshot.find = lambda _: actor
+            return snapshot
+
+        for index, read_snapshot in enumerate((missing, invalid), start=1):
+            with self.subTest(read_snapshot=read_snapshot.__name__):
+                self.world.get_snapshot = read_snapshot
+                sample = self.run_action("advance")["recordedFrame"]
+                self.assertEqual(sample["frame"], 100 + index)
+                self.assertIsNone(sample["ego"])
+                self.assertIsNone(sample["control"])
+        self.assertEqual(self.ego.controls, [])
+
+    def test_algorithm_control_and_geometry_keep_separate_frames(self):
+        import hashlib, json
+        self.algorithm["params"]["runtime"] = "carla-pid-baseline/v1"
+        self.binding["algorithmSnapshotHash"] = hashlib.sha256(
+            json.dumps(self.algorithm, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+        control = {"throttle": .2, "brake": .1, "steer": -.3}
+        baseline = NS(step=lambda: {"control": control, "observation":
+            {"frame": self.world.frame, "simulationTime": self.world.sim}, "timing": {}})
+        self.provider = self.make_provider(baseline_factory=lambda *args: baseline)
+        self.run_action("initialize")
+        self.run_action("start")
+        result = self.run_action("advance")
+        self.assertEqual(result["algorithmStep"]["observation"]["frame"], 100)
+        self.assertEqual(result["recordedFrame"]["frame"], 101)
+        self.assertEqual(result["recordedFrame"]["control"], {"source": "algorithm", **control})
     def test_bad_or_incomplete_controls_and_payloads_do_not_write_or_tick(self):
         self.run_action("initialize"); self.run_action("start")
         for payload in ({"control": {"throttle": .2}}, {"control": {"throttle": True, "steer": 0, "brake": 0}},

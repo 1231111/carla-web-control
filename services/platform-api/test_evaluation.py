@@ -34,6 +34,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -52,7 +53,7 @@ from app.evaluation import (  # noqa: E402
 )
 from app.evaluation_store import JsonFileEvaluationStore  # noqa: E402
 
-TEST_PORT = 8143
+TEST_PORT = int(os.environ.get("AW_HIL_TEST_EVALUATION_PORT", "8143"))
 BASE = f"http://127.0.0.1:{TEST_PORT}"
 SEED_SCENARIO = "8816be46-c978-52d7-9afa-9a48a9d7f58a"  # City Intersection Cruise
 
@@ -457,6 +458,9 @@ class TestHttpEvaluation(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        cls.addClassCleanup(cls._cleanup_server)
+        with socket.socket() as port_check:
+            port_check.bind(("127.0.0.1", TEST_PORT))
         cls.scen_dir = tempfile.TemporaryDirectory()
         cls.mgmt_dir = tempfile.TemporaryDirectory()
         cls.replay_dir = tempfile.TemporaryDirectory()
@@ -473,6 +477,8 @@ class TestHttpEvaluation(unittest.TestCase):
             env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.time() + 30
         while time.time() < deadline:
+            if cls.proc.poll() is not None:
+                raise RuntimeError(f"evaluation test server could not bind 127.0.0.1:{TEST_PORT}")
             try:
                 code, _ = http("GET", "/health")
                 if code == 200:
@@ -492,7 +498,7 @@ class TestHttpEvaluation(unittest.TestCase):
         assert cls.version_id, sc["data"]
 
     @classmethod
-    def tearDownClass(cls):
+    def _cleanup_server(cls):
         if cls.proc is not None:
             cls.proc.terminate()
             try:

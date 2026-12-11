@@ -2,10 +2,10 @@ import { appendFrame, buildCloud, normalizeFrame, poseOf, sourceMismatch, STALE_
 import { samplePose } from './worldPose.mjs'
 import type { CloudData, NormalizedFrame } from './pointCloud.mjs'
 
-export interface LidarContext { connected: boolean; actors: any[]; ego: any; actorEgo?: any; currentMap: string; cameraGeometry: any }
+export interface LidarContext { connected: boolean; actors: any[]; ego: any; actorEgo?: any; currentMap: string; worldId?: string | null; cameraGeometry: any }
 export interface LidarMeta { count: number; frame: number | null; intensity: boolean; scans: number }
 export interface LidarFeedStatus { state: 'waiting' | 'live' | 'stale'; message: string; received: number }
-export interface OverlayCounts { surfaces: number; crosswalks: number; actors: number; markings?: number; trafficLights?: number }
+export interface OverlayCounts { surfaces: number; crosswalks: number; actors: number; directionArrows?: number; markings?: number; trafficLights?: number }
 export interface LiveLidarRenderer {
   setCloud(data: CloudData): void
   setEgoVisible(on: boolean): void
@@ -58,7 +58,7 @@ export class LidarFeed {
   }
   setContext(value: LidarContext) {
     if (this.disposed) return
-    const key = JSON.stringify([value.connected, value.currentMap, value.ego?.id])
+    const key = JSON.stringify([value.connected, value.worldId, value.currentMap, value.ego?.id])
     this.context = value
     if (key !== this.sourceKey) {
       // A new world or a new vehicle invalidates the scan frame and the timeline
@@ -230,14 +230,20 @@ export class LidarFeed {
     try {
       const data = await this.read('/engine-api/lidar/road', 15000)
       if (!this.active(epoch)) return
-      if (data.ok && this.context.currentMap && data.map && mapName(data.map) !== mapName(this.context.currentMap)) {
+      const world = this.context.worldId
+      if (data.ok && world && typeof data.world_id === 'string' && data.world_id !== world) {
+        this.scene.setRoad(null); this.callbacks.road('missing', '地图世界来源已改变 · 等待当前世界')
+      } else if (data.ok && this.context.currentMap && data.map && mapName(data.map) !== mapName(this.context.currentMap)) {
         this.scene.setRoad(null); this.callbacks.road('missing', '地图来源已改变 · 等待当前地图')
       } else if (data.ok && this.context.ego && data.ego && String(data.ego.id) !== String(this.context.ego.id)) {
         this.scene.setRoad(null); this.callbacks.road('missing', '地图自车锚点已改变 · 等待当前自车')
       } else if (data.ok) {
-        this.scene.setRoad(data); this.scene.overlay.setEgo(this.context.ego || data.ego)
-        this.callbacks.overlay({ ...this.scene.overlay.counts }); this.callbacks.road('ready', '')
+        const confirmedArrows = world && data.world_id === world
+        this.scene.setRoad(confirmedArrows || !data.direction_arrows ? data : { ...data, direction_arrows: [] })
+        this.scene.overlay.setEgo(this.context.ego || data.ego)
+        this.callbacks.road('ready', '')
       } else { this.scene.setRoad(null); this.callbacks.road('missing', data.error || '地图无数据') }
+      this.callbacks.overlay({ ...this.scene.overlay.counts })
     } catch (cause) {
       if (this.active(epoch)) this.callbacks.road('error', cause instanceof Error && cause.name === 'AbortError'
         ? '地图请求超时' : `地图读取失败：${cause instanceof Error ? cause.message : String(cause)}`)

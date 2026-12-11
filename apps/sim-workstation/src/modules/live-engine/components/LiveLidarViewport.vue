@@ -11,6 +11,7 @@ const props = withDefaults(defineProps<{
   ego?: any
   actorEgo?: any
   currentMap?: string
+  worldId?: string | null
   cameraGeometry?: any
 }>(), { actors: () => [], ego: null, actorEgo: null, currentMap: '', cameraGeometry: null })
 const mount = ref<HTMLElement | null>(null)
@@ -22,12 +23,12 @@ const feed = ref<LidarFeedStatus>({ state: 'waiting', message: '等待仿真引�
 const overlayCounts = ref<OverlayCounts>({ surfaces: 0, crosswalks: 0, actors: 0 })
 const colorLabel = computed(() => color.value === 'height' ? '高度' : color.value === 'distance' ? '距离' : '强度')
 const overlayLabel = computed(() => !overlayEnabled.value ? '已关闭地图 / Actor 叠加' : `地图 / Actor 真值叠加 · 非感知结果 · ${roadState.value === 'ready'
-  ? `${overlayCounts.value.surfaces} 路面 / ${overlayCounts.value.crosswalks} 斑马线` : roadState.value === 'error' ? '地图更新失败（保留已有地图）'
+  ? `${overlayCounts.value.surfaces} 路面 / ${overlayCounts.value.crosswalks} 斑马线 / ${overlayCounts.value.directionArrows ?? 0} 转向箭头` : roadState.value === 'error' ? '地图更新失败（保留已有地图）'
     : roadState.value === 'missing' ? roadMessage.value : roadState.value === 'offline' ? '未连接' : '地图加载中'} · ${overlayCounts.value.actors} 参与者`)
 
 function syncContext() {
   observer?.setContext({ connected: props.connected, actors: props.actors, ego: props.ego,
-    actorEgo: props.actorEgo, currentMap: props.currentMap, cameraGeometry: props.cameraGeometry })
+    actorEgo: props.actorEgo, currentMap: props.currentMap, worldId: props.worldId, cameraGeometry: props.cameraGeometry })
 }
 function setColor(event: Event) { color.value = (event.target as HTMLSelectElement).value; observer?.setColor(color.value) }
 function setRange(event: Event) { range.value = Number((event.target as HTMLSelectElement).value); observer?.setRange(range.value) }
@@ -46,7 +47,7 @@ onMounted(() => {
 })
 // Actor boxes update at 10 Hz, so the Actor array reference (never a deep walk
 // of every box) is what triggers a re-sync.
-watch(() => [props.connected, props.actors, props.ego, props.actorEgo, props.currentMap, props.cameraGeometry], syncContext)
+watch(() => [props.connected, props.actors, props.ego, props.actorEgo, props.currentMap, props.worldId, props.cameraGeometry], syncContext)
 onBeforeUnmount(() => { observer?.dispose(); observer = null; scene?.dispose(); scene = null })
 defineExpose({ getScene: () => scene })
 </script>

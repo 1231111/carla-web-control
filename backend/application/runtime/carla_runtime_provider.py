@@ -9,6 +9,7 @@ from __future__ import annotations
 from copy import copy, deepcopy
 import hashlib
 import json
+import logging
 import math
 import threading
 import time
@@ -16,6 +17,8 @@ import time
 from .execution_kernel import ExecutionError, ExecutionNotApplied
 from .scene_preparation import compile_existing_scene
 from .native_scene import capture_native_scene, NativeSceneError, WEATHER_FIELDS, WEATHER_REQUIRED
+from .raw_sensor_archive import RAW_SENSOR_KINDS
+from .sensor_algorithm import SENSOR_ALGORITHM_RUNTIME, SensorAlgorithm
 
 try:
     from infrastructure.carla.camera_geometry import relative_camera_mount
@@ -27,6 +30,10 @@ STATES = {"start": ({"READY"}, "RUNNING"), "pause": ({"RUNNING"}, "PAUSED"),
     "resume": ({"PAUSED"}, "RUNNING"), "step": ({"PAUSED"}, "PAUSED"),
     "advance": ({"RUNNING"}, "RUNNING"), "stop": ({"READY", "RUNNING", "PAUSED"}, "STOPPED")}
 DT = .05
+RECORDED_FRAME_SCHEMA = "aw-hil.carla-run-frame/1"
+RAW_ARCHIVE_STOP_BUDGET_SECONDS = .75
+FULL_BRAKE = {"throttle": 0., "steer": 0., "brake": 1.}
+logger = logging.getLogger(__name__)
 
 
 def _finite(value):
@@ -50,6 +57,15 @@ def _number(value):
     return float(value) if _finite(value) else None
 
 
+def _sensor_is_listening(actor):
+    try:
+        state = getattr(actor, "is_listening", None)
+        return (state() if callable(state) else state) is True
+    except RuntimeError:
+        logger.exception("Cannot confirm the native sensor listener")
+        return False
+
+
 def _clock(snapshot):
     frame = getattr(snapshot, "frame", None)
     elapsed = getattr(getattr(snapshot, "timestamp", None), "elapsed_seconds", None)
@@ -61,6 +77,31 @@ def _clock(snapshot):
 def _pose(transform):
     return {**{key: _number(getattr(transform.location, key, None)) for key in ("x", "y", "z")},
         "yaw": _number(getattr(transform.rotation, "yaw", None))}
+
+
+def _recorded_ego(snapshot, actor_id):
+    """Only archive kinematics from the confirmed frame's CARLA ActorSnapshot."""
+    try:
+        actor = snapshot.find(actor_id)
+        if actor is None or actor.id != actor_id:
+            return None
+        transform = actor.get_transform()
+        location, rotation = transform.location, transform.rotation
+        velocity = actor.get_velocity()
+        acceleration = actor.get_acceleration()
+        angular_velocity = actor.get_angular_velocity()
+        values = {"x": location.x, "y": location.y, "z": location.z,
+            "pitch": rotation.pitch, "yaw": rotation.yaw, "roll": rotation.roll,
+            "vx": velocity.x, "vy": velocity.y, "vz": velocity.z,
+            "ax": acceleration.x, "ay": acceleration.y, "az": acceleration.z,
+            "wx": angular_velocity.x, "wy": angular_velocity.y, "wz": angular_velocity.z}
+    except Exception:
+        # A missing observation cannot make a world tick already confirmed by
+        # the native clock unknown, and must never be filled from a later frame.
+        return None
+    if not all(_finite(value) for value in values.values()):
+        return None
+    return {"actorId": actor_id, **{key: float(value) for key, value in values.items()}}
 
 
 def _settings_equal(first, second):
@@ -80,13 +121,25 @@ def _settings_equal(first, second):
 
 class CarlaRuntimeProvider:
     def __init__(self, read_runtime, read_session, gate, read_ticket, *, control_factory,
-                 read_profile=None, baseline_factory=None, settings_factory=None, participants=None, wall_clock=time.time, monotonic=time.monotonic):
+                 read_profile=None, baseline_factory=None, settings_factory=None, participants=None,
+                 raw_sensor_archive=None, live_sensor_frames=None,
+                 collision_evidence=None, read_collision_source=None,
+                 wall_clock=time.time, monotonic=time.perf_counter):
         self._runtime, self._session, self._gate, self._ticket = read_runtime, read_session, gate, read_ticket
         self._control_factory, self._profile = control_factory, read_profile
         self._baseline_factory, self._baseline = baseline_factory, None
         self._brake_fault = None
+        self._live_sensor_frames = live_sensor_frames
+        self._sensor_algorithm = None
+        self._sensor_primed = False
+        self._sensor_algorithm_fault = False
         self._settings_factory = settings_factory
         self._participants = participants
+        self._raw_sensor_archive = raw_sensor_archive
+        self._raw_archive_armed = False
+        self._raw_archive_error = None
+        self._collision_evidence = collision_evidence
+        self._read_collision_source = read_collision_source
         self._wall, self._mono = wall_clock, monotonic
         self._lock = threading.Lock()
         self._saved_settings = None
@@ -101,7 +154,36 @@ class CarlaRuntimeProvider:
 
     def capabilities(self):
         return {"runLifecycle": True, "pause": True, "synchronousStep": True,
-            "algorithmExecution": False, "rawRecording": False}
+            "algorithmExecution": False, "rawRecording": False,
+            "sensorRestAlgorithm": self._live_sensor_frames is not None,
+            "collisionEvidence": self._collision_evidence is not None and self._read_collision_source is not None}
+
+    def _archive_call(self, operation, *args, **kwargs):
+        """An archive failure must not change the outcome of a CARLA command."""
+        if self._raw_sensor_archive is None:
+            return None
+        try:
+            return getattr(self._raw_sensor_archive, operation)(*args, **kwargs)
+        except Exception:
+            self._raw_archive_error = f"raw_sensor_{operation}_failed"
+            logger.exception("Raw sensor archive %s failed", operation)
+            return None
+
+    def _check_algorithm_sensors(self, algorithm, runtime, binding):
+        attached = {row["kind"] for row in binding["sensors"] if row["sensorId"] is not None
+                    and row["parentId"] == binding["source"]["egoId"] and row["generation"] is not None}
+        for kind in algorithm.kinds:
+            actor = runtime["sensors"].get(kind)
+            if kind not in attached or not _sensor_is_listening(actor):
+                raise ExecutionNotApplied("sensor_algorithm_source_unavailable",
+                                          f"An active, ego-bound {kind} sensor is required")
+            try:
+                tick = float(actor.attributes["sensor_tick"])
+            except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+                tick = None
+            if not _finite(tick) or not 0 <= tick <= DT + 1e-12:
+                raise ExecutionNotApplied("sensor_algorithm_cadence_mismatch",
+                                          f"The {kind} sensor must produce each 50 ms simulation frame")
 
     def _handles(self, binding):
         runtime = self._runtime()
@@ -282,15 +364,47 @@ class CarlaRuntimeProvider:
             raise ExecutionNotApplied("settings_not_copyable", "Independent native settings did not preserve every visible field")
         return result
 
-    def _result(self, state, world, **extra):
-        frame, sim = _clock(world.get_snapshot())
-        return {"state": state, "frame": frame, "simulationTime": sim, "controlPolicy": "external-step", **extra}
+    @staticmethod
+    def _result(state, frame, simulation_time):
+        return {"state": state, "frame": frame, "simulationTime": simulation_time, "controlPolicy": "external-step"}
+
+    def _start_collision_observation(self, runtime, binding, result):
+        if self._collision_evidence is None or self._read_collision_source is None:
+            return
+        sensor = runtime.get("collisionSensor")
+        source = self._read_collision_source()
+        if (getattr(sensor, "type_id", None) != "sensor.other.collision"
+                or getattr(sensor, "is_alive", None) is not True
+                or not _sensor_is_listening(sensor)
+                or getattr(getattr(sensor, "parent", None), "id", None) != binding["source"]["egoId"]
+                or not source or tuple(source[:3]) != (id(runtime["world"]), id(runtime["ego"]), id(sensor))):
+            return
+        sensor_id = getattr(sensor, "id", None)
+        if type(sensor_id) is not int or not 0 < sensor_id <= (1 << 32) - 1:
+            return
+        self._collision_evidence.begin(binding, source, sensor_id, result["frame"], result["simulationTime"], DT)
+        result["collisionSensorId"] = sensor_id
+
+    @staticmethod
+    def _collision_stop_error():
+        return ExecutionNotApplied("native_collision_stop_required", "本次 Run 发生碰撞，请停止并封存已有证据")
 
     def execute(self, *, binding, action, payload, guard):
         if not self._lock.acquire(blocking=False):
             raise ExecutionNotApplied("provider_busy", "Native provider has an actual operation in flight")
         wrote = False
         initializing_baseline = None
+        sensor_algorithm_step = self._sensor_algorithm is not None and action in {"step", "advance"}
+        stages = {} if sensor_algorithm_step else None
+        started = previous_stage = time.perf_counter() if stages is not None else None
+
+        def mark(stage):
+            nonlocal previous_stage
+            if stages is not None:
+                measured = time.perf_counter()
+                stages[stage] = round((measured - previous_stage) * 1000, 3)
+                previous_stage = measured
+
         try:
             ticket = self._ticket()
             with self._gate.execution(ticket):
@@ -310,6 +424,7 @@ class CarlaRuntimeProvider:
                     algorithm = payload["algorithmSnapshot"]
                     params = algorithm.get("params") if isinstance(algorithm.get("params"), dict) else {}
                     baseline = None
+                    sensor_algorithm = None
                     if params.get("runtime") == "carla-pid-baseline/v1":
                         if self._baseline_factory is None:
                             raise ExecutionNotApplied("unsupported_algorithm", "The declared native PID baseline factory is not installed")
@@ -319,6 +434,11 @@ class CarlaRuntimeProvider:
                             raise ExecutionNotApplied("unsupported_algorithm", "The declared native PID baseline has no synchronous step")
                         if hasattr(baseline, "bind_execution_context"):
                             baseline.bind_execution_context(binding)
+                    elif params.get("runtime") == SENSOR_ALGORITHM_RUNTIME:
+                        if self._live_sensor_frames is None:
+                            raise ExecutionNotApplied("unsupported_algorithm", "The native live sensor input is unavailable")
+                        sensor_algorithm = SensorAlgorithm(algorithm, binding, self._live_sensor_frames)
+                        self._check_algorithm_sensors(sensor_algorithm, runtime, binding)
                     before = world.get_settings()
                     if before.synchronous_mode is not False:
                         raise ExecutionNotApplied("foreign_synchronous_owner", "World is already synchronous or its prior mode is unknown")
@@ -356,8 +476,13 @@ class CarlaRuntimeProvider:
                     frame, sim = _clock(world.get_snapshot())
                     self._last_frame, self._last_sim, self._phase = frame, sim, "READY"
                     self._baseline = baseline
+                    self._sensor_algorithm = sensor_algorithm
+                    self._sensor_primed = False
+                    self._sensor_algorithm_fault = False
                     initializing_baseline = None
                     self._brake_fault = None
+                    self._raw_archive_armed = False
+                    self._raw_archive_error = None
                     return {"state": "READY", "frame": frame, "simulationTime": sim, "preparation": preparation, "controlPolicy": "external-step"}
 
                 if action not in STATES or not isinstance(payload, dict):
@@ -370,9 +495,12 @@ class CarlaRuntimeProvider:
                 if set(payload) - ({"control"} if action in {"step", "advance"} else set()):
                     raise ExecutionNotApplied("invalid_payload", "Only an optional strict control object is supported for step/advance")
                 control = None
+                command = None
                 algorithm_step = None
-                if self._baseline is not None and action in {"step", "advance"} and payload:
-                    raise ExecutionNotApplied("algorithm_control_conflict", "Bound PID steps do not accept external control overrides")
+                recorded_frame = None
+                collision_stop_required = False
+                if (self._baseline is not None or self._sensor_algorithm is not None) and action in {"step", "advance"} and payload:
+                    raise ExecutionNotApplied("algorithm_control_conflict", "Bound algorithm steps do not accept external control overrides")
                 if "control" in payload:
                     fields = payload["control"]
                     if (not isinstance(fields, dict) or set(fields) != {"throttle", "steer", "brake"}
@@ -380,71 +508,193 @@ class CarlaRuntimeProvider:
                             or not 0 <= fields["throttle"] <= 1 or not -1 <= fields["steer"] <= 1 or not 0 <= fields["brake"] <= 1):
                         raise ExecutionNotApplied("invalid_control", "Throttle/brake must be finite [0,1], steer finite [-1,1]")
                     control = self._control_factory(**fields)
-                self._owned_settings(world)
+                    command = {"source": "external", **fields}
+                # Priming sends no sensor data. Its write-time read below also
+                # covers admission. Real inference verifies native settings both
+                # before exposing the data and after waiting for a decision.
+                if not sensor_algorithm_step or self._sensor_primed:
+                    self._owned_settings(world)
+                mark("admissionAndSettingsMs")
+                if (action in {"resume", "step", "advance"} and self._collision_evidence is not None
+                        and self._collision_evidence.stop_required()):
+                    raise self._collision_stop_error()
                 if action in {"step", "advance"}:
                     if self._brake_fault:
                         raise ExecutionNotApplied("brake_plugin_safe_stop", "制动插件已触发安全停车，请停止当前 Run 并核对插件配置")
-                    frame, sim = _clock(world.get_snapshot())
+                    if self._sensor_algorithm_fault:
+                        raise ExecutionNotApplied("sensor_algorithm_safe_stop", "外部传感器算法已触发安全停车，请停止当前 Run 并核对数据和算法")
+                    before_tick = world.get_snapshot()
+                    frame, sim = _clock(before_tick)
+                    mark("inputSnapshotMs")
                     if frame != self._last_frame or abs(sim - self._last_sim) > 1e-6:
                         raise ExecutionNotApplied("foreign_tick", "Another world tick occurred outside this explicit execution")
                     if self._baseline is not None:
                         algorithm_step = self._baseline.step()
+                    elif self._sensor_algorithm is not None:
+                        if not self._sensor_primed:
+                            algorithm_step = {"control": dict(FULL_BRAKE),
+                                "observation": {"frame": frame, "simulationTime": sim,
+                                    "sensorAlgorithm": {"state": "priming"}},
+                                "timing": dict.fromkeys(("acquisitionMs", "requestBuildMs", "transportMs",
+                                                         "validationMs", "decisionMs", "totalMs"), 0.)}
+                        else:
+                            algorithm_step = self._sensor_algorithm.step(
+                                frame, sim, _recorded_ego(before_tick, binding["source"]["egoId"]))
+                        mark("algorithmMs")
+                        self._owned_settings(world)
+                        current_frame, current_sim = _clock(world.get_snapshot())
+                        if current_frame != frame or abs(current_sim - sim) > 1e-6:
+                            raise ExecutionNotApplied("foreign_tick", "Native clock changed while waiting for the sensor algorithm")
+                    if self._baseline is not None or self._sensor_algorithm is not None:
                         if not isinstance(algorithm_step, dict) or set(algorithm_step) != {"control", "observation", "timing"}:
-                            raise ExecutionNotApplied("invalid_algorithm_result", "PID step requires control, observation and timing")
+                            raise ExecutionNotApplied("invalid_algorithm_result", "Algorithm step requires control, observation and timing")
                         fields, observation, timing = (algorithm_step[key] for key in ("control", "observation", "timing"))
                         if (not isinstance(fields, dict) or set(fields) != {"throttle", "steer", "brake"}
                                 or not all(_finite(value) for value in fields.values())
                                 or not 0 <= fields["throttle"] <= 1 or not -1 <= fields["steer"] <= 1 or not 0 <= fields["brake"] <= 1
                                 or not isinstance(observation, dict) or type(observation.get("frame")) is not int
                                 or observation["frame"] != frame or not _finite(observation.get("simulationTime"))
-                                or abs(observation["simulationTime"] - sim) > 1e-6
-                                or not isinstance(timing, dict) or _hash(algorithm_step) is None):
-                            raise ExecutionNotApplied("invalid_algorithm_result", "PID step returned invalid control, observation, or finite timing evidence")
-                        encoded = json.dumps(algorithm_step, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                                or abs(observation["simulationTime"] - sim) > 1e-6 or not isinstance(timing, dict)):
+                            raise ExecutionNotApplied("invalid_algorithm_result", "Algorithm step returned invalid control, observation, or finite timing evidence")
+                        try:
+                            encoded = json.dumps(algorithm_step, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+                        except (ValueError, TypeError, OverflowError, RecursionError) as error:
+                            raise ExecutionNotApplied("invalid_algorithm_result", "Algorithm evidence must be finite JSON") from error
                         if len(encoded) > 32768:
-                            raise ExecutionNotApplied("algorithm_result_too_large", "PID evidence exceeds the bounded execution result")
+                            raise ExecutionNotApplied("algorithm_result_too_large", "Algorithm evidence exceeds the bounded execution result")
                         algorithm_step = deepcopy(algorithm_step)
+                        if self._sensor_algorithm is not None:
+                            sensor_policy = observation.get("sensorAlgorithm")
+                            valid_states = {"applied", "safe-stop"} if self._sensor_primed else {"priming"}
+                            if (not isinstance(sensor_policy, dict) or sensor_policy.get("state") not in valid_states
+                                    or sensor_policy["state"] in {"priming", "safe-stop"} and fields != FULL_BRAKE):
+                                raise ExecutionNotApplied("invalid_algorithm_result", "Unconfirmed sensor policy or safety command")
                         control = self._control_factory(**fields)
+                        command = {"source": "algorithm", **fields}
+                    mark("preWriteChecksMs")
+                    if self._collision_evidence is not None and self._collision_evidence.stop_required():
+                        raise self._collision_stop_error()
                     if control is not None:
                         self._guard(binding, guard, ticket); wrote = True
                         ego.apply_control(control)
+                    mark("applyControlAndGuardMs")
                     if self._participants is not None:
                         self._guard(binding, guard, ticket)
                         wrote = True
                         self._participants.before_owned_tick(world, sim, lambda: self._guard(binding, guard, ticket))
-                    self._guard(binding, guard, ticket); wrote = True
+                    self._guard(binding, guard, ticket)
+                    if (self._collision_evidence is not None
+                            and not self._collision_evidence.admit_tick(frame + 1)):
+                        if wrote:
+                            # A callback arrived after native command(s) were
+                            # sent. Confirm the full-brake compensation and
+                            # unchanged clock before reporting no advance.
+                            ego.apply_control(self._control_factory(**FULL_BRAKE))
+                            self._owned_settings(world)
+                            unchanged_frame, unchanged_sim = _clock(world.get_snapshot())
+                            self._guard(binding, guard, ticket)
+                            if unchanged_frame != frame or abs(unchanged_sim - sim) > 1e-6:
+                                raise ExecutionError("collision_compensation_unconfirmed",
+                                                     "Native clock changed during collision stop compensation")
+                            wrote = False
+                        raise self._collision_stop_error()
+                    wrote = True
+                    mark("beforeTickMs")
+                    tick_started = self._mono()
                     advanced = world.tick()
-                    frame, sim = _clock(world.get_snapshot())
+                    snapshot = world.get_snapshot()
+                    wall_step_ms = (self._mono() - tick_started) * 1000.
+                    mark("tickAndSnapshotMs")
+                    frame, sim = _clock(snapshot)
                     if type(advanced) is not int or frame != advanced or frame != self._last_frame + 1 or abs(sim - self._last_sim - DT) > 1e-6:
                         raise ExecutionError("invalid_tick_confirmation", "Native tick did not confirm exactly one .05-second step")
                     self._last_frame, self._last_sim = frame, sim
+                    if self._collision_evidence is not None:
+                        collision_stop_required = self._collision_evidence.confirm_tick(frame)
+                    if self._raw_archive_armed:
+                        self._archive_call("confirm", frame)
+                    recorded_frame = {"schemaVersion": RECORDED_FRAME_SCHEMA, "frame": frame,
+                        "simulationTime": sim, "wallStepMs": wall_step_ms,
+                        "ego": _recorded_ego(snapshot, binding["source"]["egoId"]), "control": command}
                     if algorithm_step is not None:
                         if hasattr(self._baseline, "confirm_control"):
                             self._baseline.confirm_control(algorithm_step)
                         policy = algorithm_step["observation"].get("brakePluginPolicy") or {}
                         if policy.get("state") == "safe-stop":
                             self._brake_fault = policy
+                        if self._sensor_algorithm is not None:
+                            self._sensor_primed = True
+                            self._sensor_algorithm_fault = algorithm_step["observation"]["sensorAlgorithm"]["state"] == "safe-stop"
                 elif action == "stop":
                     if callable(getattr(self._baseline, "close", None)):
                         self._baseline.close()
-                    brake = self._control_factory(throttle=0., steer=0., brake=1.)
+                    if self._sensor_algorithm is not None:
+                        self._live_sensor_frames.close()
+                    brake = self._control_factory(**FULL_BRAKE)
                     self._guard(binding, guard, ticket); wrote = True
                     ego.apply_control(brake)
                     if self._participants is not None:
                         self._participants.traffic_clock(world, False, lambda: self._guard(binding, guard, ticket))
                     self._guard(binding, guard, ticket); wrote = True
+                    if self._collision_evidence is not None:
+                        self._collision_evidence.restore_async()
                     world.apply_settings(self._saved_settings)
                     if not _settings_equal(self._saved_settings, world.get_settings()):
                         raise ExecutionError("settings_restore_unconfirmed", "Native settings restoration is not confirmed")
-                    result = self._result(target, world)
+                    result = self._result(target, *_clock(world.get_snapshot()))
+                    # Keep archive draining within the stop receipt's 1.5 s admission budget.
+                    raw_archive = (self._archive_call("finish", timeout=RAW_ARCHIVE_STOP_BUDGET_SECONDS)
+                                   if self._raw_archive_armed else None)
+                    if self._raw_archive_armed and raw_archive is None and self._raw_archive_error is None:
+                        self._raw_archive_error = "raw_sensor_finish_failed"
+                    self._raw_archive_armed = False
+                    if raw_archive is not None:
+                        result["rawSensorArchive"] = raw_archive
+                    if self._raw_archive_error:
+                        result["rawSensorArchiveError"] = self._raw_archive_error
+                    if self._collision_evidence is not None:
+                        collision = self._collision_evidence.finish()
+                        if collision is not None:
+                            result["collisionEvidence"] = collision
                     self._saved_settings = None
                     self._world = self._ego = self._binding = None
                     self._baseline = None
+                    self._sensor_algorithm = None
                     self._phase = target
                     return result
-                result = self._result(target, world)
+                if recorded_frame is None:
+                    result = self._result(target, *_clock(world.get_snapshot()))
+                else:
+                    result = self._result(target, frame, sim)
+                    result["recordedFrame"] = recorded_frame
+                if action == "start" and self._sensor_algorithm is not None:
+                    self._check_algorithm_sensors(self._sensor_algorithm, runtime, binding)
+                    self._live_sensor_frames.begin(binding, result["frame"], self._sensor_algorithm.kinds)
+                if action == "start" and self._raw_sensor_archive is not None:
+                    sensor_ticks = {kind: (getattr(actor, "attributes", None) or {}).get("sensor_tick")
+                                    for kind, actor in runtime["sensors"].items()
+                                    if kind in RAW_SENSOR_KINDS}
+                    armed = self._archive_call("begin", binding, result["frame"],
+                                               step_seconds=DT, sensor_ticks=sensor_ticks)
+                    self._raw_archive_armed = result["rawSensorArchiveArmed"] = armed is True
+                    if armed is not True and self._raw_archive_error is None:
+                        self._raw_archive_error = "raw_sensor_begin_failed"
+                    if self._raw_archive_error:
+                        result["rawSensorArchiveError"] = self._raw_archive_error
+                if action == "start":
+                    self._start_collision_observation(runtime, binding, result)
+                if recorded_frame is not None and self._collision_evidence is not None:
+                    # A callback may arrive shortly after the engine snapshot.
+                    if collision_stop_required or self._collision_evidence.stop_required():
+                        self._guard(binding, guard, ticket)
+                        ego.apply_control(self._control_factory(**FULL_BRAKE))
+                        result["collisionStopRequired"] = True
                 if algorithm_step is not None:
                     result["algorithmStep"] = algorithm_step
+                if stages is not None:
+                    mark("resultMs")
+                    stages["totalMs"] = round((previous_stage - started) * 1000, 3)
+                    result["providerTimingMs"] = stages
                 self._phase = target
                 return result
         except BaseException as error:
@@ -453,6 +703,13 @@ class CarlaRuntimeProvider:
             if wrote and callable(getattr(self._baseline, "close", None)):
                 self._baseline.close()
             if wrote:
+                if self._collision_evidence is not None:
+                    self._collision_evidence.abort()
+                if self._sensor_algorithm is not None:
+                    self._live_sensor_frames.close()
+                if self._raw_archive_armed:
+                    self._archive_call("abort")
+                    self._raw_archive_armed = False
                 self._phase = "UNKNOWN"
                 if isinstance(error, ExecutionNotApplied):
                     raise ExecutionError(error.code, str(error), error.status) from error

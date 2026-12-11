@@ -88,9 +88,12 @@ def disabled_execution(key):
     return False
 
 
-def authenticated_session(key, manifest=None):
+def authenticated_session(key, native_world_id, manifest=None):
     session = gateway_session()
     if not session or not gateway.gateway_ready(session):
+        return None
+    source = session["source"]
+    if source.get("worldId") != native_world_id:
         return None
     if manifest and not gateway.same_source(session, manifest):
         return None
@@ -101,7 +104,6 @@ def authenticated_session(key, manifest=None):
         if session.get("connected") is not True:
             # A brand-new map can be connected while no ego vehicle has been created.
             native = runtime.get_json(STATUS)
-            source = session["source"]
             if (native.get("connected") is not True or source.get("egoId") is not None
                     or not source.get("worldId") or not source.get("cameraId")):
                 return None
@@ -203,16 +205,36 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
     if switch_version:
         from carla_version_switch import stop_previous
         stop_previous(version, state_dir, ROOT)
-    ensure_service("carla", 2000, lambda: (command, engine_dir, {}), lambda: gateway.engine_ready(version),
-                   logs, seconds=180, detached_parent=True)
+    native_world_id = ensure_service("carla", 2000, lambda: (command, engine_dir, {}),
+                                     lambda: gateway.engine_world_id(version), logs, seconds=180, detached_parent=True)
     if mode == "carla-only":
         return None
-    ready = authenticated_session(key)
+    ready = authenticated_session(key, native_world_id)
     if ready:
         say("[8001] CARLA execution gateway already ready.")
         return ready
     session = gateway_session()
     if session:
+        if gateway.gateway_ready(session):
+            try:
+                status = execution_status(key)
+            except HTTPError as exc:
+                if exc.code in (401, 403):
+                    raise RuntimeError("The existing execution gateway could not be authenticated for reuse.") from None
+            except (OSError, ValueError):
+                pass
+            else:
+                if status.get("enabled") is not True or (status.get("providerCapabilities") or {}).get("runLifecycle") is not True:
+                    raise RuntimeError("The existing execution gateway does not confirm native execution support.")
+            say("[8001] Waiting for the existing execution gateway to confirm the live CARLA world.")
+            gateway_id = session["gatewayId"]
+
+            def reconnected():
+                observed_world = gateway.engine_world_id(version)
+                current = authenticated_session(key, observed_world) if observed_world is not None else None
+                return current if current and current["gatewayId"] == gateway_id else None
+
+            return wait_until("existing execution gateway reconnection", reconnected, 90)
         manifest = migrate_observer(session, isolated, key, state_dir)
     else:
         if runtime.port_owners(8001):
@@ -226,7 +248,7 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
         env["AISTAR_SESSION_CHECKPOINT_FILE"] = str(state_dir / "session-resume.json")
         return [str(isolated), "-u", str(ROOT / "backend/main.py")], ROOT / "backend", env
 
-    return ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, manifest), logs, seconds=90)
+    return ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, native_world_id, manifest), logs, seconds=90)
 
 
 def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False):
@@ -262,7 +284,7 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
             except RECOVERABLE as exc:
                 failures.append(str(exc))
         if not failures:
-            problem = wait_for_routes(mode, session)
+            problem = wait_for_routes(mode, session, version)
             if problem:
                 failures.append(problem)
     if failures:
@@ -277,12 +299,23 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
         webbrowser.open(url)
 
 
-def wait_for_routes(mode, session):
+def workstation_route_problem(mode, session, version):
+    expected_world = (session or {}).get("source", {}).get("worldId")
+    problem = platform.route_problem(mode, (session or {}).get("gatewayId"),
+                                     require_ego=bool((session or {}).get("connected")),
+                                     expected_world=expected_world)
+    if problem is None and mode == "carla":
+        world_id = gateway.engine_world_id(version)
+        if world_id is None or world_id != expected_world:
+            return "2000 -> 8001: the native CARLA world changed during workstation readiness checks"
+    return problem
+
+
+def wait_for_routes(mode, session, version):
     last_problem = None
     def connected():
         nonlocal last_problem
-        last_problem = platform.route_problem(mode, (session or {}).get("gatewayId"),
-                                              require_ego=bool((session or {}).get("connected")))
+        last_problem = workstation_route_problem(mode, session, version)
         return last_problem is None
     try:
         wait_until("workstation proxy routes", connected, 20)
@@ -298,18 +331,20 @@ def check(mode, state_dir, version="1.0"):
         render = gateway.render_profile()
         say(f"[carla] Configured render profile: {render.name} / {render.quality_level} "
             f"{render.width}x{render.height}@{render.fps}fps")
+        native_world_id = None
         try:
             isolated = client_python(state_dir, version)
             if isolated.is_file():
                 sys.path.insert(0, str(client_site(isolated)))
-            checks[2000] = gateway.engine_ready(version)
+            native_world_id = gateway.engine_world_id(version)
+            checks[2000] = native_world_id is not None
         except ImportError:
             say("CARLA Python client is unavailable in this interpreter.")
             checks[2000] = False
         if mode == "carla":
             path = state_dir / "execution-key.txt"
             key = path.read_text(encoding="ascii").strip() if path.is_file() else ""
-            session = authenticated_session(key) if key else None
+            session = authenticated_session(key, native_world_id) if key and native_world_id else None
             checks[8001] = bool(session)
     if mode != "carla-only":
         checks[8000] = platform.management_ready(mode="available" if mode == "demo" else "carla")
@@ -317,7 +352,7 @@ def check(mode, state_dir, version="1.0"):
     for port, ready in checks.items():
         say(f"[{port}] {'ready' if ready else 'not ready'} (listening PIDs: {sorted(runtime.port_owners(port))})")
     if all(checks.values()) and mode != "carla-only":
-        problem = platform.route_problem(mode, (session or {}).get("gatewayId"), require_ego=bool((session or {}).get("connected")))
+        problem = workstation_route_problem(mode, session, version)
         if problem:
             say(problem)
             return 1

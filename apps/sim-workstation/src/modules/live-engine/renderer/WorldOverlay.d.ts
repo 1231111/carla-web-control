@@ -4,6 +4,7 @@ export interface OverlayCounts {
   surfaces: number
   markings: number
   crosswalks: number
+  directionArrows: number
   trafficLights: number
   actors: number
 }

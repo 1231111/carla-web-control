@@ -1,0 +1,210 @@
+{
+  "schemaVersion": "1.0",
+  "scope": "Isolated real CARLA collision sensor with production gateway and management routes",
+  "rendering": "NullRHI",
+  "simulationStepSeconds": 0.05,
+  "passed": true,
+  "stage": "complete",
+  "engineVersion": "1.0",
+  "enginePid": 36100,
+  "ports": [
+    24850,
+    24851,
+    24852,
+    24853,
+    24854
+  ],
+  "worldId": "17539677955737441872",
+  "map": "Carla/Maps/Town10HD_Opt",
+  "cases": {
+    "contact": {
+      "runId": "f911d613-a7e3-4b24-b91a-ac4d63680842",
+      "recordId": "d2a565f6-7a17-4ad2-8401-f47c5c98b367",
+      "source": {
+        "worldId": "17539677955737441872",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "start": {
+        "frame": 10750,
+        "simulationTime": 6.4648858569562435
+      },
+      "sensorId": 27,
+      "targetId": 26,
+      "sensorStart": {
+        "parentId": 25,
+        "isAlive": true,
+        "isListening": true,
+        "type": "sensor.other.collision",
+        "armedSensorId": 27
+      },
+      "confirmedFrames": 23,
+      "blockedAdvanceWithoutTick": true,
+      "end": {
+        "frame": 10773,
+        "simulationTime": 7.614885874092579
+      },
+      "nativeCallbacks": [
+        {
+          "frame": 10773,
+          "simulationTime": 7.614885874092579,
+          "actorId": 25,
+          "otherActorId": 26,
+          "otherActorType": "vehicle.tesla.model3",
+          "normalImpulse": {
+            "x": 3222.085205078125,
+            "y": 33.34569549560547,
+            "z": 6.099639415740967
+          },
+          "collectorAccepted": true
+        }
+      ],
+      "replayCollisionEvents": [
+        {
+          "frame": 10773,
+          "simulationTime": 7.614885874092579,
+          "otherActorId": 26,
+          "otherActorType": "vehicle.tesla.model3",
+          "normalImpulse": {
+            "x": 3222.085205078125,
+            "y": 33.34569549560547,
+            "z": 6.099639415740967
+          },
+          "id": "carla-collision-10773-26",
+          "type": "collision",
+          "source": "carla-collision-sensor",
+          "sensorId": 27,
+          "time": 1.150000017,
+          "message": "\u81ea\u8f66\u4e0e vehicle.tesla.model3 (26) \u53d1\u751f\u78b0\u649e"
+        }
+      ],
+      "collisionEvidence": {
+        "schemaVersion": "aw-hil.carla-collision-evidence/1",
+        "sensorId": 27,
+        "sampleCount": 1,
+        "droppedCount": 0,
+        "unverifiedCount": 0,
+        "coverage": "sparse"
+      },
+      "restoreSettings": true,
+      "leaseReleased": true,
+      "replayFramesSha256": "362ab9f2664ed2b7b26fa5580266257bb6761edf9eff605eb4bd7c3d34e2c904",
+      "evaluationVerdict": "failed",
+      "collisionMetric": {
+        "metricId": "safety.collisions",
+        "metricVersion": 1,
+        "name": "\u78b0\u649e\u603b\u6570",
+        "category": "safety",
+        "value": 1,
+        "unit": "\u6b21",
+        "threshold": 0,
+        "rule": "eq",
+        "result": "failed",
+        "dataStatus": "incomplete",
+        "detail": "\u5df2\u786e\u8ba4 1 \u6761\u539f\u751f\u78b0\u649e\u4e8b\u4ef6\uff1b\u7a00\u758f\u4e8b\u4ef6\u4e0d\u80fd\u8bc1\u660e\u5168\u7a0b\u65e0\u78b0\u649e",
+        "dataSource": "\u56de\u653e\u5e27 collisions / Run \u5386\u53f2"
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "silence": {
+      "runId": "2fc30341-0bfc-4226-b5f9-fda8496968a7",
+      "recordId": "9ee9b4a1-9403-4a44-abbf-4053f1297188",
+      "source": {
+        "worldId": "17539677955737441872",
+        "egoId": 28,
+        "cameraId": null
+      },
+      "start": {
+        "frame": 11350,
+        "simulationTime": 9.154585279524326
+      },
+      "sensorId": 29,
+      "targetId": null,
+      "sensorStart": {
+        "parentId": 28,
+        "isAlive": true,
+        "isListening": true,
+        "type": "sensor.other.collision",
+        "armedSensorId": 29
+      },
+      "confirmedFrames": 8,
+      "blockedAdvanceWithoutTick": false,
+      "end": {
+        "frame": 11358,
+        "simulationTime": 9.55458528548479
+      },
+      "nativeCallbacks": [],
+      "replayCollisionEvents": [],
+      "collisionEvidence": {
+        "schemaVersion": "aw-hil.carla-collision-evidence/1",
+        "sensorId": 29,
+        "sampleCount": 0,
+        "droppedCount": 0,
+        "unverifiedCount": 0,
+        "coverage": "sparse"
+      },
+      "restoreSettings": true,
+      "leaseReleased": true,
+      "replayFramesSha256": "b0a271d554fdc84a194590fce1075e2c91e495cadb059c10fc127907d293b2d9",
+      "evaluationVerdict": "incomplete",
+      "collisionMetric": {
+        "metricId": "safety.collisions",
+        "metricVersion": 1,
+        "name": "\u78b0\u649e\u603b\u6570",
+        "category": "safety",
+        "value": null,
+        "unit": "\u6b21",
+        "threshold": 0,
+        "rule": "eq",
+        "result": "inconclusive",
+        "dataStatus": "incomplete",
+        "detail": "\u5df2\u786e\u8ba4 0 \u6761\u539f\u751f\u78b0\u649e\u4e8b\u4ef6\uff1b\u7a00\u758f\u4e8b\u4ef6\u4e0d\u80fd\u8bc1\u660e\u5168\u7a0b\u65e0\u78b0\u649e",
+        "dataSource": "\u56de\u653e\u5e27 collisions / Run \u5386\u53f2"
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "missing": {
+      "runId": "657376af-2d29-47e4-8b68-a865dfabddb2",
+      "recordId": "dba8b06c-7ba8-4c0e-858f-d1775c6272d9",
+      "source": {
+        "worldId": "17539677955737441872",
+        "egoId": 30,
+        "cameraId": null
+      },
+      "start": {
+        "frame": 12197,
+        "simulationTime": 10.546982485800982
+      },
+      "sensorId": null,
+      "targetId": null,
+      "confirmedFrames": 8,
+      "blockedAdvanceWithoutTick": false,
+      "end": {
+        "frame": 12205,
+        "simulationTime": 10.946982491761446
+      },
+      "nativeCallbacks": [],
+      "replayCollisionEvents": [],
+      "collisionEvidence": null,
+      "restoreSettings": true,
+      "leaseReleased": true,
+      "replayFramesSha256": "711cd7f4e99298fc4dbb5ae690480f2b1f07460c98634133bce404f7d4c4de07",
+      "evaluationVerdict": "incomplete",
+      "collisionMetric": {
+        "metricId": "safety.collisions",
+        "metricVersion": 1,
+        "name": "\u78b0\u649e\u603b\u6570",
+        "category": "safety",
+        "value": null,
+        "unit": "\u6b21",
+        "threshold": 0,
+        "rule": "eq",
+        "result": "inconclusive",
+        "dataStatus": "missing",
+        "detail": "\u6b64 CARLA Run \u7f3a\u53ef\u6838\u9a8c\u7684\u539f\u751f\u78b0\u649e\u8bc1\u636e",
+        "dataSource": "\u56de\u653e\u5e27 collisions / Run \u5386\u53f2"
+      },
+      "replaySurvivesManagementRestart": true
+    }
+  }
+}

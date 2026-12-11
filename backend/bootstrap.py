@@ -36,7 +36,12 @@ from application.task_app_service import TaskAppService
 from application.runtime.engine_session import EngineSessionService
 from application.runtime.keyboard_control import KeyboardControl
 from application.runtime.mutation_gate import MutationDenied, MutationGate
+from application.runtime.execution_kernel import ExecutionError
+from application.runtime.opendrive_loads import OpenDriveLoads, replace_generated_world
 from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
+from application.runtime.collision_evidence import CollisionEvidence
+from application.runtime.raw_sensor_archive import RawSensorArchive
+from application.runtime.sensor_algorithm import LiveSensorFrames
 from application.runtime.execution_service import ExecutionService
 from application.runtime.pid_baseline import official_pid_factory
 from application.runtime.participant_plans import ParticipantPlans
@@ -45,6 +50,7 @@ from interfaces.http.participant_controller import participant_router
 from domain.simulation_entity.models import ManualEgoVehicleControlCommand
 from infrastructure.carla.opendrive_geometry import RoadMapCache
 from infrastructure.carla.traffic_light_geometry import TrafficLightGeometry
+from infrastructure.carla.manual_traffic_review import ManualTrafficMonitor
 from infrastructure.carla.camera_geometry import CameraGeometry, relative_camera_mount
 from infrastructure.carla.sensor_telemetry import SensorTelemetry
 from infrastructure.carla.connection_health import ConnectionHealth
@@ -116,6 +122,10 @@ LIDAR_AZIMUTH_BINS = 36
 LIDAR_SWEEP_MAX_WINDOWS = 2
 CARLA_EXE = CARLA_SETTINGS.executable
 DATA_DIR = Path(os.environ.get("AISTAR_DATA_DIR", Path(__file__).resolve().parent / "data")).resolve()
+raw_sensor_archive = RawSensorArchive(Path(os.environ.get("AISTAR_RAW_SENSOR_ARCHIVE_DIR")
+                                           or DATA_DIR / "raw-sensor-archives"))
+live_sensor_frames = LiveSensorFrames()
+collision_evidence = CollisionEvidence()
 DATA_FILE = DATA_DIR / "platform_state.json"
 ASSET_DIR = DATA_DIR / "assets"
 PEDESTRIAN_ASSET_DIR = ASSET_DIR / "pedestrians"
@@ -291,6 +301,7 @@ class CarlaState:
     camera_anchor: Any | None = None
     camera_view_registration: tuple[str, tuple[int, int, int, bool]] | None = None
     collision_sensor: Any | None = None
+    collision_generation: object | None = None
     traffic_manager: Any | None = None
     traffic_manager_port: int = CARLA_TM_PORT
     autopilot_enabled: bool = False
@@ -906,6 +917,8 @@ def lidar_callback(data, sensor_id, parent_actor_id, generation, telemetry_sourc
             raw = getattr(data, "data", None)
         if raw is None:
             return
+        if telemetry_source is not None:
+            record_raw_sensor("lidar", data, telemetry_source, raw)
         telemetry = globals().get("_sensor_telemetry")
         histogram = telemetry.lidar_histogram(telemetry_source) if telemetry is not None and telemetry_source is not None else None
         points, intensities, raw_count = (decode_lidar_frame(raw, histogram=histogram)
@@ -988,7 +1001,41 @@ def telemetry_source_matches(sensor_type, source):
 
 def sensor_telemetry_callback(sensor_type, data, source):
     if telemetry_source_matches(sensor_type, source):
+        if sensor_type == "radar":
+            record_raw_sensor(sensor_type, data, source)
         _sensor_telemetry.record(sensor_type, source, data)
+
+
+def record_raw_sensor(kind, measurement, token, payload_source=None):
+    archive = globals().get("raw_sensor_archive")
+    live = globals().get("live_sensor_frames")
+    archive_active = archive is not None and archive.active
+    live_active = kind in {"lidar", "radar"} and live is not None and live.active
+    if not (archive_active or live_active) or not token[3]:
+        return
+    try:
+        world_id = str(getattr(state.world, "id", ""))
+        if not telemetry_source_matches(kind, token):
+            return
+        metadata = {"format": {"camera": "carla-camera-bgra8", "lidar": "carla-lidar-xyzi-f32le",
+                               "radar": "carla-radar-velocity-azimuth-altitude-depth-f32le"}[kind]}
+        if kind == "camera":
+            metadata.update(width=measurement.width, height=measurement.height)
+        if kind == "lidar":
+            metadata["horizontalAngleRad"] = measurement.horizontal_angle
+        transform = getattr(measurement, "transform", None)
+        if transform is not None:
+            location, rotation = transform.location, transform.rotation
+            metadata["transform"] = [location.x, location.y, location.z, rotation.pitch, rotation.yaw, rotation.roll]
+        payload = (payload_source.raw_data if kind == "camera" else payload_source
+                   ) if payload_source is not None else measurement.raw_data
+        identity = (world_id, *token[:3])
+        if live_active:
+            live.ingest(kind, identity, measurement.frame, measurement.timestamp, payload, metadata)
+        if archive_active:
+            archive.ingest(kind, identity, measurement.frame, measurement.timestamp, payload, metadata)
+    except Exception as exc:
+        log_backend_exception(f"record_raw_sensor:{kind}", exc)
 
 
 def sensor_telemetry_snapshot(connected=None):
@@ -1096,7 +1143,13 @@ def apply_stream_config(requested: dict):
 
 def collision_source():
     return (id(state.world), id(state.ego), id(state.collision_sensor),
-            getattr(state.world, "id", None), getattr(state.ego, "id", None))
+            getattr(state.world, "id", None), getattr(state.ego, "id", None), state.collision_generation)
+
+
+def listen_to_ego_collisions(sensor):
+    state.collision_generation = object()
+    source = collision_source()
+    sensor.listen(lambda event: ego_collision_callback(event, source))
 
 
 COLLISION_STOP_PREFIX = "安全停车：被测车辆发生碰撞，目标="
@@ -1167,15 +1220,17 @@ def apply_ego_emergency_brake(reason: str, source=None, actor_id: int | None = N
 
 
 def ego_collision_callback(event, source=None):
-    """CARLA 碰撞传感器回调：被测车撞到任何物体都触发安全停车。"""
+    """Route owned collisions before evaluating the legacy safety policy."""
 
     try:
+        if source is None or source != collision_source():
+            return
+        if collision_evidence.observe(event, source):
+            return
         other_actor = getattr(event, "other_actor", None)
         other_type = getattr(other_actor, "type_id", "unknown")
         other_id = getattr(other_actor, "id", None)
         reason = COLLISION_STOP_PREFIX + other_type
-        if source is None:
-            return
         # 车辆还压着刚解除的那个 Actor 时，每一次细微移动都会重新上报碰撞。
         # 只对同一个 Actor 给脱困宽限，换一个目标撞上仍然立刻锁死。
         if other_id is not None and other_id == state.collision_release_actor \
@@ -1200,8 +1255,7 @@ def attach_ego_collision_sensor():
         blueprint = world.get_blueprint_library().find("sensor.other.collision")
         sensor = world.spawn_actor(blueprint, carla.Transform(), attach_to=state.ego)
         state.collision_sensor = sensor
-        source = collision_source()
-        sensor.listen(lambda event, source=source: ego_collision_callback(event, source))
+        listen_to_ego_collisions(sensor)
         state.actors.append(sensor)
         return True
     except Exception as exc:
@@ -1219,6 +1273,10 @@ def ensure_camera_operation():
 @mutation_gate.protect
 def configure_sensor_value(item: dict):
     sensor_type = item["sensor_type"]
+    if sensor_type == "radar" and "fps" not in item:
+        previous_fps = state.sensors.get(sensor_type, {}).get("fps")
+        if previous_fps is not None:
+            item = {**item, "fps": previous_fps}
     state.sensors[sensor_type] = item
     if state.world is not None:
         submit_carla_operation("sensor", f"应用{sensor_type}传感器配置", lambda: apply_sensor_configuration(sensor_type))
@@ -1658,6 +1716,11 @@ keyboard_control = KeyboardControl(
     can_drive=lambda: not state.ai_loop.get("enabled"),
     source_replaced=keyboard_source_replaced,
 )
+manual_traffic_monitor = ManualTrafficMonitor(
+    lambda: (state.world, state.ego, carla), keyboard_control.observation_session,
+    lambda event: record_event("manual-traffic-rule",
+        {"red-stop-line": "人工驾驶红灯越过停止线", "wrong-turn": "人工驾驶未按车道规定转向"}[event["kind"]], event),
+)
 task_app_service = TaskAppService()
 app = FastAPI(title="AI-STAR CARLA Web Console", version="0.2.0")
 
@@ -1671,6 +1734,7 @@ async def mutation_denied_response(request, exc):
 def startup_auto_start_carla():
     global _reconnect_thread
     keyboard_control.start()
+    manual_traffic_monitor.start()
     _camera_detector.start()
     _fast_vehicle_cache.start()
     resume_file = os.environ.get("AISTAR_RESUME_SESSION_FILE")
@@ -1691,9 +1755,12 @@ def startup_auto_start_carla():
 def shutdown_carla_reconnect_guard():
     # Never destroy the engine's world merely because the API is stopping.
     _reconnect_stop.set()
+    manual_traffic_monitor.close()
     keyboard_control.close()
     participant_plans.close()
     realtime_gateway.stop_realtime_gateway()
+    raw_sensor_archive.shutdown()
+    live_sensor_frames.close()
     _fast_vehicle_cache.stop()
     _proximity_sensor.stop()
     _camera_detector.stop()
@@ -1757,10 +1824,12 @@ engine_session_service = EngineSessionService(read_channel=sensor_channel_snapsh
     execution_status=lambda: engine_execution_service.status())
 participant_plans = ParticipantPlans(mutation_gate, engine_session_service.gateway_id,
     lambda: (state.world, state.ego, state.camera),
-    CarlaParticipantAdapter(carla, lambda: get_traffic_manager(), lambda: state.traffic_manager_port))
+    CarlaParticipantAdapter(carla, lambda: get_traffic_manager(), lambda: state.traffic_manager_port),
+    existing_traffic_manager=lambda: state.traffic_manager)
 app.include_router(participant_router(participant_plans))
 carla_runtime_provider = CarlaRuntimeProvider(
     read_runtime=lambda: {"world": state.world, "ego": state.ego,
+        "collisionSensor": state.collision_sensor,
         "sensors": {**state.sensor_actors, **({"camera": state.camera} if state.camera is not None else {})}},
     read_session=engine_session_service.snapshot,
     gate=mutation_gate,
@@ -1769,11 +1838,19 @@ carla_runtime_provider = CarlaRuntimeProvider(
     baseline_factory=lambda world, ego, snapshot: official_pid_factory(CARLA_ROOT)(world, ego, snapshot),
     settings_factory=lambda: carla.WorldSettings(),
     participants=participant_plans,
+    raw_sensor_archive=raw_sensor_archive,
+    live_sensor_frames=live_sensor_frames,
+    collision_evidence=collision_evidence,
+    read_collision_source=collision_source,
 )
 engine_execution_service = ExecutionService(engine_session_service.snapshot, carla_runtime_provider,
-    mutation_gate, enabled=_execution_enabled)
+    mutation_gate, enabled=_execution_enabled, command_capacity=2048, kernel_options={"receipt_capacity": 512})
+opendrive_loads = OpenDriveLoads(engine_session_service.snapshot,
+    lambda name, detail, job: submit_carla_operation(name, detail, job, require_idle=True),
+    lambda expected, text, raw_sha, semantic_sha: generate_opendrive_operation(expected, text, raw_sha, semantic_sha))
 app.include_router(create_engine_execution_router(engine_execution_service,
-    execution_key=_execution_key, enabled=_execution_enabled))
+    execution_key=_execution_key, enabled=_execution_enabled, raw_archive=raw_sensor_archive,
+    opendrive_loads=opendrive_loads))
 engine_session_controller.configure_dependencies(EngineSessionControllerDependencies(
     session_snapshot=engine_session_service.snapshot,
 ))
@@ -1844,15 +1921,15 @@ def set_phase(phase: str, detail: str = ""):
 
 
 def record_event(kind: str, message: str, payload: dict | None = None):
-    item = {
-        "id": f"evt-{now_ms()}-{len(state.event_log) + 1}",
-        "time": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "kind": kind,
-        "message": message,
-        "payload": payload or {},
-    }
     # event_log 被多个线程（传感器回调、AI 闭环、HTTP）并发读写，必须加锁。
     with state.state_lock:
+        item = {
+            "id": f"evt-{now_ms()}-{len(state.event_log) + 1}",
+            "time": time.strftime("%Y-%m-%d %H:%M:%S"),
+            "kind": kind,
+            "message": message,
+            "payload": payload or {},
+        }
         state.event_log.insert(0, item)
         state.event_log[:] = state.event_log[:300]
     save_persistent_state()
@@ -1880,15 +1957,16 @@ def save_persistent_state():
     多个线程（CARLA 回调、AI 闭环、HTTP 请求）都可能触发保存，直接
     write_text 会互相覆盖/写半截。用锁串行化 + 临时文件原子替换。
     """
-    try:
-        DATA_DIR.mkdir(parents=True, exist_ok=True)
-        payload = json.dumps(persistent_payload(), ensure_ascii=False, indent=2)
-        tmp = DATA_FILE.with_suffix(".json.tmp")
-        tmp.write_text(payload, encoding="utf-8")
-        tmp.replace(DATA_FILE)  # 原子替换
-    except Exception as exc:
-        # 不静默吞掉：记录到日志，便于排障。
-        logger.warning("保存平台状态失败: %s", exc)
+    with state.state_lock:
+        try:
+            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            payload = json.dumps(persistent_payload(), ensure_ascii=False, indent=2)
+            tmp = DATA_FILE.with_suffix(".json.tmp")
+            tmp.write_text(payload, encoding="utf-8")
+            tmp.replace(DATA_FILE)  # 原子替换
+        except Exception as exc:
+            # 不静默吞掉：记录到日志，便于排障。
+            logger.warning("保存平台状态失败: %s", exc)
 
 
 def load_persistent_state():
@@ -1916,8 +1994,8 @@ def load_persistent_state():
         state.last_error = f"读取平台状态失败：{exc}"
 
 
-def submit_carla_operation(name: str, detail: str, func: Callable[[], dict]):
-    ticket = mutation_gate.reserve()
+def submit_carla_operation(name: str, detail: str, func: Callable[[], dict], *, require_idle=False):
+    ticket = mutation_gate.reserve(require_idle=True) if require_idle else mutation_gate.reserve()
     op = {
         "id": f"op-{uuid.uuid4().hex[:10]}",
         "name": name,
@@ -1929,6 +2007,9 @@ def submit_carla_operation(name: str, detail: str, func: Callable[[], dict]):
         "result": None,
     }
     with state.state_lock:
+        if require_idle and (state.operation_queue
+                or state.operation is not None and state.operation.get("status") in {"queued", "running"}):
+            raise MutationDenied("opendrive_world_busy", "Wait for the active CARLA operation to finish")
         state.operation_queue.append(op)
         op["queue_position"] = len(state.operation_queue)
         if state.operation is None or state.operation.get("status") not in {"queued", "running"}:
@@ -1975,7 +2056,7 @@ def carla_worker_loop():
                     item["queue_position"] = index
                 state.operation = op
             set_phase("后台操作执行中", op["detail"])
-            with mutation_gate.queued(ticket, exclusive=op["name"] == "stream"):
+            with mutation_gate.queued(ticket, exclusive=op["name"] in {"stream", "opendrive"}):
                 result = func()
                 checkpoint_session()
             with state.state_lock:
@@ -2731,6 +2812,8 @@ def camera_callback(image, telemetry_source=None, stream_config=None):
                 return
             _sensor_telemetry.record("camera", telemetry_source, image)
         shared_image = SharedCameraImage(image) if encoder is not None else image
+        if telemetry_source is not None:
+            record_raw_sensor("camera", image, telemetry_source, shared_image)
         config = camera_fault_config() if "camera_fault_config" in globals() else {}
         detector = globals().get("_camera_detector")
         if detector is not None and telemetry_source is not None:
@@ -2923,8 +3006,7 @@ def resume_existing_session(manifest_path):
                     actor.listen(lambda data, kind=kind, token=token:
                                  sensor_telemetry_callback(kind, data, token))
             if state.collision_sensor is not None:
-                source = collision_source()
-                state.collision_sensor.listen(lambda event, source=source: ego_collision_callback(event, source))
+                listen_to_ego_collisions(state.collision_sensor)
             state.connected_at = time.time()
             state.last_map = Path(world.get_map().name).stem
             state.last_maps = [state.last_map]
@@ -3005,13 +3087,6 @@ def default_blueprint_patterns_for_entity(entity_type: str, blueprint_filter: st
 
 
 @mutation_gate.protect
-def apply_friction_to_world(friction: float):
-    # CARLA 的摩擦更严谨做法是 OpenDRIVE/材质或轮胎模型；这里先保存为事件，供测试报告和 AI 输入使用。
-    state.runtime_cache["road_friction"] = round(float(friction), 2)
-    record_event("environment", f"道路附着系数已设置为 {state.runtime_cache['road_friction']}", {"friction": state.runtime_cache["road_friction"]})
-
-
-@mutation_gate.protect
 def spawn_actor_safe(world, blueprint, transform, label: str, spawned: list[dict]):
     if blueprint is None:
         spawned.append({"label": label, "ok": False, "reason": "未找到蓝图"})
@@ -3083,7 +3158,6 @@ def run_parameterized_scenario(command: ParameterizedScenarioRequest):
                 return load_result
             world = ensure_world()
         set_weather_value(command.weather)
-        apply_friction_to_world(command.friction)
         cleanup_scenario_actors()
         cleanup_actor(state.ego)
         state.ego = None
@@ -3111,11 +3185,13 @@ def run_parameterized_scenario(command: ParameterizedScenarioRequest):
             "map_name": command.map_name or state.last_map,
             "weather": command.weather,
             "friction": command.friction,
+            "roadFriction": {"requested": command.friction, "applied": False, "state": "unsupported"},
             "entities": [item.model_dump() for item in entities],
             "actors": spawned,
         }
         state.scenarios.insert(0, scenario_record)
         state.scenarios[:] = state.scenarios[:100]
+        record_event("environment", "场景已保留请求的附着系数，CARLA 尚未应用该参数", scenario_record["roadFriction"])
         record_event("scenario", f"参数化场景已生成：{command.name}，实体={len([item for item in spawned if item.get('ok')])}", scenario_record)
         save_persistent_state()
         state.last_error = None
@@ -3877,6 +3953,7 @@ def lidar_road_geometry():
                                         ego_transform.location.y, ego_transform.rotation.yaw)
 
         data["ok"] = True
+        data["world_id"] = str(episode)
         data["traffic_lights"] = _traffic_light_geometry.snapshot(world, ego_transform)
         data["ego_yaw"] = round(ego_transform.rotation.yaw, 2)
         data["ego"] = actor_snapshot(ego, transform=ego_transform,
@@ -3897,6 +3974,11 @@ def lidar_road_geometry():
 @app.get("/api/lidar/road")
 def lidar_road_response():
     return json_response(lidar_road_geometry())
+
+
+@app.get("/api/manual-driving/traffic-review")
+def manual_traffic_review():
+    return JSONResponse(manual_traffic_monitor.snapshot(), headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/scenario/run")
@@ -4690,6 +4772,48 @@ def load_map_sync(command: LegacyLoadMapRequest):
     except Exception as exc:
         state.last_error = str(exc)
         return {"ok": False, "error": str(exc)}
+
+
+def generate_opendrive_operation(expected, text, raw_sha, semantic_sha):
+    """Called only by the exclusive world operation queue slot."""
+    with state.connection_lock:
+        world, client = state.world, state.client
+        source = expected["source"]
+        if (world is None or client is None or str(getattr(world, "id", None)) != source["worldId"]
+                or getattr(state.ego, "id", None) != source["egoId"]
+                or getattr(state.camera, "id", None) != source["cameraId"]):
+            raise ExecutionError("source_changed", "Native world or actor source changed")
+        if state.autopilot_enabled or state.ai_loop.get("enabled") or keyboard_control.active:
+            raise ExecutionError("opendrive_world_busy", "Stop active driving controls before replacing the world")
+
+        def adopt(new_world, map_name):
+            discard_previous_world_session()
+            state.world = new_world
+            state.session_world_id = getattr(new_world, "id", None)
+            state.last_map = map_name
+            state.emergency_stop_actor = state.collision_release_actor = None
+            state.collision_release_until = 0.
+            state.connected_at = time.time() if new_world is not None else None
+            _connection_health.clear()
+            if new_world is None:
+                state.client = None
+                state.resume_failed = True
+                state.last_error = "OpenDRIVE 加载结果未确认，已隔离旧世界"
+                _connection_health.observe_rpc(False, error=state.last_error)
+            else:
+                state.resume_failed = False
+                state.last_error = None
+                _connection_health.observe_rpc(True, world_id=new_world.id)
+
+        set_phase("地图加载中", "正在生成 OpenDRIVE 路网")
+        result = replace_generated_world(client, world, text, raw_sha, semantic_sha, adopt,
+                                         guard=mutation_gate.check_legacy_owner)
+        if result is not None:
+            try:
+                spawn_camera(attached=False)
+            except Exception as exc:
+                log_backend_exception("OpenDRIVE spectator camera", exc)
+        return result
 
 
 @app.post("/api/legacy/reset")

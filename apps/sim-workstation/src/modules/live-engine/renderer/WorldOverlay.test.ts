@@ -70,6 +70,46 @@ describe('OpenDRIVE 半透明静态几何', () => {
     expect(face(-10)).toEqual(ordered)
     overlay.dispose()
   })
+
+  it('按真实位置、尺寸和旋转镜像绘制左右转向箭头', () => {
+    const arrow = { id: 'a', road_id: 5, center: [10, 3], forward: [0, 1], length: 4, width: 2 }
+    const overlay = new WorldOverlay()
+    const verticesOf = (direction: 'left' | 'right') => {
+      overlay.setRoad({ ok: true, ego, direction_arrows: [{ ...arrow, direction }] })
+      const mesh = overlay.road.children[0] as THREE.Mesh<THREE.BufferGeometry>
+      return Array.from(mesh.geometry.getAttribute('position').array)
+    }
+    const right = verticesOf('right'), left = verticesOf('left')
+    expect(right.length).toBe(45)
+    expect(left.length).toBe(45)
+    expect(right.slice(-3)).toEqual([Math.fround(3.88), Math.fround(0.035), -9])
+    expect(left.slice(-3)).toEqual([Math.fround(3.88), Math.fround(0.035), -11])
+    const vertices = right.map((x, i) => [x, right[i + 2]]).filter((_, i) => i % 3 === 0)
+    expect([Math.min(...vertices.map(p => p[0])), Math.max(...vertices.map(p => p[0]))]).toEqual([1, 5])
+    expect([Math.min(...vertices.map(p => p[1])), Math.max(...vertices.map(p => p[1]))]).toEqual([-11, -9])
+    overlay.dispose()
+  })
+
+  it('箭头只进入地图真值图层，隐藏、旧网关与无效数据都不会留下箭头', () => {
+    const overlay = new WorldOverlay()
+    const arrow = { id: 'a', road_id: 5, direction: 'right', center: [10, 0], forward: [1, 0], length: 4, width: 2 }
+    overlay.setRoad({ ok: true, ego, direction_arrows: [arrow, { ...arrow, forward: [0, 0] }, { ...arrow, direction: 'unknown' }] })
+    expect(overlay.counts.directionArrows).toBe(1)
+    const batch = overlay.road.children[0] as THREE.Mesh<THREE.BufferGeometry>
+    expect(batch.geometry.getAttribute('position').count).toBe(15)
+    expect(overlay.road.parent).toBe(overlay.root)
+    overlay.setVisible(false)
+    expect(overlay.root.visible).toBe(false)
+    overlay.setVisible(true)
+    expect(overlay.root.visible).toBe(true)
+    const dispose = vi.fn()
+    batch.geometry.addEventListener('dispose', dispose)
+    overlay.setRoad(road)
+    expect(dispose).toHaveBeenCalledOnce()
+    expect(overlay.counts.directionArrows).toBe(0)
+    expect(overlay.counts.surfaces).toBe(2)
+    overlay.dispose()
+  })
 })
 
 function actor(id: number, type: string, x: number) {

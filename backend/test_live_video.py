@@ -242,7 +242,7 @@ class AdmissionTests(unittest.TestCase):
     def test_bootstrap_callback_shares_one_lazy_raw_read_with_existing_detector(self):
         from backend.infrastructure.perception.camera_detector import CameraDetector
         tree=ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
-        node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='camera_callback')
+        nodes=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('camera_callback','record_raw_sensor')]
         detector=CameraDetector(monotonic=lambda:self.now[0])
         token=self.encoder.subscribe('mjpg')
         ns={'time':time,'SharedCameraImage':SharedCameraImage,'_live_video_encoder':self.encoder,
@@ -250,7 +250,7 @@ class AdmissionTests(unittest.TestCase):
             '_sensor_telemetry':NS(record=lambda *args:None,mark_error=lambda *args:self.fail(str(args))),
             'camera_fault_config':lambda:{'enabled':True,'fault':'none'},
             'state':NS(stream_config=CONFIG,last_error=None,world=NS(id=77))}
-        exec(compile(ast.Module(body=[node],type_ignores=[]),'isolated-camera-callback','exec'),ns)
+        exec(compile(ast.Module(body=nodes,type_ignores=[]),'isolated-camera-callback','exec'),ns)
         try:
             image=Input()
             ns['camera_callback'](image,SOURCE)
@@ -261,8 +261,38 @@ class AdmissionTests(unittest.TestCase):
             skipped=Input(2)
             ns['camera_callback'](skipped,SOURCE)
             self.assertEqual(skipped.reads,0,'no live subscriber and detector rate gate must skip raw access')
+            recorded = []
+            self.encoder.subscribe('mjpg')
+            self.now[0] += 1.
+            ns['raw_sensor_archive'] = NS(active=True, ingest=lambda *args: recorded.append(args))
+            observed = Input(3)
+            ns['camera_callback'](observed, SOURCE)
+            self.assertEqual(observed.reads, 1)
+            self.assertEqual(recorded[0][:3], ('camera', ('77', *SOURCE[:3]), 3))
+            self.assertIs(recorded[0][4], self.encoder._pending['raw'])
         finally:
             detector.stop()
+
+    def test_native_radar_fans_out_the_same_callback_bytes_only_for_current_source(self):
+        tree = ast.parse(Path(__file__).with_name("bootstrap.py").read_text(encoding="utf-8-sig"))
+        nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
+                 and node.name in {"record_raw_sensor", "sensor_telemetry_callback"}]
+        live, archive = [], []
+        namespace = {"state": NS(world=NS(id=77)), "telemetry_source_matches": lambda kind, token: token == SOURCE,
+                     "_sensor_telemetry": NS(record=lambda *args: None),
+                     "live_sensor_frames": NS(active=True, ingest=lambda *args: live.append(args)),
+                     "raw_sensor_archive": NS(active=True, ingest=lambda *args: archive.append(args))}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), "isolated-radar-callback", "exec"), namespace)
+        payload = b"\x00" * 16
+        packet = NS(raw_data=payload, frame=103, timestamp=23.15)
+        callback = namespace["sensor_telemetry_callback"]
+        callback("radar", packet, (*SOURCE[:2], SOURCE[2] + 1, SOURCE[3]))
+        self.assertEqual((live, archive), ([], []))
+        callback("radar", packet, SOURCE)
+        self.assertEqual(live, archive)
+        self.assertEqual(live[0][:4], ("radar", ("77", *SOURCE[:3]), 103, 23.15))
+        self.assertIs(live[0][4], payload)
+        self.assertEqual(live[0][5]["format"], "carla-radar-velocity-azimuth-altitude-depth-f32le")
 
 
 class EncodingTests(unittest.TestCase):

@@ -21,8 +21,10 @@ from urllib.parse import urlsplit
 
 MAX_RESPONSE_BYTES = 256 * 1024
 MAX_EXECUTION_REQUEST_BYTES = 64 * 1024
+MAX_OPENDRIVE_EXECUTION_BYTES = 2 * 1024 * 1024
 MAX_HEADER_BYTES = 16 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
+NATIVE_CAPTURE_PATH = "/api/engine/execution/capture"
 CAPABILITIES = {"observe", "runLifecycle", "synchronousStep", "pause",
                 "rawRecording", "algorithmExecution"}
 
@@ -40,6 +42,18 @@ class GatewayOutcomeUnknown(EngineGatewayError):
 
     def __init__(self):
         super().__init__("gateway_outcome_unknown", "execution request was sent but no trustworthy receipt was confirmed; use read-only reconciliation")
+
+
+class GatewayMapRejected(EngineGatewayError):
+    def __init__(self, code, status):
+        super().__init__(code, "gateway rejected the OpenDRIVE operation")
+        self.status = status
+
+
+class GatewayCaptureRejected(EngineGatewayError):
+    def __init__(self, code, status):
+        super().__init__(code, "gateway rejected the read-only native capture")
+        self.status = status
 
 
 def encode_execution_body(payload):
@@ -242,7 +256,8 @@ class EngineGatewayClient:
             if len(body) > MAX_RESPONSE_BYTES:
                 _invalid("response exceeds 256 KiB")
 
-    async def _request(self, scheme, host, port, *, method="GET", path="/api/engine/session", body=None, execution=False, sent=None):
+    async def _request(self, scheme, host, port, *, method="GET", path="/api/engine/session", body=None,
+                       execution=False, sent=None, map_identity=None, map_operation=False):
         writer = None
         try:
             addresses = await self._addresses(host, port)
@@ -264,13 +279,22 @@ class EngineGatewayClient:
                 key = _execution_key()
                 key_header = f"X-AIStar-Execution-Key: {key}\r\n"
             payload = body or b""
-            body_header = f"Content-Type: application/json\r\nContent-Length: {len(payload)}\r\n" if method == "POST" else ""
+            media = "application/xml" if map_operation else "application/json"
+            body_header = f"Content-Type: {media}\r\nContent-Length: {len(payload)}\r\n" if method == "POST" else ""
+            if map_identity is not None:
+                body_header += f"X-AIStar-Expected-Gateway: {map_identity}\r\n"
             request = (f"{method} {path} HTTP/1.1\r\nHost: {authority}:{port}\r\n"
                        f"Accept: application/json\r\nAccept-Encoding: identity\r\n{key_header}{body_header}Connection: close\r\n\r\n")
             if sent is not None and method == "POST":
                 sent["value"] = True
-            writer.write(request.encode("ascii") + payload)
-            await writer.drain()
+            if map_operation and payload:
+                writer.write(request.encode("ascii"))
+                for offset in range(0, len(payload), 64 * 1024):
+                    writer.write(payload[offset:offset + 64 * 1024])
+                    await writer.drain()
+            else:
+                writer.write(request.encode("ascii") + payload)
+                await writer.drain()
             header = await reader.readuntil(b"\r\n\r\n")
             if len(header) > MAX_HEADER_BYTES:
                 _invalid("response headers exceed 16 KiB")
@@ -279,9 +303,11 @@ class EngineGatewayClient:
             if len(status_line) < 2 or status_line[0] not in ("HTTP/1.0", "HTTP/1.1") or not re.fullmatch(r"[0-9]{3}", status_line[1]):
                 _invalid("invalid HTTP status")
             status = int(status_line[1])
-            if status == 404:
+            if status == 404 and not map_operation:
                 raise EngineGatewayError("gateway_unsupported_contract", f"gateway has no {path}; deployed backend may be older")
-            if status != 200:
+            capture_rejection = path == NATIVE_CAPTURE_PATH and status in {400, 401, 409, 413, 503}
+            map_rejection = map_operation and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
+            if status != 200 and not (capture_rejection or map_rejection):
                 raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
             headers = {}
             for line in lines[1:-2]:
@@ -300,6 +326,17 @@ class EngineGatewayClient:
                     parse_constant=lambda _: _invalid("nonfinite JSON number"))
             except (ValueError, UnicodeError, RecursionError):
                 _invalid("response is not valid bounded UTF-8 JSON")
+            if capture_rejection or map_rejection:
+                if (isinstance(value, dict) and set(value) == {"status", "code"} and value["status"] == "rejected"
+                        and isinstance(value.get("code"), str) and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
+                    if capture_rejection:
+                        raise GatewayCaptureRejected(value["code"], status)
+                    raise GatewayMapRejected(value["code"], status)
+                if status == 404 and method == "GET":
+                    raise GatewayMapRejected("opendrive_operation_not_found", 404)
+                if status == 404 and value == {"detail": "Not Found"}:
+                    raise GatewayMapRejected("opendrive_gateway_unsupported", 503)
+                _invalid("invalid gateway rejection receipt")
             return validate_session(value) if not execution else value
         finally:
             if writer is not None:
@@ -333,7 +370,7 @@ class EngineGatewayClient:
         """Fixed deployment-origin execution routes, one flight and no retries."""
         fixed_post = {"/api/engine/execution/lease", "/api/engine/execution/lease/renew",
                       "/api/engine/execution/lease/release", "/api/engine/execution/command",
-                      "/api/engine/execution/capture"}
+                      NATIVE_CAPTURE_PATH}
         fixed_get = {"/api/engine/execution/status"}
         uuid_path = re.fullmatch(r"/api/engine/execution/(?:receipt|lease-request)/([0-9a-f-]{36})", path) if isinstance(path, str) else None
         try:
@@ -344,17 +381,51 @@ class EngineGatewayClient:
                 or method not in {"GET", "POST"}):
             raise EngineGatewayError("gateway_execution_route", "execution route is not allowlisted")
         body = encode_execution_body(payload) if method == "POST" else None
+        return await self._execution_request(method, path, body)
+
+    async def opendrive_request(self, method, sha256, request_id, *, body=None, expected_gateway=None):
+        try:
+            canonical_request_id = isinstance(request_id, str) and str(uuid.UUID(request_id)) == request_id
+        except ValueError:
+            canonical_request_id = False
+        if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256) or not canonical_request_id:
+            raise EngineGatewayError("gateway_execution_route", "invalid OpenDRIVE operation identity")
+        identity = None
+        if method == "POST" and isinstance(body, bytes) and 0 < len(body) <= MAX_OPENDRIVE_EXECUTION_BYTES:
+            try:
+                identity = json.dumps(expected_gateway, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                if not 1 <= len(identity) <= 4096:
+                    raise ValueError
+            except (TypeError, ValueError, RecursionError):
+                raise EngineGatewayError("gateway_execution_body", "invalid bounded gateway identity") from None
+        elif method != "GET" or body is not None or expected_gateway is not None:
+            raise EngineGatewayError("gateway_execution_body", "invalid OpenDRIVE request body")
+        path = f"/api/engine/execution/maps/opendrive/{sha256}/{request_id}"
+        return await self._execution_request(method, path, body, map_identity=identity, map_operation=True)
+
+    async def _execution_request(self, method, path, body, *, map_identity=None, map_operation=False):
         _execution_key()
         if self._busy or (self._resolver is not None and not self._resolver.done()):
             raise EngineGatewayError("gateway_busy", "one gateway request is already in flight; nothing was queued")
         scheme, host, port = _origin(self.url)
+        if map_operation:
+            try:
+                loopback = ipaddress.ip_address(host).is_loopback
+            except ValueError:
+                loopback = False
+            if not loopback:
+                raise EngineGatewayError("gateway_configuration", "OpenDRIVE execution requires a numeric loopback gateway")
         self._busy = True
         sent = {"value": False}
         try:
             async with asyncio.timeout(self.timeout):
-                return await self._request(scheme, host, port, method=method, path=path,
-                    body=body, execution=True, sent=sent)
+                if map_operation:
+                    return await self._request(scheme, host, port, method=method, path=path, body=body,
+                        execution=True, sent=sent, map_identity=map_identity, map_operation=True)
+                return await self._request(scheme, host, port, method=method, path=path, body=body, execution=True, sent=sent)
         except BaseException as exc:
+            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected)):
+                raise
             if sent["value"]:
                 raise GatewayOutcomeUnknown() from None
             if isinstance(exc, (EngineGatewayError, asyncio.CancelledError)):

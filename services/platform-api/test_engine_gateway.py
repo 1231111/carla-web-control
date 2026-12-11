@@ -14,7 +14,8 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 
 from app.engine_gateway import (
-    EngineGatewayClient, EngineGatewayError, MAX_RESPONSE_BYTES, validate_session,
+    EngineGatewayClient, EngineGatewayError, GatewayCaptureRejected, GatewayMapRejected, GatewayOutcomeUnknown,
+    MAX_RESPONSE_BYTES, validate_session,
 )
 from app.engine_gateway_controller import create_engine_gateway_router
 
@@ -83,6 +84,7 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.requests = []
         self.mode = "good"
         self.value = descriptor()
+        self.received_map_payloads = []
         self.accepted = asyncio.Event()
         self.gate = asyncio.Event()
         self.handlers = set()
@@ -100,9 +102,13 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
     async def handle(self, reader, writer):
         task = asyncio.current_task(); self.handlers.add(task)
         try:
-            self.requests.append((await reader.readuntil(b"\r\n\r\n")).decode())
+            header = (await reader.readuntil(b"\r\n\r\n")).decode()
+            self.requests.append(header)
             self.accepted.set()
             mode = self.mode
+            if header.startswith("POST /api/engine/execution/maps/opendrive/"):
+                length = next(int(line.split(":", 1)[1]) for line in header.splitlines() if line.startswith("Content-Length:"))
+                self.received_map_payloads.append(await reader.readexactly(length))
             if mode == "blocked":
                 await self.gate.wait()
             if mode == "disconnect":
@@ -111,6 +117,18 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                 writer.write(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n")
             elif mode == "redirect":
                 writer.write(b"HTTP/1.1 302 Found\r\nLocation: /api/connect\r\nContent-Length: 0\r\n\r\n")
+            elif mode in {"map_rejected", "map_ambiguous_rejection"}:
+                value = {"status": "rejected", "code": "source_changed"}
+                if mode == "map_ambiguous_rejection":
+                    value["world"] = {"worldId": "123"}
+                body = json.dumps(value).encode()
+                writer.write(f"HTTP/1.1 409 Conflict\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
+            elif mode in {"capture_rejected", "capture_ambiguous_rejection"}:
+                value = {"status": "rejected", "code": "native_capture_timeout"}
+                if mode == "capture_ambiguous_rejection":
+                    value["snapshot"] = {"map": "old"}
+                body = json.dumps(value).encode()
+                writer.write(f"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
             elif mode == "oversize":
                 writer.write(f"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {MAX_RESPONSE_BYTES + 1}\r\n\r\n".encode())
             elif mode == "headers":
@@ -160,6 +178,54 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         updated = await self.client.observe()
         self.assertTrue(updated["session"]["capabilities"]["runLifecycle"])
         self.assertIs(updated["executionReady"], False)
+
+    async def test_native_map_transport_streams_large_exact_bytes_with_scoped_authentication(self):
+        sha256, request_id = "e" * 64, str(uuid.uuid4())
+        expected = {"gatewayId": self.value["gatewayId"], "source": self.value["source"], "sensors": []}
+        self.value = {"status": "pending", "requestId": request_id, "sha256": sha256}
+        raw = b"<OpenDRIVE><!--" + b"x" * 128_000 + b"--></OpenDRIVE>"
+        key = "isolated-fixture-execution-key-0123456789abcdef"
+        with patch.dict("os.environ", {"AW_HIL_CARLA_EXECUTION_KEY": key}):
+            self.assertEqual(await self.client.opendrive_request("POST", sha256, request_id, body=raw,
+                expected_gateway=expected), self.value)
+            self.assertEqual(await self.client.opendrive_request("GET", sha256, request_id), self.value)
+        self.assertEqual(self.received_map_payloads, [raw])
+        target = f"/api/engine/execution/maps/opendrive/{sha256}/{request_id}"
+        self.assertTrue(self.requests[0].startswith(f"POST {target} HTTP/1.1\r\n"))
+        self.assertTrue(self.requests[1].startswith(f"GET {target} HTTP/1.1\r\n"))
+        self.assertIn("Content-Type: application/xml", self.requests[0])
+        self.assertIn(f"X-AIStar-Execution-Key: {key}", self.requests[0])
+        self.assertIn(f"X-AIStar-Execution-Key: {key}", self.requests[1])
+        self.assertNotIn("Expected-Gateway", self.requests[1])
+
+    async def test_native_map_transport_distinguishes_known_rejection_and_uncertain_write(self):
+        key = "isolated-fixture-execution-key-0123456789abcdef"
+        sha256, request_id = "e" * 64, str(uuid.uuid4())
+        with patch.dict("os.environ", {"AW_HIL_CARLA_EXECUTION_KEY": key}):
+            for mode, exception in (("map_rejected", GatewayMapRejected),
+                                    ("map_ambiguous_rejection", GatewayOutcomeUnknown), ("broken", GatewayOutcomeUnknown)):
+                self.mode = mode
+                with self.assertRaises(exception):
+                    await self.client.opendrive_request("POST", sha256, request_id, body=b"<OpenDRIVE/>", expected_gateway={})
+            for host in ("http://example.test:8001", "http://192.168.1.2:8001"):
+                with self.assertRaisesRegex(EngineGatewayError, "gateway_configuration"):
+                    await EngineGatewayClient(host).opendrive_request("GET", sha256, request_id)
+        self.assertEqual(len(self.requests), 3)
+
+    async def test_capture_reports_only_verified_rejections_and_leaves_write_semantics_intact(self):
+        key = "isolated-fixture-execution-key-0123456789abcdef"
+        capture = "/api/engine/execution/capture"
+        with patch.dict("os.environ", {"AW_HIL_CARLA_EXECUTION_KEY": key}):
+            self.mode = "capture_rejected"
+            with self.assertRaises(GatewayCaptureRejected) as rejected:
+                await self.client.execute_request("POST", capture, {})
+            self.assertEqual((rejected.exception.status, rejected.exception.reason), (503, "native_capture_timeout"))
+            with self.assertRaises(GatewayOutcomeUnknown):
+                await self.client.execute_request("POST", "/api/engine/execution/command", {})
+            self.mode = "capture_ambiguous_rejection"
+            with self.assertRaises(GatewayOutcomeUnknown):
+                await self.client.execute_request("POST", capture, {})
+        self.assertEqual(len(self.requests), 3)
 
     async def test_busy_has_no_queue_and_timeout_recovers_without_old_cache(self):
         self.mode = "blocked"
@@ -269,8 +335,8 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.mode = "good"
         self.assertEqual((await call())[0], 200)
         from app.main import app as business_app
-        route = next(r for r in business_app.routes if getattr(r, "path", None) == "/api/v1/engine/gateway")
-        self.assertEqual(route.methods, {"GET"})
+        route = business_app.openapi()["paths"]["/api/v1/engine/gateway"]
+        self.assertEqual(set(route), {"get"})
 
 
 if __name__ == "__main__":

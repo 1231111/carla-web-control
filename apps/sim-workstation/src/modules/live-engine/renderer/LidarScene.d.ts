@@ -12,7 +12,7 @@ export class LidarScene {
   ego: THREE.Group
   egoVisual: THREE.Group
   overlay: {
-    counts: { surfaces: number; markings: number; crosswalks: number; trafficLights: number; actors: number }
+    counts: { surfaces: number; markings: number; crosswalks: number; directionArrows: number; trafficLights: number; actors: number }
     setEgo(ego: any): void
   }
   disposed: boolean

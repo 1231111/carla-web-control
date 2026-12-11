@@ -1,12 +1,18 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../../api'
+import { api, ApiResponseError } from '../../../api'
+import { confirmDialog } from '../../../shared/components'
 import { fakeScenarioDetail } from '../../../test-helpers'
 import { previewSceneFile, NATIVE_SCENE } from '../services/sceneImport'
+import { fetchEngineGateway } from '../services/engineGateway'
 import CarlaSceneImportPanel from './CarlaSceneImportPanel.vue'
 
-vi.mock('../../../api', () => ({ api: { importScenario: vi.fn(), importStandardSceneFile: vi.fn(), listStandardSceneFiles: vi.fn() } }))
-const panel = () => mount(CarlaSceneImportPanel, { global: { stubs: {
+vi.mock('../../../api', async original => ({ ...await original<Record<string, unknown>>(),
+  api: { importScenario: vi.fn(), importStandardSceneFile: vi.fn(), listStandardSceneFiles: vi.fn(),
+    loadOpenDrive: vi.fn(), getOpenDriveLoad: vi.fn() } }))
+vi.mock('../../../shared/components', async original => ({ ...await original<Record<string, unknown>>(), confirmDialog: vi.fn() }))
+vi.mock('../services/engineGateway', () => ({ fetchEngineGateway: vi.fn() }))
+const panel = (props: { worldId?: string; locked?: boolean } = {}) => mount(CarlaSceneImportPanel, { props, global: { stubs: {
   AwPanel: { template: '<section><slot /></section>' },
   AwButton: { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' },
 } } })
@@ -16,7 +22,7 @@ const native = { schemaVersion: NATIVE_SCENE, metadata: { name: '原生场景' }
   map: { nativeName: 'Town10HD_Opt' }, nativeSensors: [] }
 const standard = (value: string) => new File([value], 'demo.xodr')
 const road = standard('<OpenDRIVE><header revMajor="1" revMinor="04"/><road id="1"/><junction id="2"/></OpenDRIVE>')
-beforeEach(() => vi.resetAllMocks())
+beforeEach(() => { vi.resetAllMocks(); sessionStorage.clear() })
 
 async function select(w: ReturnType<typeof panel>, file: File) {
   const field = w.get('input')
@@ -73,5 +79,81 @@ describe('CARLA 同页文件导入', () => {
     expect(w.get('button').attributes('disabled')).toBeDefined()
     await expect(previewSceneFile(json({ random: 1 }))).rejects.toThrow('snapshot')
     w.unmount()
+  })
+  it('显式确认后加载原始路网，丢失响应时只用原 ID 核对', async () => {
+    const worldId = '13359419336507122940'
+    const sha256 = 'a'.repeat(64)
+    const file = { id: sha256, fileName: road.name, format: 'OpenDRIVE', revision: '1.4', bytes: road.size }
+    vi.mocked(api.importStandardSceneFile).mockResolvedValue(file as never)
+    const source = { worldId, egoId: 2, cameraId: 3 }
+    vi.mocked(fetchEngineGateway).mockResolvedValue({ session: { gatewayId: 'gateway', source, sensors: [] } } as never)
+    vi.mocked(confirmDialog).mockResolvedValueOnce(false).mockResolvedValueOnce(true)
+    vi.mocked(api.loadOpenDrive).mockRejectedValue(new Error('connection interrupted'))
+    const w = panel({ worldId })
+    await select(w, road)
+    await w.get('button').trigger('click')
+    await flushPromises()
+    const load = w.get('[data-testid="load-opendrive"]')
+    await load.trigger('click')
+    await flushPromises()
+    expect(api.loadOpenDrive).not.toHaveBeenCalled()
+    await load.trigger('click')
+    await flushPromises()
+    expect(load.attributes('disabled')).toBeDefined()
+    expect(api.loadOpenDrive).toHaveBeenCalledTimes(1)
+    const [, { requestId, expectedGateway }] = vi.mocked(api.loadOpenDrive).mock.calls[0]!
+    expect(expectedGateway).toEqual({ gatewayId: 'gateway', source, sensors: [] })
+    vi.mocked(api.getOpenDriveLoad).mockResolvedValue({ requestId, operationId: 'operation', sha256,
+      status: 'succeeded', code: null, world: { worldId: '123', mapName: 'OpenDriveMap', opendriveSha256: sha256 } })
+    const reconcile = w.findAll('button').find(button => button.text() === '核对加载状态')!
+    await reconcile.trigger('click')
+    await flushPromises()
+    expect(api.getOpenDriveLoad).toHaveBeenCalledExactlyOnceWith(sha256, requestId, expect.any(AbortSignal))
+    expect(w.text()).toContain('OpenDriveMap')
+    expect(w.emitted('changed')).toHaveLength(1)
+    expect(api.loadOpenDrive).toHaveBeenCalledTimes(1)
+    w.unmount()
+  })
+  it('恢复暂时不可读的已受理请求，自动查询始终沿用同一 ID', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] })
+    const request = { sha256: 'a'.repeat(64), requestId: crypto.randomUUID() }
+    sessionStorage.setItem('aistar.opendrive.pending.v1', JSON.stringify(request))
+    const receipt = { ...request, operationId: 'operation', status: 'succeeded' as const, code: null,
+      world: { worldId: '123', mapName: 'OpenDriveMap', opendriveSha256: request.sha256 } }
+    vi.mocked(api.getOpenDriveLoad)
+      .mockRejectedValueOnce(new ApiResponseError('gateway_execution_unreachable', 503))
+      .mockResolvedValueOnce({ ...receipt, status: 'unknown', code: 'opendrive_world_unconfirmed', world: null })
+      .mockResolvedValueOnce(receipt)
+    const w = panel()
+    try {
+      await flushPromises()
+      expect(w.get('[role="alert"]').text()).toContain('gateway_execution_unreachable')
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(w.get('[role="alert"]').text()).toContain('opendrive_world_unconfirmed')
+      await vi.advanceTimersByTimeAsync(1500)
+      expect(w.text()).toContain('OpenDriveMap')
+      expect(w.emitted('changed')).toHaveLength(1)
+      expect(vi.mocked(api.getOpenDriveLoad).mock.calls.map(call => call.slice(0, 2)))
+        .toEqual(Array.from({ length: 3 }, () => [request.sha256, request.requestId]))
+      expect(api.loadOpenDrive).not.toHaveBeenCalled()
+      expect(sessionStorage.getItem('aistar.opendrive.pending.v1')).toBeNull()
+    } finally { w.unmount(); vi.useRealTimers() }
+  })
+  it('状态读持续失败时停止自动查询并保留原请求供人工核对', async () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] })
+    const request = { sha256: 'b'.repeat(64), requestId: crypto.randomUUID() }
+    sessionStorage.setItem('aistar.opendrive.pending.v1', JSON.stringify(request))
+    vi.mocked(api.getOpenDriveLoad).mockRejectedValue(new ApiResponseError('gateway unavailable', 503))
+    const w = panel()
+    try {
+      await flushPromises()
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(api.getOpenDriveLoad).toHaveBeenCalledTimes(40)
+      await vi.advanceTimersByTimeAsync(60000)
+      expect(api.getOpenDriveLoad).toHaveBeenCalledTimes(40)
+      expect(w.get('[role="alert"]').text()).toContain('按原请求继续只读核对')
+      expect(sessionStorage.getItem('aistar.opendrive.pending.v1')).toBe(JSON.stringify(request))
+      expect(api.loadOpenDrive).not.toHaveBeenCalled()
+    } finally { w.unmount(); vi.useRealTimers() }
   })
 })

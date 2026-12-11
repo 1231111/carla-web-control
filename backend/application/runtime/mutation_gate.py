@@ -74,6 +74,10 @@ class MutationGate:
             if self._latched() and not (current[2] or self.manual_collision_override()):
                 self._deny("safety_latched", "Safety stop blocks legacy writes")
 
+    def check_legacy_owner(self):
+        current = getattr(self._local, "context", None)
+        self.check_legacy(current[1] if current else None)
+
     def cancel_legacy_loop(self, callback):
         """Cancel intent may interrupt a legacy REST wait, but cannot claim a lease."""
         with self._lock:
@@ -190,10 +194,13 @@ class MutationGate:
                     if ticket.source != self._read_source():
                         self._epoch += 1
 
-    def reserve(self):
+    def reserve(self, *, require_idle=False):
         with self._lock:
             if self._owner is not None or self._execution:
                 self._deny("mutation_busy", "Leased world cannot accept legacy queued work")
+            if require_idle and (self._legacy or self._safety_active or self._latched()
+                    or self._persistent() or self._keyboard_active()):
+                self._deny("opendrive_world_busy", "Stop active world controls before loading OpenDRIVE")
             return _Ticket(self._nonce, self._epoch, self._read_source(), deadline=self._clock() + self._queue_ttl)
 
     @contextmanager

@@ -114,6 +114,22 @@ class OpenDriveCoordinateTests(unittest.TestCase):
         polygon = data["crosswalks"][0]["polygon"]
         self.assertEqual(polygon, [[8.5, 6.25], [11.5, 6.25], [11.5, -9.75], [8.5, -9.75]])
 
+    def test_native_turn_objects_follow_ego_axis_and_keep_left_and_right(self):
+        objects = '''<object id="101" name="Stencil_ArrowType4L" type="-1" s="10" t="1.75" hdg="3.141592653589793" length="2.5" width="1.9"/>
+          <object id="102" name="Stencil_ArrowType4R" type="-1" s="14" t="-1.75" hdg="0" length="2.5" width="1.9"/>
+          <object id="103" name="Stencil_ArrowUnknown" type="-1" s="14" t="-1.75" hdg="0" length="2.5" width="1.9"/>
+          <object id="104" name="Stencil_ArrowType4R" type="-1" s="14" t="nan" hdg="0" length="2.5" width="1.9"/>'''
+        geometry = OpenDriveGeometry(XODR.replace('</objects>', objects + '</objects>'), 'TurnFixture')
+        arrows = geometry.snapshot(100, -100, 0)['direction_arrows']
+        self.assertEqual([(a['id'], a['direction'], a['center']) for a in arrows],
+                         [('101', 'left', [10., -1.75]), ('102', 'right', [14., 1.75])])
+        self.assertAlmostEqual(arrows[0]['forward'][0], -1.)
+        self.assertAlmostEqual(arrows[1]['forward'][0], 1.)
+        rotated = geometry.snapshot(100, -100, 90)['direction_arrows']
+        self.assertAlmostEqual(rotated[0]['center'][1], -10.)
+        self.assertAlmostEqual(rotated[0]['forward'][1], 1.)
+        self.assertEqual(geometry.snapshot(100, 100, 0)['direction_arrows'], [])
+
     def test_native_carla_crosswalk_is_not_y_flipped_again(self):
         points = [(110, -107), (113, -107), (113, -87), (110, -87)]
         data = self.geometry.snapshot(100, -98.25, 0, crosswalk_world_points=ring(points))
