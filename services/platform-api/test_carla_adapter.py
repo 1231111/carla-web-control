@@ -8,6 +8,7 @@ Run:  cd services/platform-api && ../../.venv/bin/python -m unittest test_carla_
 """
 
 import asyncio
+import math
 import sys
 import unittest
 from pathlib import Path
@@ -126,6 +127,139 @@ class TestTrafficManagerPortIsolation(unittest.TestCase):
             adapter._start_run_blocking(1, 42)
         npc.set_autopilot.assert_called_once_with(True, 8110)
         tm.get_port.assert_not_called()
+
+
+class _FakeRadarDetection:
+    """Stand-in for carla.RadarDetection."""
+
+    def __init__(self, depth, azimuth, altitude, velocity):
+        self.depth = depth
+        self.azimuth = azimuth
+        self.altitude = altitude
+        self.velocity = velocity
+
+
+class _FakeRadarFrame:
+    """Stand-in for carla.RadarMeasurement (iterable over detections)."""
+
+    def __init__(self, frame, timestamp, detections, transform=None):
+        self.frame = frame
+        self.timestamp = timestamp
+        self.transform = transform
+        self._detections = list(detections)
+
+    def __iter__(self):
+        return iter(self._detections)
+
+
+def _radar_transform(x=0.0, y=0.0, z=1.0, yaw_deg=0.0):
+    return SimpleNamespace(
+        location=SimpleNamespace(x=x, y=y, z=z),
+        rotation=SimpleNamespace(pitch=0.0, yaw=yaw_deg, roll=0.0))
+
+
+class TestRadar(unittest.TestCase):
+    """Radar path with fake CARLA objects — no server, no carla package."""
+
+    def _adapter(self):
+        adapter = CARLAAdapter()
+        adapter._sim_time = 10.5
+        return adapter
+
+    def _feed(self, adapter, detections, frame=7, timestamp=10.4,
+              transform=None):
+        adapter._on_radar(_FakeRadarFrame(
+            frame=frame, timestamp=timestamp, detections=detections,
+            transform=_radar_transform() if transform is None else transform))
+        return adapter.latest_radar()
+
+    def test_ahead_target_20m(self):
+        # (a) Straight ahead: depth 20 m, azimuth 0 -> (20, 0), range 20.
+        adapter = self._adapter()
+        out = self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)])
+        self.assertEqual(out["count"], 1)
+        det = out["detections"][0]
+        self.assertEqual(det["range"], 20.0)
+        self.assertEqual(det["x"], 20.0)
+        self.assertEqual(det["y"], 0.0)
+
+    def test_30_deg_left_after_y_flip(self):
+        # (b) 30 deg to the left is sensor-frame azimuth -30 deg
+        # (sensor y points right, platform y points left): the world
+        # point must land at (+17.32, +10.0) in platform coords.
+        adapter = self._adapter()
+        out = self._feed(adapter, [_FakeRadarDetection(
+            20.0, -math.radians(30.0), 0.0, 0.0)])
+        det = out["detections"][0]
+        self.assertEqual(det["azimuthDeg"], -30.0)
+        self.assertAlmostEqual(det["x"], 17.32, places=2)
+        self.assertAlmostEqual(det["y"], 10.0, places=2)
+
+    def test_radial_velocity_passes_through(self):
+        # (c) CARLA radial velocity is passed through unchanged.
+        adapter = self._adapter()
+        out = self._feed(adapter, [_FakeRadarDetection(15.0, 0.0, 0.0, -3.5)])
+        self.assertEqual(out["detections"][0]["velocity"], -3.5)
+
+    def test_frame_timestamp_and_age(self):
+        # (d) Frame / timestamp stored; age = sim_time - timestamp.
+        adapter = self._adapter()
+        out = self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)])
+        self.assertEqual(out["frame"], 7)
+        self.assertEqual(out["timestamp"], 10.4)
+        self.assertEqual(out["measurementAgeS"], 0.1)
+
+    def test_stale_data_cleared_on_destroy(self):
+        # (e) Ending a run must never leave stale radar behind.
+        adapter = self._adapter()
+        self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)])
+        self.assertEqual(adapter.latest_radar()["count"], 1)
+        adapter._destroy_run_actors()
+        self.assertEqual(adapter.latest_radar(),
+                         {"frame": -1, "timestamp": 0.0,
+                          "measurementAgeS": 0.0, "count": 0,
+                          "detections": []})
+
+    def test_snapshot_radar_status(self):
+        # (f) "unavailable" before any data, "ok" once a frame arrives.
+        adapter = self._adapter()
+        self.assertEqual(adapter.snapshot()["sensors"]["radar"],
+                         "unavailable")
+        self.assertEqual(adapter._radar_status(), "unavailable")
+        self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)])
+        self.assertEqual(adapter.snapshot()["sensors"]["radar"], "ok")
+        self.assertEqual(adapter.snapshot()["sensors"]["radarDetections"], 1)
+        self.assertEqual(adapter._radar_status(), "ok")
+
+    def test_radar_error_stats_exact_match(self):
+        # (g) Detections matching NPC truth exactly -> ~0 RMSE; with
+        # no NPCs the RMSEs are None.
+        adapter = self._adapter()
+        detections = [
+            _FakeRadarDetection(20.0, -math.radians(30.0), 0.0, 0.0),
+            _FakeRadarDetection(20.0, 0.0, 0.0, 5.0),
+        ]
+        self._feed(adapter, detections)
+        snap = {"ego": {"x": 0.0, "y": 0.0, "yaw": 0.0, "speed": 0.0},
+                "npcs": [{"id": "1",
+                          "x": 20.0 * math.cos(math.radians(30.0)),
+                          "y": 10.0, "yaw": 0.0, "speed": 0.0},
+                         {"id": "2", "x": 20.0, "y": 0.0, "yaw": 0.0,
+                          "speed": 5.0}]}
+        stats = adapter.radar_error_stats(snap)
+        self.assertEqual(stats["count"], 2)
+        # ~0: stored detections are rounded to 2 decimals, so the
+        # bearing of the 30-deg target carries ~0.0005 deg of rounding.
+        for key in ("rangeRmseM", "bearingRmseDeg",
+                    "radialVelocityRmseMs"):
+            self.assertLess(stats[key], 0.001)
+        empty = adapter.radar_error_stats(
+            {"ego": {"x": 0.0, "y": 0.0, "yaw": 0.0, "speed": 0.0},
+             "npcs": []})
+        self.assertEqual(empty["count"], 0)
+        self.assertIsNone(empty["rangeRmseM"])
+        self.assertIsNone(empty["bearingRmseDeg"])
+        self.assertIsNone(empty["radialVelocityRmseMs"])
 
 
 class TestAdapterNoServer(unittest.TestCase):

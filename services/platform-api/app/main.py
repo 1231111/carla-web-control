@@ -3761,6 +3761,29 @@ async def carla_lidar():
     return ok(manager.carla.latest_lidar())
 
 
+@app.get("/api/v1/engine/carla/radar")
+async def carla_radar():
+    """Latest radar detections from the CARLA ego sensor
+    (platform coords). Only available on the CARLA adapter."""
+    if manager.adapter_name != "carla":
+        return err(501, "Radar stream is only available on the CARLA "
+                        "adapter — connect with {\"adapter\": \"carla\"}",
+                   status=200)
+    return ok(manager.carla.latest_radar())
+
+
+@app.get("/api/v1/engine/carla/radar/accuracy")
+async def carla_radar_accuracy():
+    """Measured radar error vs NPC ground truth from the live snapshot.
+    Only available on the CARLA adapter. Thresholds in the response
+    are proposed values, not spec values."""
+    if manager.adapter_name != "carla":
+        return err(501, "Radar accuracy is only available on the CARLA "
+                        "adapter — connect with {\"adapter\": \"carla\"}",
+                   status=200)
+    return ok(manager.carla.radar_error_stats(manager.adapter.snapshot()))
+
+
 @app.websocket("/ws/v1/engine/carla/lidar")
 async def ws_carla_lidar(ws: WebSocket):
     """Full raw XYZI stream, with one acknowledged frame in flight per client."""

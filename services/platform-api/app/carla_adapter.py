@@ -65,6 +65,26 @@ LIDAR_BINARY_MAGIC = 0x314C4841  # ASCII-ish "AHL1", little endian uint32
 LIDAR_BINARY_VERSION = 1
 LIDAR_BINARY_HEADER = struct.Struct("<4Id6f")  # exactly 48 bytes
 
+# Radar blueprint / mount (current values, unchanged from Phase 5).
+# NOTE: no specific commercial radar model is claimed here. These are
+# the CARLA blueprint defaults the adapter has always used; real-vehicle
+# calibration must replace them with the actual radar datasheet
+# (range / FOV / resolution) for the radar under test, per test case.
+CARLA_RADAR_BLUEPRINT = "sensor.other.radar"
+CARLA_RADAR_ATTRIBUTES = {"horizontal_fov": "30", "vertical_fov": "10",
+                          "range": "50", "points_per_second": "10000"}
+CARLA_RADAR_MOUNT_X = 2.0  # m forward of the ego origin
+CARLA_RADAR_MOUNT_Z = 1.0  # m above the ego origin
+
+# Radar error matching / proposed thresholds (main.py precision report
+# uses the same proposed values: radar range 0.30 m, radial velocity
+# 0.60 m/s. Bearing 1.0 deg is proposed here. None of these are spec
+# values — see docs/assumptions.md A14.
+RADAR_ERROR_MATCH_DISTANCE_M = 1.5
+RADAR_RANGE_RMSE_THRESHOLD_M = 0.30
+RADAR_RADIAL_VELOCITY_RMSE_THRESHOLD_MS = 0.60
+RADAR_BEARING_RMSE_THRESHOLD_DEG = 1.0
+
 
 def norm_deg(deg: float) -> float:
     """Normalise degrees to (-180, 180]."""
@@ -241,6 +261,9 @@ class CARLAAdapter(SimulatorAdapter):
         self._lidar_error: str | None = None
         self._latest_lidar_timestamp = 0.0
         self._latest_lidar_transform = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
+        self._latest_radar: list = []  # platform world detections
+        self._latest_radar_frame = -1
+        self._latest_radar_timestamp = 0.0
         self._latest_camera: dict = {}
         self._latest_camera_jpeg: bytes | None = None
         self._latest_camera_jpeg_frame = -1
@@ -297,6 +320,7 @@ class CARLAAdapter(SimulatorAdapter):
 
     async def connect(self, config=None):
         self._clear_lidar_source()
+        self._clear_radar_source()
         cfg = config or {}
         host = cfg.get("host") or "127.0.0.1"
         port = int(cfg.get("port") or CARLA_DEFAULT_PORT)
@@ -352,6 +376,7 @@ class CARLAAdapter(SimulatorAdapter):
 
     async def disconnect(self):
         self._clear_lidar_source()
+        self._clear_radar_source()
         if self._world is not None:
             try:
                 await asyncio.to_thread(self._disconnect_blocking)
@@ -396,6 +421,7 @@ class CARLAAdapter(SimulatorAdapter):
         if not self.connected:
             raise RuntimeError(CARLA_UNAVAILABLE)
         self._clear_lidar_source()
+        self._clear_radar_source()
         def _load():
             world = self._client.load_world(map_id)
             settings = world.get_settings()
@@ -527,6 +553,7 @@ class CARLAAdapter(SimulatorAdapter):
 
     def _destroy_run_actors(self):
         self._clear_lidar_source()
+        self._clear_radar_source()
         for actor in list(self._spawned):
             try:
                 actor.destroy()
@@ -558,10 +585,10 @@ class CARLAAdapter(SimulatorAdapter):
              {"image_size_x": "800", "image_size_y": "600", "fov": "90"},
              carla.Transform(carla.Location(x=1.8, z=1.4)),
              self._on_camera),
-            ("sensor.other.radar",
-             {"horizontal_fov": "30", "vertical_fov": "10", "range": "50",
-              "points_per_second": "10000"},
-             carla.Transform(carla.Location(x=2.0, z=1.0)),
+            (CARLA_RADAR_BLUEPRINT,
+             dict(CARLA_RADAR_ATTRIBUTES),
+             carla.Transform(carla.Location(x=CARLA_RADAR_MOUNT_X,
+                                            z=CARLA_RADAR_MOUNT_Z)),
              self._on_radar),
             ("sensor.other.gnss", {},
              carla.Transform(carla.Location(z=1.5)), self._on_gnss),
@@ -595,6 +622,16 @@ class CARLAAdapter(SimulatorAdapter):
             self._latest_lidar_packet = None
             self._latest_lidar_raw_frame = -1
             self._lidar_error = None
+
+    def _clear_radar_source(self):
+        """Drop the latest radar frame so stale data is never reported."""
+        with self._lock:
+            self._latest_radar = []
+            self._latest_radar_frame = -1
+            self._latest_radar_timestamp = 0.0
+
+    def _radar_status(self) -> str:
+        return "ok" if self._latest_radar_frame >= 0 else "unavailable"
 
     def _on_lidar(self, data, generation=None):
         # Exactly one owned byte snapshot; no point arrays or colour work in
@@ -677,7 +714,86 @@ class CARLAAdapter(SimulatorAdapter):
                 pass
 
     def _on_radar(self, data):
-        return
+        """Store the latest CARLA radar frame (light callback: no heavy
+        work here, only conversion + storage, like the LiDAR path).
+
+        CARLA ``RadarMeasurement`` is iterable over ``RadarDetection``
+        records with ``depth`` (m), ``azimuth`` (rad), ``altitude``
+        (rad) and ``velocity`` (m/s, radial as reported by CARLA).
+        The sensor frame is x forward / y right / z up. Detections are
+        converted to platform world coordinates (x east, y north) using
+        the sensor transform captured with the measurement when present
+        (like the LiDAR path), falling back to the ego pose from the
+        last tick only when the measurement carries no transform.
+
+        No synthetic noise is added: CARLA radar is an ideal sensor
+        (no multipath, clutter, RCS variation or weather attenuation),
+        so a near-zero measured error against ground truth reflects the
+        simulator, not a real radar. Real-vehicle calibration must
+        replace the blueprint parameters in
+        ``CARLA_RADAR_ATTRIBUTES`` with the actual radar datasheet
+        (range / FOV / resolution) for the radar under test.
+        """
+        try:
+            timestamp = float(getattr(data, "timestamp", 0.0) or 0.0)
+            frame = int(getattr(data, "frame", -1))
+            transform = getattr(data, "transform", None)
+            location = getattr(transform, "location", None)
+            rotation = getattr(transform, "rotation", None)
+            if location is not None and rotation is not None:
+                ex = float(location.x)
+                ey = float(location.y)
+                ez = float(location.z)
+                yaw = math.radians(float(rotation.yaw))
+            else:
+                tf = self._last_ego_tf
+                if tf is not None:
+                    ex, ey, yaw = tf
+                    ez = 0.0
+                else:
+                    ex, ey, ez, yaw = 0.0, 0.0, 0.0, 0.0
+            cy, sy = math.cos(yaw), math.sin(yaw)
+            detections = []
+            for det in data:
+                depth = float(det.depth)
+                azimuth = float(det.azimuth)
+                altitude = float(det.altitude)
+                velocity = float(det.velocity)
+                if not all(math.isfinite(v) for v in
+                           (depth, azimuth, altitude, velocity)):
+                    continue
+                lx = depth * math.cos(altitude) * math.cos(azimuth)
+                ly = depth * math.cos(altitude) * math.sin(azimuth)
+                lz = depth * math.sin(altitude)
+                wx = ex + lx * cy - ly * sy
+                wy = ey + lx * sy + ly * cy
+                wz = ez + lz
+                px, py = carla_to_sim_xy(wx, wy)
+                detections.append({
+                    "range": round(depth, 3),
+                    "azimuthDeg": round(math.degrees(azimuth), 2),
+                    "altitudeDeg": round(math.degrees(altitude), 2),
+                    "velocity": round(velocity, 3),
+                    "x": round(px, 2), "y": round(py, 2),
+                    "z": round(wz, 2),
+                })
+        except Exception:
+            return
+        with self._lock:
+            self._latest_radar = detections
+            self._latest_radar_frame = frame
+            self._latest_radar_timestamp = timestamp
+            try:
+                self._snapshot["sensors"]["radar"] = self._radar_status()
+                self._snapshot["sensors"]["radarDetections"] = len(detections)
+            except Exception:
+                pass
+        for cb in list(self._sensor_callbacks.get("radar", [])):
+            try:
+                cb({"frame": frame, "count": len(detections),
+                    "timestamp": timestamp})
+            except Exception:
+                pass
 
     def _on_gnss(self, data):
         with self._lock:
@@ -818,7 +934,8 @@ class CARLAAdapter(SimulatorAdapter):
                 "camera": ("ok" if self._latest_camera else "unavailable"),
                 "lidar": ("ok" if self._latest_lidar_frame >= 0
                           else "unavailable"),
-                "radar": "ok",
+                "radar": self._radar_status(),
+                "radarDetections": len(self._latest_radar),
                 "lidarPoints": len(self._latest_lidar_raw or b"") // 16,
             },
         }
@@ -920,6 +1037,103 @@ class CARLAAdapter(SimulatorAdapter):
                 wy = ey + px * sy - py * cy
                 pts.append([round(wx, 2), round(wy, 2), round(pz, 2), round(intensity, 2)])
         return {"frame": frame, "count": len(pts), "points": pts}
+
+    def latest_radar(self) -> dict:
+        """Latest CARLA radar detections in platform world coords.
+
+        Each detection carries range (m), azimuthDeg / altitudeDeg
+        (sensor frame, y right), radial velocity (m/s, as reported by
+        CARLA) and x/y/z in platform coords (x east, y north, z up).
+        ``measurementAgeS`` is ``max(0, sim_time - timestamp)``.
+        """
+        with self._lock:
+            detections = [dict(d) for d in self._latest_radar]
+            frame = self._latest_radar_frame
+            timestamp = self._latest_radar_timestamp
+        age = max(0.0, self._sim_time - timestamp) if frame >= 0 else 0.0
+        return {"frame": frame, "timestamp": round(timestamp, 3),
+                "measurementAgeS": round(age, 3),
+                "count": len(detections), "detections": detections}
+
+    def radar_error_stats(self, snapshot=None) -> dict:
+        """Measured radar error vs NPC ground truth from a snapshot.
+
+        Each detection is matched to its nearest NPC (platform x/y,
+        within ``RADAR_ERROR_MATCH_DISTANCE_M``). Range / bearing /
+        radial-velocity truth is reconstructed from the NPC and ego
+        speed + yaw (same reconstruction as
+        ``main._actors_for_sensors``). The sensor mount has zero yaw
+        offset, so the measured bearing is derived from the
+        detection's platform world position, not from the raw
+        sensor-frame azimuth (whose y axis points right, opposite to
+        the platform y axis). Thresholds are the proposed values from
+        the precision report (radar range 0.30 m, radial velocity
+        0.60 m/s; bearing 1.0 deg proposed) — they are NOT spec values.
+        Returns None RMSEs when nothing matches.
+        """
+        snap = snapshot if snapshot is not None else self.snapshot()
+        ego = (snap or {}).get("ego") or {}
+        npcs = (snap or {}).get("npcs") or []
+        thresholds = {
+            "radarRangeRmseM": RADAR_RANGE_RMSE_THRESHOLD_M,
+            "radarRadialVelocityRmseMs":
+                RADAR_RADIAL_VELOCITY_RMSE_THRESHOLD_MS,
+            "radarBearingRmseDeg": RADAR_BEARING_RMSE_THRESHOLD_DEG}
+        empty = {"count": 0, "rangeRmseM": None, "bearingRmseDeg": None,
+                 "radialVelocityRmseMs": None,
+                 "thresholdsProposed": thresholds}
+        try:
+            ex, ey = float(ego.get("x", 0.0)), float(ego.get("y", 0.0))
+            ego_yaw = math.radians(float(ego.get("yaw", 0.0)))
+            ego_speed = float(ego.get("speed", 0.0))
+        except (TypeError, ValueError):
+            return dict(empty)
+        evx = ego_speed * math.cos(ego_yaw)
+        evy = ego_speed * math.sin(ego_yaw)
+        range_errs, bearing_errs, vel_errs = [], [], []
+        for det in self.latest_radar()["detections"]:
+            best, best_d = None, RADAR_ERROR_MATCH_DISTANCE_M
+            for npc in npcs:
+                try:
+                    nx, ny = float(npc["x"]), float(npc["y"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                d = math.hypot(det["x"] - nx, det["y"] - ny)
+                if d <= best_d:
+                    best, best_d = npc, d
+            if best is None:
+                continue
+            dx, dy = float(best["x"]) - ex, float(best["y"]) - ey
+            truth_range = math.hypot(dx, dy)
+            if truth_range < 1e-9:
+                continue
+            fwd = dx * math.cos(ego_yaw) + dy * math.sin(ego_yaw)
+            left = -dx * math.sin(ego_yaw) + dy * math.cos(ego_yaw)
+            truth_bearing = math.degrees(math.atan2(left, fwd))
+            dxd, dyd = det["x"] - ex, det["y"] - ey
+            fwd_m = dxd * math.cos(ego_yaw) + dyd * math.sin(ego_yaw)
+            left_m = -dxd * math.sin(ego_yaw) + dyd * math.cos(ego_yaw)
+            meas_bearing = math.degrees(math.atan2(left_m, fwd_m))
+            npc_yaw = math.radians(float(best.get("yaw", 0.0)))
+            npc_speed = float(best.get("speed", 0.0))
+            ux, uy = dx / truth_range, dy / truth_range
+            truth_radial = ((npc_speed * math.cos(npc_yaw) - evx) * ux
+                            + (npc_speed * math.sin(npc_yaw) - evy) * uy)
+            range_errs.append(det["range"] - truth_range)
+            bearing_errs.append(norm_deg(meas_bearing - truth_bearing))
+            vel_errs.append(det["velocity"] - truth_radial)
+
+        def _rmse(values):
+            if not values:
+                return None
+            return round(math.sqrt(
+                sum(v * v for v in values) / len(values)), 4)
+
+        return {"count": len(range_errs),
+                "rangeRmseM": _rmse(range_errs),
+                "bearingRmseDeg": _rmse(bearing_errs),
+                "radialVelocityRmseMs": _rmse(vel_errs),
+                "thresholdsProposed": thresholds}
 
     @staticmethod
     def pack_lidar_binary(raw: bytes, frame: int, timestamp: float,
