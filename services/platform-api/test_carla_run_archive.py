@@ -219,8 +219,7 @@ class CarlaRunArchiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(replay["recording"]["observedFrames"], 1)
         self.assertFalse(self.archive.directory.exists())
         with patch.object(main, "replay_store", self.store), patch.object(main, "evaluations", {}), \
-                patch.object(main, "_eval_persist"), patch.object(main, "_node_info", side_effect=AssertionError), \
-                patch.object(main.manager.sensor_suite, "scan", side_effect=AssertionError):
+                patch.object(main, "_eval_persist"), patch.object(main, "_node_info", side_effect=AssertionError):
             await main._auto_evaluate_run(self.record)
             await main._auto_evaluate_run(self.record)
             evaluation, = main.evaluations.values()

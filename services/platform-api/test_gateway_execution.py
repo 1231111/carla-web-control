@@ -149,7 +149,7 @@ class GatewayExecutionTests(ExecutionPreflightTests):
         self.assertEqual(record["state"], "RUNNING"); self.assertEqual(record["runId"], pending_id)
         running_snapshot = await self.manager.snapshot()
         self.assertEqual(running_snapshot["status"], "running")
-        self.assertIn("provider confirmed RUNNING", running_snapshot["reason"])
+        self.assertIn("confirmed RUNNING receipt", running_snapshot["reason"])
         self.assertNotIn("blocked", running_snapshot["reason"])
         self.assertNotIn("no execution data", running_snapshot["reason"])
         before = record["gatewayExecution"]["clock"]["simulationTime"]
@@ -163,8 +163,8 @@ class GatewayExecutionTests(ExecutionPreflightTests):
         self.assertEqual(record["state"], "STOPPED")
         await self.manager.release_gateway(record["id"])
         self.assertIsNone(record["gatewayExecution"]["lease"])
-        self.assertIsNone(self.manager._loop_task); self.assertIsNone(self.manager._recorder)
-        self.assertEqual(self.manager._run_sim_time, 0)
+        self.assertIsNone(self.manager._active_gateway_loop())
+        self.assertAlmostEqual(record["gatewayExecution"]["clock"]["simulationTime"], before + .15)
         self.replay.save.assert_not_called(); self.auto_evaluate.assert_not_called()
         actions = [row[2]["action"] for row in self.wire.calls if row[1].endswith("/command")]
         self.assertEqual(actions, ["initialize", "start", "advance", "pause", "step", "resume", "stop"])
@@ -178,7 +178,7 @@ class GatewayExecutionTests(ExecutionPreflightTests):
         self.assertTrue(record["gatewayOutcomeUnknown"])
         unknown_snapshot = await self.manager.snapshot()
         self.assertEqual(unknown_snapshot["status"], "unknown")
-        self.assertIn("last provider-confirmed phase is READY", unknown_snapshot["reason"])
+        self.assertIn("Last confirmed phase is READY", unknown_snapshot["reason"])
         posts = len([c for c in self.wire.calls if c[0] == "POST"])
         with self.assertRaises(HTTPException): await self.manager.start_run({})
         await self.manager.reconcile_gateway(record["id"])

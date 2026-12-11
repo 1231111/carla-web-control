@@ -185,8 +185,9 @@ class TestHttpReplay(unittest.TestCase):
 
     def setUp(self):
         # Clean the replay dir between tests (files are per-run).
-        for name in os.listdir(self.replay_dir):
-            os.unlink(os.path.join(self.replay_dir, name))
+        from pathlib import Path
+        for record_file in Path(self.replay_dir).glob("*.json"):
+            record_file.unlink()
 
     def _save_replay(self):
         return save_native_replay(self.replay_dir, frame_count=20)

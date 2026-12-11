@@ -41,6 +41,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -60,7 +61,7 @@ from app.main import (  # noqa: E402
 )
 from app.management_store import JsonFileManagementStore  # noqa: E402
 
-TEST_PORT = 8141
+TEST_PORT = int(os.environ.get("AW_HIL_TEST_MANAGEMENT_PORT", "8141"))
 BASE = f"http://127.0.0.1:{TEST_PORT}"
 
 SEED_SCENARIO = "8816be46-c978-52d7-9afa-9a48a9d7f58a"  # City Intersection Cruise
@@ -232,6 +233,8 @@ class TestHttpManagement(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        with socket.socket() as port_check:
+            port_check.bind(("127.0.0.1", TEST_PORT))
         cls.scen_dir = tempfile.TemporaryDirectory()
         cls.mgmt_dir = tempfile.TemporaryDirectory()
         # Legacy scenario file (pre-P16: no projectId/code/status/
@@ -442,7 +445,7 @@ class TestHttpManagement(unittest.TestCase):
                          {"type": "vehicle", "name": "Bus",
                           "config": {"model": "bus"}})
         self.assertFalse(bus["data"]["capabilities"]["realModel"])
-        self.assertIn("无真实 GLB",
+        self.assertIn("程序化模型",
                       bus["data"]["capabilities"]["note"])
 
     def test_resource_sensor_environment_validation(self):
@@ -595,7 +598,7 @@ class TestHttpManagement(unittest.TestCase):
         self.assertEqual(code, 409, cancel_draft)
         code, submission = http("POST", f"/api/v1/test-tasks/{tid}/submit", {})
         self.assertEqual(code, 400, submission)
-        self.assertIn("native", submission["message"].lower())
+        self.assertIn("explicit initialization", submission["message"])
         code, readback = http("GET", f"/api/v1/test-tasks/{tid}")
         self.assertEqual(code, 200, readback)
         self.assertEqual(readback["data"]["status"], "draft")

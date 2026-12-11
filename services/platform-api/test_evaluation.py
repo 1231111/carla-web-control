@@ -633,8 +633,10 @@ class TestHttpEvaluation(unittest.TestCase):
     def test_missing_replay_makes_reevaluation_incomplete(self):
         history = {"runId": "native-eval-no-replay", "runRecordId": "native-eval-record",
                    "runState": "STOPPED", "executionTarget": "carla-gateway"}
-        with patch.object(main_module, "run_history", [history]), patch.object(main_module, "_require_perm"), \
-             patch.object(main_module, "evaluations", {}), patch.object(main_module, "_eval_persist"):
+        with patch.object(main_module, "run_history", [history]), \
+             patch.object(main_module, "_require_perm", return_value={"id": "fixture"}), \
+             patch.object(main_module, "evaluations", {}), patch.object(main_module, "_eval_persist"), \
+             patch.object(main_module, "_audit"):
             manual = asyncio.run(main_module.evaluate_run_endpoint(None, history["runId"], main_module.EvaluateRequest()))
         self.assertEqual(manual["data"]["verdict"], "incomplete")
         by_id = {metric["metricId"]: metric for metric in manual["data"]["metrics"]}

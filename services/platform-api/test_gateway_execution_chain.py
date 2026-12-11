@@ -162,7 +162,7 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         with self.gate.legacy(): pass
         self.assertEqual(record["state"], "STOPPED")
         self.assertAlmostEqual(record["gatewayExecution"]["clock"]["simulationTime"], 5.2)
-        self.assertIsNone(self.manager._loop_task)
+        self.assertIsNone(self.manager._active_gateway_loop())
         self.assertFalse(record["executionReady"])
 
     async def test_chain_response_loss_get_receipt_never_reexecutes_provider(self):

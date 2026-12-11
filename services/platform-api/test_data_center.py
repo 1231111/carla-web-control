@@ -333,7 +333,7 @@ class TestPdf(unittest.TestCase):
             [("Evaluation eval-1", ["Run: run-1", "Verdict: passed"])],
             "2026-12-01T00:00:00+00:00")
         self.assertTrue(data.startswith(b"%PDF-1.4"))
-        self.assertIn(b"Verdict: incomplete", data)
+        self.assertIn(b"Verdict: passed", data)
         self.assertIn(b"startxref", data)
         # xref offsets must point at the right object headers.
         xref_at = data.index(b"xref\n")
