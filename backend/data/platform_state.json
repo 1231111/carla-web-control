@@ -3813,6 +3813,173 @@
   ],
   "event_log": [
     {
+      "id": "evt-1797070392327-301",
+      "time": "2026-12-12 18:13:12",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.trafficsign",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510453,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070372001-301",
+      "time": "2026-12-12 18:12:52",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510170,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070370948-301",
+      "time": "2026-12-12 18:12:50",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510152,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070369960-301",
+      "time": "2026-12-12 18:12:49",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510135,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070368943-301",
+      "time": "2026-12-12 18:12:48",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510117,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070367925-301",
+      "time": "2026-12-12 18:12:47",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510102,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070366909-301",
+      "time": "2026-12-12 18:12:46",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510084,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070365895-301",
+      "time": "2026-12-12 18:12:45",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2510069,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797070360988-301",
+      "time": "2026-12-12 18:12:40",
+      "kind": "collision",
+      "message": "人工驾驶碰撞：目标=static.truck",
+      "payload": {
+        "world_id": "1816596778279081787",
+        "ego_id": 27,
+        "other_actor_id": 0,
+        "frame_id": 2509986,
+        "control_mode": "manual_takeover"
+      }
+    },
+    {
+      "id": "evt-1797062146645-301",
+      "time": "2026-12-12 15:55:46",
+      "kind": "stream",
+      "message": "视频流模式已设置为 720p30",
+      "payload": {
+        "preset": "720p30",
+        "width": 1280,
+        "height": 720,
+        "fps": 30,
+        "quality": 74,
+        "fov": 86
+      }
+    },
+    {
+      "id": "evt-1797062131884-301",
+      "time": "2026-12-12 15:55:31",
+      "kind": "stream",
+      "message": "视频流模式已设置为 2k",
+      "payload": {
+        "preset": "2k",
+        "width": 2560,
+        "height": 1440,
+        "fps": 15,
+        "quality": 90,
+        "fov": 90
+      }
+    },
+    {
+      "id": "evt-1797061576152-301",
+      "time": "2026-12-12 15:46:16",
+      "kind": "manual-traffic-rule",
+      "message": "人工驾驶红灯越过停止线",
+      "payload": {
+        "id": "5d40b0b5-cea4-43d2-98ce-389f158b55f9/2363560/red-stop-line",
+        "kind": "red-stop-line",
+        "status": "review-required",
+        "worldId": "1816596778279081787",
+        "egoId": 27,
+        "frame": 2363560,
+        "simulationTime": 106560.29386571795,
+        "signalId": 13,
+        "incomingLane": [
+          22,
+          0,
+          2
+        ],
+        "previousFrame": 2363559
+      }
+    },
+    {
       "id": "evt-1796979996162-301",
       "time": "2026-12-11 17:06:36",
       "kind": "manual-traffic-rule",
@@ -12742,397 +12909,13 @@
           "control_source": "carla_vehicle_control"
         }
       }
-    },
-    {
-      "id": "evt-1796796089724-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089692-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089645-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089567-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089486-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089416-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089347-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089278-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089228-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089144-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089066-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796088972-301",
-      "time": "2026-12-09 14:01:28",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
     }
   ],
   "stream_config": {
-    "preset": "balanced",
+    "preset": "720p30",
     "width": 1280,
     "height": 720,
-    "fps": 20,
+    "fps": 30,
     "quality": 74,
     "fov": 86
   }

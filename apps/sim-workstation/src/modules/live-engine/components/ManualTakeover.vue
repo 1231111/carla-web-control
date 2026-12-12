@@ -8,6 +8,13 @@ import ManualTrafficReview from './ManualTrafficReview.vue'
 const props = defineProps<{ status: LiveObject | null; sensorFeed?: LiveObject | null; locked?: boolean }>()
 const emit = defineEmits<{ active: [value: boolean]; steering: [value: ManualSteeringDisplay | null] }>()
 const mode = ref<'keyboard' | 'wheel'>('keyboard')
+const keyHints = [
+  { action: 'forward', keys: 'W↑', label: '前进' },
+  { action: 'reverse', keys: 'S↓', label: '倒车' },
+  { action: 'left', keys: 'A←', label: '左转' },
+  { action: 'right', keys: 'D→', label: '右转' },
+  { action: 'brake', keys: '空格', label: '制动' },
+]
 const calibration = shallowRef<CalibratedWheel | null>(null)
 const wheel = computed(() => mode.value === 'wheel' ? calibration.value : null)
 const settingsOpen = ref(false), error = ref('')
@@ -33,7 +40,7 @@ const blockedReason = computed(() => {
   return ''
 })
 const canStart = computed(() => !blockedReason.value)
-const { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse, confirmedSession } =
+const { enabled, stopping, toggle, steeringDisplay, pressedActions, wheelReverse, wheelPedalsIdle, toggleReverse, confirmedSession } =
   useManualDriving(source, canStart, message => { error.value = message }, wheel)
 const reviewSession = computed(() => {
   const current = source.value, confirmed = confirmedSession.value
@@ -89,7 +96,14 @@ onBeforeUnmount(() => window.removeEventListener('gamepaddisconnected', discardD
     <p v-else-if="stopping" class="takeover-hint" role="status">正在释放控制</p>
     <p v-else-if="blockedReason" class="takeover-hint">{{ blockedReason }}</p>
     <p v-else-if="collisionAllowsTakeover && !enabled" class="takeover-hint">碰撞后可人工接管，自动运行仍锁定</p>
-    <p v-else-if="enabled && mode === 'keyboard'" class="takeover-hint">W 前进 · S 倒车 · A / D 转向 · 松开油门滑行 · 空格制动</p>
+    <p v-else-if="enabled && mode === 'keyboard'" class="takeover-hint local-keys">
+      <span>本地按键<small>松开油门滑行</small></span>
+      <span v-for="hint in keyHints" :key="hint.action">
+        <kbd :class="{ pressed: pressedActions.has(hint.action) }"
+          :aria-label="pressedActions.has(hint.action) ? hint.keys + ' 已按下' : hint.keys">{{ hint.keys }}</kbd>
+        <small>{{ hint.label }}</small>
+      </span>
+    </p>
     <p v-else-if="enabled" class="takeover-hint">方向盘转向 · 踏板加速和制动</p>
     <ManualTrafficReview v-if="reviewSession" :world-id="reviewSession.source.world_id"
       :ego-id="reviewSession.source.ego_id" :session-id="reviewSession.id" :active="enabled || stopping" />
@@ -104,5 +118,9 @@ onBeforeUnmount(() => window.removeEventListener('gamepaddisconnected', discardD
 .takeover-switch[aria-checked="true"] { background: #08764c; border-color: #6ee7b7; }
 .takeover-actions button:disabled { opacity: .7; }
 .takeover-hint,.takeover-error { margin: 0; padding: 3px 6px; border-radius: 4px; background: #0b1525e8; }
+.local-keys { display: flex; align-items: center; gap: 4px; text-align: center; line-height: 18px; }
+.local-keys small { display: block; font-size: 10px; line-height: 15px; color: #cbd5e1; }
+.local-keys kbd { display: block; width: 24px; border-radius: 3px; background: #1e293b; box-shadow: inset 0 0 0 1px #47617a; font: inherit; font-size: 11px; }
+.local-keys kbd.pressed { color: #0b1120; background: #7dd3fc; box-shadow: none; }
 .takeover-error { color: #fecaca; }
 </style>

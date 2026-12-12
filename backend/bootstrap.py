@@ -1038,7 +1038,7 @@ def record_raw_sensor(kind, measurement, token, payload_source=None):
         log_backend_exception(f"record_raw_sensor:{kind}", exc)
 
 
-def sensor_telemetry_snapshot(connected=None):
+def sensor_telemetry_snapshot(connected=None, *, session_only=False):
     """Read compact cached summaries only: no sensor/scene mutation or RPC."""
     actor_ids = {kind: actor.id for kind, actor in list(state.sensor_actors.items()) if actor is not None}
     if state.camera is not None:
@@ -1051,10 +1051,10 @@ def sensor_telemetry_snapshot(connected=None):
     connected = bool(connected and state.phase not in {"等待 CARLA 重启", "连接失败", "未启动", "自动重连"})
     return _sensor_telemetry.snapshot(configs=state.sensors, actor_ids=actor_ids,
                                       ego_id=state.ego.id if state.ego is not None else None,
-                                      connected=connected)
+                                      connected=connected, session_only=session_only)
 
 
-def latest_sensor_telemetry_snapshot():
+def latest_sensor_telemetry_snapshot(*, session_only=False):
     """Callback-only current readings; safe on a WS/API cache read.
 
     The world collector still owns runtime/engine probes. Reading sensor
@@ -1062,10 +1062,10 @@ def latest_sensor_telemetry_snapshot():
     """
     runtime = getattr(state, "runtime_cache", {})
     connected = connection_health_snapshot(runtime, include_sensors=False)["connected"]
-    result = sensor_telemetry_snapshot(connected=connected)
+    result = sensor_telemetry_snapshot(connected=connected, session_only=session_only)
     proximity = globals().get("_proximity_sensor")
     if proximity is not None:
-        item = proximity.read()
+        item = proximity.read(session_only=session_only)
         if not connected or state.ego is None or item.get("parent_id") != state.ego.id:
             item.update(status="not_connected", values={}, age_ms=None, frame=None,
                         message="等待当前车辆近距测距")
@@ -1073,7 +1073,7 @@ def latest_sensor_telemetry_snapshot():
     return result
 
 
-def sensor_channel_snapshot():
+def sensor_channel_snapshot(*, session_only=False):
     """Only bounded local caches; safe to send at 4 Hz without engine RPC."""
     world, ego, camera = state.world, state.ego, state.camera
     runtime = getattr(state, "runtime_cache", {})
@@ -1101,8 +1101,8 @@ def sensor_channel_snapshot():
             "engine_health": {**health, "world_id": str(getattr(world, "id", "")),
                 "observed_at": time.time(), "source": "local_connection_health"},
             "vehicle_status": vehicle,
-            "sensor_telemetry": latest_sensor_telemetry_snapshot(),
-            "camera_detection": _camera_detector.snapshot()}
+            "sensor_telemetry": latest_sensor_telemetry_snapshot(session_only=session_only),
+            "camera_detection": _camera_detector.snapshot(session_only=session_only)}
     if (state.world is not world or state.ego is not ego or state.camera is not camera
             or (rpc_connected and camera_view_source() != camera_source)):
         raise ValueError("Sensor channel source changed during collection")
@@ -1820,8 +1820,8 @@ runtime_controller.configure_dependencies(RuntimeControllerDependencies(
 app.include_router(runtime_controller.router)
 _execution_key = os.environ.get("AW_HIL_CARLA_EXECUTION_KEY", "")
 _execution_enabled = os.environ.get("AISTAR_ENABLE_RUN_EXECUTION", "0") == "1" and valid_execution_key(_execution_key)
-engine_session_service = EngineSessionService(read_channel=sensor_channel_snapshot,
-    execution_status=lambda: engine_execution_service.status())
+engine_session_service = EngineSessionService(read_channel=lambda: sensor_channel_snapshot(session_only=True),
+    execution_status=lambda: engine_execution_service.capability_status())
 participant_plans = ParticipantPlans(mutation_gate, engine_session_service.gateway_id,
     lambda: (state.world, state.ego, state.camera),
     CarlaParticipantAdapter(carla, lambda: get_traffic_manager(), lambda: state.traffic_manager_port),

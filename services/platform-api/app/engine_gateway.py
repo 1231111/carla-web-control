@@ -7,6 +7,8 @@ business event loop; there is one request slot and no waiting queue.
 from __future__ import annotations
 
 import asyncio
+from contextlib import contextmanager
+from contextvars import ContextVar
 import ipaddress
 import json
 import math
@@ -192,6 +194,65 @@ def _execution_key():
     return key
 
 
+_step_connection = ContextVar("continuous_gateway_connection", default=None)
+
+
+def _close_stream(writer):
+    # Synchronous cancellation must not wait for a peer to close.
+    writer.close()
+    writer.transport.abort()
+
+
+class _StepConnection:
+    """One local HTTP stream for the owning advance's session, status and command."""
+    def __init__(self):
+        self.owner = asyncio.current_task()
+        self.origin = None
+        self.stream = None
+
+    def accepts(self, client, scheme, host, port, method, path):
+        if self.owner is not asyncio.current_task() or scheme != "http":
+            return False
+        if (method, path) not in {("GET", "/api/engine/session"), ("GET", "/api/engine/execution/status"),
+                                  ("POST", "/api/engine/execution/command")}:
+            return False
+        if self.origin is None:
+            try:
+                if not ipaddress.ip_address(host).is_loopback:
+                    return False
+            except ValueError:
+                return False
+            self.origin = (client, host, port)
+        return self.origin == (client, host, port)
+
+    def take(self):
+        stream, self.stream = self.stream, None
+        if stream is not None:
+            reader, writer = stream
+            if reader.at_eof() or reader.exception() or writer.is_closing():
+                _close_stream(writer)
+                return None
+            # Never consume unsolicited bytes as the next command's receipt.
+            # StreamReader has no public, non-consuming buffered-byte count.
+            if getattr(reader, "_buffer", None) != b"":
+                _close_stream(writer)
+                _invalid("unexpected bytes before the next gateway request")
+        return stream
+
+
+@contextmanager
+def continuous_step_connection():
+    step = _StepConnection()
+    token = _step_connection.set(step)
+    try:
+        yield
+    finally:
+        _step_connection.reset(token)
+        if step.stream is not None:
+            _close_stream(step.stream[1])
+            step.stream = None
+
+
 class EngineGatewayClient:
     def __init__(self, url=None, *, timeout=2.0):
         # Fixed deployment configuration, never a request-supplied URL.
@@ -260,7 +321,13 @@ class EngineGatewayClient:
                        execution=False, sent=None, map_identity=None, map_operation=False):
         writer = None
         try:
-            addresses = await self._addresses(host, port)
+            step = _step_connection.get()
+            if step is not None and not step.accepts(self, scheme, host, port, method, path):
+                step = None
+            stream = step.take() if step is not None else None
+            if stream is not None:
+                reader, writer = stream
+            addresses = [] if stream is not None else await self._addresses(host, port)
             last_error = None
             for address, address_port in addresses:
                 try:
@@ -283,8 +350,10 @@ class EngineGatewayClient:
             body_header = f"Content-Type: {media}\r\nContent-Length: {len(payload)}\r\n" if method == "POST" else ""
             if map_identity is not None:
                 body_header += f"X-AIStar-Expected-Gateway: {map_identity}\r\n"
+            keep = step is not None and method == "GET"
             request = (f"{method} {path} HTTP/1.1\r\nHost: {authority}:{port}\r\n"
-                       f"Accept: application/json\r\nAccept-Encoding: identity\r\n{key_header}{body_header}Connection: close\r\n\r\n")
+                       f"Accept: application/json\r\nAccept-Encoding: identity\r\n{key_header}{body_header}"
+                       f"Connection: {'keep-alive' if keep else 'close'}\r\n\r\n")
             if sent is not None and method == "POST":
                 sent["value"] = True
             if map_operation and payload:
@@ -337,13 +406,17 @@ class EngineGatewayClient:
                 if status == 404 and value == {"detail": "Not Found"}:
                     raise GatewayMapRejected("opendrive_gateway_unsupported", 503)
                 _invalid("invalid gateway rejection receipt")
-            return validate_session(value) if not execution else value
+            result = validate_session(value) if not execution else value
+            if (keep and status_line[0] == "HTTP/1.1" and "content-length" in headers
+                    and "transfer-encoding" not in headers and "upgrade" not in headers
+                    and headers.get("connection", "").lower() in {"", "keep-alive"}
+                    and not reader.at_eof() and getattr(reader, "_buffer", None) == b""):
+                step.stream = reader, writer
+                writer = None
+            return result
         finally:
             if writer is not None:
-                # Abort is synchronous and cannot leave wait_closed hanging
-                # after cancellation or a response deadline.
-                writer.close()
-                writer.transport.abort()
+                _close_stream(writer)
 
     async def observe(self):
         if self._busy or (self._resolver is not None and not self._resolver.done()):

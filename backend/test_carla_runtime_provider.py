@@ -359,6 +359,31 @@ class ProviderTests(unittest.TestCase):
         live.close.assert_called_once()
         self.assertFalse(self.world.settings.synchronous_mode)
 
+    def test_sensor_transport_is_released_on_pause_paused_step_and_stop(self):
+        from unittest.mock import Mock, patch
+        self.bind_sensor_algorithm()
+        live, algorithm = Mock(), Mock(kinds=("lidar",))
+        self.provider = self.make_provider(live_sensor_frames=live)
+        with patch("backend.application.runtime.carla_runtime_provider.SensorAlgorithm", return_value=algorithm):
+            self.run_action("initialize")
+        self.run_action("start")
+        self.run_action("advance")
+        algorithm.step.side_effect = lambda frame, sim, ego: {"control": FULL_BRAKE,
+            "observation": {"frame": frame, "simulationTime": sim,
+                "sensorAlgorithm": {"state": "applied"}}, "timing": {}}
+        self.run_action("advance")
+        algorithm.close.assert_not_called()
+        self.run_action("pause")
+        algorithm.close.assert_called_once()
+        self.run_action("step")
+        self.assertEqual(algorithm.close.call_count, 2)
+        live.close.assert_not_called()
+        self.run_action("resume")
+        self.run_action("advance")
+        self.run_action("stop")
+        self.assertEqual(algorithm.close.call_count, 3)
+        live.close.assert_called_once()
+
     def test_sensor_algorithm_refuses_slow_sensor_and_foreign_tick_during_inference(self):
         from unittest.mock import Mock, patch
         self.bind_sensor_algorithm()
@@ -382,6 +407,7 @@ class ProviderTests(unittest.TestCase):
         with self.assertRaises(ExecutionNotApplied) as caught:
             self.run_action("advance")
         self.assertEqual(caught.exception.code, "foreign_tick")
+        algorithm.close.assert_called_once()
         self.assertEqual(len(self.ego.controls), 1)
         self.run_action("stop")
 

@@ -100,12 +100,19 @@ const boxes = computed(() => !liveMode.value && !showRaw.value && fresh.value ? 
 const retainedMetrics = new RetainedDrivingMetrics()
 const metrics = shallowRef<any>({})
 function updateMetrics() {
-  const current = drivingMetrics(props.status, { connected: vehicleActive.value, parentId: ego.value,
-    now: now.value, statusReceivedAtMs: props.statusReceivedAtMs })
-  metrics.value = retainedMetrics.update(current, { now: now.value, connected: vehicleActive.value, worldId: world.value,
-    parentId: ego.value })
+  const source = { now: now.value, connected: vehicleActive.value, worldId: world.value, parentId: ego.value }
+  const current = drivingMetrics(props.status, { ...source, statusReceivedAtMs: props.statusReceivedAtMs })
+  metrics.value = retainedMetrics.update(current, source)
 }
 watch([() => props.status, vehicleActive, ego, world], updateMetrics, { immediate: true })
+const pedals = computed(() => [
+  { key: 'throttle', label: '油门', value: metrics.value.throttleInput, retained: metrics.value.throttleRetained },
+  { key: 'brake', label: '刹车', value: metrics.value.brakeInput, retained: metrics.value.brakeRetained }
+])
+const retainedPedal = computed(() => {
+  const held = pedals.value.filter(pedal => pedal.retained)
+  return held.length === 2 ? '踏板' : held[0]?.label
+})
 const steeringAngle = computed(() => props.manualSteering?.angle ?? steeringDisplayAngle(metrics.value.steeringInput))
 const steeringSource = computed(() => props.manualSteering?.input ?? (metrics.value.steeringInput == null ? 'unavailable' : 'carla_vehicle_control'))
 const steeringTitle = computed(() => steeringSource.value === 'wheel' ? '角度由实体方向盘轴和标定行程换算，正值为右转。'
@@ -136,11 +143,28 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
     </div>
     <div v-if="$slots.takeover" class="driver-takeover-slot"><slot name="takeover" /></div>
     <div v-if="!noEgo && !spectator" class="driving-hud" aria-label="车辆驾驶指标" :title="metrics.displayStatus || '当前自车真实测量'">
-      <dl class="driving-metrics">
-        <div data-driving-metric="speed"><dt>速度</dt><dd>{{ formatDrivingValue(metrics.speedKmh) }}<small>km/h</small></dd></div>
-        <div data-driving-metric="acceleration" title="同帧 CARLA 车身运动加速度在车头方向上的分量"><dt>加速度</dt><dd>{{ formatDrivingValue(metrics.longitudinalAccelerationMps2, 2) }}<small>m/s²</small></dd></div>
-        <div data-driving-metric="heading" title="自车实际 rotation.yaw，车身航向角"><dt>车角度</dt><dd>{{ formatDrivingValue(metrics.yawDegrees) }}<small>°</small></dd></div>
-      </dl>
+      <div class="driving-readouts">
+        <dl class="driving-metrics">
+          <div data-driving-metric="speed"><dt>速度</dt><dd>{{ formatDrivingValue(metrics.speedKmh) }}<small>km/h</small></dd></div>
+          <div data-driving-metric="acceleration" title="同帧 CARLA 车身运动加速度在车头方向上的分量"><dt>加速度</dt><dd>{{ formatDrivingValue(metrics.longitudinalAccelerationMps2, 2) }}<small>m/s²</small></dd></div>
+          <div data-driving-metric="heading" title="自车实际 rotation.yaw，车身航向角"><dt>车角度</dt><dd>{{ formatDrivingValue(metrics.yawDegrees) }}<small>°</small></dd></div>
+        </dl>
+        <dl class="pedal-metrics" aria-label="自车踏板回读">
+          <div v-for="pedal in pedals" :key="pedal.key" :data-driving-metric="pedal.key" :class="{ retained: pedal.retained }">
+            <dt>{{ pedal.label }}</dt>
+            <dd>
+              <span class="pedal-track">
+                <span v-if="pedal.value != null" class="pedal-fill" role="meter"
+                  :aria-label="pedal.label + (pedal.retained ? '末次回读' : '回读')"
+                  aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(pedal.value * 100)"
+                  :style="{ width: pedal.value * 100 + '%' }" />
+              </span>
+              <span class="pedal-value">{{ pedal.value == null ? '--' : Math.round(pedal.value * 100) + '%' }}</span>
+            </dd>
+          </div>
+        </dl>
+        <span v-if="retainedPedal" class="pedal-status" role="status">{{ retainedPedal }}{{ connected ? '延迟' : '离线' }} · 保留末次值</span>
+      </div>
       <figure class="steering-instrument" :data-steering-source="steeringSource === 'wheel' ? 'calibrated_gamepad' : steeringSource"
         :title="steeringTitle">
         <svg class="steering-gauge" viewBox="0 0 160 160" role="img" aria-label="三辐方向盘转向示意">
@@ -187,7 +211,18 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
 .camera-empty { height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; color: #94a3b8; font-size: 12px; text-align: center; padding: 20px; box-sizing: border-box; }
 .camera-empty strong { color: #dce5ef; font-size: 15px; font-weight: 500; }.camera-empty small { color: #94a3b8; max-width: 80%; }.camera-symbol { font-size: 40px; color: #334155; }
 .detection-box { position: absolute; border: 1px solid #59e5bf; box-sizing: border-box; pointer-events: none; }.detection-box span { position: absolute; left: -1px; bottom: 100%; white-space: nowrap; font-size: 10px; line-height: 19px; padding: 0 5px; background: #071f1dd9; color: #92ffdc; }
-.driving-hud { position: absolute; left: 14px; top: 14px; pointer-events: none; width: 250px; }.driving-metrics { display: flex; margin: 0; padding: 8px 11px; gap: 13px; background: #09132170; border: 1px solid #98b6ca22; border-radius: 4px; }.driving-metrics > div { flex: 1; }.driving-metrics dt { font-size: 10px; color: #c5d1de; white-space: nowrap; }.driving-metrics dd { margin: 5px 0 0; font-size: 17px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }.driving-metrics small { font-size: 9px; margin-left: 4px; font-weight: 400; color: #ccd6e1; }
+.driving-hud { position: absolute; left: 14px; top: 14px; pointer-events: none; width: 250px; }
+.driving-readouts { position: relative; padding: 8px 11px; background: #09132170; border: 1px solid #98b6ca22; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.driving-metrics { display: flex; margin: 0; gap: 13px; }.driving-metrics > div { flex: 1; }.driving-metrics dt { font-size: 10px; color: #c5d1de; white-space: nowrap; }.driving-metrics dd { margin: 5px 0 0; font-size: 17px; font-weight: 500; white-space: nowrap; }.driving-metrics small { font-size: 9px; margin-left: 4px; font-weight: 400; color: #ccd6e1; }
+.pedal-metrics { margin: 6px 0 0; display: grid; gap: 3px; font-size: 11px; line-height: 15px; text-shadow: 0 1px 2px #000; }
+.pedal-metrics > div, .pedal-metrics dd { display: flex; align-items: center; gap: 8px; }
+.pedal-metrics .retained, .pedal-status { color: #fde68a; }
+.pedal-status { position: absolute; top: calc(100% + 5px); right: 0; padding: 3px 6px; font-size: 11px; background: #091321cf; border-radius: 3px; }
+.pedal-metrics dd { flex: 1; margin: 0; }
+.pedal-track { flex: 1; height: 6px; overflow: hidden; border-radius: 3px; background: #0b112099; box-shadow: inset 0 0 0 1px #cbd5e14d; }
+.pedal-fill { display: block; height: 100%; background: #22c55e; }
+[data-driving-metric="brake"] .pedal-fill { background: #ef4444; }
+.pedal-value { width: 34px; text-align: right; }
 .steering-instrument { margin: 10px 0 0; width: 108px; text-align: center; }.steering-gauge { width: 104px; height: 104px; filter: drop-shadow(0 2px 4px #0008); }.steering-rotation { transform-origin: 80px 80px; transition: transform 180ms linear; }.steering-instrument figcaption { display: flex; flex-direction: column; gap: 3px; font-size: 9px; text-shadow: 0 1px 3px #000; color: #b9c8d9; }.steering-instrument strong { font-size: 10px; font-weight: 400; color: #e4ebf3; }.retained-image { position: absolute; bottom: 12px; left: 12px; font-size: 11px; padding: 5px 8px; border-radius: 3px; background: #091321a6; color: #c3cfdf; }
-@media(max-width: 1400px) { .driving-hud { width: 224px; left: 10px; top: 10px; }.driving-metrics { gap: 8px; padding: 7px 8px; }.driving-metrics dd { font-size: 15px; }.steering-instrument { width: 90px; }.steering-gauge { width: 86px; height: 86px; } }
+@media(max-width: 1400px) { .driving-hud { width: 224px; left: 10px; top: 10px; }.driving-readouts { padding: 7px 8px; }.driving-metrics { gap: 8px; }.driving-metrics dd { font-size: 15px; }.steering-instrument { width: 90px; }.steering-gauge { width: 86px; height: 86px; } }
 </style>

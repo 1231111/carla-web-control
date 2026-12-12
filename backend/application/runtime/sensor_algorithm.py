@@ -6,6 +6,7 @@ import hashlib
 import http.client
 from ipaddress import ip_address
 import json
+import logging
 import math
 import os
 from socket import SHUT_RDWR
@@ -14,8 +15,10 @@ import threading
 import time
 from urllib.parse import urlsplit
 import uuid
+import weakref
 
 from .execution_kernel import ExecutionNotApplied
+from .serial_worker import SerialWorker
 
 
 SENSOR_ALGORITHM_RUNTIME = "carla-sensor-rest/v1"
@@ -34,6 +37,7 @@ SENSOR_FORMATS = {"lidar": "carla-lidar-xyzi-f32le",
 EGO_FIELDS = {"actorId", "x", "y", "z", "pitch", "yaw", "roll",
               "vx", "vy", "vz", "ax", "ay", "az", "wx", "wy", "wz"}
 SAFE_STOP_CONTROL = {"throttle": 0., "steer": 0., "brake": 1.}
+logger = logging.getLogger(__name__)
 
 
 class SensorAlgorithmFault(Exception):
@@ -234,6 +238,25 @@ def _validate_reply(reply, request):
     return control, plan
 
 
+class _Transport:
+    """One Run's HTTP worker and sockets, detached from the Run's lifetime."""
+
+    def __init__(self):
+        self.worker = SerialWorker("carla-sensor-algorithm")
+        self.idle = self.candidate = None
+
+    def close(self):
+        # No join: a resolver or server may still be blocked past the deadline.
+        self.worker.close()
+        for connection in (self.idle, self.candidate):
+            if connection is not None:
+                try:
+                    connection.close()
+                except OSError:
+                    logger.exception("Failed to close sensor algorithm HTTP connection")
+        self.idle = self.candidate = None
+
+
 class SensorAlgorithm:
     # A delayed resolver or socket still owns the only network request slot.
     _inflight = threading.Lock()
@@ -255,6 +278,24 @@ class SensorAlgorithm:
             raise ExecutionNotApplied("sensor_algorithm_endpoint_not_allowed",
                                       "The exact endpoint is absent from the deployment allowlist")
         self._live = live
+        # A connection belongs only to this frozen Run and endpoint. The HTTP
+        # worker may finish after the caller's deadline, even during teardown.
+        self._transport_lock = threading.Lock()
+        self._generation = 0
+        self._transport = self._cleanup = None
+
+    def close(self):
+        self._discard_transport()
+
+    def _discard_transport(self, generation=None):
+        with self._transport_lock:
+            if generation is not None and generation != self._generation:
+                return
+            self._generation += 1
+            shutdown = self._cleanup
+            self._transport = self._cleanup = None
+        if shutdown is not None:
+            shutdown()
 
     @staticmethod
     def _remaining(deadline):
@@ -263,12 +304,21 @@ class SensorAlgorithm:
             raise SensorAlgorithmFault("sensor-deadline-expired")
         return remaining
 
-    def _post(self, parts, deadline, connected_sockets):
+    def _post(self, parts, deadline, connected_sockets, generation):
         target = self._target
-        factory = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
-        connection = factory(target.hostname, target.port, timeout=self._remaining(deadline))
+        with self._transport_lock:
+            transport = self._transport
+            if generation != self._generation or transport is None or transport.candidate is not None:
+                raise SensorAlgorithmFault("algorithm-transport-error")
+            connection, transport.idle = transport.idle, None
         try:
-            connection.connect()
+            if connection is None:
+                factory = http.client.HTTPSConnection if target.scheme == "https" else http.client.HTTPConnection
+                connection = factory(target.hostname, target.port, timeout=self._remaining(deadline))
+                connection.connect()
+            # A stale persistent socket fails the step. Never replay a POST.
+            if connection.sock is None:
+                raise SensorAlgorithmFault("algorithm-transport-error")
             connected_sockets.append(connection.sock)
             connection.sock.settimeout(self._remaining(deadline))
             headers = {"Content-Type": SENSOR_ALGORITHM_CONTENT_TYPE, "Accept": "application/json",
@@ -277,15 +327,38 @@ class SensorAlgorithm:
             connection.sock.settimeout(self._remaining(deadline))
             response = connection.getresponse()
             with response:
-                if (response.status != 200 or response.headers.get_content_type() != "application/json" or
+                lengths = response.headers.get_all("Content-Length", [])
+                encodings = response.headers.get_all("Transfer-Encoding", [])
+                length = lengths[0].strip(" \t") if lengths else ""
+                if (response.status != 200 or response.headers.defects or
+                        len(response.headers.get_all("Content-Type", [])) != 1 or
+                        response.headers.get_content_type() != "application/json" or
+                        len(response.headers.get_all("Content-Encoding", [])) > 1 or
                         response.headers.get("Content-Encoding", "identity").lower() != "identity" or
+                        len(lengths) > 1 or (lengths and (not length.isascii() or not length.isdecimal()
+                                                         or response.length is None)) or
+                        (encodings and (lengths or len(encodings) != 1 or not response.chunked)) or
                         (response.length is not None and response.length > MAX_REPLY_BYTES)):
                     raise SensorAlgorithmFault("algorithm-response-invalid")
-                return response.read(MAX_REPLY_BYTES + 1)
+                expected = response.length
+                raw = response.read(MAX_REPLY_BYTES + 1)
+                if expected is not None and len(raw) != expected:
+                    raise SensorAlgorithmFault("algorithm-response-invalid")
+                reusable = (response.version == 11 and not response.will_close and expected is not None
+                            and response.isclosed() and connection.sock is not None
+                            and not any("close" in value.lower() for value in response.headers.get_all("Connection", [])))
+            if reusable:
+                # Do not make the socket available to another request until
+                # the caller verifies the exact frame, request ID and decision.
+                with self._transport_lock:
+                    if generation == self._generation:
+                        transport.candidate, connection = connection, None
+            return raw
         finally:
-            connection.close()
+            if connection is not None:
+                connection.close()
 
-    def _send(self, parts, deadline):
+    def _send(self, parts, deadline, generation):
         self._remaining(deadline)
         if not self._inflight.acquire(blocking=False):
             raise SensorAlgorithmFault("algorithm-busy")
@@ -294,20 +367,26 @@ class SensorAlgorithm:
 
         def post():
             try:
-                result["reply"] = self._post(parts, deadline, connected_sockets)
+                result["reply"] = self._post(parts, deadline, connected_sockets, generation)
             except SensorAlgorithmFault as error:
-                result["error"] = error
+                result["error"] = str(error)
             except TimeoutError:
-                result["error"] = SensorAlgorithmFault("sensor-deadline-expired")
+                result["error"] = "sensor-deadline-expired"
             except (OSError, ValueError, http.client.HTTPException):
-                result["error"] = SensorAlgorithmFault("algorithm-transport-error")
+                result["error"] = "algorithm-transport-error"
             finally:
                 self._inflight.release()
                 done.set()
 
         try:
-            threading.Thread(target=post, name="carla-sensor-algorithm", daemon=True).start()
-        except RuntimeError as error:
+            with self._transport_lock:
+                if generation != self._generation:
+                    raise RuntimeError("Closed HTTP transport")
+                if self._transport is None:
+                    self._transport = _Transport()
+                    self._cleanup = weakref.finalize(self, self._transport.close)
+                self._transport.worker.submit(post)
+        except (RuntimeError, OSError) as error:
             self._inflight.release()
             raise SensorAlgorithmFault("algorithm-transport-error") from error
         if not done.wait(max(0., deadline - time.perf_counter())):
@@ -322,7 +401,7 @@ class SensorAlgorithm:
             raise SensorAlgorithmFault("sensor-deadline-expired")
         self._remaining(deadline)
         if "error" in result:
-            raise result["error"]
+            raise SensorAlgorithmFault(result["error"])
         raw = result.get("reply")
         if raw is None:
             raise SensorAlgorithmFault("algorithm-transport-error")
@@ -334,6 +413,8 @@ class SensorAlgorithm:
         observation = {"frame": frame, "simulationTime": simulation_time}
         timing = {"acquisitionMs": 0., "requestBuildMs": 0., "transportMs": 0., "validationMs": 0.}
         stage, stage_started = "acquisitionMs", started
+        with self._transport_lock:
+            generation = self._generation
         try:
             if (not isinstance(ego, dict) or set(ego) != EGO_FIELDS or
                     type(ego["actorId"]) is not int or ego["actorId"] != self._identity["source"]["egoId"] or
@@ -350,7 +431,7 @@ class SensorAlgorithm:
                 raise SensorAlgorithmFault("algorithm-transport-error")
             parts = (PACKET_LENGTH.pack(len(encoded)), encoded, *(packet.payload for packet in packets))
             stage, stage_started = self._record_stage(timing, stage, stage_started, "transportMs")
-            raw = self._send(parts, deadline)
+            raw = self._send(parts, deadline, generation)
             stage, stage_started = self._record_stage(timing, stage, stage_started, "validationMs")
             if len(raw) > MAX_REPLY_BYTES:
                 raise SensorAlgorithmFault("algorithm-response-invalid")
@@ -359,10 +440,16 @@ class SensorAlgorithm:
             except (ValueError, RecursionError) as error:
                 raise SensorAlgorithmFault("algorithm-response-invalid") from error
             control, plan = _validate_reply(reply, request)
-            self._remaining(deadline)
+            with self._transport_lock:
+                self._remaining(deadline)
+                transport = self._transport
+                if generation != self._generation or transport is None:
+                    raise SensorAlgorithmFault("algorithm-transport-error")
+                transport.idle, transport.candidate = transport.candidate, None
             evidence = {"state": "applied", "requestId": request["requestId"],
                         "inputSensors": descriptors, "plan": plan}
         except SensorAlgorithmFault as error:
+            self._discard_transport(generation)
             control = dict(SAFE_STOP_CONTROL)
             evidence = {"state": "safe-stop", "reason": str(error)}
         finished = time.perf_counter()

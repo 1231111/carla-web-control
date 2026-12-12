@@ -14,6 +14,7 @@ from contextlib import ExitStack
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.metadata import version as package_version
+from itertools import count
 import json
 import math
 import os
@@ -30,6 +31,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 import uuid
 
+from loop_timing import STEP_BUDGET_MS, meets_realtime_20hz
 from verify_raw_sensor_archive import native_payload_metadata, sensor_configs
 from verify_world_dynamics import DT, isolated_port, lane_fixture, listener_pids, require_available, wait_for_child
 
@@ -62,10 +64,22 @@ def arguments():
     parser.add_argument("--continuous-steps", type=int, choices=range(31, 241), metavar="[31-240]", default=35)
     parser.add_argument("--compare-confirmation", action="store_true",
                         help="also compare equal native batches with embedded and legacy confirmation")
+    parser.add_argument("--algorithm-http", choices=("http10", "close", "keep-alive"), default="http10",
+                        help="test peer response mode: legacy HTTP/1.0 or HTTP/1.1 with close or persistent connections")
+    parser.add_argument("--trace-checkpoints", action="store_true",
+                        help="collect per-frame platform checkpoint timings from the isolated management process")
+    parser.add_argument("--trace-advances", action="store_true",
+                        help="measure native dispatch, settings, HTTP worker and receipt stages in this isolated gateway")
+    parser.add_argument("--isolated-priority", choices=("default", "above-normal"), default="default",
+                        help="optionally raise only the verifier's new CARLA child to Windows Above Normal")
     parser.add_argument("--startup-timeout", type=int, choices=range(15, 181), metavar="[15-180]", default=75)
     result = parser.parse_args()
     if result.compare_confirmation and not result.continuous:
         parser.error("--compare-confirmation requires --continuous")
+    if result.trace_checkpoints and not result.continuous:
+        parser.error("--trace-checkpoints requires --continuous")
+    if result.trace_advances and not result.continuous:
+        parser.error("--trace-advances requires --continuous")
     return result
 
 
@@ -86,14 +100,17 @@ def http(port, path, payload=None, *, expected_status=200, headers=None):
 
 
 class TestAlgorithm:
-    def __init__(self, witness, lock, normal_requests):
+    def __init__(self, witness, lock, normal_requests, http_mode="http10"):
         self.witness, self.lock = witness, lock
+        self.http_mode = http_mode
+        self.connection_ids = []
         self.speed_limited = False
         self.reset(normal_requests)
 
     def reset(self, normal_requests):
         self.normal_requests = normal_requests
         self.requests, self.errors = [], []
+        self.connection_ids.clear()
 
     def respond(self, packet):
         header_size, = struct.unpack_from("!I", packet)
@@ -135,10 +152,19 @@ class TestAlgorithm:
         return {"schemaVersion": SCHEMA, "requestId": header["requestId"], "frame": frame - stale,
                 "control": response_control, "plan": RESPONSE_PLAN}
 
-    def handler(self):
+    def handler(self, *, http_mode="http10", connection_ids=None):
+        # OpenDRIVE also uses this handler with its own packet validator.
         algorithm = self
+        connections = count(1)
 
         class Handler(BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.0" if http_mode == "http10" else "HTTP/1.1"
+            disable_nagle_algorithm = http_mode != "http10"
+
+            def setup(self):
+                super().setup()
+                self.connection_id = next(connections)
+
             def log_message(self, *_):
                 pass
 
@@ -148,6 +174,8 @@ class TestAlgorithm:
                     require(self.path == "/sense" and self.headers.get("Content-Type") == MEDIA_TYPE
                             and 4 <= size <= MAX_BODY, "Unsupported algorithm request")
                     self.connection.settimeout(.8)
+                    if connection_ids is not None:
+                        connection_ids.append(self.connection_id)
                     reply = algorithm.respond(self.rfile.read(size))
                     status = 200
                 except Exception as exc:
@@ -157,6 +185,8 @@ class TestAlgorithm:
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(encoded)))
+                if http_mode == "close":
+                    self.send_header("Connection", "close")
                 self.end_headers()
                 self.wfile.write(encoded)
 
@@ -164,8 +194,10 @@ class TestAlgorithm:
 
 
 class GatewayTrace:
-    def __init__(self):
+    def __init__(self, profile=None):
+        self.profile = profile
         self.events = []
+        self.peers = []
         self.advance_proofs = []
         self.legacy_confirmation = False
 
@@ -175,24 +207,31 @@ class GatewayTrace:
                 tag = f"{scope['method']} {scope['path']}"
                 event = {"path": tag}
                 self.events.append(event)
+                self.peers.append(scope.get("client"))
                 if tag == f"POST {EXECUTION_PREFIX}/command":
                     body = bytearray()
+                    arrived_ns = time.perf_counter_ns() if self.profile else None
 
                     async def record_command():
                         item = await receive()
                         body.extend(item.get("body", b"")[:65536 - len(body)])
                         if not item.get("more_body") and body:
-                            event["action"] = json.loads(body).get("action")
+                            command = json.loads(body)
+                            event["action"] = command.get("action")
+                            if self.profile and event["action"] == "advance":
+                                self.profile.begin(command, arrived_ns)
                         return item
 
                     await app(scope, record_command, send)
+                    if self.profile and event.get("action") == "advance":
+                        self.profile.finish()
                     return
             await app(scope, receive, send)
 
         return traced
 
 
-def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, speed_limited):
+def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, speed_limited, stack):
     from fastapi import FastAPI
     from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
     from application.runtime.execution_service import ExecutionService
@@ -270,6 +309,8 @@ def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, spe
 
     service = ObservedExecutionService(session, provider, gate, enabled=True,
                                        command_capacity=2048, kernel_options={"receipt_capacity": 512})
+    if trace.profile:
+        trace.profile.install(stack, service)
     app = FastAPI()
     app.get("/api/engine/session")(session)
     app.include_router(create_engine_execution_router(service, execution_key=key, enabled=True, raw_archive=raw))
@@ -430,14 +471,14 @@ def verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, 
 
 def timing_stats(values):
     ordered = sorted(values)
-    require(bool(ordered) and all(math.isfinite(value) and value >= 0 for value in ordered),
+    require(bool(ordered) and all(type(value) in (int, float) and math.isfinite(value) and value >= 0 for value in ordered),
             "Loop has missing or invalid timing samples")
     return {"count": len(ordered), "median": statistics.median(ordered),
             "p95": ordered[math.ceil(len(ordered) * .95) - 1], "max": ordered[-1],
-            "over50ms": sum(value > 50 for value in ordered)}
+            "over50ms": sum(value > STEP_BUDGET_MS for value in ordered)}
 
 
-def verify_gateway_trace(events, proofs, expected_steps, legacy):
+def verify_gateway_trace(events, proofs, expected_steps, legacy, peers):
     observe = {"path": "GET /api/engine/session"}
     status = {"path": f"GET {EXECUTION_PREFIX}/status"}
     renew = {"path": f"POST {EXECUTION_PREFIX}/lease/renew"}
@@ -447,12 +488,15 @@ def verify_gateway_trace(events, proofs, expected_steps, legacy):
     require(events and events[0] == status, "Continuous admission did not independently read the gateway budget")
     offset = 1
     counts = []
+    shared = 0
+    require(len(peers) == len(events) and all(peers), "Gateway trace lacks TCP peer evidence")
     for _ in range(expected_steps):
         require(events[offset:offset + 2] == [observe, status], "A step bypassed source or lease observation")
         index = offset + 2
         if events[index:index + 1] == [renew]:
             index += 1
         require(events[index:index + 1] == [advance], "Observed unexpected gateway request before an advance")
+        shared += int(peers[offset] == peers[offset + 1] == peers[index])
         index += 1
         if legacy:
             require(events[index:index + 1] == [status], "Legacy advance did not independently confirm lease")
@@ -462,6 +506,7 @@ def verify_gateway_trace(events, proofs, expected_steps, legacy):
     require(events[offset:] == [observe, status, stop, status], "Unexpected extra gateway calls or missing stop confirmation")
     require(proofs == [not legacy] * expected_steps, "Actual successful advance receipts differ from negotiated confirmation")
     return {"admissionRequests": 1, "stopRequests": len(events) - offset,
+            "stepsSharingSessionStatusCommandConnection": shared,
             "advanceRequests": sum(counts), "requestsPerAdvance": dict(sorted(Counter(counts).items())),
             "periodicRenewals": sum(event == renew for event in events),
             "embeddedLeaseConfirmations": sum(proofs), "pathCounts": dict(Counter(event["path"] for event in events))}
@@ -489,7 +534,37 @@ def replay_digest(replay):
     return hashlib.sha256(payload).hexdigest()
 
 
+def read_checkpoint_timings(log):
+    traces = {}
+    for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+        _, marker, payload = line.partition("CARLA_CHECKPOINT_TIMING ")
+        if marker:
+            trace = json.loads(payload)
+            require(trace["runId"] not in traces, "Duplicate checkpoint trace")
+            traces[trace["runId"]] = trace["rows"]
+    return traces
+
+
+def attach_checkpoint_timings(log, runs):
+    """Match the isolated process's opt-in trace to the confirmed replay before restart."""
+    traces = read_checkpoint_timings(log)
+    for run in runs:
+        rows = traces.pop(run["runId"], [])
+        require([row["frame"] for row in rows] == [row["frame"] for row in run["frames"]],
+                "Checkpoint trace did not match confirmed native frames")
+        for row, stage in zip(rows, run["loop"]["stageTimingsMs"], strict=True):
+            times = row["stagesMs"]
+            require({"dispatchAndValidation", "workerQueue", "archivePreparation", "encode", "openTemp",
+                     "writeFlush", "fileSync", "closeTemp", "replace", "appendComplete", "resume", "complete"} <= times.keys()
+                    and all(type(ms) in (int, float) and math.isfinite(ms) and ms >= 0 for ms in times.values())
+                    and sum(times.values()) <= stage["platformConfirmationMs"] + .001,
+                    "Incomplete or inconsistent platform checkpoint profile")
+        run["checkpointTimings"] = rows
+    require(not traces, "Unexpected checkpoint trace for another Run")
+
+
 def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace, max_steps, fail_after, report):
+    report["realTime20Hz"] = False
     label = "healthy automated loop" if fail_after is None else "deliberate stale-frame fault"
     sidecar.reset(fail_after)
     run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, label)
@@ -521,7 +596,7 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     require(loop["completedSteps"] == expected_steps, f"Unexpected number of confirmed steps: {loop}, {record.get('lastSensorAlgorithmDecision')}")
     require(loop["checkpointFailures"] == 0, "A continuous native step could not be durably recorded")
     report["gatewayTraffic"] = verify_gateway_trace(trace.events[event_index:], trace.advance_proofs[proof_index:],
-                                                   expected_steps, trace.legacy_confirmation)
+                                                   expected_steps, trace.legacy_confirmation, trace.peers[event_index:])
     if expected_safe_stops:
         decision = record["lastSensorAlgorithmDecision"]
         require(decision["state"] == "safe-stop" and decision["reason"] == "algorithm-response-invalid" and loop["lastError"],
@@ -536,6 +611,8 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
             "Terminal automated Run did not release its execution lease")
     replay = read_replay(platform_port, run_id, expected_steps)
+    if trace.profile:
+        report["advanceTimings"] = trace.profile.confirmed(run_id, replay["frames"])
     coverage = replay["recording"]["sensorAlgorithmCoverage"]
     expected_coverage = {"primingFrames": 1, "appliedFrames": expected_applied,
                          "safeStopFrames": expected_safe_stops, "missingFrames": 0}
@@ -569,6 +646,10 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
                 require(sidecar.requests[-1]["frame"] == observation["frame"],
                         "Stale-frame response does not match the recorded safe-stop decision")
     requests = sidecar.requests
+    report["algorithmConnections"] = sorted(set(sidecar.connection_ids))
+    require(len(sidecar.connection_ids) == len(requests)
+            and len(report["algorithmConnections"]) == (1 if sidecar.http_mode == "keep-alive" else len(requests)),
+            "Unexpected number of algorithm connections")
     require(len(requests) == expected_applied + expected_safe_stops and not sidecar.errors,
             f"Wrong HTTP count or callback integrity errors: {sidecar.errors}")
     manifest = raw.manifest(run_id)
@@ -611,7 +692,7 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
                   replayFramesSha256=replay_digest(replay), negotiatedMaxSteps=reported_limit,
                   archiveManifestStatus=manifest["status"],
                   vehicleMovementM=movement, staleFaultBrake=(ego.get_control().brake if expected_safe_stops else None),
-                  realTime20Hz=effective_hz >= 20 and stats["p95"] <= 50,
+                  realTime20Hz=meets_realtime_20hz(loop, expected_steps=max_steps, functional_completion=fail_after is None),
                   effectiveFullLoopHz=effective_hz, confirmedStepWallMs=stats, admissionHttpRoundTripMs=admission_ms,
                   effectiveSteppingOnlyHz=expected_steps / (sum(steps) / 1000), stageTimingStatsMs=stage_stats,
                   providerTimingStatsMs=provider_stats,
@@ -679,6 +760,10 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
             "Could not release ownership after the resumed batch")
     expected_total = completed + second_bound
+    before = set(sidecar.connection_ids[:input_count])
+    after = set(sidecar.connection_ids[input_count:])
+    require(before and after and before.isdisjoint(after), "Algorithm connection survived pause")
+    report["connectionsByBatch"] = [len(before), len(after)]
     replay = http(platform_port, f"/api/v1/replays/{run_id}")
     coverage = replay["recording"]["sensorAlgorithmCoverage"]
     require(replay["totalFrames"] == expected_total and len(sidecar.requests) == expected_total - 1 and not sidecar.errors
@@ -690,6 +775,28 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     verify_authenticated_archive(gateway_port, key, run_id, sidecar.requests, expected_total)
     require(raw.manifest(run_id)["status"] == "complete", "Pause/resume raw archive is incomplete")
     report.update(frames=native_frames, sensorAlgorithmCoverage=coverage, leaseReleased=True, archiveAuthenticatedReadback=True)
+
+
+def isolated_engine_priority(engine, *, raise_priority=False):
+    """Use the owned Popen handle, never reopen another process by PID."""
+    import ctypes
+    from ctypes import wintypes
+
+    api = ctypes.WinDLL("kernel32", use_last_error=True)
+    api.GetPriorityClass.argtypes = [wintypes.HANDLE]
+    api.GetPriorityClass.restype = wintypes.DWORD
+    api.SetPriorityClass.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    api.SetPriorityClass.restype = wintypes.BOOL
+    handle = wintypes.HANDLE(int(engine._handle))
+    require(engine.poll() is None, "Isolated engine has exited")
+    if raise_priority and not api.SetPriorityClass(handle, subprocess.ABOVE_NORMAL_PRIORITY_CLASS):
+        raise ctypes.WinError(ctypes.get_last_error())
+    value = api.GetPriorityClass(handle)
+    if not value:
+        raise ctypes.WinError(ctypes.get_last_error())
+    if raise_priority:
+        require(value == subprocess.ABOVE_NORMAL_PRIORITY_CLASS, "Isolated priority change was not confirmed")
+    return value
 
 
 def verify(args, report):
@@ -724,6 +831,11 @@ def verify(args, report):
         try:
             report["stage"] = "isolated-engine"
             client, world, version = wait_for_child(carla, engine, (rpc, streaming, secondary), args.startup_timeout)
+            report["isolatedPriority"] = {
+                "requested": args.isolated_priority,
+                "before": isolated_engine_priority(engine),
+                "atStart": isolated_engine_priority(engine, raise_priority=args.isolated_priority == "above-normal"),
+            }
             client.set_timeout(8.)
             report.update(engineVersion=version, enginePid=engine.pid, worldId=str(world.id), ports=ports)
             report["stage"] = "isolated-http-services"
@@ -732,14 +844,21 @@ def verify(args, report):
             stack.callback(raw.shutdown)
             live = LiveSensorFrames()
             key = secrets.token_urlsafe(48)
-            sidecar = TestAlgorithm(witness, witness_lock, args.request_count)
+            sidecar = TestAlgorithm(witness, witness_lock, args.request_count, args.algorithm_http)
+            report["algorithmHttp"] = args.algorithm_http
             sidecar.speed_limited = args.continuous and (args.continuous_steps > 60 or args.compare_confirmation)
-            algorithm = ThreadingHTTPServer(("127.0.0.1", algorithm_port), sidecar.handler())
+            handler = sidecar.handler(http_mode=args.algorithm_http, connection_ids=sidecar.connection_ids)
+            algorithm = ThreadingHTTPServer(("127.0.0.1", algorithm_port), handler)
             stack.callback(algorithm.server_close)
             Thread(target=algorithm.serve_forever, daemon=True).start()
             stack.callback(algorithm.shutdown)
-            trace = GatewayTrace()
-            gateway, ego, sensors = make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, sidecar.speed_limited)
+            profile = None
+            if args.trace_advances:
+                from advance_profile import AdvanceProfile
+                profile = AdvanceProfile()
+            trace = GatewayTrace(profile)
+            gateway, ego, sensors = make_gateway(carla, world, raw, live, key, witness, witness_lock,
+                                                 trace, sidecar.speed_limited, stack)
             report.update(egoControlFixture="speed-gated low speed" if sidecar.speed_limited else "constant throttle",
                           leadDistanceM=30 if sidecar.speed_limited else 16,
                           gatewayCapacity={"commandLedger": 2048, "kernelReceipts": 512})
@@ -767,6 +886,7 @@ def verify(args, report):
             for name in ("SCENARIO", "REPLAY", "MANAGEMENT", "EVALUATION", "DATA_CENTER"):
                 platform_env[f"AW_HIL_{name}_DIR"] = str(directory / name.lower())
             platform_env["AW_HIL_GATEWAY_REQUEST_TIMEOUT"] = "2"
+            platform_env["AW_HIL_TRACE_CHECKPOINTS"] = "1" if args.trace_checkpoints else "0"
             platform_path = ROOT / "services/platform-api"
             command = [sys._base_executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
                        "--port", str(platform_port), "--log-level", "warning"]
@@ -799,11 +919,18 @@ def verify(args, report):
                 runs = (*comparisons, healthy, fault)
                 require(len({run["runId"] for run in runs}) == len({run["recordId"] for run in runs}) == len(runs),
                         "Continuous cases reused a Run identity")
+                connections = [n for run in runs for n in run["algorithmConnections"]]
+                require(len(connections) == len(set(connections)), "Algorithm connection crossed a Run boundary")
             else:
                 verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, report)
                 runs = (report,)
+            priority = report["isolatedPriority"]
+            priority["atStop"] = isolated_engine_priority(engine)
+            require(priority["atStart"] == priority["atStop"], "Isolated engine changed priority during the test")
             report["stage"] = "restart-replay"
             stop_child(platform)
+            if args.trace_checkpoints:
+                attach_checkpoint_timings(platform_log, runs)
             platform = spawn(command, platform_path, platform_log, platform_env)
             wait_http(platform_port, "/health", lambda: platform.poll() is None)
             require(listener_pids((platform_port,)) == {platform_port: {platform.pid}},
@@ -818,6 +945,11 @@ def verify(args, report):
                 run["replaySurvivesManagementRestart"] = True
             report.update(replaySurvivesManagementRestart=True, stage="complete", passed=True)
         except Exception:
+            if args.trace_checkpoints and platform_log.exists():
+                try:
+                    report["unverifiedCheckpointTraces"] = read_checkpoint_timings(platform_log)
+                except (OSError, ValueError, KeyError, RuntimeError, TypeError):
+                    report["checkpointTraceUnreadable"] = True
             for label, path in (("engineLogTail", engine_log), ("platformLogTail", platform_log)):
                 if path.exists():
                     with path.open("rb") as log:

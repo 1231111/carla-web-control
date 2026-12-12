@@ -344,10 +344,15 @@ class CameraDetector:
             with self._lock:
                 self._process = None
 
-    def snapshot(self):
+    def snapshot(self, *, session_only=False):
         with self._lock:
             self._prune_previews(self._monotonic())
-            result = deepcopy(self._result) if self._result is not None else {}
+            if session_only:
+                # EngineSessionService publishes detector timing, not the detections.
+                result = {key: self._result[key] for key in ("inference_ms", "input_age_ms")
+                          if self._result is not None and key in self._result}
+            else:
+                result = deepcopy(self._result) if self._result is not None else {}
             age = max(0., self._monotonic() - self._result_at) * 1000 if self._result_at is not None else None
             if age is not None:
                 age += result.get('input_age_ms', 0.)

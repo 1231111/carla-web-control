@@ -159,8 +159,10 @@ class ExecutionService:
                 if old["digest"] != digest:
                     raise ExecutionError("idempotency_conflict", "Command ID was already used with different content", 409)
                 return {**self._command_receipt(command_id), "replayed": True}
-            lease = self.kernel.snapshot()["lease"]
-            valid_stop = (body.get("action") == "stop" and lease is not None
+            # A lease snapshot here only establishes eligibility for the
+            # reserved stop slot. The kernel authorizes every command again.
+            lease = self.kernel.snapshot()["lease"] if body.get("action") == "stop" else None
+            valid_stop = (lease is not None
                 and body.get("leaseId") == lease["leaseId"] and type(body.get("fence")) is int
                 and body["fence"] == lease["fence"] and body.get("binding") == lease["binding"]
                 and body.get("expectedState") == lease["phase"] and lease["phase"] in {"READY", "RUNNING", "PAUSED"}
@@ -199,10 +201,14 @@ class ExecutionService:
         with self._lock:
             return self._command_receipt(command_id)
 
-    def status(self):
-        return {"enabled": self.enabled, **self.kernel.snapshot(),
+    def capability_status(self):
+        """Session observers need capabilities, never a copy of the lease ledger."""
+        return {"enabled": self.enabled,
             "providerCapabilities": {**self.provider.capabilities(),
-                "algorithmExecution": False, "rawRecording": False, "confirmedCommandLease": True},
+                "algorithmExecution": False, "rawRecording": False, "confirmedCommandLease": True}}
+
+    def status(self):
+        return {**self.capability_status(), **self.kernel.snapshot(),
             "mutationGate": self.gate.snapshot(), "controlPolicy": "external-step",
             "requestCount": len(self._ledger), "requestCapacity": self._capacity,
             "commandCount": len(self._commands), "commandCapacity": self._command_capacity}

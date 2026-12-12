@@ -152,6 +152,11 @@ class CarlaRuntimeProvider:
     def has_active_settings(self):
         return self._saved_settings is not None
 
+    def close_idle_transport(self):
+        """Kernel owns the idle command slot. Leave world and evidence intact."""
+        if self._sensor_algorithm is not None:
+            self._sensor_algorithm.close()
+
     def capabilities(self):
         return {"runLifecycle": True, "pause": True, "synchronousStep": True,
             "algorithmExecution": False, "rawRecording": False,
@@ -629,6 +634,7 @@ class CarlaRuntimeProvider:
                     if callable(getattr(self._baseline, "close", None)):
                         self._baseline.close()
                     if self._sensor_algorithm is not None:
+                        self._sensor_algorithm.close()
                         self._live_sensor_frames.close()
                     brake = self._control_factory(**FULL_BRAKE)
                     self._guard(binding, guard, ticket); wrote = True
@@ -691,6 +697,8 @@ class CarlaRuntimeProvider:
                         result["collisionStopRequired"] = True
                 if algorithm_step is not None:
                     result["algorithmStep"] = algorithm_step
+                if self._sensor_algorithm is not None and (target == "PAUSED" or result.get("collisionStopRequired")):
+                    self._sensor_algorithm.close()
                 if stages is not None:
                     mark("resultMs")
                     stages["totalMs"] = round((previous_stage - started) * 1000, 3)
@@ -698,6 +706,8 @@ class CarlaRuntimeProvider:
                 self._phase = target
                 return result
         except BaseException as error:
+            if self._sensor_algorithm is not None:
+                self._sensor_algorithm.close()
             if callable(getattr(initializing_baseline, "close", None)):
                 initializing_baseline.close()
             if wrote and callable(getattr(self._baseline, "close", None)):

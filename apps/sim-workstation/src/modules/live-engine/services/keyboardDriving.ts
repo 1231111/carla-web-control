@@ -1,4 +1,4 @@
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, shallowRef, watch, type Ref } from 'vue'
 import { liveEngineApi, type KeyboardSource, type ManualControl } from './liveEngine'
 import { readWheelDevice, readWheelInput, type WheelCalibration, type WheelDevice, type WheelInput } from './steeringWheel'
 
@@ -27,7 +27,8 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     if (!wheel.value) return { input: 'keyboard', angle: keyboardDirection.value * 180 }
     return wheelAngle.value === null ? null : { input: 'wheel', angle: wheelAngle.value }
   })
-  const pressed = new Set<string>()
+  const pressed = shallowReactive(new Set<string>())
+  const pressedActions = computed(() => new Set([...pressed].map(key => controls.get(key))))
   let session: { source: KeyboardSource; id: string; seq: number } | null = null
   let timer: ReturnType<typeof setInterval> | undefined, wheelFrame: number | undefined
   let wheelInput: WheelInput | null = null, lastSent: ManualControl = stop, lastSentAt = 0
@@ -35,14 +36,14 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
   let inFlight = false, pending = false, disposed = false
 
   function updateKeyboardDirection() {
-    const keys = new Set([...pressed].map(key => controls.get(key)))
+    const keys = pressedActions.value
     keyboardDirection.value = Number(keys.has('right')) - Number(keys.has('left'))
   }
 
   function command() {
     if (!enabled.value) return stop
     if (wheel.value) return wheelInput?.control ?? stop
-    const keys = new Set([...pressed].map(key => controls.get(key)))
+    const keys = pressedActions.value
     const forward = keys.has('forward'), reverse = keys.has('reverse')
     const steer = keyboardDirection.value * .45
     const braking = keys.has('brake') || (forward && reverse)
@@ -190,5 +191,5 @@ export function useManualDriving(source: Readonly<Ref<KeyboardSource | null>>, a
     document.removeEventListener('visibilitychange', visibility)
     document.removeEventListener('focusin', focus)
   })
-  return { enabled, stopping, toggle, steeringDisplay, wheelReverse, wheelPedalsIdle, toggleReverse, confirmedSession }
+  return { enabled, stopping, toggle, steeringDisplay, pressedActions, wheelReverse, wheelPedalsIdle, toggleReverse, confirmedSession }
 }

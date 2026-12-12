@@ -58,6 +58,7 @@ export interface RunRecord {
   algorithmLoop?: {
     state: 'running' | 'starting' | 'stopping' | 'paused' | 'stopped' | 'failed' | 'unknown' | 'cancelled' | 'reconciled-stop-required';
     completedSteps: number; maxSteps: number; stepP95Ms?: number | null; simulationDurationSec?: number;
+    stepWallMs?: number[]; totalWallMs?: number; checkpointFailures?: number;
     lastError?: string | null;
   };
   scenarioId: string | null; scenarioName: string | null;

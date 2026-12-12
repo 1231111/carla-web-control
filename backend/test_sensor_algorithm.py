@@ -11,6 +11,7 @@ import time
 import unittest
 from unittest.mock import patch
 import uuid
+import weakref
 
 from backend.application.runtime import sensor_algorithm as runtime
 from backend.application.runtime.execution_kernel import ExecutionNotApplied
@@ -120,6 +121,11 @@ class LiveSensorFramesTests(unittest.TestCase):
 class SensorAlgorithmTests(unittest.TestCase):
     def setUp(self):
         self.received = []
+        self.clients = []
+        self.disconnected = threading.Event()
+        self.reply_headers = []
+        self.length_delta = 0
+        self.drop_reply = False
         self.response = None
         self.release = threading.Event()
         self.trickling = threading.Event()
@@ -129,11 +135,21 @@ class SensorAlgorithmTests(unittest.TestCase):
             def log_message(self, *args):
                 pass
 
+            def finish(self):
+                try:
+                    super().finish()
+                finally:
+                    fixture.disconnected.set()
+
             def do_POST(self):
                 raw = self.rfile.read(int(self.headers["Content-Length"]))
                 length, = runtime.PACKET_LENGTH.unpack(raw[:4])
                 request = json.loads(raw[4:4 + length])
+                fixture.clients.append(self.client_address)
                 fixture.received.append((self.path, self.headers, request, raw[4 + length:]))
+                if fixture.drop_reply:
+                    self.close_connection = True
+                    return
                 if self.path == "/slow":
                     fixture.release.wait(1.)
                 if self.path == "/redirect":
@@ -147,8 +163,13 @@ class SensorAlgorithmTests(unittest.TestCase):
                 raw = fixture.response(result) if fixture.response else json.dumps(result).encode()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
-                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Content-Length", str(len(raw) + fixture.length_delta))
+                for key, value in fixture.reply_headers:
+                    self.send_header(key, value)
                 self.end_headers()
+                if fixture.reply_headers or fixture.length_delta:
+                    # Malformed framing fixtures deliberately end the stream.
+                    self.close_connection = True
                 try:
                     if self.path == "/trickle":
                         fixture.trickling.set()
@@ -161,6 +182,7 @@ class SensorAlgorithmTests(unittest.TestCase):
                 except OSError:
                     pass
 
+        self.handler = Handler
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": .01}, daemon=True)
         worker.start()
@@ -185,7 +207,213 @@ class SensorAlgorithmTests(unittest.TestCase):
                 "endpoint": self.origin + path, "sensors": ["radar", "lidar"] if kinds is None else kinds}}
 
     def algorithm(self, path="/algorithm"):
-        return runtime.SensorAlgorithm(self.config(path), self.binding, self.buffer)
+        algorithm = runtime.SensorAlgorithm(self.config(path), self.binding, self.buffer)
+        self.addCleanup(algorithm.close)
+        return algorithm
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_single_daemon_reused_until_close_or_failure_for_both_http_versions(self):
+        workers = []
+        post = runtime.SensorAlgorithm._post
+
+        def record_thread(*args):
+            workers.append(threading.current_thread())
+            return post(*args)
+
+        with patch.object(runtime.SensorAlgorithm, "_post", record_thread):
+            for version in ("HTTP/1.0", "HTTP/1.1"):
+                self.handler.protocol_version = version
+                algorithm = self.algorithm()
+                for _ in range(3):
+                    result = algorithm.step(100, 10., ego())
+                    self.assertEqual(result["observation"]["sensorAlgorithm"]["state"], "applied")
+                self.assertEqual(len(set(workers[-3:])), 1)
+                self.assertTrue(workers[-1].daemon)
+                algorithm.close()
+                workers[-1].join(1.)
+                self.assertFalse(workers[-1].is_alive())
+                self.response = lambda _: b"{}"
+                self.assertEqual(algorithm.step(100, 10., ego())["control"], runtime.SAFE_STOP_CONTROL)
+                self.response = None
+                self.assertIsNot(workers[-2], workers[-1])
+                workers[-1].join(1.)
+                self.assertFalse(workers[-1].is_alive())
+        self.assertEqual(len(set(workers)), 4)
+        self.assertEqual(len(self.received), 8)
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_idle_worker_releases_run_and_socket_when_owner_is_dropped(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        workers = []
+        post = runtime.SensorAlgorithm._post
+
+        def record_thread(*args):
+            workers.append(threading.current_thread())
+            return post(*args)
+
+        with patch.object(runtime.SensorAlgorithm, "_post", record_thread):
+            algorithm = runtime.SensorAlgorithm(self.config(), self.binding, self.buffer)
+            owner = weakref.ref(algorithm)
+            self.assertEqual(algorithm.step(100, 10., ego())["observation"]["sensorAlgorithm"]["state"], "applied")
+            del algorithm
+        workers[0].join(1.)
+        self.assertIsNone(owner())
+        self.assertFalse(workers[0].is_alive())
+        self.assertTrue(self.disconnected.wait(1.))
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_worker_submission_failure_releases_slot_without_sending(self):
+        algorithm = self.algorithm()
+        with patch.object(runtime.SerialWorker, "submit", side_effect=RuntimeError("worker unavailable")):
+            result = algorithm.step(100, 10., ego())
+        self.assertEqual(result["control"], runtime.SAFE_STOP_CONTROL)
+        self.assertEqual(result["observation"]["sensorAlgorithm"]["reason"], "algorithm-transport-error")
+        self.assertEqual(self.received, [])
+        self.assertEqual(algorithm.step(100, 10., ego())["observation"]["sensorAlgorithm"]["state"], "applied")
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_http11_reuses_exact_run_only_and_close_releases_the_socket(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        algorithm = self.algorithm()
+        for kind in IDENTITIES:
+            self.assertTrue(ingest(self.buffer, kind, frame=101, timestamp=10.05))
+        for frame, sim in ((100, 10.), (101, 10.05)):
+            result = algorithm.step(frame, sim, ego())
+            self.assertEqual(result["observation"]["sensorAlgorithm"]["state"], "applied")
+        self.assertEqual(self.clients[0], self.clients[1])
+        self.assertNotEqual(self.received[0][2]["requestId"], self.received[1][2]["requestId"])
+        self.assertEqual([row[2]["frame"] for row in self.received], [100, 101])
+        algorithm.close()
+        self.assertTrue(self.disconnected.wait(1.))
+        algorithm.close()
+        self.assertEqual(algorithm.step(101, 10.05, ego())["observation"]["sensorAlgorithm"]["state"], "applied")
+        self.assertNotEqual(self.clients[1], self.clients[2])
+        self.buffer.close()
+        self.binding = binding()
+        self.buffer.begin(self.binding, 100, ["lidar", "radar"])
+        for kind in IDENTITIES:
+            self.assertTrue(ingest(self.buffer, kind))
+        self.assertEqual(self.algorithm().step(100, 10., ego())["observation"]["sensorAlgorithm"]["state"], "applied")
+        self.assertNotEqual(self.clients[2], self.clients[3])
+        self.assertNotEqual(self.received[2][2]["runId"], self.received[3][2]["runId"])
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_short_responses_keep_http10_and_connection_close_compatible(self):
+        for version, headers in (("HTTP/1.0", []), ("HTTP/1.1", [("Connection", "close")])):
+            self.handler.protocol_version = version
+            self.reply_headers = headers
+            algorithm = self.algorithm()
+            for _ in range(2):
+                result = algorithm.step(100, 10., ego())
+                self.assertEqual(result["observation"]["sensorAlgorithm"]["state"], "applied")
+            self.assertNotEqual(self.clients[-1], self.clients[-2])
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_http11_dropped_reply_does_not_retry_the_post(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        algorithm = self.algorithm()
+        self.assertEqual(algorithm.step(100, 10., ego())["observation"]["sensorAlgorithm"]["state"], "applied")
+        self.drop_reply = True
+        result = algorithm.step(100, 10., ego())
+        self.assertEqual(result["observation"]["sensorAlgorithm"]["reason"], "algorithm-transport-error")
+        self.assertEqual(result["control"], runtime.SAFE_STOP_CONTROL)
+        self.assertEqual(len(self.received), 2)
+        self.assertEqual(self.clients[0], self.clients[1])
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_http11_close_during_validation_invalidates_the_pending_decision(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        algorithm = self.algorithm()
+        validate = runtime._validate_reply
+
+        def close_before_commit(reply, request):
+            algorithm.close()
+            return validate(reply, request)
+
+        with patch.object(runtime, "_validate_reply", close_before_commit):
+            result = algorithm.step(100, 10., ego())
+        self.assertEqual(result["control"], runtime.SAFE_STOP_CONTROL)
+        self.assertEqual(result["observation"]["sensorAlgorithm"]["reason"], "algorithm-transport-error")
+        self.assertTrue(self.disconnected.wait(1.))
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_late_validation_never_closes_the_resumed_generations_transport(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        algorithm = self.algorithm()
+        ready, release = threading.Event(), threading.Event()
+        validate = runtime._validate_reply
+        previous = []
+
+        def pause_first_response(reply, request):
+            if not ready.is_set():
+                ready.set()
+                release.wait(1.)
+            return validate(reply, request)
+
+        with patch.object(runtime, "_validate_reply", pause_first_response):
+            caller = threading.Thread(target=lambda: previous.append(algorithm.step(100, 10., ego())))
+            caller.start()
+            try:
+                self.assertTrue(ready.wait(1.))
+                algorithm.close()
+                current = algorithm.step(100, 10., ego())
+                self.assertEqual(current["observation"]["sensorAlgorithm"]["state"], "applied")
+            finally:
+                release.set()
+                caller.join(1.)
+        self.assertEqual(previous[0]["observation"]["sensorAlgorithm"]["state"], "safe-stop")
+        self.assertEqual(algorithm.step(100, 10., ego())["observation"]["sensorAlgorithm"]["state"], "applied")
+        self.assertNotEqual(self.clients[0], self.clients[1])
+        self.assertEqual(self.clients[1], self.clients[2])
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_truncated_body_with_otherwise_valid_json_is_rejected(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        self.length_delta = 1
+        result = self.algorithm().step(100, 10., ego())
+        self.assertEqual(result["observation"]["sensorAlgorithm"]["reason"], "algorithm-response-invalid")
+        self.assertEqual(result["control"], runtime.SAFE_STOP_CONTROL)
+        self.assertEqual(len(self.clients), 1)
+
+    @patch.object(runtime, "STEP_BUDGET_SEC", .5)
+    def test_http11_invalid_decision_or_ambiguous_framing_discards_connection(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        algorithm = self.algorithm()
+        for headers in ([], [("Content-Length", "17")], [("Transfer-Encoding", "chunked")],
+                        [("Content-Type", "application/json")]):
+            self.disconnected.clear()
+            self.reply_headers = headers
+            self.response = None if headers else lambda reply: json.dumps({**reply, "frame": 99}).encode()
+            result = algorithm.step(100, 10., ego())
+            self.assertEqual(result["observation"]["sensorAlgorithm"]["reason"], "algorithm-response-invalid")
+            self.assertEqual(result["control"], runtime.SAFE_STOP_CONTROL)
+            self.assertTrue(self.disconnected.wait(1.))
+        self.assertEqual(len(set(self.clients)), 4)
+
+    def test_http11_worker_finishing_after_deadline_cannot_publish_a_socket(self):
+        self.handler.protocol_version = "HTTP/1.1"
+        algorithm = self.algorithm()
+        read = runtime.http.client.HTTPResponse.read
+        complete = threading.Event()
+
+        def delayed_read(response, *args):
+            result = read(response, *args)
+            complete.set()
+            self.release.wait(1.)
+            return result
+
+        with patch.object(runtime.http.client.HTTPResponse, "read", delayed_read), patch.object(runtime, "STEP_BUDGET_SEC", .2):
+            result = algorithm.step(100, 10., ego())
+        self.assertTrue(complete.is_set())
+        self.assertEqual(result["observation"]["sensorAlgorithm"]["reason"], "sensor-deadline-expired")
+        self.release.set()
+        self.assertTrue(runtime.SensorAlgorithm._inflight.acquire(timeout=1.))
+        runtime.SensorAlgorithm._inflight.release()
+        self.assertTrue(self.disconnected.wait(1.))
+        with patch.object(runtime, "STEP_BUDGET_SEC", .5):
+            result = algorithm.step(100, 10., ego())
+        self.assertEqual(result["observation"]["sensorAlgorithm"]["state"], "applied")
+        self.assertNotEqual(self.clients[0], self.clients[1])
 
     def test_loopback_http_request_proves_bytes_and_returns_only_correlated_evidence(self):
         algorithm = self.algorithm()

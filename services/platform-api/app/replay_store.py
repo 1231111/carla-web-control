@@ -18,6 +18,8 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Protocol
 
+from . import checkpoint_timing
+
 logger = logging.getLogger(__name__)
 
 REPLAY_FILE_FORMAT = "aw-hil-replay-file"
@@ -72,24 +74,45 @@ def replay_summary(record: dict) -> dict:
     return result
 
 
-def write_replay_json(path: Path, payload: dict) -> None:
-    """Commit a complete JSON file without sharing a temporary file name."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+def write_replay_json(path: Path, payload: dict, *, max_bytes: int | None = None) -> None:
+    """Commit one bounded checkpoint or stream a full replay atomically."""
+    encoded = None
+    if max_bytes is not None:
+        # Avoid json.dump's per-token writes on the synchronous Run path.
+        encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        if len(encoded) > max_bytes:
+            raise ValueError("CARLA replay evidence exceeds the storage limit")
+    checkpoint_timing.mark("encode")
+    if not path.parent.is_dir():
+        path.parent.mkdir(parents=True, exist_ok=True)
     tmp = None
     try:
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent,
+        with NamedTemporaryFile(mode="wb" if encoded is not None else "w",
+                                encoding=None if encoded is not None else "utf-8", dir=path.parent,
                                 prefix=f".{path.name}.", suffix=".tmp", delete=False) as out:
             tmp = Path(out.name)
-            json.dump(payload, out, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+            checkpoint_timing.mark("openTemp")
+            if encoded is not None:
+                out.write(encoded)
+            else:
+                # Stream directly to the underlying text file. json.dump
+                # calls write for every token in a full replay.
+                json.dump(payload, out.file, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
             out.flush()
+            checkpoint_timing.mark("writeFlush")
             os.fsync(out.fileno())
+            checkpoint_timing.mark("fileSync")
+        checkpoint_timing.mark("closeTemp")
         os.replace(tmp, path)
+        checkpoint_timing.mark("replace")
+        tmp = None
         if os.name != "nt":
             directory = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY)
             try:
                 os.fsync(directory)
             finally:
                 os.close(directory)
+            checkpoint_timing.mark("directorySync")
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)

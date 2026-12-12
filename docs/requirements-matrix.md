@@ -359,3 +359,6 @@
 | 新版技术要求 2.4 | CARLA 路面摩擦系数 0.1–0.9 生效 | 未通过 | 原生轮胎接触、滑行及两车型的车轮倍率制动对照有实测，参数化场景的路面摩擦输入仍为未应用请求。[原生动力学](verification/world-dynamics-2026-12-10/native-chaos.json) · [车轮倍率对照](verification/native-wheel-grip-2026-12-11.json) |
 | §70 / 新版技术要求 2.1.2、2.4 | 传感器精度来源、雷达时钟与观测身份 | 生产标定待验 | Demo 和 CARLA 精度独立报告。直连雷达使用原生世界时间和传感器代次，同帧诊断单独标识。真实感知 RMSE 需要对照标定过的目标几何、采样时刻与采集位姿。 |
 | §71 / 仿真执行 | 仅用 CARLA 执行新 Run，旧记录保留其来源 | 现场只读及软件回归验证 | Windows 一键启动保留现有 CARLA 世界。实测真实相机、LiDAR、场景编辑、历史回放。旧 Demo 执行接口退役。真实精度、原生 Run 性能和 HIL 仍按各自证据验收。 |
+| §72 / WS 驾驶 HUD | 油门与刹车回读、本地按键独立高亮 | 现场只读及隔离交互验证通过 | [现场截图](verification/driving-pedals-2026-12-12.png) 与自车 27 的 0% / 100% 回读一致。LivePresentation 和 live-integration 覆盖按键先于回读、百分比、非法值、同源保留与换源清空。未下发现场车控。 |
+| §73 / RUN 实时闭环 | 20 Hz 逐步时序和异常批次判定、会话与归档优化 | 软件验证通过，隔离复验未达持续 20 Hz | [优化报告](verification/hil-optimization-2026-12-12.md) · [历史复核](verification/hil-timing-recheck-2026-12-12.json) · [隔离重试](verification/hil-isolated-retry-2026-12-12.json)。V1.2.27 基线三轮 720 步有 5 步超期，附加计时轮另有 3 步超期。临时连接复用实验仅 1/2 批满足时序。八轮错帧停车及重启复读通过。无实物台架证据。 |
+| §73.1 / RUN 通信及归档 | 同 Run 算法连接、同一步网关连接、管理端确认细分 | 常规测试 2/3 批达到时序要求，持续验收未通过 | [复验报告](verification/hil-transport-and-checkpoints-2026-12-12.md) · [证据](verification/hil-transport-and-checkpoints-2026-12-12.json)。常规三批 720 步中 2 步超期。独立诊断组另有 1 步超期。旧协议、暂停、断链不重发、满制动和重启复读已核验，实物台架待验。 |

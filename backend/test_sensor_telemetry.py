@@ -209,8 +209,8 @@ class BootstrapTelemetryIntegrationTests(unittest.TestCase):
         token = self.cache.register("camera", 26, 25, requires_ego=False)
         state.camera_view_registration = ("77", token)
         self.ns.update(connection_health_snapshot=lambda *a, **k: {"connected": True},
-                       latest_sensor_telemetry_snapshot=lambda: {}, Response=Response,
-                       _camera_detector=SimpleNamespace(snapshot=lambda: {}))
+                       latest_sensor_telemetry_snapshot=lambda **kwargs: {}, Response=Response,
+                       _camera_detector=SimpleNamespace(snapshot=lambda **kwargs: {}))
         load_functions(self.path, {"telemetry_source_matches", "camera_view_source", "sensor_channel_snapshot"}, self.ns)
         channel = self.ns["sensor_channel_snapshot"]()["sensor_session"]
         self.assertFalse(channel["active"])
@@ -320,10 +320,10 @@ class BootstrapTelemetryIntegrationTests(unittest.TestCase):
         self.ns["sensor_telemetry_snapshot"] = lambda **kwargs: received.append(kwargs) or {"sensors": {}}
         load_functions(self.path, {"latest_sensor_telemetry_snapshot"}, self.ns)
         self.assertEqual(self.ns["latest_sensor_telemetry_snapshot"](), {"sensors": {}})
-        self.assertEqual(received, [{"connected": True}])
+        self.assertEqual(received, [{"connected": True, "session_only": False}])
         self.state.runtime_cache["rpc_port_open"] = False
         self.ns["latest_sensor_telemetry_snapshot"]()
-        self.assertEqual(received[-1], {"connected": False})
+        self.assertEqual(received[-1], {"connected": False, "session_only": False})
 
     def test_fast_session_requires_local_rpc_health_even_when_old_actors_remain(self):
         self.state.world = SimpleNamespace(id=123)
@@ -331,8 +331,8 @@ class BootstrapTelemetryIntegrationTests(unittest.TestCase):
         self.state.runtime_cache = {"rpc_port_open": True}
         self.ns["runtime_status"] = lambda: self.fail("Fast channel must not probe the engine")
         self.ns["connection_health_snapshot"] = lambda runtime, **kwargs: {"connected": runtime["rpc_port_open"]}
-        self.ns["latest_sensor_telemetry_snapshot"] = lambda: {"sensors": {}}
-        self.ns["_camera_detector"] = SimpleNamespace(snapshot=lambda: {"status": "waiting"})
+        self.ns["latest_sensor_telemetry_snapshot"] = lambda **kwargs: {"sensors": {}}
+        self.ns["_camera_detector"] = SimpleNamespace(snapshot=lambda **kwargs: {"status": "waiting"})
         self.ns["_realtime_cache"] = SimpleNamespace(read_vehicle=lambda: {
             "ego": {"id": 10}, "connected": True,
             "status_freshness": {"sequence": 7, "age_ms": 123}})

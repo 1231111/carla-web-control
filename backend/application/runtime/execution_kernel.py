@@ -13,6 +13,7 @@ from concurrent.futures import Future
 from copy import deepcopy
 import hashlib
 import json
+import logging
 import math
 import re
 import threading
@@ -21,6 +22,7 @@ from typing import Callable, Protocol
 import uuid
 
 from .engine_session import JS_SAFE_INTEGER, UINT64_MAX
+from .serial_worker import SerialWorker
 
 
 class ExecutionError(RuntimeError):
@@ -147,6 +149,20 @@ class ExecutionKernel:
         self._lock = threading.RLock()
         self._lease, self._inflight, self._fence = None, None, 0
         self._receipts = {}
+        self._advances = SerialWorker("engine-execution-command")
+
+    def _retire_workers(self):
+        # Called with the kernel lock held. An in-flight native call owns its
+        # own cleanup until it finishes, including after a waiter times out.
+        if self._inflight is not None:
+            return
+        self._advances.close()
+        cleanup = getattr(self._provider, "close_idle_transport", None)
+        if cleanup is not None:
+            try:
+                cleanup()
+            except Exception:
+                logging.getLogger(__name__).exception("Could not release idle provider transport")
 
     def _session(self):
         try:
@@ -182,11 +198,13 @@ class ExecutionKernel:
                 _fail("source_changed", "Gateway/world/Actor/sensor generation changed")
         except ExecutionError as exc:
             lease["invalidReason"] = exc.code
+            self._retire_workers()
             raise
         if lease["invalidReason"]:
             _fail("lease_invalid", "Lease was invalidated; it cannot be revived")
         if expiry and self._mono() >= lease["expiresMono"]:
             lease["invalidReason"] = "lease_expired"
+            self._retire_workers()
             _fail("lease_expired", "World lease expired")
         if action is not None:
             try:
@@ -194,6 +212,7 @@ class ExecutionKernel:
             except ExecutionError as exc:
                 if invalidate_unsupported:
                     lease["invalidReason"] = exc.code
+                    self._retire_workers()
                 raise
         return lease
 
@@ -234,6 +253,7 @@ class ExecutionKernel:
                 _fail("stop_required", "A running or unknown execution cannot relinquish world ownership")
             if release_owner is not None:
                 release_owner()
+            self._retire_workers()
             self._lease = None
             return {"released": True}
 
@@ -320,6 +340,8 @@ class ExecutionKernel:
                         lease["phase"] = target
                         receipt.update(status="succeeded", result=deepcopy(result), code=None, completedAfterDeadline=late)
                         self._inflight = None
+                        if "leaseConfirmation" not in receipt:
+                            self._retire_workers()
                         future.set_result(deepcopy(receipt))
                 except BaseException as exc:
                     # The trusted provider runs on this thread boundary.
@@ -340,9 +362,16 @@ class ExecutionKernel:
                         if uncertain:
                             lease["phase"] = "UNKNOWN"
                         self._inflight = None
+                        self._retire_workers()
                         future.set_result(deepcopy(entry["receipt"]))
             try:
-                threading.Thread(target=run, daemon=True, name="engine-execution-command").start()
+                # The admission lock and _inflight remain the only command
+                # slot. Reuse a thread only across successive owned advances.
+                if action == "advance":
+                    self._advances.submit(run)
+                else:
+                    self._advances.close()
+                    threading.Thread(target=run, daemon=True, name="engine-execution-command").start()
             except Exception:
                 entry["receipt"].update(status="rejected", code="worker_unavailable")
                 self._inflight = None
@@ -354,11 +383,13 @@ class ExecutionKernel:
             with self._lock:
                 if not future.done():
                     entry["receipt"].update(status="unknown", code="response_deadline")
+                    self._advances.close()
                 return deepcopy(entry["receipt"])
         except asyncio.CancelledError:
             with self._lock:
                 if not future.done():
                     entry["receipt"].update(status="unknown", code="waiter_cancelled")
+                    self._advances.close()
             raise
 
     def observe_clock(self, lease_id, fence):
@@ -367,6 +398,7 @@ class ExecutionKernel:
             session, identity = self._session()
             if identity != {key: lease["binding"][key] for key in ("gatewayId", "source", "sensors")}:
                 lease["invalidReason"] = "source_changed"
+                self._retire_workers()
                 _fail("source_changed", "Clock source changed during local observation")
             clock = session.get("clock") or {}
             frame, sim_time, age = (clock.get(key) for key in ("frame", "simulationTime", "ageMs"))

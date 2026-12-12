@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import os
 import unittest
 import uuid
 from pathlib import Path
@@ -11,7 +12,7 @@ from unittest.mock import patch
 from app import main
 from app.carla_collision_evidence import COLLISION_SCHEMA, validate_collision_evidence
 from app.carla_raw_sensors import RAW_SENSOR_SCHEMA, validate_raw_sensor_summary
-from app.carla_run_archive import FRAME_SCHEMA, CarlaRunArchive, recover_carla_archives
+from app.carla_run_archive import FRAME_SCHEMA, MAX_JSON_BYTES, CarlaRunArchive, recover_carla_archives, write_replay_json
 from app.data_center import build_archive_record, build_catalog, build_lineage
 from app.replay_store import JsonFileReplayStore
 from app.sensor_rest_contract import SENSOR_FORMATS, SENSOR_REST_RUNTIME
@@ -97,6 +98,56 @@ class CarlaRunArchiveTests(unittest.IsolatedAsyncioTestCase):
         self.store = JsonFileReplayStore(directory.name)
         self.record, self.start = run_fixture()
         self.archive = CarlaRunArchive(self.store, self.record, self.start)
+
+    def test_checkpoint_bytes_match_replay_json_and_frame_is_durable_before_publication(self):
+        self.bind_sensor_algorithm()
+        self.archive.append(sensor_step_receipt(self.record, 101, 500.05, "priming"))
+        receipt = sensor_step_receipt(self.record, 102, 500.10, "applied")
+        row = {"commandId": receipt["commandId"], "recordedFrame": receipt["result"]["recordedFrame"],
+               "algorithmStep": receipt["result"]["algorithmStep"]}
+        expected = json.dumps(row, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+        target = self.archive.directory / "frame-0000000000000102.json"
+        order = []
+        sync, replace = os.fsync, os.replace
+
+        def synced(fd):
+            sync(fd)
+            order.append("sync")
+
+        def publish(tmp, path):
+            self.assertEqual(Path(tmp).read_bytes(), expected)
+            self.assertEqual(path, target)
+            replace(tmp, path)
+            order.append("replace")
+
+        with patch("app.replay_store.os.fsync", side_effect=synced), patch("app.replay_store.os.replace", side_effect=publish):
+            self.archive.append(receipt)
+        self.assertEqual(order, ["sync", "replace"] + ([] if os.name == "nt" else ["sync"]))
+        self.assertEqual(target.read_bytes(), expected)
+        self.assertEqual(self.archive.frames_written, 2)
+
+    def test_failed_frame_sync_or_replace_does_not_advance_checkpoint_or_leave_temporary_files(self):
+        self.archive.append(step_receipt(self.record))
+        before = {path: path.read_bytes() for path in self.archive.directory.iterdir()}
+        for operation in ("fsync", "replace"):
+            with self.subTest(operation=operation), patch("app.replay_store.os." + operation, side_effect=OSError(operation)):
+                with self.assertRaisesRegex(OSError, operation):
+                    self.archive.append(step_receipt(self.record, 102, 500.10))
+                self.assertEqual(self.archive.frames_written, 1)
+                self.assertEqual({path: path.read_bytes() for path in self.archive.directory.iterdir()}, before)
+
+    def test_checkpoint_limit_counts_utf8_bytes_and_does_not_limit_whole_replays(self):
+        path = self.archive.directory / "manifest.json"
+        write_replay_json(path, {"name": "车辆\n回放"})
+        before = path.read_bytes()
+        self.assertEqual(before, '{"name":"车辆\\n回放"}'.encode("utf-8"))
+        label = "车" * (MAX_JSON_BYTES // 2)
+        for invalid in (label, float("nan")):
+            with self.assertRaises(ValueError):
+                write_replay_json(path, {"name": invalid})
+            self.assertEqual(path.read_bytes(), before)
+        self.store.save({"runId": self.record["runId"], "scenarioName": label})
+        self.assertEqual(self.store.load(self.record["runId"])["scenarioName"], label)
 
     async def test_native_collision_evidence_recovers_and_fails_zero_collision_gate_even_without_renderable_ego(self):
         self.archive = CarlaRunArchive(self.store, self.record, {**self.start, "collisionSensorId": 45})

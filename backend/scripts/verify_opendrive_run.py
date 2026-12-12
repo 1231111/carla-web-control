@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from urllib.request import Request
 import uuid
 
+from loop_timing import STEP_BUDGET_MS, meets_realtime_20hz
 from verify_sensor_algorithm import (
     KINDS, OPENER, RESPONSE_PLAN, SCHEMA, TestAlgorithm, http, open_run, read_replay,
     replay_digest, require, timing_stats,
@@ -173,7 +174,8 @@ def ready_sensor_source(gateway, world, ego):
 
 def verify_loop(management, gateway, key, world, ego, endpoint, report, steps):
     """Exercise the real gateway and management services using a bounded test controller."""
-    report.update(stage="native-sensor-cadence", requestedSteps=steps, fixtureController="speed-gated local test sidecar")
+    report.update(stage="native-sensor-cadence", requestedSteps=steps, fixtureController="speed-gated local test sidecar",
+                  realTime20Hz=False)
     report["nativeSensorCadence"] = ready_sensor_source(gateway, world, ego)
     sidecar = ArchiveCheckedAlgorithm()
     with ThreadingHTTPServer(("127.0.0.1", urlsplit(endpoint).port), sidecar.handler()) as server:
@@ -241,7 +243,7 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
     step_times, timing_stages = loop["stepWallMs"], loop["stageTimingsMs"]
     timing = timing_stats(step_times) if step_times else None
     full_hz = completed * 1000 / loop["totalWallMs"] if loop["totalWallMs"] else None
-    deadline_misses = sum(value > DT * 1000 for value in step_times)
+    deadline_misses = sum(value > STEP_BUDGET_MS for value in step_times)
     functional_completion = (completed == steps and terminal["state"] == "STOPPED" and loop["state"] == "stopped"
                              and not loop["lastError"] and loop["checkpointFailures"] == 0 and not sidecar.errors
                              and len(sidecar.requests) == steps - 1)
@@ -250,8 +252,7 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
                   lastDecision=terminal.get("lastSensorAlgorithmDecision"),
                   simulationDurationSec=loop["simulationDurationSec"], totalWallMs=loop["totalWallMs"],
                   effectiveFullLoopHz=full_hz, confirmedStepWallMs=timing, sidecarRequestCount=len(sidecar.requests),
-                  sidecarErrors=sidecar.errors, deadlineMisses=deadline_misses,
-                  realTime20Hz=(functional_completion and full_hz is not None and full_hz >= 20 and deadline_misses == 0))
+                  sidecarErrors=sidecar.errors, deadlineMisses=deadline_misses)
     if timing_stages:
         report["stageTimingStatsMs"] = {key: timing_stats([row[key] for row in timing_stages])
                                         for key, value in timing_stages[0].items() if type(value) in (int, float)}
@@ -347,6 +348,7 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
     movement = start.distance(ego.get_transform().location)
     require(safe_stop or movement > .05, "The applied test controller did not move the native vehicle")
     report.update(stage="complete", passed=functional_completion, safeStopVerified=safe_stop,
+                  realTime20Hz=meets_realtime_20hz(loop, expected_steps=steps, functional_completion=functional_completion),
                   vehicleMovementM=movement, restoredNativeSettings=True,
                   leaseReleased=True, replaySha256=replay_digest(replay), sensorAlgorithmCoverage=expected_coverage,
                   verifiedRawSamples=counts, authenticatedSampleSha256=checked_digests,

@@ -183,7 +183,7 @@ class SensorTelemetry:
             self._errors.pop(kind, None)
             return True
 
-    def snapshot(self, *, configs, actor_ids, ego_id, connected):
+    def snapshot(self, *, configs, actor_ids, ego_id, connected, session_only=False):
         now, monotonic_now = self._clock(), self._monotonic()
         sensors = {}
         with self._lock:
@@ -200,7 +200,7 @@ class SensorTelemetry:
                         "measurement_time": None, "sensor_id": token[0] if valid else None,
                         "parent_id": token[1] if valid else None,
                         "generation": token[2] if valid else None, "measured_hz": None,
-                        "config": deepcopy(source["config"]) if valid else {}, "values": {}, "message": None}
+                        "config": source["config"].copy() if valid else {}, "values": {}, "message": None}
                 if kind == "ultrasonic" or configured is None:
                     item.update(status="not_connected", message="当前未接入此传感器")
                 elif not configured.get("enabled", True):
@@ -211,7 +211,11 @@ class SensorTelemetry:
                         item.update(status="fault", message=self._errors[kind])
                 else:
                     if frame is not None:
-                        item.update({key: deepcopy(value) for key, value in frame.items() if key != "_monotonic"})
+                        if session_only:
+                            # Session guards use the frame identity and age, not the displayed returns.
+                            item["frame"] = frame["frame"]
+                        else:
+                            item.update({key: deepcopy(value) for key, value in frame.items() if key != "_monotonic"})
                         item["age_ms"] = round(age * 1000, 1)
                         timing = sensor_timing(item["config"], self._stale_after * 1000)
                         item["timing"] = timing

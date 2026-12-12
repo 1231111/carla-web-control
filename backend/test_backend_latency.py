@@ -187,9 +187,9 @@ class BackendLatencyTests(unittest.TestCase):
         state = NS(world=NS(id=77), ego=NS(id=26), camera=NS(id=32), runtime_cache={})
         ns = {'state': state, 'time': time,
               'connection_health_snapshot': lambda *args, **kwargs: {'connected': True},
-              '_camera_detector': NS(snapshot=lambda: {}),
+              '_camera_detector': NS(snapshot=lambda **kwargs: {}),
               '_fast_vehicle_cache': NS(read_vehicle=lambda: {'world_id': '77', 'ego': {'id': 26}})}
-        def changed():
+        def changed(*, session_only):
             state.world = NS(id=88)
             return {'sensors': {'camera': {'sensor_id': 32, 'parent_id': 26}}}
         ns['latest_sensor_telemetry_snapshot'] = changed

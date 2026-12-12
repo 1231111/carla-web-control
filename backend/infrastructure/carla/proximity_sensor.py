@@ -622,10 +622,10 @@ class ProximitySensor:
                         self._sample, self._sample_at = sample, completed
             stop.wait(max(.01, period - (completed - started)))
 
-    def read(self):
+    def read(self, *, session_only=False):
         now = self._monotonic()
         with self._lock:
-            binding, sample = self._binding, deepcopy(self._sample)
+            binding, sample = self._binding, self._sample
             age = round(max(0, now - self._sample_at) * 1000, 1) if self._sample_at is not None else None
             token = binding[0] if binding is not None else None
             period_ms = 1000 / self.config["configured_hz"]
@@ -650,7 +650,10 @@ class ProximitySensor:
                 result["execution_isolation"] = "subprocess"
                 result["worker_pid"] = self._process.pid if self._process is not None and self._process.poll() is None else None
             if sample is not None and state in {"live", "delayed", "stale"}:
-                result.update(sample)
+                if session_only:
+                    result["frame"] = sample.get("frame")
+                else:
+                    result.update(deepcopy(sample))
                 duration = sample["values"].get("scan_duration_ms", 0)
                 if duration > delay_after_ms:
                     if result["status"] == "live":

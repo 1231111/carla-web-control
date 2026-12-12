@@ -1658,3 +1658,33 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 现场使用 `start_all.bat carla --no-browser` 核对 2000、8000、8001、5173。管理端和网关已重载，CARLA 1.0 引擎进程 29028、世界 `1816596778279081787`、自车 27、相机 37 保留。1920×1080 浏览器只读验证真实 1280×720 相机、15,999 点 LiDAR、同源精度状态、场景编辑页及 307 条历史回放列表，并成功读取一条回放，0 页面异常和写请求。
 
 管理端 467 项、网关 560 项、工作站 917 项和 Windows 启动器 45 项通过。TypeScript 类型检查、生产构建和 Compose 配置校验通过。原招标浏览器验证脚本改用隔离的离线管理服务，20 条路由及 5 组业务检查通过。该轮现场只读验证不计入完整原生 Run 性能验收。[整体验收报告](verification/production-acceptance-2026-12-10.md)
+
+### V1.2.26 §72 驾驶 HUD 踏板与本地按键（2026-12-12）
+
+- 用户要求在驾驶指标下显示油门、刹车及百分比。Vue 工作站仅采用当前世界、自车、来源和时效有效的控制回读。每项独立保留，保留期间标出状态并固定条长，换源清空。人工接管处按本地按键即时高亮，控制参数、续控、失焦释放和方向盘 SVG 保持原样。无后端、API、传感器配置、数据库或依赖变动。
+- 修改 `apps/sim-workstation/src/modules/live-engine/` 下的 `models/presentation/drivingMetrics.mjs`、`components/LiveDrivingViewport.vue`、`components/ManualTakeover.vue`、`services/keyboardDriving.ts`、`components/LivePresentation.test.ts`、`views/live-integration.test.ts`。同步工作站 `dist/` 构建产物、总规格、假设、需求矩阵和本文。另附[实机视口上部截图](verification/driving-pedals-2026-12-12.png)及[车辆与 HIL 评估](verification/vehicle-hil-readiness-2026-12-12.md)。
+- 工作站 82 个文件、923 项全量测试通过。首次以 4 个 worker 跑完断言后，既有 `workstation/components/components.test.ts` 出现两条 DOM 销毁后的 Vue 过渡异步错误。该文件独立复查 63 项、默认配置全量复查均正常，未修改其测试。后端 `backend.test_ego_control` 5 项通过。生产构建含 `vue-tsc --noEmit` 通过，Vite 提示部分资源块超过 500 kB。
+- Chrome 在 1920×1080、1366×768 下只读核对现场自车 27 油门 0%、刹车 100%，与实时消息一致，无越界、页面异常或现场写入。开发版和生产构建的隔离测试均拦截车控，核对 W 与空格先亮、后端回读更新、25% 条长、37.5% 显示 38%、断连保留和恢复。现场未启用人工接管，动态控制与实物 HIL 验收另计。§72 软件及只读回归通过。
+
+### V1.2.27 §73 生产 HIL 优化第一项，20 Hz 闭环（2026-12-12）
+
+- [实施顺序、时序结果和隔离复验](verification/hil-optimization-2026-12-12.md) · [六组历史证据重算](verification/hil-timing-recheck-2026-12-12.json) · [生产构建隔离截图](verification/hil-timing-panel-2026-12-12.png)。改正两组误判。减少会话采集深复制和有界归档写入，保留每步确认、刷盘和失效保护。外部 API、记录格式、仿真步长与算法预算未变。
+- 网关修改 `backend/bootstrap.py`、`application/runtime/execution_service.py`、`infrastructure/carla/{sensor_telemetry,proximity_sensor}.py`、`infrastructure/perception/camera_detector.py`、`scripts/{verify_sensor_algorithm,verify_opendrive_run}.py` 和 `test_{engine_session,backend_latency,sensor_telemetry}.py`，新增 `scripts/loop_timing.py` 和 `test_loop_timing.py`。管理服务修改 `services/platform-api/app/{replay_store,carla_run_archive}.py` 和 `test_carla_run_archive.py`。
+- 工作站修改 `apps/sim-workstation/src/api.ts`、`modules/live-engine/components/CarlaRunPanel.vue` 和该组件测试，新增 `modules/live-engine/models/algorithmLoopTiming.ts`，同步 `dist/`。更新总规格、假设、需求矩阵与本文。运行中的 `backend/data/platform_state.json` 已有差异，未手工修改或回滚。
+- 网关首次 567 项通过、官方 PID 用例缺路径跳过，指定已安装 CARLA 1.0 的客户端和根目录后全量 568 项通过。管理端默认测评测试端口占用，改用空闲回环端口后全量 470 项通过。工作站 945 项通过，TypeScript 与生产构建通过，保留 Vite 大包提示。生产构建在 1920×1080 和 1366×768 使用历史逐步记录验证超期计数、最长耗时和含收尾吞吐，无页面错误或现场写入。
+- 首次隔离启动因内存余量不足结束。同日重试成功启动，现场继续运行原进程。
+
+#### §73 隔离重试及耗时定位（2026-12-12）
+
+- 三轮常规重试各完成 240 步，含收尾 20.117、20.534、20.734 Hz，分别有 2、1、2 步超期。第 4 轮增设计时，3 个超期步建连耗时 15.539–16.784 ms。现有程序未通过逐步时限。
+- 另在测试进程内对照 HTTP/1.1 逐次建连和同 Run 复用。复用组一轮为 21.422 Hz，最长 43.551 ms，另一轮有 120 步平台确认超期，整批仅 8.818 Hz。实验未部署。所有正常组的加加速度均方根 7.68 m/s³，驾驶测评未通过。
+- 8 轮正常组均无缺帧和检查点失败。8 轮错帧组均按预期满制动停止，16 份回放均经隔离管理进程重启复核。网关时序单测 6 项通过。隔离端口已释放，现场世界、自车和相机身份未变。
+- 新增[八轮逐步证据](verification/hil-isolated-retry-2026-12-12.json)，更新[优化报告](verification/hil-optimization-2026-12-12.md)、本文及需求矩阵。本次重试未修改产品代码、API、数据模型或构建产物。持续 20 Hz 和实物 HIL 门禁未通过，未进入下一项。
+
+### V1.2.28 §73.1 生产 HIL 第一项续验，通信与归档（2026-12-12）
+
+- [复验报告](verification/hil-transport-and-checkpoints-2026-12-12.md)及[逐步证据](verification/hil-transport-and-checkpoints-2026-12-12.json)记录 16 轮隔离运行，区分开发过程和最终代码。支持同 Run 算法 HTTP/1.1 复用、本机网关单步复用、管理端分段计时、轮询和回放编码优化。外部 API、Run 模型、输入输出和 50 ms 判据未变，保留每步刷盘、故障停车与未知结果只读对账。
+- 修改 `backend/application/runtime/{sensor_algorithm,carla_runtime_provider}.py`、`backend/scripts/verify_sensor_algorithm.py` 及 `backend/test_{sensor_algorithm,carla_runtime_provider,loop_timing}.py`。管理端修改 `services/platform-api/app/{main,engine_gateway,carla_run_archive,replay_store}.py`，新增 `app/checkpoint_timing.py`，更新 `test_engine_gateway.py` 和 `test_gateway_execution_chain.py`。同步总规格、假设、需求矩阵、本文、算法 HTTP 契约和上轮报告。未修改现场状态文件或重启现场服务。
+- 网关 578、管理端 480、工作站 945 项通过。Python 3.12 网关测试使用 `unittest discover -s backend`，带 `-t .` 的首次发现因 backend 为命名空间包未启动测试。管理端在隔离数据目录和独立测试端口执行。工作站 TypeScript 和 Vite 生产构建通过，输出至临时目录，保留大包提示。管理端新旧 OpenAPI 摘要一致，轮询序列化对照逐字节一致。
+- 最终代码关闭诊断的三轮保活测试分别 21.014、20.938、21.277 Hz，2/3 批满足时序。720 步中 2 步超期，最慢 58.980 ms。独立诊断组 1 步超期。最终五轮 240 步均无缺帧和检查点失败，错帧停车和重启后读回通过。暂停与恢复之间未复用连接。现场只读复核原世界、自车和相机未变，超声波有过期提示，未用于双传感器测试。
+- 仍有未解释的长尾，低速测试策略的加加速度超限。持续实时、生产传感器精度及实物 HIL 均未通过，未进入车辆标定或 P20。代码仅在隔离实例运行，现场服务保留原版本。

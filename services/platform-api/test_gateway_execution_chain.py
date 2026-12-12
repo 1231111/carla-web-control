@@ -8,12 +8,15 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import os
 from pathlib import Path
 import sys
 from threading import Event
 from unittest.mock import patch
 
 from fastapi import FastAPI, HTTPException
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from backend.application.runtime.execution_service import ExecutionService
@@ -364,6 +367,43 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         record = await self.initialized()
         await self.manager.start_run({})
         return record
+
+    async def test_checkpoint_profile_is_opt_in_and_tracks_durable_frames_outside_the_record(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        with patch.dict(os.environ, AW_HIL_TRACE_CHECKPOINTS="1"), self.assertLogs(
+                "app.checkpoint_timing", level="WARNING") as logs:
+            await self.manager.start_algorithm_loop(record["id"], 3)
+            await self.manager._gateway_loop_task
+        entry, = logs.records
+        trace = json.loads(entry.getMessage().split("CARLA_CHECKPOINT_TIMING ")[1])
+        self.assertEqual(trace["runId"], record["runId"])
+        replay = self.replay.load(record["runId"])
+        self.assertEqual([row["frame"] for row in trace["rows"]], [row["frameId"] for row in replay["frames"]])
+        for row, step in zip(trace["rows"], record["algorithmLoop"]["stageTimingsMs"], strict=True):
+            stages = row["stagesMs"]
+            self.assertTrue({"workerQueue", "archivePreparation", "encode", "openTemp", "writeFlush",
+                             "fileSync", "replace", "resume", "complete"} <= stages.keys())
+            self.assertTrue(all(value >= 0 for value in stages.values()))
+            self.assertLessEqual(sum(stages.values()), step["platformConfirmationMs"] + .001)
+        self.assertNotIn("fileSync", json.dumps([record, replay]))
+        self.assertNotIn("commandId", entry.getMessage())
+
+    async def test_polling_preserves_encoded_run_and_does_not_mutate_or_expose_private_fields(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        with patch.dict(os.environ, AW_HIL_TRACE_CHECKPOINTS="0"), self.assertNoLogs("app.checkpoint_timing"):
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            await self.manager._gateway_loop_task
+        record["nested"] = {"_sa_private": "hidden", "name": "车辆"}
+        before = copy.deepcopy(record)
+        with patch.object(main.uuid, "uuid4", return_value="same-trace"):
+            expected = JSONResponse(jsonable_encoder(await main.run_detail(record["id"])))
+            response = await main.run_detail_http(record["id"])
+        self.assertEqual((response.body, response.headers), (expected.body, expected.headers))
+        self.assertNotIn(b"hidden", response.body)
+        self.assertEqual(before, record)
+        with self.assertRaises(HTTPException) as error:
+            await main.run_detail_http("missing")
+        self.assertEqual(error.exception.status_code, 404)
 
     async def test_sensor_loop_strict_admission_owns_steps_and_archives_before_stop(self):
         record = await self.running_sensor_loop(["priming", "applied", "applied"])

@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vu
 import { api, type Algorithm, type GatewayRunAction, type NativeScenarioCapture, type RunRecord } from '../../../api'
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
+import { algorithmLoopTiming } from '../models/algorithmLoopTiming'
 import { currentGatewaySource, fetchEngineGateway, gatewaySourceIdentity, sameGatewaySource, type EngineGatewaySession } from '../services/engineGateway'
 import CarlaReplayViewer from './CarlaReplayViewer.vue'
 
@@ -41,6 +42,7 @@ const runSourceMatches = computed(() => {
   return !bound || !!(session.value && bound.gatewayId === session.value.gatewayId && sameGatewaySource(bound.source, session.value.source))
 })
 const algorithmLoop = computed(() => run.value?.algorithmLoop)
+const loopTiming = computed(() => algorithmLoopTiming(run.value))
 const activeLoopStates = ['running', 'starting', 'stopping']
 const loopRunning = computed(() => activeLoopStates.includes(String(algorithmLoop.value?.state))
   || activeLoopStates.includes(String(run.value?.baselineLoop?.state ?? run.value?.baselineLoop?.status)))
@@ -294,11 +296,19 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
           :aria-label="`连续运行步数（1–${algorithmLoopLimit}）`" :disabled="loopRunning || busy" />
         <AwButton :disabled="!can('algorithm-loop')" data-testid="run-sensor-algorithm-loop" @click="act('algorithm-loop')">连续运行后停车</AwButton>
       </div>
-      <dl v-if="algorithmLoop" data-testid="carla-sensor-algorithm-loop">
+      <dl v-if="algorithmLoop && loopTiming" data-testid="carla-sensor-algorithm-loop">
         <dt>连续运行</dt><dd>{{ algorithmLoopLabels[algorithmLoop.state] }} · {{ algorithmLoop.completedSteps }} / {{ algorithmLoop.maxSteps }} 步</dd>
-        <template v-if="algorithmLoop.stepP95Ms != null">
-          <dt>管理端推进 P95</dt><dd>{{ algorithmLoop.stepP95Ms.toFixed(2) }} ms</dd>
+        <template v-if="loopTiming.p95 !== null">
+          <dt>管理端推进 P95</dt><dd>{{ loopTiming.p95 }} ms</dd>
         </template>
+        <template v-if="loopTiming.maximum !== null">
+          <dt>管理端最长单步</dt><dd>{{ loopTiming.maximum }} ms</dd>
+          <dt>超出 50 ms</dt><dd :class="{ warning: loopTiming.misses }">{{ loopTiming.misses }} / {{ algorithmLoop.completedSteps }} 步</dd>
+        </template>
+        <template v-if="loopTiming.rate !== null">
+          <dt>含收尾吞吐</dt><dd>{{ loopTiming.rate }} Hz</dd>
+        </template>
+        <dt>本批 20 Hz 观测</dt><dd>{{ loopTiming.summary }}</dd>
         <template v-if="algorithmLoop.lastError">
           <dt>运行原因</dt><dd class="warning">{{ algorithmLoop.lastError }}</dd>
         </template>

@@ -6,13 +6,14 @@ import json
 import logging
 import math
 import uuid
+from functools import partial
 from itertools import chain
 from pathlib import Path
 
+from . import checkpoint_timing, replay_store
 from .carla_adapter import carla_to_sim_xy, carla_yaw_to_sim_deg
 from .carla_collision_evidence import project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage, raw_sensor_samples, validate_raw_sensor_summary
-from .replay_store import REPLAY_FILE_FORMAT_VERSION, write_replay_json
 from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_step
 
 logger = logging.getLogger(__name__)
@@ -22,6 +23,8 @@ EGO_FIELDS = {"actorId", "x", "y", "z", "pitch", "yaw", "roll", "vx", "vy", "vz"
               "ax", "ay", "az", "wx", "wy", "wz"}
 FRAME_FIELDS = {"schemaVersion", "frame", "simulationTime", "wallStepMs", "ego", "control"}
 MAX_JSON_BYTES = 65536
+# Apply the same size limit at commit and recovery. Public replay files stream.
+write_replay_json = partial(replay_store.write_replay_json, max_bytes=MAX_JSON_BYTES)
 
 
 def _number(value):
@@ -140,6 +143,7 @@ class CarlaRunArchive:
         self.truncated = False
 
     def append(self, receipt, *, include_algorithm_step=True):
+        checkpoint_timing.mark("workerQueue")
         if (receipt.get("status") != "succeeded" or receipt.get("runId") != self.run_id
                 or receipt.get("runRecordId") != self.header["recordId"]):
             raise ValueError("CARLA archive receipt refers to a different Run")
@@ -179,6 +183,7 @@ class CarlaRunArchive:
             self.truncated = True
             return
         manifest = self.directory / "manifest.json"
+        checkpoint_timing.mark("archivePreparation")
         if not self.frames_written:
             if manifest.exists():
                 if _read(manifest) != self.header:
@@ -187,6 +192,7 @@ class CarlaRunArchive:
                 write_replay_json(manifest, self.header)
         write_replay_json(frame_path, row)
         self.frames_written += 1
+        checkpoint_timing.mark("appendComplete")
 
     def finish(self, terminal_reason, created_at, *, raw_sensor_archive=None, raw_sensor_archive_error=None,
                collision_evidence=None):
@@ -336,7 +342,7 @@ def _publish(store, directory: Path):
         archive = {key: header.get(key) for key in (
             "runId", "recordId", "scenarioId", "scenarioName", "version", "snapshotHash")}
         archive.update(
-            formatVersion=REPLAY_FILE_FORMAT_VERSION, engine="carla", terminalState="STOPPED",
+            formatVersion=replay_store.REPLAY_FILE_FORMAT_VERSION, engine="carla", terminalState="STOPPED",
             terminalReason=terminal["terminalReason"], sampleRateHz=round(expected / duration, 3) if duration else 0,
             frameCount=len(frames), durationSec=duration, truncated=terminal["truncated"],
             gaps=_gaps(frames, start, end), events=[], frames=frames, createdAt=terminal["createdAt"],

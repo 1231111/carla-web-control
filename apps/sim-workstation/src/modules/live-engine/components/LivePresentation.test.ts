@@ -32,6 +32,10 @@ function baseProps() { return { connected: true, statusReceivedAtMs: 0, telemetr
       longitudinal_acceleration_mps2: .0001, acceleration_source: 'carla_actor_snapshot' } },
   telemetry: telemetry(), sensorFeed: { session: { world_id: 101, ego_id: 34, camera_id: 42, active: true },
     detection: detection(), detectionReceivedAtMs: 0 } } }
+function pedalStatus(throttle: unknown, brake: unknown, source = 'carla_vehicle_control') {
+  const { status } = baseProps()
+  return { ...status, ego: { ...status.ego, control_source: source, control: { steer: .5, throttle, brake } } }
+}
 let wrappers: ReturnType<typeof mount>[] = []
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'performance'] })
@@ -189,6 +193,56 @@ describe('native Vue driving presentation with offline engine packets', () => {
     expect(steering.get('.steering-rotation').attributes('data-steering-angle')).toBe('-270')
     await wrapper.setProps({ manualSteering: null })
     expect(steering.attributes('data-steering-source')).toBe('carla_vehicle_control')
+  })
+  it('shows only vehicle pedal observations, including zero, without waiting for the 500 ms motion sample', async () => {
+    const wrapper = tracked(LiveDrivingViewport, { ...baseProps(), manualSteering: { input: 'keyboard', angle: 180 } })
+    const values = () => wrapper.findAll('.pedal-value').map(item => item.text())
+    expect(values()).toEqual(['--', '--'])
+    await wrapper.setProps({ status: pedalStatus(.25, 0, 'local') })
+    expect(values()).toEqual(['--', '--'])
+    expect(wrapper.find('[role="meter"]').exists()).toBe(false)
+    await wrapper.setProps({ status: pedalStatus(0, 1) })
+    expect(values()).toEqual(['0%', '100%'])
+    expect(wrapper.get('[data-driving-metric="brake"] [role="meter"]').attributes('aria-valuenow')).toBe('100')
+    await vi.advanceTimersByTimeAsync(100)
+    await wrapper.setProps({ status: pedalStatus(.25, 0) })
+    expect(values()).toEqual(['25%', '0%'])
+    expect(wrapper.get('[data-driving-metric="throttle"] .pedal-fill').attributes('style')).toContain('width: 25%')
+    await wrapper.setProps({ manualSteering: { input: 'wheel', angle: -270 }, status: pedalStatus(0, .375) })
+    expect(values()).toEqual(['0%', '38%'])
+    expect(wrapper.get('[data-driving-metric="brake"] .pedal-fill').attributes('style')).toContain('width: 37.5%')
+  })
+  it('rejects invalid pedal values independently and marks only the affected last observation', async () => {
+    const wrapper = tracked(LiveDrivingViewport, baseProps())
+    for (const invalid of [-.1, 1.1, NaN, Infinity, '0', true, null, undefined]) {
+      await wrapper.setProps({ status: pedalStatus(invalid, invalid) })
+      expect(wrapper.findAll('.pedal-value').map(item => item.text())).toEqual(['--', '--'])
+    }
+    await wrapper.setProps({ status: pedalStatus(.25, 0) })
+    await wrapper.setProps({ status: pedalStatus(null, .5) })
+    expect(wrapper.get('[data-driving-metric="throttle"].retained').text()).toBe('油门25%')
+    expect(wrapper.get('.pedal-status').text()).toContain('油门延迟')
+    expect(wrapper.get('[data-driving-metric="brake"]').text()).toBe('刹车50%')
+  })
+  it('retains pedals through stale and offline snapshots, and accepts fresh zero on reconnect', async () => {
+    const wrapper = tracked(LiveDrivingViewport, { ...baseProps(), status: pedalStatus(.25, 0) })
+    await vi.advanceTimersByTimeAsync(3000)
+    const pedals = wrapper.get('.pedal-metrics')
+    expect(wrapper.get('.pedal-status').text()).toBe('踏板延迟 · 保留末次值')
+    expect(pedals.text()).toBe('油门25%刹车0%')
+    await wrapper.setProps({ connected: false, status: pedalStatus(0, 1), statusReceivedAtMs: 3000 })
+    expect(wrapper.get('.pedal-status').text()).toBe('踏板离线 · 保留末次值')
+    expect(pedals.text()).toBe('油门25%刹车0%')
+    await wrapper.setProps({ connected: true })
+    expect(wrapper.find('.pedal-status').exists()).toBe(false)
+    expect(pedals.text()).toBe('油门0%刹车100%')
+  })
+  it.each([{ world_id: 102 }, { ego_id: 35 }])('drops old pedal observations when the session changes to %o before the status', async change => {
+    const props = baseProps()
+    const wrapper = tracked(LiveDrivingViewport, { ...props, status: pedalStatus(.25, 0) })
+    await wrapper.setProps({ sensorFeed: { ...props.sensorFeed, session: { ...props.sensorFeed.session, ...change } } })
+    expect(wrapper.findAll('.pedal-value').map(item => item.text())).toEqual(['--', '--'])
+    expect(wrapper.find('.pedal-fill').exists()).toBe(false)
   })
   it('keeps a decoded stale or disconnected image while clearing all boxes, without refetching', async () => {
     const wrapper = tracked(LiveDrivingViewport, baseProps()); await flushPromises()

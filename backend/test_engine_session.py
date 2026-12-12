@@ -13,6 +13,10 @@ import uuid
 from fastapi import FastAPI
 
 from backend.application.runtime.engine_session import EngineSessionService, EngineSessionUnavailable
+from backend.application.runtime.execution_service import ExecutionService
+from backend.infrastructure.carla.proximity_sensor import ProximitySensor
+from backend.infrastructure.carla.sensor_telemetry import SensorTelemetry
+from backend.infrastructure.perception.camera_detector import CameraDetector
 from backend.interfaces.http import engine_session_controller as controller
 
 
@@ -246,12 +250,87 @@ class SessionContractTests(unittest.TestCase):
         namespace = {"state": state, "time": NS(time=lambda: 123.), "camera_view_source": lambda: None,
             "connection_health_snapshot": lambda *args, **kwargs: deepcopy(data["engine_health"]),
             "_fast_vehicle_cache": NS(read_vehicle=lambda: deepcopy(data["vehicle_status"])),
-            "latest_sensor_telemetry_snapshot": lambda: deepcopy(data["sensor_telemetry"]),
-            "_camera_detector": NS(snapshot=lambda: deepcopy(data["camera_detection"]))}
+            "latest_sensor_telemetry_snapshot": lambda **kw: deepcopy(data["sensor_telemetry"]),
+            "_camera_detector": NS(snapshot=lambda **kw: deepcopy(data["camera_detection"]))}
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), "exec"), namespace)
         result = EngineSessionService(namespace["sensor_channel_snapshot"]).snapshot()
         self.assertTrue(result["connected"])
         self.assertEqual(result["clock"]["frame"], 789120)
+
+    def test_capability_observations_do_not_copy_leases_or_scan_receipts(self):
+        provider = NS(capabilities=lambda: {"runLifecycle": True, "pause": True, "synchronousStep": True})
+        service = ExecutionService(channel, provider, NS(snapshot=lambda: {}), enabled=True)
+        status = service.status()
+        service.kernel.snapshot = lambda: self.fail("Session reads must not copy the full command ledger")
+        self.assertEqual(service.capability_status(), {key: status[key] for key in ("enabled", "providerCapabilities")})
+        service.enabled = False
+        self.assertFalse(service.capability_status()["enabled"])
+
+    def test_session_projection_preserves_source_clock_age_and_faults_without_copying_display_payloads(self):
+        fixture = session_fixture()
+        def snapshot(compact):
+            return EngineSessionService(lambda: fixture["sensor_channel_snapshot"](session_only=compact),
+                clock=lambda: 100., gateway_id="test-gateway").snapshot()
+
+        expected = snapshot(False)
+        self.assertEqual(snapshot(True), expected)
+        self.assertEqual(expected["detector"]["inferenceMs"], 12.)
+        rows = {item["kind"]: item for item in expected["sensors"]}
+        self.assertEqual(rows["radar"]["status"], "live")
+        self.assertEqual(rows["ultrasonic"]["frame"], 99)
+        self.assertIsNotNone(rows["ultrasonic"]["generation"])
+        class DisplayOnly:
+            def __deepcopy__(self, memo):
+                raise AssertionError("Display payload copied during a session check")
+        fixture["_sensor_telemetry"]._frames["radar"]["values"] = DisplayOnly()
+        fixture["_camera_detector"]._result["detections"] = DisplayOnly()
+        fixture["_proximity_sensor"]._sample["values"]["readings"] = DisplayOnly()
+        self.assertEqual(snapshot(True), expected)
+        fixture["time"].now += 4
+        fixture["_sensor_telemetry"].mark_error("radar", "test fault")
+        rows = {item["kind"]: item for item in snapshot(True)["sensors"]}
+        self.assertEqual(rows["radar"]["status"], "fault")
+        self.assertEqual(rows["ultrasonic"]["status"], "stale")
+        fixture["_sensor_telemetry"].register("radar", 31, 34)
+        self.assertNotEqual(snapshot(True)["sensors"], expected["sensors"])
+        fixture["state"].ego = NS(id=35)
+        changed = snapshot(True)
+        self.assertIsNone(changed["clock"]["frame"])
+        self.assertTrue(all(row["generation"] is None for row in changed["sensors"]))
+
+
+def session_fixture():
+    """Local cache and real session readers. No gateway process, device or socket."""
+    path = Path(__file__).with_name("bootstrap.py")
+    names = {"sensor_channel_snapshot", "sensor_telemetry_snapshot", "latest_sensor_telemetry_snapshot"}
+    nodes = [node for node in ast.parse(path.read_text(encoding="utf-8-sig")).body
+             if isinstance(node, ast.FunctionDef) and node.name in names]
+    clock = NS(now=100.)
+    clock.time = lambda: clock.now
+    state = NS(world=NS(id=int(WORLD)), ego=NS(id=34), camera=NS(id=42), runtime_cache={}, phase="running",
+               sensors={"radar": {}, "camera": {}}, sensor_actors={"radar": NS(id=31)})
+    cache = SensorTelemetry(clock=clock.time, monotonic=clock.time)
+    camera = cache.register("camera", 42, 34)
+    radar = cache.register("radar", 31, 34)
+    class Returns(list):
+        frame, timestamp = 100, 5.
+    cache.record("radar", radar, Returns(NS(depth=10., velocity=2., azimuth=0., altitude=0.) for _ in range(32)))
+    proximity = ProximitySensor(scan=lambda: None, clock=clock.time, monotonic=clock.time)
+    proximity.bind(state.world, state.ego)
+    proximity._enabled = True
+    proximity._sample_at = 100.
+    proximity._sample = {"frame": 99, "values": {"readings": {key: {"distance_m": 1.} for key in "abcdef"}}}
+    detector = CameraDetector(clock=clock.time, monotonic=clock.time)
+    detector.set_source(camera)
+    detector._result_at = 100.
+    detector._result = {"inference_ms": 12., "detections": [{"bbox": [10, 15, 25, 28]} for _ in range(16)]}
+    vehicle = channel()["vehicle_status"]
+    ns = {"state": state, "time": clock, "camera_view_source": lambda: (state.camera, camera),
+          "connection_health_snapshot": lambda *a, **kw: {"connected": True},
+          "_fast_vehicle_cache": NS(read_vehicle=lambda: deepcopy(vehicle)),
+          "_sensor_telemetry": cache, "_camera_detector": detector, "_proximity_sensor": proximity}
+    exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), ns)
+    return ns
 
 
 class ControllerTests(unittest.TestCase):

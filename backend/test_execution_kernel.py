@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from copy import deepcopy
 import threading
 import time
@@ -10,6 +11,7 @@ from unittest.mock import patch
 import uuid
 
 from backend.application.runtime.execution_kernel import ExecutionError, ExecutionKernel, TRANSITIONS
+from backend.application.runtime.serial_worker import SerialWorker
 
 
 def session():
@@ -455,6 +457,93 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.kernel.snapshot()["inFlight"])
         self.assertTrue((await self.kernel.execute(command))["replayed"])
         self.assertEqual(self.provider.writes, [])
+
+    async def test_continuous_advances_share_one_worker_only_until_pause_or_stop(self):
+        workers = []
+        original = self.provider.execute
+
+        def record_thread(**kwargs):
+            if kwargs["action"] == "advance":
+                workers.append(threading.current_thread())
+            return original(**kwargs)
+
+        with patch.object(self.provider, "execute", side_effect=record_thread):
+            for n, action in enumerate(["start", "advance", "advance", "pause", "resume", "advance", "stop"]):
+                command = self.envelope(action, f"step-{n}")
+                self.assertEqual((await self.kernel.execute(command))["status"], "succeeded")
+                self.assertTrue((await self.kernel.execute(command))["replayed"])
+                if action in ("pause", "stop"):
+                    await asyncio.to_thread(workers[-1].join, 1.)
+                    self.assertFalse(workers[-1].is_alive())
+        self.assertEqual(len(workers), 3)
+        self.assertIs(workers[0], workers[1])
+        self.assertIsNot(workers[1], workers[2])
+
+    async def test_cancelled_advance_keeps_its_slot_and_completes_exactly_once(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        self.provider.entered.clear()
+        self.provider.block = True
+        command = self.envelope("advance", "owned")
+        task = asyncio.create_task(self.kernel.execute(command))
+        try:
+            await self.wait_entered()
+            task.cancel()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+            self.assertEqual(self.kernel.receipt("owned")["code"], "waiter_cancelled")
+            await self.assert_command_error("busy", self.envelope("advance", "other"))
+            self.assertTrue((await self.kernel.execute(command))["replayed"])
+            self.assertEqual(self.provider.writes, ["start"])
+        finally:
+            self.provider.resume.set()
+            await self.wait_idle()
+        self.assertEqual(self.provider.writes, ["start", "advance"])
+        self.assertNotIn("leaseConfirmation", self.kernel.receipt("owned"))
+        self.assertEqual((await self.kernel.execute(self.envelope("stop", "stop")))["status"], "succeeded")
+
+    async def test_advance_start_failure_does_not_consume_a_write_or_poison_next_handoff(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        command = self.envelope("advance", "cannot-submit")
+        with patch("threading.Thread.start", side_effect=RuntimeError("unavailable")):
+            result = await self.kernel.execute(command)
+        self.assertEqual((result["status"], result["code"]), ("rejected", "worker_unavailable"))
+        self.assertTrue((await self.kernel.execute(command))["replayed"])
+        self.assertEqual((await self.kernel.execute(self.envelope("advance", "fresh")))["status"], "succeeded")
+        await self.kernel.execute(self.envelope("stop", "stop"))
+        self.assertEqual(self.provider.writes, ["start", "advance", "stop"])
+
+
+class SerialWorkerTests(unittest.TestCase):
+    def test_closing_during_handoff_keeps_admitted_cleanup_and_isolates_context(self):
+        worker = SerialWorker("isolated-handoff")
+        self.addCleanup(worker.close)
+        entered, release, finished = threading.Event(), threading.Event(), threading.Event()
+        value = ContextVar("test_handoff", default=None)
+        seen = []
+
+        def first():
+            value.set("previous")
+            entered.set()
+            release.wait(2.)
+
+        def next_job():
+            seen.append(value.get())
+            finished.set()
+
+        worker.submit(first)
+        try:
+            self.assertTrue(entered.wait(1.))
+            # Model the narrow interval after the previous completion has
+            # woken a waiter, but before its worker returns to wait_for.
+            worker.submit(next_job)
+            with self.assertRaises(RuntimeError):
+                worker.submit(next_job)
+            worker.close()
+            self.assertFalse(finished.is_set())
+        finally:
+            release.set()
+        self.assertTrue(finished.wait(1.))
+        self.assertEqual(seen, [None])
 
 
 class UnsupportedAndValidationTests(unittest.TestCase):

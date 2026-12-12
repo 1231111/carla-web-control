@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.engine_gateway import (
     EngineGatewayClient, EngineGatewayError, GatewayCaptureRejected, GatewayMapRejected, GatewayOutcomeUnknown,
-    MAX_RESPONSE_BYTES, validate_session,
+    MAX_RESPONSE_BYTES, continuous_step_connection, validate_session,
 )
 from app.engine_gateway_controller import create_engine_gateway_router
 
@@ -77,6 +77,145 @@ class ContractTests(unittest.TestCase):
             with self.subTest(name=name):
                 value = descriptor(); mutate(value)
                 with self.assertRaises(EngineGatewayError): validate_session(value)
+
+
+class ContinuousStepConnectionTests(unittest.IsolatedAsyncioTestCase):
+    """A local HTTP peer that leaves sockets open until the client closes."""
+    status_path = "/api/engine/execution/status"
+    command_path = "/api/engine/execution/command"
+
+    async def asyncSetUp(self):
+        self.enterContext(patch.dict("os.environ", {"AW_HIL_CARLA_EXECUTION_KEY": "isolated-step-" + "x" * 32}))
+        self.session = descriptor()
+        self.mode = "normal"
+        self.blocked = asyncio.Event()
+        self.requests, self.closed, self.handlers = [], [], set()
+        self.client = EngineGatewayClient(await self.peer(), timeout=1)
+
+    async def peer(self):
+        server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
+        self.addAsyncCleanup(server.wait_closed)
+        self.addCleanup(server.close)
+        return f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+
+    async def asyncTearDown(self):
+        for task in list(self.handlers):
+            task.cancel()
+        await asyncio.gather(*self.handlers, return_exceptions=True)
+
+    async def handle(self, reader, writer):
+        task = asyncio.current_task()
+        self.handlers.add(task)
+        index = len(self.closed)
+        self.closed.append(asyncio.Event())
+        try:
+            while True:
+                header = (await reader.readuntil(b"\r\n\r\n")).decode("ascii")
+                method, path, _ = header.split("\r\n", 1)[0].split()
+                headers = dict(line.split(": ", 1) for line in header.split("\r\n")[1:-2])
+                payload = await reader.readexactly(int(headers.get("Content-Length", "0")))
+                self.requests.append((index, method, path, headers, payload))
+                if self.mode == "drop" and method == "POST":
+                    return
+                if self.mode == "block" and path == self.status_path:
+                    self.blocked.set()
+                    await reader.read()
+                    return
+                body = json.dumps(self.session if path == "/api/engine/session" else {"ok": True}).encode()
+                version = "1.0" if self.mode == "legacy" else "1.1"
+                connection = "close" if self.mode == "close" else "keep-alive"
+                if self.mode == "upgrade":
+                    connection += "\r\nUpgrade: fixture"
+                if self.mode == "invalid":
+                    body = b"broken"
+                if self.mode == "chunked":
+                    framing = "Transfer-Encoding: chunked"
+                    body = f"{len(body):x}\r\n".encode() + body + b"\r\n0\r\n\r\n"
+                else:
+                    framing = f"Content-Length: {len(body)}"
+                writer.write((f"HTTP/{version} 200 OK\r\nContent-Type: application/json\r\n"
+                              f"Connection: {connection}\r\n{framing}\r\n\r\n").encode() + body)
+                await writer.drain()
+        except (OSError, asyncio.IncompleteReadError):
+            pass
+        finally:
+            writer.close()
+            self.closed[index].set()
+            self.handlers.discard(task)
+
+    async def test_session_status_and_command_reuse_one_socket_then_command_closes(self):
+        with continuous_step_connection():
+            self.assertEqual((await self.client.observe())["session"], self.session)
+            self.assertEqual(await self.client.execute_request("GET", self.status_path), {"ok": True})
+            await self.client.execute_request("POST", self.command_path, {"action": "advance"})
+            await asyncio.wait_for(self.closed[0].wait(), 1)
+        self.assertEqual([row[:3] for row in self.requests], [
+            (0, "GET", "/api/engine/session"), (0, "GET", self.status_path), (0, "POST", self.command_path)])
+        self.assertNotIn("X-AIStar-Execution-Key", self.requests[0][3])
+        self.assertIn("X-AIStar-Execution-Key", self.requests[1][3])
+        self.assertEqual(self.requests[2][3]["Connection"], "close")
+        self.assertEqual(json.loads(self.requests[2][4]), {"action": "advance"})
+
+    async def test_lost_command_response_is_unknown_and_never_resent(self):
+        self.mode = "drop"
+        with continuous_step_connection():
+            await self.client.observe()
+            await self.client.execute_request("GET", self.status_path)
+            with self.assertRaises(GatewayOutcomeUnknown):
+                await self.client.execute_request("POST", self.command_path, {"action": "advance"})
+        self.assertEqual([row[:2] for row in self.requests], [(0, "GET"), (0, "GET"), (0, "POST")])
+
+    async def test_scope_cannot_lend_connection_to_child_task_another_client_or_changed_origin(self):
+        with continuous_step_connection():
+            await self.client.observe()
+            await asyncio.create_task(self.client.execute_request("GET", self.status_path))
+            await EngineGatewayClient(self.client.url).observe()
+            self.client.url = await self.peer()
+            await self.client.observe()
+        self.assertEqual(len({row[0] for row in self.requests}), 4)
+        for closed in self.closed:
+            await asyncio.wait_for(closed.wait(), 1)
+        await self.client.observe()
+        self.assertEqual(self.requests[-1][3]["Connection"], "close")
+        await asyncio.wait_for(self.closed[-1].wait(), 1)
+
+    async def test_only_valid_fixed_length_http11_responses_are_kept(self):
+        for mode in ("legacy", "close", "chunked", "upgrade", "invalid"):
+            with self.subTest(mode=mode), continuous_step_connection():
+                self.mode = mode
+                if mode == "invalid":
+                    with self.assertRaises(EngineGatewayError):
+                        await self.client.observe()
+                else:
+                    await self.client.observe()
+                await asyncio.wait_for(self.closed[-1].wait(), 1)
+
+    async def test_only_numeric_loopback_origins_can_enable_reuse(self):
+        port = int(self.client.url.rsplit(":", 1)[1])
+        for host in ("localhost", "192.0.2.1"):
+            self.client.url = f"http://{host}:{port}"
+            with self.subTest(host=host), continuous_step_connection(), \
+                    patch.object(self.client, "_addresses", return_value=[("127.0.0.1", port)]):
+                await self.client.observe()
+                await asyncio.wait_for(self.closed[-1].wait(), 1)
+                self.assertEqual(self.requests[-1][3]["Connection"], "close")
+
+    async def test_cancel_in_flight_status_closes_reused_socket_and_releases_client(self):
+        self.mode = "block"
+
+        async def step():
+            with continuous_step_connection():
+                await self.client.observe()
+                await self.client.execute_request("GET", self.status_path)
+
+        task = asyncio.create_task(step())
+        await asyncio.wait_for(self.blocked.wait(), 1)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        await asyncio.wait_for(self.closed[0].wait(), 1)
+        self.assertEqual([row[0] for row in self.requests], [0, 0])
+        self.assertEqual((await self.client.observe())["session"], self.session)
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):

@@ -21,6 +21,11 @@ const algorithm = () => ({ id: 'pid', name: 'CARLA PID基准', version: 1, param
 const record = (state = 'CREATED', leased = false) => ({ id: 'record', runId: state === 'RUNNING' ? 'run' : null, executionTarget: 'carla-gateway', state,
   stateReason: 'actual confirmation', executionBinding: { algorithm: { snapshot: { params: { runtime: 'carla-pid-baseline/v1' } } } },
   gatewayExecution: { lease: leased ? { leaseId: 'lease', phase: state } : null, pending: null, clock: { frame: 123, simulationTime: 50.75 } } })
+const finishedBatch = () => ({ ...record('STOPPED', true), runId: 'run',
+  executionBinding: { algorithm: { snapshot: { params: { runtime: 'carla-sensor-rest/v1' } } } },
+  lastSensorAlgorithmDecision: { state: 'applied', inputFrame: 122, outputFrame: 123 },
+  algorithmLoop: { state: 'stopped', completedSteps: 20, maxSteps: 20, stepP95Ms: 40,
+    stepWallMs: [...Array(19).fill(40), 50], totalWallMs: 1000, checkpointFailures: 0, lastError: null } })
 const stubs = {
   AwPanel: { template: '<section><slot /></section>' },
   AwButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled || loading"><slot /></button>' },
@@ -216,6 +221,7 @@ describe('统一CARLA Run真实确认工作流', () => {
     await begin.trigger('click')
     await flushPromises()
     expect(api.runSensorAlgorithmLoop).toHaveBeenCalledExactlyOnceWith('record', 24, expect.any(AbortSignal))
+    expect(w.get('[data-testid="carla-sensor-algorithm-loop"]').text()).not.toContain('含收尾吞吐')
     expect(w.get('[data-testid="run-advance"]').attributes('disabled')).toBeDefined()
     expect(w.get('[data-testid="run-stop"]').attributes('disabled')).toBeUndefined()
     await vi.advanceTimersByTimeAsync(2000)
@@ -225,7 +231,69 @@ describe('统一CARLA Run真实确认工作流', () => {
     await vi.advanceTimersByTimeAsync(2000)
     expect(w.get('[data-testid="carla-sensor-algorithm-loop"]').text()).toContain('24 / 24 步')
     expect(w.get('[data-testid="carla-sensor-algorithm-loop"]').text()).toContain('45.18 ms')
+    expect(w.get('[data-testid="carla-sensor-algorithm-loop"]').text()).toContain('证据不足')
     expect(api.advanceGatewayRun).not.toHaveBeenCalled()
+  })
+  it('按本批已确认步数和含收尾总耗时计算吞吐，50 ms 整不算超期', async () => {
+    const w = await setup(finishedBatch())
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('0 / 20 步')
+    expect(panel.text()).toContain('20.00 Hz')
+    expect(panel.text()).toContain('本批无超期且吞吐达到 20 Hz')
+    expect(panel.text()).not.toMatch(/生产|HIL|验收/)
+  })
+  it('即使 P95 和平均速率均正常，也标出每一个超期步骤', async () => {
+    const batch = finishedBatch()
+    batch.algorithmLoop.stepWallMs[0] = 50.001
+    batch.algorithmLoop.stepWallMs[19] = 40
+    batch.algorithmLoop.totalWallMs = 900
+    const w = await setup(batch)
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('40 ms')
+    expect(panel.text()).toContain('50.001 ms')
+    expect(panel.get('.warning').text()).toBe('1 / 20 步')
+    expect(panel.text()).toContain('22.22 Hz')
+    expect(panel.text()).toContain('存在超期步骤')
+  })
+  it.each([[1250, '16.00 Hz'], [1000.001, '< 20.00 Hz']] as const)('全部单步都在预算内，收尾仍可能拉低吞吐（%s ms）', async (total, rate) => {
+    const batch = finishedBatch()
+    batch.algorithmLoop.totalWallMs = total
+    const w = await setup(batch)
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain(rate)
+    expect(panel.text()).toContain('含收尾吞吐低于 20 Hz')
+  })
+  it('故障停车后仍能核查已确认步骤和整批耗时', async () => {
+    const batch = finishedBatch()
+    const w = await setup({ ...batch, algorithmLoop: { ...batch.algorithmLoop,
+      maxSteps: 40, totalWallMs: 2000, lastError: 'sensor-deadline-expired' },
+      lastSensorAlgorithmDecision: { ...batch.lastSensorAlgorithmDecision, state: 'safe-stop' } })
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('10.00 Hz')
+    expect(panel.text()).toContain('本批发生故障')
+    expect(panel.text()).toContain('sensor-deadline-expired')
+  })
+  it.each([
+    { stepWallMs: [30] }, { stepWallMs: Array(20).fill(-1) }, { stepWallMs: Array(20).fill(Number.NaN) },
+    { stepP95Ms: 30 }, { stepP95Ms: '40' }, { totalWallMs: 0 }, { totalWallMs: 200 },
+    { totalWallMs: Infinity }, { checkpointFailures: undefined }, { lastError: undefined },
+  ])('缺失、截断或异常的时序证据不产生正面结论 %j', async change => {
+    const batch = finishedBatch()
+    const w = await setup({ ...batch, algorithmLoop: { ...batch.algorithmLoop, ...change } })
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('证据不足')
+    expect(panel.text()).not.toMatch(/NaN|Infinity|达到 20 Hz/)
+  })
+  it.each([
+    { loop: { maxSteps: 21 } }, { loop: { checkpointFailures: 1 } }, { loop: { lastError: 'failed' } },
+    { decision: { state: 'safe-stop' } }, { decision: { state: 'invalid-evidence' } },
+    { decision: { state: 'priming' } }, { decision: { outputFrame: 127 } },
+  ])('未执行完整批次、故障制动或缺少决策确认时不判达标 %j', async ({ loop, decision }) => {
+    const batch = finishedBatch()
+    const w = await setup({ ...batch, algorithmLoop: { ...batch.algorithmLoop, ...loop },
+      lastSensorAlgorithmDecision: { ...batch.lastSensorAlgorithmDecision, ...decision } })
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).not.toContain('达到 20 Hz')
   })
   it('按服务端声明的批次上限校验扩展步数', async () => {
     const running = { ...record('RUNNING', true), algorithmLoopMaxSteps: 240,

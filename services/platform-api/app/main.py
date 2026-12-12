@@ -28,10 +28,12 @@ from time import perf_counter
 from typing import Literal, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
+from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
+from . import checkpoint_timing
 from .models import (
     AlgorithmCreate, AlgorithmUpdate, ArchivePolicyCreate, CaptureExistingScenarioRequest, CleanupRequest,
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
@@ -68,7 +70,7 @@ from .data_center_store import JsonFileDataCenterStore
 from .engine_gateway_controller import create_engine_gateway_router
 from .carla_versions import create_version_router, local_versions
 from .engine_gateway import gateway_client
-from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown
+from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown, continuous_step_connection
 from .gateway_execution import (ALGORITHM_LOOP_MAX_STEPS, LEGACY_ALGORITHM_LOOP_MAX_STEPS,
     GatewayExecutionAdapter, algorithm_loop_limit, enabled as gateway_execution_enabled)
 from .execution_preflight import (
@@ -1472,8 +1474,10 @@ class EngineManager:
             before_checkpoints = archive.frames_written if continuous and archive is not None else 0
             if archive is not None:
                 try:
+                    checkpoint_timing.mark("dispatchAndValidation")
                     await asyncio.to_thread(archive.append, receipt,
                         include_algorithm_step=not sensor_rest or decision is not None)
+                    checkpoint_timing.mark("resume")
                 except (OSError, ValueError, KeyError, TypeError):
                     record["replayNote"] = "CARLA evidence capture incomplete; see replay gaps"
                     logger.warning("CARLA evidence checkpoint failed for run %s", record.get("runId"),
@@ -1636,10 +1640,15 @@ class EngineManager:
             if not continuous:
                 return await self._gateway_confirmed(record, await adapter.perform(record, action, payload))
             started = perf_counter()
-            result = await adapter.perform(record, action, payload, continuous=True)
+            with continuous_step_connection():
+                result = await adapter.perform(record, action, payload, continuous=True)
             received = perf_counter()
             result["continuousSensorLoop"] = True
-            await self._gateway_confirmed(record, result)
+            checkpoint_timing.begin_frame((result.get("receipt", {}).get("result") or {}).get("frame"))
+            try:
+                await self._gateway_confirmed(record, result)
+            finally:
+                checkpoint_timing.end_frame()
             finished = perf_counter()
             timing = {**result.get("adapterTimingMs", {}),
                 "platformConfirmationMs": round((finished - received) * 1000, 3),
@@ -1648,7 +1657,9 @@ class EngineManager:
             if (isinstance(provider, dict) and 0 < len(provider) <= 12
                     and all(type(key) is str and len(key) <= 40 and type(value) in (int, float)
                             and 0 <= value < 2**53 and math.isfinite(value) for key, value in provider.items())):
-                timing["provider"] = provider
+                # Preserve FastAPI's private-key filtering on the numeric timing
+                # series, including when the live detail route encodes it directly.
+                timing["provider"] = {k: v for k, v in provider.items() if not k.startswith("_sa")}
             record["algorithmLoop"]["stageTimingsMs"].append(timing)
             return record
         except GatewayOutcomeUnknown as exc:
@@ -1800,6 +1811,7 @@ class EngineManager:
         loop = record[loop_name]
         external = loop_name == "algorithmLoop"
         initial_time = record["gatewayExecution"]["clock"]["simulationTime"]
+        profile = checkpoint_timing.begin_batch() if external else None
         began = perf_counter()
         action = "advance"
         started = None
@@ -1868,6 +1880,7 @@ class EngineManager:
             loop["totalWallMs"] = round((perf_counter() - began) * 1000, 3)
             loop["finishedAt"] = _now()
             self._gateway_loop_requested_action = None
+            checkpoint_timing.finish_batch(profile, record.get("runId"))
 
     @staticmethod
     def _record_gateway_loop_step(loop, record, started, initial_time, *, external):
@@ -2913,13 +2926,30 @@ async def run_create(request: Request, body: RunCreate):
     return ok(record)
 
 
-@app.get("/api/v1/engine/run/{run_id}")
 async def run_detail(run_id: str):
     """P13: Run detail with binding, state history and precheck result."""
     record = manager.run_record
     if not record or record["id"] != run_id:
         raise HTTPException(404, f"run {run_id} not found")
     return ok(record)
+
+
+@app.get("/api/v1/engine/run/{run_id}", name="run_detail")
+async def run_detail_http(run_id: str):
+    """P13: Run detail with binding, state history and precheck result."""
+    envelope = await run_detail(run_id)
+    record = envelope["data"]
+    loop = record.get("algorithmLoop")
+    if not loop or not loop.get("stageTimingsMs"):
+        return envelope
+    # Polling shares the loop that resumes the durable checkpoint worker.
+    # Only the two server-built numeric series are already JSON-ready. Leave
+    # all binding, scenario, receipt and user fields to FastAPI's encoder.
+    series = {key: loop[key] for key in ("stepWallMs", "stageTimingsMs")}
+    stripped = {**loop, "stepWallMs": [], "stageTimingsMs": []}
+    encoded = jsonable_encoder({**envelope, "data": {**record, "algorithmLoop": stripped}})
+    encoded["data"]["algorithmLoop"].update(series)
+    return JSONResponse(encoded)
 
 
 @app.post("/api/v1/engine/run/{run_id}/initialize")
