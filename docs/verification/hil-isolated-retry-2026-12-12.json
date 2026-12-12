@@ -1,0 +1,1730 @@
+{
+  "scope": "CARLA 1.0 NullRHI. Native LiDAR and radar, local deterministic HTTP test service. No rendered camera, production algorithm or physical ECU. Each run is independently evaluated.",
+  "method": "verify_sensor_algorithm.py --continuous --continuous-steps 240. Normal stop plus deliberate stale-frame fault per isolated engine. All reports use the same 50 ms gate including finalization in batch Hz. Index steps from 1. Transport stats exclude priming. Stage durations are nested, not additive.",
+  "retries": [
+    {
+      "start": "2026-12-12T16:34:33.130093+08:00",
+      "end": "2026-12-12T16:35:22.393892+08:00",
+      "ports": [
+        24940,
+        24941,
+        24942,
+        24943,
+        24944,
+        24945
+      ],
+      "engineVersion": "1.0",
+      "rendering": "NullRHI",
+      "simulationStepSeconds": 0.05,
+      "egoControlFixture": "speed-gated low speed",
+      "worldId": "13314593539821573831",
+      "enginePid": 36044,
+      "liveOwnersUnchanged": true,
+      "testPortsReleased": true,
+      "rawReportSha256": "491dc60523857c5979925c0a9c91061f8dbb4fcaa281e9c818d26e07031417c1",
+      "minimumAvailableBytes": {
+        "minimumAvailablePhysicalBytes": 5578788864,
+        "minimumAvailableCommitBytes": 12383387648
+      },
+      "healthy": {
+        "runId": "5f0d2341-0639-4656-a8ab-62ce853a31a4",
+        "recordId": "c017f1cd-e508-42a3-a6e8-42babe382677",
+        "gatewaySource": {
+          "worldId": "13314593539821573831",
+          "egoId": 25,
+          "cameraId": null
+        },
+        "confirmedSensorSamples": {
+          "lidar": 240,
+          "radar": 240
+        },
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 239,
+          "safeStopFrames": 0,
+          "missingFrames": 0
+        },
+        "archiveManifestStatus": "complete",
+        "authenticatedArchiveReadback": true,
+        "replayFramesSha256": "fab77d4883eb223d10d50480d5497560e87e252d6c7c4c9e2e0dee76351a91b1",
+        "replaySurvivesManagementRestart": true,
+        "staleFaultBrake": null,
+        "evaluationVerdict": "failed",
+        "evaluationFailedMetrics": [
+          {
+            "metricId": "control.accel_smoothness",
+            "metricVersion": 1,
+            "name": "加加速度均方根",
+            "category": "control",
+            "value": 7.68,
+            "unit": "m/s³",
+            "threshold": 5.0,
+            "rule": "le",
+            "result": "failed",
+            "dataStatus": "complete",
+            "detail": "",
+            "dataSource": "回放帧（ego.accel）"
+          }
+        ],
+        "realTime20Hz": false,
+        "functionalChecksPassed": true,
+        "loop": {
+          "maxSteps": 240,
+          "completedSteps": 240,
+          "state": "stopped",
+          "lastError": null,
+          "checkpointFailures": 0,
+          "totalWallMs": 11930.332,
+          "stepWallMs": [
+            38.542, 24.227, 31.836, 33.712, 28.424, 31.127, 29.473, 31.47, 30.488, 32.76, 33.762, 31.38,
+            31.301, 46.789, 29.799, 30.815, 32.406, 30.337, 31.016, 32.493, 31.628, 46.589, 31.158, 30.496,
+            34.091, 30.689, 30.826, 29.307, 32.206, 30.042, 33.813, 30.719, 31.762, 30.145, 31.923, 30.186,
+            32.512, 31.344, 32.606, 30.203, 34.995, 41.737, 33.688, 31.272, 29.929, 33.387, 30.523, 32.263,
+            28.079, 34.156, 32.409, 30.536, 31.057, 32.568, 30.737, 31.877, 29.229, 30.06, 32.726, 29.517,
+            33.776, 30.884, 50.127, 28.865, 32.606, 30.755, 32.126, 51.075, 25.417, 31.366, 29.496, 33.12,
+            30.299, 33.331, 29.634, 45.114, 32.271, 30.529, 49.37, 30.113, 31.041, 30.428, 32.251, 31.968,
+            29.067, 33.271, 32.97, 29.844, 33.301, 29.058, 36.179, 26.51, 49.379, 29.856, 31.745, 29.674,
+            33.172, 33.433, 29.52, 35.043, 23.499, 31.352, 29.885, 30.071, 35.651, 27.137, 28.476, 28.461,
+            32.238, 34.179, 24.057, 29.885, 30.92, 31.841, 32.805, 29.272, 29.714, 31.966, 33.827, 28.791,
+            32.694, 30.464, 30.7, 31.719, 31.721, 28.429, 28.99, 33.494, 32.589, 44.956, 31.589, 31.863,
+            28.77, 32.718, 31.128, 29.263, 31.09, 31.459, 32.565, 30.506, 30.188, 35.716, 29.347, 46.264,
+            35.293, 27.153, 31.811, 32.547, 31.276, 31.831, 30.769, 29.648, 47.061, 29.364, 34.527, 44.194,
+            33.139, 31.035, 29.47, 47.625, 30.528, 29.638, 31.648, 31.992, 31.301, 28.683, 37.839, 25.464,
+            31.998, 34.457, 30.161, 47.521, 30.125, 29.992, 32.247, 29.567, 31.876, 32.301, 29.164, 32.074,
+            33.901, 28.439, 32.076, 33.554, 29.333, 30.61, 32.232, 33.751, 28.624, 30.06, 29.072, 32.018,
+            32.453, 31.662, 31.752, 46.411, 28.893, 30.868, 35.204, 32.75, 28.165, 31.151, 35.428, 29.091,
+            28.174, 30.249, 31.503, 30.832, 34.174, 31.347, 29.076, 30.566, 30.287, 31.486, 30.961, 31.818,
+            31.126, 33.887, 30.602, 46.699, 31.381, 30.59, 33.614, 31.553, 29.989, 44.472, 32.499, 29.492,
+            46.109, 32.852, 33.644, 29.103, 36.607, 26.452, 30.171, 33.165, 31.916, 33.772, 30.179, 29.488
+          ]
+        },
+        "summaryMs": {
+          "count": 240,
+          "median": 31.372999999999998,
+          "p95": 46.109,
+          "max": 51.075,
+          "over50ms": 2
+        },
+        "fullLoopHz": 20.116791,
+        "firstFrame": 4190,
+        "transportMs": {
+          "count": 239,
+          "median": 2.891100011765957,
+          "p95": 10.057399980723858,
+          "max": 19.485099997837096,
+          "over50ms": 0
+        },
+        "lateSteps": [
+          {
+            "step": 63,
+            "frame": 4252,
+            "wallMs": 50.127,
+            "commandMs": 37.435,
+            "platformConfirmationMs": 6.885,
+            "tickAndSnapshotMs": 13.551,
+            "algorithmMs": 15.975,
+            "transportMs": 15.5719
+          },
+          {
+            "step": 68,
+            "frame": 4257,
+            "wallMs": 51.075,
+            "commandMs": 38.396,
+            "platformConfirmationMs": 6.502,
+            "tickAndSnapshotMs": 13.182,
+            "algorithmMs": 15.663,
+            "transportMs": 15.3291
+          }
+        ],
+        "platformConfirmationMs": {
+          "count": 240,
+          "median": 4.8915,
+          "p95": 6.744,
+          "max": 10.77,
+          "over50ms": 0
+        },
+        "providerAlgorithmMs": {
+          "count": 240,
+          "median": 3.2275,
+          "p95": 6.931,
+          "max": 19.873,
+          "over50ms": 0
+        }
+      },
+      "staleFrame": {
+        "runId": "223920f2-93aa-43ad-b6a8-32869d391ad5",
+        "recordId": "e93cd117-2bb5-44ac-8660-b312a33d3a54",
+        "gatewaySource": {
+          "worldId": "13314593539821573831",
+          "egoId": 25,
+          "cameraId": null
+        },
+        "confirmedSensorSamples": {
+          "lidar": 7,
+          "radar": 7
+        },
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 5,
+          "safeStopFrames": 1,
+          "missingFrames": 0
+        },
+        "archiveManifestStatus": "complete",
+        "authenticatedArchiveReadback": true,
+        "replayFramesSha256": "13c6555a3a787686689fc090677277893927496c9d46c0ddb335112ce72724d4",
+        "replaySurvivesManagementRestart": true,
+        "staleFaultBrake": 1.0,
+        "evaluationVerdict": "incomplete",
+        "evaluationFailedMetrics": [],
+        "realTime20Hz": false,
+        "functionalChecksPassed": true,
+        "loop": {
+          "maxSteps": 12,
+          "completedSteps": 7,
+          "state": "stopped",
+          "lastError": "algorithm-response-invalid",
+          "checkpointFailures": 0,
+          "totalWallMs": 412.724,
+          "stepWallMs": [
+            36.771, 26.381, 32.958, 29.207, 34.2, 30.198, 28.327
+          ]
+        },
+        "summaryMs": {
+          "count": 7,
+          "median": 30.198,
+          "p95": 36.771,
+          "max": 36.771,
+          "over50ms": 0
+        },
+        "fullLoopHz": 16.960487,
+        "firstFrame": 17107
+      }
+    },
+    {
+      "start": "2026-12-12T16:36:40.034541+08:00",
+      "end": "2026-12-12T16:37:23.588228+08:00",
+      "ports": [
+        24950,
+        24951,
+        24952,
+        24953,
+        24954,
+        24955
+      ],
+      "engineVersion": "1.0",
+      "rendering": "NullRHI",
+      "simulationStepSeconds": 0.05,
+      "egoControlFixture": "speed-gated low speed",
+      "worldId": "1101560561342476338",
+      "enginePid": 25908,
+      "liveOwnersUnchanged": true,
+      "testPortsReleased": true,
+      "rawReportSha256": "5e86d4717446caa694da1e52535718eb30153c28400978390666de98e9b153db",
+      "minimumAvailableBytes": {
+        "minimumAvailablePhysicalBytes": 5890273280,
+        "minimumAvailableCommitBytes": 12529721344
+      },
+      "healthy": {
+        "runId": "74b90293-8c80-4f7a-b8e0-790c19a196c5",
+        "recordId": "fa4a76ee-2d89-42e0-b8d3-a6b826dc5df3",
+        "gatewaySource": {
+          "worldId": "1101560561342476338",
+          "egoId": 25,
+          "cameraId": null
+        },
+        "confirmedSensorSamples": {
+          "lidar": 240,
+          "radar": 240
+        },
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 239,
+          "safeStopFrames": 0,
+          "missingFrames": 0
+        },
+        "archiveManifestStatus": "complete",
+        "authenticatedArchiveReadback": true,
+        "replayFramesSha256": "34ef1684f8a32e9c9cbd018aa3a2da3e0a98069c68fb79c6fd466c2db571506f",
+        "replaySurvivesManagementRestart": true,
+        "staleFaultBrake": null,
+        "evaluationVerdict": "failed",
+        "evaluationFailedMetrics": [
+          {
+            "metricId": "control.accel_smoothness",
+            "metricVersion": 1,
+            "name": "加加速度均方根",
+            "category": "control",
+            "value": 7.68,
+            "unit": "m/s³",
+            "threshold": 5.0,
+            "rule": "le",
+            "result": "failed",
+            "dataStatus": "complete",
+            "detail": "",
+            "dataSource": "回放帧（ego.accel）"
+          }
+        ],
+        "realTime20Hz": false,
+        "functionalChecksPassed": true,
+        "loop": {
+          "maxSteps": 240,
+          "completedSteps": 240,
+          "state": "stopped",
+          "lastError": null,
+          "checkpointFailures": 0,
+          "totalWallMs": 11688.182,
+          "stepWallMs": [
+            30.535, 26.635, 31.947, 30.308, 34.134, 29.664, 32.024, 32.661, 31.782, 29.645, 30.238, 31.495,
+            30.283, 32.376, 30.14, 47.891, 30.108, 31.36, 33.888, 28.859, 30.753, 31.465, 46.127, 31.457,
+            32.66, 32.639, 45.449, 33.553, 32.139, 29.124, 32.496, 31.515, 31.222, 32.831, 29.537, 33.755,
+            30.319, 29.616, 32.285, 29.916, 30.831, 32.506, 31.565, 30.018, 31.12, 32.051, 31.67, 33.654,
+            29.446, 35.271, 28.536, 30.752, 31.281, 32.498, 28.873, 32.572, 31.511, 47.604, 33.688, 46.356,
+            29.261, 31.364, 35.171, 25.958, 33.618, 46.897, 32.116, 29.188, 32.116, 28.727, 30.786, 35.151,
+            27.5, 30.229, 31.419, 32.1, 33.985, 27.652, 29.655, 33.908, 29.329, 33.621, 30.531, 29.13,
+            33.977, 30.838, 31.227, 47.609, 32.534, 29.338, 33.691, 29.445, 31.475, 30.24, 31.62, 31.279,
+            30.86, 34.375, 30.811, 31.946, 45.952, 29.946, 47.089, 32.426, 33.015, 28.922, 32.103, 31.368,
+            48.036, 29.211, 29.597, 32.472, 29.252, 33.071, 28.501, 34.491, 28.704, 36.775, 41.407, 32.53,
+            30.228, 30.874, 32.901, 31.562, 47.112, 30.375, 35.384, 26.69, 31.707, 30.454, 32.034, 27.429,
+            30.925, 33.007, 30.579, 29.715, 32.127, 32.762, 30.232, 32.514, 30.987, 31.912, 46.412, 46.698,
+            32.318, 31.063, 31.999, 31.072, 29.017, 37.484, 57.317, 32.855, 29.372, 36.097, 26.34, 32.889,
+            32.021, 30.516, 36.018, 40.829, 35.518, 29.357, 39.518, 23.135, 31.077, 32.945, 29.595, 32.24,
+            29.141, 31.811, 44.517, 32.789, 32.712, 29.439, 30.621, 30.334, 33.104, 32.742, 27.34, 33.207,
+            29.049, 33.008, 29.123, 33.417, 29.882, 31.271, 34.02, 44.404, 34.051, 30.047, 31.259, 30.568,
+            33.669, 33.542, 29.688, 29.318, 31.941, 31.806, 30.082, 30.508, 30.528, 32.696, 30.253, 31.801,
+            32.348, 47.95, 29.574, 31.899, 30.797, 31.619, 32.299, 45.597, 31.31, 30.768, 42.409, 36.301,
+            33.794, 30.573, 28.286, 31.4, 33.055, 48.179, 29.642, 37.267, 24.799, 31.39, 31.306, 31.82,
+            35.859, 27.912, 42.706, 32.793, 32.828, 43.737, 47.461, 29.918, 31.137, 46.918, 33.021, 28.34
+          ]
+        },
+        "summaryMs": {
+          "count": 240,
+          "median": 31.645000000000003,
+          "p95": 46.698,
+          "max": 57.317,
+          "over50ms": 1
+        },
+        "fullLoopHz": 20.533561,
+        "firstFrame": 2963,
+        "transportMs": {
+          "count": 239,
+          "median": 2.807200013194233,
+          "p95": 17.021199979353696,
+          "max": 27.68100000685081,
+          "over50ms": 0
+        },
+        "lateSteps": [
+          {
+            "step": 151,
+            "frame": 3113,
+            "wallMs": 57.317,
+            "commandMs": 47.5,
+            "platformConfirmationMs": 3.615,
+            "tickAndSnapshotMs": 13.357,
+            "algorithmMs": 28.056,
+            "transportMs": 27.681
+          }
+        ],
+        "platformConfirmationMs": {
+          "count": 240,
+          "median": 4.4315,
+          "p95": 6.327,
+          "max": 13.872,
+          "over50ms": 0
+        },
+        "providerAlgorithmMs": {
+          "count": 240,
+          "median": 3.1835,
+          "p95": 17.005,
+          "max": 28.056,
+          "over50ms": 0
+        }
+      },
+      "staleFrame": {
+        "runId": "4a767f92-75b5-4f0e-81cf-3e51d864171c",
+        "recordId": "5a43c67c-3025-4a84-9e8b-f8400483f4a4",
+        "gatewaySource": {
+          "worldId": "1101560561342476338",
+          "egoId": 25,
+          "cameraId": null
+        },
+        "confirmedSensorSamples": {
+          "lidar": 7,
+          "radar": 7
+        },
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 5,
+          "safeStopFrames": 1,
+          "missingFrames": 0
+        },
+        "archiveManifestStatus": "complete",
+        "authenticatedArchiveReadback": true,
+        "replayFramesSha256": "899d4de689e96c6854cb5196803e5df1546ed248efa792b59a2d576b5288cf6e",
+        "replaySurvivesManagementRestart": true,
+        "staleFaultBrake": 1.0,
+        "evaluationVerdict": "incomplete",
+        "evaluationFailedMetrics": [],
+        "realTime20Hz": false,
+        "functionalChecksPassed": true,
+        "loop": {
+          "maxSteps": 12,
+          "completedSteps": 7,
+          "state": "stopped",
+          "lastError": "algorithm-response-invalid",
+          "checkpointFailures": 0,
+          "totalWallMs": 413.597,
+          "stepWallMs": [
+            33.817, 44.16, 33.055, 27.999, 32.536, 46.24, 33.02
+          ]
+        },
+        "summaryMs": {
+          "count": 7,
+          "median": 33.055,
+          "p95": 46.24,
+          "max": 46.24,
+          "over50ms": 0
+        },
+        "fullLoopHz": 16.924688,
+        "firstFrame": 14318
+      }
+    },
+    {
+      "start": "2026-12-12T16:37:34.338727+08:00",
+      "end": "2026-12-12T16:38:18.084090+08:00",
+      "ports": [
+        24960,
+        24961,
+        24962,
+        24963,
+        24964,
+        24965
+      ],
+      "engineVersion": "1.0",
+      "rendering": "NullRHI",
+      "simulationStepSeconds": 0.05,
+      "egoControlFixture": "speed-gated low speed",
+      "worldId": "9829449706298441961",
+      "enginePid": 27676,
+      "liveOwnersUnchanged": true,
+      "testPortsReleased": true,
+      "rawReportSha256": "ef484ba9a5e1a65087bc0a30a6f12a30ca9cfe011613cb0b85a59780acd3be23",
+      "minimumAvailableBytes": {
+        "minimumAvailablePhysicalBytes": 5981581312,
+        "minimumAvailableCommitBytes": 12628455424
+      },
+      "healthy": {
+        "runId": "8482f6ba-b53f-4f9c-98c6-2c1ec8da9ffa",
+        "recordId": "e4db3fe7-f78e-435d-a349-a216c5a164d3",
+        "gatewaySource": {
+          "worldId": "9829449706298441961",
+          "egoId": 25,
+          "cameraId": null
+        },
+        "confirmedSensorSamples": {
+          "lidar": 240,
+          "radar": 240
+        },
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 239,
+          "safeStopFrames": 0,
+          "missingFrames": 0
+        },
+        "archiveManifestStatus": "complete",
+        "authenticatedArchiveReadback": true,
+        "replayFramesSha256": "85242afad379a1f90f872a51a764ff7efc590b63b93c30b09b41e53d01c5524f",
+        "replaySurvivesManagementRestart": true,
+        "staleFaultBrake": null,
+        "evaluationVerdict": "failed",
+        "evaluationFailedMetrics": [
+          {
+            "metricId": "control.accel_smoothness",
+            "metricVersion": 1,
+            "name": "加加速度均方根",
+            "category": "control",
+            "value": 7.68,
+            "unit": "m/s³",
+            "threshold": 5.0,
+            "rule": "le",
+            "result": "failed",
+            "dataStatus": "complete",
+            "detail": "",
+            "dataSource": "回放帧（ego.accel）"
+          }
+        ],
+        "realTime20Hz": false,
+        "functionalChecksPassed": true,
+        "loop": {
+          "maxSteps": 240,
+          "completedSteps": 240,
+          "state": "stopped",
+          "lastError": null,
+          "checkpointFailures": 0,
+          "totalWallMs": 11575.465,
+          "stepWallMs": [
+            24.574, 29.848, 31.193, 31.085, 50.158, 28.841, 31.755, 32.074, 31.441, 32.275, 32.163, 31.423,
+            31.14, 32.558, 31.045, 47.293, 31.645, 33.223, 46.06, 32.903, 28.12, 34.994, 30.08, 31.852,
+            27.329, 34.562, 29.913, 33.436, 29.389, 33.271, 31.16, 31.54, 30.511, 48.196, 30.836, 31.939,
+            30.235, 29.574, 33.286, 29.947, 33.405, 29.342, 33.461, 46.215, 32.197, 30.936, 32.35, 30.222,
+            31.644, 34.297, 29.551, 30.028, 29.896, 33.654, 30.129, 29.726, 33.098, 34.506, 28.831, 33.604,
+            29.289, 30.146, 31.96, 34.776, 28.562, 31.572, 46.779, 30.066, 31.357, 32.998, 30.655, 33.122,
+            29.854, 35.187, 26.066, 47.696, 31.063, 33.343, 28.964, 48.126, 29.322, 34.707, 28.65, 33.955,
+            28.094, 31.294, 32.745, 33.677, 27.768, 33.603, 31.829, 30.933, 31.772, 45.97, 29.663, 33.008,
+            32.609, 30.535, 29.629, 46.691, 36.01, 26.335, 31.921, 31.772, 32.912, 31.787, 29.25, 30.918,
+            32.568, 30.813, 32.058, 34.373, 30.885, 29.586, 30.91, 32.158, 29.07, 31.721, 32.146, 35.277,
+            42.453, 28.611, 46.419, 36.87, 28.128, 30.579, 29.771, 29.613, 35.285, 27.146, 47.567, 32.133,
+            33.736, 44.58, 31.265, 31.839, 28.824, 34.143, 31.073, 31.276, 29.918, 30.454, 32.865, 30.095,
+            31.494, 29.463, 32.32, 31.552, 29.586, 30.32, 31.678, 29.188, 38.588, 25.964, 30.467, 31.619,
+            34.141, 29.857, 30.749, 46.389, 33.587, 29.938, 31.137, 33.914, 28.928, 30.041, 31.58, 32.664,
+            31.718, 30.932, 31.409, 30.875, 32.328, 31.049, 30.323, 32.834, 28.969, 34.059, 30.441, 29.334,
+            33.949, 37.536, 41.244, 30.502, 32.312, 31.572, 29.719, 30.937, 31.589, 31.855, 41.168, 39.556,
+            31.837, 28.379, 31.312, 31.388, 32.915, 32.6, 28.872, 31.551, 32.865, 29.673, 30.579, 31.816,
+            31.43, 49.082, 29.956, 46.982, 37.71, 24.871, 31.616, 48.521, 31.425, 29.838, 31.002, 32.887,
+            33.015, 29.278, 32.66, 45.334, 31.995, 29.508, 33.783, 27.748, 31.857, 46.041, 40.823, 53.925,
+            45.362, 30.445, 32.478, 31.754, 30.406, 30.891, 32.64, 29.691, 31.208, 47.99, 32.215, 31.656
+          ]
+        },
+        "summaryMs": {
+          "count": 240,
+          "median": 31.6025,
+          "p95": 46.691,
+          "max": 53.925,
+          "over50ms": 2
+        },
+        "fullLoopHz": 20.733508,
+        "firstFrame": 3265,
+        "transportMs": {
+          "count": 239,
+          "median": 2.931100025307387,
+          "p95": 18.132199998944998,
+          "max": 25.041000044438988,
+          "over50ms": 0
+        },
+        "lateSteps": [
+          {
+            "step": 5,
+            "frame": 3269,
+            "wallMs": 50.158,
+            "commandMs": 38.627,
+            "platformConfirmationMs": 6.946,
+            "tickAndSnapshotMs": 12.711,
+            "algorithmMs": 19.602,
+            "transportMs": 19.3059
+          },
+          {
+            "step": 228,
+            "frame": 3492,
+            "wallMs": 53.925,
+            "commandMs": 44.405,
+            "platformConfirmationMs": 5.021,
+            "tickAndSnapshotMs": 12.946,
+            "algorithmMs": 25.348,
+            "transportMs": 25.041
+          }
+        ],
+        "platformConfirmationMs": {
+          "count": 240,
+          "median": 4.6045,
+          "p95": 6.693,
+          "max": 13.156,
+          "over50ms": 0
+        },
+        "providerAlgorithmMs": {
+          "count": 240,
+          "median": 3.275,
+          "p95": 18.327,
+          "max": 25.348,
+          "over50ms": 0
+        }
+      },
+      "staleFrame": {
+        "runId": "62e29a39-d98a-4a5d-afcc-432fcc627f7a",
+        "recordId": "79ecfce2-10e0-4996-8d4a-84e01334d801",
+        "gatewaySource": {
+          "worldId": "9829449706298441961",
+          "egoId": 25,
+          "cameraId": null
+        },
+        "confirmedSensorSamples": {
+          "lidar": 7,
+          "radar": 7
+        },
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 5,
+          "safeStopFrames": 1,
+          "missingFrames": 0
+        },
+        "archiveManifestStatus": "complete",
+        "authenticatedArchiveReadback": true,
+        "replayFramesSha256": "5fda30a423c5a8777df7d6e86433bc4a77a605a81e4c24d8a45cd48270f12a9d",
+        "replaySurvivesManagementRestart": true,
+        "staleFaultBrake": 1.0,
+        "evaluationVerdict": "incomplete",
+        "evaluationFailedMetrics": [],
+        "realTime20Hz": false,
+        "functionalChecksPassed": true,
+        "loop": {
+          "maxSteps": 12,
+          "completedSteps": 7,
+          "state": "stopped",
+          "lastError": "algorithm-response-invalid",
+          "checkpointFailures": 0,
+          "totalWallMs": 411.706,
+          "stepWallMs": [
+            33.571, 30.465, 30.206, 45.064, 32.829, 31.453, 28.729
+          ]
+        },
+        "summaryMs": {
+          "count": 7,
+          "median": 31.453,
+          "p95": 45.064,
+          "max": 45.064,
+          "over50ms": 0
+        },
+        "fullLoopHz": 17.002424,
+        "firstFrame": 14768
+      }
+    }
+  ],
+  "instrumentedRetry": {
+    "start": "2026-12-12T16:40:51.936164+08:00",
+    "end": "2026-12-12T16:41:35.645335+08:00",
+    "ports": [
+      24970,
+      24971,
+      24972,
+      24973,
+      24974,
+      24975
+    ],
+    "engineVersion": "1.0",
+    "rendering": "NullRHI",
+    "simulationStepSeconds": 0.05,
+    "egoControlFixture": "speed-gated low speed",
+    "worldId": "2983977436543564403",
+    "enginePid": 30416,
+    "liveOwnersUnchanged": true,
+    "testPortsReleased": true,
+    "rawReportSha256": "6437c9e0e3032891c3968dab7127b8a647fa096358dfd76b03f93439fd3685ef",
+    "minimumAvailableBytes": {
+      "minimumAvailablePhysicalBytes": 7544823808,
+      "minimumAvailableCommitBytes": 12633444352
+    },
+    "healthy": {
+      "runId": "a7823a1e-c2b6-4344-86ee-01960686bbd7",
+      "recordId": "9fe1df82-b97d-4439-9366-fde024cd9c11",
+      "gatewaySource": {
+        "worldId": "2983977436543564403",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "confirmedSensorSamples": {
+        "lidar": 240,
+        "radar": 240
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 239,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "archiveManifestStatus": "complete",
+      "authenticatedArchiveReadback": true,
+      "replayFramesSha256": "bc35470449e3659b00dc99050674bae3767002b80a4a736504138b8f80d5f1c1",
+      "replaySurvivesManagementRestart": true,
+      "staleFaultBrake": null,
+      "evaluationVerdict": "failed",
+      "evaluationFailedMetrics": [
+        {
+          "metricId": "control.accel_smoothness",
+          "metricVersion": 1,
+          "name": "加加速度均方根",
+          "category": "control",
+          "value": 7.68,
+          "unit": "m/s³",
+          "threshold": 5.0,
+          "rule": "le",
+          "result": "failed",
+          "dataStatus": "complete",
+          "detail": "",
+          "dataSource": "回放帧（ego.accel）"
+        }
+      ],
+      "realTime20Hz": false,
+      "functionalChecksPassed": true,
+      "loop": {
+        "maxSteps": 240,
+        "completedSteps": 240,
+        "state": "stopped",
+        "lastError": null,
+        "checkpointFailures": 0,
+        "totalWallMs": 11758.275,
+        "stepWallMs": [
+          36.446, 27.658, 30.501, 32.561, 32.079, 30.638, 31.393, 31.312, 29.857, 33.024, 30.548, 32.559,
+          31.652, 30.636, 32.914, 31.29, 30.06, 31.65, 31.889, 30.144, 32.613, 29.348, 33.58, 29.773,
+          32.071, 33.25, 31.998, 49.295, 30.613, 29.485, 33.75, 28.879, 31.596, 32.602, 29.474, 34.76,
+          29.878, 30.769, 30.187, 32.252, 32.658, 31.992, 28.325, 33.758, 31.739, 31.701, 30.281, 31.011,
+          31.5, 34.198, 29.31, 32.505, 29.585, 34.319, 29.844, 34.746, 28.331, 31.329, 30.335, 33.693,
+          30.378, 30.827, 34.078, 29.278, 30.871, 49.106, 29.176, 32.531, 32.082, 32.085, 30.136, 29.31,
+          33.427, 30.273, 45.852, 32.259, 33.594, 29.165, 46.944, 31.86, 30.635, 32.383, 48.289, 28.337,
+          32.256, 33.556, 31.222, 32.293, 30.661, 29.822, 33.483, 28.841, 47.936, 29.324, 31.958, 31.875,
+          33.189, 29.74, 32.302, 30.302, 31.755, 30.361, 31.356, 31.02, 31.825, 32.074, 29.18, 32.894,
+          31.831, 31.091, 30.43, 32.488, 29.082, 33.942, 26.888, 40.109, 22.947, 31.852, 30.4, 33.721,
+          31.821, 43.211, 31.69, 30.077, 31.361, 33.132, 48.242, 31.237, 30.88, 30.874, 30.426, 32.384,
+          30.011, 33.828, 37.375, 24.08, 31.289, 45.755, 30.014, 32.225, 31.285, 34.601, 30.938, 36.105,
+          39.778, 32.077, 32.839, 31.223, 30.701, 32.615, 29.395, 32.38, 45.902, 30.112, 31.163, 48.672,
+          30.061, 35.406, 28.089, 28.91, 31.768, 31.56, 31.54, 32.587, 29.138, 32.882, 32.199, 31.711,
+          31.781, 29.818, 31.691, 30.754, 32.959, 30.12, 32.081, 32.892, 39.942, 23.879, 31.465, 31.68,
+          32.138, 32.859, 30.395, 32.112, 27.358, 32.728, 30.449, 31.383, 32.015, 30.894, 50.974, 31.582,
+          29.182, 29.524, 32.757, 31.019, 31.624, 32.874, 31.345, 28.967, 55.247, 41.868, 31.437, 29.986,
+          33.066, 44.486, 33.642, 30.322, 31.39, 32.139, 31.303, 29.382, 33.127, 29.639, 33.206, 29.596,
+          31.041, 32.168, 30.738, 35.028, 28.669, 29.447, 32.942, 30.219, 32.583, 32.483, 31.268, 29.612,
+          30.488, 32.566, 29.863, 31.542, 31.673, 54.077, 26.417, 31.117, 28.113, 31.094, 34.705, 27.604
+        ]
+      },
+      "summaryMs": {
+        "count": 240,
+        "median": 31.589,
+        "p95": 45.755,
+        "max": 55.247,
+        "over50ms": 3
+      },
+      "fullLoopHz": 20.411157,
+      "firstFrame": 3216,
+      "transportMs": {
+        "count": 239,
+        "median": 2.6411000289954245,
+        "p95": 16.119200037792325,
+        "max": 20.561299985274673,
+        "over50ms": 0
+      },
+      "connectMs": {
+        "count": 239,
+        "median": 0.6638,
+        "p95": 13.1785,
+        "max": 18.3183,
+        "over50ms": 0
+      },
+      "connectSteps": "all 239 requests",
+      "lateSteps": [
+        {
+          "step": 191,
+          "frame": 3406,
+          "wallMs": 50.974,
+          "commandMs": 38.927,
+          "platformConfirmationMs": 6.114,
+          "tickAndSnapshotMs": 14.078,
+          "algorithmMs": 18.669,
+          "transportMs": 18.3028,
+          "threadStartMs": 0.4373,
+          "connectMs": 16.6543,
+          "requestMs": 0.5648,
+          "headersMs": 0.4049,
+          "finishMs": 0.0887,
+          "resumeMs": 0.0723
+        },
+        {
+          "step": 201,
+          "frame": 3416,
+          "wallMs": 55.247,
+          "commandMs": 46.462,
+          "platformConfirmationMs": 3.816,
+          "tickAndSnapshotMs": 13.934,
+          "algorithmMs": 17.721,
+          "transportMs": 17.383,
+          "threadStartMs": 0.5091,
+          "connectMs": 15.5388,
+          "requestMs": 0.5775,
+          "headersMs": 0.3395,
+          "finishMs": 0.2153,
+          "resumeMs": 0.1001
+        },
+        {
+          "step": 234,
+          "frame": 3449,
+          "wallMs": 54.077,
+          "commandMs": 44.235,
+          "platformConfirmationMs": 5.375,
+          "tickAndSnapshotMs": 14.315,
+          "algorithmMs": 19.026,
+          "transportMs": 18.5904,
+          "threadStartMs": 0.6188,
+          "connectMs": 16.7844,
+          "requestMs": 0.4256,
+          "headersMs": 0.4853,
+          "finishMs": 0.0699,
+          "resumeMs": 0.0833
+        }
+      ],
+      "platformConfirmationMs": {
+        "count": 240,
+        "median": 4.4,
+        "p95": 6.028,
+        "max": 11.993,
+        "over50ms": 0
+      },
+      "providerAlgorithmMs": {
+        "count": 240,
+        "median": 2.983,
+        "p95": 14.94,
+        "max": 21.291,
+        "over50ms": 0
+      }
+    },
+    "staleFrame": {
+      "runId": "c6c68d20-ad92-4375-b0df-390d110c057d",
+      "recordId": "b80c8775-fb76-46e6-9314-18607fced643",
+      "gatewaySource": {
+        "worldId": "2983977436543564403",
+        "egoId": 25,
+        "cameraId": null
+      },
+      "confirmedSensorSamples": {
+        "lidar": 7,
+        "radar": 7
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 5,
+        "safeStopFrames": 1,
+        "missingFrames": 0
+      },
+      "archiveManifestStatus": "complete",
+      "authenticatedArchiveReadback": true,
+      "replayFramesSha256": "ee75d8145a108fd0ee19397e9a8d1d88664d016aa8e288541c433623e1afa50e",
+      "replaySurvivesManagementRestart": true,
+      "staleFaultBrake": 1.0,
+      "evaluationVerdict": "incomplete",
+      "evaluationFailedMetrics": [],
+      "realTime20Hz": false,
+      "functionalChecksPassed": true,
+      "loop": {
+        "maxSteps": 12,
+        "completedSteps": 7,
+        "state": "stopped",
+        "lastError": "algorithm-response-invalid",
+        "checkpointFailures": 0,
+        "totalWallMs": 429.295,
+        "stepWallMs": [
+          44.713, 30.784, 39.083, 37.236, 29.298, 30.411, 35.046
+        ]
+      },
+      "summaryMs": {
+        "count": 7,
+        "median": 35.046,
+        "p95": 44.713,
+        "max": 44.713,
+        "over50ms": 0
+      },
+      "fullLoopHz": 16.305804,
+      "firstFrame": 15786
+    }
+  },
+  "diagnosticOnly": {
+    "method": "In-process experiment only, not deployed. HTTP/1.1 test peer with TCP_NODELAY. One request at a time with identical payload, timeouts and validation. Compare one connection per request with reuse within one Run. No automatic retries. Keep all results separate from current implementation.",
+    "batches": [
+      {
+        "start": "2026-12-12T16:43:17.590585+08:00",
+        "end": "2026-12-12T16:44:02.143773+08:00",
+        "ports": [
+          24980,
+          24981,
+          24982,
+          24983,
+          24984,
+          24985
+        ],
+        "engineVersion": "1.0",
+        "rendering": "NullRHI",
+        "simulationStepSeconds": 0.05,
+        "egoControlFixture": "speed-gated low speed",
+        "worldId": "7801896317624769732",
+        "enginePid": 32000,
+        "liveOwnersUnchanged": true,
+        "testPortsReleased": true,
+        "rawReportSha256": "0a5f2352a86a3c97f44551c325524d402f442a774227250138bcc55e3e82e17a",
+        "minimumAvailableBytes": {
+          "minimumAvailablePhysicalBytes": 7147933696,
+          "minimumAvailableCommitBytes": 11888222208
+        },
+        "testProcessOnly": {
+          "HTTP": "1.1",
+          "serverNoDelay": true,
+          "reuse": false
+        },
+        "healthy": {
+          "runId": "39de7b85-aad0-4c36-97c6-4515a6d12d43",
+          "recordId": "31b4dbbf-1ce6-4ae2-8dec-fc0cde6dd5dd",
+          "gatewaySource": {
+            "worldId": "7801896317624769732",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 240,
+            "radar": 240
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 239,
+            "safeStopFrames": 0,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "80b0b02b842065790bbbd76d3635fb21b25be66f5c5c323b3394268155699f0c",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": null,
+          "evaluationVerdict": "failed",
+          "evaluationFailedMetrics": [
+            {
+              "metricId": "control.accel_smoothness",
+              "metricVersion": 1,
+              "name": "加加速度均方根",
+              "category": "control",
+              "value": 7.68,
+              "unit": "m/s³",
+              "threshold": 5.0,
+              "rule": "le",
+              "result": "failed",
+              "dataStatus": "complete",
+              "detail": "",
+              "dataSource": "回放帧（ego.accel）"
+            }
+          ],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 240,
+            "completedSteps": 240,
+            "state": "stopped",
+            "lastError": null,
+            "checkpointFailures": 0,
+            "totalWallMs": 11869.092,
+            "stepWallMs": [
+              37.627, 25.829, 32.171, 29.481, 32.701, 31.322, 47.69, 31.085, 30.637, 32.576, 30.01, 32.445,
+              28.987, 34.24, 27.86, 30.819, 32.896, 31.221, 32.753, 29.053, 32.828, 28.08, 33.934, 28.876,
+              35.082, 26.721, 47.031, 33.191, 29.12, 29.478, 31.804, 34.235, 27.601, 31.043, 33.77, 28.92,
+              32.942, 28.84, 31.141, 32.414, 30.12, 30.237, 32.163, 31.728, 45.561, 31.088, 30.698, 29.753,
+              34.505, 29.322, 28.524, 47.809, 31.042, 30.646, 34.789, 29.573, 30.672, 28.348, 33.133, 33.125,
+              28.987, 27.815, 31.835, 30.759, 34.941, 26.486, 33.782, 29.54, 32.926, 30.969, 30.169, 31.449,
+              33.248, 28.98, 32.831, 32.706, 27.227, 32.227, 36.978, 27.239, 32.014, 32.038, 32.293, 31.153,
+              31.629, 28.779, 31.665, 36.022, 40.683, 30.932, 30.954, 27.305, 36.506, 26.149, 30.532, 29.799,
+              32.647, 30.279, 32.681, 29.843, 31.46, 51.525, 24.833, 31.389, 30.518, 32.248, 34.38, 31.407,
+              29.694, 28.164, 33.986, 28.077, 32.473, 43.824, 32.856, 35.91, 28.443, 46.007, 32.731, 34.287,
+              25.407, 32.958, 30.262, 30.441, 33.175, 28.926, 30.958, 31.352, 45.118, 32.575, 30.749, 29.608,
+              33.095, 38.234, 39.198, 28.68, 31.609, 34.155, 28.757, 30.835, 31.767, 29.344, 38.702, 24.546,
+              31.094, 33.363, 27.576, 37.218, 23.867, 31.288, 31.488, 31.574, 45.866, 28.326, 35.754, 26.878,
+              30.283, 36.361, 26.98, 30.741, 33.016, 32.546, 29.766, 44.019, 33.136, 29.739, 30.052, 31.867,
+              34.33, 30.369, 29.531, 38.188, 25.787, 30.347, 33.038, 28.206, 34.907, 42.66, 30.485, 31.865,
+              31.703, 45.493, 32.976, 32.845, 29.686, 40.035, 23.056, 29.018, 33.019, 29.268, 41.68, 52.469,
+              32.375, 28.33, 39.946, 41.403, 29.634, 30.387, 30.378, 30.574, 34.516, 29.405, 30.636, 30.625,
+              42.308, 38.79, 28.627, 30.874, 30.584, 31.36, 29.429, 33.705, 28.642, 47.414, 33.739, 27.164,
+              32.044, 31.736, 33.813, 29.33, 30.091, 33.304, 32.051, 29.934, 29.287, 31.331, 29.521, 33.431,
+              33.36, 26.3, 32.779, 29.716, 31.663, 30.16, 32.311, 29.96, 32.457, 29.215, 33.773, 29.523
+            ]
+          },
+          "summaryMs": {
+            "count": 240,
+            "median": 31.356,
+            "p95": 43.824,
+            "max": 52.469,
+            "over50ms": 2
+          },
+          "fullLoopHz": 20.220586,
+          "firstFrame": 2916,
+          "transportMs": {
+            "count": 239,
+            "median": 2.8558000340126455,
+            "p95": 15.550099953543395,
+            "max": 22.768899973016232,
+            "over50ms": 0
+          },
+          "connectMs": {
+            "count": 239,
+            "median": 0.7258,
+            "p95": 13.5434,
+            "max": 20.3616,
+            "over50ms": 0
+          },
+          "connectSteps": "all 239 requests",
+          "lateSteps": [
+            {
+              "step": 102,
+              "frame": 3017,
+              "wallMs": 51.525,
+              "commandMs": 41.652,
+              "platformConfirmationMs": 4.963,
+              "tickAndSnapshotMs": 12.516,
+              "algorithmMs": 17.52,
+              "transportMs": 17.1835,
+              "threadStartMs": 0.431,
+              "connectMs": 15.2506,
+              "requestMs": 0.875,
+              "headersMs": 0.1883,
+              "finishMs": 0.1424,
+              "resumeMs": 0.2117
+            },
+            {
+              "step": 192,
+              "frame": 3107,
+              "wallMs": 52.469,
+              "commandMs": 42.665,
+              "platformConfirmationMs": 5.26,
+              "tickAndSnapshotMs": 13.495,
+              "algorithmMs": 23.121,
+              "transportMs": 22.7689,
+              "threadStartMs": 0.7699,
+              "connectMs": 20.3616,
+              "requestMs": 0.8559,
+              "headersMs": 0.4136,
+              "finishMs": 0.1396,
+              "resumeMs": 0.1239
+            }
+          ],
+          "platformConfirmationMs": {
+            "count": 240,
+            "median": 5.149,
+            "p95": 8.205,
+            "max": 12.749,
+            "over50ms": 0
+          },
+          "providerAlgorithmMs": {
+            "count": 240,
+            "median": 3.187,
+            "p95": 15.346,
+            "max": 23.121,
+            "over50ms": 0
+          }
+        },
+        "staleFrame": {
+          "runId": "1d2e5660-293d-4889-bafb-3eee00be4543",
+          "recordId": "67996d4c-68ad-44d1-8c01-f1a80fe41d57",
+          "gatewaySource": {
+            "worldId": "7801896317624769732",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 7,
+            "radar": 7
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 5,
+            "safeStopFrames": 1,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "a18a5d8de0773f6a59d349132df56f503a35cd0411333e2aff629092c23b3a9b",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": 1.0,
+          "evaluationVerdict": "incomplete",
+          "evaluationFailedMetrics": [],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 12,
+            "completedSteps": 7,
+            "state": "stopped",
+            "lastError": "algorithm-response-invalid",
+            "checkpointFailures": 0,
+            "totalWallMs": 411.119,
+            "stepWallMs": [
+              28.205, 27.201, 31.548, 31.281, 32.483, 28.933, 49.62
+            ]
+          },
+          "summaryMs": {
+            "count": 7,
+            "median": 31.281,
+            "p95": 49.62,
+            "max": 49.62,
+            "over50ms": 0
+          },
+          "fullLoopHz": 17.0267,
+          "firstFrame": 14621
+        }
+      },
+      {
+        "start": "2026-12-12T16:44:28.492535+08:00",
+        "end": "2026-12-12T16:45:31.539513+08:00",
+        "ports": [
+          24990,
+          24991,
+          24992,
+          24993,
+          24994,
+          24995
+        ],
+        "engineVersion": "1.0",
+        "rendering": "NullRHI",
+        "simulationStepSeconds": 0.05,
+        "egoControlFixture": "speed-gated low speed",
+        "worldId": "15693223563184271717",
+        "enginePid": 23020,
+        "liveOwnersUnchanged": true,
+        "testPortsReleased": true,
+        "rawReportSha256": "bbaad02c645018d5dd5423d0c5c7eaec5b481bd837c617132d55860e4092a148",
+        "minimumAvailableBytes": {
+          "minimumAvailablePhysicalBytes": 7312904192,
+          "minimumAvailableCommitBytes": 11942035456
+        },
+        "testProcessOnly": {
+          "HTTP": "1.1",
+          "serverNoDelay": true,
+          "reuse": true
+        },
+        "healthy": {
+          "runId": "2c72291e-535c-41b1-85d5-bb5d937b0dbb",
+          "recordId": "b5757342-af59-40b6-aa1e-22cc7aefcc50",
+          "gatewaySource": {
+            "worldId": "15693223563184271717",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 240,
+            "radar": 240
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 239,
+            "safeStopFrames": 0,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "05e8e4a3e923e1e46339daae0a4240d5476a8972eeb3cc70323b3bb54ac82749",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": null,
+          "evaluationVerdict": "failed",
+          "evaluationFailedMetrics": [
+            {
+              "metricId": "control.accel_smoothness",
+              "metricVersion": 1,
+              "name": "加加速度均方根",
+              "category": "control",
+              "value": 7.68,
+              "unit": "m/s³",
+              "threshold": 5.0,
+              "rule": "le",
+              "result": "failed",
+              "dataStatus": "complete",
+              "detail": "",
+              "dataSource": "回放帧（ego.accel）"
+            }
+          ],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 240,
+            "completedSteps": 240,
+            "state": "stopped",
+            "lastError": null,
+            "checkpointFailures": 0,
+            "totalWallMs": 27218.043,
+            "stepWallMs": [
+              54.956, 25.345, 150.43, 36.014, 143.333, 29.692, 151.924, 38.019, 140.41, 35.273, 145.142, 24.644,
+              154.839, 20.37, 161.636, 27.109, 152.266, 20.994, 158.66, 30.787, 149.234, 23.548, 156.44, 30.766,
+              150.956, 24.994, 153.724, 30.709, 155.065, 34.794, 144.466, 27.218, 152.494, 35.636, 144.597, 28.092,
+              153.777, 34.948, 144.52, 29.6, 150.424, 38.262, 142.79, 29.512, 149.482, 29.331, 151.27, 21.929,
+              157.838, 29.37, 150.969, 38.195, 142.347, 28.802, 175.025, 162.845, 22.414, 151.943, 32.076, 148.926,
+              24.591, 153.986, 19.51, 162.13, 27.802, 151.929, 36.462, 142.935, 31.92, 147.878, 27.748, 152.83,
+              30.086, 150.591, 23.9, 155.269, 32.302, 148.992, 39.22, 139.672, 38.334, 143.727, 24.983, 153.555,
+              34.354, 146.071, 28.533, 150.834, 24.195, 157.252, 31.082, 152.439, 32.398, 147.122, 26.888, 153.101,
+              36.569, 144.194, 28.077, 151.533, 37.833, 144.182, 23.287, 155.178, 34.079, 146.679, 25.11, 153.498,
+              35.833, 146.702, 23.87, 155.977, 29.944, 150.83, 34.75, 144.583, 26.657, 152.958, 33.521, 146.614,
+              25.711, 153.833, 34.438, 147.692, 24.778, 155.16, 33.342, 146.688, 22.63, 156.126, 39.286, 141.419,
+              38.538, 143.754, 29.799, 147.763, 24.873, 157.286, 29.223, 149.28, 27.773, 152.573, 34.944, 144.416,
+              25.534, 160.962, 30.255, 146.894, 27.706, 153.748, 31.72, 148.107, 25.131, 154.329, 24.678, 154.299,
+              25.968, 161.402, 26.323, 148.628, 23.942, 155.406, 30.515, 150.048, 24.411, 156.125, 28.407, 150.331,
+              23.076, 158.162, 30.184, 149.986, 29.573, 150.806, 32.605, 146.827, 24.409, 155.393, 35.231, 144.453,
+              26.935, 154.709, 33.381, 147.501, 27.801, 151.165, 36.351, 143.197, 28.316, 153.28, 34.884, 143.824,
+              30.746, 151.145, 20.997, 160.873, 25.167, 152.321, 36.269, 142.775, 30.667, 150.802, 32.846, 145.936,
+              33.956, 147.3, 27.284, 152.582, 30.386, 153.533, 21.679, 158.511, 30.582, 149.612, 22.137, 157.19,
+              31.416, 151.109, 33.486, 153.139, 157.695, 34.052, 160.124, 29.743, 150.881, 22.404, 155.957, 17.356,
+              163.337, 28.777, 152.15, 34.758, 145.363, 28.257, 151.336, 19.252, 161.38, 30.152, 150.192, 34.398
+            ]
+          },
+          "summaryMs": {
+            "count": 240,
+            "median": 97.314,
+            "p95": 158.162,
+            "max": 175.025,
+            "over50ms": 121
+          },
+          "fullLoopHz": 8.81768,
+          "firstFrame": 3450,
+          "transportMs": {
+            "count": 239,
+            "median": 1.8666000105440617,
+            "p95": 2.5963999796658754,
+            "max": 3.950999991502613,
+            "over50ms": 0
+          },
+          "connectMs": {
+            "count": 1,
+            "median": 1.0863,
+            "p95": 1.0863,
+            "max": 1.0863,
+            "over50ms": 0
+          },
+          "connectSteps": [
+            2
+          ],
+          "platformConfirmationMs": {
+            "count": 240,
+            "median": 68.5905,
+            "p95": 130.854,
+            "max": 146.164,
+            "over50ms": 120
+          },
+          "providerAlgorithmMs": {
+            "count": 240,
+            "median": 2.1835,
+            "p95": 2.994,
+            "max": 4.334,
+            "over50ms": 0
+          },
+          "worstThreeLateSteps": [
+            {
+              "step": 55,
+              "frame": 3504,
+              "wallMs": 175.025,
+              "commandMs": 24.332,
+              "platformConfirmationMs": 146.164,
+              "tickAndSnapshotMs": 16.571,
+              "algorithmMs": 1.616,
+              "transportMs": 1.3502,
+              "threadStartMs": 0.4552,
+              "connectMs": null,
+              "requestMs": 0.2983,
+              "headersMs": 0.2953,
+              "finishMs": 0.0654,
+              "resumeMs": 0.0487
+            },
+            {
+              "step": 229,
+              "frame": 3678,
+              "wallMs": 163.337,
+              "commandMs": 23.996,
+              "platformConfirmationMs": 133.75,
+              "tickAndSnapshotMs": 13.713,
+              "algorithmMs": 2.383,
+              "transportMs": 2.0412,
+              "threadStartMs": 0.7883,
+              "connectMs": null,
+              "requestMs": 0.4602,
+              "headersMs": 0.4476,
+              "finishMs": 0.046,
+              "resumeMs": 0.087
+            },
+            {
+              "step": 56,
+              "frame": 3505,
+              "wallMs": 162.845,
+              "commandMs": 19.965,
+              "platformConfirmationMs": 139.057,
+              "tickAndSnapshotMs": 12.871,
+              "algorithmMs": 1.975,
+              "transportMs": 1.6723,
+              "threadStartMs": 0.787,
+              "connectMs": null,
+              "requestMs": 0.3288,
+              "headersMs": 0.2731,
+              "finishMs": 0.022,
+              "resumeMs": 0.0495
+            }
+          ],
+          "allPlatformConfirmationMs": [
+            26.641, 4.585, 123.041, 3.449, 114.857, 4.874, 124.91, 4.134, 112.564, 5.209, 118.275, 3.834,
+            126.043, 4.035, 134.741, 3.78, 124.649, 4.277, 130.503, 3.951, 122.153, 3.905, 130.074, 4.864,
+            124.139, 6.283, 127.497, 3.978, 127.056, 5.15, 116.879, 3.452, 124.131, 4.19, 117.598, 3.98,
+            125.75, 2.994, 116.59, 4.551, 123.526, 5.242, 116.042, 6.044, 125.147, 3.394, 122.715, 3.34,
+            129.543, 4.148, 124.735, 4.469, 116.915, 3.403, 146.164, 139.057, 5.985, 128.499, 3.115, 120.594,
+            3.404, 125.349, 3.955, 134.436, 3.234, 123.115, 4.884, 116.172, 5.125, 118.758, 7.532, 130.142,
+            3.34, 121.852, 3.038, 128.566, 3.143, 120.239, 3.52, 110.54, 3.671, 119.204, 3.409, 125.511,
+            4.008, 118.63, 4.44, 123.481, 4.991, 129.838, 4.588, 126.748, 3.85, 119.304, 3.104, 125.298,
+            4.424, 116.897, 3.297, 123.037, 4.621, 120.731, 3.815, 127.189, 5.752, 120.506, 4.833, 126.291,
+            4.674, 119.969, 5.387, 130.38, 4.107, 122.546, 3.669, 115.986, 4.222, 122.491, 4.585, 119.988,
+            4.417, 126.521, 4.812, 121.957, 4.424, 128.204, 5.229, 121.849, 3.719, 128.321, 10.186, 120.414,
+            3.133, 115.052, 3.318, 121.075, 4.69, 131.416, 2.765, 119.501, 4.331, 125.92, 4.403, 114.097,
+            3.004, 131.977, 3.298, 117.659, 5.005, 127.979, 3.824, 121.017, 3.887, 126.746, 7.099, 131.448,
+            3.946, 134.189, 2.86, 119.748, 3.331, 126.583, 3.3, 121.115, 4.053, 129.657, 2.723, 122.647,
+            3.977, 129.927, 3.316, 121.266, 5.26, 127.187, 3.298, 118.304, 4.282, 128.966, 5.212, 118.306,
+            4.32, 124.303, 3.759, 120.074, 4.712, 125.29, 4.049, 116.671, 4.617, 125.295, 3.373, 111.639,
+            5.248, 119.91, 3.908, 134.008, 3.731, 123.751, 4.784, 116.871, 5.0, 125.794, 3.758, 115.725,
+            9.539, 124.645, 4.295, 129.967, 3.586, 124.121, 4.603, 130.832, 5.414, 123.934, 3.889, 129.955,
+            5.167, 125.471, 14.346, 124.735, 124.13, 3.157, 130.854, 3.373, 137.547, 3.424, 127.701, 3.203,
+            133.75, 3.222, 126.427, 3.817, 117.256, 3.822, 124.26, 3.834, 134.049, 5.686, 125.481, 3.127
+          ]
+        },
+        "staleFrame": {
+          "runId": "51e29208-a389-412d-97de-56f0ab06f999",
+          "recordId": "1936c2ad-07ff-4835-8adb-73acf2a02269",
+          "gatewaySource": {
+            "worldId": "15693223563184271717",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 7,
+            "radar": 7
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 5,
+            "safeStopFrames": 1,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "5214e413f69f311e23d2220c20ef2bcf3ba5a76ea99a11bfba818696b71272d4",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": 1.0,
+          "evaluationVerdict": "incomplete",
+          "evaluationFailedMetrics": [],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 12,
+            "completedSteps": 7,
+            "state": "stopped",
+            "lastError": "algorithm-response-invalid",
+            "checkpointFailures": 0,
+            "totalWallMs": 1030.559,
+            "stepWallMs": [
+              95.129, 26.272, 150.922, 39.006, 140.208, 30.848, 150.13
+            ]
+          },
+          "summaryMs": {
+            "count": 7,
+            "median": 95.129,
+            "p95": 150.922,
+            "max": 150.922,
+            "over50ms": 4
+          },
+          "fullLoopHz": 6.79243,
+          "firstFrame": 19770
+        }
+      },
+      {
+        "start": "2026-12-12T16:46:55.634089+08:00",
+        "end": "2026-12-12T16:47:38.455044+08:00",
+        "ports": [
+          25000,
+          25001,
+          25002,
+          25003,
+          25004,
+          25005
+        ],
+        "engineVersion": "1.0",
+        "rendering": "NullRHI",
+        "simulationStepSeconds": 0.05,
+        "egoControlFixture": "speed-gated low speed",
+        "worldId": "13472581232926832435",
+        "enginePid": 13588,
+        "liveOwnersUnchanged": true,
+        "testPortsReleased": true,
+        "rawReportSha256": "6977ce3717f727435c734524d6d15b50260095c8fbd3927e6db3d2612ede5806",
+        "minimumAvailableBytes": {
+          "minimumAvailablePhysicalBytes": 7536033792,
+          "minimumAvailableCommitBytes": 11863261184
+        },
+        "testProcessOnly": {
+          "HTTP": "1.1",
+          "serverNoDelay": true,
+          "reuse": true
+        },
+        "healthy": {
+          "runId": "a9a9485c-5af2-4d80-b618-29ccc6501e4b",
+          "recordId": "766a1021-5ec1-4de0-bea3-d5ec9a77eabe",
+          "gatewaySource": {
+            "worldId": "13472581232926832435",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 240,
+            "radar": 240
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 239,
+            "safeStopFrames": 0,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "9b84769c3ad5a3ab984b0db50aae06aede19cc695288225995aec98551d229ff",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": null,
+          "evaluationVerdict": "failed",
+          "evaluationFailedMetrics": [
+            {
+              "metricId": "control.accel_smoothness",
+              "metricVersion": 1,
+              "name": "加加速度均方根",
+              "category": "control",
+              "value": 7.68,
+              "unit": "m/s³",
+              "threshold": 5.0,
+              "rule": "le",
+              "result": "failed",
+              "dataStatus": "complete",
+              "detail": "",
+              "dataSource": "回放帧（ego.accel）"
+            }
+          ],
+          "realTime20Hz": true,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 240,
+            "completedSteps": 240,
+            "state": "stopped",
+            "lastError": null,
+            "checkpointFailures": 0,
+            "totalWallMs": 11203.653,
+            "stepWallMs": [
+              37.879, 43.551, 32.397, 31.252, 30.638, 34.521, 28.055, 32.324, 31.579, 28.986, 33.899, 29.903,
+              31.168, 30.125, 30.667, 30.119, 32.279, 34.847, 28.347, 32.161, 31.122, 32.753, 30.043, 32.035,
+              31.432, 31.568, 31.555, 30.615, 32.696, 30.535, 29.889, 33.78, 30.341, 32.071, 29.008, 35.121,
+              30.03, 29.606, 31.729, 30.643, 34.788, 28.293, 31.72, 31.19, 30.803, 31.486, 31.729, 29.138,
+              35.761, 28.744, 34.844, 29.344, 30.642, 31.722, 27.911, 33.983, 28.578, 32.337, 34.212, 31.368,
+              29.812, 32.898, 31.166, 31.245, 34.213, 28.966, 28.478, 30.951, 31.176, 31.944, 33.576, 27.862,
+              32.035, 33.518, 35.379, 23.445, 31.861, 31.733, 30.593, 28.989, 34.096, 29.374, 31.54, 32.866,
+              29.484, 33.975, 31.415, 28.556, 29.068, 33.249, 30.439, 31.649, 30.673, 33.032, 29.646, 31.555,
+              31.836, 32.316, 28.816, 31.569, 32.102, 32.876, 27.951, 29.511, 31.3, 31.909, 31.022, 31.324,
+              34.84, 29.825, 32.174, 28.199, 31.033, 33.034, 28.994, 31.592, 33.079, 32.918, 29.286, 32.498,
+              28.942, 31.361, 32.347, 30.882, 32.467, 32.967, 29.766, 34.876, 25.907, 31.117, 30.018, 33.545,
+              28.797, 18.847, 31.644, 27.93, 30.664, 37.381, 24.785, 31.073, 30.29, 32.11, 34.58, 29.873,
+              29.883, 31.86, 30.337, 32.677, 31.772, 33.788, 28.355, 30.764, 31.869, 31.666, 30.501, 33.864,
+              38.433, 22.72, 30.89, 34.054, 29.118, 36.361, 25.367, 30.948, 29.829, 33.948, 33.07, 27.255,
+              31.315, 29.61, 31.288, 34.382, 30.611, 30.621, 29.583, 32.494, 28.56, 31.624, 36.936, 27.986,
+              31.029, 31.739, 31.055, 29.132, 30.612, 31.726, 30.778, 32.924, 31.714, 30.817, 35.567, 26.568,
+              31.455, 28.676, 30.346, 38.703, 24.356, 28.673, 32.577, 30.758, 37.69, 25.701, 31.294, 28.919,
+              33.873, 34.311, 25.867, 31.197, 31.447, 32.903, 33.602, 27.205, 34.29, 29.902, 28.43, 36.041,
+              29.29, 30.599, 31.328, 32.429, 33.555, 31.213, 29.68, 31.759, 31.426, 29.731, 32.404, 28.002,
+              32.441, 31.738, 30.544, 30.615, 30.059, 32.394, 28.774, 40.21, 24.713, 28.98, 31.69, 31.214
+            ]
+          },
+          "summaryMs": {
+            "count": 240,
+            "median": 31.27,
+            "p95": 35.379,
+            "max": 43.551,
+            "over50ms": 0
+          },
+          "fullLoopHz": 21.421585,
+          "firstFrame": 2664,
+          "transportMs": {
+            "count": 239,
+            "median": 1.6051000566221774,
+            "p95": 2.579400024842471,
+            "max": 15.53019997663796,
+            "over50ms": 0
+          },
+          "connectMs": {
+            "count": 1,
+            "median": 13.9573,
+            "p95": 13.9573,
+            "max": 13.9573,
+            "over50ms": 0
+          },
+          "connectSteps": [
+            2
+          ],
+          "lateSteps": [],
+          "platformConfirmationMs": {
+            "count": 240,
+            "median": 4.5255,
+            "p95": 6.647,
+            "max": 11.079,
+            "over50ms": 0
+          },
+          "providerAlgorithmMs": {
+            "count": 240,
+            "median": 1.911,
+            "p95": 2.863,
+            "max": 16.003,
+            "over50ms": 0
+          }
+        },
+        "staleFrame": {
+          "runId": "9e69a5c2-87a9-4fef-ac9c-2131ad792e50",
+          "recordId": "8e6201e0-24ff-46aa-b061-ac9b00d83343",
+          "gatewaySource": {
+            "worldId": "13472581232926832435",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 7,
+            "radar": 7
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 5,
+            "safeStopFrames": 1,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "65711074fd54041bf33592188dac5c77c30572f8fcd4e74179336a0a0a94b6fb",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": 1.0,
+          "evaluationVerdict": "incomplete",
+          "evaluationFailedMetrics": [],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 12,
+            "completedSteps": 7,
+            "state": "stopped",
+            "lastError": "algorithm-response-invalid",
+            "checkpointFailures": 0,
+            "totalWallMs": 387.09,
+            "stepWallMs": [
+              34.822, 26.361, 31.456, 32.757, 30.892, 31.41, 28.945
+            ]
+          },
+          "summaryMs": {
+            "count": 7,
+            "median": 31.41,
+            "p95": 34.822,
+            "max": 34.822,
+            "over50ms": 0
+          },
+          "fullLoopHz": 18.08365,
+          "firstFrame": 13954
+        }
+      },
+      {
+        "start": "2026-12-12T16:47:57.792307+08:00",
+        "end": "2026-12-12T16:48:42.721408+08:00",
+        "ports": [
+          25010,
+          25011,
+          25012,
+          25013,
+          25014,
+          25015
+        ],
+        "engineVersion": "1.0",
+        "rendering": "NullRHI",
+        "simulationStepSeconds": 0.05,
+        "egoControlFixture": "speed-gated low speed",
+        "worldId": "11631249751980383781",
+        "enginePid": 37120,
+        "liveOwnersUnchanged": true,
+        "testPortsReleased": true,
+        "rawReportSha256": "b20b2f41fbe9bf7227e586066ec30f12ff2cf1019810cb9da3e02485db9ce7d1",
+        "minimumAvailableBytes": {
+          "minimumAvailablePhysicalBytes": 7540654080,
+          "minimumAvailableCommitBytes": 11888480256
+        },
+        "testProcessOnly": {
+          "HTTP": "1.1",
+          "serverNoDelay": true,
+          "reuse": false
+        },
+        "healthy": {
+          "runId": "91bfd6ff-5213-41f6-8c51-43e2c095ba1c",
+          "recordId": "6acbeee7-0f1d-4e72-9671-90e648cc0bde",
+          "gatewaySource": {
+            "worldId": "11631249751980383781",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 240,
+            "radar": 240
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 239,
+            "safeStopFrames": 0,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "9f394ecbcde838aea81b42f7b3ba37d399abfccf5ec7c238dbb825b4b382f701",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": null,
+          "evaluationVerdict": "failed",
+          "evaluationFailedMetrics": [
+            {
+              "metricId": "control.accel_smoothness",
+              "metricVersion": 1,
+              "name": "加加速度均方根",
+              "category": "control",
+              "value": 7.68,
+              "unit": "m/s³",
+              "threshold": 5.0,
+              "rule": "le",
+              "result": "failed",
+              "dataStatus": "complete",
+              "detail": "",
+              "dataSource": "回放帧（ego.accel）"
+            }
+          ],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 240,
+            "completedSteps": 240,
+            "state": "stopped",
+            "lastError": null,
+            "checkpointFailures": 0,
+            "totalWallMs": 11639.093,
+            "stepWallMs": [
+              38.105, 27.9, 47.164, 32.575, 29.309, 32.59, 31.048, 31.798, 30.819, 30.713, 33.197, 30.358,
+              33.118, 30.345, 31.392, 31.038, 30.759, 33.381, 28.855, 33.517, 32.875, 29.825, 27.965, 46.166,
+              32.375, 31.014, 32.873, 31.419, 32.23, 29.986, 30.458, 31.734, 30.916, 32.138, 32.872, 34.642,
+              27.275, 30.089, 33.215, 31.2, 30.616, 30.024, 33.264, 30.595, 50.392, 28.46, 28.619, 31.573,
+              32.142, 30.734, 32.668, 30.309, 30.78, 34.741, 27.539, 31.679, 33.748, 30.773, 32.344, 27.717,
+              33.74, 29.866, 29.007, 33.328, 31.744, 29.019, 30.992, 32.943, 29.878, 31.26, 47.154, 30.067,
+              32.798, 31.725, 28.599, 31.182, 31.217, 31.42, 31.603, 29.675, 33.097, 29.235, 31.438, 32.434,
+              31.169, 30.109, 37.021, 27.326, 32.203, 32.396, 29.831, 51.218, 26.604, 29.135, 34.139, 29.128,
+              33.431, 29.502, 32.674, 47.897, 33.068, 28.046, 28.884, 33.19, 30.065, 33.044, 30.495, 29.187,
+              30.359, 32.622, 44.934, 32.21, 33.006, 29.572, 47.688, 29.549, 32.751, 31.484, 36.383, 26.363,
+              31.704, 35.728, 27.556, 34.503, 26.413, 32.473, 29.073, 31.337, 32.568, 29.437, 30.764, 31.178,
+              30.299, 33.785, 28.695, 30.624, 33.567, 32.548, 36.007, 24.247, 31.942, 46.833, 46.744, 31.447,
+              33.015, 29.177, 31.541, 30.722, 46.065, 32.072, 46.989, 46.276, 33.139, 30.472, 30.867, 33.964,
+              30.939, 32.687, 30.071, 31.842, 30.391, 32.853, 29.384, 30.275, 30.448, 34.235, 31.264, 29.705,
+              31.779, 31.553, 32.555, 46.163, 33.39, 29.372, 31.667, 30.647, 30.92, 31.63, 30.006, 39.966,
+              24.891, 32.57, 30.878, 27.669, 34.74, 29.955, 30.851, 32.316, 30.258, 33.18, 28.523, 31.868,
+              32.076, 28.851, 33.808, 31.012, 31.272, 33.242, 31.488, 45.395, 33.982, 32.89, 30.203, 46.722,
+              29.888, 31.637, 33.245, 37.169, 26.71, 30.583, 32.007, 30.03, 38.026, 25.464, 28.96, 34.421,
+              45.114, 31.659, 30.96, 35.108, 27.401, 38.651, 22.884, 32.963, 31.319, 30.316, 40.104, 24.475,
+              29.738, 33.477, 31.739, 30.867, 31.179, 32.25, 29.397, 31.801, 28.528, 31.696, 32.712, 30.128
+            ]
+          },
+          "summaryMs": {
+            "count": 240,
+            "median": 31.4655,
+            "p95": 46.163,
+            "max": 51.218,
+            "over50ms": 2
+          },
+          "fullLoopHz": 20.620163,
+          "firstFrame": 3211,
+          "transportMs": {
+            "count": 239,
+            "median": 3.123000031337142,
+            "p95": 15.851400035899132,
+            "max": 20.637499983422458,
+            "over50ms": 0
+          },
+          "connectMs": {
+            "count": 239,
+            "median": 0.7945,
+            "p95": 13.5978,
+            "max": 18.9578,
+            "over50ms": 0
+          },
+          "connectSteps": "all 239 requests",
+          "lateSteps": [
+            {
+              "step": 45,
+              "frame": 3255,
+              "wallMs": 50.392,
+              "commandMs": 36.489,
+              "platformConfirmationMs": 8.039,
+              "tickAndSnapshotMs": 13.741,
+              "algorithmMs": 15.286,
+              "transportMs": 14.9325,
+              "threadStartMs": 0.5844,
+              "connectMs": 12.8476,
+              "requestMs": 0.5434,
+              "headersMs": 0.5121,
+              "finishMs": 0.2488,
+              "resumeMs": 0.1204
+            },
+            {
+              "step": 92,
+              "frame": 3302,
+              "wallMs": 51.218,
+              "commandMs": 40.118,
+              "platformConfirmationMs": 5.574,
+              "tickAndSnapshotMs": 12.089,
+              "algorithmMs": 17.77,
+              "transportMs": 17.427,
+              "threadStartMs": 0.6358,
+              "connectMs": 15.0216,
+              "requestMs": 1.0098,
+              "headersMs": 0.1104,
+              "finishMs": 0.352,
+              "resumeMs": 0.2271
+            }
+          ],
+          "platformConfirmationMs": {
+            "count": 240,
+            "median": 4.5125,
+            "p95": 6.947,
+            "max": 12.755,
+            "over50ms": 0
+          },
+          "providerAlgorithmMs": {
+            "count": 240,
+            "median": 3.4605,
+            "p95": 15.286,
+            "max": 20.919,
+            "over50ms": 0
+          }
+        },
+        "staleFrame": {
+          "runId": "5460c4f2-57f6-44df-a084-8c3229350a8d",
+          "recordId": "2525cee2-6614-4330-99b5-fd0d7944999b",
+          "gatewaySource": {
+            "worldId": "11631249751980383781",
+            "egoId": 25,
+            "cameraId": null
+          },
+          "confirmedSensorSamples": {
+            "lidar": 7,
+            "radar": 7
+          },
+          "sensorAlgorithmCoverage": {
+            "primingFrames": 1,
+            "appliedFrames": 5,
+            "safeStopFrames": 1,
+            "missingFrames": 0
+          },
+          "archiveManifestStatus": "complete",
+          "authenticatedArchiveReadback": true,
+          "replayFramesSha256": "e786a2c5e821ac36a53964615d786df06822f1cd40b47bb8af7c5712585d5aa2",
+          "replaySurvivesManagementRestart": true,
+          "staleFaultBrake": 1.0,
+          "evaluationVerdict": "incomplete",
+          "evaluationFailedMetrics": [],
+          "realTime20Hz": false,
+          "functionalChecksPassed": true,
+          "loop": {
+            "maxSteps": 12,
+            "completedSteps": 7,
+            "state": "stopped",
+            "lastError": "algorithm-response-invalid",
+            "checkpointFailures": 0,
+            "totalWallMs": 439.738,
+            "stepWallMs": [
+              28.744, 44.903, 46.422, 34.799, 44.901, 30.0, 32.045
+            ]
+          },
+          "summaryMs": {
+            "count": 7,
+            "median": 34.799,
+            "p95": 46.422,
+            "max": 46.422,
+            "over50ms": 0
+          },
+          "fullLoopHz": 15.91857,
+          "firstFrame": 15345
+        }
+      }
+    ]
+  }
+}
