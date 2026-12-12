@@ -262,6 +262,9 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
                     value["world"] = {"worldId": "123"}
                 body = json.dumps(value).encode()
                 writer.write(f"HTTP/1.1 409 Conflict\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
+            elif mode == "ambiguous_capacity":
+                body = b'{"status":"rejected","code":"command_capacity","extra":true}'
+                writer.write(f"HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n".encode() + body)
             elif mode in {"capture_rejected", "capture_ambiguous_rejection"}:
                 value = {"status": "rejected", "code": "native_capture_timeout"}
                 if mode == "capture_ambiguous_rejection":
@@ -361,10 +364,13 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((rejected.exception.status, rejected.exception.reason), (503, "native_capture_timeout"))
             with self.assertRaises(GatewayOutcomeUnknown):
                 await self.client.execute_request("POST", "/api/engine/execution/command", {})
+            self.mode = "ambiguous_capacity"
+            with self.assertRaises(GatewayOutcomeUnknown):
+                await self.client.execute_request("POST", "/api/engine/execution/command", {})
             self.mode = "capture_ambiguous_rejection"
             with self.assertRaises(GatewayOutcomeUnknown):
                 await self.client.execute_request("POST", capture, {})
-        self.assertEqual(len(self.requests), 3)
+        self.assertEqual(len(self.requests), 4)
 
     async def test_busy_has_no_queue_and_timeout_recovers_without_old_cache(self):
         self.mode = "blocked"

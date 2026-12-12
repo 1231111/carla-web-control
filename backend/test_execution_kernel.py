@@ -361,8 +361,10 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
             self.data["sensors"][0]["generation"] += 1
             return result
 
-        with patch.object(self.provider, "execute", side_effect=change_source):
+        with patch.object(self.provider, "execute", side_effect=change_source), \
+                patch.object(self.provider, "close_idle_transport", create=True) as release:
             receipt = await self.kernel.execute(self.envelope())
+        release.assert_called_once_with()
         self.assertEqual((receipt["status"], receipt["code"]), ("unknown", "source_changed"))
         self.assertNotIn("leaseConfirmation", receipt)
         self.assertEqual(self.provider.writes, ["start"])
@@ -379,8 +381,10 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
             self.clock.mono += 6.
             return result
 
-        with patch.object(self.provider, "execute", side_effect=expire_lease):
+        with patch.object(self.provider, "execute", side_effect=expire_lease), \
+                patch.object(self.provider, "close_idle_transport", create=True) as release:
             receipt = await self.kernel.execute(self.envelope(deadlineAt=self.clock.wall + 9.))
+        release.assert_called_once_with()
         self.assertEqual(receipt["status"], "succeeded")
         self.assertFalse(receipt["completedAfterDeadline"])
         self.assertNotIn("leaseConfirmation", receipt)
@@ -511,6 +515,103 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.kernel.execute(self.envelope("advance", "fresh")))["status"], "succeeded")
         await self.kernel.execute(self.envelope("stop", "stop"))
         self.assertEqual(self.provider.writes, ["start", "advance", "stop"])
+
+    async def test_expiry_before_advance_retires_idle_workers_and_does_not_change_world(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        await self.kernel.execute(self.envelope("advance", "a"))
+        next_command = self.envelope("advance", "b")
+        self.clock.mono += 6.
+        with patch.object(self.provider, "close_idle_transport", create=True) as release:
+            await self.assert_command_error("lease_expired", next_command)
+            release.assert_called_once_with()
+        self.assertEqual(self.provider.writes, ["start", "advance"])
+        self.assertTrue(self.kernel.snapshot()["lease"]["recoveryRequired"])
+
+    async def test_expired_status_retires_idle_resources_once_without_releasing_ownership(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        receipt = await self.kernel.execute(self.envelope("advance", "a"))
+        worker = self.kernel._advances._thread
+        with patch.object(self.provider, "close_idle_transport", create=True) as release:
+            self.clock.mono += 5.
+            snapshot = self.kernel.snapshot()
+            self.assertEqual(snapshot, self.kernel.snapshot())
+            release.assert_called_once_with()
+        await asyncio.to_thread(worker.join, 1.)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(snapshot["lease"]["recoveryRequired"])
+        self.assertEqual(snapshot["lease"]["phase"], "RUNNING")
+        self.assertEqual(self.kernel.receipt("a"), receipt)
+        self.assert_error("lease_conflict", lambda: self.kernel.acquire(self.bound))
+        self.assertEqual(self.provider.writes, ["start", "advance"])
+
+    async def test_expired_status_does_not_close_transport_until_native_job_exits(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        self.provider.entered.clear()
+        self.provider.block = True
+        with patch.object(self.provider, "close_idle_transport", create=True) as release:
+            task = asyncio.create_task(self.kernel.execute(self.envelope("advance", "a")))
+            try:
+                await self.wait_entered()
+                self.clock.mono += 5.
+                self.assertTrue(self.kernel.snapshot()["inFlight"])
+                release.assert_not_called()
+            finally:
+                self.provider.resume.set()
+            result = await task
+            self.assertEqual((result["status"], result["code"]), ("unknown", "lease_expired"))
+            release.assert_called_once_with()
+        self.assertEqual(self.provider.writes, ["start"])
+
+    async def test_confirmed_safety_brake_retires_workers_before_explicit_stop(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        await self.kernel.execute(self.envelope("advance", "a"))
+        worker = self.kernel._advances._thread
+        self.provider.algorithm_stop_required = True
+        with patch.object(self.provider, "close_idle_transport", create=True) as release:
+            receipt = await self.kernel.execute(self.envelope("advance", "brake"))
+            release.assert_called_once_with()
+        self.assertEqual(receipt["leaseConfirmation"]["phase"], "RUNNING")
+        await asyncio.to_thread(worker.join, 1.)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual((await self.kernel.execute(self.envelope("stop", "end")))["status"], "succeeded")
+
+    async def test_old_expiry_wakeup_cannot_retire_a_new_runs_worker(self):
+        await self.kernel.execute(self.envelope("start", "start"))
+        await self.kernel.execute(self.envelope("advance", "a"))
+        old_worker = self.kernel._advances._thread
+        await self.kernel.execute(self.envelope("stop", "stop"))
+        self.kernel.release(self.lease["leaseId"], self.lease["fence"])
+        self.clock.mono += 6.
+        self.bound["runId"] = "second-run"
+        self.lease = self.kernel.acquire(self.bound)["lease"]
+        await self.ready()
+        await self.kernel.execute(self.envelope("start", "start"))
+        await self.kernel.execute(self.envelope("advance", "a"))
+        worker = self.kernel._advances._thread
+        self.assertIsNot(worker, old_worker)
+        with patch.object(self.provider, "close_idle_transport", create=True) as release:
+            self.kernel._on_idle_expiry()
+            receipt = await self.kernel.execute(self.envelope("advance", "b"))
+            self.assertEqual(receipt["runId"], "second-run")
+            self.assertIs(worker, self.kernel._advances._thread)
+            release.assert_not_called()
+        await self.kernel.execute(self.envelope("stop", "stop"))
+
+    async def test_idle_expiry_without_polling_uses_renewed_deadline(self):
+        self.kernel = ExecutionKernel(lambda: self.data, self.provider, wall_clock=lambda: self.clock.wall)
+        self.lease = self.kernel.acquire(self.bound, ttl=10.)["lease"]
+        await self.ready()
+        await self.kernel.execute(self.envelope("start", "start"))
+        await self.kernel.execute(self.envelope("advance", "a"))
+        retired = threading.Event()
+        worker = self.kernel._advances._thread
+        with patch.object(self.provider, "close_idle_transport", create=True, side_effect=retired.set):
+            self.kernel.renew(self.lease["leaseId"], self.lease["fence"], ttl=.05)
+            self.assertTrue(await asyncio.to_thread(retired.wait, 1.))
+        await asyncio.to_thread(worker.join, 1.)
+        self.assertFalse(worker.is_alive())
+        self.assertTrue(self.kernel.snapshot()["lease"]["recoveryRequired"])
+        self.assertEqual(self.provider.writes, ["initialize", "start", "advance"])
 
 
 class SerialWorkerTests(unittest.TestCase):

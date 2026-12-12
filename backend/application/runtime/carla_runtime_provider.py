@@ -152,6 +152,11 @@ class CarlaRuntimeProvider:
     def has_active_settings(self):
         return self._saved_settings is not None
 
+    @property
+    def algorithm_stop_required(self):
+        """An acknowledged braking step can still lock further advances."""
+        return self._sensor_algorithm_fault or self._brake_fault is not None
+
     def close_idle_transport(self):
         """Kernel owns the idle command slot. Leave world and evidence intact."""
         if self._sensor_algorithm is not None:

@@ -159,22 +159,25 @@ class ExecutionService:
                 if old["digest"] != digest:
                     raise ExecutionError("idempotency_conflict", "Command ID was already used with different content", 409)
                 return {**self._command_receipt(command_id), "replayed": True}
-            # A lease snapshot here only establishes eligibility for the
-            # reserved stop slot. The kernel authorizes every command again.
-            lease = self.kernel.snapshot()["lease"] if body.get("action") == "stop" else None
-            valid_stop = (lease is not None
-                and body.get("leaseId") == lease["leaseId"] and type(body.get("fence")) is int
-                and body["fence"] == lease["fence"] and body.get("binding") == lease["binding"]
-                and body.get("expectedState") == lease["phase"] and lease["phase"] in {"READY", "RUNNING", "PAUSED"}
-                and body.get("payload") == {})
-            if len(self._commands) >= self._command_capacity - (not valid_stop):
-                raise ExecutionError("command_capacity", "Command ledger is full; no IDs were evicted", 503)
+            # Only an admitted stop may use the final slot. A snapshot can
+            # race another advance or a deadline. Publish no ID on capacity
+            # refusal and never evict a pending or previously rejected ID.
+            reserved = None
+            if len(self._commands) >= self._command_capacity - 1:
+                full = ExecutionError("command_capacity", "Command ledger is full; no IDs were evicted", 503)
+                if (len(self._commands) >= self._command_capacity
+                        or body.get("action") != "stop" or body.get("payload") != {}):
+                    raise full
+                try:
+                    reserved = self.kernel.submit(body, reserved_stop=True)
+                except (ExecutionError, MutationDenied) as exc:
+                    raise full from exc
             entry = {"digest": digest, "result": {"commandId": command_id,
                 "runRecordId": binding.get("runRecordId"), "runId": binding.get("runId"),
                 "status": "pending", "result": None, "code": None, "replayed": False}}
             self._commands[command_id] = entry
         try:
-            result = await self.kernel.execute(body)
+            result = await (reserved if reserved is not None else self.kernel.execute(body))
         except (ExecutionError, MutationDenied) as exc:
             # Admission failures are known not to have called the provider.
             result = {"commandId": body["commandId"], "runRecordId": binding.get("runRecordId"),

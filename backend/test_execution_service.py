@@ -354,6 +354,46 @@ class ExecutionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.service.status()["requestCount"], 3)
         self.assertFalse(self.gate.snapshot()["owned"])
 
+    async def test_busy_stop_cannot_spend_the_last_slot_while_an_advance_is_in_flight(self):
+        self.service._command_capacity = self.service.kernel._capacity = 4
+        await self.acquire()
+        for action in ("initialize", "start"):
+            await self.post("/command", self.command(action))
+        self.provider.entered.clear()
+        self.provider.block = True
+        advance = asyncio.create_task(self.post("/command", self.command("advance")))
+        try:
+            self.assertTrue(await asyncio.to_thread(self.provider.entered.wait, 1.))
+            busy = self.command("stop")
+            status, _ = await request(self.app, "POST", self.prefix + "/command", busy)
+            self.assertEqual(status, 503)
+            self.assertIsNone(self.service.receipt(busy["commandId"]))
+            self.assertEqual(self.service.status()["commandCount"], 3)
+        finally:
+            self.provider.resume.set()
+            await advance
+        stop = self.command("stop")
+        self.assertEqual((await self.post("/command", stop))["status"], "succeeded")
+        self.assertTrue((await self.post("/command", stop))["replayed"])
+        self.assertEqual(self.provider.calls, ["initialize", "start", "advance", "stop"])
+
+    async def test_final_slot_requires_full_stop_admission_before_recording_any_id(self):
+        self.service._command_capacity = self.service.kernel._capacity = 2
+        await self.acquire()
+        await self.post("/command", self.command("initialize"))
+        invalid_identity = self.command("stop")
+        invalid_identity["binding"]["sensors"][0]["generation"] = 3.0
+        for stop in (self.command("stop", -1.), self.command("stop", 11.),
+                     {**self.command("stop"), "unexpected": True}, invalid_identity):
+            with self.subTest(stop=stop):
+                status, _ = await request(self.app, "POST", self.prefix + "/command", stop)
+                self.assertEqual(status, 503)
+                self.assertIsNone(self.service.receipt(stop["commandId"]))
+                self.assertEqual(self.service.status()["commandCount"], 1)
+                self.assertEqual(self.service.status()["receiptCount"], 1)
+        self.assertEqual((await self.post("/command", self.command("stop")))["status"], "succeeded")
+        self.assertEqual(self.provider.calls, ["initialize", "stop"])
+
 
 if __name__ == "__main__":
     unittest.main()

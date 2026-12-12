@@ -46,6 +46,13 @@ class GatewayOutcomeUnknown(EngineGatewayError):
         super().__init__("gateway_outcome_unknown", "execution request was sent but no trustworthy receipt was confirmed; use read-only reconciliation")
 
 
+class GatewayCommandCapacity(EngineGatewayError):
+    """The command was refused before the gateway allocated an ID."""
+
+    def __init__(self):
+        super().__init__("command_capacity", "gateway command ledger refused admission")
+
+
 class GatewayMapRejected(EngineGatewayError):
     def __init__(self, code, status):
         super().__init__(code, "gateway rejected the OpenDRIVE operation")
@@ -376,7 +383,8 @@ class EngineGatewayClient:
                 raise EngineGatewayError("gateway_unsupported_contract", f"gateway has no {path}; deployed backend may be older")
             capture_rejection = path == NATIVE_CAPTURE_PATH and status in {400, 401, 409, 413, 503}
             map_rejection = map_operation and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
-            if status != 200 and not (capture_rejection or map_rejection):
+            capacity_response = status == 503 and method == "POST" and path == "/api/engine/execution/command"
+            if status != 200 and not (capture_rejection or map_rejection or capacity_response):
                 raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
             headers = {}
             for line in lines[1:-2]:
@@ -395,6 +403,10 @@ class EngineGatewayClient:
                     parse_constant=lambda _: _invalid("nonfinite JSON number"))
             except (ValueError, UnicodeError, RecursionError):
                 _invalid("response is not valid bounded UTF-8 JSON")
+            if capacity_response:
+                if value == {"status": "rejected", "code": "command_capacity"}:
+                    raise GatewayCommandCapacity()
+                _invalid("unconfirmed gateway command refusal")
             if capture_rejection or map_rejection:
                 if (isinstance(value, dict) and set(value) == {"status", "code"} and value["status"] == "rejected"
                         and isinstance(value.get("code"), str) and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
@@ -497,7 +509,7 @@ class EngineGatewayClient:
                         execution=True, sent=sent, map_identity=map_identity, map_operation=True)
                 return await self._request(scheme, host, port, method=method, path=path, body=body, execution=True, sent=sent)
         except BaseException as exc:
-            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected)):
+            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected, GatewayCommandCapacity)):
                 raise
             if sent["value"]:
                 raise GatewayOutcomeUnknown() from None

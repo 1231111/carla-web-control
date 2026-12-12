@@ -1688,3 +1688,10 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 网关 578、管理端 480、工作站 945 项通过。Python 3.12 网关测试使用 `unittest discover -s backend`，带 `-t .` 的首次发现因 backend 为命名空间包未启动测试。管理端在隔离数据目录和独立测试端口执行。工作站 TypeScript 和 Vite 生产构建通过，输出至临时目录，保留大包提示。管理端新旧 OpenAPI 摘要一致，轮询序列化对照逐字节一致。
 - 最终代码关闭诊断的三轮保活测试分别 21.014、20.938、21.277 Hz，2/3 批满足时序。720 步中 2 步超期，最慢 58.980 ms。独立诊断组 1 步超期。最终五轮 240 步均无缺帧和检查点失败，错帧停车和重启后读回通过。暂停与恢复之间未复用连接。现场只读复核原世界、自车和相机未变，超声波有过期提示，未用于双传感器测试。
 - 仍有未解释的长尾，低速测试策略的加加速度超限。持续实时、生产传感器精度及实物 HIL 均未通过，未进入车辆标定或 P20。代码仅在隔离实例运行，现场服务保留原版本。
+
+### V1.2.29 §73.2 生产 HIL 第一项续验，线程调度和停车预留（2026-12-12）
+
+- [复验报告](verification/hil-worker-jitter-2026-12-12.md) · [线程复用及对照](verification/hil-worker-jitter-2026-12-12.json) · [租约到期与最终复测](verification/hil-worker-expiry-2026-12-12.json)。同一 Run 复用推进与通信线程，失联后按租约到期回收空闲资源，保留在途限制、原回执和世界归属。修复最后一个停车名额被未准入请求消耗的问题。保持 API 字段、数据模型、原生检查、逐帧持久化和时序门槛。
+- 本轮覆盖网关 `backend/application/runtime/{execution_kernel,execution_service,carla_runtime_provider,serial_worker,sensor_algorithm}.py`、`backend/scripts/{advance_profile,verify_sensor_algorithm}.py` 和相关测试。前序线程复用文件已入库。本次补充内核、执行服务、原生适配器、线程及 `backend/test_{execution_kernel,execution_service,carla_runtime_provider,loop_timing}.py`。管理端修改 `services/platform-api/app/{engine_gateway,gateway_execution}.py`、`test_engine_gateway.py`、`test_gateway_execution_chain.py`。同步总规格、假设、追踪矩阵、算法 HTTP 文档和本文。现场运行文件 `backend/data/platform_state.json` 的变动未纳入提交。
+- Python 3.12 配套 CARLA 1.0 客户端，网关 596 项、管理端隔离目录及独立测试端口 482 项、工作站 82 文件 945 项通过。工作站 `vue-tsc --noEmit` 与 Vite 生产构建通过，输出至临时目录。回归覆盖到期无人轮询、续约、跨 Run、迟到回包、在途取消、预留位准入、停车线程启动失败、模糊 503 以及丢失回执只读对账。
+- 最终代码常规与诊断分别 240 步，含收尾 24.420 和 24.520 Hz，最慢 36.880 和 48.155 ms。两批均无超期，错帧满制动与重启复读通过。此前 25420 组 2 步超期仍保留。最终测试策略加加速度均方根 7.680 m/s³ 超过限值 5.0。软件回归通过，持续时序、驾驶测评、实物 HIL 和生产精度尚未通过。未发布、重启或控制现场，未进入下一项。

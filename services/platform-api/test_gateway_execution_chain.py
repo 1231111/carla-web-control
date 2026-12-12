@@ -182,6 +182,24 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(record["state"], "RUNNING")
         self.assertEqual(self.provider_calls.count("start"), 1)
 
+    async def test_stop_worker_start_failure_preserves_final_slot_for_an_explicit_stop(self):
+        self.service._command_capacity = self.service.kernel._capacity = 3
+        record = await self.initialized()
+        await self.manager.start_run({})
+        with patch("threading.Thread.start", side_effect=RuntimeError("worker unavailable")):
+            with self.assertRaises(HTTPException) as refused:
+                await self.manager.stop_run()
+        self.assertIn("command_capacity", str(refused.exception.detail))
+        self.assertEqual(self.service.status()["commandCount"], 2)
+        self.assertEqual(self.service.status()["receiptCount"], 2)
+        self.assertIsNone(record["gatewayExecution"]["pending"])
+        self.assertFalse(record.get("gatewayOutcomeUnknown"))
+        self.assertEqual(record["state"], "RUNNING")
+        self.assertEqual(self.provider_calls, ["initialize", "start"])
+        await self.manager.stop_run()
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+
     async def test_chain_lease_loss_reconciles_actual_admission_ledger(self):
         record = await self.candidate()
         self.wire.lose = "/api/engine/execution/lease"

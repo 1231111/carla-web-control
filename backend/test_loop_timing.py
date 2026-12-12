@@ -1,5 +1,6 @@
 """Offline checks of the shared per-cycle timing gate, independent of CARLA."""
 import json
+from contextlib import ExitStack
 from pathlib import Path
 import sys
 import tempfile
@@ -83,6 +84,26 @@ class VerifierTraceTests(unittest.TestCase):
                        {"posting": 200}, {"resumed": 1100}, {"submitted": 51}):
             with self.subTest(change=change), patch.dict(second, change), self.assertRaises(RuntimeError):
                 trace.confirmed("expected", frames)
+
+    def test_late_transport_cannot_record_times_against_a_new_command(self):
+        from backend.scripts.advance_profile import AdvanceProfile
+
+        class Transport:
+            def _send(self, parts, deadline, generation):
+                raise TimeoutError()
+
+            def _post(self, parts, deadline, sockets, generation):
+                return "original"
+
+        trace, algorithm, parts = AdvanceProfile(), Transport(), (b"packet",)
+        with ExitStack() as stack:
+            trace.watch_transport(stack, algorithm)
+            trace.active = {}
+            with self.assertRaises(TimeoutError):
+                algorithm._send(parts, 1, 1)
+            trace.active = {}
+            self.assertEqual(algorithm._post(parts, 1, [], 1), "original")
+            self.assertEqual(trace.active, {})
 
     def test_checkpoint_profile_requires_unique_matching_run_frame_and_bounded_stages(self):
         stages = dict.fromkeys(("dispatchAndValidation", "workerQueue", "archivePreparation", "encode",

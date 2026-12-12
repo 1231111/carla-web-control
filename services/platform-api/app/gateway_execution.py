@@ -158,8 +158,8 @@ class GatewayExecutionAdapter:
         except GatewayOutcomeUnknown:
             raise
         except EngineGatewayError:
-            # Only the immediately failed POST can prove it was not sent.
-            # A later GET failure must retain the preceding write envelope.
+            # An unsent POST or explicit pre-admission capacity refusal has
+            # no receipt. A later GET failure must retain the write envelope.
             state["pending"] = None
             raise
 

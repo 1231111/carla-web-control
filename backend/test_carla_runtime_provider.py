@@ -336,6 +336,7 @@ class ProviderTests(unittest.TestCase):
             settings_read.assert_called_once_with()
         algorithm.step.assert_not_called()
         self.assertEqual(first["algorithmStep"]["observation"]["sensorAlgorithm"], {"state": "priming"})
+        self.assertFalse(self.provider.algorithm_stop_required)
         self.assertEqual(first["recordedFrame"]["control"], {"source": "algorithm", **FULL_BRAKE})
         algorithm.step.side_effect = lambda frame, sim, ego: {"control": FULL_BRAKE,
             "observation": {"frame": frame, "simulationTime": sim,
@@ -346,6 +347,7 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(algorithm.step.call_args.args, (101, first["simulationTime"], first["recordedFrame"]["ego"]))
         self.assertEqual(second["frame"], 102)
         self.assertEqual(second["algorithmStep"]["observation"]["sensorAlgorithm"]["state"], "safe-stop")
+        self.assertTrue(self.provider.algorithm_stop_required)
         stages = second["providerTimingMs"]
         self.assertEqual(set(stages), {"admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs", "preWriteChecksMs",
             "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs", "resultMs", "totalMs"})

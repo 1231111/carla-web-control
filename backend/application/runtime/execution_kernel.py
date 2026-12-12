@@ -150,13 +150,33 @@ class ExecutionKernel:
         self._lease, self._inflight, self._fence = None, None, 0
         self._receipts = {}
         self._advances = SerialWorker("engine-execution-command")
+        self._idle_deadline = None
+
+    def _arm_expiry(self):
+        # A single wake-up per lease or renewal, never a timer per frame.
+        self._idle_deadline = self._lease["expiresMono"]
+        self._advances.arm_idle(self._idle_deadline - self._mono(), self._on_idle_expiry)
+
+    def _on_idle_expiry(self):
+        with self._lock:
+            # A concurrent renewal, pause or change of Run can supersede the
+            # wake-up. Never change ownership or cancel a native operation.
+            if self._idle_deadline is not None:
+                if self._mono() >= self._idle_deadline:
+                    self._retire_workers()
+                else:
+                    self._arm_expiry()
+
+    def _close_advances(self):
+        self._idle_deadline = None
+        self._advances.close()
 
     def _retire_workers(self):
         # Called with the kernel lock held. An in-flight native call owns its
         # own cleanup until it finishes, including after a waiter times out.
         if self._inflight is not None:
             return
-        self._advances.close()
+        self._close_advances()
         cleanup = getattr(self._provider, "close_idle_transport", None)
         if cleanup is not None:
             try:
@@ -240,6 +260,8 @@ class ExecutionKernel:
         with self._lock:
             lease = self._authorized(lease_id, fence)
             lease["expiresMono"] = self._mono() + ttl
+            if self._idle_deadline is not None:
+                self._arm_expiry()
             return self.snapshot()
 
     def release(self, lease_id, fence, *, release_owner=None):
@@ -262,6 +284,8 @@ class ExecutionKernel:
             lease = deepcopy(self._lease)
             if lease is not None:
                 lease["remainingMs"] = max(0., (lease.pop("expiresMono") - self._mono()) * 1000)
+                if not lease["remainingMs"] and self._idle_deadline is not None:
+                    self._retire_workers()
                 lease["recoveryRequired"] = bool(lease["phase"] == "UNKNOWN" or
                     self._inflight is not None and any(entry["receipt"]["status"] == "unknown" for entry in self._receipts.values()) or
                     (lease["remainingMs"] == 0 or lease["invalidReason"]) and lease["phase"] not in {"LEASED", "READY", "STOPPED"})
@@ -274,6 +298,10 @@ class ExecutionKernel:
             return deepcopy(entry["receipt"]) if entry else None
 
     async def execute(self, command):
+        return await self.submit(command)
+
+    def submit(self, command, *, reserved_stop=False):
+        """Admit synchronously, returning a waiter to run outside ledger locks."""
         keys = {"commandId", "leaseId", "fence", "binding", "action", "expectedState", "deadlineAt", "payload"}
         if not isinstance(command, dict) or set(command) != keys or not _text(command.get("commandId")):
             _fail("invalid_request", "Complete bounded command envelope is required", 400)
@@ -292,7 +320,7 @@ class ExecutionKernel:
             if old is not None:
                 if old["fingerprint"] != fingerprint:
                     _fail("idempotency_conflict", "Command ID was already used with different contents")
-                return {**deepcopy(old["receipt"]), "replayed": True}
+                return self._wait(None, None, replay={**deepcopy(old["receipt"]), "replayed": True})
             self._authorized(body["leaseId"], body["fence"], action=action, invalidate_unsupported=False)
             if self._inflight is not None:
                 _fail("busy", "One command is in flight; commands are never queued")
@@ -310,7 +338,6 @@ class ExecutionKernel:
                 "receipt": {"commandId": body["commandId"], "runRecordId": lease["binding"]["runRecordId"],
                     "runId": lease["binding"]["runId"], "status": "pending", "result": None,
                     "code": None, "replayed": False}}
-            self._receipts[body["commandId"]] = entry
             self._inflight = future
             def guard():
                 with self._lock:
@@ -340,8 +367,11 @@ class ExecutionKernel:
                         lease["phase"] = target
                         receipt.update(status="succeeded", result=deepcopy(result), code=None, completedAfterDeadline=late)
                         self._inflight = None
-                        if "leaseConfirmation" not in receipt:
+                        if ("leaseConfirmation" not in receipt or result.get("collisionStopRequired") is True
+                                or getattr(self._provider, "algorithm_stop_required", False) is True):
                             self._retire_workers()
+                        elif action == "advance" and self._idle_deadline is None:
+                            self._arm_expiry()
                         future.set_result(deepcopy(receipt))
                 except BaseException as exc:
                     # The trusted provider runs on this thread boundary.
@@ -370,12 +400,23 @@ class ExecutionKernel:
                 if action == "advance":
                     self._advances.submit(run)
                 else:
-                    self._advances.close()
+                    self._close_advances()
                     threading.Thread(target=run, daemon=True, name="engine-execution-command").start()
             except Exception:
                 entry["receipt"].update(status="rejected", code="worker_unavailable")
                 self._inflight = None
+                self._retire_workers()
+                if action == "stop" and (reserved_stop or len(self._receipts) == self._capacity - 1):
+                    _fail("worker_unavailable", "Could not start the reserved stop worker", 503)
                 future.set_result(deepcopy(entry["receipt"]))
+            # The worker's first guard also takes this lock. Publish before it
+            # can write, but never spend the stop reserve on a failed start.
+            self._receipts[body["commandId"]] = entry
+        return self._wait(future, entry)
+
+    async def _wait(self, future, entry, *, replay=None):
+        if replay is not None:
+            return replay
         wrapped = asyncio.wrap_future(future)
         try:
             return await asyncio.wait_for(asyncio.shield(wrapped), max(0., entry["deadlineMono"] - self._mono()))
@@ -383,13 +424,13 @@ class ExecutionKernel:
             with self._lock:
                 if not future.done():
                     entry["receipt"].update(status="unknown", code="response_deadline")
-                    self._advances.close()
+                    self._close_advances()
                 return deepcopy(entry["receipt"])
         except asyncio.CancelledError:
             with self._lock:
                 if not future.done():
                     entry["receipt"].update(status="unknown", code="waiter_cancelled")
-                    self._advances.close()
+                    self._close_advances()
             raise
 
     def observe_clock(self, lease_id, fence):
