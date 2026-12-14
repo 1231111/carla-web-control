@@ -1734,3 +1734,8 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 - 参数管理软件完成回归后，新增网关 `scripts/road_adhesion_preflight.py`、`test_road_adhesion_preflight.py`，复用 `scripts/vehicle_physics_profile.py` 的本机连接和静态采集。更新总规格、需求矩阵、假设、验收索引及[报告、计划与原始观测](verification/road-adhesion-town10-2026-12-14.md)。无应用 API、数据模型、控制或渲染修改。
 - Python 编译和网关 649 项测试通过。实际预检退出 2。前后轴位于试验与对照两侧。仅核对干湿目标映射，未改路面。现场 1.0 SDK 缺逐轮实际材料与力，独立测摩擦证据缺失，0/6 点具备物理验收证据。停在第 2 项，未放行后续标定、选型及生产交付。
+
+### V1.2.36 §74.3 P1-1 Chaos 逐轮物理子步取证（2026-12-14）
+
+- 按用户要求继续第 2 项。新增 `backend/engine/chaos/` 只读采集器、准备脚本 `backend/scripts/prepare_chaos_wheels.py` 和离线校验器 `verify_wheel_substeps.py`，对应 C++ 和 Python 回归。更新规格、假设、需求矩阵与[现场记录、源码指纹和构建说明](verification/chaos-wheels-2026-12-14.md)。独立诊断文件 `aw-hil.chaos-wheel-substeps/1` 不修改既有场景、API、控制或 Run。
+- 固定提交的 CARLA 车辆源码已取得并核对。Shipping EXE 和 PDB 身份匹配，已锁定 8 项 UE 源文件指纹。LLVM 22.1.8 独立 C++17 编译及合成数据跨端检验通过，网关 658 项通过。现用 SDK 仍只读到三个逐轮字段。官方 UE 仓库当前不可访问，本机缺对应源码和完整工具链。未完成真实引擎编译、单位确认、物理子步采集和道路材料生效验证。第 2 项和生产验收维持阻塞。

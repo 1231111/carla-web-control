@@ -1,0 +1,104 @@
+{
+  "scope": "shipping-read-only",
+  "shippingVersion": [
+    "Carla git hash:         3ea166118d2c3c094b13b15c5b7a66a9a279998d",
+    "Content git hash:       3ea166118d2c3c094b13b15c5b7a66a9a279998d",
+    "UnrealEngine git hash:"
+  ],
+  "shippingDebugId": {
+    "guid": "15A94D46-E74C-B613-556B-B8BD7188D4F2",
+    "age": 1,
+    "executableMatchesPdb": true
+  },
+  "pdbSourceSha256": {
+    "Engine/Source/Runtime/Experimental/ChaosVehicles/ChaosVehiclesCore/Public/WheelSystem.h": "63b5f9d8b6478f276367d2410085c9222c67d51b12a69a75b24c1f89d7f4e62d",
+    "Engine/Source/Runtime/Experimental/ChaosVehicles/ChaosVehiclesCore/Private/WheelSystem.cpp": "a7af61ae5f8d7cca08abd33dcd94e58b5e75ba8b047130477003f3f738be5562",
+    "Engine/Plugins/Experimental/ChaosVehiclesPlugin/Source/ChaosVehicles/Public/ChaosVehicleMovementComponent.h": "5d502e42b25d47e2162593daf94122360358a1e2aa33e492d855590742400c48",
+    "Engine/Plugins/Experimental/ChaosVehiclesPlugin/Source/ChaosVehicles/Public/ChaosWheeledVehicleMovementComponent.h": "c893eb27afe6a80a661a4519f55849ba539b170202964810c8a51a09265a6301",
+    "Engine/Plugins/Experimental/ChaosVehiclesPlugin/Source/ChaosVehicles/Private/ChaosWheeledVehicleMovementComponent.cpp": "32f147ebff4fa004b046ffaa40a8ad99ebef4017e01f4bfff55343cc13fa4cf7",
+    "Engine/Plugins/Experimental/ChaosVehiclesPlugin/Source/ChaosVehicles/Public/ChaosVehicleManagerAsyncCallback.h": "1043645e766c1398baea5d480bee61c2aa83f3208f9eb4fde0036fd4e46662b0",
+    "Engine/Plugins/Experimental/ChaosVehiclesPlugin/Source/ChaosVehicles/Private/ChaosVehicleManagerAsyncCallback.cpp": "798e6b4b8be1721d947d800a75592624d77594353f6876110e790a6bfdb7d968",
+    "Engine/Plugins/Experimental/ChaosVehiclesPlugin/Source/ChaosVehicles/Private/ChaosVehicleMovementComponent.cpp": "2d36f4a7801fe24ea2520ca8d999725dc7a4518bf655c8869513d9556b0d6af3"
+  },
+  "carlaActorSha256": "5fc14de64e290c26b00db24b90754c584be03670ee6042c3dcf69c9f3ec730ee",
+  "sourceProbe": {
+    "carlaCommit": "3ea166118d2c3c094b13b15c5b7a66a9a279998d",
+    "actorHookPrepared": true,
+    "engineBuilt": false,
+    "physicsVerified": false,
+    "status": "blocked",
+    "reason": "missing Unreal source checkout"
+  },
+  "native": {
+    "source": {
+      "kind": "carla-native",
+      "blueprintId": "vehicle.tesla.model3",
+      "gatewayId": "74bfe34d-0a2b-4023-b57d-3f1589cb9683",
+      "worldId": "1816596778279081787",
+      "actorId": 27,
+      "engineVersion": "1.0",
+      "frameStart": 5200331,
+      "frameEnd": 5200333,
+      "observedAt": "2026-12-14T07:46:03.024331+00:00"
+    },
+    "telemetryFrameStart": 5200335,
+    "telemetryFrameEnd": 5200335,
+    "wheelTelemetryFields": [
+      "lat_slip",
+      "long_slip",
+      "omega"
+    ],
+    "wheels": [
+      {
+        "lat_slip": 0.0,
+        "long_slip": 0.0,
+        "omega": -1.0748661907200585e-06
+      },
+      {
+        "lat_slip": 0.0,
+        "long_slip": 0.0,
+        "omega": -1.1239339983148966e-06
+      },
+      {
+        "lat_slip": 0.0,
+        "long_slip": 0.0,
+        "omega": -1.0748661907200585e-06
+      },
+      {
+        "lat_slip": 0.0,
+        "long_slip": 0.0,
+        "omega": -1.1239339983148966e-06
+      }
+    ]
+  },
+  "listenerPidsBefore": {
+    "2000": [
+      29028
+    ],
+    "8000": [
+      31624
+    ],
+    "8001": [
+      4908
+    ],
+    "5173": [
+      17280
+    ]
+  },
+  "listenerPidsAfter": {
+    "2000": [
+      29028
+    ],
+    "8000": [
+      31624
+    ],
+    "8001": [
+      4908
+    ],
+    "5173": [
+      17280
+    ]
+  },
+  "substepsCaptured": 0,
+  "physicsVerified": false
+}
