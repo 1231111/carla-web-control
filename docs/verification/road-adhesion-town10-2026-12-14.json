@@ -1,0 +1,205 @@
+{
+  "schemaVersion": "aw-hil.road-adhesion-preflight/1",
+  "status": "blocked",
+  "applied": false,
+  "physicsVerified": false,
+  "plan": {
+    "schemaVersion": "aw-hil.road-adhesion-plan/1",
+    "mapName": "Carla/Maps/Town10HD_Opt",
+    "openDriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+    "roadId": 20,
+    "sectionId": 0,
+    "laneId": 5,
+    "startM": 1.0,
+    "splitM": 6.0,
+    "endM": 11.0,
+    "testSide": "lower-s",
+    "dryMu": 0.8,
+    "wetMu": 0.5
+  },
+  "vehicleProfile": {
+    "schemaVersion": "aw-hil.vehicle-physics/1",
+    "source": {
+      "kind": "carla-native",
+      "blueprintId": "vehicle.tesla.model3",
+      "gatewayId": "74bfe34d-0a2b-4023-b57d-3f1589cb9683",
+      "worldId": "1816596778279081787",
+      "actorId": 27,
+      "engineVersion": "1.0",
+      "frameStart": 5074799,
+      "frameEnd": 5074801,
+      "observedAt": "2026-12-14T06:44:57.190812+00:00"
+    },
+    "massKg": 1850.0,
+    "wheelbaseM": 2.8750000856677316,
+    "centerOfMassSettingM": {
+      "x": 0.0,
+      "y": 0.0,
+      "z": 0.3499999940395355
+    },
+    "centerOfMassM": null,
+    "wheels": [
+      {
+        "position": "FL",
+        "wheelIndex": 0,
+        "centerWorldM": {
+          "x": -24.441619873046875,
+          "y": 14.62493896484375,
+          "z": 0.32898762822151184
+        },
+        "radiusM": 0.33625,
+        "widthM": 0.235,
+        "frictionMultiplier": 2.0,
+        "maxBrakeTorqueNm": 1800.0,
+        "maxHandbrakeTorqueNm": 3000.0,
+        "maxSteerAngleDeg": 35.0,
+        "steeringEnabled": true,
+        "brakeEnabled": true,
+        "handbrakeEnabled": false,
+        "absEnabled": false,
+        "tractionControlEnabled": false
+      },
+      {
+        "position": "FR",
+        "wheelIndex": 1,
+        "centerWorldM": {
+          "x": -24.4365291595459,
+          "y": 13.044976234436035,
+          "z": 0.31888440251350403
+        },
+        "radiusM": 0.33625,
+        "widthM": 0.235,
+        "frictionMultiplier": 2.0,
+        "maxBrakeTorqueNm": 1800.0,
+        "maxHandbrakeTorqueNm": 3000.0,
+        "maxSteerAngleDeg": 35.0,
+        "steeringEnabled": true,
+        "brakeEnabled": true,
+        "handbrakeEnabled": false,
+        "absEnabled": false,
+        "tractionControlEnabled": false
+      },
+      {
+        "position": "RL",
+        "wheelIndex": 2,
+        "centerWorldM": {
+          "x": -21.566816329956055,
+          "y": 14.63440227508545,
+          "z": 0.2966025769710541
+        },
+        "radiusM": 0.33625,
+        "widthM": 0.235,
+        "frictionMultiplier": 2.0,
+        "maxBrakeTorqueNm": 1800.0,
+        "maxHandbrakeTorqueNm": 3000.0,
+        "maxSteerAngleDeg": 0.0,
+        "steeringEnabled": false,
+        "brakeEnabled": true,
+        "handbrakeEnabled": true,
+        "absEnabled": false,
+        "tractionControlEnabled": false
+      },
+      {
+        "position": "RR",
+        "wheelIndex": 3,
+        "centerWorldM": {
+          "x": -21.56180763244629,
+          "y": 13.054495811462402,
+          "z": 0.2798335552215576
+        },
+        "radiusM": 0.33625,
+        "widthM": 0.235,
+        "frictionMultiplier": 2.0,
+        "maxBrakeTorqueNm": 1800.0,
+        "maxHandbrakeTorqueNm": 3000.0,
+        "maxSteerAngleDeg": 0.0,
+        "steeringEnabled": false,
+        "brakeEnabled": true,
+        "handbrakeEnabled": true,
+        "absEnabled": false,
+        "tractionControlEnabled": false
+      }
+    ],
+    "sha256": "14ee67889cbbe79f93b6609d4c24ccdc6472eb6701e0c45fac0eeac1289cac03"
+  },
+  "wheelCenterProjections": [
+    {
+      "position": "FL",
+      "roadId": 20,
+      "sectionId": 0,
+      "laneId": 5,
+      "sM": 4.246928100585913,
+      "segment": "test",
+      "requestedMu": {
+        "dry": 0.8,
+        "wet": 0.5
+      },
+      "contactMaterial": null,
+      "longitudinalForceN": null,
+      "normalForceN": null,
+      "measuredMu": null
+    },
+    {
+      "position": "FR",
+      "roadId": 20,
+      "sectionId": 0,
+      "laneId": 5,
+      "sM": 4.247633819580054,
+      "segment": "test",
+      "requestedMu": {
+        "dry": 0.8,
+        "wet": 0.5
+      },
+      "contactMaterial": null,
+      "longitudinalForceN": null,
+      "normalForceN": null,
+      "measuredMu": null
+    },
+    {
+      "position": "RL",
+      "roadId": 20,
+      "sectionId": 0,
+      "laneId": 5,
+      "sM": 7.121748809814429,
+      "segment": "control",
+      "requestedMu": {
+        "dry": null,
+        "wet": null
+      },
+      "contactMaterial": null,
+      "longitudinalForceN": null,
+      "normalForceN": null,
+      "measuredMu": null
+    },
+    {
+      "position": "RR",
+      "roadId": 20,
+      "sectionId": 0,
+      "laneId": 5,
+      "sM": 7.122370605468726,
+      "segment": "control",
+      "requestedMu": {
+        "dry": null,
+        "wet": null
+      },
+      "contactMaterial": null,
+      "longitudinalForceN": null,
+      "normalForceN": null,
+      "measuredMu": null
+    }
+  ],
+  "sdk": {
+    "frictionTriggerBlueprintPresent": true,
+    "wheelTelemetryFields": [
+      "lat_slip",
+      "long_slip",
+      "omega"
+    ]
+  },
+  "missingEvidence": [
+    "segment_material_application_and_restoration",
+    "per_wheel_material_and_contact",
+    "synchronized_longitudinal_and_normal_forces",
+    "independent_friction_measurement_and_adjacent_control"
+  ]
+}

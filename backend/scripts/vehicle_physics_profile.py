@@ -175,13 +175,20 @@ async def capture(client, gateway):
         "actorId": actor.id, "frameStart": start, "frameEnd": end, "observedAt": timestamp}})
 
 
-def _live(args):
+def connect_local(args):
+    if not all(1 <= port <= 65535 for port in (args.carla_port, args.gateway_port)):
+        raise ValueError("invalid port")
     if metadata.version("carla") != "1.0":
         raise ValueError("select the matching CARLA 1.0 Python package")
     import carla
     client = carla.Client("127.0.0.1", args.carla_port, 2)
     client.set_timeout(4.)
     gateway = EngineGatewayClient(f"http://127.0.0.1:{args.gateway_port}")
+    return client, gateway, carla
+
+
+def _live(args):
+    client, gateway, _ = connect_local(args)
     return asyncio.run(capture(client, gateway))
 
 
@@ -202,8 +209,6 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         if args.action == "capture":
-            if not all(1 <= port <= 65535 for port in (args.carla_port, args.gateway_port)):
-                raise ValueError("invalid port")
             profile = _live(args)
         elif args.action == "reference":
             profile = reference(args.input, args.document)

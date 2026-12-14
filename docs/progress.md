@@ -1729,3 +1729,8 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 按用户新顺序开展独立软件验证和只读取证。原生参数、独立参考和旧编辑器草稿分开管理。车辆资源库支持来源、四轮、版本、摘要及历史查看。配置新增可选 `physicsProfile`，涉及档案的配置更新须附 `expectedVersion`。无新服务、依赖、场景或 Run 变更。
 - 新增管理端 `app/vehicle_physics.py`、`test_vehicle_physics.py`，修改 `app/{main,models}.py` 和 `test_management.py`。新增网关 `scripts/vehicle_physics_profile.py` 和 `test_vehicle_physics_profile.py`。修改工作站 `api.ts`、资源库视图、仓储和测试，新增 `vehiclePhysics.ts` 和 `VehiclePhysicsDetail.vue`，同步构建产物。更新总规格、假设、需求矩阵、验收索引，新增[说明与空白模板](vehicle-physics.md)及[验证报告与两份原始档案](verification/vehicle-physics-2026-12-14.md)。
 - 567 项管理端、645 项网关、968 项前端测试、类型检查、生产构建和 1920×1080 浏览器往返通过。Model 3 原生质量 1850 kg，轮心估算轴距约 2.875 m，未改现场。实车参考档案 0/4，路面附着和车型精度未验，P0 与整机交付仍阻塞。
+
+### V1.2.35 §74.2 P1-1 分段路面只读预检（2026-12-14）
+
+- 参数管理软件完成回归后，新增网关 `scripts/road_adhesion_preflight.py`、`test_road_adhesion_preflight.py`，复用 `scripts/vehicle_physics_profile.py` 的本机连接和静态采集。更新总规格、需求矩阵、假设、验收索引及[报告、计划与原始观测](verification/road-adhesion-town10-2026-12-14.md)。无应用 API、数据模型、控制或渲染修改。
+- Python 编译和网关 649 项测试通过。实际预检退出 2。前后轴位于试验与对照两侧。仅核对干湿目标映射，未改路面。现场 1.0 SDK 缺逐轮实际材料与力，独立测摩擦证据缺失，0/6 点具备物理验收证据。停在第 2 项，未放行后续标定、选型及生产交付。

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "aw-hil.road-adhesion-plan/1",
+  "mapName": "Carla/Maps/Town10HD_Opt",
+  "openDriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+  "roadId": 20,
+  "sectionId": 0,
+  "laneId": 5,
+  "startM": 1,
+  "splitM": 6,
+  "endM": 11,
+  "testSide": "lower-s",
+  "dryMu": 0.8,
+  "wetMu": 0.5
+}
