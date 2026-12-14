@@ -49,6 +49,7 @@ import time
 import unittest
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -60,11 +61,45 @@ from app.main import (  # noqa: E402
     _validate_resource_config, _validate_scenario_assignment,
 )
 from app.management_store import JsonFileManagementStore  # noqa: E402
+from app.vehicle_physics import SCHEMA, seal_profile  # noqa: E402
 
 TEST_PORT = int(os.environ.get("AW_HIL_TEST_MANAGEMENT_PORT", "8141"))
 BASE = f"http://127.0.0.1:{TEST_PORT}"
 
 SEED_SCENARIO = "8816be46-c978-52d7-9afa-9a48a9d7f58a"  # City Intersection Cruise
+
+
+def _test_vehicle_config(*, frame=10, reference=False, blueprint="vehicle.test.sedan"):
+    """Synthetic HTTP fixtures only. No simulator or road-test measurements."""
+    if reference:
+        source = dict(kind="reference", blueprintId=blueprint, documentId="test",
+                      documentSha256="0" * 64, vehicleVersion="test", loadCase="test",
+                      frontAxleLoadKg=750, rearAxleLoadKg=750, tireSpec="test",
+                      tirePressureKPa=240, tireTemperatureC=25, escEnabled=True,
+                      driveCalibrationId="test", brakeSystem="test", steeringSystem="test")
+    else:
+        source = dict(kind="carla-native", blueprintId=blueprint,
+                      gatewayId="01234567-1234-4123-b123-123456789abc",
+                      worldId="9007199254740993", actorId=5, engineVersion="1.0",
+                      frameStart=frame, frameEnd=frame + 1, observedAt="2026-01-01T00:00:00Z")
+    wheels = []
+    for i, position in enumerate(("FL", "FR", "RL", "RR")):
+        wheel = dict(position=position, radiusM=.32, widthM=.22,
+                     frictionMultiplier=None if reference else 2,
+                     maxBrakeTorqueNm=1300, maxHandbrakeTorqueNm=1700,
+                     maxSteerAngleDeg=30 if i < 2 else 0, steeringEnabled=i < 2,
+                     brakeEnabled=True, handbrakeEnabled=i >= 2,
+                     absEnabled=True, tractionControlEnabled=True)
+        if not reference:
+            wheel.update(wheelIndex=i, centerWorldM=dict(
+                x=2.8 if i < 2 else 0, y=.8 if i % 2 else -.8, z=.32))
+        wheels.append(wheel)
+    profile = seal_profile(dict(
+        schemaVersion=SCHEMA, source=source, massKg=1500, wheelbaseM=2.8,
+        centerOfMassM=dict(x=1.4, y=0, z=.55) if reference else None,
+        centerOfMassSettingM=None if reference else dict(x=0, y=0, z=.1),
+        wheels=wheels))
+    return {"model": "carla-vehicle", "physicsProfile": profile}
 
 
 def http(method: str, path: str, body: dict | None = None,
@@ -252,6 +287,19 @@ class TestHttpManagement(unittest.TestCase):
                   "w", encoding="utf-8") as fh:
             json.dump({"format": "aw-hil-scenario-file", "formatVersion": 1,
                        "scenario": legacy, "versions": []}, fh)
+        cls._start_server()
+        # Shared fixtures: one project + one published version id.
+        code, proj = http("POST", "/api/v1/projects",
+                          {"code": "proj-a", "name": "Project A"})
+        assert code == 200, proj
+        cls.project_id = proj["data"]["id"]
+        code, sc = http("GET", f"/api/v1/scenarios/{SEED_SCENARIO}")
+        assert code == 200, sc
+        cls.version_id = sc["data"]["currentVersionId"]
+        assert cls.version_id, sc["data"]
+
+    @classmethod
+    def _start_server(cls):
         env = dict(os.environ,
                    AW_HIL_SCENARIO_DIR=cls.scen_dir.name,
                    AW_HIL_MANAGEMENT_DIR=cls.mgmt_dir.name)
@@ -271,24 +319,21 @@ class TestHttpManagement(unittest.TestCase):
             time.sleep(0.3)
         else:
             raise RuntimeError("test server did not start")
-        # Shared fixtures: one project + one published version id.
-        code, proj = http("POST", "/api/v1/projects",
-                          {"code": "proj-a", "name": "Project A"})
-        assert code == 200, proj
-        cls.project_id = proj["data"]["id"]
-        code, sc = http("GET", f"/api/v1/scenarios/{SEED_SCENARIO}")
-        assert code == 200, sc
-        cls.version_id = sc["data"]["currentVersionId"]
-        assert cls.version_id, sc["data"]
 
     @classmethod
-    def _cleanup_server(cls):
+    def _stop_server(cls):
         if cls.proc is not None:
             cls.proc.terminate()
             try:
                 cls.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 cls.proc.kill()
+                cls.proc.wait(timeout=10)
+            cls.proc = None
+
+    @classmethod
+    def _cleanup_server(cls):
+        cls._stop_server()
         if cls.scen_dir is not None:
             cls.scen_dir.cleanup()
         if cls.mgmt_dir is not None:
@@ -448,6 +493,149 @@ class TestHttpManagement(unittest.TestCase):
         self.assertFalse(bus["data"]["capabilities"]["realModel"])
         self.assertIn("程序化模型",
                       bus["data"]["capabilities"]["note"])
+
+    def test_vehicle_profile_permissions_and_export(self):
+        path = "/api/v1/resources"
+        headers = {}
+        for role in ("viewer", "operator"):
+            code, user = http("POST", "/api/v1/users", {"name": "Test " + role, "role": role})
+            self.assertEqual(code, 200, user)
+            headers[role] = {"X-AW-User": user["data"]["id"]}
+        config = _test_vehicle_config(reference=True)
+        package = {"format": "aw-hil-resource-export", "formatVersion": 1, "resource": {
+            "type": "vehicle", "name": "Test reference", "config": config,
+            "capabilities": {"physicsProfile": {"applied": True, "calibrationStatus": "passed"}}}}
+        self.assertEqual(http("POST", path + "/import", package, headers["viewer"])[0], 403)
+        code, imported = http("POST", path + "/import", package, headers["operator"])
+        self.assertEqual(code, 200, imported)
+        rec = imported["data"]
+        self.assertEqual(rec["capabilities"]["physicsProfile"], {
+            "sourceKind": "reference", "blueprintId": "vehicle.test.sedan",
+            "sha256": config["physicsProfile"]["sha256"],
+            "applied": False, "calibrationStatus": "not-verified"})
+        url = path + "/" + rec["id"]
+        code, denied = http("PUT", url, {"expectedVersion": 1, "config": config}, headers["viewer"])
+        self.assertEqual(code, 403, denied)
+        self.assertEqual(http("DELETE", url, headers=headers["operator"])[0], 403)
+        code, exported = http("GET", url + "/export", headers=headers["viewer"])
+        self.assertEqual(code, 200, exported)
+        self.assertEqual(exported["resource"]["config"], config)
+        code, duplicate = http("POST", path + "/import", exported)
+        self.assertEqual(code, 200, duplicate)
+        self.assertNotEqual(duplicate["data"]["id"], rec["id"])
+        self.assertEqual(duplicate["data"]["config"], config)
+        exported["resource"]["config"]["physicsProfile"]["wheels"][0]["widthM"] = .3
+        for endpoint, body in ((path, {"type": "vehicle", "config": exported["resource"]["config"]}),
+                               (path + "/import", exported)):
+            code, bad = http("POST", endpoint, body)
+            self.assertEqual(code, 400, bad)
+            self.assertIn("sha256", bad["message"])
+        code, logs = http("GET", "/api/v1/audit-logs?entityType=resource")
+        self.assertEqual(code, 200, logs)
+        actions = [(entry["action"], entry["actorId"]) for entry in logs["data"]["auditLogs"]
+                   if entry["entityId"] == rec["id"]]
+        self.assertEqual(actions, [("import", headers["operator"]["X-AW-User"])])
+
+    def test_vehicle_profile_conflicts_and_atomic_update(self):
+        original = _test_vehicle_config()
+        code, created = http("POST", "/api/v1/resources",
+                             {"type": "vehicle", "name": "Test original", "config": original})
+        self.assertEqual(code, 200, created)
+        url = "/api/v1/resources/" + created["data"]["id"]
+        before = http("GET", url)[1]["data"]
+        tampered = copy.deepcopy(original)
+        tampered["physicsProfile"]["massKg"] += 1
+        next_config = _test_vehicle_config(frame=20)
+        for label, status, config, version in (
+            ("digest", 400, tampered, 1),
+            ("source", 409, _test_vehicle_config(reference=True), 1),
+            ("blueprint", 409, _test_vehicle_config(blueprint="vehicle.test.suv"), 1),
+            ("removal", 409, {"model": "carla-vehicle"}, 1),
+            ("draft", 400, {**original, "dynamics": {"massKg": 1500}}, 1),
+            ("model", 400, {**original, "model": "tesla-model3"}, 1),
+            ("missing version", 409, next_config, None),
+            ("boolean version", 422, next_config, True),
+        ):
+            with self.subTest(label):
+                change = {"config": config, "name": "Never persisted"}
+                if version is not None:
+                    change["expectedVersion"] = version
+                code, result = http("PUT", url, change)
+                self.assertEqual(code, status, result)
+                self.assertEqual(http("GET", url)[1]["data"], before)
+        code, result = http("PUT", url, {"config": next_config, "expectedVersion": 1})
+        self.assertEqual(code, 200, result)
+        code, stale = http("PUT", url, {"config": original, "expectedVersion": 1})
+        self.assertEqual(code, 409, stale)
+        saved = http("GET", url)[1]["data"]
+        self.assertEqual(saved["version"], 2)
+        self.assertEqual(saved["config"], next_config)
+        self.assertEqual(saved["history"], [{"version": 1, "config": original,
+                                             "updatedAt": before["updatedAt"]}])
+
+    def test_vehicle_profile_upgrade_persist_failure_rolls_back(self):
+        legacy = {"model": "carla-vehicle", "dynamics": {"massKg": 1500}}
+        code, created = http("POST", "/api/v1/resources", {"type": "vehicle", "config": legacy})
+        self.assertEqual(code, 200, created)
+        rid = created["data"]["id"]
+        url = "/api/v1/resources/" + rid
+        before = http("GET", url)[1]["data"]
+        change = {"name": "Test upgrade", "config": _test_vehicle_config()}
+        self.assertEqual(http("PUT", url, change)[0], 409)
+        change["expectedVersion"] = 1
+        # Block atomic replacement of this one temporary file, even as admin.
+        target = Path(self.mgmt_dir.name) / "resources" / f"{rid}.json"
+        backup = target.rename(target.with_suffix(".backup"))
+        try:
+            target.mkdir()
+            code, error = http("PUT", url, change)
+            self.assertEqual(code, 500, error)
+            self.assertIn("failed to persist resources", error["message"])
+            self.assertEqual(http("GET", url)[1]["data"], before)
+        finally:
+            if target.is_dir():
+                target.rmdir()
+            backup.rename(target)
+        code, updated = http("PUT", url, change)
+        self.assertEqual(code, 200, updated)
+        self.assertEqual(updated["data"]["version"], 2)
+        self.assertEqual(updated["data"]["history"][0]["config"], legacy)
+
+    def test_vehicle_profile_restart_validates_current_and_history(self):
+        base = "/api/v1/resources"
+        code, first = http("POST", base, {"type": "vehicle", "config": _test_vehicle_config()})
+        self.assertEqual(code, 200, first)
+        rid = first["data"]["id"]
+        url = base + "/" + rid
+        code, result = http("PUT", url, {"config": _test_vehicle_config(frame=50), "expectedVersion": 1})
+        self.assertEqual(code, 200, result)
+        corruptions = ("current", "history", "truncated", "renumbered")
+        self._stop_server()
+        try:
+            store = JsonFileManagementStore(self.mgmt_dir.name)
+            persisted = store.load("resources", rid)
+            self.assertEqual(result["data"], persisted)
+            persisted["capabilities"]["physicsProfile"]["applied"] = True
+            store.save("resources", persisted)
+            for target in corruptions:
+                broken = copy.deepcopy(persisted)
+                broken["id"] = "corrupt-" + target
+                if target == "truncated":
+                    broken["history"] = []
+                elif target == "renumbered":
+                    broken["history"][0]["version"] += 1
+                else:
+                    version = broken if target == "current" else broken["history"][0]
+                    version["config"]["physicsProfile"]["massKg"] += 1
+                store.save("resources", broken)
+        finally:
+            self._start_server()
+        code, reloaded = http("GET", url)
+        self.assertEqual(code, 200, reloaded)
+        for field in ("config", "history", "version", "capabilities"):
+            self.assertEqual(reloaded["data"][field], result["data"][field])
+        for target in corruptions:
+            self.assertEqual(http("GET", base + "/corrupt-" + target)[0], 404)
 
     def test_resource_sensor_environment_validation(self):
         code, imu = http("POST", "/api/v1/resources",

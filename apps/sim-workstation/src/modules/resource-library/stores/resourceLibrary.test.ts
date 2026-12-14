@@ -33,6 +33,10 @@ describe('resourceCapabilitySummary', () => {
     expect(resourceCapabilitySummary(bus)).toContain('程序化模型，无真实 GLB')
     const sedan = fakeManagedResource()
     expect(resourceCapabilitySummary(sedan)).toContain('仅场景编辑预览')
+    for (const [sourceKind, origin] of [['carla-native', '原生'], ['reference', '参考']]) {
+      const car = fakeManagedResource({ capabilities: { engine: 'carla', physicsProfile: { sourceKind } } })
+      expect(resourceCapabilitySummary(car)).toContain(origin + '参数记录（未标定）')
+    }
   })
 
   it('sensor：IMU 有原生支撑，超声按近距射线标部分支持', () => {

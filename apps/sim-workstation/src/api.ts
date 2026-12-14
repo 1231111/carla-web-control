@@ -221,7 +221,7 @@ export interface ResourceDetail extends ManagedResource {
   referencedBy: Array<{ type: string; id: string; name?: string; case?: number }>;
 }
 export interface ResourceCreateInput { type: ResourceType; name?: string; config: Record<string, unknown> }
-export interface ResourceUpdateInput { name?: string; config?: Record<string, unknown> }
+export interface ResourceUpdateInput { name?: string; config?: Record<string, unknown>; expectedVersion?: number }
 
 export interface Monitoring {
   node: { cpuCount: number | null; memTotalMB: number | null; memAvailableMB: number | null };

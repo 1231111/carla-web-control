@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "aw-hil.vehicle-physics/1",
+  "source": {
+    "kind": "reference",
+    "blueprintId": null,
+    "documentId": null,
+    "vehicleVersion": null,
+    "loadCase": null,
+    "frontAxleLoadKg": null,
+    "rearAxleLoadKg": null,
+    "tireSpec": null,
+    "tirePressureKPa": null,
+    "tireTemperatureC": null,
+    "escEnabled": null,
+    "driveCalibrationId": null,
+    "brakeSystem": null,
+    "steeringSystem": null
+  },
+  "massKg": null,
+  "wheelbaseM": null,
+  "centerOfMassSettingM": null,
+  "centerOfMassM": {
+    "x": null,
+    "y": null,
+    "z": null
+  },
+  "wheels": [
+    {
+      "position": "FL",
+      "radiusM": null,
+      "widthM": null,
+      "frictionMultiplier": null,
+      "maxBrakeTorqueNm": null,
+      "maxHandbrakeTorqueNm": null,
+      "maxSteerAngleDeg": null,
+      "steeringEnabled": null,
+      "brakeEnabled": null,
+      "handbrakeEnabled": null,
+      "absEnabled": null,
+      "tractionControlEnabled": null
+    },
+    {
+      "position": "FR",
+      "radiusM": null,
+      "widthM": null,
+      "frictionMultiplier": null,
+      "maxBrakeTorqueNm": null,
+      "maxHandbrakeTorqueNm": null,
+      "maxSteerAngleDeg": null,
+      "steeringEnabled": null,
+      "brakeEnabled": null,
+      "handbrakeEnabled": null,
+      "absEnabled": null,
+      "tractionControlEnabled": null
+    },
+    {
+      "position": "RL",
+      "radiusM": null,
+      "widthM": null,
+      "frictionMultiplier": null,
+      "maxBrakeTorqueNm": null,
+      "maxHandbrakeTorqueNm": null,
+      "maxSteerAngleDeg": null,
+      "steeringEnabled": null,
+      "brakeEnabled": null,
+      "handbrakeEnabled": null,
+      "absEnabled": null,
+      "tractionControlEnabled": null
+    },
+    {
+      "position": "RR",
+      "radiusM": null,
+      "widthM": null,
+      "frictionMultiplier": null,
+      "maxBrakeTorqueNm": null,
+      "maxHandbrakeTorqueNm": null,
+      "maxSteerAngleDeg": null,
+      "steeringEnabled": null,
+      "brakeEnabled": null,
+      "handbrakeEnabled": null,
+      "absEnabled": null,
+      "tractionControlEnabled": null
+    }
+  ]
+}

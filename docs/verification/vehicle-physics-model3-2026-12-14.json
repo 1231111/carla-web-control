@@ -1,0 +1,116 @@
+{
+  "format": "aw-hil-resource-export",
+  "formatVersion": 1,
+  "resource": {
+    "type": "vehicle",
+    "name": "vehicle.tesla.model3 [carla-native]",
+    "config": {
+      "model": "tesla-model3",
+      "physicsProfile": {
+        "schemaVersion": "aw-hil.vehicle-physics/1",
+        "source": {
+          "kind": "carla-native",
+          "blueprintId": "vehicle.tesla.model3",
+          "gatewayId": "74bfe34d-0a2b-4023-b57d-3f1589cb9683",
+          "worldId": "1816596778279081787",
+          "actorId": 27,
+          "engineVersion": "1.0",
+          "frameStart": 5006259,
+          "frameEnd": 5006260,
+          "observedAt": "2026-12-14T06:15:17.023343+00:00"
+        },
+        "massKg": 1850.0,
+        "wheelbaseM": 2.8750000832599634,
+        "centerOfMassSettingM": {
+          "x": 0.0,
+          "y": 0.0,
+          "z": 0.3499999940395355
+        },
+        "centerOfMassM": null,
+        "wheels": [
+          {
+            "position": "FL",
+            "wheelIndex": 0,
+            "centerWorldM": {
+              "x": -24.441499710083008,
+              "y": 14.624939918518066,
+              "z": 0.32898619771003723
+            },
+            "radiusM": 0.33625,
+            "widthM": 0.235,
+            "frictionMultiplier": 2.0,
+            "maxBrakeTorqueNm": 1800.0,
+            "maxHandbrakeTorqueNm": 3000.0,
+            "maxSteerAngleDeg": 35.0,
+            "steeringEnabled": true,
+            "brakeEnabled": true,
+            "handbrakeEnabled": false,
+            "absEnabled": false,
+            "tractionControlEnabled": false
+          },
+          {
+            "position": "FR",
+            "wheelIndex": 1,
+            "centerWorldM": {
+              "x": -24.436410903930664,
+              "y": 13.044977188110352,
+              "z": 0.31888288259506226
+            },
+            "radiusM": 0.33625,
+            "widthM": 0.235,
+            "frictionMultiplier": 2.0,
+            "maxBrakeTorqueNm": 1800.0,
+            "maxHandbrakeTorqueNm": 3000.0,
+            "maxSteerAngleDeg": 35.0,
+            "steeringEnabled": true,
+            "brakeEnabled": true,
+            "handbrakeEnabled": false,
+            "absEnabled": false,
+            "tractionControlEnabled": false
+          },
+          {
+            "position": "RL",
+            "wheelIndex": 2,
+            "centerWorldM": {
+              "x": -21.566696166992188,
+              "y": 14.63440227508545,
+              "z": 0.2966011166572571
+            },
+            "radiusM": 0.33625,
+            "widthM": 0.235,
+            "frictionMultiplier": 2.0,
+            "maxBrakeTorqueNm": 1800.0,
+            "maxHandbrakeTorqueNm": 3000.0,
+            "maxSteerAngleDeg": 0.0,
+            "steeringEnabled": false,
+            "brakeEnabled": true,
+            "handbrakeEnabled": true,
+            "absEnabled": false,
+            "tractionControlEnabled": false
+          },
+          {
+            "position": "RR",
+            "wheelIndex": 3,
+            "centerWorldM": {
+              "x": -21.561689376831055,
+              "y": 13.054495811462402,
+              "z": 0.2798319458961487
+            },
+            "radiusM": 0.33625,
+            "widthM": 0.235,
+            "frictionMultiplier": 2.0,
+            "maxBrakeTorqueNm": 1800.0,
+            "maxHandbrakeTorqueNm": 3000.0,
+            "maxSteerAngleDeg": 0.0,
+            "steeringEnabled": false,
+            "brakeEnabled": true,
+            "handbrakeEnabled": true,
+            "absEnabled": false,
+            "tractionControlEnabled": false
+          }
+        ],
+        "sha256": "1c7ca8d81a973fab70979c4bcf37f57b13b90533b586bae67a07ec1f259c2ccd"
+      }
+    }
+  }
+}

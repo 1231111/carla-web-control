@@ -1723,3 +1723,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 管理端新增 `services/platform-api/app/carla_wal.py`、`test_carla_wal.py`，修改 `app/{carla_run_archive,main}.py`、`test_{carla_run_archive,gateway_execution_chain}.py`。新增离线脚本 `backend/scripts/compare_hil_archives.py`，更新 `scripts/{loop_timing,verify_sensor_algorithm,verify_hil_series,verify_world_dynamics}.py` 与 `test_{loop_timing,hil_series}.py`。工作站修改 `src/api.ts`、`modules/live-engine/components/CarlaRunPanel.vue` 及组件测试、`models/algorithmLoopTiming.ts`、`services/gatewayRun-api.test.ts`，同步 `dist/`。更新总规格、假设、需求矩阵、算法 HTTP 契约及[验收基线](verification/hil-production-baseline-v1.md)。
 - [验证报告](verification/hil-wal-2026-12-14.md) · [原始计时与预检](verification/hil-wal-2026-12-14.json)。管理端 554、网关 641、工作站 960 项全部通过，类型检查及生产构建通过，大包提示保留。独立构建 56 个文件一致。以子进程在停车标记前后直接退出，验证未同步的两条管理端回执分别进入待核对区及停车后发布流程。两轮离线对照各模式每轮 720 帧，末轮严格与实时追加 P99 分别 9.330、0.538 ms，全部复读一致。
 - 诊断首次触发 2 GiB 运行保护，第二次提交额度不足。实时系列首批等候 60 秒仍未满足 8 GiB 物理内存及 10 GiB 提交额度，未启动。保留现场服务及状态文件。未验证真实 WAL 闭环、断电恢复、原始载荷全链路无丢失及长稳，未达生产交付标准。继续停在 P0-1，未放行相机、动力学、传感器精度或 ECU 试验。
+
+### V1.2.34 §74.1 P1-1 车辆物理参数管理（2026-12-14）
+
+- 按用户新顺序开展独立软件验证和只读取证。原生参数、独立参考和旧编辑器草稿分开管理。车辆资源库支持来源、四轮、版本、摘要及历史查看。配置新增可选 `physicsProfile`，涉及档案的配置更新须附 `expectedVersion`。无新服务、依赖、场景或 Run 变更。
+- 新增管理端 `app/vehicle_physics.py`、`test_vehicle_physics.py`，修改 `app/{main,models}.py` 和 `test_management.py`。新增网关 `scripts/vehicle_physics_profile.py` 和 `test_vehicle_physics_profile.py`。修改工作站 `api.ts`、资源库视图、仓储和测试，新增 `vehiclePhysics.ts` 和 `VehiclePhysicsDetail.vue`，同步构建产物。更新总规格、假设、需求矩阵、验收索引，新增[说明与空白模板](vehicle-physics.md)及[验证报告与两份原始档案](verification/vehicle-physics-2026-12-14.md)。
+- 567 项管理端、645 项网关、968 项前端测试、类型检查、生产构建和 1920×1080 浏览器往返通过。Model 3 原生质量 1850 kg，轮心估算轴距约 2.875 m，未改现场。实车参考档案 0/4，路面附着和车型精度未验，P0 与整机交付仍阻塞。

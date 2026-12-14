@@ -33,7 +33,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
-from . import checkpoint_timing
+from . import checkpoint_timing, vehicle_physics
 from .models import (
     AlgorithmCreate, AlgorithmUpdate, ArchivePolicyCreate, CaptureExistingScenarioRequest, CleanupRequest,
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
@@ -495,7 +495,7 @@ SENSOR_CAPABILITY_MAP: dict[str, dict] = {
 }
 RESOURCE_TYPES = ("vehicle", "sensor", "environment")
 RESOURCE_CONFIG_KEYS: dict[str, set[str]] = {
-    "vehicle": {"model", "role", "dynamics", "notes"},
+    "vehicle": {"model", "role", "dynamics", "notes", "physicsProfile"},
     "sensor": {"sensorType", "params", "mount"},
     "environment": {"weather", "friction", "rain", "fog", "snow",
                     "roadState", "clockTime", "lighting", "timeOfDay"},
@@ -545,6 +545,12 @@ def _load_management() -> None:
         for kind, table in _MGMT.items():
             for rec in management_store.list(kind):
                 if isinstance(rec, dict) and rec.get("id"):
+                    if kind == "resources" and rec.get("type") == "vehicle":
+                        try:
+                            _verify_stored_vehicle(rec)
+                        except (KeyError, TypeError, ValueError, AttributeError, OverflowError):
+                            logger.warning("Skipping resource with invalid vehicle evidence: %s", rec["id"])
+                            continue
                     table[rec["id"]] = rec
     except Exception as exc:  # noqa: BLE001 - storage must never break boot
         logger.warning("P16 storage: load failed, starting empty: %s", exc)
@@ -563,9 +569,6 @@ def _load_management() -> None:
             management_store.save("users", admin)
         except OSError as exc:
             logger.warning("P16 storage: could not persist seed admin: %s", exc)
-
-
-_load_management()
 
 
 def _mgmt_persist(kind: str, record_id: str, previous: dict | None) -> None:
@@ -918,7 +921,7 @@ def _validate_resource_config(res_type: str, config: dict) -> list[str]:
         role = config.get("role")
         if role is not None and role not in ("ego", "traffic"):
             issues.append("config.role: must be 'ego' or 'traffic'")
-        elif (role is not None and model in VEHICLE_MODEL_INFO
+        elif (role is not None and isinstance(model, str) and model in VEHICLE_MODEL_INFO
                 and role != VEHICLE_MODEL_INFO[model]["role"]):
             issues.append(
                 f"config.role: model '{model}' is a "
@@ -936,8 +939,13 @@ def _validate_resource_config(res_type: str, config: dict) -> list[str]:
                             issues.append(
                                 "config.dynamics.dynamicsModel: must be "
                                 "'kinematic' or 'bicycle'")
-                    elif not isinstance(val, (int, float)) or isinstance(val, bool):
-                        issues.append(f"config.dynamics.{key}: must be a number")
+                    elif type(val) not in (int, float) or not -2**53 < val < 2**53 or not math.isfinite(val):
+                        issues.append(f"config.dynamics.{key}: finite number required")
+        if "physicsProfile" in config:
+            try:
+                vehicle_physics.validate_profile(config)
+            except (ValueError, OverflowError) as exc:
+                issues.append(f"config.physicsProfile: {exc}")
     elif res_type == "sensor":
         stype = config.get("sensorType")
         if stype not in SENSOR_TYPES:
@@ -990,6 +998,11 @@ def _resource_capabilities(res_type: str, config: dict) -> dict:
                 "realModel": info.get("realModel")}
         if info.get("note"):
             caps["note"] = info["note"]
+        if "physicsProfile" in config:
+            profile = config["physicsProfile"]
+            caps["physicsProfile"] = {"sourceKind": profile["source"]["kind"],
+                "blueprintId": profile["source"]["blueprintId"], "sha256": profile["sha256"],
+                "applied": False, "calibrationStatus": "not-verified"}
         return caps
     if res_type == "sensor":
         row = SENSOR_CAPABILITY_MAP.get(config.get("sensorType"), {})
@@ -997,6 +1010,33 @@ def _resource_capabilities(res_type: str, config: dict) -> dict:
                 "note": row.get("note")}
     return {"weather": config.get("weather"), "supportsFriction": False,
             "note": "CARLA 网关尚未应用全局附着系数"}
+
+
+def _verify_stored_vehicle(rec):
+    config = rec.get("config") or {}
+    history = rec.get("history") or []
+    if ("physicsProfile" in config or "physicsProfile" in (rec.get("capabilities") or {})
+            or any("physicsProfile" in item.get("config", {}) for item in history)):
+        if (type(rec.get("version")) is not int or rec["version"] < 1 or
+                len(history) != min(RESOURCE_HISTORY_LIMIT, rec["version"] - 1)):
+            raise ValueError("invalid vehicle profile version or truncated history")
+        if _validate_resource_config("vehicle", config):
+            raise ValueError("invalid vehicle evidence")
+        latest = config["physicsProfile"]
+        seen_legacy = False
+        for i, item in enumerate(history, start=1):
+            if type(item["version"]) is not int or item["version"] != rec["version"] - i:
+                raise ValueError("invalid vehicle history ordering")
+            if "physicsProfile" in item["config"]:
+                old = vehicle_physics.validate_profile(item["config"])
+                if seen_legacy or any(latest["source"][key] != old["source"][key] for key in ("kind", "blueprintId")):
+                    raise ValueError("mixed profile history")
+            else:
+                seen_legacy = True
+        rec["capabilities"] = _resource_capabilities("vehicle", config)
+
+
+_load_management()
 
 
 def _resource_references(resource_id: str) -> list[dict]:
@@ -3481,6 +3521,8 @@ async def import_resource(request: Request, body: dict):
         return err(400, "invalid import: unknown field(s) " + ", ".join(unknown))
     if inner.get("type") not in RESOURCE_TYPES:
         return err(400, f"type: must be one of {', '.join(RESOURCE_TYPES)}")
+    if inner.get("name") is not None and not isinstance(inner["name"], str):
+        return err(400, "invalid import: name must be a string")
     config = inner.get("config") or {}
     issues = _validate_resource_config(inner["type"], config)
     if issues:
@@ -3506,13 +3548,19 @@ async def update_resource(request: Request, resource_id: str, body: ResourceUpda
     rec = resources.get(resource_id)
     if not rec:
         raise HTTPException(404, f"resource {resource_id} not found")
-    previous = copy.deepcopy(rec)
-    if body.name is not None:
-        rec["name"] = body.name.strip() or rec["name"]
     if body.config is not None:
         issues = _validate_resource_config(rec["type"], body.config)
         if issues:
             return err(400, "; ".join(issues))
+        if rec["type"] == "vehicle":
+            try:
+                vehicle_physics.check_profile_update(rec["config"], body.config, rec["version"], body.expectedVersion)
+            except ValueError as exc:
+                return err(409, str(exc), status=409)
+    previous = copy.deepcopy(rec)
+    if body.name is not None:
+        rec["name"] = body.name.strip() or rec["name"]
+    if body.config is not None:
         if body.config != rec["config"]:
             # Config change = new version; the old version stays in
             # history (never edited in place).

@@ -4,7 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { api } from '../../../api'
 import { fakeManagedResource, fakeResourceDetail } from '../../../test-helpers'
-import { AwDialog, AwInput } from '../../../shared/components'
+import { AwDialog, AwInput, AwSelect, AwTable } from '../../../shared/components'
 import { useResourceLibraryStore } from '../stores/resourceLibrary'
 import ResourceLibraryView from './ResourceLibraryView.vue'
 
@@ -119,5 +119,162 @@ describe('资源请求切页时序', () => {
     expect(store.items.map(item => item.id)).toEqual(['sensor-b'])
     expect(store.typeFilter).toBe('sensor')
     expect(store.loading).toBe(false)
+  })
+})
+
+describe('车辆物理参数登记', () => {
+  const native = {
+    schemaVersion: 'aw-hil.vehicle-physics/1', sha256: 'a'.repeat(64),
+    source: { kind: 'carla-native', engineVersion: '1.0', blueprintId: 'vehicle.test.fixture',
+      gatewayId: 'e92927b1-c2b6-49f1-bdb9-10560c476e19', worldId: '18446744073709551615',
+      actorId: 99, frameStart: 15, frameEnd: 16, observedAt: '2026-01-01T00:00:00Z' },
+    massKg: 1590, wheelbaseM: 2.81, centerOfMassSettingM: { x: 0, y: 0, z: -0.1 },
+    wheels: ['RR', 'RL', 'FL', 'FR'].map((position, i) => ({
+      position, maxSteerAngleDeg: i < 2 ? 0 : 42, steeringEnabled: i >= 2,
+      frictionMultiplier: i === 0 ? null : i,
+    })),
+  }
+  const reference = {
+    ...native, sha256: 'b'.repeat(64), centerOfMassSettingM: null, centerOfMassM: { x: 1.5, y: 0, z: 0.46 },
+    wheels: native.wheels.map(wheel => ({ ...wheel, frictionMultiplier: null })),
+    source: { kind: 'reference', documentId: 'test-report', documentSha256: 'c'.repeat(64),
+      blueprintId: 'vehicle.test.fixture', tirePressureKPa: 230, tireTemperatureC: 0, escEnabled: false },
+  }
+  const config = { model: 'carla-vehicle', physicsProfile: native }
+  const car = fakeManagedResource({ ...vehicle, version: 2, config,
+    history: [{ version: 1, config: { ...config, physicsProfile: { ...native, massKg: 1500, sha256: 'd'.repeat(64) } } }] })
+  async function selectCar(record = car) {
+    vi.mocked(api.listResources).mockResolvedValueOnce({ resources: [record] })
+    const wrapper = setup('vehicle')
+    await flushPromises()
+    useResourceLibraryStore().select(record.id)
+    await flushPromises()
+    return wrapper
+  }
+
+  it('按轮位对应四轮数据，区分零、关闭与缺测，切换历史版本保持当前资源不变', async () => {
+    const wrapper = await selectCar()
+    const section = wrapper.get('[data-testid="vehicle-physics"]')
+    expect(section.text()).toContain('未应用到车辆，未完成实车标定')
+    expect(section.text()).toContain('轴距（轮心几何估算）2.81 m')
+    expect(section.text()).toContain('Z -0.1 m')
+    expect(section.text()).toContain('15 – 16')
+    expect(section.text()).toContain('世界 ID18446744073709551615')
+    expect(section.get('.hash').text()).toContain(native.sha256)
+    const rows = section.findComponent(AwTable).props('data')
+    expect(rows).toContainEqual({ label: '轮胎摩擦倍率', FL: '2', FR: '3', RL: '1', RR: '缺测' })
+    expect(rows).toContainEqual({ label: '最大转角 (°)', FL: '42', FR: '42', RL: '0', RR: '0' })
+    expect(rows).toContainEqual({ label: '转向', FL: '启用', FR: '启用', RL: '关闭', RR: '关闭' })
+    section.findComponent(AwSelect).vm.$emit('update:modelValue', 1)
+    await flushPromises()
+    expect(section.text()).toContain('历史版本仅供核对')
+    expect(section.text()).toContain('1500 kg')
+    expect(section.text()).not.toContain(native.sha256)
+    expect(useResourceLibraryStore().selected?.config).toEqual(config)
+    const carB = { ...car, id: 'vehicle-b', config: { ...config, physicsProfile: reference }, history: [] }
+    useResourceLibraryStore().items.push(carB)
+    useResourceLibraryStore().select(carB.id)
+    await flushPromises()
+    const refSection = wrapper.get('[data-testid="vehicle-physics"]')
+    expect(refSection.text()).toContain('来源待核验')
+    expect(refSection.text()).toContain('参考重心（后轴中心地面投影为原点）')
+    expect(refSection.text()).toContain('胎压230 kPa')
+    expect(refSection.text()).toContain('胎温0 °C')
+    expect(refSection.get('.hash').text()).toContain(reference.source.documentSha256)
+    expect(refSection.findComponent(AwTable).props('data')).toContainEqual(
+      expect.objectContaining({ label: '轮胎摩擦倍率', RR: '不适用' }))
+    wrapper.unmount()
+  })
+
+  it('无档案的旧资源保留原 JSON，缺失与未知格式不会被当作当前有效档案', async () => {
+    const wrapper = await selectCar(vehicle)
+    expect(wrapper.get('.p16-json').text()).toContain('sedan')
+    expect(wrapper.find('[data-testid="vehicle-physics"]').exists()).toBe(false)
+    const store = useResourceLibraryStore()
+    store.items = [{ ...car, config: vehicle.config }]
+    await flushPromises()
+    expect(wrapper.get('[data-testid="vehicle-physics"]').text()).toContain('本版本未登记物理参数')
+    store.items = [{ ...car, config: { physicsProfile: { ...native, schemaVersion: 'unknown' } } }]
+    await flushPromises()
+    expect(wrapper.get('[data-testid="vehicle-physics"]').text()).toContain('无法识别物理参数格式或来源')
+    expect(wrapper.get('[data-testid="vehicle-physics"]').findComponent(AwTable).exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it.each([
+    { label: '新增档案', original: vehicle, edited: config, expected: { expectedVersion: 1 } },
+    { label: '保留档案', original: car, edited: config, expected: { expectedVersion: 2 } },
+    { label: '移除档案', original: car, edited: vehicle.config, expected: { expectedVersion: 2 } },
+    { label: '旧版资源', original: vehicle, edited: vehicle.config, expected: {} },
+  ])('$label 时仅涉及物理参数的编辑提交打开弹窗时的版本', async ({ original, edited, expected }) => {
+    const wrapper = await selectCar(original)
+    await wrapper.get('[data-testid="resources-edit"]').trigger('click')
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '编辑资源')!
+    dialog.findAllComponents(AwInput)[1].vm.$emit('update:modelValue', JSON.stringify(edited))
+    useResourceLibraryStore().items = [{ ...original, version: 9 }]
+    vi.mocked(api.updateResource).mockRejectedValueOnce(new Error('版本冲突'))
+    await flushPromises()
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(api.updateResource).toHaveBeenCalledWith(original.id, { name: original.name, config: edited, ...expected })
+    expect(dialog.props('modelValue')).toBe(true)
+    wrapper.unmount()
+  })
+
+  async function openImport() {
+    const wrapper = setup('vehicle')
+    await flushPromises()
+    await wrapper.get('[data-testid="resources-import-open"]').trigger('click')
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '导入资源')!
+    const file = dialog.get('[data-testid="resources-import-file"]')
+    async function read(text: () => Promise<string>, size = 1024) {
+      Object.defineProperty(file.element, 'files', { configurable: true, value: [{ size, text }] })
+      await file.trigger('change')
+      await flushPromises()
+    }
+    return { wrapper, dialog, read }
+  }
+
+  it('本地文件需核对确认后导入，保留封装和摘要，晚到的文件不覆盖新选择', async () => {
+    const { wrapper, dialog, read } = await openImport()
+    let resolve!: (value: string) => void
+    await read(() => new Promise(done => { resolve = done }))
+    dialog.vm.$emit('confirm')
+    expect(api.importResource).not.toHaveBeenCalled()
+    const body = { resource: { type: 'vehicle', name: car.name, config } }
+    await read(async () => JSON.stringify(body))
+    resolve(JSON.stringify(vehicle))
+    await flushPromises()
+    expect(dialog.findComponent(AwInput).props('modelValue')).toBe(JSON.stringify(body))
+    expect(api.importResource).not.toHaveBeenCalled()
+    vi.mocked(api.importResource).mockResolvedValueOnce(car)
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(api.importResource).toHaveBeenCalledWith(body)
+    expect(dialog.props('modelValue')).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('文件过大、读取失败或关闭弹窗后才读完均不应提交旧内容', async () => {
+    const { wrapper, dialog, read } = await openImport()
+    const text = async () => JSON.stringify(vehicle)
+    await read(text)
+    await read(text, 2 * 1024 * 1024 + 1)
+    dialog.vm.$emit('confirm')
+    await read(text)
+    await read(async () => { throw new Error('读取失败') })
+    dialog.vm.$emit('confirm')
+    let resolve!: (value: string) => void
+    await read(() => new Promise(done => { resolve = done }))
+    dialog.vm.$emit('update:modelValue', false)
+    await flushPromises()
+    await wrapper.get('[data-testid="resources-import-open"]').trigger('click')
+    resolve(await text())
+    await flushPromises()
+    expect(dialog.findComponent(AwInput).props('modelValue')).toBe('')
+    dialog.vm.$emit('confirm')
+    await flushPromises()
+    expect(api.importResource).not.toHaveBeenCalled()
+    wrapper.unmount()
   })
 })

@@ -28,7 +28,10 @@ export function resourceCapabilitySummary(res: ManagedResource): string {
         : '尺寸因蓝图而异'
     const real = caps.engine === 'carla' ? 'CARLA 蓝图' : '仅场景编辑预览'
     const note = typeof caps.note === 'string' ? `（${caps.note}）` : ''
-    return `${label} · ${size} · ${real}${note}`
+    const profile = caps.physicsProfile
+    const kind = profile && typeof profile === 'object' && 'sourceKind' in profile ? profile.sourceKind : undefined
+    const origin = kind === 'carla-native' ? '原生参数记录' : kind === 'reference' ? '参考参数记录' : ''
+    return `${label} · ${size} · ${real}${note}` + (origin ? ` · ${origin}（未标定）` : '')
   }
   if (res.type === 'sensor') {
     const carla = caps.carla === 'supported' ? '支持' : caps.carla === 'partial' ? '部分支持'

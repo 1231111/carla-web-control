@@ -2,7 +2,7 @@
   车辆/传感器/环境资源的配置、版本、能力、校验、引用与导入导出。
   能力由后端从真实配置派生，前端只展示。 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwTable, AwTabs,
@@ -14,6 +14,7 @@ import {
 import { VEHICLE_MODEL_CATALOG, SENSOR_CAPABILITY, CAPABILITY_LEVEL_LABELS, WEATHERS, ROAD_STATES, LIGHTINGS, TIMES_OF_DAY } from '../../simulation/models/scene'
 import type { ResourceType } from '../../../api'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
+import VehiclePhysicsDetail from './VehiclePhysicsDetail.vue'
 
 const props = defineProps<{ resourceType?: ResourceType }>()
 const store = useResourceLibraryStore()
@@ -60,7 +61,40 @@ const formSensorType = ref('camera')
 const formWeather = ref('clear')
 const formFriction = ref<number | ''>(0.8)
 const formConfigJson = ref('')
+let editBase: { id: string; version: number; hasProfile: boolean } | null = null
 const importJson = ref('')
+const readingFile = ref(false)
+let readSequence = 0
+
+function resetImport() {
+  ++readSequence
+  readingFile.value = false
+  importJson.value = ''
+}
+watch(importOpen, resetImport, { flush: 'sync' })
+onBeforeUnmount(resetImport)
+
+async function readImportFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file || !importOpen.value || saving.value) return
+  resetImport()
+  const sequence = readSequence
+  if (file.size === 0 || file.size > 2 * 1024 * 1024) {
+    toast.error('请选取非空的 JSON 文件，大小不超过 2 MiB')
+    return
+  }
+  readingFile.value = true
+  try {
+    const content = await file.text()
+    if (sequence === readSequence) importJson.value = content
+  } catch {
+    if (sequence === readSequence) toast.error('无法读取文件，请重新选择或粘贴 JSON')
+  } finally {
+    if (sequence === readSequence) readingFile.value = false
+  }
+}
 
 function parseJson(text: string, label: string): Record<string, unknown> | null {
   const trimmed = text.trim()
@@ -120,18 +154,23 @@ async function saveCreate(): Promise<void> {
 function openEdit(): void {
   const r = selected.value
   if (!r) return
+  // Pin the version used to populate the form, even if the list refreshes while it is open.
+  editBase = { id: r.id, version: r.version, hasProfile: 'physicsProfile' in r.config }
   formName.value = r.name
   formConfigJson.value = JSON.stringify(r.config, null, 2)
   editOpen.value = true
 }
 async function saveEdit(): Promise<void> {
   const r = selected.value
-  if (!r) return
+  if (!r || !editOpen.value || saving.value || r.id !== editBase?.id) return
   const config = parseJson(formConfigJson.value, '配置')
   if (!config) return
+  const needsVersion = r.type === 'vehicle' && (editBase.hasProfile || 'physicsProfile' in config)
   saving.value = true
   try {
-    await store.update(r.id, { name: formName.value, config })
+    await store.update(r.id, {
+      name: formName.value, config, ...(needsVersion ? { expectedVersion: editBase.version } : {}),
+    })
     toast.success('资源已更新（配置变化时自动升版）')
     editOpen.value = false
   } catch (e) {
@@ -151,6 +190,11 @@ async function onExport(): Promise<void> {
   }
 }
 async function saveImport(): Promise<void> {
+  if (!importOpen.value || readingFile.value || saving.value) return
+  if (!importJson.value.trim()) {
+    toast.error('请先选择文件或粘贴资源 JSON')
+    return
+  }
   const parsed = parseJson(importJson.value, '导入内容')
   if (!parsed) return
   const resource = parsed.resource && typeof parsed.resource === 'object'
@@ -237,8 +281,10 @@ watch([() => props.resourceType, currentType], () => {
       <p>名称：{{ selected.name }}</p>
       <p>类型：{{ resourceTypeLabel(selected.type) }} · 版本：v{{ selected.version }}</p>
       <p>能力：{{ resourceCapabilitySummary(selected) }}</p>
-      <p>配置：</p>
-      <pre class="p16-json">{{ JSON.stringify(selected.config, null, 2) }}</pre>
+      <VehiclePhysicsDetail :key="selected.id + ':' + selected.version" :resource="selected">
+        <p>配置：</p>
+        <pre class="p16-json">{{ JSON.stringify(selected.config, null, 2) }}</pre>
+      </VehiclePhysicsDetail>
       <p v-if="store.detail">
         引用：{{ store.detail.referenceCount }} 处
         <span v-if="store.detail.referencedBy.length">
@@ -320,10 +366,14 @@ watch([() => props.resourceType, currentType], () => {
       <div class="p16-form">
         <label>名称</label>
         <AwInput v-model="formName" placeholder="资源名称" />
-        <label>配置（JSON；改动后自动升版，旧版进历史；详细校验以后端为准）</label>
+        <label>配置 JSON（修改后自动升版，旧版配置保留）</label>
         <AwInput v-model="formConfigJson" type="textarea" placeholder='{"model": "sedan"}' />
-        <p class="p16-hint">
-          vehicle 可用键：model / role / dynamics / notes；sensor：sensorType / params / mount；
+        <p v-if="selected?.type === 'vehicle'" class="p16-hint">
+          车辆可填写 model、role、notes。物理档案 physicsProfile 与编辑器参数 dynamics 不能同时填写。
+          更新档案时请替换完整档案和摘要。移除档案、更换蓝图或来源类型需另建资源。保存后不会修改仿真车辆。
+        </p>
+        <p v-else class="p16-hint">
+          sensor：sensorType / params / mount；
           environment：weather / friction / rain / fog / snow / roadState / clockTime / lighting / timeOfDay。
           （roadState：{{ ROAD_STATES.join(', ') }}；lighting：{{ LIGHTINGS.join(', ') }}；timeOfDay：{{ TIMES_OF_DAY.join(', ') }}）
         </p>
@@ -333,12 +383,20 @@ watch([() => props.resourceType, currentType], () => {
     <AwDialog
       v-model="importOpen"
       title="导入资源"
-      :confirm-loading="saving"
+      :confirm-loading="saving || readingFile"
       @confirm="saveImport"
     >
       <div class="p16-form">
-        <label>资源 JSON（导出文件内容，或 {"resource": {...}}）</label>
-        <AwInput v-model="importJson" type="textarea" placeholder='{"type": "vehicle", "name": "...", "config": {...}}' />
+        <label>选择本地资源文件（JSON，最多 2 MiB）
+          <input type="file" accept=".json,application/json" :disabled="saving"
+            data-testid="resources-import-file" @change="readImportFile" />
+        </label>
+        <label>{{ readingFile ? '正在读取文件…' : '核对文件内容或粘贴资源 JSON' }}</label>
+        <AwInput v-model="importJson" type="textarea" :disabled="saving || readingFile"
+          placeholder='{"type": "vehicle", "name": "...", "config": {...}}' />
+        <p v-if="currentType === 'vehicle'" class="p16-hint">
+          物理参数随车辆资源的 config.physicsProfile 一起导入，仅登记供核对，不会应用到车辆。
+        </p>
         <p class="p16-hint">导入永远新建资源（新 id、版本 v1），不覆盖已有资源。</p>
       </div>
     </AwDialog>
@@ -366,6 +424,11 @@ watch([() => props.resourceType, currentType], () => {
 .p16-form label {
   color: var(--aw-color-text-secondary);
   font-size: var(--aw-font-size-md);
+}
+.p16-form input[type="file"] {
+  display: block;
+  margin-top: var(--aw-space-xs);
+  max-width: 100%;
 }
 .p16-error {
   color: var(--aw-color-danger);

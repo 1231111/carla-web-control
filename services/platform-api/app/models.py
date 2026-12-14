@@ -183,6 +183,7 @@ class ResourceCreate(_StrictModel):
 class ResourceUpdate(_StrictModel):
     name: Optional[str] = None
     config: Optional[dict] = None
+    expectedVersion: int | None = Field(default=None, strict=True, ge=1)
 
 
 class AlgorithmCreate(_StrictModel):
