@@ -520,7 +520,7 @@ def compute_control(frames: list[dict]) -> dict:
         accel = _num(ego.get("accel"))
         sim_time = _num(frame.get("simTime"))
         if accel is not None:
-            max_accel = accel if max_accel is None else max(max_accel, abs(accel))
+            max_accel = abs(accel) if max_accel is None else max(max_accel, abs(accel))
         if prev is not None:
             p_ego, p_time = prev
             dt = None

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { api, type Algorithm, type GatewayRunAction, type NativeScenarioCapture, type RunRecord } from '../../../api'
+import { api, type Algorithm, type AlgorithmArchiveMode, type GatewayRunAction, type NativeScenarioCapture, type RunRecord } from '../../../api'
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
 import { algorithmLoopTiming } from '../models/algorithmLoopTiming'
@@ -43,12 +43,25 @@ const runSourceMatches = computed(() => {
 })
 const algorithmLoop = computed(() => run.value?.algorithmLoop)
 const loopTiming = computed(() => algorithmLoopTiming(run.value))
+const archiveOptions = [
+  { value: 'strict', label: '严格 · 逐步刷盘' },
+  { value: 'realtime-wal', label: '实时 · 预写日志' },
+]
+const chosenArchive = ref<AlgorithmArchiveMode>('strict')
+watch(() => run.value?.id, () => { chosenArchive.value = 'strict' })
+const lockedArchive = computed(() => algorithmLoop.value?.archiveMode
+  ?? (algorithmLoop.value || run.value?.lastSensorAlgorithmDecision ? 'strict' : null))
+const archiveMode = computed(() => lockedArchive.value ?? chosenArchive.value)
+function chooseArchive(value: string | number | null) {
+  if (!lockedArchive.value && (value === 'strict' || value === 'realtime-wal')) chosenArchive.value = value
+}
 const activeLoopStates = ['running', 'starting', 'stopping']
 const loopRunning = computed(() => activeLoopStates.includes(String(algorithmLoop.value?.state))
   || activeLoopStates.includes(String(run.value?.baselineLoop?.state ?? run.value?.baselineLoop?.status)))
 const pending = computed(() => uncertain.value || run.value?.gatewayOutcomeUnknown === true
   || (!loopRunning.value && !!run.value?.gatewayExecution?.pending))
-const stoppedRunId = computed(() => run.value?.state === 'STOPPED' ? run.value.runId : null)
+const stoppedRunId = computed(() => run.value?.state === 'STOPPED'
+  && (!loopTiming.value?.realtime || loopTiming.value.wal?.published) ? run.value.runId : null)
 watch(stoppedRunId, () => { replayOpen.value = false })
 const ownsWorld = computed(() => !!lease.value || pending.value || loopRunning.value || ['INITIALIZING', 'READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(run.value?.state ?? ''))
 // Management availability is not a lease. Confirmed ownership and unknown
@@ -103,7 +116,8 @@ const algorithmLoopLabels = { running: '运行中', starting: '正在启动', st
   stopped: '已停止', failed: '失败', unknown: '待对账', cancelled: '已取消', 'reconciled-stop-required': '已对账，待停止' }
 const sensorDecision = computed(() => run.value?.lastSensorAlgorithmDecision)
 const sensorDecisionLabels = { priming: '制动采集首帧', applied: '控制指令已确认', 'safe-stop': '故障制动已确认', 'invalid-evidence': '证据校验失败' }
-const sensorBlocked = computed(() => sensorDecision.value?.state === 'safe-stop' || sensorDecision.value?.state === 'invalid-evidence'
+const sensorBlocked = computed(() => algorithmLoop.value?.wal?.failed
+  || sensorDecision.value?.state === 'safe-stop' || sensorDecision.value?.state === 'invalid-evidence'
   || ['failed', 'unknown', 'cancelled', 'reconciled-stop-required'].includes(String(algorithmLoop.value?.state)))
 const collisionBlocked = computed(() => run.value?.collisionStopRequired === true)
 const stepLimit = computed(() => {
@@ -217,7 +231,9 @@ async function act(action: RunAction | 'initialize' | 'release' | 'reconcile') {
         : action === 'advance' ? await api.advanceGatewayRun(id, undefined, signal)
         : action === 'release' ? await api.releaseGatewayRun(id, signal)
         : action === 'baseline' ? await api.runBaselineLoop(id, stepLimit.value, signal)
-        : action === 'algorithm-loop' ? await api.runSensorAlgorithmLoop(id, algorithmStepCount.value, signal)
+        : action === 'algorithm-loop' ? archiveMode.value === 'realtime-wal'
+          ? await api.runSensorAlgorithmLoop(id, algorithmStepCount.value, signal, archiveMode.value)
+          : await api.runSensorAlgorithmLoop(id, algorithmStepCount.value, signal)
         : action === 'reconcile' ? await api.reconcileGatewayRun(id, signal)
         : await api.gatewayRunAction(action, signal)
       if (!current(signal, version)) return
@@ -291,13 +307,34 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       </dl>
       <dl v-if="run" data-testid="carla-run-state"><dt>Run记录</dt><dd>{{ run.id }} · {{ run.state }}</dd><dt>已确认执行</dt><dd>{{ run.runId ?? '尚未开始' }}</dd><dt>状态原因</dt><dd>{{ run.stateReason }}</dd><dt>真实帧 / 仿真时间</dt><dd>{{ run.gatewayExecution?.clock?.frame ?? '—' }} / {{ run.gatewayExecution?.clock?.simulationTime ?? '—' }} s</dd><dt>租约</dt><dd>{{ lease ? `${lease.phase} · ${lease.leaseId}` : '未持有世界租约' }}</dd><dt v-if="run.baselineLoop">基准循环</dt><dd v-if="run.baselineLoop">{{ run.baselineLoop.state ?? run.baselineLoop.status }} · {{ run.baselineLoop.completedSteps ?? run.baselineLoop.steps ?? '—' }} 步<template v-if="run.baselineLoop.lastError"> · {{ run.baselineLoop.lastError }}</template></dd></dl>
       <div v-if="sensorSelected && run?.state === 'RUNNING'" class="actions">
+        <AwSelect :model-value="archiveMode" :options="archiveOptions" :clearable="false"
+          :disabled="!!lockedArchive || loopRunning || baseBlocked" aria-label="连续运行归档模式"
+          data-testid="algorithm-loop-archive" @update:model-value="chooseArchive" />
+        <span v-if="lockedArchive" class="hint">本 Run 归档模式已锁定</span>
         <label for="algorithm-loop-step-count">连续运行步数（1–{{ algorithmLoopLimit }}）</label>
         <AwInput id="algorithm-loop-step-count" v-model="algorithmSteps" type="number" inputmode="numeric" min="1" :max="algorithmLoopLimit"
           :aria-label="`连续运行步数（1–${algorithmLoopLimit}）`" :disabled="loopRunning || busy" />
         <AwButton :disabled="!can('algorithm-loop')" data-testid="run-sensor-algorithm-loop" @click="act('algorithm-loop')">连续运行后停车</AwButton>
       </div>
+      <p v-if="loopTiming?.realtime || (sensorSelected && run?.state === 'RUNNING' && archiveMode === 'realtime-wal')" class="hint warning">
+        实时模式按预写日志确认，后台批量刷盘。进程崩溃后仅可恢复完整写入的管理端记录，断电或系统故障可能丢失未同步数据。
+      </p>
       <dl v-if="algorithmLoop && loopTiming" data-testid="carla-sensor-algorithm-loop">
         <dt>连续运行</dt><dd>{{ algorithmLoopLabels[algorithmLoop.state] }} · {{ algorithmLoop.completedSteps }} / {{ algorithmLoop.maxSteps }} 步</dd>
+        <dt>归档模式</dt><dd>{{ loopTiming.realtime ? '实时 · 预写日志' : '严格 · 逐步刷盘' }}</dd>
+        <template v-if="loopTiming.realtime && loopTiming.wal">
+          <dt>Run 写入 / 已同步</dt><dd>{{ loopTiming.wal.accepted }} / {{ loopTiming.wal.synced }} 条 · 已刷盘 {{ loopTiming.wal.syncBatches }} 批</dd>
+          <dt>待同步 / 容量</dt><dd :class="{ warning: loopTiming.wal.pending >= loopTiming.wal.capacity }">{{ loopTiming.wal.pending }} / {{ loopTiming.wal.capacity }} 条 · 峰值 {{ loopTiming.wal.peakPending }} 条</dd>
+          <dt>日志与回放</dt><dd :class="{ warning: loopTiming.wal.failed || (run?.state === 'STOPPED' && !loopTiming.wal.published) }">
+            {{ loopTiming.wal.failed ? '日志故障' : loopTiming.wal.pending ? '等待同步' : '已同步' }} · {{ loopTiming.wal.published ? '回放已发布' : '回放未发布' }}
+          </dd>
+        </template>
+        <template v-else-if="loopTiming.realtime">
+          <dt>日志与回放</dt><dd class="warning">缺少有效日志状态</dd>
+        </template>
+        <template v-if="loopTiming.realtime && loopTiming.mean !== null">
+          <dt>预写确认平均 / P99</dt><dd>{{ loopTiming.mean }} ms / {{ loopTiming.p99 }} ms</dd>
+        </template>
         <template v-if="loopTiming.p95 !== null">
           <dt>管理端推进 P95</dt><dd>{{ loopTiming.p95 }} ms</dd>
         </template>
@@ -308,7 +345,7 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
         <template v-if="loopTiming.rate !== null">
           <dt>含收尾吞吐</dt><dd>{{ loopTiming.rate }} Hz</dd>
         </template>
-        <dt>本批 20 Hz 观测</dt><dd>{{ loopTiming.summary }}</dd>
+        <dt>{{ loopTiming.realtime ? '实时模式观测' : '本批 20 Hz 观测' }}</dt><dd>{{ loopTiming.summary }}</dd>
         <template v-if="algorithmLoop.lastError">
           <dt>运行原因</dt><dd class="warning">{{ algorithmLoop.lastError }}</dd>
         </template>
@@ -324,5 +361,6 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
 </template>
 
 <style scoped>
+.actions :deep(.aw-select) { width: 178px; max-width: 100%; }
 .run-panel { display: flex; flex-direction: column; gap: 12px; }.actions,.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.run-source-status { flex: 1 1 150px; min-width: 0; }.setup :deep(.aw-input),.setup :deep(.aw-select) { max-width: 380px; }.hint { font-size: 12px; color: var(--aw-color-text-secondary); line-height: 1.7; }.error { color: var(--aw-color-danger); }.warning { color: var(--aw-color-warning); }dl { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 8px; font-size: 13px; }dd { margin: 0; overflow-wrap: anywhere; }dt { color: var(--aw-color-text-secondary); }
 </style>

@@ -23,6 +23,8 @@ class _Trace:
     # context, so its worker and the awaiting task share this trace in order.
     def __init__(self):
         self.rows = []
+        self.stop = {}
+        self.stop_last = None
         self.stage = None
         self.last = 0
 
@@ -53,6 +55,21 @@ def end_frame():
         trace.stage = None
 
 
+def begin_stop():
+    trace = _active.get()
+    if trace is not None:
+        trace.stop_last = perf_counter_ns()
+
+
+def mark_stop(name):
+    # Ordinary frame-write marks remain disabled throughout publication.
+    trace = _active.get()
+    if trace is not None and trace.stop_last is not None:
+        now = perf_counter_ns()
+        trace.stop[name] = now - trace.stop_last
+        trace.stop_last = now
+
+
 def finish_batch(token, run_id):
     if token is None:
         return
@@ -61,5 +78,6 @@ def finish_batch(token, run_id):
     # Buffer at most one bounded loop. No logging I/O on the timed step path.
     rows = [{"frame": frame, "stagesMs": {k: round(ns / 1e6, 5) for k, ns in stages.items()}}
             for frame, stages in trace.rows]
+    stop = {k: round(ns / 1e6, 5) for k, ns in trace.stop.items()}
     _logger.warning("CARLA_CHECKPOINT_TIMING %s",
-                    json.dumps({"runId": run_id, "rows": rows}, separators=(",", ":")))
+                    json.dumps({"runId": run_id, "rows": rows, "stopMs": stop}, separators=(",", ":")))

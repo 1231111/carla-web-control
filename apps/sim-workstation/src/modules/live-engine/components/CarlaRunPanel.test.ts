@@ -26,6 +26,12 @@ const finishedBatch = () => ({ ...record('STOPPED', true), runId: 'run',
   lastSensorAlgorithmDecision: { state: 'applied', inputFrame: 122, outputFrame: 123 },
   algorithmLoop: { state: 'stopped', completedSteps: 20, maxSteps: 20, stepP95Ms: 40,
     stepWallMs: [...Array(19).fill(40), 50], totalWallMs: 1000, checkpointFailures: 0, lastError: null } })
+const realtimeBatch = () => {
+  const batch = finishedBatch()
+  return { ...batch, algorithmLoop: { ...batch.algorithmLoop, archiveMode: 'realtime-wal',
+    walStepWallMs: batch.algorithmLoop.stepWallMs, stepWallMs: [],
+    wal: { accepted: 28, synced: 28, pending: 0, peakPending: 7, capacity: 32, syncBatches: 4, failed: false, published: true } } }
+}
 const stubs = {
   AwPanel: { template: '<section><slot /></section>' },
   AwButton: { props: ['disabled', 'loading'], template: '<button :disabled="disabled || loading"><slot /></button>' },
@@ -241,6 +247,87 @@ describe('统一CARLA Run真实确认工作流', () => {
     expect(panel.text()).toContain('20.00 Hz')
     expect(panel.text()).toContain('本批无超期且吞吐达到 20 Hz')
     expect(panel.text()).not.toMatch(/生产|HIL|验收/)
+  })
+  it('实时归档只在明确选择后提交，同一 Run 暂停恢复后仍按服务端锁定', async () => {
+    const batch = realtimeBatch()
+    const running = { ...record('RUNNING', true), executionBinding: batch.executionBinding }
+    const admitted = { ...running, algorithmLoop: { state: 'starting', archiveMode: 'realtime-wal', completedSteps: 0, maxSteps: 40 } }
+    vi.mocked(api.runSensorAlgorithmLoop).mockResolvedValue(admitted as any)
+    const w = await setup(running)
+    const selector = w.get<HTMLSelectElement>('select[aria-label="连续运行归档模式"]')
+    expect(selector.element.value).toBe('strict')
+    await selector.setValue('realtime-wal')
+    expect(w.text()).toContain('断电')
+    expect(api.runSensorAlgorithmLoop).not.toHaveBeenCalled()
+    await w.get('[data-testid="run-sensor-algorithm-loop"]').trigger('click')
+    await flushPromises()
+    expect(api.runSensorAlgorithmLoop).toHaveBeenCalledExactlyOnceWith('record', 40, expect.any(AbortSignal), 'realtime-wal')
+    expect(selector.attributes('disabled')).toBeDefined()
+    const resumed = await setup({ ...running, algorithmLoop: { ...admitted.algorithmLoop, state: 'paused' } })
+    const locked = resumed.get<HTMLSelectElement>('select[aria-label="连续运行归档模式"]')
+    expect(locked.element.value).toBe('realtime-wal')
+    expect(locked.attributes('disabled')).toBeDefined()
+    await resumed.get('[data-testid="run-sensor-algorithm-loop"]').trigger('click')
+    expect(api.runSensorAlgorithmLoop).toHaveBeenLastCalledWith('record', 40, expect.any(AbortSignal), 'realtime-wal')
+  })
+  it('已有传感器决策的旧 Run 锁定为逐步刷盘，下一 Run 默认仍为严格模式', async () => {
+    const batch = finishedBatch()
+    const running = { ...record('RUNNING', true), executionBinding: batch.executionBinding }
+    const w = await setup({ ...running, lastSensorAlgorithmDecision: batch.lastSensorAlgorithmDecision })
+    const selector = w.get<HTMLSelectElement>('select[aria-label="连续运行归档模式"]')
+    expect(selector.element.value).toBe('strict')
+    expect(selector.attributes('disabled')).toBeDefined()
+    for (const id of ['new-run-1', 'new-run-2']) {
+      vi.mocked(api.getGatewayEngineStatus).mockResolvedValue({ runRecord: { ...running, id } } as any)
+      await w.get('[data-testid="run-refresh"]').trigger('click')
+      await flushPromises()
+      expect(selector.attributes('disabled')).toBeUndefined()
+      expect(selector.element.value).toBe('strict')
+      await selector.setValue('realtime-wal')
+    }
+  })
+  it('实时确认按本批独立样本统计，展示整个 Run 同步进度和发布结果', async () => {
+    const w = await setup(realtimeBatch())
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('40.5 ms / 50 ms')
+    expect(panel.text()).toContain('28 / 28 条 · 已刷盘 4 批')
+    expect(panel.text()).toContain('0 / 32 条 · 峰值 7 条')
+    expect(panel.text()).toContain('0 / 20 步')
+    expect(panel.text()).toContain('20.00 Hz')
+    expect(panel.text()).toContain('本批预写确认无超期，回放已发布')
+    expect(panel.text()).not.toMatch(/达到 20 Hz|验收通过/)
+    expect(w.find('[data-testid="run-telemetry-replay"]').exists()).toBe(true)
+  })
+  it('实时 P99 使用最近秩，最大值超过 50 ms 仍计超期', async () => {
+    const batch = realtimeBatch()
+    const w = await setup({ ...batch, algorithmLoop: { ...batch.algorithmLoop, completedSteps: 100, maxSteps: 100,
+      walStepWallMs: [50.001, 49, ...Array(98).fill(40)], totalWallMs: 5000,
+      wal: { ...batch.algorithmLoop.wal, accepted: 105, synced: 105 } } })
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('40.19 ms / 49 ms')
+    expect(panel.text()).toContain('50.001 ms')
+    expect(panel.text()).toContain('1 / 100 步')
+    expect(panel.text()).toContain('存在超期步骤')
+  })
+  it.each([
+    { pending: 4, synced: 24, published: false }, { published: false, failed: true },
+    { pending: 1, synced: 27 }, { accepted: 18, synced: 18 }, { peakPending: 33 }, { capacity: -1 },
+  ])('日志未发布、失败或计数矛盾时不开放回放 %j', async change => {
+    const batch = realtimeBatch()
+    const w = await setup({ ...batch, algorithmLoop: { ...batch.algorithmLoop, wal: { ...batch.algorithmLoop.wal, ...change } } })
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).not.toMatch(/达到 20 Hz|回放已发布|预写确认无超期/)
+    expect(w.find('[data-testid="run-telemetry-replay"]').exists()).toBe(false)
+  })
+  it.each([
+    { wal: undefined }, { walStepWallMs: undefined }, { stepWallMs: finishedBatch().algorithmLoop.stepWallMs },
+    { archiveMode: undefined, stepWallMs: finishedBatch().algorithmLoop.stepWallMs },
+  ])('归档和样本口径冲突、证据缺失均不得给出正面结论 %j', async change => {
+    const batch = realtimeBatch()
+    const w = await setup({ ...batch, algorithmLoop: { ...batch.algorithmLoop, ...change } })
+    const panel = w.get('[data-testid="carla-sensor-algorithm-loop"]')
+    expect(panel.text()).toContain('证据不足')
+    expect(panel.text()).not.toMatch(/达到 20 Hz|预写确认无超期/)
   })
   it('即使 P95 和平均速率均正常，也标出每一个超期步骤', async () => {
     const batch = finishedBatch()

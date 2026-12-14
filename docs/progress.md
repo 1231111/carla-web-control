@@ -1695,3 +1695,31 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 本轮覆盖网关 `backend/application/runtime/{execution_kernel,execution_service,carla_runtime_provider,serial_worker,sensor_algorithm}.py`、`backend/scripts/{advance_profile,verify_sensor_algorithm}.py` 和相关测试。前序线程复用文件已入库。本次补充内核、执行服务、原生适配器、线程及 `backend/test_{execution_kernel,execution_service,carla_runtime_provider,loop_timing}.py`。管理端修改 `services/platform-api/app/{engine_gateway,gateway_execution}.py`、`test_engine_gateway.py`、`test_gateway_execution_chain.py`。同步总规格、假设、追踪矩阵、算法 HTTP 文档和本文。现场运行文件 `backend/data/platform_state.json` 的变动未纳入提交。
 - Python 3.12 配套 CARLA 1.0 客户端，网关 596 项、管理端隔离目录及独立测试端口 482 项、工作站 82 文件 945 项通过。工作站 `vue-tsc --noEmit` 与 Vite 生产构建通过，输出至临时目录。回归覆盖到期无人轮询、续约、跨 Run、迟到回包、在途取消、预留位准入、停车线程启动失败、模糊 503 以及丢失回执只读对账。
 - 最终代码常规与诊断分别 240 步，含收尾 24.420 和 24.520 Hz，最慢 36.880 和 48.155 ms。两批均无超期，错帧满制动与重启复读通过。此前 25420 组 2 步超期仍保留。最终测试策略加加速度均方根 7.680 m/s³ 超过限值 5.0。软件回归通过，持续时序、驾驶测评、实物 HIL 和生产精度尚未通过。未发布、重启或控制现场，未进入下一项。
+
+### V1.2.30 §73.3 生产 HIL 第一项续验，停车与回放发布（2026-12-12）
+
+- [复验报告与优化顺序](verification/hil-stop-publication-2026-12-12.md) · [逐步证据](verification/hil-stop-publication-2026-12-12.json)。将收尾分段计时，停车后并发读取封存文件，按原生帧顺序组装。公开文件保存后回读比对，核对整个 Run 的时钟、控制、决策和已启用的原始归档。发布失败保留恢复证据，已确认停车不重发。新增隔离脚本的严格时序选项，使用同批确认帧计算位移。保留外部接口、记录结构、单一在途、逐帧刷盘及原有时序和测评规则。
+- 修改 `services/platform-api/app/{main,carla_run_archive,checkpoint_timing}.py` 与 `test_{carla_run_archive,gateway_execution_chain}.py`，修改 `backend/scripts/{loop_timing,verify_opendrive_run,verify_opendrive_world,verify_sensor_algorithm}.py` 和 `backend/test_{loop_timing,execution_kernel}.py`。更新总规格、假设、需求矩阵、算法 HTTP 文档和本文，新增上述两份证据。现场运行状态文件未纳入改动。
+- 网关 603、管理端 497、工作站 945 项通过，类型检查与生产构建通过，保留 Vite 大包提示。网关首次并发回归出现迟到回执用例的线程准入竞态，按原 30 ms 等待时限分离验证进入前拒绝和进入后超时，随后两次网关全量通过。管理端回归覆盖发布无效、回读冲突、已有回放损坏、恢复清理、缺帧、首次拒绝及暂停转停车。
+- 最后两批各 240 步，整批常规 34.281 Hz、诊断 31.223 Hz。两批均零超期、错帧满制动和重启复读通过。串行与最终诊断的回放组装耗时从 3391.005 降至 458.739 ms。两批加加速度均方根均为 7.679 m/s³，超过 5.0 m/s³。OpenDRIVE 无渲染缺少相机，三次离屏渲染受内存保护阻止，均未取得新闭环计时。现场服务未重启或接管，未进入下一项或 P20。持续时序、生产传感器精度及实物 HIL 尚待验收。
+
+### V1.2.31 §73.4 生产 HIL 第一项续验，低速平顺性与原生时钟（2026-12-14）
+
+- [复验报告及优化顺序](verification/hil-smoothness-clocks-2026-12-14.md) · [逐帧计时、运动与回读证据](verification/hil-smoothness-clocks-2026-12-14.json)。隔离脚本增加可选平滑控制和平顺性严格退出码，复算同 Run 运动，修正首个有效负加速度漏计峰值。网关核对已确认原生时钟及末帧，剔除错时样本。OpenDRIVE 增加内存预检和临时初始地图渲染延后选项。外部接口、记录模型、控制权限、时序与评分规则未变。
+- 修改 `backend/application/runtime/{carla_runtime_provider,raw_sensor_archive}.py`、`backend/scripts/{loop_timing,verify_sensor_algorithm,verify_raw_sensor_archive,verify_opendrive_run,verify_opendrive_world}.py`、`backend/test_{carla_runtime_provider,raw_sensor_archive,loop_timing}.py`，新增 `backend/scripts/loop_evidence.py` 和 `backend/test_{loop_evidence,deferred_rendering}.py`。管理端修改 `services/platform-api/app/evaluation.py`、`services/platform-api/test_evaluation.py`。更新总规格、假设、需求追踪、算法 HTTP 文档与本进展，新增以上两份证据。保留现场状态文件原有变更。
+- 网关 624、管理端 498、工作站 945 项通过，类型检查与生产构建通过，保留 Vite 大包提示。两次原测试策略 7.680 m/s³，四次平滑控制 1.746–1.752 m/s³。首次对照两批时序通过，最终四次复跑均有超期，960 步中 15 步超过 50 ms，最慢 78.496 ms。六次错帧制动与 12 个 Run 重启回读通过。两路传感器各 1,482 条记录与原生时钟一致，另测低频雷达 10 帧和 LiDAR 20 帧，归档按实际标注部分覆盖。
+- 当前继续第一项，先查原生设置读取与推进、再查归档确认的长尾。带相机复验未达到本机内存预留，延后渲染效果未实测。平滑组整体测评证据不完整，传感器物理精度、持续实时性和实物 HIL 尚未通过。现场服务未重启或接管，未进入 P20。
+
+### V1.2.32 §73.5 P0-1 正式候选序列与连续确认（2026-12-14）
+
+- [候选系列报告](verification/hil-deadlines-2026-12-14.md) · [生产验收基线](verification/hil-production-baseline-v1.md)。制定五项生产级工程验收顺序，固定三批 240 步、版本摘要、端口、资源预检、4 个 CARLA 客户端后台线程及逐批报告哈希。三批全部独立完成，健康批次分别 1、14、20 步超 50 ms，最慢 86.806 ms，整批吞吐 28.465、23.470、24.395 Hz，0/3 通过。没有用后批替换前批。
+- 连续外部算法的本机数字回环连接限定在同一任务、绑定和批次，暂停、停止、取消和对账释放。每步鉴权、租约、来源、回执和逐帧刷盘保持。计时从准入排队前开始，连续覆盖首轮调度和步间间隔，收尾包含在整批。CARLA 客户端线程数和原生 tick/快照计时可选诊断，不改变默认运行。
+- 新增候选系列脚本、时钟/批次离线回归和连续连接回归。网关 631、管理端 518、工作站 945 项测试及生产构建通过。正式候选只完成 P0-1 软件失败证据，P0-2 带相机、P1 车辆/路面、P1 传感器、P2 ECU/长时测试均未放行。现场服务未重启或接管。
+- 本轮修改网关验证脚本 `backend/scripts/{advance_profile,verify_sensor_algorithm,verify_world_dynamics,loop_evidence}.py`，新增 `backend/scripts/verify_hil_series.py` 与 `backend/test_hil_series.py`。管理端修改 `services/platform-api/app/{main,engine_gateway,carla_run_archive,replay_store}.py` 和 `test_{engine_gateway,carla_run_archive,gateway_execution_chain}.py`。同步总规格、进展、假设、需求矩阵、HTTP 契约与验收基线，附[逐批证据](verification/hil-deadlines-2026-12-14.json)及[原始报告](verification/hil-deadlines-2026-12-14.zip)。未更改外部 API、存储格式或原测评限值。Vite 构建保留大包提示。
+
+### V1.2.33 §73.6 P0-1 独立实时日志模式（2026-12-14）
+
+- 用户批准为外部传感器算法增加可选 `archiveMode: realtime-wal`，默认严格模式及[原有失败](verification/hil-deadlines-2026-12-14.md)保留。管理端日志完整写入系统缓存后确认，后台按 8 条或 100 ms 触发同步，最多 32 条在途。支持暂停排空、同 Run 模式锁定、写满或失败阻止推进、停车后校验发布及重启时隔离未确认停车的日志。工作站显示独立计时、积压、同步和发布状态及断电风险。已知结果与未知命令分别处理。
+- 管理端新增 `services/platform-api/app/carla_wal.py`、`test_carla_wal.py`，修改 `app/{carla_run_archive,main}.py`、`test_{carla_run_archive,gateway_execution_chain}.py`。新增离线脚本 `backend/scripts/compare_hil_archives.py`，更新 `scripts/{loop_timing,verify_sensor_algorithm,verify_hil_series,verify_world_dynamics}.py` 与 `test_{loop_timing,hil_series}.py`。工作站修改 `src/api.ts`、`modules/live-engine/components/CarlaRunPanel.vue` 及组件测试、`models/algorithmLoopTiming.ts`、`services/gatewayRun-api.test.ts`，同步 `dist/`。更新总规格、假设、需求矩阵、算法 HTTP 契约及[验收基线](verification/hil-production-baseline-v1.md)。
+- [验证报告](verification/hil-wal-2026-12-14.md) · [原始计时与预检](verification/hil-wal-2026-12-14.json)。管理端 554、网关 641、工作站 960 项全部通过，类型检查及生产构建通过，大包提示保留。独立构建 56 个文件一致。以子进程在停车标记前后直接退出，验证未同步的两条管理端回执分别进入待核对区及停车后发布流程。两轮离线对照各模式每轮 720 帧，末轮严格与实时追加 P99 分别 9.330、0.538 ms，全部复读一致。
+- 诊断首次触发 2 GiB 运行保护，第二次提交额度不足。实时系列首批等候 60 秒仍未满足 8 GiB 物理内存及 10 GiB 提交额度，未启动。保留现场服务及状态文件。未验证真实 WAL 闭环、断电恢复、原始载荷全链路无丢失及长稳，未达生产交付标准。继续停在 P0-1，未放行相机、动力学、传感器精度或 ECU 试验。

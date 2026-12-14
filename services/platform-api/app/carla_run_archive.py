@@ -5,12 +5,15 @@ import copy
 import json
 import logging
 import math
+import os
 import uuid
-from functools import partial
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from itertools import chain
 from pathlib import Path
 
 from . import checkpoint_timing, replay_store
+from .carla_wal import FrameWal, read_wal
 from .carla_adapter import carla_to_sim_xy, carla_yaw_to_sim_deg
 from .carla_collision_evidence import project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage, raw_sensor_samples, validate_raw_sensor_summary
@@ -23,8 +26,18 @@ EGO_FIELDS = {"actorId", "x", "y", "z", "pitch", "yaw", "roll", "vx", "vy", "vz"
               "ax", "ay", "az", "wx", "wy", "wz"}
 FRAME_FIELDS = {"schemaVersion", "frame", "simulationTime", "wallStepMs", "ego", "control"}
 MAX_JSON_BYTES = 65536
-# Apply the same size limit at commit and recovery. Public replay files stream.
-write_replay_json = partial(replay_store.write_replay_json, max_bytes=MAX_JSON_BYTES)
+WAL_MODE = "realtime-wal"
+# Read only sealed frame files. Keep no more than this many reads outstanding
+# even during recovery of a 3600-frame journal.
+_READERS = 8
+_READ_WINDOW = 32
+_SENSOR_COUNTS = {"priming": "primingFrames", "applied": "appliedFrames", "safe-stop": "safeStopFrames"}
+
+
+def write_replay_json(path: Path, payload: dict) -> None:
+    # Only a manifest can start a journal. Opening the same-directory temp file
+    # for a frame or stop marker must fail if the bound directory disappeared.
+    replay_store.write_replay_json(path, payload, max_bytes=MAX_JSON_BYTES, create_parent=path.name == "manifest.json")
 
 
 def _number(value):
@@ -46,6 +59,32 @@ def _read(path):
     if not isinstance(value, dict):
         raise ValueError("CARLA replay evidence must be an object")
     return value
+
+
+def _read_frames(paths):
+    """Overlap file opens, retaining the native frame order for all checks."""
+    if len(paths) < _READERS:
+        yield from map(_read, paths)
+        return
+    with ThreadPoolExecutor(max_workers=_READERS, thread_name_prefix="carla-replay-read") as pool:
+        for offset in range(0, len(paths), _READ_WINDOW):
+            try:
+                rows = pool.map(_read, paths[offset:offset + _READ_WINDOW])
+            except RuntimeError as exc:
+                # A failed reader start must preserve the journal and stop marker.
+                raise OSError("CARLA replay read worker unavailable") from exc
+            yield from rows
+
+
+def _journal_rows(paths, wal_rows):
+    if wal_rows is not None:
+        yield from wal_rows
+        return
+    with closing(_read_frames(paths)) as rows:
+        for path, row in zip(paths, rows, strict=True):
+            if path.name != f"frame-{_clock(row['recordedFrame'])['frame']:016d}.json":
+                raise ValueError("CARLA journal filename differs from native frame")
+            yield row
 
 
 def _clock(value):
@@ -140,7 +179,63 @@ class CarlaRunArchive:
             self.header["collisionSensorId"] = start_result["collisionSensorId"]
         self.last_step = self.header["start"]
         self.frames_written = 0
+        self._manifest_bound = False
         self.truncated = False
+        self._raw_expected = start_result.get("rawSensorArchiveArmed") is True
+        self.wal = None
+        self.mode = None
+        self.setup_failed = False
+
+    def bind_mode(self, mode):
+        """Select once, during admission, before the first external advance."""
+        if self.setup_failed or mode not in ("strict", WAL_MODE) or self.mode not in (None, mode):
+            raise ValueError("CARLA recording mode is locked for this Run")
+        if mode == WAL_MODE and self.wal is None:
+            if (self.frames_written or self._manifest_bound or self.last_step != self.header["start"]
+                    or "sensorAlgorithmKinds" not in self.header):
+                raise ValueError("WAL requires a fresh sensor Run")
+            header = {**self.header, "archiveMode": WAL_MODE}
+            self.setup_failed = True
+            self.directory.mkdir(parents=True, exist_ok=False)
+            write_replay_json(self.directory / "manifest.json", header)
+            self.wal = FrameWal(self.directory, header)
+            self.setup_failed = False
+            self.header = header
+            self._manifest_bound = True
+        self.mode = mode
+
+    def check_advance(self):
+        if self.wal is not None:
+            if self.frames_written >= MAX_FRAMES:
+                raise ValueError("CARLA WAL recording capacity reached")
+            self.wal.check_ready()
+
+    def verify_sensor_loop_replay(self, replay):
+        """A resumed batch publishes the entire Run, including pre-pause steps."""
+        if not isinstance(replay, dict) or replay.get("runId") != self.run_id:
+            raise ValueError("CARLA replay missing for confirmed Run")
+        _verify_existing_archive(replay, self.header, self.last_step)
+        recording = replay["recording"]
+        if self.wal is not None and recording.get("walSeal") != self.wal.seal():
+            raise ValueError("CARLA replay lacks the confirmed WAL seal")
+        expected = self.last_step["frame"] - self.header["start"]["frame"]
+        if (expected <= 0 or replay.get("truncated") is not False or replay.get("gaps") != []
+                or replay.get("frameCount") != expected or len(replay["frames"]) != expected
+                or any(recording.get(k) != expected for k in ("observedFrames", "expectedFrames", "issuedControlFrames"))
+                or recording.get("missingEgoFrames") != 0
+                or recording.get("sensorAlgorithmCoverage") != {
+                    "primingFrames": 1, "appliedFrames": expected - 1, "safeStopFrames": 0, "missingFrames": 0}):
+            raise ValueError("CARLA replay does not cover the confirmed sensor Run")
+        raw = recording.get("rawSensorArchive")
+        if recording.get("rawSensorArchiveError") or self._raw_expected and raw is None:
+            raise ValueError("CARLA raw sensor archive unavailable")
+        if raw is not None:
+            summary = _validated_raw_summary(raw, self.header, self.last_step)
+            complete = {row["kind"] for row in summary["sensors"] if row["sampleCount"] == expected
+                        and row["missingCount"] == 0 and row["droppedCount"] == 0}
+            # An unrelated slow camera may legitimately make overall coverage partial.
+            if summary["status"] == "failed" or not complete.issuperset(self.header["sensorAlgorithmKinds"]):
+                raise ValueError("CARLA replay lacks selected raw sensor samples")
 
     def append(self, receipt, *, include_algorithm_step=True):
         checkpoint_timing.mark("workerQueue")
@@ -174,6 +269,11 @@ class CarlaRunArchive:
             encoded = json.dumps(algorithm_step, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
             if len(encoded) <= MAX_JSON_BYTES // 2:
                 row["algorithmStep"] = algorithm_step
+        if self.wal is not None:
+            self.wal.append(row)
+            self.frames_written += 1
+            return
+        self.mode = "strict"
         frame_path = self.directory / f"frame-{frame_id:016d}.json"
         if frame_path.exists():
             if _read(frame_path) != row:
@@ -185,23 +285,45 @@ class CarlaRunArchive:
         manifest = self.directory / "manifest.json"
         checkpoint_timing.mark("archivePreparation")
         if not self.frames_written:
-            if manifest.exists():
+            if self._manifest_bound or manifest.exists():
                 if _read(manifest) != self.header:
                     raise ValueError("CARLA recording manifest does not match bound run")
             else:
                 write_replay_json(manifest, self.header)
+            # Keep the binding even if the very first frame write fails.
+            self._manifest_bound = True
         write_replay_json(frame_path, row)
         self.frames_written += 1
         checkpoint_timing.mark("appendComplete")
 
     def finish(self, terminal_reason, created_at, *, raw_sensor_archive=None, raw_sensor_archive_error=None,
                collision_evidence=None):
+        checkpoint_timing.mark_stop("archiveDispatch")
+        if self.setup_failed:
+            raise OSError("CARLA WAL was never bound to this Run")
+        try:
+            result = self._record_stop(terminal_reason, created_at, raw_sensor_archive,
+                                       raw_sensor_archive_error, collision_evidence)
+        finally:
+            # Record the confirmed stop independently, even if the last
+            # background sync fails. Never publish ahead of the final sync.
+            if self.wal is not None:
+                self.wal.close()
+        if result is True:
+            return _publish(self.store, self.directory)
+        return result
+
+    def _record_stop(self, terminal_reason, created_at, raw_sensor_archive, raw_sensor_archive_error,
+                     collision_evidence):
         manifest = self.directory / "manifest.json"
-        if not manifest.exists() and self.frames_written:
+        manifest_exists = manifest.exists()
+        if not manifest_exists and self._manifest_bound:
             archive = self.store.load(self.run_id)
-            _verify_existing_archive(archive, self.header)
+            _verify_existing_archive(archive, self.header, self.last_step)
             return archive
         marker = self.directory / "stop.json"
+        if self.wal is not None and _read(manifest) != self.header:
+            raise ValueError("CARLA WAL manifest changed during recording")
         if not marker.exists():
             terminal = {"end": self.last_step, "truncated": self.truncated,
                         "terminalReason": terminal_reason, "createdAt": created_at}
@@ -221,19 +343,30 @@ class CarlaRunArchive:
                     terminal["collisionEvidenceError"] = "invalid_summary"
             elif "collisionSensorId" in self.header:
                 terminal["collisionEvidenceError"] = "missing_summary"
-            if not self.frames_written and not ({"rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
+            if self.wal is not None:
+                # Expected contents only. This marker proves a stop, not a
+                # successful sync. Both finish and recovery require sync and
+                # an independent readback before publication.
+                terminal["walSeal"] = self.wal.seal()
+            elif not self.frames_written and not ({"rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
                                                  "collisionEvidenceError"} & terminal.keys()):
                 return None
-            if not manifest.exists():
+            if not manifest_exists:
                 try:
                     archive = self.store.load(self.run_id)
                 except FileNotFoundError:
                     write_replay_json(manifest, self.header)
+                    self._manifest_bound = True
                 else:
-                    _verify_existing_archive(archive, self.header)
+                    _verify_existing_archive(archive, self.header, self.last_step)
                     return archive
             write_replay_json(marker, terminal)
-        return _publish(self.store, self.directory)
+        elif self.wal is not None:
+            saved = _read(marker)
+            if saved.get("walSeal") != self.wal.seal() or saved.get("end") != self.last_step:
+                raise ValueError("CARLA WAL stop marker conflicts with the confirmed Run")
+        checkpoint_timing.mark_stop("stopMarker")
+        return True
 
 
 def _validated_raw_summary(summary, header, end):
@@ -255,14 +388,84 @@ def _valid_sensor_step(step, measurement, header, previous):
         return None
 
 
-def _verify_existing_archive(archive, header):
-    recording = archive.get("recording") or {}
+def _verify_existing_archive(archive, header, end):
+    recording = archive.get("recording")
+    if not isinstance(recording, dict):
+        raise ValueError("CARLA replay recording is invalid")
     collision = recording.get("collisionEvidence")
-    if (recording.get("schemaVersion") != FRAME_SCHEMA or archive.get("recordId") != header["recordId"]
-            or recording.get("gateway") != header["gateway"]
+    if (archive.get("engine") != "carla" or archive.get("terminalState") != "STOPPED"
+            or recording.get("schemaVersion") != FRAME_SCHEMA or recording.get("source") != "carla-gateway"
+            or any(archive.get(k) != header[k] for k in ("runId", "recordId", "snapshotHash"))
+            or any(recording.get(k) != header[k] for k in (
+                "gateway", "start", "scenarioVersionId", "algorithmVersionId", "algorithmSnapshotHash"))
+            or recording.get("end") != end or recording.get("archiveMode") != header.get("archiveMode")
             or collision is not None and (not isinstance(collision, dict)
                 or collision.get("sensorId") != header.get("collisionSensorId"))):
         raise ValueError("CARLA journal conflicts with existing archive")
+    frames, missing = archive.get("frames"), archive.get("unrenderableFrames")
+    if (not isinstance(frames, list) or not isinstance(missing, list) or len(frames) + len(missing) > MAX_FRAMES
+            or archive.get("frameCount") != len(frames) or recording.get("missingEgoFrames") != len(missing)
+            or recording.get("observedFrames") != len(frames) + len(missing)):
+        raise ValueError("CARLA replay frame counts are inconsistent")
+    start = header["start"]
+    expected = end["frame"] - start["frame"]
+    previous = start
+    evidence = {}
+    coverage = {"primingFrames": 0, "appliedFrames": 0, "safeStopFrames": 0, "missingFrames": expected}
+    # A partial replay can be valid, but neither gaps nor omitted decisions may be hidden.
+    for row in sorted(chain(frames, missing), key=lambda r: r["recordedFrame"]["frame"]):
+        measurement = row["recordedFrame"]
+        clock = _clock(measurement)
+        validate_recorded_frame(measurement, clock, header["gateway"]["source"]["egoId"])
+        if (not previous["frame"] < clock["frame"] <= end["frame"]
+                or not previous["simulationTime"] < clock["simulationTime"] <= end["simulationTime"]
+                or clock["frame"] == end["frame"] and clock != end):
+            raise ValueError("CARLA replay has inconsistent native clocks")
+        entry = {"recordedFrame": measurement, "commandId": _uuid(row["commandId"])}
+        if "algorithmStep" in row:
+            entry["algorithmStep"] = row["algorithmStep"]
+            if "sensorAlgorithmKinds" in header:
+                state = _valid_sensor_step(row["algorithmStep"], measurement, header, previous)
+                if state is None:
+                    raise ValueError("CARLA replay has invalid sensor control evidence")
+                coverage[_SENSOR_COUNTS[state["state"]]] += 1
+                coverage["missingFrames"] -= 1
+        if measurement["ego"] is not None and row != _frame_view(entry, start):
+            raise ValueError("CARLA replay differs from the recorded frame")
+        evidence[clock["frame"]] = entry
+        previous = clock
+    if (any(r["recordedFrame"]["ego"] is None for r in frames)
+            or any(r["recordedFrame"]["ego"] is not None for r in missing)
+            or any(a["frameId"] >= b["frameId"] for a, b in zip(frames, frames[1:]))
+            or archive.get("gaps") != _gaps(frames, start, end)
+            or recording.get("expectedFrames") != expected
+            or recording.get("issuedControlFrames") != sum(
+                row["recordedFrame"]["control"] is not None for row in evidence.values())
+            or "sensorAlgorithmKinds" in header and recording.get("sensorAlgorithmCoverage") != coverage):
+        raise ValueError("CARLA replay coverage differs from native evidence")
+    return evidence
+
+
+def _wal_records(directory, header, seal):
+    if (_uuid(header["runId"]) != directory.name or header.get("archiveMode") != WAL_MODE
+            or "sensorAlgorithmKinds" not in header or any(directory.glob("frame-*.json"))):
+        raise ValueError("CARLA WAL binding or journal format mismatch")
+    rows = read_wal(directory, header, seal)
+    previous = _clock(header["start"])
+    commands = set()
+    for row in rows:
+        command = _uuid(row["commandId"])
+        measurement = row["recordedFrame"]
+        clock = _clock(measurement)
+        validate_recorded_frame(measurement, clock, header["gateway"]["source"]["egoId"])
+        if (command in commands or clock["frame"] != previous["frame"] + 1
+                or clock["simulationTime"] <= previous["simulationTime"]
+                or "algorithmStep" in row and _valid_sensor_step(
+                    row["algorithmStep"], measurement, header, previous) is None):
+            raise ValueError("CARLA WAL command, clock or decision mismatch")
+        previous = clock
+        commands.add(command)
+    return rows, previous
 
 
 def _publish(store, directory: Path):
@@ -272,6 +475,16 @@ def _publish(store, directory: Path):
         raise ValueError("CARLA journal directory does not match its execution ID")
     terminal = _read(directory / "stop.json")
     start, end = _clock(header["start"]), _clock(terminal["end"])
+    wal_rows = None
+    if header.get("archiveMode") == WAL_MODE:
+        seal = terminal.get("walSeal")
+        if not isinstance(seal, dict):
+            raise ValueError("CARLA WAL stop marker is missing its seal")
+        wal_rows, last = _wal_records(directory, header, seal)
+        if last != end:
+            raise ValueError("CARLA WAL does not reach the confirmed stop boundary")
+    elif "archiveMode" in header or "walSeal" in terminal or (directory / "frames.wal").exists():
+        raise ValueError("CARLA journal mixes incompatible recording modes")
     expected = end["frame"] - start["frame"]
     duration = round(end["simulationTime"] - start["simulationTime"], 9)
     raw_summary = None
@@ -295,14 +508,36 @@ def _publish(store, directory: Path):
             logger.warning("Invalid recovered CARLA collision summary for run %s", run_id, exc_info=True)
             collision_error = "invalid_summary"
     has_summary = raw_summary is not None or raw_error or collision_summary is not None or collision_error
-    if not (expected > 0 and duration > 0 or has_summary and start == end):
+    if not (expected > 0 and duration > 0 or (has_summary or wal_rows is not None) and start == end):
         raise ValueError("CARLA archive requires an advancing owned step clock")
     try:
         archive = store.load(run_id)
     except FileNotFoundError:
         archive = None
     if archive is not None:
-        _verify_existing_archive(archive, header)
+        evidence = _verify_existing_archive(archive, header, end)
+        recording = archive["recording"]
+        collision, events = None, []
+        if collision_summary is not None:
+            clocks = {frame: row["recordedFrame"]["simulationTime"] for frame, row in evidence.items()}
+            collision, events = project_collision_evidence(collision_summary, clocks, start)
+        if (any(archive.get(k) != terminal[k] for k in ("createdAt", "terminalReason", "truncated"))
+                or recording.get("walSeal") != terminal.get("walSeal")
+                or recording.get("rawSensorArchive") != raw_summary
+                or recording.get("rawSensorArchiveError") != raw_error
+                or recording.get("collisionEvidence") != collision or archive.get("events") != events
+                or recording.get("collisionEvidenceError") != collision_error):
+            raise ValueError("CARLA replay differs from durable stop evidence")
+        # A crash during cleanup may leave only part of the journal. Never
+        # discard a surviving receipt in favour of a conflicting public file.
+        paths = sorted(directory.glob("frame-*.json"))
+        if len(paths) > len(evidence) or wal_rows is not None and len(wal_rows) != len(evidence):
+            raise ValueError("CARLA replay is missing pending frames")
+        with closing(_journal_rows(paths, wal_rows)) as rows:
+            for row in rows:
+                frame = _clock(row["recordedFrame"])["frame"]
+                if evidence.get(frame) != row:
+                    raise ValueError("CARLA replay differs from pending journal")
     else:
         frame_paths = sorted(directory.glob("frame-*.json"))
         if len(frame_paths) > MAX_FRAMES:
@@ -313,32 +548,31 @@ def _publish(store, directory: Path):
         control_frames = 0
         sensor_algorithm = ({"primingFrames": 0, "appliedFrames": 0, "safeStopFrames": 0, "missingFrames": expected}
                             if "sensorAlgorithmKinds" in header else None)
-        for path in frame_paths:
-            row = _read(path)
-            measurement = row["recordedFrame"]
-            clock = _clock(measurement)
-            validate_recorded_frame(measurement, clock, header["gateway"]["source"]["egoId"])
-            _uuid(row["commandId"])
-            if (clock["frame"] <= previous["frame"] or clock["frame"] > end["frame"]
-                    or clock["simulationTime"] <= previous["simulationTime"]
-                    or clock["simulationTime"] > end["simulationTime"]):
-                raise ValueError("CARLA journal frame order or stop boundary is invalid")
-            control_frames += measurement["control"] is not None
-            if clock["frame"] in collision_frames:
-                clocks[clock["frame"]] = clock["simulationTime"]
-            if sensor_algorithm is not None:
-                state = _valid_sensor_step(row.get("algorithmStep"), measurement, header, previous)
-                if state is not None:
-                    key = {"priming": "primingFrames", "applied": "appliedFrames", "safe-stop": "safeStopFrames"}[state["state"]]
-                    sensor_algorithm[key] += 1
-                    sensor_algorithm["missingFrames"] -= 1
+        with closing(_journal_rows(frame_paths, wal_rows)) as rows:
+            for row in rows:
+                measurement = row["recordedFrame"]
+                clock = _clock(measurement)
+                validate_recorded_frame(measurement, clock, header["gateway"]["source"]["egoId"])
+                _uuid(row["commandId"])
+                if (clock["frame"] <= previous["frame"] or clock["frame"] > end["frame"]
+                        or clock["simulationTime"] <= previous["simulationTime"]
+                        or clock["simulationTime"] > end["simulationTime"]):
+                    raise ValueError("CARLA journal frame order or stop boundary is invalid")
+                control_frames += measurement["control"] is not None
+                if clock["frame"] in collision_frames:
+                    clocks[clock["frame"]] = clock["simulationTime"]
+                if sensor_algorithm is not None:
+                    state = _valid_sensor_step(row.get("algorithmStep"), measurement, header, previous)
+                    if state is not None:
+                        sensor_algorithm[_SENSOR_COUNTS[state["state"]]] += 1
+                        sensor_algorithm["missingFrames"] -= 1
+                    else:
+                        row.pop("algorithmStep", None)
+                previous = clock
+                if measurement["ego"] is None:
+                    unrenderable.append(row)
                 else:
-                    row.pop("algorithmStep", None)
-            previous = clock
-            if measurement["ego"] is None:
-                unrenderable.append(row)
-            else:
-                frames.append(_frame_view(row, start))
+                    frames.append(_frame_view(row, start))
         archive = {key: header.get(key) for key in (
             "runId", "recordId", "scenarioId", "scenarioName", "version", "snapshotHash")}
         archive.update(
@@ -353,7 +587,7 @@ def _publish(store, directory: Path):
                 "algorithmVersionId": header["algorithmVersionId"],
                 "algorithmSnapshotHash": header["algorithmSnapshotHash"],
                 "gateway": header["gateway"], "start": start, "end": end,
-                "observedFrames": len(frame_paths), "expectedFrames": expected,
+                "observedFrames": len(frames) + len(unrenderable), "expectedFrames": expected,
                 "issuedControlFrames": control_frames,
                 "missingEgoFrames": len(unrenderable), "rawSensors": False,
                 "collisionEvents": False, "participants": False,
@@ -361,6 +595,8 @@ def _publish(store, directory: Path):
             unrenderableFrames=unrenderable,
         )
         recording = archive["recording"]
+        if wal_rows is not None:
+            recording.update(archiveMode=WAL_MODE, walSeal=terminal["walSeal"])
         if collision_summary is not None:
             collision, events = project_collision_evidence(collision_summary, clocks, start)
             recording["collisionEvidence"] = collision
@@ -377,24 +613,80 @@ def _publish(store, directory: Path):
             recording["rawSensorArchiveError"] = raw_error
         if raw_summary is not None or raw_error:
             recording["rawSensorCoverage"] = raw_sensor_coverage(recording)
+        checkpoint_timing.mark_stop("assembleReplay")
         store.save(archive)
-    # The published file is already committed. A cleanup error doesn't
-    # reverse that fact; the marker permits retry on the next startup.
+        published = store.load(run_id)
+        if published != archive:
+            raise ValueError("CARLA replay readback differs from published evidence")
+        archive = published
+        checkpoint_timing.mark_stop("saveReplay")
+    # A public file has been committed and verified. If interrupted between
+    # deleting the marker and the WAL, recovery rechecks the public seal.
     try:
-        for path in directory.glob("frame-*.json"):
-            path.unlink()
-        (directory / "stop.json").unlink()
-        (directory / "manifest.json").unlink()
-        directory.rmdir()
+        if wal_rows is not None:
+            _cleanup_published_wal(directory)
+        else:
+            for path in directory.glob("frame-*.json"):
+                path.unlink()
+            (directory / "stop.json").unlink()
+            (directory / "manifest.json").unlink()
+            directory.rmdir()
     except OSError:
         logger.warning("CARLA journal remains after replay publication for %s", run_id, exc_info=True)
+    checkpoint_timing.mark_stop("journalCleanup")
     return archive
 
 
-def recover_carla_archives(store):
-    """Publish durable stop markers left by a previous platform process."""
-    for marker in (store.directory / ".carla-pending").glob("*/stop.json"):
+def _cleanup_published_wal(directory):
+    (directory / "recovered.json").unlink(missing_ok=True)
+    (directory / "stop.json").unlink(missing_ok=True)
+    (directory / "frames.wal").unlink()
+    (directory / "manifest.json").unlink()
+    directory.rmdir()
+
+
+def pending_journals(store):
+    root = store.directory / ".carla-pending"
+    return {path.parent for name in ("stop.json", "frames.wal") for path in root.glob(f"*/{name}")}
+
+
+def recover_carla_archives(store, directories=None):
+    """Recover receipts only. Never infer a stop, replay commands or resume a lease."""
+    for directory in pending_journals(store) if directories is None else directories:
         try:
-            _publish(store, marker.parent)
+            wal = directory / "frames.wal"
+            if wal.exists():
+                # A prior process can have died before its last group sync.
+                with wal.open("r+b") as stream:
+                    os.fsync(stream.fileno())
+            if (directory / "stop.json").exists():
+                _publish(store, directory)
+            elif wal.exists():
+                header = _read(directory / "manifest.json")
+                try:
+                    published = store.load(_uuid(directory.name))
+                except FileNotFoundError:
+                    published = None
+                if published is not None:
+                    # A missing stop marker never authorizes a new replay.
+                    # Only clean an exact duplicate of an existing public Run.
+                    seal = published["recording"]["walSeal"]
+                    if not isinstance(seal, dict):
+                        raise ValueError("Published CARLA replay lacks its WAL seal")
+                    rows, last = _wal_records(directory, header, seal)
+                    evidence = _verify_existing_archive(published, header, last)
+                    if len(evidence) != len(rows) or any(
+                            evidence.get(row["recordedFrame"]["frame"]) != row for row in rows):
+                        raise ValueError("Published CARLA replay differs from remaining WAL")
+                    _cleanup_published_wal(directory)
+                    continue
+                rows, last = _wal_records(directory, header, None)
+                # Quarantine the recoverable prefix outside the replay catalogue.
+                # Keep the original WAL, including a possible torn final write.
+                replay_store.write_replay_json(directory / "recovered.json", {
+                    "status": "stop-unconfirmed", "manifest": header, "last": last,
+                    "count": len(rows), "rows": rows}, create_parent=False)
+                logger.warning("Recovered %d WAL records for %s; stop unconfirmed, reconciliation required",
+                               len(rows), directory.name)
         except (OSError, ValueError, KeyError, TypeError):
-            logger.warning("Could not recover CARLA journal %s", marker.parent.name, exc_info=True)
+            logger.warning("Could not recover CARLA journal %s", directory.name, exc_info=True)

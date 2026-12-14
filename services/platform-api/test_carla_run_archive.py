@@ -3,13 +3,16 @@ from __future__ import annotations
 from copy import deepcopy
 import json
 import os
+import subprocess
+import sys
+import threading
 import unittest
 import uuid
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from app import main
+from app import carla_run_archive, main
 from app.carla_collision_evidence import COLLISION_SCHEMA, validate_collision_evidence
 from app.carla_raw_sensors import RAW_SENSOR_SCHEMA, validate_raw_sensor_summary
 from app.carla_run_archive import FRAME_SCHEMA, MAX_JSON_BYTES, CarlaRunArchive, recover_carla_archives, write_replay_json
@@ -135,6 +138,48 @@ class CarlaRunArchiveTests(unittest.IsolatedAsyncioTestCase):
                     self.archive.append(step_receipt(self.record, 102, 500.10))
                 self.assertEqual(self.archive.frames_written, 1)
                 self.assertEqual({path: path.read_bytes() for path in self.archive.directory.iterdir()}, before)
+
+    def test_subsequent_frames_do_not_probe_or_create_the_parent_directory(self):
+        self.archive.append(step_receipt(self.record))
+        with patch.object(Path, "is_dir", side_effect=AssertionError("unexpected directory probe")), \
+                patch.object(Path, "mkdir", side_effect=AssertionError("unexpected directory creation")):
+            self.archive.append(step_receipt(self.record, 102, 500.10))
+        self.assertEqual(self.archive.frames_written, 2)
+        replay = self.archive.finish("stop", "2026-12-14T00:00:00Z")
+        self.assertEqual([row["frameId"] for row in replay["frames"]], [101, 102])
+
+    def test_missing_bound_directory_fails_checkpoint_and_stop_without_recreating_a_journal(self):
+        self.archive.append(step_receipt(self.record))
+        directory = self.archive.directory
+        (directory / "manifest.json").unlink()
+        (directory / "frame-0000000000000101.json").unlink()
+        directory.rmdir()
+        with self.assertRaises(FileNotFoundError):
+            self.archive.append(step_receipt(self.record, 102, 500.10))
+        self.assertEqual(self.archive.frames_written, 1)
+        self.assertFalse(directory.exists())
+        with self.assertRaises(FileNotFoundError):
+            self.archive.finish("stop", "2026-12-14T00:00:00Z")
+        self.assertFalse(directory.exists())
+        self.assertEqual(self.store.list(), [])
+
+    def test_directory_lost_after_manifest_commit_is_not_recreated_even_before_first_frame(self):
+        def lose_directory(path, payload):
+            write_replay_json(path, payload)
+            if path.name == "manifest.json":
+                path.unlink()
+                path.parent.rmdir()
+
+        with patch.object(carla_run_archive, "write_replay_json", side_effect=lose_directory), \
+                self.assertRaises(FileNotFoundError):
+            self.archive.append(step_receipt(self.record))
+        with self.assertRaises(FileNotFoundError):
+            self.archive.append(step_receipt(self.record, 102, 500.10))
+        with self.assertRaises(FileNotFoundError):
+            self.archive.finish("stop", "2026-12-14T00:00:00Z", raw_sensor_archive_error="raw_sensor_begin_failed")
+        self.assertEqual(self.archive.frames_written, 0)
+        self.assertFalse(self.archive.directory.exists())
+        self.assertEqual(self.store.list(), [])
 
     def test_checkpoint_limit_counts_utf8_bytes_and_does_not_limit_whole_replays(self):
         path = self.archive.directory / "manifest.json"
@@ -315,6 +360,139 @@ class CarlaRunArchiveTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(replay["frames"][0]["frameId"], 101)
         self.assertFalse(self.archive.directory.exists())
 
+    def test_ignored_save_or_different_public_readback_retains_stop_and_frames(self):
+        self.archive.append(step_receipt(self.record))
+        marker = self.archive.directory / "stop.json"
+        with patch.object(self.store, "save", return_value=None), self.assertRaises(FileNotFoundError):
+            self.archive.finish("stop", "2026-12-12T00:00:00Z")
+        self.assertTrue(marker.exists())
+        with patch.object(self.store, "load", side_effect=[FileNotFoundError(), {}]), self.assertRaises(ValueError):
+            self.archive.finish("stop", "2026-12-12T00:00:00Z")
+        self.assertTrue(marker.exists())
+        self.assertEqual(len(list(self.archive.directory.glob("frame-*.json"))), 1)
+        recover_carla_archives(self.store)
+        self.assertFalse(marker.exists())
+        self.assertEqual(self.store.load(self.archive.run_id)["frameCount"], 1)
+
+    def test_invalid_existing_replay_does_not_hide_receipt_corruption_or_block_other_runs(self):
+        self.bind_sensor_algorithm()
+        self.archive.append(sensor_step_receipt(self.record, 101, 500.05, "priming"))
+        self.archive.append(sensor_step_receipt(self.record, 102, 500.1, "applied"))
+        with patch.object(Path, "unlink", side_effect=OSError("cleanup failed")), \
+                self.assertLogs("app.carla_run_archive", level="WARNING"):
+            original = self.archive.finish("stop", "2026-12-12T00:00:00Z")
+        other, start = run_fixture()
+        pending = CarlaRunArchive(self.store, other, start)
+        pending.append(step_receipt(other))
+        with patch.object(self.store, "save", side_effect=OSError("offline")), self.assertRaises(OSError):
+            pending.finish("stop", "2026-12-12T00:00:00Z")
+        for mutate in (
+            lambda r: r.update(recording=["malformed"]),
+            lambda r: r["frames"].__setitem__(1, r["frames"][0]),
+            lambda r: r["frames"].reverse(),
+            lambda r: r["frames"][1]["recordedFrame"].update(simulationTime=500.09),
+            lambda r: r["frames"][1]["ego"].update(brake=1.),
+            lambda r: r["frames"][1]["algorithmStep"]["control"].update(steer=-.3),
+        ):
+            broken = deepcopy(original)
+            mutate(broken)
+            with self.assertRaises(ValueError):
+                self.archive.verify_sensor_loop_replay(broken)
+            self.store.save(broken)
+            with self.assertLogs("app.carla_run_archive", level="WARNING"):
+                recover_carla_archives(self.store)
+            self.assertTrue((self.archive.directory / "stop.json").exists())
+            self.assertEqual(self.store.load(other["runId"])["frameCount"], 1)
+        broken = deepcopy(original)
+        broken["recording"]["rawSensorArchiveError"] = "raw_sensor_finish_failed"
+        self.store.save(broken)
+        with self.assertLogs("app.carla_run_archive", level="WARNING"):
+            recover_carla_archives(self.store)
+        self.assertTrue((self.archive.directory / "stop.json").exists())
+        broken = deepcopy(original)
+        broken["frames"][1]["commandId"] = str(uuid.uuid4())
+        self.store.save(broken)
+        with self.assertLogs("app.carla_run_archive", level="WARNING"):
+            recover_carla_archives(self.store)
+        self.assertEqual(len(list(self.archive.directory.glob("frame-*.json"))), 2)
+        # The first frame was already cleaned when the process stopped.
+        self.store.save(original)
+        next(self.archive.directory.glob("frame-*101.json")).unlink()
+        recover_carla_archives(self.store)
+        self.assertFalse(self.archive.directory.exists())
+        self.assertEqual(self.store.load(self.archive.run_id), original)
+
+    def test_sealed_reads_overlap_but_validation_and_replay_stay_in_frame_order(self):
+        self.bind_sensor_algorithm()
+        frames = list(range(101, 141))
+        for i, frame in enumerate(frames):
+            self.archive.append(sensor_step_receipt(self.record, frame, 500 + (i + 1) * .05,
+                                                    "applied" if i else "priming"))
+        read, later = carla_run_archive._read, threading.Event()
+        workers = set()
+        lock = threading.Lock()
+
+        def reordered(path):
+            if path.name.startswith("frame-"):
+                with lock:
+                    workers.add(threading.current_thread())
+                if path.name.endswith("101.json"):
+                    self.assertTrue(later.wait(2.))
+                if path.name.endswith("102.json"):
+                    later.set()
+            return read(path)
+
+        with patch.object(carla_run_archive, "_read", side_effect=reordered):
+            result = self.archive.finish("stop", "2026-12-12T00:00:00Z")
+        self.assertTrue(2 <= len(workers) <= carla_run_archive._READERS)
+        self.assertFalse(any(worker.is_alive() for worker in workers))
+        self.assertEqual([frame["frameId"] for frame in result["frames"]], frames)
+        self.archive.verify_sensor_loop_replay(result)
+        self.assertEqual(self.store.load(self.record["runId"]), result)
+
+    def test_read_failure_closes_pool_and_preserves_whole_journal_for_recovery(self):
+        for frame in range(101, 113):
+            self.archive.append(step_receipt(self.record, frame, 500 + (frame - 100) * .05))
+        location = self.archive.directory
+        target = location / "frame-0000000000000103.json"
+        original = target.read_bytes()
+        damaged = json.loads(original)
+        damaged["recordedFrame"]["frame"] = 104
+        for content in (b"x" * (MAX_JSON_BYTES + 1), json.dumps(damaged).encode()):
+            target.write_bytes(content)
+            with self.assertRaises(ValueError):
+                self.archive.finish("stop", "2026-12-12T00:00:00Z")
+            self.assertEqual(len(list(location.glob("frame-*.json"))), 12)
+            self.assertTrue((location / "stop.json").exists())
+            self.assertEqual(self.store.list(), [])
+        target.write_bytes(original)
+        with patch("threading.Thread.start", side_effect=RuntimeError("no thread")), self.assertRaises(OSError):
+            self.archive.finish("stop", "2026-12-12T00:00:00Z")
+        self.assertTrue((location / "stop.json").exists())
+        recover_carla_archives(self.store)
+        self.assertEqual(self.store.load(self.record["runId"])["frameCount"], 12)
+        self.assertFalse(location.exists())
+
+    def test_sensor_evidence_checks_bound_inputs_independently_of_a_slow_camera(self):
+        self.bind_sensor_algorithm()
+        gateway = self.record["executionBinding"]["gateway"]
+        gateway["sensors"].append({"kind": "camera", "sensorId": 35, "parentId": 27, "generation": 5})
+        self.archive = CarlaRunArchive(self.store, self.record, {**self.start, "rawSensorArchiveArmed": True})
+        self.archive.append(sensor_step_receipt(self.record, 101, 500.05, "priming"))
+        self.archive.append(sensor_step_receipt(self.record, 102, 500.10, "applied"))
+        raw = raw_sensor_summary(self.record, end=102)
+        raw["sensors"][0].update(sampleCount=2, missingCount=0)
+        replay = self.archive.finish("stop", "2026-12-12T00:00:00Z", raw_sensor_archive=raw)
+        self.archive.verify_sensor_loop_replay(replay)
+        for change in ({"missingCount": None}, {"sampleCount": 1}, {"droppedCount": 1}, {"generation": 10}):
+            broken = deepcopy(replay)
+            broken["recording"]["rawSensorArchive"]["sensors"][0].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                self.archive.verify_sensor_loop_replay(broken)
+        replay["recording"].pop("rawSensorArchive")
+        with self.assertRaises(ValueError):
+            self.archive.verify_sensor_loop_replay(replay)
+
     async def test_recorder_never_turns_open_checkpoint_into_terminal_archive(self):
         self.archive.append(step_receipt(self.record))
         recover_carla_archives(JsonFileReplayStore(self.directory))
@@ -351,6 +529,177 @@ class CarlaRunArchiveTests(unittest.IsolatedAsyncioTestCase):
         binding["gateway"]["sensors"] = [{"kind": "lidar", "sensorId": 44, "parentId": 27, "generation": 4}]
         binding["algorithm"]["snapshot"] = {"params": {"runtime": SENSOR_REST_RUNTIME, "sensors": ["lidar"]}}
         self.archive = CarlaRunArchive(self.store, self.record, self.start)
+
+    def prepare_wal(self, *, expect_failure=False):
+        self.bind_sensor_algorithm()
+        self.archive.bind_mode("realtime-wal")
+        if expect_failure:
+            self.addCleanup(self.assertRaises, OSError, self.archive.wal.close)
+        else:
+            self.addCleanup(self.archive.wal.close)
+        self.archive.append(sensor_step_receipt(self.record, 101, 500.05, "priming"))
+        self.archive.append(sensor_step_receipt(self.record, 102, 500.1, "applied"))
+        return self.archive.directory
+
+    def test_wal_stop_marker_survives_publication_failure_and_restarts_idempotently(self):
+        directory = self.prepare_wal()
+        self.assertFalse(list(directory.glob("frame-*.json")))
+        with patch.object(self.store, "save", side_effect=OSError("disk unavailable")), self.assertRaises(OSError):
+            self.archive.finish("stop", "2026-12-14T00:00:00Z")
+        marker = json.loads((directory / "stop.json").read_bytes())
+        self.assertEqual(marker["walSeal"], self.archive.wal.seal())
+        self.assertEqual(self.archive.wal.stats()["synced"], 2)
+        recover_carla_archives(self.store)
+        recover_carla_archives(self.store)
+        replay = self.store.load(self.record["runId"])
+        self.assertEqual(replay["recording"]["archiveMode"], "realtime-wal")
+        self.assertEqual(replay["recording"]["walSeal"], marker["walSeal"])
+        self.archive.verify_sensor_loop_replay(replay)
+        self.assertFalse(directory.exists())
+
+    def test_process_exit_with_unsynced_receipts_before_and_after_stop_marker(self):
+        # Exercise the actual archive and restart reader in separate processes.
+        # Hold off the timer so the child can prove both receipts are unsynced.
+        script = """
+import json, os, sys
+from app.carla_run_archive import CarlaRunArchive
+from app.replay_store import JsonFileReplayStore
+record, start, receipts, stopped = json.load(sys.stdin)
+archive = CarlaRunArchive(JsonFileReplayStore(sys.argv[1]), record, start)
+archive.bind_mode("realtime-wal")
+archive.wal._interval = 60
+for receipt in receipts:
+    archive.check_advance()
+    archive.append(receipt)
+def crash():
+    os._exit(7 if archive.wal.stats()["pending"] == 2 else 8)
+if stopped:
+    archive.wal.close = crash
+    archive.finish("stop", "2026-12-14T00:00:00Z")
+else:
+    crash()
+"""
+        self.bind_sensor_algorithm()
+        receipts = [sensor_step_receipt(self.record, 101, 500.05, "priming"),
+                    sensor_step_receipt(self.record, 102, 500.1, "applied")]
+        for stopped in (False, True):
+            with self.subTest(stopped=stopped), TemporaryDirectory() as root:
+                child = subprocess.run([sys.executable, "-c", script, root], cwd=Path(__file__).resolve().parent,
+                    input=json.dumps([self.record, self.start, receipts, stopped]).encode(), timeout=15)
+                self.assertEqual(child.returncode, 7)
+                store = JsonFileReplayStore(root)
+                directory = store.directory / ".carla-pending" / self.record["runId"]
+                self.assertEqual((directory / "stop.json").exists(), stopped)
+                if stopped:
+                    recover_carla_archives(store)
+                    replay = store.load(self.record["runId"])
+                    rows = replay["frames"]
+                    self.assertEqual(replay["recording"]["walSeal"]["count"], 2)
+                    self.assertFalse(directory.exists())
+                else:
+                    with self.assertLogs("app.carla_run_archive", level="WARNING"):
+                        recover_carla_archives(store)
+                    self.assertEqual(store.list(), [])
+                    recovered = json.loads((directory / "recovered.json").read_bytes())
+                    self.assertEqual(recovered["status"], "stop-unconfirmed")
+                    rows = recovered["rows"]
+                for row, receipt in zip(rows, receipts, strict=True):
+                    self.assertEqual(row["commandId"], receipt["commandId"])
+                    for key in ("recordedFrame", "algorithmStep"):
+                        self.assertEqual(row[key], receipt["result"][key])
+
+    def test_published_wal_cleanup_interruption_rechecks_the_public_file(self):
+        directory = self.prepare_wal()
+        unlink = Path.unlink
+        def interrupt(path, *args, **kwargs):
+            if path == directory / "frames.wal":
+                raise OSError("cleanup interrupted")
+            return unlink(path, *args, **kwargs)
+        with patch.object(Path, "unlink", interrupt), self.assertLogs("app.carla_run_archive", level="WARNING"):
+            published = self.archive.finish("stop", "2026-12-14T00:00:00Z")
+        self.assertFalse((directory / "stop.json").exists())
+        self.assertTrue((directory / "frames.wal").exists())
+        conflict = deepcopy(published)
+        conflict["frames"][0]["commandId"] = str(uuid.uuid4())
+        self.store.save(conflict)
+        with self.assertLogs("app.carla_run_archive", level="WARNING"):
+            recover_carla_archives(self.store)
+        self.assertTrue((directory / "frames.wal").exists())
+        self.assertFalse((directory / "recovered.json").exists())
+        self.store.save(published)
+        with patch.object(self.store, "save") as save:
+            recover_carla_archives(self.store)
+            save.assert_not_called()
+        self.assertFalse(directory.exists())
+        self.assertEqual(self.store.load(self.record["runId"]), published)
+
+    def test_wal_stop_before_failed_sync_only_publishes_after_recovery_sync(self):
+        directory = self.prepare_wal(expect_failure=True)
+        wal = self.archive.wal
+        wal.drain()
+        # Fail the real worker's final sync without affecting stop.json fsync.
+        sync = os.fsync
+        def fail_worker(fd):
+            if threading.current_thread() is wal._worker:
+                raise OSError("sync failed")
+            sync(fd)
+        with patch.object(os, "fsync", side_effect=fail_worker):
+            wal.check_ready()
+            self.archive.append(sensor_step_receipt(self.record, 103, 500.15, "applied"))
+            with self.assertRaises(OSError):
+                self.archive.finish("stop", "2026-12-14T00:00:00Z")
+        self.assertTrue((directory / "stop.json").exists())
+        self.assertTrue(wal.stats()["failed"])
+        with patch.object(os, "fsync", side_effect=OSError("still offline")), \
+                self.assertLogs("app.carla_run_archive", level="WARNING"):
+            recover_carla_archives(self.store)
+        self.assertEqual(self.store.list(), [])
+        recover_carla_archives(self.store)
+        self.assertEqual(self.store.load(self.record["runId"])["frameCount"], 3)
+
+    def test_open_wal_recovers_complete_prefix_without_a_public_replay_or_stop(self):
+        previous = carla_run_archive.pending_journals(self.store)
+        directory = self.prepare_wal()
+        recover_carla_archives(self.store, previous)
+        self.assertFalse((directory / "recovered.json").exists())
+        self.archive.wal.close()
+        with (directory / "frames.wal").open("ab") as stream:
+            stream.write(b'{"seq":3')
+        original = (directory / "frames.wal").read_bytes()
+        with self.assertLogs("app.carla_run_archive", level="WARNING"):
+            recover_carla_archives(self.store)
+        recovered = json.loads((directory / "recovered.json").read_bytes())
+        self.assertEqual(recovered["status"], "stop-unconfirmed")
+        self.assertEqual(recovered["last"], self.archive.last_step)
+        self.assertEqual([row["recordedFrame"]["frame"] for row in recovered["rows"]], [101, 102])
+        self.assertEqual((directory / "frames.wal").read_bytes(), original)
+        self.assertFalse((directory / "stop.json").exists())
+        self.assertEqual(self.store.list(), [])
+
+    def test_sealed_wal_refuses_missing_and_conflicting_records(self):
+        directory = self.prepare_wal()
+        with patch.object(self.store, "save", side_effect=OSError("disk unavailable")), self.assertRaises(OSError):
+            self.archive.finish("stop", "2026-12-14T00:00:00Z")
+        path = directory / "frames.wal"
+        original = path.read_bytes()
+        marker = json.loads((directory / "stop.json").read_bytes())
+        for bad in (original[:-1], original.splitlines(keepends=True)[0], original + b'{}\n'):
+            path.write_bytes(bad)
+            with self.assertLogs("app.carla_run_archive", level="WARNING"):
+                recover_carla_archives(self.store)
+            self.assertEqual(self.store.list(), [])
+            self.assertTrue((directory / "stop.json").exists())
+        path.write_bytes(original)
+        for change in ({"end": self.start}, {"walSeal": None}, {"walSeal": {"count": 2, "digest": "0" * 64}}):
+            write_replay_json(directory / "stop.json", {**marker, **change})
+            with self.assertLogs("app.carla_run_archive", level="WARNING"):
+                recover_carla_archives(self.store)
+            self.assertEqual(self.store.list(), [])
+        write_replay_json(directory / "stop.json", marker)
+        write_replay_json(directory / "frame-0000000000000101.json", {})
+        with self.assertLogs("app.carla_run_archive", level="WARNING"):
+            recover_carla_archives(self.store)
+        self.assertEqual(self.store.list(), [])
 
     async def test_recovered_sensor_algorithm_evidence_rejects_wrong_frame_without_discarding_telemetry(self):
         self.bind_sensor_algorithm()

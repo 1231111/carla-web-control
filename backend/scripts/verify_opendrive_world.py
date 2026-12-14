@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack
+import ctypes
 import hashlib
 from importlib.metadata import version as package_version
 import json
@@ -21,9 +22,13 @@ import uuid
 from zipfile import ZIP_STORED, ZipFile
 
 import verify_connected_junction
-from verify_opendrive_run import verify_loop as verify_managed_loop, verify_run as verify_managed_run
+from loop_timing import apply_realtime_gate
+from verify_opendrive_run import managed_loop_timely, verify_loop as verify_managed_loop, verify_run as verify_managed_run
 from verify_sensor_algorithm import OPENER, ROOT, http, read_replay, replay_digest, require, stop_child, wait_http
-from verify_world_dynamics import DT, isolated_port, listener_pids, observe_resources, require_available, wait_for_child
+from verify_world_dynamics import (
+    DT, _MemoryStatus, isolated_port, listener_pids, observe_resources, require_available, wait_for_child,
+)
+from loop_evidence import apply_smoothness_gate
 
 
 XODR = b'''<?xml version="1.0" encoding="UTF-8"?>
@@ -294,6 +299,56 @@ def management_load(management, gateway, key, directory, client, initial_world, 
     return generated
 
 
+def available_physical_bytes():
+    memory = _MemoryStatus(length=ctypes.sizeof(_MemoryStatus))
+    require(ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(memory)),
+            "Could not query available physical memory before engine startup")
+    return memory.availPhys
+
+
+def check_memory_before_start(minimum_gib, report):
+    report["stage"] = "memory-preflight"
+    evidence = report["memoryPreflight"] = {"minimumFreeGiB": minimum_gib, "passed": False}
+    available = available_physical_bytes()
+    evidence["availablePhysicalBytes"] = available
+    require(available >= minimum_gib * 1024**3,
+            f"Insufficient available physical memory ({available} bytes, "
+            f"need {minimum_gib} GiB). Isolated engine not started")
+    evidence["passed"] = True
+
+
+def confirmed_world(client, expected_id, phase):
+    current = client.get_world()
+    require(type(expected_id) is int and 0 <= expected_id < 2**64
+            and type(current.id) is int and current.id == expected_id,
+            f"Unexpected {phase} world identity during rendering readback")
+    return current
+
+
+def check_rendering(client, expected_id, *, deferred, report):
+    """Read back the current episode without altering the gateway-owned generated world."""
+    phase = "initial" if deferred else "generated"
+    settings = confirmed_world(client, expected_id, phase).get_settings()
+    confirmed_world(client, expected_id, phase)
+    report["deferredRendering"][phase] = {"worldId": str(expected_id), "synchronousMode": settings.synchronous_mode,
+                                         "noRenderingMode": settings.no_rendering_mode}
+    require(settings.synchronous_mode is False and settings.no_rendering_mode is deferred,
+            f"Expected asynchronous {phase} world with no_rendering_mode={deferred}")
+
+
+def defer_initial_rendering(client, initial, engine, ports, report):
+    report["stage"] = "initial-rendering-deferral"
+    report["deferredRendering"] = {}
+    require(engine.poll() is None and listener_pids(ports) == {port: {engine.pid} for port in ports},
+            "Cannot defer rendering without exclusive ownership of the isolated native listeners")
+    current = confirmed_world(client, initial.id, "initial")
+    settings = current.get_settings()
+    require(settings.synchronous_mode is False, "Initial isolated world is not asynchronous")
+    settings.no_rendering_mode = True
+    current.apply_settings(settings)
+    check_rendering(client, initial.id, deferred=True, report=report)
+
+
 def real_platform(args, directory, key, client, initial, ports, report, spawn, **map_fixture):
     rpc, _, _, gateway, management, traffic = ports[:6]
     env = {**os.environ, "CARLA_HOST": "127.0.0.1", "CARLA_PORT": str(rpc), "CARLA_TM_PORT": str(traffic),
@@ -330,6 +385,10 @@ def real_platform(args, directory, key, client, initial, ports, report, spawn, *
     wait_http(management, "/health", lambda: management_child.poll() is None)
     require(listener_pids((management,)) == {management: {management_child.pid}}, "Management listener belongs to a different process")
     generated = management_load(management, gateway, key, directory, client, initial, report, **map_fixture)
+    if getattr(args, "defer_rendering", False):
+        report["stage"] = "generated-rendering-readback"
+        require(generated.id != initial.id, "Rendering readback requires a new generated world")
+        check_rendering(client, generated.id, deferred=False, report=report)
     spawned = None
     if args.verify_gateway_spawn:
         report["stage"] = "generated-world-gateway-spawn"
@@ -366,7 +425,7 @@ def real_platform(args, directory, key, client, initial, ports, report, spawn, *
             report["stage"] = "generated-world-managed-loop"
             report["managedLoop"] = {}
             verify_managed_loop(management, gateway, key, generated, spawned, endpoint,
-                                report["managedLoop"], loop_steps)
+                                report["managedLoop"], loop_steps, smooth=args.smooth_control)
     # Native driving begins after the isolated platform source/readback checks.
     # Stop its watchdog and renderer before directly managing synchronous ticks.
     stop_child(management_child)
@@ -391,6 +450,11 @@ def real_platform(args, directory, key, client, initial, ports, report, spawn, *
 
 
 def verify(args, report):
+    if getattr(args, "defer_rendering", False):
+        require(args.rendered and args.managed and args.verify_gateway_spawn,
+                "Deferred rendering requires managed offscreen verification with gateway spawn")
+    if getattr(args, "min_free_memory_gib", None) is not None:
+        check_memory_before_start(args.min_free_memory_gib, report)
     require(sys.platform == "win32" and package_version("carla") == "1.0", "Use Windows and the CARLA 1.0 Python wheel")
     import carla
 
@@ -432,9 +496,12 @@ def verify(args, report):
             report.update(engineVersion=version, oldWorldId=str(initial.id), oldMap=initial.get_map().name,
                           importSha256=hashlib.sha256(xodr).hexdigest(), importBytes=len(xodr))
             report["stage"] = "native-generate"
-            initial_settings = initial.get_settings()
-            initial_settings.no_rendering_mode = not args.rendered
-            initial.apply_settings(initial_settings)
+            if getattr(args, "defer_rendering", False):
+                defer_initial_rendering(client, initial, engine, ports[:3], report)
+            else:
+                initial_settings = initial.get_settings()
+                initial_settings.no_rendering_mode = not args.rendered
+                initial.apply_settings(initial_settings)
             client.set_timeout(25.)
             if args.managed:
                 report["stage"] = "managed-import-and-generate"
@@ -476,7 +543,17 @@ def main():
     parser.add_argument("--verify-managed-run", action="store_true", help="capture, step, stop and replay a Run on the generated map")
     parser.add_argument("--verify-managed-loop", type=int, choices=range(2, 241), metavar="[2-240]",
                         help="test a bounded continuous Run with a local external sensor test controller")
+    parser.add_argument("--require-realtime", action="store_true",
+                        help="fail unless the managed loop meets the 20 Hz timing gate")
+    parser.add_argument("--smooth-control", action="store_true",
+                        help="use a proportional low-speed test controller with a normal throttle slew limit")
+    parser.add_argument("--require-smoothness", action="store_true",
+                        help="require the measured longitudinal jerk metric for the managed loop")
     parser.add_argument("--rendered", action="store_true", help="also verify the generated world's rendered gateway camera")
+    parser.add_argument("--defer-rendering", action="store_true",
+                        help="disable initial world rendering and require native rendering on the generated map")
+    parser.add_argument("--min-free-memory-gib", type=int, metavar="GiB",
+                        help="require this many GiB of available physical memory before starting the isolated engine")
     parser.add_argument("--connected-junction", action="store_true", help="test the curved, connected OpenDRIVE fixture")
     args = parser.parse_args()
     if args.verify_gateway_spawn and not args.managed:
@@ -485,13 +562,26 @@ def main():
         parser.error("--verify-managed-run requires --verify-gateway-spawn")
     if args.verify_managed_loop is not None and not args.verify_gateway_spawn:
         parser.error("--verify-managed-loop requires --verify-gateway-spawn")
+    if args.require_realtime and args.verify_managed_loop is None:
+        parser.error("--require-realtime requires --verify-managed-loop")
+    if (args.smooth_control or args.require_smoothness) and args.verify_managed_loop is None:
+        parser.error("--smooth-control and --require-smoothness require --verify-managed-loop")
     if args.rendered and not (args.managed and args.verify_gateway_spawn):
         parser.error("--rendered requires --managed --verify-gateway-spawn")
+    if args.defer_rendering and not args.rendered:
+        parser.error("--defer-rendering requires --rendered")
+    if args.min_free_memory_gib is not None and args.min_free_memory_gib < 2:
+        parser.error("--min-free-memory-gib must be at least 2 GiB")
     report = {"schemaVersion": "1.0", "scope": "Isolated native OpenDRIVE verification",
               "rendering": "Low/RenderOffScreen" if args.rendered else "NullRHI",
               "managed": args.managed, "passed": False}
     try:
         verify(args, report)
+        if args.require_realtime:
+            timely = managed_loop_timely(report.get("managedLoop"), args.verify_managed_loop)
+            apply_realtime_gate(report, {"managedLoop": timely})
+        if args.require_smoothness:
+            apply_smoothness_gate(report, {"managedLoop": (report.get("managedLoop"), args.verify_managed_loop)})
     except Exception as exc:
         report.update(passed=False, error=f"{type(exc).__name__}: {exc}")
     print(json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2))

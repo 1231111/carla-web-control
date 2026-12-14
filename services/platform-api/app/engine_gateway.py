@@ -7,6 +7,7 @@ business event loop; there is one request slot and no waiting queue.
 from __future__ import annotations
 
 import asyncio
+import copy
 from contextlib import contextmanager
 from contextvars import ContextVar
 import ipaddress
@@ -202,6 +203,7 @@ def _execution_key():
 
 
 _step_connection = ContextVar("continuous_gateway_connection", default=None)
+_advance_batch = ContextVar("continuous_gateway_batch", default=None)
 
 
 def _close_stream(writer):
@@ -211,11 +213,17 @@ def _close_stream(writer):
 
 
 class _StepConnection:
-    """One local HTTP stream for the owning advance's session, status and command."""
-    def __init__(self):
+    """One local HTTP stream, usable only inside the owner's advance."""
+    def __init__(self, binding=None):
         self.owner = asyncio.current_task()
+        self.binding = copy.deepcopy(binding)
         self.origin = None
         self.stream = None
+
+    def close(self):
+        if self.stream is not None:
+            _close_stream(self.stream[1])
+            self.stream = None
 
     def accepts(self, client, scheme, host, port, method, path):
         if self.owner is not asyncio.current_task() or scheme != "http":
@@ -248,16 +256,33 @@ class _StepConnection:
 
 
 @contextmanager
-def continuous_step_connection():
-    step = _StepConnection()
+def continuous_advance_batch(binding):
+    """Own a stream across steps without enabling it during checkpointing."""
+    batch = _StepConnection(binding)
+    token = _advance_batch.set(batch)
+    try:
+        yield
+    finally:
+        _advance_batch.reset(token)
+        batch.close()
+
+
+@contextmanager
+def continuous_step_connection(*, binding=None):
+    batch = _advance_batch.get()
+    if batch is None or binding is None or batch.owner is not asyncio.current_task():
+        step = _StepConnection()
+    elif batch.binding != binding:
+        raise EngineGatewayError("gateway_execution_rejected", "continuous Run binding changed during the batch")
+    else:
+        step = batch
     token = _step_connection.set(step)
     try:
         yield
     finally:
         _step_connection.reset(token)
-        if step.stream is not None:
-            _close_stream(step.stream[1])
-            step.stream = None
+        if step is not batch:
+            step.close()
 
 
 class EngineGatewayClient:
@@ -357,7 +382,7 @@ class EngineGatewayClient:
             body_header = f"Content-Type: {media}\r\nContent-Length: {len(payload)}\r\n" if method == "POST" else ""
             if map_identity is not None:
                 body_header += f"X-AIStar-Expected-Gateway: {map_identity}\r\n"
-            keep = step is not None and method == "GET"
+            keep = step is not None and (method == "GET" or step.binding is not None)
             request = (f"{method} {path} HTTP/1.1\r\nHost: {authority}:{port}\r\n"
                        f"Accept: application/json\r\nAccept-Encoding: identity\r\n{key_header}{body_header}"
                        f"Connection: {'keep-alive' if keep else 'close'}\r\n\r\n")
@@ -465,6 +490,12 @@ class EngineGatewayClient:
         if (method == "POST" and path not in fixed_post or method == "GET" and not allowed_get
                 or method not in {"GET", "POST"}):
             raise EngineGatewayError("gateway_execution_route", "execution route is not allowlisted")
+        if method == "POST" and path == "/api/engine/execution/command":
+            step = _step_connection.get()
+            if (step is not None and step.binding is not None and step.owner is asyncio.current_task()
+                    and (not isinstance(payload, dict) or payload.get("action") != "advance"
+                         or payload.get("binding") != step.binding)):
+                raise EngineGatewayError("gateway_execution_rejected", "expected a bound continuous advance")
         body = encode_execution_body(payload) if method == "POST" else None
         return await self._execution_request(method, path, body)
 

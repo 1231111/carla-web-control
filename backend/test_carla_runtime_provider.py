@@ -446,7 +446,7 @@ class ProviderTests(unittest.TestCase):
         algorithm.step.assert_called_once()
         self.assertEqual(self.world.ticks, 1)
         self.assertEqual(len(self.ego.controls), 1)
-        archive.confirm.assert_called_once_with(101)
+        archive.confirm.assert_called_once_with(101, simulation_time=self.world.sim)
 
     def test_recorded_frame_uses_only_confirmed_native_snapshot_and_submitted_control(self):
         monotonic = iter((1., 1.025))
@@ -476,12 +476,14 @@ class ProviderTests(unittest.TestCase):
         self.provider = self.make_provider(raw_sensor_archive=recorder)
         self.run_action("initialize")
         self.assertTrue(self.run_action("start")["rawSensorArchiveArmed"])
-        self.run_action("advance")
+        advance = self.run_action("advance")["recordedFrame"]
         self.run_action("pause")
-        self.run_action("step")
+        step = self.run_action("step")["recordedFrame"]
         result = self.run_action("stop")
         recorder.begin.assert_called_once_with(self.binding, 100, step_seconds=.05, sensor_ticks={})
         self.assertEqual([call.args for call in recorder.confirm.call_args_list], [(101,), (102,)])
+        self.assertEqual([call.kwargs for call in recorder.confirm.call_args_list],
+                         [{"simulation_time": row["simulationTime"]} for row in (advance, step)])
         recorder.finish.assert_called_once_with(timeout=.75)
         self.assertEqual(result["rawSensorArchive"], {"status": "partial", "endFrame": 102})
 

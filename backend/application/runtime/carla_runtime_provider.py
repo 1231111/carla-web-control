@@ -622,7 +622,7 @@ class CarlaRuntimeProvider:
                     if self._collision_evidence is not None:
                         collision_stop_required = self._collision_evidence.confirm_tick(frame)
                     if self._raw_archive_armed:
-                        self._archive_call("confirm", frame)
+                        self._archive_call("confirm", frame, simulation_time=sim)
                     recorded_frame = {"schemaVersion": RECORDED_FRAME_SCHEMA, "frame": frame,
                         "simulationTime": sim, "wallStepMs": wall_step_ms,
                         "ego": _recorded_ego(snapshot, binding["source"]["egoId"]), "control": command}

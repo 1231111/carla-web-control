@@ -13,12 +13,13 @@ from urllib.parse import urlsplit
 from urllib.request import Request
 import uuid
 
-from loop_timing import STEP_BUDGET_MS, meets_realtime_20hz
+from loop_timing import STEP_BUDGET_MS, meets_realtime_20hz, timing_stats, verified_realtime_batch
 from verify_sensor_algorithm import (
-    KINDS, OPENER, RESPONSE_PLAN, SCHEMA, TestAlgorithm, http, open_run, read_replay,
-    replay_digest, require, timing_stats,
+    KINDS, OPENER, RESPONSE_PLAN, SCHEMA, TestAlgorithm, confirmed_movement, http, open_run, read_replay,
+    replay_digest, require,
 )
 from verify_world_dynamics import DT
+from loop_evidence import motion_evidence, sensor_clock_check, smooth_control
 
 
 def verify_camera_archive(gateway, key, run_id, source, recorded, summary):
@@ -35,13 +36,12 @@ def verify_camera_archive(gateway, key, run_id, source, recorded, summary):
             and index["runId"] == run_id and index["kind"] == "camera"
             and index["total"] == coverage["sampleCount"] == len(samples) and len(samples) >= 3,
             f"Camera archive source or coverage is incomplete: {coverage}")
-    native_time = {row["frame"]: row["simulationTime"] for row in recorded}
+    clock_check = sensor_clock_check(samples, ({"recordedFrame": row} for row in recorded), allow_gaps=True)
     checked = []
     for sample in samples:
         frame = sample["frame"]
         metadata = sample["metadata"]
-        require(frame in native_time and math.isclose(native_time[frame], sample["timestamp"], abs_tol=1e-5)
-                and metadata["format"] == "carla-camera-bgra8"
+        require(metadata["format"] == "carla-camera-bgra8"
                 and sample["bytes"] == metadata["width"] * metadata["height"] * 4,
                 f"Raw camera archive differs from its confirmed frame: {sample}")
         request = Request(f"http://127.0.0.1:{gateway}{archive}/{frame}", headers=headers)
@@ -52,7 +52,8 @@ def verify_camera_archive(gateway, key, run_id, source, recorded, summary):
                     f"Raw camera payload differs from the stored evidence at frame {frame}")
         checked.append({"frame": frame, "sha256": sample["sha256"], "bytes": len(payload),
                         "width": metadata["width"], "height": metadata["height"]})
-    return {"status": index["status"], "cameraCoverage": coverage, "verifiedSamples": checked}
+    return {"status": index["status"], "cameraCoverage": coverage, "sensorClock": clock_check,
+            "verifiedSamples": checked}
 
 
 def verify_run(management, gateway, key, world, ego, source, rendered, report):
@@ -115,7 +116,8 @@ class ArchiveCheckedAlgorithm:
 
     handler = TestAlgorithm.handler
 
-    def __init__(self):
+    def __init__(self, *, smooth=False):
+        self.smooth = smooth
         self.requests = []
         self.errors = []
 
@@ -143,7 +145,11 @@ class ArchiveCheckedAlgorithm:
             offset += size
         require(offset == len(packet) and any(row["bytes"] for row in received), "Unexpected native packet contents")
         speed = math.hypot(header["ego"]["vx"], header["ego"]["vy"])
-        control = {"throttle": .42 if speed < .65 else 0., "steer": 0., "brake": .12 if speed > .9 else 0.}
+        if self.smooth:
+            previous = self.requests[-1]["control"]["throttle"] if self.requests else 0.
+            control = smooth_control(speed, previous, target=.65, ceiling=.42, brake_at=.9, brake=.12)
+        else:
+            control = {"throttle": .42 if speed < .65 else 0., "steer": 0., "brake": .12 if speed > .9 else 0.}
         self.requests.append({**{key: header[key] for key in ("runId", "runRecordId", "algorithmVersionId",
                                                              "source", "frame", "simulationTime")},
                               "sensors": received, "control": control})
@@ -172,12 +178,25 @@ def ready_sensor_source(gateway, world, ego):
         time.sleep(.14)
 
 
-def verify_loop(management, gateway, key, world, ego, endpoint, report, steps):
+def managed_loop_timely(run, steps):
+    if not verified_realtime_batch(run, steps):
+        return False
+    loop = run["loop"]
+    return (run.get("runState") == "STOPPED" and run.get("loopState") == loop["state"]
+            and run.get("loopError") is None and "loopError" in run
+            and type(run.get("totalWallMs")) in (int, float) and run["totalWallMs"] == loop["totalWallMs"]
+            and all(type(run.get(k)) is int and run[k] == n for k, n in
+                    (("requestedSteps", steps), ("confirmedSteps", steps), ("deadlineMisses", 0), ("checkpointFailures", 0)))
+            and run.get("safeStopVerified") is False and run.get("replayAfterManagementRestart") is True)
+
+
+def verify_loop(management, gateway, key, world, ego, endpoint, report, steps, *, smooth=False):
     """Exercise the real gateway and management services using a bounded test controller."""
-    report.update(stage="native-sensor-cadence", requestedSteps=steps, fixtureController="speed-gated local test sidecar",
+    report.update(stage="native-sensor-cadence", requestedSteps=steps,
+                  fixtureController="smooth low speed" if smooth else "speed-gated local test sidecar",
                   realTime20Hz=False)
     report["nativeSensorCadence"] = ready_sensor_source(gateway, world, ego)
-    sidecar = ArchiveCheckedAlgorithm()
+    sidecar = ArchiveCheckedAlgorithm(smooth=smooth)
     with ThreadingHTTPServer(("127.0.0.1", urlsplit(endpoint).port), sidecar.handler()) as server:
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
@@ -214,7 +233,6 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
 
     report["stage"] = "run-admission"
     settings_before = world.get_settings()
-    start = ego.get_transform().location
     try:
         run_id, record_id, algorithm_version, identity = open_run(gateway, management, endpoint, "generated OpenDRIVE test")
     except RuntimeError as error:
@@ -240,6 +258,8 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
         require(time.monotonic() < deadline, f"Loop did not complete within the verifier window: {completed=}")
         time.sleep(.2)
 
+    report["loop"] = {k: loop[k] for k in ("state", "lastError", "checkpointFailures", "maxSteps",
+                                           "completedSteps", "stepWallMs", "stepP95Ms", "totalWallMs") if k in loop}
     step_times, timing_stages = loop["stepWallMs"], loop["stageTimingsMs"]
     timing = timing_stats(step_times) if step_times else None
     full_hz = completed * 1000 / loop["totalWallMs"] if loop["totalWallMs"] else None
@@ -311,6 +331,7 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
     require(summary["runId"] == run_id and summary["source"] == identity["source"],
             "Raw sensor archive belongs to another Run or source")
     counts, checked_digests = {}, {}
+    report["sensorClocks"] = {}
     for kind in KINDS:
         archive = f"/api/engine/execution/raw-sensors/{run_id}/{kind}"
         first = http(gateway, archive + "?offset=0&limit=50", headers=headers)
@@ -322,9 +343,12 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
         rows = {}
         for offset in range(0, total, 50):
             index = first if offset == 0 else http(gateway, archive + f"?offset={offset}&limit=50", headers=headers)
-            require(index["total"] == total and len(index["samples"]) == min(50, total - offset), "Missing raw archive index frames")
+            require(index["runId"] == run_id and index["kind"] == kind and index["offset"] == offset
+                    and index["total"] == total and len(index["samples"]) == min(50, total - offset),
+                    "Missing or mismatched raw archive index frames")
             rows.update({row["frame"]: row for row in index["samples"]})
         require(len(rows) == total, "Repeated raw archive frame")
+        report["sensorClocks"][kind] = sensor_clock_check(rows.values(), replay["frames"], allow_gaps=safe_stop)
         counts[kind] = total
         for witness in sidecar.requests:
             sample = next(row for row in witness["sensors"] if row["kind"] == kind)
@@ -345,7 +369,8 @@ def _verify_started_loop(management, gateway, key, world, ego, endpoint, report,
     evaluations = http(management, f"/api/v1/evaluations?runId={run_id}")["evaluations"]
     require(len(evaluations) == 1 and evaluations[0]["verdict"] in {"incomplete", "failed"},
             "Generated-world sensor loop did not publish its scoped evaluation")
-    movement = start.distance(ego.get_transform().location)
+    report["motionEvidence"] = motion_evidence(replay, evaluations[0])
+    movement = confirmed_movement(replay)
     require(safe_stop or movement > .05, "The applied test controller did not move the native vehicle")
     report.update(stage="complete", passed=functional_completion, safeStopVerified=safe_stop,
                   realTime20Hz=meets_realtime_20hz(loop, expected_steps=steps, functional_completion=functional_completion),

@@ -24,6 +24,7 @@ from backend.application.runtime.execution_kernel import ExecutionNotApplied
 from backend.application.runtime.mutation_gate import MutationGate, MutationDenied
 from backend.interfaces.http.engine_execution_controller import create_engine_execution_router
 from backend.application.runtime.carla_runtime_provider import CarlaRuntimeProvider
+from backend.scripts.loop_timing import meets_realtime_20hz
 from backend.test_carla_runtime_provider import World, Ego
 
 from app import main
@@ -386,6 +387,77 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         await self.manager.start_run({})
         return record
 
+    async def _timed_sensor_batch(self, *, dispatch_ns=0, gap_ns=0, stop_ns=0, reconcile_ns=0):
+        """Use the isolated gateway with a controlled clock for §73 measurements only."""
+        record = await self.running_sensor_loop(["priming", "applied"])
+        now_ns = 0
+        gateway_action = self.manager.gateway_action
+        record_step = self.manager._record_gateway_loop_step
+        reconcile = self.manager.reconcile_gateway
+
+        async def timed_action(action, *args, **kwargs):
+            nonlocal now_ns
+            now_ns += 10_000_000 if action == "advance" else stop_ns
+            return await gateway_action(action, *args, **kwargs)
+
+        def after_confirmation(loop, *args, **kwargs):
+            nonlocal now_ns
+            confirmed = record_step(loop, *args, **kwargs)
+            if loop["completedSteps"] == 1:
+                now_ns += gap_ns
+                if reconcile_ns:
+                    self.wire.lose = "/api/engine/execution/command"
+            return confirmed
+
+        async def timed_reconcile(record_id):
+            nonlocal now_ns
+            now_ns += reconcile_ns
+            return await reconcile(record_id)
+
+        with patch.object(main, "perf_counter_ns", side_effect=lambda: now_ns), \
+                patch.object(self.manager, "gateway_action", side_effect=timed_action), \
+                patch.object(self.manager, "_record_gateway_loop_step", side_effect=after_confirmation), \
+                patch.object(self.manager, "reconcile_gateway", side_effect=timed_reconcile):
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            now_ns += dispatch_ns  # task admitted but not yet scheduled
+            await self.manager._gateway_loop_task
+        return record["algorithmLoop"]
+
+    async def test_sensor_loop_dispatch_overrun_by_one_ns_fails_even_with_fast_batch(self):
+        loop = await self._timed_sensor_batch(dispatch_ns=40_000_001, stop_ns=5_000_000)
+        self.assertEqual(loop["stepWallMs"], [50.001, 10.0])
+        self.assertEqual(loop["stepP95Ms"], 50.001)
+        self.assertEqual(loop["totalWallMs"], 65.0)
+        self.assertFalse(meets_realtime_20hz(loop, expected_steps=2, functional_completion=True))
+
+    async def test_sensor_loop_interval_includes_post_confirmation_work(self):
+        loop = await self._timed_sensor_batch(gap_ns=55_000_000, stop_ns=5_000_000)
+        self.assertEqual(loop["stepWallMs"], [10.0, 65.0])
+        self.assertEqual(loop["totalWallMs"], 80.0)
+        self.assertFalse(meets_realtime_20hz(loop, expected_steps=2, functional_completion=True))
+
+    async def test_sensor_loop_exact_step_and_batch_limits_pass(self):
+        loop = await self._timed_sensor_batch(dispatch_ns=40_000_000, stop_ns=40_000_000)
+        self.assertEqual(loop["stepWallMs"], [50.0, 10.0])
+        self.assertEqual(loop["totalWallMs"], 100.0)
+        self.assertTrue(meets_realtime_20hz(loop, expected_steps=2, functional_completion=True))
+
+    async def test_sensor_loop_stop_pushes_batch_over_limit_by_one_ns(self):
+        loop = await self._timed_sensor_batch(stop_ns=80_000_001)
+        self.assertEqual(loop["stepWallMs"], [10.0, 10.0])
+        self.assertEqual(loop["totalWallMs"], 100.001)
+        self.assertFalse(meets_realtime_20hz(loop, expected_steps=2, functional_completion=True))
+
+    async def test_sensor_loop_lost_second_response_times_through_reconciliation_once(self):
+        loop = await self._timed_sensor_batch(gap_ns=8_000_000, reconcile_ns=33_000_000)
+        self.assertEqual(loop["state"], "reconciled-stop-required")
+        self.assertEqual(loop["stepWallMs"], [10.0, 51.0])
+        self.assertEqual(loop["totalWallMs"], 61.0)
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance"])
+        self.assertFalse(meets_realtime_20hz(loop, expected_steps=2, functional_completion=True))
+        await self.manager.stop_run()
+        self.assertEqual(self.provider_calls.count("stop"), 1)
+
     async def test_checkpoint_profile_is_opt_in_and_tracks_durable_frames_outside_the_record(self):
         record = await self.running_sensor_loop(["priming", "applied", "applied"])
         with patch.dict(os.environ, AW_HIL_TRACE_CHECKPOINTS="1"), self.assertLogs(
@@ -397,6 +469,12 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(trace["runId"], record["runId"])
         replay = self.replay.load(record["runId"])
         self.assertEqual([row["frame"] for row in trace["rows"]], [row["frameId"] for row in replay["frames"]])
+        self.assertEqual(set(trace["stopMs"]), {"gatewayStop", "archiveDispatch", "stopMarker",
+            "assembleReplay", "saveReplay", "journalCleanup", "archiveResume", "autoEvaluate", "verifyReplay"})
+        self.assertTrue(all(value >= 0 for value in trace["stopMs"].values()))
+        loop = record["algorithmLoop"]
+        self.assertLessEqual(sum(trace["stopMs"].values()) + sum(loop["stepWallMs"]), loop["totalWallMs"] + .003)
+        self.assertNotIn("stopMs", json.dumps([record, replay]))
         for row, step in zip(trace["rows"], record["algorithmLoop"]["stageTimingsMs"], strict=True):
             stages = row["stagesMs"]
             self.assertTrue({"workerQueue", "archivePreparation", "encode", "openTemp", "writeFlush",
@@ -405,6 +483,48 @@ class ActualGatewayChainTests(GatewayExecutionTests):
             self.assertLessEqual(sum(stages.values()), step["platformConfirmationMs"] + .001)
         self.assertNotIn("fileSync", json.dumps([record, replay]))
         self.assertNotIn("commandId", entry.getMessage())
+
+    async def _profile_stop(self, record, requests):
+        # Advance only the diagnostic clock. The actual loop still runs the
+        # isolated controller, including any rejection and stop confirmation.
+        adapter = self.manager._gateway_adapter()
+        perform = adapter.perform
+        now_ns = 5_000_000_000
+
+        async def timed_action(record, action, *args, **kwargs):
+            nonlocal now_ns
+            now_ns += {"advance": 13, "pause": 17, "stop": 7}[action] * 1_000_000
+            if action in requests:
+                self.manager._gateway_loop_requested_action = requests[action]
+            return await perform(record, action, *args, **kwargs)
+
+        with patch.dict(os.environ, AW_HIL_TRACE_CHECKPOINTS="1"), \
+                patch.object(main.checkpoint_timing, "perf_counter_ns", side_effect=lambda: now_ns), \
+                patch.object(adapter, "perform", side_effect=timed_action), \
+                self.assertLogs("app.checkpoint_timing", level="WARNING") as logs:
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            await self.manager._gateway_loop_task
+        entry, = logs.records
+        return json.loads(entry.getMessage().split("CARLA_CHECKPOINT_TIMING ")[1])
+
+    async def test_stop_profile_starts_at_recovery_stop_after_first_advance_rejection(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        self.provider_rejection = "advance"
+        trace = await self._profile_stop(record, {})
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertIn("fixture_rejected", record["algorithmLoop"]["lastError"])
+        self.assertEqual(trace["rows"], [])
+        self.assertEqual(trace["stopMs"]["gatewayStop"], 7)
+
+    async def test_stop_profile_excludes_pause_when_stop_requested_during_pause(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        trace = await self._profile_stop(record, {"advance": "pause", "pause": "stop"})
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "pause", "stop"])
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertIsNone(record["algorithmLoop"]["lastError"])
+        self.assertEqual(len(trace["rows"]), 1)
+        self.assertEqual(trace["stopMs"]["gatewayStop"], 7)
 
     async def test_polling_preserves_encoded_run_and_does_not_mutate_or_expose_private_fields(self):
         record = await self.running_sensor_loop(["priming", "applied"])
@@ -453,6 +573,180 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         archive = self.replay.load(record["runId"])
         self.assertEqual(archive["frameCount"], 3)
         self.assertEqual(archive["recording"]["sensorAlgorithmCoverage"]["appliedFrames"], 2)
+
+    async def test_sensor_loop_realtime_wal_keeps_timing_and_publication_separate(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        await self.manager.start_algorithm_loop(record["id"], 3, "realtime-wal")
+        await self.manager._gateway_loop_task
+        loop = record["algorithmLoop"]
+        self.assertEqual(loop["archiveMode"], "realtime-wal")
+        self.assertEqual(loop["stepWallMs"], [])
+        self.assertEqual(len(loop["walStepWallMs"]), 3)
+        self.assertIsNone(loop["lastError"])
+        self.assertEqual(loop["wal"]["accepted"], 3)
+        self.assertEqual(loop["wal"]["synced"], 3)
+        self.assertEqual(loop["wal"]["pending"], 0)
+        self.assertFalse(loop["wal"]["failed"])
+        self.assertTrue(loop["wal"]["published"])
+        replay = self.replay.load(record["runId"])
+        self.assertEqual(replay["recording"]["archiveMode"], "realtime-wal")
+        self.assertEqual(replay["recording"]["walSeal"]["count"], 3)
+        self.assertFalse(meets_realtime_20hz(loop, expected_steps=3, functional_completion=True))
+
+    async def test_wal_admission_rejects_unknown_modes_and_prior_strict_step(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        with patch.object(main, "_require_perm"):
+            for mode in ("realtime", True, None, [], "STRICT"):
+                with self.assertRaises(HTTPException) as caught:
+                    await main.run_gateway_algorithm_loop(None, record["id"], {"maxSteps": 1, "archiveMode": mode})
+                self.assertEqual(caught.exception.status_code, 400)
+        await self.manager.gateway_action("advance", {})
+        with self.assertLogs("app.main", level="WARNING"), self.assertRaises(HTTPException):
+            await self.manager.start_algorithm_loop(record["id"], 1, "realtime-wal")
+        await self.manager.start_algorithm_loop(record["id"], 1)
+        await self.manager._gateway_loop_task
+        self.assertNotIn("walSeal", self.replay.load(record["runId"])["recording"])
+
+    async def test_wal_pause_drains_and_locks_mode_until_same_run_stop(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied", "applied"])
+        def pause_once(result):
+            self.manager._gateway_loop_requested_action = "pause"
+            self.sensor_receipt_mutation = None
+        self.sensor_receipt_mutation = pause_once
+        with patch.object(main, "_require_perm"):
+            await main.run_gateway_algorithm_loop(None, record["id"], {"maxSteps": 4, "archiveMode": "realtime-wal"})
+        await self.manager._gateway_loop_task
+        paused = record["algorithmLoop"]
+        self.assertEqual((paused["state"], paused["wal"]["synced"], paused["wal"]["published"]), ("paused", 1, False))
+        self.replay.save.assert_not_called()
+        await self.manager.step_once()
+        self.assertEqual(paused["wal"]["synced"], 2)
+        await self.manager.resume_run()
+        with self.assertLogs("app.main", level="WARNING"), self.assertRaises(HTTPException):
+            await self.manager.start_algorithm_loop(record["id"], 2)
+        await self.manager.start_algorithm_loop(record["id"], 2, "realtime-wal")
+        await self.manager._gateway_loop_task
+        loop = record["algorithmLoop"]
+        self.assertEqual((loop["completedSteps"], loop["wal"]["synced"], loop["lastError"]), (2, 4, None))
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 4)
+
+    async def test_wal_full_stops_before_next_advance_and_drains_accepted_receipts(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        archive = self.manager._gateway_archive
+        def block_next(result):
+            self.stack.enter_context(patch.object(archive.wal, "check_ready", side_effect=OSError("queue full")))
+        self.sensor_receipt_mutation = block_next
+        await self.manager.start_algorithm_loop(record["id"], 2, "realtime-wal")
+        await self.manager._gateway_loop_task
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+        loop = record["algorithmLoop"]
+        self.assertEqual((record["state"], loop["checkpointFailures"], loop["wal"]["synced"]), ("STOPPED", 1, 1))
+        self.assertIn("queue full", loop["lastError"])
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 1)
+
+    async def test_wal_failed_append_never_publishes_a_missing_confirmed_step(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        archive = self.manager._gateway_archive
+        def fail_second(result):
+            if result["frame"] == 103:
+                self.stack.enter_context(patch("app.carla_wal._write_once", side_effect=OSError("disk full")))
+        self.sensor_receipt_mutation = fail_second
+        with self.assertLogs("app.main", level="WARNING"):
+            await self.manager.start_algorithm_loop(record["id"], 3, "realtime-wal")
+            await self.manager._gateway_loop_task
+        loop = record["algorithmLoop"]
+        self.assertTrue(loop["wal"]["failed"])
+        self.assertFalse(loop["wal"]["published"])
+        self.assertEqual((loop["completedSteps"], loop["wal"]["accepted"]), (2, 1))
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "stop"])
+        self.assertTrue((archive.directory / "stop.json").is_file())
+        with self.assertLogs("app.carla_run_archive", level="WARNING"):
+            carla_run_archive.recover_carla_archives(self.replay)
+        self.replay.save.assert_not_called()
+
+    async def test_wal_unknown_advance_is_reconciled_once_and_never_retried(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        self.wire.lose = "/api/engine/execution/command"
+        await self.manager.start_algorithm_loop(record["id"], 2, "realtime-wal")
+        await self.manager._gateway_loop_task
+        loop = record["algorithmLoop"]
+        self.assertEqual((loop["state"], loop["wal"]["synced"]), ("reconciled-stop-required", 1))
+        await self.manager.stop_run()
+        self.assertTrue(loop["wal"]["published"])
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+
+    async def test_wal_shutdown_waits_for_an_in_flight_receipt_before_closing(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        archive = self.manager._gateway_archive
+        entered, release = asyncio.Event(), Event()
+        event_loop = asyncio.get_running_loop()
+        append = archive.append
+        def hold(receipt, **options):
+            event_loop.call_soon_threadsafe(entered.set)
+            if not release.wait(5):
+                raise RuntimeError("checkpoint not released")
+            return append(receipt, **options)
+        with patch.object(archive, "append", side_effect=hold):
+            await self.manager.start_algorithm_loop(record["id"], 2, "realtime-wal")
+            try:
+                await asyncio.wait_for(entered.wait(), 5)
+                shutdown = asyncio.create_task(self.manager.shutdown_wal())
+                await asyncio.sleep(0)
+                self.assertEqual(self.manager._gateway_loop_requested_action, "stop")
+                self.assertFalse(shutdown.done())
+            finally:
+                release.set()
+            await shutdown
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+        self.assertTrue(record["algorithmLoop"]["wal"]["published"])
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 1)
+        self.assertFalse(archive.wal._worker.is_alive())
+
+    async def test_wal_cancelled_admission_stop_preserves_publication_failure(self):
+        record = await self.running_sensor_loop(["priming"])
+        archive = self.manager._gateway_archive
+        bind = archive.bind_mode
+        event_loop = asyncio.get_running_loop()
+        entered, release = asyncio.Event(), Event()
+        def hold(mode):
+            bind(mode)
+            event_loop.call_soon_threadsafe(entered.set)
+            if not release.wait(5):
+                raise RuntimeError("admission not released")
+        with patch.object(archive, "bind_mode", side_effect=hold):
+            task = asyncio.create_task(self.manager.start_algorithm_loop(record["id"], 1, "realtime-wal"))
+            try:
+                await asyncio.wait_for(entered.wait(), 5)
+                task.cancel()
+                await asyncio.sleep(0)
+                self.assertTrue(self.manager._gateway_action_busy)
+            finally:
+                release.set()
+            with self.assertRaises(asyncio.CancelledError):
+                await task
+        self.assertIsNone(record.get("algorithmLoop"))
+        with self.assertRaises(HTTPException):
+            await self.manager.gateway_action("advance", {})
+        with patch.object(self.replay, "save", side_effect=OSError("offline")), \
+                self.assertLogs("app.main", level="WARNING"):
+            await self.manager.stop_run()
+        self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertIn("WAL", record["replayNote"])
+        self.assertTrue((archive.directory / "stop.json").exists())
+        self.assertFalse(archive.wal._worker.is_alive())
+
+    async def test_wal_unavailable_at_admission_does_not_fall_back_to_strict(self):
+        record = await self.running_sensor_loop(["priming"])
+        with patch.object(carla_run_archive, "FrameWal", side_effect=OSError("failed")), \
+                self.assertLogs("app.main", level="WARNING"), self.assertRaises(HTTPException):
+            await self.manager.start_algorithm_loop(record["id"], 1, "realtime-wal")
+        with self.assertRaises(HTTPException):
+            await self.manager.gateway_action("advance", {})
+        with self.assertLogs("app.main", level="WARNING"):
+            await self.manager.stop_run()
+        self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+        self.replay.save.assert_not_called()
 
     async def test_extended_sensor_loop_reserves_stop_in_both_ledgers_before_admission(self):
         self.service.kernel._capacity = 512
@@ -702,6 +996,51 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual([frame["frameId"] for frame in replay["frames"]], [102])
         self.assertEqual(replay["gaps"][0]["fromFrameId"], 103)
         self.assertEqual(replay["recording"]["sensorAlgorithmCoverage"]["missingFrames"], 1)
+
+    async def test_stop_publication_failure_disqualifies_timing_but_preserves_stop_and_recovery(self):
+        record = await self.running_sensor_loop(["priming", "applied"])
+        archive = self.manager._gateway_archive
+        with patch.object(self.replay, "save", side_effect=OSError("publication failure")), \
+                self.assertLogs("app.main", level="WARNING"):
+            await self.manager.start_algorithm_loop(record["id"], 2)
+            await self.manager._gateway_loop_task
+        loop = record["algorithmLoop"]
+        self.assertEqual((record["state"], loop["state"], loop["completedSteps"]), ("STOPPED", "stopped", 2))
+        self.assertEqual(loop["checkpointFailures"], 0)
+        self.assertIn("without a published", loop["lastError"])
+        self.assertTrue((archive.directory / "stop.json").exists())
+        carla_run_archive.recover_carla_archives(self.replay)
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 2)
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "stop"])
+
+    async def test_missing_checkpoint_at_stop_cannot_pass_timing_with_complete_step_count(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        archive = self.manager._gateway_archive
+        finish = archive.finish
+
+        def lose_middle_frame(*args, **kwargs):
+            sorted(archive.directory.glob("frame-*.json"))[1].unlink()
+            return finish(*args, **kwargs)
+
+        with patch.object(archive, "finish", side_effect=lose_middle_frame), self.assertLogs("app.main", level="WARNING"):
+            await self.manager.start_algorithm_loop(record["id"], 3)
+            await self.manager._gateway_loop_task
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 3)
+        self.assertIn("incomplete CARLA replay", record["algorithmLoop"]["lastError"])
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 2)
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(self.provider_calls.count("stop"), 1)
+
+    async def test_resumed_batch_checks_all_confirmed_frames_across_pause(self):
+        record = await self.running_sensor_loop(["priming", "applied", "applied"])
+        await self.manager.gateway_action("advance", {})
+        await self.manager.pause_run()
+        await self.manager.resume_run()
+        await self.manager.start_algorithm_loop(record["id"], 2)
+        await self.manager._gateway_loop_task
+        self.assertEqual(record["algorithmLoop"]["completedSteps"], 2)
+        self.assertIsNone(record["algorithmLoop"]["lastError"])
+        self.assertEqual(self.replay.load(record["runId"])["frameCount"], 3)
 
     async def test_chain_native_provider_default_collector_rejects_unproven_scene_before_writes(self):
         # Use the actual production provider and its actual default collector;

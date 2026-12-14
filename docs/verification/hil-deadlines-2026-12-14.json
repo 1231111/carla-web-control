@@ -1,0 +1,2492 @@
+{
+  "schemaVersion": "1.0",
+  "date": "2026-12-14",
+  "scope": "P0-1 isolated software only",
+  "status": "failed",
+  "failureReason": "three predeclared healthy batches had deadline misses",
+  "plan": {
+    "scope": "P0-1 isolated software only",
+    "startedUTC": "2026-12-14T02:38:36.953072+00:00",
+    "sourceSha256": "882fc3aeac69461558d48163dfa415f8367304a6bf87aebb6629b48610aa8af7",
+    "hostSha256": "ce47199091d554aaa00cd49339b8aa85306238106c733d09bc81e5e0b8b2e3db",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.14",
+    "logicalCPUs": 14,
+    "clientWorkers": 4,
+    "flags": [
+      "--continuous",
+      "--continuous-steps",
+      "240",
+      "--algorithm-http",
+      "keep-alive",
+      "--smooth-control",
+      "--require-realtime",
+      "--require-smoothness",
+      "--guard-resources"
+    ],
+    "ports": [25800,25810,25820],
+    "minPhysicalGiB": 8,
+    "minCommitGiB": 10,
+    "preflightTimeoutSec": 180
+  },
+  "planSha256": "fe829bf39502d4ea55b208f5247ecf3a2df37bc132f2d4c21cb219b0d4d08341",
+  "batches": [
+    {
+      "slot": 1,
+      "port": 25800,
+      "runId": "91974e6b-6e7f-47cb-aece-c4f6fde8389e",
+      "exitCode": 1,
+      "passed": false,
+      "preflight": {
+        "physicalBytes": 9541787648,
+        "commitAvailableBytes": 12094328832
+      },
+      "preflightWaitSec": 0.0,
+      "minimumAvailablePhysicalBytes": 3086848000,
+      "reportSha256": "cafb2bc07d11e96f1d7dc4de9091f76fc12f6656e08f28703a284b2953aec67a",
+      "lateFrames": [5077],
+      "timingPassed": false,
+      "smoothnessPassed": true,
+      "stepTiming": {
+        "count": 240,
+        "median": 31.3445,
+        "p95": 36.201,
+        "max": 61.605,
+        "over50ms": 1,
+        "mean": 31.102683333333335,
+        "p99": 45.045
+      },
+      "fullHz": 28.465202535253262,
+      "healthy": {
+        "completedSteps": 240,
+        "checkpointFailures": 0,
+        "replaySurvivesManagementRestart": true,
+        "authenticatedArchiveReadback": true,
+        "archiveManifestStatus": "complete",
+        "sensorClocks": {
+          "lidar": {
+            "matched": 240,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          },
+          "radar": {
+            "matched": 240,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          }
+        },
+        "motionEvidence": {
+          "frames": 240,
+          "intervals": 239,
+          "jerkRmsMps3": 1.7458612506835112,
+          "peakAbsJerkMps3": 14.094361323085522,
+          "maxAbsAccelMps2": 2.16379330202156,
+          "maxThrottleChange": 0.10999999999999999,
+          "maxSpeedMps": 1.5554448470796758,
+          "meanSpeedMps": 1.4563285674506772,
+          "endSpeedMps": 1.5292047200929213,
+          "metric": {
+            "metricId": "control.accel_smoothness",
+            "value": 1.746,
+            "threshold": 5.0,
+            "rule": "le",
+            "result": "passed",
+            "dataStatus": "complete"
+          }
+        },
+        "evaluationVerdict": "incomplete",
+        "failedMetrics": [],
+        "gatewayTraffic": {
+          "admissionRequests": 1,
+          "stopRequests": 4,
+          "advancePeerCount": 1,
+          "stepsSharingSessionStatusCommandConnection": 240,
+          "advanceRequests": 720,
+          "requestsPerAdvance": {
+            "3": 240
+          },
+          "periodicRenewals": 0,
+          "embeddedLeaseConfirmations": 240,
+          "pathCounts": {
+            "GET /api/engine/execution/status": 243,
+            "GET /api/engine/session": 241,
+            "POST /api/engine/execution/command": 241
+          }
+        },
+        "totalWallMs": 8431.347,
+        "stepWallMs": [31.621,25.142,29.424,33.123,30.322,32.65,28.625,31.524,33.529,32.273,30.823,32.29,29.117,30.508,31.813,31.424,31.471,33.568,31.203,29.451,32.663,32.47,28.973,32.595,30.587,31.36,31.892,35.842,27.65,33.056,32.02,30.964,48.771,38.894,24.555,45.045,31.716,33.642,29.383,29.467,38.903,25.607,31.127,30.751,32.084,32.54,29.006,31.826,31.672,32.131,31.188,31.968,31.093,30.957,33.532,29.97,32.266,30.354,31.548,32.885,30.036,31.217,31.647,32.512,28.808,31.111,31.623,35.043,28.144,32.243,33.298,28.737,31.04,32.372,29.314,33.673,30.315,32.442,31.242,31.91,31.049,29.083,33.517,30.627,32.047,29.955,32.465,61.605,38.633,30.824,27.273,31.453,29.219,32.165,29.92,33.685,30.678,30.538,32.201,29.511,38.047,24.069,31.744,33.207,31.167,37.832,25.089,30.71,32.374,29.652,30.615,34.983,36.43,44.424,31.105,33.248,26.067,31.319,31.753,31.447,31.378,30.118,34.508,31.462,29.483,33.726,33.442,28.909,34.522,27.877,36.201,30.089,32.456,33.085,24.946,33.145,29.753,32.116,30.639,30.897,29.814,30.816,32.882,31.969,31.649,31.962,31.938,34.054,29.986,32.34,28.691,32.555,30.674,32.186,31.531,15.625,33.098,30.491,30.618,29.436,32.877,32.224,30.6,33.146,30.654,16.935,33.477,29.488,30.76,31.513,30.94,16.669,31.733,31.458,31.438,31.417,29.475,18.313,28.849,30.192,16.186,15.795,32.224,16.058,32.854,29.904,16.203,30.735,15.546,33.698,27.476,17.75,31.68,31.995,34.659,29.557,29.006,31.294,29.173,34.864,29.525,30.652,31.364,31.948,30.002,32.171,30.771,32.356,33.447,28.053,30.836,31.123,33.737,28.049,31.098,30.496,33.582,31.268,33.526,29.175,32.037,29.942,30.051,34.197,31.329,29.962,32.351,35.543,42.907,29.809,30.238,36.554,29.287,31.135,31.706,28.75,32.457,29.835,30.684,31.498],
+        "firstFrame": 4990,
+        "lastFrame": 5229,
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 239,
+          "safeStopFrames": 0,
+          "missingFrames": 0
+        },
+        "lateSteps": [
+          {
+            "step": 88,
+            "frame": 5077,
+            "ms": 61.605,
+            "stages": {
+              "observationMs": 1.906,
+              "leaseMs": 1.228,
+              "commandMs": 21.221,
+              "confirmationMs": 0.162,
+              "platformConfirmationMs": 36.69,
+              "totalMs": 61.512,
+              "provider": {
+                "admissionAndSettingsMs": 0.48,
+                "inputSnapshotMs": 0.012,
+                "algorithmMs": 1.516,
+                "preWriteChecksMs": 0.36,
+                "applyControlAndGuardMs": 0.187,
+                "beforeTickMs": 0.146,
+                "tickAndSnapshotMs": 15.309,
+                "resultMs": 0.072,
+                "totalMs": 18.083
+              }
+            }
+          }
+        ]
+      },
+      "staleFrame": {
+        "completedSteps": 7,
+        "lastError": "algorithm-response-invalid",
+        "staleFaultBrake": 1.0,
+        "replaySurvivesManagementRestart": true,
+        "sensorClocks": {
+          "lidar": {
+            "matched": 7,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          },
+          "radar": {
+            "matched": 7,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          }
+        },
+        "stepWallMs": [43.122,26.016,31.417,32.667,31.715,34.545,43.373],
+        "staleFrameRunId": "0695d828-1e04-4724-9633-0e18b0cf3ce5"
+      }
+    },
+    {
+      "slot": 2,
+      "port": 25810,
+      "runId": "8d8494d2-f65e-48f9-9ef4-e18179619995",
+      "exitCode": 1,
+      "passed": false,
+      "preflight": {
+        "physicalBytes": 10188017664,
+        "commitAvailableBytes": 11747262464
+      },
+      "preflightWaitSec": 0.0,
+      "minimumAvailablePhysicalBytes": 4355084288,
+      "reportSha256": "bee4623bbc8eb1465f316bf91deeaf3010ffc51b9bb3da14cd9ce01e0e68c41b",
+      "lateFrames": [3786,3811,3812,3831,3854,3858,3861,3902,3943,3949,3964,3988,3991,4019],
+      "timingPassed": false,
+      "smoothnessPassed": true,
+      "stepTiming": {
+        "count": 240,
+        "median": 34.536500000000004,
+        "p95": 52.652,
+        "max": 86.806,
+        "over50ms": 14,
+        "mean": 36.76754583333333,
+        "p99": 71.225
+      },
+      "fullHz": 23.469780115541727,
+      "healthy": {
+        "completedSteps": 240,
+        "checkpointFailures": 0,
+        "replaySurvivesManagementRestart": true,
+        "authenticatedArchiveReadback": true,
+        "archiveManifestStatus": "complete",
+        "sensorClocks": {
+          "lidar": {
+            "matched": 240,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          },
+          "radar": {
+            "matched": 240,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          }
+        },
+        "motionEvidence": {
+          "frames": 240,
+          "intervals": 239,
+          "jerkRmsMps3": 1.745747227984936,
+          "peakAbsJerkMps3": 14.094585723084496,
+          "maxAbsAccelMps2": 2.163408276955195,
+          "maxThrottleChange": 0.10999999999999999,
+          "maxSpeedMps": 1.5554409025044424,
+          "meanSpeedMps": 1.4563221452245985,
+          "endSpeedMps": 1.5292063725023732,
+          "metric": {
+            "metricId": "control.accel_smoothness",
+            "value": 1.746,
+            "threshold": 5.0,
+            "rule": "le",
+            "result": "passed",
+            "dataStatus": "complete"
+          }
+        },
+        "evaluationVerdict": "incomplete",
+        "failedMetrics": [],
+        "gatewayTraffic": {
+          "admissionRequests": 1,
+          "stopRequests": 4,
+          "advancePeerCount": 1,
+          "stepsSharingSessionStatusCommandConnection": 240,
+          "advanceRequests": 720,
+          "requestsPerAdvance": {
+            "3": 240
+          },
+          "periodicRenewals": 0,
+          "embeddedLeaseConfirmations": 240,
+          "pathCounts": {
+            "GET /api/engine/execution/status": 243,
+            "GET /api/engine/session": 241,
+            "POST /api/engine/execution/command": 241
+          }
+        },
+        "totalWallMs": 10225.916,
+        "stepWallMs": [50.243,33.601,36.905,39.508,30.259,37.056,31.788,24.203,35.93,44.096,30.304,32.289,33.436,46.96,31.315,33.38,29.041,33.323,36.094,36.403,34.284,28.704,31.474,44.441,35.34,53.991,58.496,32.365,44.079,48.206,44.058,28.644,36.538,26.285,35.072,24.742,37.062,48.469,40.083,29.12,36.285,35.861,42.511,47.907,23.735,76.488,34.679,38.199,36.913,33.619,35.559,34.652,26.721,41.679,34.352,32.574,32.253,31.755,32.072,43.967,47.669,32.463,34.355,32.031,28.367,34.778,44.409,28.72,61.044,38.251,30.598,33.601,71.225,46.946,34.806,52.924,34.929,35.591,32.858,45.55,27.254,30.221,35.163,29.477,32.569,43.572,32.566,36.819,41.297,32.859,36.931,44.794,27.423,49.549,28.018,31.894,31.488,32.749,31.729,30.854,28.035,30.099,34.478,30.896,31.333,29.256,41.309,40.078,28.405,31.141,30.692,34.554,28.974,33.318,39.975,37.218,86.806,42.097,30.897,31.636,48.877,38.428,35.861,34.073,35.596,25.766,29.514,33.797,47.802,49.076,23.814,32.081,35.311,28.86,30.158,40.299,40.836,29.232,30.527,30.24,40.932,38.367,32.096,39.561,22.893,31.889,36.403,31.06,25.574,34.061,28.027,40.413,27.383,29.47,43.99,32.022,38.606,65.035,46.097,47.594,21.497,35.814,43.253,52.652,34.03,31.392,27.602,33.115,32.558,28.073,34.427,45.835,29.77,34.607,29.572,29.961,41.323,46.479,68.65,37.651,28.769,46.798,34.282,44.4,35.586,35.844,37.435,40.32,39.432,34.749,38.965,31.296,36.836,29.587,34.18,34.471,43.855,30.672,35.188,43.165,29.433,35.111,68.766,42.268,24.699,53.877,43.783,46.063,29.633,32.189,30.589,29.111,34.519,39.297,36.864,33.371,32.425,29.455,30.123,36.087,30.123,28.88,33.742,28.625,40.405,40.344,33.512,39.001,42.758,32.295,42.331,28.283,32.097,66.436,27.494,46.121,34.761,38.541,46.18,40.001],
+        "firstFrame": 3786,
+        "lastFrame": 4025,
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 239,
+          "safeStopFrames": 0,
+          "missingFrames": 0
+        },
+        "lateSteps": [
+          {
+            "step": 1,
+            "frame": 3786,
+            "ms": 50.243,
+            "stages": {
+              "observationMs": 4.802,
+              "leaseMs": 1.539,
+              "commandMs": 19.873,
+              "confirmationMs": 0.193,
+              "platformConfirmationMs": 21.505,
+              "totalMs": 48.258,
+              "provider": {
+                "admissionAndSettingsMs": 0.369,
+                "inputSnapshotMs": 0.028,
+                "algorithmMs": 0.017,
+                "preWriteChecksMs": 0.667,
+                "applyControlAndGuardMs": 0.251,
+                "beforeTickMs": 0.166,
+                "tickAndSnapshotMs": 5.553,
+                "resultMs": 0.135,
+                "totalMs": 7.185
+              }
+            }
+          },
+          {
+            "step": 26,
+            "frame": 3811,
+            "ms": 53.991,
+            "stages": {
+              "observationMs": 2.293,
+              "leaseMs": 1.701,
+              "commandMs": 19.449,
+              "confirmationMs": 0.204,
+              "platformConfirmationMs": 29.881,
+              "totalMs": 53.914,
+              "provider": {
+                "admissionAndSettingsMs": 1.995,
+                "inputSnapshotMs": 0.033,
+                "algorithmMs": 3.137,
+                "preWriteChecksMs": 0.747,
+                "applyControlAndGuardMs": 0.364,
+                "beforeTickMs": 0.157,
+                "tickAndSnapshotMs": 8.589,
+                "resultMs": 0.143,
+                "totalMs": 15.165
+              }
+            }
+          },
+          {
+            "step": 27,
+            "frame": 3812,
+            "ms": 58.496,
+            "stages": {
+              "observationMs": 1.721,
+              "leaseMs": 1.764,
+              "commandMs": 43.065,
+              "confirmationMs": 0.177,
+              "platformConfirmationMs": 11.358,
+              "totalMs": 58.417,
+              "provider": {
+                "admissionAndSettingsMs": 27.78,
+                "inputSnapshotMs": 0.029,
+                "algorithmMs": 1.877,
+                "preWriteChecksMs": 0.601,
+                "applyControlAndGuardMs": 0.406,
+                "beforeTickMs": 0.161,
+                "tickAndSnapshotMs": 8.591,
+                "resultMs": 0.126,
+                "totalMs": 39.572
+              }
+            }
+          },
+          {
+            "step": 46,
+            "frame": 3831,
+            "ms": 76.488,
+            "stages": {
+              "observationMs": 2.568,
+              "leaseMs": 1.311,
+              "commandMs": 22.09,
+              "confirmationMs": 0.159,
+              "platformConfirmationMs": 49.91,
+              "totalMs": 76.393,
+              "provider": {
+                "admissionAndSettingsMs": 1.317,
+                "inputSnapshotMs": 0.049,
+                "algorithmMs": 2.333,
+                "preWriteChecksMs": 0.534,
+                "applyControlAndGuardMs": 0.268,
+                "beforeTickMs": 0.148,
+                "tickAndSnapshotMs": 12.117,
+                "resultMs": 0.128,
+                "totalMs": 16.893
+              }
+            }
+          },
+          {
+            "step": 69,
+            "frame": 3854,
+            "ms": 61.044,
+            "stages": {
+              "observationMs": 2.513,
+              "leaseMs": 1.607,
+              "commandMs": 20.849,
+              "confirmationMs": 0.234,
+              "platformConfirmationMs": 35.322,
+              "totalMs": 60.953,
+              "provider": {
+                "admissionAndSettingsMs": 3.304,
+                "inputSnapshotMs": 0.027,
+                "algorithmMs": 1.819,
+                "preWriteChecksMs": 0.486,
+                "applyControlAndGuardMs": 0.269,
+                "beforeTickMs": 0.15,
+                "tickAndSnapshotMs": 8.366,
+                "resultMs": 0.173,
+                "totalMs": 14.594
+              }
+            }
+          },
+          {
+            "step": 73,
+            "frame": 3858,
+            "ms": 71.225,
+            "stages": {
+              "observationMs": 3.703,
+              "leaseMs": 1.895,
+              "commandMs": 18.659,
+              "confirmationMs": 0.187,
+              "platformConfirmationMs": 46.299,
+              "totalMs": 71.125,
+              "provider": {
+                "admissionAndSettingsMs": 0.556,
+                "inputSnapshotMs": 0.016,
+                "algorithmMs": 2.559,
+                "preWriteChecksMs": 0.554,
+                "applyControlAndGuardMs": 0.308,
+                "beforeTickMs": 0.15,
+                "tickAndSnapshotMs": 8.247,
+                "resultMs": 0.151,
+                "totalMs": 12.541
+              }
+            }
+          },
+          {
+            "step": 76,
+            "frame": 3861,
+            "ms": 52.924,
+            "stages": {
+              "observationMs": 3.207,
+              "leaseMs": 1.388,
+              "commandMs": 30.531,
+              "confirmationMs": 0.232,
+              "platformConfirmationMs": 17.006,
+              "totalMs": 52.821,
+              "provider": {
+                "admissionAndSettingsMs": 1.961,
+                "inputSnapshotMs": 0.019,
+                "algorithmMs": 2.087,
+                "preWriteChecksMs": 0.598,
+                "applyControlAndGuardMs": 0.276,
+                "beforeTickMs": 0.151,
+                "tickAndSnapshotMs": 20.845,
+                "resultMs": 0.129,
+                "totalMs": 26.065
+              }
+            }
+          },
+          {
+            "step": 117,
+            "frame": 3902,
+            "ms": 86.806,
+            "stages": {
+              "observationMs": 2.117,
+              "leaseMs": 1.664,
+              "commandMs": 36.075,
+              "confirmationMs": 0.161,
+              "platformConfirmationMs": 46.297,
+              "totalMs": 86.707,
+              "provider": {
+                "admissionAndSettingsMs": 0.769,
+                "inputSnapshotMs": 0.028,
+                "algorithmMs": 1.915,
+                "preWriteChecksMs": 0.542,
+                "applyControlAndGuardMs": 0.245,
+                "beforeTickMs": 0.125,
+                "tickAndSnapshotMs": 27.995,
+                "resultMs": 0.216,
+                "totalMs": 31.835
+              }
+            }
+          },
+          {
+            "step": 158,
+            "frame": 3943,
+            "ms": 65.035,
+            "stages": {
+              "observationMs": 2.126,
+              "leaseMs": 1.209,
+              "commandMs": 13.711,
+              "confirmationMs": 0.171,
+              "platformConfirmationMs": 47.364,
+              "totalMs": 64.914,
+              "provider": {
+                "admissionAndSettingsMs": 1.382,
+                "inputSnapshotMs": 0.021,
+                "algorithmMs": 1.631,
+                "preWriteChecksMs": 0.505,
+                "applyControlAndGuardMs": 0.242,
+                "beforeTickMs": 0.146,
+                "tickAndSnapshotMs": 6.129,
+                "resultMs": 0.127,
+                "totalMs": 10.183
+              }
+            }
+          },
+          {
+            "step": 164,
+            "frame": 3949,
+            "ms": 52.652,
+            "stages": {
+              "observationMs": 4.618,
+              "leaseMs": 5.193,
+              "commandMs": 33.667,
+              "confirmationMs": 0.212,
+              "platformConfirmationMs": 8.465,
+              "totalMs": 52.546,
+              "provider": {
+                "admissionAndSettingsMs": 2.858,
+                "inputSnapshotMs": 0.027,
+                "algorithmMs": 1.676,
+                "preWriteChecksMs": 0.606,
+                "applyControlAndGuardMs": 0.278,
+                "beforeTickMs": 0.154,
+                "tickAndSnapshotMs": 23.39,
+                "resultMs": 0.128,
+                "totalMs": 29.116
+              }
+            }
+          },
+          {
+            "step": 179,
+            "frame": 3964,
+            "ms": 68.65,
+            "stages": {
+              "observationMs": 2.181,
+              "leaseMs": 2.793,
+              "commandMs": 26.769,
+              "confirmationMs": 0.212,
+              "platformConfirmationMs": 36.166,
+              "totalMs": 68.541,
+              "provider": {
+                "admissionAndSettingsMs": 1.186,
+                "inputSnapshotMs": 0.025,
+                "algorithmMs": 1.605,
+                "preWriteChecksMs": 0.443,
+                "applyControlAndGuardMs": 0.477,
+                "beforeTickMs": 0.47,
+                "tickAndSnapshotMs": 18.462,
+                "resultMs": 0.122,
+                "totalMs": 22.79
+              }
+            }
+          },
+          {
+            "step": 203,
+            "frame": 3988,
+            "ms": 68.766,
+            "stages": {
+              "observationMs": 2.169,
+              "leaseMs": 1.509,
+              "commandMs": 46.906,
+              "confirmationMs": 0.208,
+              "platformConfirmationMs": 17.346,
+              "totalMs": 68.638,
+              "provider": {
+                "admissionAndSettingsMs": 19.383,
+                "inputSnapshotMs": 0.032,
+                "algorithmMs": 2.244,
+                "preWriteChecksMs": 0.549,
+                "applyControlAndGuardMs": 0.351,
+                "beforeTickMs": 0.159,
+                "tickAndSnapshotMs": 20.165,
+                "resultMs": 0.141,
+                "totalMs": 43.024
+              }
+            }
+          },
+          {
+            "step": 206,
+            "frame": 3991,
+            "ms": 53.877,
+            "stages": {
+              "observationMs": 2.06,
+              "leaseMs": 1.628,
+              "commandMs": 21.686,
+              "confirmationMs": 0.206,
+              "platformConfirmationMs": 27.754,
+              "totalMs": 53.773,
+              "provider": {
+                "admissionAndSettingsMs": 0.746,
+                "inputSnapshotMs": 0.023,
+                "algorithmMs": 6.486,
+                "preWriteChecksMs": 0.782,
+                "applyControlAndGuardMs": 0.249,
+                "beforeTickMs": 0.135,
+                "tickAndSnapshotMs": 8.147,
+                "resultMs": 0.128,
+                "totalMs": 16.695
+              }
+            }
+          },
+          {
+            "step": 234,
+            "frame": 4019,
+            "ms": 66.436,
+            "stages": {
+              "observationMs": 1.985,
+              "leaseMs": 1.479,
+              "commandMs": 20.377,
+              "confirmationMs": 0.152,
+              "platformConfirmationMs": 41.987,
+              "totalMs": 66.311,
+              "provider": {
+                "admissionAndSettingsMs": 0.552,
+                "inputSnapshotMs": 0.017,
+                "algorithmMs": 1.393,
+                "preWriteChecksMs": 0.522,
+                "applyControlAndGuardMs": 0.292,
+                "beforeTickMs": 0.213,
+                "tickAndSnapshotMs": 11.602,
+                "resultMs": 0.153,
+                "totalMs": 14.744
+              }
+            }
+          }
+        ]
+      },
+      "staleFrame": {
+        "completedSteps": 7,
+        "lastError": "algorithm-response-invalid",
+        "staleFaultBrake": 1.0,
+        "replaySurvivesManagementRestart": true,
+        "sensorClocks": {
+          "lidar": {
+            "matched": 7,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          },
+          "radar": {
+            "matched": 7,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          }
+        },
+        "stepWallMs": [68.016,49.765,43.818,26.231,28.129,47.362,36.494],
+        "staleFrameRunId": "fb90f61b-1148-4ca9-95af-62c1f37b65c8"
+      }
+    },
+    {
+      "slot": 3,
+      "port": 25820,
+      "runId": "1ed49022-1581-483e-8702-eec0197fc9d4",
+      "exitCode": 1,
+      "passed": false,
+      "preflight": {
+        "physicalBytes": 10048798720,
+        "commitAvailableBytes": 11584053248
+      },
+      "preflightWaitSec": 0.0,
+      "minimumAvailablePhysicalBytes": 4071211008,
+      "reportSha256": "3e0c6f8be6abf17795a491ed76af8a72329ff2c9c345a81191d9de256c247293",
+      "lateFrames": [3436,3463,3492,3517,3521,3528,3530,3533,3534,3546,3551,3559,3564,3582,3585,3597,3599,3607,3621,3658],
+      "timingPassed": false,
+      "smoothnessPassed": true,
+      "stepTiming": {
+        "count": 240,
+        "median": 33.641999999999996,
+        "p95": 52.154,
+        "max": 66.065,
+        "over50ms": 20,
+        "mean": 36.630599999999994,
+        "p99": 64.082
+      },
+      "fullHz": 24.39463692038851,
+      "healthy": {
+        "completedSteps": 240,
+        "checkpointFailures": 0,
+        "replaySurvivesManagementRestart": true,
+        "authenticatedArchiveReadback": true,
+        "archiveManifestStatus": "complete",
+        "sensorClocks": {
+          "lidar": {
+            "matched": 240,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          },
+          "radar": {
+            "matched": 240,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          }
+        },
+        "motionEvidence": {
+          "frames": 240,
+          "intervals": 239,
+          "jerkRmsMps3": 1.9687299506212452,
+          "peakAbsJerkMps3": 17.437331812303842,
+          "maxAbsAccelMps2": 2.1636528778445334,
+          "maxThrottleChange": 0.10999999999999999,
+          "maxSpeedMps": 1.5554352535331442,
+          "meanSpeedMps": 1.4549990328943194,
+          "endSpeedMps": 1.5290587920192777,
+          "metric": {
+            "metricId": "control.accel_smoothness",
+            "value": 1.969,
+            "threshold": 5.0,
+            "rule": "le",
+            "result": "passed",
+            "dataStatus": "complete"
+          }
+        },
+        "evaluationVerdict": "incomplete",
+        "failedMetrics": [],
+        "gatewayTraffic": {
+          "admissionRequests": 1,
+          "stopRequests": 4,
+          "advancePeerCount": 1,
+          "stepsSharingSessionStatusCommandConnection": 240,
+          "advanceRequests": 720,
+          "requestsPerAdvance": {
+            "3": 240
+          },
+          "periodicRenewals": 0,
+          "embeddedLeaseConfirmations": 240,
+          "pathCounts": {
+            "GET /api/engine/execution/status": 243,
+            "GET /api/engine/session": 241,
+            "POST /api/engine/execution/command": 241
+          }
+        },
+        "totalWallMs": 9838.228,
+        "stepWallMs": [38.359,38.814,31.748,33.255,32.511,28.427,31.096,31.519,32.056,32.26,32.292,31.578,34.006,33.948,41.118,33.877,66.065,28.362,44.481,31.544,30.407,35.623,28.712,47.164,29.435,34.174,34.729,29.401,26.6,32.453,29.641,31.7,37.764,39.77,38.597,27.933,32.244,25.747,30.996,32.854,31.587,30.914,29.687,64.645,33.721,26.088,44.057,42.873,25.244,33.996,26.483,33.419,29.287,47.378,31.563,31.015,34.319,30.739,31.883,29.182,32.256,30.65,33.757,28.576,31.902,29.372,32.559,47.571,30.363,45.746,31.243,34.589,51.603,27.022,30.706,40.266,40.235,49.719,26.24,41.994,38.527,30.618,30.231,34.981,30.164,28.854,32.812,45.884,49.672,33.066,38.503,38.936,29.983,34.743,29.065,28.743,37.05,58.962,39.329,39.505,31.133,56.341,38.6,44.128,46.187,37.796,30.143,45.838,53.179,26.013,53.124,25.057,40.864,52.154,51.858,47.823,32.806,30.877,29.102,29.409,30.304,40.584,42.113,48.482,49.28,35.239,59.431,28.277,48.401,43.466,31.693,51.916,40.431,32.677,37.728,43.721,28.265,32.774,33.01,50.173,41.943,46.94,40.923,39.768,64.082,29.293,41.89,39.684,32.063,29.636,38.447,37.559,32.296,45.133,36.029,43.655,35.439,41.256,34.177,29.922,29.755,35.29,50.964,41.018,33.901,57.076,32.52,45.534,33.235,32.845,32.256,28.888,35.131,38.436,46.57,37.068,48.078,53.043,27.838,50.917,26.798,32.484,37.281,41.072,36.076,46.778,29.887,54.322,35.246,35.493,32.195,31.887,42.34,32.829,46.855,30.909,32.941,32.51,43.838,31.953,33.781,50.316,49.077,36.97,34.895,29.134,30.34,33.749,29.11,33.181,40.643,38.713,29.124,40.713,22.651,46.985,31.579,30.38,33.547,29.064,31.56,30.645,36.112,45.538,31.321,30.03,31.295,29.801,32.443,30.496,33.563,30.105,30.783,32.357,30.809,37.444,25.418,36.767,63.848,25.131],
+        "firstFrame": 3420,
+        "lastFrame": 3659,
+        "sensorAlgorithmCoverage": {
+          "primingFrames": 1,
+          "appliedFrames": 239,
+          "safeStopFrames": 0,
+          "missingFrames": 0
+        },
+        "lateSteps": [
+          {
+            "step": 17,
+            "frame": 3436,
+            "ms": 66.065,
+            "stages": {
+              "observationMs": 2.249,
+              "leaseMs": 1.601,
+              "commandMs": 52.93,
+              "confirmationMs": 0.211,
+              "platformConfirmationMs": 8.619,
+              "totalMs": 65.988,
+              "provider": {
+                "admissionAndSettingsMs": 25.451,
+                "inputSnapshotMs": 0.035,
+                "algorithmMs": 2.766,
+                "preWriteChecksMs": 0.596,
+                "applyControlAndGuardMs": 0.365,
+                "beforeTickMs": 0.324,
+                "tickAndSnapshotMs": 16.28,
+                "resultMs": 0.141,
+                "totalMs": 45.957
+              }
+            }
+          },
+          {
+            "step": 44,
+            "frame": 3463,
+            "ms": 64.645,
+            "stages": {
+              "observationMs": 3.027,
+              "leaseMs": 1.453,
+              "commandMs": 20.53,
+              "confirmationMs": 0.216,
+              "platformConfirmationMs": 38.949,
+              "totalMs": 64.564,
+              "provider": {
+                "admissionAndSettingsMs": 1.699,
+                "inputSnapshotMs": 0.03,
+                "algorithmMs": 1.991,
+                "preWriteChecksMs": 0.569,
+                "applyControlAndGuardMs": 0.293,
+                "beforeTickMs": 0.158,
+                "tickAndSnapshotMs": 11.058,
+                "resultMs": 0.123,
+                "totalMs": 15.921
+              }
+            }
+          },
+          {
+            "step": 73,
+            "frame": 3492,
+            "ms": 51.603,
+            "stages": {
+              "observationMs": 2.098,
+              "leaseMs": 1.419,
+              "commandMs": 21.953,
+              "confirmationMs": 0.211,
+              "platformConfirmationMs": 25.417,
+              "totalMs": 51.501,
+              "provider": {
+                "admissionAndSettingsMs": 1.013,
+                "inputSnapshotMs": 0.026,
+                "algorithmMs": 1.911,
+                "preWriteChecksMs": 1.463,
+                "applyControlAndGuardMs": 0.259,
+                "beforeTickMs": 0.145,
+                "tickAndSnapshotMs": 12.983,
+                "resultMs": 0.121,
+                "totalMs": 17.921
+              }
+            }
+          },
+          {
+            "step": 98,
+            "frame": 3517,
+            "ms": 58.962,
+            "stages": {
+              "observationMs": 4.738,
+              "leaseMs": 1.786,
+              "commandMs": 45.211,
+              "confirmationMs": 0.151,
+              "platformConfirmationMs": 6.634,
+              "totalMs": 58.869,
+              "provider": {
+                "admissionAndSettingsMs": 17.339,
+                "inputSnapshotMs": 0.031,
+                "algorithmMs": 3.01,
+                "preWriteChecksMs": 0.629,
+                "applyControlAndGuardMs": 0.256,
+                "beforeTickMs": 0.146,
+                "tickAndSnapshotMs": 18.651,
+                "resultMs": 0.136,
+                "totalMs": 40.198
+              }
+            }
+          },
+          {
+            "step": 102,
+            "frame": 3521,
+            "ms": 56.341,
+            "stages": {
+              "observationMs": 2.08,
+              "leaseMs": 1.432,
+              "commandMs": 21.722,
+              "confirmationMs": 0.209,
+              "platformConfirmationMs": 30.415,
+              "totalMs": 56.239,
+              "provider": {
+                "admissionAndSettingsMs": 0.598,
+                "inputSnapshotMs": 0.017,
+                "algorithmMs": 2.011,
+                "preWriteChecksMs": 0.685,
+                "applyControlAndGuardMs": 0.299,
+                "beforeTickMs": 0.19,
+                "tickAndSnapshotMs": 14.002,
+                "resultMs": 0.128,
+                "totalMs": 17.929
+              }
+            }
+          },
+          {
+            "step": 109,
+            "frame": 3528,
+            "ms": 53.179,
+            "stages": {
+              "observationMs": 1.946,
+              "leaseMs": 1.38,
+              "commandMs": 27.442,
+              "confirmationMs": 0.216,
+              "platformConfirmationMs": 21.704,
+              "totalMs": 53.085,
+              "provider": {
+                "admissionAndSettingsMs": 4.394,
+                "inputSnapshotMs": 0.026,
+                "algorithmMs": 1.64,
+                "preWriteChecksMs": 0.472,
+                "applyControlAndGuardMs": 0.259,
+                "beforeTickMs": 0.154,
+                "tickAndSnapshotMs": 11.865,
+                "resultMs": 1.481,
+                "totalMs": 20.29
+              }
+            }
+          },
+          {
+            "step": 111,
+            "frame": 3530,
+            "ms": 53.124,
+            "stages": {
+              "observationMs": 3.352,
+              "leaseMs": 1.55,
+              "commandMs": 35.818,
+              "confirmationMs": 0.282,
+              "platformConfirmationMs": 11.554,
+              "totalMs": 53.014,
+              "provider": {
+                "admissionAndSettingsMs": 0.561,
+                "inputSnapshotMs": 0.022,
+                "algorithmMs": 3.855,
+                "preWriteChecksMs": 0.712,
+                "applyControlAndGuardMs": 0.749,
+                "beforeTickMs": 0.317,
+                "tickAndSnapshotMs": 24.572,
+                "resultMs": 0.129,
+                "totalMs": 30.917
+              }
+            }
+          },
+          {
+            "step": 114,
+            "frame": 3533,
+            "ms": 52.154,
+            "stages": {
+              "observationMs": 17.206,
+              "leaseMs": 10.018,
+              "commandMs": 19.338,
+              "confirmationMs": 0.18,
+              "platformConfirmationMs": 4.955,
+              "totalMs": 52.056,
+              "provider": {
+                "admissionAndSettingsMs": 0.713,
+                "inputSnapshotMs": 0.023,
+                "algorithmMs": 2.532,
+                "preWriteChecksMs": 0.546,
+                "applyControlAndGuardMs": 0.241,
+                "beforeTickMs": 0.27,
+                "tickAndSnapshotMs": 7.025,
+                "resultMs": 0.157,
+                "totalMs": 11.507
+              }
+            }
+          },
+          {
+            "step": 115,
+            "frame": 3534,
+            "ms": 51.858,
+            "stages": {
+              "observationMs": 2.728,
+              "leaseMs": 2.383,
+              "commandMs": 40.195,
+              "confirmationMs": 0.198,
+              "platformConfirmationMs": 5.854,
+              "totalMs": 51.769,
+              "provider": {
+                "admissionAndSettingsMs": 11.513,
+                "inputSnapshotMs": 0.025,
+                "algorithmMs": 2.104,
+                "preWriteChecksMs": 0.62,
+                "applyControlAndGuardMs": 0.288,
+                "beforeTickMs": 0.174,
+                "tickAndSnapshotMs": 16.944,
+                "resultMs": 0.117,
+                "totalMs": 31.783
+              }
+            }
+          },
+          {
+            "step": 127,
+            "frame": 3546,
+            "ms": 59.431,
+            "stages": {
+              "observationMs": 2.263,
+              "leaseMs": 1.401,
+              "commandMs": 42.461,
+              "confirmationMs": 0.209,
+              "platformConfirmationMs": 12.587,
+              "totalMs": 59.27,
+              "provider": {
+                "admissionAndSettingsMs": 16.063,
+                "inputSnapshotMs": 0.027,
+                "algorithmMs": 1.932,
+                "preWriteChecksMs": 0.625,
+                "applyControlAndGuardMs": 0.304,
+                "beforeTickMs": 0.16,
+                "tickAndSnapshotMs": 19.303,
+                "resultMs": 0.178,
+                "totalMs": 38.591
+              }
+            }
+          },
+          {
+            "step": 132,
+            "frame": 3551,
+            "ms": 51.916,
+            "stages": {
+              "observationMs": 2.365,
+              "leaseMs": 2.001,
+              "commandMs": 40.61,
+              "confirmationMs": 0.207,
+              "platformConfirmationMs": 6.161,
+              "totalMs": 51.781,
+              "provider": {
+                "admissionAndSettingsMs": 0.586,
+                "inputSnapshotMs": 0.026,
+                "algorithmMs": 1.893,
+                "preWriteChecksMs": 0.566,
+                "applyControlAndGuardMs": 0.28,
+                "beforeTickMs": 0.16,
+                "tickAndSnapshotMs": 28.781,
+                "resultMs": 0.102,
+                "totalMs": 32.393
+              }
+            }
+          },
+          {
+            "step": 140,
+            "frame": 3559,
+            "ms": 50.173,
+            "stages": {
+              "observationMs": 2.257,
+              "leaseMs": 2.042,
+              "commandMs": 32.151,
+              "confirmationMs": 0.174,
+              "platformConfirmationMs": 13.055,
+              "totalMs": 50.062,
+              "provider": {
+                "admissionAndSettingsMs": 0.917,
+                "inputSnapshotMs": 0.029,
+                "algorithmMs": 2.571,
+                "preWriteChecksMs": 0.572,
+                "applyControlAndGuardMs": 0.302,
+                "beforeTickMs": 0.164,
+                "tickAndSnapshotMs": 23.427,
+                "resultMs": 0.076,
+                "totalMs": 28.06
+              }
+            }
+          },
+          {
+            "step": 145,
+            "frame": 3564,
+            "ms": 64.082,
+            "stages": {
+              "observationMs": 2.109,
+              "leaseMs": 1.622,
+              "commandMs": 52.256,
+              "confirmationMs": 0.228,
+              "platformConfirmationMs": 7.361,
+              "totalMs": 63.977,
+              "provider": {
+                "admissionAndSettingsMs": 0.753,
+                "inputSnapshotMs": 0.021,
+                "algorithmMs": 1.578,
+                "preWriteChecksMs": 0.525,
+                "applyControlAndGuardMs": 0.281,
+                "beforeTickMs": 0.158,
+                "tickAndSnapshotMs": 42.964,
+                "resultMs": 0.188,
+                "totalMs": 46.468
+              }
+            }
+          },
+          {
+            "step": 163,
+            "frame": 3582,
+            "ms": 50.964,
+            "stages": {
+              "observationMs": 2.383,
+              "leaseMs": 18.706,
+              "commandMs": 14.7,
+              "confirmationMs": 0.263,
+              "platformConfirmationMs": 14.366,
+              "totalMs": 50.857,
+              "provider": {
+                "admissionAndSettingsMs": 0.609,
+                "inputSnapshotMs": 0.022,
+                "algorithmMs": 1.58,
+                "preWriteChecksMs": 0.496,
+                "applyControlAndGuardMs": 0.264,
+                "beforeTickMs": 0.152,
+                "tickAndSnapshotMs": 7.281,
+                "resultMs": 0.11,
+                "totalMs": 10.513
+              }
+            }
+          },
+          {
+            "step": 166,
+            "frame": 3585,
+            "ms": 57.076,
+            "stages": {
+              "observationMs": 2.08,
+              "leaseMs": 1.492,
+              "commandMs": 45.651,
+              "confirmationMs": 0.176,
+              "platformConfirmationMs": 7.238,
+              "totalMs": 56.972,
+              "provider": {
+                "admissionAndSettingsMs": 0.539,
+                "inputSnapshotMs": 0.02,
+                "algorithmMs": 1.463,
+                "preWriteChecksMs": 0.713,
+                "applyControlAndGuardMs": 0.329,
+                "beforeTickMs": 0.196,
+                "tickAndSnapshotMs": 26.075,
+                "resultMs": 12.278,
+                "totalMs": 41.614
+              }
+            }
+          },
+          {
+            "step": 178,
+            "frame": 3597,
+            "ms": 53.043,
+            "stages": {
+              "observationMs": 2.431,
+              "leaseMs": 1.518,
+              "commandMs": 35.751,
+              "confirmationMs": 0.226,
+              "platformConfirmationMs": 12.597,
+              "totalMs": 52.936,
+              "provider": {
+                "admissionAndSettingsMs": 6.674,
+                "inputSnapshotMs": 0.035,
+                "algorithmMs": 16.789,
+                "preWriteChecksMs": 1.543,
+                "applyControlAndGuardMs": 0.388,
+                "beforeTickMs": 0.309,
+                "tickAndSnapshotMs": 5.158,
+                "resultMs": 0.109,
+                "totalMs": 31.005
+              }
+            }
+          },
+          {
+            "step": 180,
+            "frame": 3599,
+            "ms": 50.917,
+            "stages": {
+              "observationMs": 2.336,
+              "leaseMs": 1.552,
+              "commandMs": 18.659,
+              "confirmationMs": 0.215,
+              "platformConfirmationMs": 27.658,
+              "totalMs": 50.805,
+              "provider": {
+                "admissionAndSettingsMs": 1.733,
+                "inputSnapshotMs": 0.026,
+                "algorithmMs": 2.237,
+                "preWriteChecksMs": 0.599,
+                "applyControlAndGuardMs": 0.279,
+                "beforeTickMs": 0.162,
+                "tickAndSnapshotMs": 8.927,
+                "resultMs": 0.118,
+                "totalMs": 14.081
+              }
+            }
+          },
+          {
+            "step": 188,
+            "frame": 3607,
+            "ms": 54.322,
+            "stages": {
+              "observationMs": 3.363,
+              "leaseMs": 7.167,
+              "commandMs": 37.782,
+              "confirmationMs": 0.188,
+              "platformConfirmationMs": 5.337,
+              "totalMs": 54.209,
+              "provider": {
+                "admissionAndSettingsMs": 0.638,
+                "inputSnapshotMs": 0.015,
+                "algorithmMs": 1.657,
+                "preWriteChecksMs": 0.947,
+                "applyControlAndGuardMs": 0.356,
+                "beforeTickMs": 0.227,
+                "tickAndSnapshotMs": 29.759,
+                "resultMs": 0.19,
+                "totalMs": 33.789
+              }
+            }
+          },
+          {
+            "step": 202,
+            "frame": 3621,
+            "ms": 50.316,
+            "stages": {
+              "observationMs": 2.255,
+              "leaseMs": 1.594,
+              "commandMs": 32.628,
+              "confirmationMs": 0.202,
+              "platformConfirmationMs": 13.127,
+              "totalMs": 50.202,
+              "provider": {
+                "admissionAndSettingsMs": 0.571,
+                "inputSnapshotMs": 0.021,
+                "algorithmMs": 4.279,
+                "preWriteChecksMs": 0.66,
+                "applyControlAndGuardMs": 0.331,
+                "beforeTickMs": 0.394,
+                "tickAndSnapshotMs": 20.734,
+                "resultMs": 0.13,
+                "totalMs": 27.12
+              }
+            }
+          },
+          {
+            "step": 239,
+            "frame": 3658,
+            "ms": 63.848,
+            "stages": {
+              "observationMs": 13.949,
+              "leaseMs": 1.605,
+              "commandMs": 36.767,
+              "confirmationMs": 0.223,
+              "platformConfirmationMs": 10.864,
+              "totalMs": 63.742,
+              "provider": {
+                "admissionAndSettingsMs": 1.71,
+                "inputSnapshotMs": 0.029,
+                "algorithmMs": 1.837,
+                "preWriteChecksMs": 0.794,
+                "applyControlAndGuardMs": 0.26,
+                "beforeTickMs": 0.148,
+                "tickAndSnapshotMs": 27.881,
+                "resultMs": 0.122,
+                "totalMs": 32.78
+              }
+            }
+          }
+        ]
+      },
+      "staleFrame": {
+        "completedSteps": 7,
+        "lastError": "algorithm-response-invalid",
+        "staleFaultBrake": 1.0,
+        "replaySurvivesManagementRestart": true,
+        "sensorClocks": {
+          "lidar": {
+            "matched": 7,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          },
+          "radar": {
+            "matched": 7,
+            "maxErrorSec": 0.0,
+            "lastFrameMatched": true
+          }
+        },
+        "stepWallMs": [44.013,36.138,30.125,30.642,31.494,29.55,31.199],
+        "staleFrameRunId": "c32d8edd-b133-4fbc-bc61-54499a8004cb"
+      }
+    }
+  ],
+  "resultSha256": "3737a8e9ea1f97d795f69673fa4b7a6d6c9d1f85dea706edc31b8490e6f0bb17",
+  "sourceEvidenceDirectory": "%TEMP%/hil-p0-20261214-25800",
+  "limitations": [
+    "NullRHI without camera",
+    "deterministic smooth low-speed test controller",
+    "not ECU or physical sensor accuracy validation"
+  ],
+  "diagnosticTrials": [
+    {
+      "originalSha256": "28e7d7c4abe0b6a7524616df9e3ce03033f7da9227c583be7008cb4c2d568392",
+      "port": 25700,
+      "stage": "complete",
+      "workers": 0,
+      "exitCode": 1,
+      "startedAt": "2026-12-14T09:58:49.255502+08:00",
+      "finishedAt": "2026-12-14T09:59:37.541844+08:00",
+      "runId": "98ca1b8f-3d76-4560-9575-934602586c1b",
+      "confirmedStepWallMs": {
+        "count": 240,
+        "median": 31.278,
+        "p95": 45.224,
+        "max": 72.662,
+        "over50ms": 7
+      },
+      "effectiveFullLoopHz": 27.351007098270113,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "stepsSharingSessionStatusCommandConnection": 240,
+        "advanceRequests": 720,
+        "requestsPerAdvance": {
+          "3": 240
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 240,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 243,
+          "GET /api/engine/session": 241,
+          "POST /api/engine/execution/command": 241
+        }
+      },
+      "realTime20Hz": false,
+      "replaySurvivesManagementRestart": true,
+      "observationMs": {
+        "count": 240,
+        "median": 2.9405,
+        "p95": 4.339,
+        "max": 12.293,
+        "over50ms": 0
+      },
+      "maxAdvanceStagesMs": {
+        "asgiInput": 1.5335,
+        "bodyValidation": 0.2223,
+        "admission": 1.7193,
+        "nativeDispatch": 2.2527,
+        "workerGuard": 2.6593,
+        "provider": 59.1988,
+        "receiptAndResume": 10.3529,
+        "responseEncoding": 2.1656,
+        "preWriteSettings": 7.639,
+        "inputSettings": 42.372,
+        "httpDispatch": 1.9268,
+        "httpExchange": 4.8579,
+        "httpResume": 6.4316
+      },
+      "maxCheckpointMs": {
+        "dispatchAndValidation": 2.2014,
+        "workerQueue": 1.3538,
+        "archivePreparation": 0.99,
+        "encode": 0.5511,
+        "openTemp": 9.4556,
+        "writeFlush": 9.7127,
+        "fileSync": 4.1593,
+        "closeTemp": 0.7396,
+        "replace": 9.5415,
+        "appendComplete": 0.2841,
+        "resume": 8.298,
+        "complete": 0.1765
+      },
+      "lateSteps": [
+        {
+          "step": 29,
+          "ms": 55.786,
+          "frame": 4765,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.6752,
+            "workerQueue": 0.2723,
+            "archivePreparation": 0.4489,
+            "encode": 0.0842,
+            "openTemp": 2.0762,
+            "writeFlush": 0.1856,
+            "fileSync": 3.6139,
+            "closeTemp": 0.1949,
+            "replace": 2.1785,
+            "appendComplete": 0.0291,
+            "resume": 0.2957,
+            "complete": 0.0599
+          },
+          "advanceMs": {
+            "asgiInput": 0.4987,
+            "bodyValidation": 0.1722,
+            "admission": 0.4698,
+            "nativeDispatch": 0.1139,
+            "workerGuard": 0.1943,
+            "provider": 26.3292,
+            "receiptAndResume": 1.0971,
+            "responseEncoding": 0.7485,
+            "preWriteSettings": 0.1927,
+            "inputSettings": 0.2948,
+            "httpDispatch": 0.0754,
+            "httpExchange": 0.9949,
+            "httpResume": 0.0467
+          }
+        },
+        {
+          "step": 38,
+          "ms": 55.979,
+          "frame": 4774,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3327,
+            "workerQueue": 0.0863,
+            "archivePreparation": 0.3908,
+            "encode": 0.0826,
+            "openTemp": 7.9931,
+            "writeFlush": 0.3215,
+            "fileSync": 0.6369,
+            "closeTemp": 0.1335,
+            "replace": 1.4545,
+            "appendComplete": 0.0228,
+            "resume": 0.24,
+            "complete": 0.0318
+          },
+          "advanceMs": {
+            "asgiInput": 0.3049,
+            "bodyValidation": 0.0526,
+            "admission": 0.3997,
+            "nativeDispatch": 0.1042,
+            "workerGuard": 0.1981,
+            "provider": 36.1021,
+            "receiptAndResume": 1.1382,
+            "responseEncoding": 0.6743,
+            "preWriteSettings": 0.3232,
+            "inputSettings": 0.5337,
+            "httpDispatch": 0.4661,
+            "httpExchange": 1.2704,
+            "httpResume": 6.4316
+          }
+        },
+        {
+          "step": 155,
+          "ms": 60.137,
+          "frame": 4891,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3637,
+            "workerQueue": 0.1129,
+            "archivePreparation": 0.4416,
+            "encode": 0.1001,
+            "openTemp": 1.2786,
+            "writeFlush": 0.3347,
+            "fileSync": 0.7484,
+            "closeTemp": 0.1454,
+            "replace": 1.656,
+            "appendComplete": 0.0284,
+            "resume": 0.2698,
+            "complete": 0.0296
+          },
+          "advanceMs": {
+            "asgiInput": 0.3894,
+            "bodyValidation": 0.0541,
+            "admission": 0.5413,
+            "nativeDispatch": 0.1052,
+            "workerGuard": 0.1997,
+            "provider": 46.1466,
+            "receiptAndResume": 0.9079,
+            "responseEncoding": 0.6713,
+            "preWriteSettings": 0.2628,
+            "inputSettings": 0.4744,
+            "httpDispatch": 0.109,
+            "httpExchange": 1.102,
+            "httpResume": 0.0529
+          }
+        },
+        {
+          "step": 156,
+          "ms": 72.662,
+          "frame": 4892,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4832,
+            "workerQueue": 0.085,
+            "archivePreparation": 0.3338,
+            "encode": 0.074,
+            "openTemp": 1.4177,
+            "writeFlush": 0.2645,
+            "fileSync": 0.7201,
+            "closeTemp": 0.136,
+            "replace": 2.0069,
+            "appendComplete": 0.0283,
+            "resume": 0.29,
+            "complete": 0.0327
+          },
+          "advanceMs": {
+            "asgiInput": 0.226,
+            "bodyValidation": 0.0461,
+            "admission": 0.3415,
+            "nativeDispatch": 0.0895,
+            "workerGuard": 0.177,
+            "provider": 59.1988,
+            "receiptAndResume": 1.0004,
+            "responseEncoding": 0.8016,
+            "preWriteSettings": 0.3554,
+            "inputSettings": 42.372,
+            "httpDispatch": 0.0766,
+            "httpExchange": 2.1323,
+            "httpResume": 0.0787
+          }
+        },
+        {
+          "step": 174,
+          "ms": 66.563,
+          "frame": 4910,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3283,
+            "workerQueue": 0.0839,
+            "archivePreparation": 0.3464,
+            "encode": 0.0804,
+            "openTemp": 1.1579,
+            "writeFlush": 9.7127,
+            "fileSync": 1.756,
+            "closeTemp": 0.179,
+            "replace": 2.2187,
+            "appendComplete": 0.0276,
+            "resume": 8.298,
+            "complete": 0.0325
+          },
+          "advanceMs": {
+            "asgiInput": 0.2862,
+            "bodyValidation": 0.0519,
+            "admission": 0.3991,
+            "nativeDispatch": 0.1056,
+            "workerGuard": 0.1872,
+            "provider": 25.0166,
+            "receiptAndResume": 9.7876,
+            "responseEncoding": 0.642,
+            "preWriteSettings": 0.1896,
+            "inputSettings": 0.3034,
+            "httpDispatch": 0.0719,
+            "httpExchange": 0.916,
+            "httpResume": 0.0468
+          }
+        },
+        {
+          "step": 183,
+          "ms": 63.179,
+          "frame": 4919,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3729,
+            "workerQueue": 0.144,
+            "archivePreparation": 0.4472,
+            "encode": 0.0842,
+            "openTemp": 1.4559,
+            "writeFlush": 0.2342,
+            "fileSync": 3.8734,
+            "closeTemp": 0.1579,
+            "replace": 9.5415,
+            "appendComplete": 0.0362,
+            "resume": 0.3451,
+            "complete": 0.0608
+          },
+          "advanceMs": {
+            "asgiInput": 0.3004,
+            "bodyValidation": 0.0505,
+            "admission": 0.3765,
+            "nativeDispatch": 0.0986,
+            "workerGuard": 0.1884,
+            "provider": 38.0074,
+            "receiptAndResume": 1.0075,
+            "responseEncoding": 0.6823,
+            "preWriteSettings": 7.639,
+            "inputSettings": 0.2674,
+            "httpDispatch": 0.0657,
+            "httpExchange": 1.3451,
+            "httpResume": 0.0398
+          }
+        },
+        {
+          "step": 187,
+          "ms": 50.593,
+          "frame": 4923,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3508,
+            "workerQueue": 0.0913,
+            "archivePreparation": 0.3799,
+            "encode": 0.1144,
+            "openTemp": 2.3402,
+            "writeFlush": 0.29,
+            "fileSync": 1.3432,
+            "closeTemp": 0.1778,
+            "replace": 1.9859,
+            "appendComplete": 0.0315,
+            "resume": 0.2992,
+            "complete": 0.038
+          },
+          "advanceMs": {
+            "asgiInput": 1.5335,
+            "bodyValidation": 0.0911,
+            "admission": 0.6154,
+            "nativeDispatch": 0.1549,
+            "workerGuard": 0.205,
+            "provider": 30.2636,
+            "receiptAndResume": 3.5708,
+            "responseEncoding": 1.0122,
+            "preWriteSettings": 2.3862,
+            "inputSettings": 13.0856,
+            "httpDispatch": 0.3408,
+            "httpExchange": 4.8579,
+            "httpResume": 0.0552
+          }
+        }
+      ]
+    },
+    {
+      "originalSha256": "11a5336de3ad4159210459b1764538975c540aa95edade2d26d19fd5bee51808",
+      "port": 25710,
+      "stage": "complete",
+      "workers": 4,
+      "exitCode": 1,
+      "startedAt": "2026-12-14T10:11:24.659423+08:00",
+      "finishedAt": "2026-12-14T10:12:13.769436+08:00",
+      "runId": "9c314cdf-1e03-497f-a58b-da23048c4c8c",
+      "confirmedStepWallMs": {
+        "count": 240,
+        "median": 31.059,
+        "p95": 38.891,
+        "max": 60.075,
+        "over50ms": 1
+      },
+      "effectiveFullLoopHz": 28.306509966545246,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "stepsSharingSessionStatusCommandConnection": 240,
+        "advanceRequests": 720,
+        "requestsPerAdvance": {
+          "3": 240
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 240,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 243,
+          "GET /api/engine/session": 241,
+          "POST /api/engine/execution/command": 241
+        }
+      },
+      "realTime20Hz": false,
+      "replaySurvivesManagementRestart": true,
+      "observationMs": {
+        "count": 240,
+        "median": 2.8495,
+        "p95": 3.62,
+        "max": 11.974,
+        "over50ms": 0
+      },
+      "maxAdvanceStagesMs": {
+        "asgiInput": 0.5675,
+        "bodyValidation": 0.1015,
+        "admission": 1.0211,
+        "nativeDispatch": 1.3921,
+        "workerGuard": 1.1948,
+        "provider": 45.4119,
+        "receiptAndResume": 5.0583,
+        "responseEncoding": 1.1606,
+        "preWriteSettings": 3.1238,
+        "nativeTick": 21.4633,
+        "postTickSnapshot": 0.9413,
+        "inputSettings": 34.2949,
+        "httpDispatch": 1.0968,
+        "httpExchange": 2.4017,
+        "httpResume": 4.6739
+      },
+      "maxCheckpointMs": {
+        "dispatchAndValidation": 1.1356,
+        "workerQueue": 0.7956,
+        "archivePreparation": 3.7601,
+        "encode": 0.4768,
+        "openTemp": 9.8703,
+        "writeFlush": 3.7974,
+        "fileSync": 10.8551,
+        "closeTemp": 0.548,
+        "replace": 9.7351,
+        "appendComplete": 0.1016,
+        "resume": 3.4065,
+        "complete": 0.3118
+      },
+      "lateSteps": [
+        {
+          "step": 193,
+          "ms": 60.075,
+          "frame": 4943,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3291,
+            "workerQueue": 0.0906,
+            "archivePreparation": 0.3392,
+            "encode": 0.0758,
+            "openTemp": 1.3917,
+            "writeFlush": 0.2171,
+            "fileSync": 1.2714,
+            "closeTemp": 0.1824,
+            "replace": 2.6328,
+            "appendComplete": 0.0436,
+            "resume": 0.3979,
+            "complete": 0.0416
+          },
+          "advanceMs": {
+            "asgiInput": 0.2125,
+            "bodyValidation": 0.0454,
+            "admission": 0.3728,
+            "nativeDispatch": 0.1136,
+            "workerGuard": 0.1519,
+            "provider": 45.4119,
+            "receiptAndResume": 1.0967,
+            "responseEncoding": 0.7471,
+            "preWriteSettings": 0.5805,
+            "nativeTick": 7.3744,
+            "postTickSnapshot": 0.0075,
+            "inputSettings": 34.2949,
+            "httpDispatch": 0.084,
+            "httpExchange": 1.35,
+            "httpResume": 0.0651
+          }
+        }
+      ]
+    },
+    {
+      "originalSha256": "c7c4bbf6d174d32d5b8803a9a067d8e922818af31be196cd031dc803a38881f8",
+      "port": 25720,
+      "stage": "complete",
+      "workers": 0,
+      "exitCode": 1,
+      "startedAt": "2026-12-14T10:15:17.879392+08:00",
+      "finishedAt": "2026-12-14T10:16:06.108656+08:00",
+      "runId": "c160c069-6609-4a2d-a5ed-23ff90009c64",
+      "confirmedStepWallMs": {
+        "count": 240,
+        "median": 31.5395,
+        "p95": 44.546,
+        "max": 135.248,
+        "over50ms": 3
+      },
+      "effectiveFullLoopHz": 27.234490666796788,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "stepsSharingSessionStatusCommandConnection": 240,
+        "advanceRequests": 720,
+        "requestsPerAdvance": {
+          "3": 240
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 240,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 243,
+          "GET /api/engine/session": 241,
+          "POST /api/engine/execution/command": 241
+        }
+      },
+      "realTime20Hz": false,
+      "replaySurvivesManagementRestart": true,
+      "observationMs": {
+        "count": 240,
+        "median": 2.867,
+        "p95": 3.551,
+        "max": 7.943,
+        "over50ms": 0
+      },
+      "maxAdvanceStagesMs": {
+        "asgiInput": 0.6539,
+        "bodyValidation": 0.0874,
+        "admission": 0.7458,
+        "nativeDispatch": 0.6802,
+        "workerGuard": 0.6953,
+        "provider": 33.903,
+        "receiptAndResume": 6.9369,
+        "responseEncoding": 3.909,
+        "preWriteSettings": 6.1212,
+        "nativeTick": 24.8361,
+        "postTickSnapshot": 0.1882,
+        "inputSettings": 16.6362,
+        "httpDispatch": 4.4511,
+        "httpExchange": 2.9717,
+        "httpResume": 7.2254
+      },
+      "maxCheckpointMs": {
+        "dispatchAndValidation": 3.0437,
+        "workerQueue": 2.9329,
+        "archivePreparation": 0.6037,
+        "encode": 0.1695,
+        "openTemp": 12.2115,
+        "writeFlush": 6.2064,
+        "fileSync": 100.8759,
+        "closeTemp": 0.3623,
+        "replace": 9.1568,
+        "appendComplete": 0.3769,
+        "resume": 2.0786,
+        "complete": 4.0685
+      },
+      "lateSteps": [
+        {
+          "step": 65,
+          "ms": 135.248,
+          "frame": 4624,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3631,
+            "workerQueue": 0.112,
+            "archivePreparation": 0.4122,
+            "encode": 0.0828,
+            "openTemp": 2.152,
+            "writeFlush": 0.2443,
+            "fileSync": 100.8759,
+            "closeTemp": 0.1456,
+            "replace": 2.1051,
+            "appendComplete": 0.03,
+            "resume": 0.2742,
+            "complete": 0.0343
+          },
+          "advanceMs": {
+            "asgiInput": 0.2815,
+            "bodyValidation": 0.0452,
+            "admission": 0.3495,
+            "nativeDispatch": 0.0974,
+            "workerGuard": 0.1471,
+            "provider": 17.9562,
+            "receiptAndResume": 1.481,
+            "responseEncoding": 2.3425,
+            "preWriteSettings": 0.2253,
+            "nativeTick": 14.9245,
+            "postTickSnapshot": 0.0116,
+            "inputSettings": 0.3259,
+            "httpDispatch": 0.0665,
+            "httpExchange": 0.8437,
+            "httpResume": 0.0462
+          }
+        },
+        {
+          "step": 68,
+          "ms": 53.841,
+          "frame": 4627,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3626,
+            "workerQueue": 0.0899,
+            "archivePreparation": 0.3716,
+            "encode": 0.085,
+            "openTemp": 10.8569,
+            "writeFlush": 0.3308,
+            "fileSync": 16.6692,
+            "closeTemp": 0.1724,
+            "replace": 2.2853,
+            "appendComplete": 0.0327,
+            "resume": 0.3305,
+            "complete": 0.0344
+          },
+          "advanceMs": {
+            "asgiInput": 0.3245,
+            "bodyValidation": 0.0524,
+            "admission": 0.4092,
+            "nativeDispatch": 0.1194,
+            "workerGuard": 0.1612,
+            "provider": 13.7238,
+            "receiptAndResume": 0.9566,
+            "responseEncoding": 0.636,
+            "preWriteSettings": 0.2843,
+            "nativeTick": 10.2804,
+            "postTickSnapshot": 0.0102,
+            "inputSettings": 0.3426,
+            "httpDispatch": 0.1196,
+            "httpExchange": 1.1823,
+            "httpResume": 0.0514
+          }
+        },
+        {
+          "step": 115,
+          "ms": 53.043,
+          "frame": 4674,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3695,
+            "workerQueue": 0.0997,
+            "archivePreparation": 0.417,
+            "encode": 0.084,
+            "openTemp": 5.4018,
+            "writeFlush": 0.27,
+            "fileSync": 1.4967,
+            "closeTemp": 0.1734,
+            "replace": 2.0893,
+            "appendComplete": 0.0274,
+            "resume": 0.3296,
+            "complete": 0.059
+          },
+          "advanceMs": {
+            "asgiInput": 0.2974,
+            "bodyValidation": 0.0528,
+            "admission": 0.3836,
+            "nativeDispatch": 0.1007,
+            "workerGuard": 0.1905,
+            "provider": 33.8268,
+            "receiptAndResume": 0.9684,
+            "responseEncoding": 0.6653,
+            "preWriteSettings": 0.2936,
+            "nativeTick": 13.6616,
+            "postTickSnapshot": 0.0408,
+            "inputSettings": 15.6537,
+            "httpDispatch": 0.0829,
+            "httpExchange": 1.4957,
+            "httpResume": 0.0482
+          }
+        }
+      ]
+    },
+    {
+      "originalSha256": "5ca9c9749eb5172ab5e09354b0e9f54d4cf2d245373c73b79b850fc24764ce32",
+      "port": 25730,
+      "stage": "complete",
+      "workers": 2,
+      "exitCode": 1,
+      "startedAt": "2026-12-14T10:16:35.845564+08:00",
+      "finishedAt": "2026-12-14T10:17:31.383118+08:00",
+      "runId": "08ec7c4d-09ec-4fc7-ba64-dec2696fea7d",
+      "confirmedStepWallMs": {
+        "count": 240,
+        "median": 32.1145,
+        "p95": 48.228,
+        "max": 82.222,
+        "over50ms": 11
+      },
+      "effectiveFullLoopHz": 25.94826305570638,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "stepsSharingSessionStatusCommandConnection": 240,
+        "advanceRequests": 720,
+        "requestsPerAdvance": {
+          "3": 240
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 240,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 243,
+          "GET /api/engine/session": 241,
+          "POST /api/engine/execution/command": 241
+        }
+      },
+      "realTime20Hz": false,
+      "replaySurvivesManagementRestart": true,
+      "observationMs": {
+        "count": 240,
+        "median": 3.6145,
+        "p95": 5.807,
+        "max": 11.495,
+        "over50ms": 0
+      },
+      "maxAdvanceStagesMs": {
+        "asgiInput": 1.2716,
+        "bodyValidation": 0.3377,
+        "admission": 1.2698,
+        "nativeDispatch": 4.0481,
+        "workerGuard": 1.3036,
+        "provider": 59.1296,
+        "receiptAndResume": 12.6511,
+        "responseEncoding": 8.2524,
+        "preWriteSettings": 16.5908,
+        "nativeTick": 28.0595,
+        "postTickSnapshot": 1.1384,
+        "inputSettings": 20.9705,
+        "httpDispatch": 16.6356,
+        "httpExchange": 16.8883,
+        "httpResume": 2.1827
+      },
+      "maxCheckpointMs": {
+        "dispatchAndValidation": 3.1782,
+        "workerQueue": 0.9559,
+        "archivePreparation": 2.6353,
+        "encode": 0.2971,
+        "openTemp": 10.494,
+        "writeFlush": 6.796,
+        "fileSync": 14.3889,
+        "closeTemp": 4.8998,
+        "replace": 9.1976,
+        "appendComplete": 0.6839,
+        "resume": 4.9701,
+        "complete": 0.2254
+      },
+      "lateSteps": [
+        {
+          "step": 2,
+          "ms": 68.655,
+          "frame": 3405,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4851,
+            "workerQueue": 0.1259,
+            "archivePreparation": 0.5579,
+            "encode": 0.1071,
+            "openTemp": 1.6849,
+            "writeFlush": 0.2875,
+            "fileSync": 0.7597,
+            "closeTemp": 0.2621,
+            "replace": 1.89,
+            "appendComplete": 0.0388,
+            "resume": 0.3259,
+            "complete": 0.0518
+          },
+          "advanceMs": {
+            "asgiInput": 0.395,
+            "bodyValidation": 0.0655,
+            "admission": 0.5265,
+            "nativeDispatch": 0.1459,
+            "workerGuard": 0.2066,
+            "provider": 51.7162,
+            "receiptAndResume": 1.1598,
+            "responseEncoding": 0.8477,
+            "preWriteSettings": 0.3356,
+            "nativeTick": 12.0218,
+            "postTickSnapshot": 0.0098,
+            "inputSettings": 3.4509,
+            "httpDispatch": 16.6356,
+            "httpExchange": 16.8883,
+            "httpResume": 0.1058
+          }
+        },
+        {
+          "step": 17,
+          "ms": 50.039,
+          "frame": 3420,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4456,
+            "workerQueue": 0.1121,
+            "archivePreparation": 0.5614,
+            "encode": 0.1168,
+            "openTemp": 1.2669,
+            "writeFlush": 0.3018,
+            "fileSync": 0.879,
+            "closeTemp": 0.2196,
+            "replace": 1.5977,
+            "appendComplete": 0.0256,
+            "resume": 0.4567,
+            "complete": 0.0411
+          },
+          "advanceMs": {
+            "asgiInput": 0.3783,
+            "bodyValidation": 0.065,
+            "admission": 0.6029,
+            "nativeDispatch": 0.2416,
+            "workerGuard": 0.2873,
+            "provider": 28.1252,
+            "receiptAndResume": 1.6787,
+            "responseEncoding": 0.9604,
+            "preWriteSettings": 0.3007,
+            "nativeTick": 20.9948,
+            "postTickSnapshot": 0.0395,
+            "inputSettings": 0.7126,
+            "httpDispatch": 2.5755,
+            "httpExchange": 1.5853,
+            "httpResume": 0.0797
+          }
+        },
+        {
+          "step": 58,
+          "ms": 59.397,
+          "frame": 3461,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4812,
+            "workerQueue": 0.1371,
+            "archivePreparation": 0.6824,
+            "encode": 0.1187,
+            "openTemp": 1.6167,
+            "writeFlush": 0.5488,
+            "fileSync": 1.3887,
+            "closeTemp": 0.2363,
+            "replace": 2.4362,
+            "appendComplete": 0.0354,
+            "resume": 0.4953,
+            "complete": 0.04
+          },
+          "advanceMs": {
+            "asgiInput": 0.4014,
+            "bodyValidation": 0.0656,
+            "admission": 0.5157,
+            "nativeDispatch": 0.4893,
+            "workerGuard": 0.2152,
+            "provider": 22.7292,
+            "receiptAndResume": 10.7052,
+            "responseEncoding": 0.9798,
+            "preWriteSettings": 0.2336,
+            "nativeTick": 19.4287,
+            "postTickSnapshot": 0.0124,
+            "inputSettings": 0.3193,
+            "httpDispatch": 0.0724,
+            "httpExchange": 1.0702,
+            "httpResume": 0.0489
+          }
+        },
+        {
+          "step": 59,
+          "ms": 50.572,
+          "frame": 3462,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.3868,
+            "workerQueue": 0.1216,
+            "archivePreparation": 0.3733,
+            "encode": 0.0903,
+            "openTemp": 0.8684,
+            "writeFlush": 0.2001,
+            "fileSync": 1.0107,
+            "closeTemp": 0.2182,
+            "replace": 2.0772,
+            "appendComplete": 0.0332,
+            "resume": 0.3243,
+            "complete": 0.0495
+          },
+          "advanceMs": {
+            "asgiInput": 0.3674,
+            "bodyValidation": 0.0647,
+            "admission": 0.5024,
+            "nativeDispatch": 0.3119,
+            "workerGuard": 0.1963,
+            "provider": 33.8019,
+            "receiptAndResume": 1.1896,
+            "responseEncoding": 0.8188,
+            "preWriteSettings": 0.372,
+            "nativeTick": 11.0443,
+            "postTickSnapshot": 0.0079,
+            "inputSettings": 17.5621,
+            "httpDispatch": 0.8557,
+            "httpExchange": 2.2501,
+            "httpResume": 0.0721
+          }
+        },
+        {
+          "step": 69,
+          "ms": 61.641,
+          "frame": 3472,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4172,
+            "workerQueue": 0.1027,
+            "archivePreparation": 0.448,
+            "encode": 0.1777,
+            "openTemp": 1.3757,
+            "writeFlush": 1.2746,
+            "fileSync": 1.1302,
+            "closeTemp": 0.1868,
+            "replace": 1.6748,
+            "appendComplete": 0.0306,
+            "resume": 2.0543,
+            "complete": 0.0378
+          },
+          "advanceMs": {
+            "asgiInput": 0.3661,
+            "bodyValidation": 0.0559,
+            "admission": 0.4164,
+            "nativeDispatch": 0.1083,
+            "workerGuard": 0.2035,
+            "provider": 30.2745,
+            "receiptAndResume": 12.6511,
+            "responseEncoding": 0.8652,
+            "preWriteSettings": 0.3754,
+            "nativeTick": 15.7236,
+            "postTickSnapshot": 0.0104,
+            "inputSettings": 10.2953,
+            "httpDispatch": 0.4579,
+            "httpExchange": 1.6991,
+            "httpResume": 0.0936
+          }
+        },
+        {
+          "step": 90,
+          "ms": 53.772,
+          "frame": 3493,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4162,
+            "workerQueue": 0.107,
+            "archivePreparation": 0.4374,
+            "encode": 0.103,
+            "openTemp": 1.14,
+            "writeFlush": 0.2613,
+            "fileSync": 0.7527,
+            "closeTemp": 0.1632,
+            "replace": 1.7605,
+            "appendComplete": 0.0333,
+            "resume": 0.3089,
+            "complete": 0.0359
+          },
+          "advanceMs": {
+            "asgiInput": 0.3988,
+            "bodyValidation": 0.068,
+            "admission": 0.5168,
+            "nativeDispatch": 0.1502,
+            "workerGuard": 0.2063,
+            "provider": 34.8898,
+            "receiptAndResume": 1.7561,
+            "responseEncoding": 0.8931,
+            "preWriteSettings": 0.4332,
+            "nativeTick": 17.4998,
+            "postTickSnapshot": 0.0116,
+            "inputSettings": 12.6019,
+            "httpDispatch": 0.0733,
+            "httpExchange": 1.7206,
+            "httpResume": 0.1686
+          }
+        },
+        {
+          "step": 93,
+          "ms": 50.664,
+          "frame": 3496,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4379,
+            "workerQueue": 0.4545,
+            "archivePreparation": 0.4136,
+            "encode": 0.081,
+            "openTemp": 0.6991,
+            "writeFlush": 0.1841,
+            "fileSync": 0.8005,
+            "closeTemp": 0.1578,
+            "replace": 1.4629,
+            "appendComplete": 0.0245,
+            "resume": 4.9701,
+            "complete": 0.0388
+          },
+          "advanceMs": {
+            "asgiInput": 0.3799,
+            "bodyValidation": 0.0695,
+            "admission": 0.4998,
+            "nativeDispatch": 0.1516,
+            "workerGuard": 0.2401,
+            "provider": 30.7661,
+            "receiptAndResume": 1.2586,
+            "responseEncoding": 0.9914,
+            "preWriteSettings": 0.3035,
+            "nativeTick": 10.2867,
+            "postTickSnapshot": 0.0108,
+            "inputSettings": 15.9982,
+            "httpDispatch": 0.5319,
+            "httpExchange": 1.7693,
+            "httpResume": 0.0498
+          }
+        },
+        {
+          "step": 138,
+          "ms": 82.222,
+          "frame": 3541,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.4481,
+            "workerQueue": 0.1382,
+            "archivePreparation": 0.5526,
+            "encode": 0.0952,
+            "openTemp": 1.3472,
+            "writeFlush": 0.3099,
+            "fileSync": 1.6341,
+            "closeTemp": 0.167,
+            "replace": 1.8323,
+            "appendComplete": 0.0284,
+            "resume": 0.3287,
+            "complete": 0.0367
+          },
+          "advanceMs": {
+            "asgiInput": 0.3265,
+            "bodyValidation": 0.0572,
+            "admission": 0.4451,
+            "nativeDispatch": 0.1169,
+            "workerGuard": 0.1978,
+            "provider": 59.1296,
+            "receiptAndResume": 4.8352,
+            "responseEncoding": 3.2632,
+            "preWriteSettings": 16.5908,
+            "nativeTick": 18.8842,
+            "postTickSnapshot": 0.0117,
+            "inputSettings": 20.9705,
+            "httpDispatch": 0.0812,
+            "httpExchange": 1.0036,
+            "httpResume": 0.0597
+          }
+        },
+        {
+          "step": 182,
+          "ms": 51.142,
+          "frame": 3585,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.6151,
+            "workerQueue": 0.1373,
+            "archivePreparation": 0.3925,
+            "encode": 0.1439,
+            "openTemp": 1.2777,
+            "writeFlush": 0.3029,
+            "fileSync": 0.951,
+            "closeTemp": 4.8998,
+            "replace": 1.8259,
+            "appendComplete": 0.0345,
+            "resume": 0.2873,
+            "complete": 0.037
+          },
+          "advanceMs": {
+            "asgiInput": 0.3484,
+            "bodyValidation": 0.0622,
+            "admission": 0.4872,
+            "nativeDispatch": 0.2782,
+            "workerGuard": 0.2031,
+            "provider": 30.7558,
+            "receiptAndResume": 1.0509,
+            "responseEncoding": 0.8548,
+            "preWriteSettings": 0.3243,
+            "nativeTick": 17.9278,
+            "postTickSnapshot": 0.0111,
+            "inputSettings": 9.11,
+            "httpDispatch": 0.0835,
+            "httpExchange": 1.6946,
+            "httpResume": 0.0476
+          }
+        },
+        {
+          "step": 219,
+          "ms": 56.897,
+          "frame": 3622,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.5192,
+            "workerQueue": 0.2069,
+            "archivePreparation": 0.4829,
+            "encode": 0.094,
+            "openTemp": 0.7833,
+            "writeFlush": 0.2026,
+            "fileSync": 0.7896,
+            "closeTemp": 0.1886,
+            "replace": 1.6268,
+            "appendComplete": 0.0289,
+            "resume": 0.2888,
+            "complete": 0.0372
+          },
+          "advanceMs": {
+            "asgiInput": 0.3395,
+            "bodyValidation": 0.085,
+            "admission": 0.4708,
+            "nativeDispatch": 0.1201,
+            "workerGuard": 0.2065,
+            "provider": 41.036,
+            "receiptAndResume": 1.0674,
+            "responseEncoding": 1.5082,
+            "preWriteSettings": 0.394,
+            "nativeTick": 17.6099,
+            "postTickSnapshot": 0.01,
+            "inputSettings": 19.881,
+            "httpDispatch": 0.0836,
+            "httpExchange": 1.2555,
+            "httpResume": 0.052
+          }
+        },
+        {
+          "step": 225,
+          "ms": 55.0,
+          "frame": 3628,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.394,
+            "workerQueue": 0.1075,
+            "archivePreparation": 0.3914,
+            "encode": 0.0996,
+            "openTemp": 1.1096,
+            "writeFlush": 0.3221,
+            "fileSync": 0.869,
+            "closeTemp": 0.1904,
+            "replace": 1.8961,
+            "appendComplete": 0.0296,
+            "resume": 0.4078,
+            "complete": 0.0471
+          },
+          "advanceMs": {
+            "asgiInput": 0.4625,
+            "bodyValidation": 0.0724,
+            "admission": 0.5926,
+            "nativeDispatch": 0.1549,
+            "workerGuard": 0.2254,
+            "provider": 29.8543,
+            "receiptAndResume": 9.1691,
+            "responseEncoding": 0.9354,
+            "preWriteSettings": 0.3454,
+            "nativeTick": 24.7336,
+            "postTickSnapshot": 0.0883,
+            "inputSettings": 0.6496,
+            "httpDispatch": 0.0968,
+            "httpExchange": 1.2164,
+            "httpResume": 0.5172
+          }
+        }
+      ]
+    },
+    {
+      "originalSha256": "411ca8e1cacf1186e2e03ab2cfc3d62d976c7e77cbb927e5259917d5997f548f",
+      "port": 25840,
+      "stage": "complete",
+      "workers": 4,
+      "exitCode": 1,
+      "startedAt": "2026-12-14T10:54:48.946217+08:00",
+      "finishedAt": "2026-12-14T10:55:37.745800+08:00",
+      "runId": "45090455-3ec3-4c5d-b3b7-7f51e0116779",
+      "confirmedStepWallMs": {
+        "count": 240,
+        "median": 31.211,
+        "p95": 45.977,
+        "max": 55.049,
+        "over50ms": 2
+      },
+      "effectiveFullLoopHz": 28.16194715457553,
+      "gatewayTraffic": {
+        "admissionRequests": 1,
+        "stopRequests": 4,
+        "advancePeerCount": 1,
+        "stepsSharingSessionStatusCommandConnection": 240,
+        "advanceRequests": 720,
+        "requestsPerAdvance": {
+          "3": 240
+        },
+        "periodicRenewals": 0,
+        "embeddedLeaseConfirmations": 240,
+        "pathCounts": {
+          "GET /api/engine/execution/status": 243,
+          "GET /api/engine/session": 241,
+          "POST /api/engine/execution/command": 241
+        }
+      },
+      "realTime20Hz": false,
+      "replaySurvivesManagementRestart": true,
+      "observationMs": {
+        "count": 240,
+        "median": 2.036,
+        "p95": 3.088,
+        "max": 8.184,
+        "over50ms": 0
+      },
+      "maxAdvanceStagesMs": {
+        "asgiInput": 0.9737,
+        "bodyValidation": 0.665,
+        "admission": 1.3222,
+        "nativeDispatch": 4.7156,
+        "workerGuard": 2.7722,
+        "provider": 36.549,
+        "receiptAndResume": 6.1635,
+        "responseEncoding": 2.3159,
+        "preWriteSettings": 2.7347,
+        "nativeTick": 33.3562,
+        "postTickSnapshot": 0.4286,
+        "inputSettings": 28.1259,
+        "httpDispatch": 1.8027,
+        "httpExchange": 3.3705,
+        "httpResume": 4.2071
+      },
+      "maxCheckpointMs": {
+        "dispatchAndValidation": 0.7987,
+        "workerQueue": 0.9556,
+        "archivePreparation": 0.7067,
+        "encode": 0.211,
+        "openTemp": 8.5984,
+        "writeFlush": 8.4159,
+        "fileSync": 11.5372,
+        "closeTemp": 0.5718,
+        "replace": 9.7121,
+        "appendComplete": 0.4671,
+        "resume": 2.0031,
+        "complete": 0.1168
+      },
+      "lateSteps": [
+        {
+          "step": 198,
+          "ms": 50.417,
+          "frame": 5424,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.176,
+            "workerQueue": 0.1235,
+            "archivePreparation": 0.3972,
+            "encode": 0.0819,
+            "openTemp": 1.2196,
+            "writeFlush": 0.2172,
+            "fileSync": 0.6872,
+            "closeTemp": 0.1261,
+            "replace": 2.3075,
+            "appendComplete": 0.0338,
+            "resume": 0.3145,
+            "complete": 0.0331
+          },
+          "advanceMs": {
+            "asgiInput": 0.3516,
+            "bodyValidation": 0.0549,
+            "admission": 0.454,
+            "nativeDispatch": 0.109,
+            "workerGuard": 0.1597,
+            "provider": 35.1796,
+            "receiptAndResume": 1.366,
+            "responseEncoding": 0.9903,
+            "preWriteSettings": 0.4491,
+            "nativeTick": 27.4187,
+            "postTickSnapshot": 0.0128,
+            "inputSettings": 0.2631,
+            "httpDispatch": 0.0712,
+            "httpExchange": 0.9803,
+            "httpResume": 4.2071
+          }
+        },
+        {
+          "step": 208,
+          "ms": 55.049,
+          "frame": 5434,
+          "checkpointMs": {
+            "dispatchAndValidation": 0.1697,
+            "workerQueue": 0.1014,
+            "archivePreparation": 0.4143,
+            "encode": 0.0868,
+            "openTemp": 1.2159,
+            "writeFlush": 8.4159,
+            "fileSync": 1.5355,
+            "closeTemp": 0.2284,
+            "replace": 2.4994,
+            "appendComplete": 0.033,
+            "resume": 0.2792,
+            "complete": 0.0343
+          },
+          "advanceMs": {
+            "asgiInput": 0.4241,
+            "bodyValidation": 0.0583,
+            "admission": 0.5154,
+            "nativeDispatch": 4.7156,
+            "workerGuard": 0.2711,
+            "provider": 25.3051,
+            "receiptAndResume": 1.1718,
+            "responseEncoding": 0.7094,
+            "preWriteSettings": 0.3814,
+            "nativeTick": 16.9193,
+            "postTickSnapshot": 0.0117,
+            "inputSettings": 0.331,
+            "httpDispatch": 0.0987,
+            "httpExchange": 1.2066,
+            "httpResume": 0.2058
+          }
+        }
+      ]
+    },
+    {
+      "originalSha256": "ea6f50afda7826c9673038ab762999a04b8cba07a600b447893ef747800fad8c",
+      "port": 25850,
+      "stage": "complete",
+      "workers": 4,
+      "exitCode": 0,
+      "startedAt": "2026-12-14T10:57:50.698221+08:00",
+      "finishedAt": "2026-12-14T10:58:17.838121+08:00",
+      "runId": "103610b6-d7d1-4df6-b1ab-4f5974e180a2",
+      "pausedFrame": 4327,
+      "frames": [4324,4325,4326,4327,4328,4329,4330,4331,4332,4333,4334,4335],
+      "connectionsByBatch": [1,1],
+      "pausedObservedStableSec": 0.3119999999762513,
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 11,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "leaseReleased": true,
+      "archiveAuthenticatedReadback": true,
+      "replaySurvivesManagementRestart": true,
+      "steps": [4,8]
+    }
+  ],
+  "evidenceZipSha256": "109a5bd4357482c4f74d50b4733db225155862873ee7a00674e850c7dcfc7ac0",
+  "nonstartedDiagnostic": {
+    "port": 25740,
+    "reason": "memory preflight",
+    "physicalMiB": 7336,
+    "commitAvailableMiB": 11216
+  }
+}

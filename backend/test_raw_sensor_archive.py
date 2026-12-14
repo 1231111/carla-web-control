@@ -127,6 +127,98 @@ class RawSensorArchiveTests(unittest.TestCase):
         self.assertFalse(worker.is_alive())
         self.assertEqual(results[0]["status"], "complete")
 
+    def test_tick_times_reject_wrong_early_and_delayed_samples_including_last_frame(self):
+        self.assertTrue(self.begin())
+        self.assertTrue(self.camera_frame(101))
+        self.assertTrue(self.archive.ingest("lidar", self.lidar, 101, 9., b"", {"format": "carla-lidar-xyzi-f32le"}))
+        self.archive.confirm(101, simulation_time=9.05)
+        self.archive.confirm(102, simulation_time=9.10)
+        self.archive.confirm(103, simulation_time=9.15)
+        self.assertTrue(self.lidar_frame(102))
+        self.assertTrue(self.camera_frame(102))
+        self.assertTrue(self.camera_frame(103))
+        # Stop waits for the last sensor callback. The final frame is never
+        # consumed by a subsequent control request and needs its own check.
+        waiting = Event()
+        original = self.archive._awaiting_tail
+        results = []
+
+        def awaiting_tail(run):
+            waiting.set()
+            return original(run)
+
+        with patch.object(self.archive, "_awaiting_tail", side_effect=awaiting_tail):
+            worker = Thread(target=lambda: results.append(self.archive.finish()), daemon=True)
+            worker.start()
+            self.assertTrue(waiting.wait(1))
+            self.assertTrue(self.archive.ingest("lidar", self.lidar, 103, 9.150002, b"",
+                                                {"format": "carla-lidar-xyzi-f32le"}))
+            worker.join(2)
+        self.assertFalse(worker.is_alive())
+        summary, = results
+        self.assertEqual(summary["status"], "partial")
+        camera, lidar = summary["sensors"]
+        self.assertEqual((camera["sampleCount"], camera["missingCount"], camera["droppedCount"]), (3, 0, 0))
+        self.assertEqual((lidar["sampleCount"], lidar["missingCount"], lidar["droppedCount"]), (1, 2, 2))
+        manifest = self.archive.manifest(self.run)
+        self.assertEqual(manifest["sensors"][1]["missingFrameRanges"], [[101, 101], [103, 103]])
+        self.assertEqual(self.archive.read_sample(self.run, "lidar", 102)[1], b"")
+        for frame in (101, 103):
+            with self.assertRaises(FileNotFoundError):
+                self.archive.read_sample(self.run, "lidar", frame)
+            self.assertFalse((self.directory / self.run / f"lidar-{frame:016d}.packet").exists())
+
+    def test_confirmed_clock_tolerance_and_partial_slow_camera_are_independent(self):
+        self.assertTrue(self.begin(sensor_ticks={"camera": .1, "lidar": 0}))
+        self.assertTrue(self.camera_frame(101))
+        self.assertTrue(self.lidar_frame(101))
+        self.archive.confirm(101, simulation_time=9.0500006)
+        self.archive.confirm(102, simulation_time=9.1000012)
+        self.assertTrue(self.archive.ingest("lidar", self.lidar, 102, 9.1000012, b"",
+                                            {"format": "carla-lidar-xyzi-f32le"}))
+        summary = self.archive.finish()
+        self.assertEqual(summary["status"], "partial")
+        camera, lidar = summary["sensors"]
+        self.assertEqual((camera["sampleCount"], camera["missingCount"], camera["droppedCount"]), (1, None, 0))
+        self.assertEqual((lidar["sampleCount"], lidar["missingCount"], lidar["droppedCount"]), (2, 0, 0))
+        self.assertEqual(self.archive.read_sample(self.run, "lidar", 101)[0]["timestamp"], 9.05)
+
+    def test_wrong_time_is_unreadable_even_if_packet_removal_failed(self):
+        self.assertTrue(self.begin())
+        self.assertTrue(self.camera_frame(101))
+        self.assertTrue(self.lidar_frame(101))
+        self.archive.confirm(101, simulation_time=9.10)
+        with patch.object(Path, "unlink", side_effect=OSError("file busy")), \
+                self.assertLogs("backend.application.runtime.raw_sensor_archive", level="WARNING"):
+            report = self.archive.finish()
+        self.assertEqual(report["status"], "partial")
+        reader = RawSensorArchive(self.directory)
+        for kind in ("lidar", "camera"):
+            self.assertTrue((self.directory / self.run / f"{kind}-{101:016d}.packet").exists())
+            with self.assertRaises(FileNotFoundError):
+                reader.read_sample(self.run, kind, 101)
+
+    def test_invalid_or_mixed_confirmation_clocks_fail_closed(self):
+        for stamp in (9.05, 9.04):
+            with self.subTest(non_increasing=stamp):
+                self.binding["runId"] = str(uuid.uuid4())
+                self.assertTrue(self.begin())
+                self.archive.confirm(101, simulation_time=9.05)
+                self.archive.confirm(102, simulation_time=stamp)
+                self.assertEqual(self.archive.finish()["status"], "failed")
+        for invalid in (None, True, float("nan"), float("inf"), -1., "9.05"):
+            with self.subTest(invalid=invalid):
+                self.binding["runId"] = str(uuid.uuid4())
+                self.assertTrue(self.begin())
+                self.archive.confirm(101, simulation_time=invalid)
+                self.assertEqual(self.archive.finish()["status"], "failed")
+        for timed_first in (True, False):
+            self.binding["runId"] = str(uuid.uuid4())
+            self.assertTrue(self.begin())
+            self.archive.confirm(101, **({"simulation_time": 9.05} if timed_first else {}))
+            self.archive.confirm(102, **({} if timed_first else {"simulation_time": 9.10}))
+            self.assertEqual(self.archive.finish()["status"], "failed")
+
     def test_admission_limit_and_invalid_payload_count_as_partial(self):
         archive = RawSensorArchive(self.directory, max_queue_bytes=4, max_run_bytes=4,
                                    disk_reserve_bytes=0, tail_timeout=0)

@@ -2,6 +2,13 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '../../../api'
 
 afterEach(() => vi.unstubAllGlobals())
+it('显式指定实时预写日志时才附带归档模式', async () => {
+  const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: 0, data: { id: 'record' } })))
+  vi.stubGlobal('fetch', fetch)
+  await api.runSensorAlgorithmLoop('record/1', 40, new AbortController().signal, 'realtime-wal')
+  expect(fetch.mock.calls[0][0]).toBe('/api/v1/engine/run/record%2F1/algorithm-loop')
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ maxSteps: 40, archiveMode: 'realtime-wal' })
+})
 it('真实Run接口编码记录ID、只读对账、显式CARLA目标且不泄露执行凭证', async () => {
   const fetch = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ code: 0, data: { id: 'record', executionTarget: 'carla-gateway' } })))
   vi.stubGlobal('fetch', fetch)

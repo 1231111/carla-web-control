@@ -74,7 +74,8 @@ def replay_summary(record: dict) -> dict:
     return result
 
 
-def write_replay_json(path: Path, payload: dict, *, max_bytes: int | None = None) -> None:
+def write_replay_json(path: Path, payload: dict, *, max_bytes: int | None = None,
+                      create_parent: bool = True) -> None:
     """Commit one bounded checkpoint or stream a full replay atomically."""
     encoded = None
     if max_bytes is not None:
@@ -83,7 +84,7 @@ def write_replay_json(path: Path, payload: dict, *, max_bytes: int | None = None
         if len(encoded) > max_bytes:
             raise ValueError("CARLA replay evidence exceeds the storage limit")
     checkpoint_timing.mark("encode")
-    if not path.parent.is_dir():
+    if create_parent and not path.parent.is_dir():
         path.parent.mkdir(parents=True, exist_ok=True)
     tmp = None
     try:

@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from app.engine_gateway import (
     EngineGatewayClient, EngineGatewayError, GatewayCaptureRejected, GatewayMapRejected, GatewayOutcomeUnknown,
-    MAX_RESPONSE_BYTES, continuous_step_connection, validate_session,
+    MAX_RESPONSE_BYTES, continuous_advance_batch, continuous_step_connection, validate_session,
 )
 from app.engine_gateway_controller import create_engine_gateway_router
 
@@ -87,6 +87,8 @@ class ContinuousStepConnectionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.enterContext(patch.dict("os.environ", {"AW_HIL_CARLA_EXECUTION_KEY": "isolated-step-" + "x" * 32}))
         self.session = descriptor()
+        self.binding = {"runRecordId": str(uuid.uuid4()), "runId": str(uuid.uuid4()),
+                        "gatewayId": self.session["gatewayId"], "source": self.session["source"].copy()}
         self.mode = "normal"
         self.blocked = asyncio.Event()
         self.requests, self.closed, self.handlers = [], [], set()
@@ -133,6 +135,8 @@ class ContinuousStepConnectionTests(unittest.IsolatedAsyncioTestCase):
                     body = f"{len(body):x}\r\n".encode() + body + b"\r\n0\r\n\r\n"
                 else:
                     framing = f"Content-Length: {len(body)}"
+                if self.mode == "extra" and method == "POST":
+                    body += b"unexpected"
                 writer.write((f"HTTP/{version} 200 OK\r\nContent-Type: application/json\r\n"
                               f"Connection: {connection}\r\n{framing}\r\n\r\n").encode() + body)
                 await writer.drain()
@@ -164,6 +168,140 @@ class ContinuousStepConnectionTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(GatewayOutcomeUnknown):
                 await self.client.execute_request("POST", self.command_path, {"action": "advance"})
         self.assertEqual([row[:2] for row in self.requests], [(0, "GET"), (0, "GET"), (0, "POST")])
+
+    async def advance(self):
+        with continuous_step_connection(binding=self.binding):
+            await self.client.observe()
+            await self.client.execute_request("GET", self.status_path)
+            await self.client.execute_request("POST", self.command_path,
+                {"action": "advance", "commandId": str(uuid.uuid4()), "binding": self.binding})
+
+    async def test_batch_reuses_only_bound_advances_with_fresh_reads_and_authentication(self):
+        with continuous_advance_batch(self.binding):
+            await self.advance()
+            self.assertEqual(len(self.requests), 3)
+            # Even an owner-task read between advances must be independent.
+            await self.client.execute_request("GET", self.status_path)
+            await asyncio.wait_for(self.closed[1].wait(), 1)
+            await self.advance()
+        await asyncio.wait_for(self.closed[0].wait(), 1)
+        self.assertEqual([row[0] for row in self.requests], [0, 0, 0, 1, 0, 0, 0])
+        bound = [row for row in self.requests if row[0] == 0]
+        self.assertEqual([row[2] for row in bound], ["/api/engine/session", self.status_path, self.command_path] * 2)
+        self.assertEqual(["X-AIStar-Execution-Key" in row[3] for row in bound], [False, True, True] * 2)
+        self.assertTrue(all(row[3]["Connection"] == "keep-alive" for row in bound))
+        self.assertNotEqual(json.loads(bound[2][4])["commandId"], json.loads(bound[5][4])["commandId"])
+        with continuous_advance_batch(self.binding):
+            await self.advance()
+        self.assertEqual([row[0] for row in self.requests[-3:]], [2, 2, 2])
+
+    async def test_batch_does_not_cross_tasks_origins_runs_or_command_types(self):
+        with continuous_advance_batch(self.binding):
+            await self.advance()
+            await asyncio.create_task(self.advance())
+            self.assertEqual(self.requests[-1][3]["Connection"], "close")
+            self.client.url = await self.peer()
+            await self.advance()
+            self.assertEqual([row[0] for row in self.requests], [0, 0, 0, 1, 1, 1, 2, 3, 4])
+            with continuous_step_connection(binding=self.binding):
+                for command in ({"action": "stop", "binding": self.binding},
+                                {"action": "advance", "binding": {**self.binding, "runId": str(uuid.uuid4())}}):
+                    with self.assertRaises(EngineGatewayError):
+                        await self.client.execute_request("POST", self.command_path, command)
+            self.binding["source"]["egoId"] += 1
+            with self.assertRaises(EngineGatewayError):
+                await self.advance()
+            self.assertEqual(len(self.requests), 9)
+        for closed in self.closed:
+            await asyncio.wait_for(closed.wait(), 1)
+
+    async def test_batch_never_reuses_unframed_or_nonpersistent_command_streams(self):
+        for mode in ("legacy", "close", "chunked", "upgrade", "extra"):
+            with self.subTest(mode=mode), continuous_advance_batch(self.binding):
+                self.mode = mode
+                await self.advance()
+                await asyncio.wait_for(self.closed[-1].wait(), 1)
+
+    async def test_bytes_arriving_between_advances_abort_before_next_request(self):
+        open_connection = asyncio.open_connection
+        readers = []
+
+        async def capture_reader(*args, **kwargs):
+            reader, writer = await open_connection(*args, **kwargs)
+            readers.append(reader)
+            return reader, writer
+
+        with patch("asyncio.open_connection", side_effect=capture_reader), continuous_advance_batch(self.binding):
+            await self.advance()
+            readers[0].feed_data(b"HTTP/1.1 200 unsolicited\r\n")
+            with self.assertRaisesRegex(EngineGatewayError, "unexpected bytes"):
+                await self.advance()
+            await asyncio.wait_for(self.closed[0].wait(), 1)
+        self.assertEqual(len(self.requests), 3)
+
+    async def test_manager_ends_batch_before_pause_stop_and_first_step_interruption(self):
+        from app import main
+
+        manager = main.EngineManager()
+        record = manager.run_record = {"id": self.binding["runRecordId"], "runId": self.binding["runId"],
+            "executionTarget": "carla-gateway", "state": "RUNNING", "gatewayExecution": {
+                "clock": {"frame": 101, "simulationTime": 5.05}, "lease": {"binding": self.binding}}}
+
+        async def perform(record, action, payload=None, *, continuous=False):
+            await self.client.observe()
+            await self.client.execute_request("GET", self.status_path)
+            await self.client.execute_request("POST", self.command_path, {"action": action, "binding": self.binding})
+            return {"action": action, "receipt": {"result": {}}}
+
+        async def confirmed(record, result):
+            if result["action"] == "advance":
+                clock = record["gatewayExecution"]["clock"]
+                clock["frame"] += 1
+                clock["simulationTime"] += .05
+                if clock["frame"] == 103:
+                    manager._gateway_loop_requested_action = "pause"
+
+        with patch.dict("os.environ", {"AW_HIL_ENABLE_GATEWAY_EXECUTION": "1"}), \
+                patch.object(manager._gateway_adapter(), "perform", side_effect=perform), \
+                patch.object(manager, "_gateway_confirmed", side_effect=confirmed):
+            manager._start_gateway_loop(record, 3, "algorithmLoop", "isolated fixture")
+            await manager._gateway_loop_task
+            self.assertEqual(record["algorithmLoop"]["state"], "paused")
+            self.assertEqual([row[0] for row in self.requests], [0] * 6 + [1, 2, 3])
+            manager._start_gateway_loop(record, 3, "algorithmLoop", "isolated fixture")
+            manager._gateway_loop_requested_action = "stop"
+            await manager._gateway_loop_task
+            self.assertEqual(record["algorithmLoop"]["completedSteps"], 0)
+            self.assertEqual([row[0] for row in self.requests[-3:]], [4, 5, 6])
+        self.assertEqual([json.loads(row[4])["action"] for row in self.requests if row[1] == "POST"],
+                         ["advance", "advance", "pause", "stop"])
+        for closed in self.closed:
+            await asyncio.wait_for(closed.wait(), 1)
+
+    async def test_second_advance_loss_is_unknown_and_reconciliation_uses_another_socket(self):
+        with self.assertRaises(GatewayOutcomeUnknown), continuous_advance_batch(self.binding):
+            await self.advance()
+            self.mode = "drop"
+            await self.advance()
+        await asyncio.wait_for(self.closed[0].wait(), 1)
+        await self.client.execute_request("GET", "/api/engine/execution/receipt/" + str(uuid.uuid4()))
+        self.assertEqual([row[0] for row in self.requests], [0] * 6 + [1])
+        self.assertEqual([row[1] for row in self.requests].count("POST"), 2)
+
+    async def test_cancel_between_advances_closes_idle_batch_socket(self):
+        async def batch():
+            with continuous_advance_batch(self.binding):
+                await self.advance()
+                self.blocked.set()
+                await asyncio.Event().wait()
+
+        task = asyncio.create_task(batch())
+        await asyncio.wait_for(self.blocked.wait(), 1)
+        task.cancel()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        await asyncio.wait_for(self.closed[0].wait(), 1)
+        self.assertEqual(len(self.requests), 3)
 
     async def test_scope_cannot_lend_connection_to_child_task_another_client_or_changed_origin(self):
         with continuous_step_connection():

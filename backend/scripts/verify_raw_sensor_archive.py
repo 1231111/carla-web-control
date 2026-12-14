@@ -251,7 +251,7 @@ def run_native(carla, world, args, output_dir, report):
         for _ in range(args.frames):
             started = time.perf_counter()
             snapshot = tick(world, snapshot)
-            archive.confirm(snapshot.frame)
+            archive.confirm(snapshot.frame, simulation_time=snapshot.timestamp.elapsed_seconds)
             timings_ms.append((time.perf_counter() - started) * 1000)
         # RGB may complete on the render thread after its world frame. Extra
         # owned ticks can flush those callbacks but cannot extend this Run.

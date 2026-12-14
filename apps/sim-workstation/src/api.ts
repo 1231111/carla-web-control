@@ -33,6 +33,12 @@ export type RunStateName =
 
 export interface RunStateTransition { state: RunStateName; reason: string; at: string }
 
+export type AlgorithmArchiveMode = 'strict' | 'realtime-wal'
+export interface AlgorithmWalStatus {
+  accepted: number; synced: number; pending: number; peakPending: number; capacity: number;
+  syncBatches: number; failed: boolean; published: boolean;
+}
+
 /** P13：Run 记录（绑定不可变快照；供 P14/P15 复用状态历史）。 */
 export interface RunRecord {
   id: string; runId: string | null; state: RunStateName; stateReason: string;
@@ -59,6 +65,7 @@ export interface RunRecord {
     state: 'running' | 'starting' | 'stopping' | 'paused' | 'stopped' | 'failed' | 'unknown' | 'cancelled' | 'reconciled-stop-required';
     completedSteps: number; maxSteps: number; stepP95Ms?: number | null; simulationDurationSec?: number;
     stepWallMs?: number[]; totalWallMs?: number; checkpointFailures?: number;
+    archiveMode?: AlgorithmArchiveMode; walStepWallMs?: number[]; wal?: AlgorithmWalStatus;
     lastError?: string | null;
   };
   scenarioId: string | null; scenarioName: string | null;
@@ -534,8 +541,10 @@ export const api = {
     boundedRequest<RunRecord>(`/api/v1/engine/run/${action}`, { method: 'POST', body: '{}' }, signal),
   runBaselineLoop: (id: string, maxSteps = 40, signal?: AbortSignal) =>
     boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/baseline-loop`, { method: 'POST', body: JSON.stringify({ maxSteps }) }, signal),
-  runSensorAlgorithmLoop: (id: string, maxSteps: number, signal?: AbortSignal) =>
-    boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/algorithm-loop`, { method: 'POST', body: JSON.stringify({ maxSteps }) }, signal),
+  runSensorAlgorithmLoop: (id: string, maxSteps: number, signal?: AbortSignal, archiveMode?: AlgorithmArchiveMode) =>
+    boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/algorithm-loop`, {
+      method: 'POST', body: JSON.stringify({ maxSteps, archiveMode }),
+    }, signal),
   getGatewayRun: (id: string, signal?: AbortSignal) =>
     boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}`, { cache: 'no-store' }, signal),
   getGatewayEngineStatus: (signal?: AbortSignal) => boundedRequest<EngineStatus>('/api/v1/engine/status', { cache: 'no-store' }, signal),

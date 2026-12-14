@@ -191,6 +191,15 @@ class TestControlComputation(unittest.TestCase):
         self.assertAlmostEqual(out["control.max_accel"][0], 2.0, places=2)
         self.assertAlmostEqual(out["control.steer_smoothness"][0], 0.0, places=2)
 
+    def test_peak_deceleration_at_first_valid_sample_counts_towards_max_accel(self):
+        metric = metric_defs()["control.max_accel"]
+        for samples in ((-7.,), (-7., 0., 2.), (None, -7., -1.)):
+            with self.subTest(samples=samples):
+                frames = [frame(i, i * .05, accel=a) for i, a in enumerate(samples, 1)]
+                value, status, _ = compute_control(frames)["control.max_accel"]
+                self.assertEqual((value, status), (7., "complete"))
+                self.assertFalse(judge(value, metric["threshold"], metric["rule"]))
+
     def test_steer_rate_uses_road_wheel_angle(self):
         # steer_norm ramps 0 -> 0.5 over 1 s: 0.5 * 0.55 rad/s = 15.75 deg/s.
         frames = [frame(i + 1, round((i + 1) * 0.05, 3),

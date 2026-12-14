@@ -7,6 +7,35 @@ from time import perf_counter_ns
 from unittest.mock import patch
 
 
+class _MeasuredWorld:
+    """Delegate the isolated provider's calls to one fixed native world."""
+
+    def __init__(self, world, trace):
+        self._world, self._trace = world, trace
+
+    def __getattr__(self, name):
+        return getattr(self._world, name)
+
+    def tick(self):
+        row = self._trace.active
+        started = perf_counter_ns()
+        frame = self._world.tick()
+        ended = perf_counter_ns()
+        if row is not None:
+            row.setdefault("ticks", []).append((frame, started, ended))
+        return frame
+
+    def get_snapshot(self):
+        row = self._trace.active
+        if not row or not row.get("ticks") or "postTick" in row:
+            return self._world.get_snapshot()
+        started = perf_counter_ns()
+        snapshot = self._world.get_snapshot()
+        ended = perf_counter_ns()
+        row["postTick"] = (snapshot.frame, started, ended)
+        return snapshot
+
+
 class AdvanceProfile:
     """Correlate ASGI requests, single-flight workers and confirmed native frames."""
 
@@ -14,6 +43,11 @@ class AdvanceProfile:
         self.rows = {}
         self.active = None
         self.workers = {}
+        self.measure_ticks = False
+
+    def observe_world(self, world):
+        self.measure_ticks = True
+        return _MeasuredWorld(world, self)
 
     def begin(self, body, arrived_ns):
         key = body["commandId"]
@@ -130,6 +164,15 @@ class AdvanceProfile:
                       "provider", "receiptAndResume", "responseEncoding"]
             times = {label: row[b] - row[a] for label, a, b in zip(labels, names, names[1:])}
             times["preWriteSettings"] = row["settings"][-1]
+            if self.measure_ticks:
+                if len(row.get("ticks", [])) != 1 or "postTick" not in row:
+                    raise RuntimeError("Missing or repeated native tick or snapshot")
+                (frame, tick_start, tick_end), = row["ticks"]
+                observed, read_start, read_end = row["postTick"]
+                if (frame != row["frame"] or observed != frame
+                        or not row["provider"] <= tick_start <= tick_end <= read_start <= read_end <= row["returned"]):
+                    raise RuntimeError("Native tick or snapshot diverged from confirmed frame")
+                times.update(nativeTick=tick_end - tick_start, postTickSnapshot=read_end - read_start)
             if index:
                 times.update(inputSettings=row["settings"][0], httpDispatch=row["posting"] - row["send"],
                              httpExchange=row["posted"] - row["posting"], httpResume=row["resumed"] - row["posted"])

@@ -80,6 +80,13 @@ class _MemoryStatus(ctypes.Structure):
                 ("availExtendedVirtual", ctypes.c_uint64)]
 
 
+def available_memory():
+    status = _MemoryStatus(length=ctypes.sizeof(_MemoryStatus))
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        raise RuntimeError("Could not read host memory")
+    return {"physicalBytes": status.availPhys, "commitAvailableBytes": status.availPageFile}
+
+
 def observe_resources(child, stop, live_owners, report):
     """Record read-only host health and stop only the isolated test engine."""
     health = report["resourceGuard"] = {"minimumAvailablePhysicalBytes": None,
@@ -109,7 +116,7 @@ def observe_resources(child, stop, live_owners, report):
         stop.wait(4.)
 
 
-def wait_for_child(carla, engine, ports, timeout):
+def wait_for_child(carla, engine, ports, timeout, *, client_workers=0):
     deadline = time.monotonic() + timeout
     last_error = "waiting for listeners"
     client = None
@@ -122,7 +129,8 @@ def wait_for_child(carla, engine, ports, timeout):
         if all(pids == {engine.pid} for pids in owners.values()):
             try:
                 if client is None:
-                    client = carla.Client("127.0.0.1", ports[0])
+                    client = (carla.Client("127.0.0.1", ports[0], client_workers) if client_workers
+                              else carla.Client("127.0.0.1", ports[0]))
                     client.set_timeout(2.)
                 version = client.get_server_version()
                 if version != client.get_client_version():

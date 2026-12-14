@@ -16,6 +16,8 @@ from threading import Condition, Thread
 import time
 import uuid
 
+from .sensor_algorithm import SENSOR_CLOCK_TOLERANCE_SEC
+
 
 RAW_SENSOR_KINDS = ("camera", "lidar", "radar")
 RAW_SENSOR_SCHEMA = "aw-hil.carla-raw-sensors/1"
@@ -26,6 +28,7 @@ MAX_MANIFEST_BYTES = MAX_SAMPLES * (MAX_METADATA_BYTES + 512) + 65536
 _PACKET_LENGTH = Struct("!I")
 _PACKET_HEADER_MAX = MAX_METADATA_BYTES + 512
 _FRAME_MAX = 2**53 - 1
+_FRAME_ONLY = object()
 _LOG = logging.getLogger(__name__)
 
 
@@ -102,6 +105,7 @@ class _Run:
     start: int
     end: int
     sensors: dict
+    confirmed_times: dict[int, float] = field(default_factory=dict)
     pending: deque = field(default_factory=deque)
     pending_bytes: int = 0
     pending_count: int = 0
@@ -228,14 +232,23 @@ class RawSensorArchive:
             self._condition.notify_all()
             return True
 
-    def confirm(self, frame):
+    def confirm(self, frame, *, simulation_time=_FRAME_ONLY):
+        """Bind native clocks without waiting for sensor callbacks or storage."""
         with self._condition:
             run = self._run
             if run is None or run.sealed or run.closing:
                 return
-            if not _frame(frame) or frame != run.end + 1:
+            # Standalone frame-only recorders remain supported. A Run may
+            # never switch modes or silently lose its clock at a later step.
+            timed = simulation_time is not _FRAME_ONLY
+            if (not _frame(frame) or frame != run.end + 1
+                    or run.end != run.start and timed != bool(run.confirmed_times)
+                    or timed and (not _seconds(simulation_time) or len(run.confirmed_times) >= MAX_SAMPLES
+                                  or run.confirmed_times and simulation_time <= run.confirmed_times[run.end])):
                 run.failed = True
             else:
+                if timed:
+                    run.confirmed_times[frame] = simulation_time
                 run.end = frame
             self._condition.notify_all()
 
@@ -347,14 +360,24 @@ class RawSensorArchive:
             run.sensors[packet.kind].samples[packet.frame] = row
 
     def _discard_unconfirmed(self, directory, run):
+        # The writer has drained all callbacks, including delayed final frames.
+        # Compare against each actual tick, never an extrapolated start + N*dt.
         for kind, sensor in run.sensors.items():
-            for frame in sensor.samples:
-                if frame > run.end:
-                    try:
-                        self._packet_path(directory, kind, frame).unlink(missing_ok=True)
-                    except OSError:
-                        _LOG.warning("Unconfirmed CARLA raw %s frame %s remains quarantined",
-                                     kind, frame, exc_info=True)
+            for frame, row in list(sensor.samples.items()):
+                if frame <= run.end and (not run.confirmed_times or
+                        abs(row["timestamp"] - run.confirmed_times[frame]) <= SENSOR_CLOCK_TOLERANCE_SEC):
+                    continue
+                # Exclude from both public lookups and coverage even if the
+                # underlying quarantined file cannot be removed.
+                with self._condition:
+                    if frame <= run.end:
+                        sensor.dropped += 1
+                    del sensor.samples[frame]
+                try:
+                    self._packet_path(directory, kind, frame).unlink(missing_ok=True)
+                except OSError:
+                    _LOG.warning("Unconfirmed CARLA raw %s frame %s remains quarantined",
+                                 kind, frame, exc_info=True)
 
     def _publish(self, directory, run, document):
         # A stop timing out while disk flushing must not acquire a public manifest.

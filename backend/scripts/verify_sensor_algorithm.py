@@ -20,20 +20,25 @@ import math
 import os
 from pathlib import Path
 import secrets
-import statistics
 import struct
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 import time
 from urllib.error import HTTPError, URLError
 from urllib.request import ProxyHandler, Request, build_opener
 import uuid
 
-from loop_timing import STEP_BUDGET_MS, meets_realtime_20hz
+from loop_timing import (
+    WAL_MODE, apply_realtime_gate, meets_realtime_20hz, normal_completion, timing_stats,
+    verified_realtime_batch, wal_confirmation_stats,
+)
 from verify_raw_sensor_archive import native_payload_metadata, sensor_configs
-from verify_world_dynamics import DT, isolated_port, lane_fixture, listener_pids, require_available, wait_for_child
+from verify_world_dynamics import (
+    DT, available_memory, isolated_port, lane_fixture, listener_pids, observe_resources, require_available, wait_for_child,
+)
+from loop_evidence import apply_smoothness_gate, motion_evidence, sensor_clock_check, smooth_control
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -44,6 +49,7 @@ KINDS = ("lidar", "radar")
 RESPONSE_PLAN = [{"x": 1.0, "y": 0.0, "relativeTimeSec": .25},
                  {"x": 2.0, "y": 0.0, "relativeTimeSec": .5}]
 MAX_BODY = 8 * 1024 * 1024
+COMPARISON_STEPS = 35
 OPENER = build_opener(ProxyHandler({}))
 EXECUTION_PREFIX = "/api/engine/execution"
 
@@ -62,6 +68,16 @@ def arguments():
     mode.add_argument("--continuous", action="store_true", help="run an automatic bounded healthy loop and a stale-frame recovery loop")
     mode.add_argument("--pause-resume", action="store_true", help="pause an active automatic loop and resume through a fresh bounded batch")
     parser.add_argument("--continuous-steps", type=int, choices=range(31, 241), metavar="[31-240]", default=35)
+    parser.add_argument("--archive-mode", choices=("strict", WAL_MODE), default="strict",
+                        help="use the original strict journal or opt into the separate WAL confirmation experiment")
+    parser.add_argument("--require-wal-timing", action="store_true",
+                        help="require healthy WAL confirmations within 50 ms and at least 20 Hz including final publication")
+    parser.add_argument("--require-realtime", action="store_true",
+                        help="fail unless each healthy continuous batch meets the 20 Hz timing gate")
+    parser.add_argument("--smooth-control", action="store_true",
+                        help="use a proportional low-speed test controller with a normal throttle slew limit")
+    parser.add_argument("--require-smoothness", action="store_true",
+                        help="require the platform longitudinal jerk metric for each healthy continuous batch")
     parser.add_argument("--compare-confirmation", action="store_true",
                         help="also compare equal native batches with embedded and legacy confirmation")
     parser.add_argument("--algorithm-http", choices=("http10", "close", "keep-alive"), default="http10",
@@ -70,10 +86,25 @@ def arguments():
                         help="collect per-frame platform checkpoint timings from the isolated management process")
     parser.add_argument("--trace-advances", action="store_true",
                         help="measure native dispatch, settings, HTTP worker and receipt stages in this isolated gateway")
+    parser.add_argument("--client-workers", type=int, choices=range(0, 33), metavar="[0-32]", default=0,
+                        help="CARLA background workers for this isolated client only (0 keeps CARLA's default)")
+    parser.add_argument("--guard-resources", action="store_true",
+                        help="monitor available memory and live CARLA listener ownership during this trial")
     parser.add_argument("--isolated-priority", choices=("default", "above-normal"), default="default",
                         help="optionally raise only the verifier's new CARLA child to Windows Above Normal")
     parser.add_argument("--startup-timeout", type=int, choices=range(15, 181), metavar="[15-180]", default=75)
     result = parser.parse_args()
+    if result.archive_mode == WAL_MODE:
+        if not (result.continuous or result.pause_resume):
+            parser.error("--archive-mode realtime-wal requires --continuous or --pause-resume")
+        if result.require_realtime or result.compare_confirmation or result.trace_checkpoints:
+            parser.error("--require-realtime, --compare-confirmation and --trace-checkpoints require strict mode")
+    if result.require_wal_timing and not (result.continuous and result.archive_mode == WAL_MODE):
+        parser.error("--require-wal-timing requires --continuous --archive-mode realtime-wal")
+    if result.require_realtime and not result.continuous:
+        parser.error("--require-realtime requires --continuous")
+    if (result.smooth_control or result.require_smoothness) and not result.continuous:
+        parser.error("--smooth-control and --require-smoothness require --continuous")
     if result.compare_confirmation and not result.continuous:
         parser.error("--compare-confirmation requires --continuous")
     if result.trace_checkpoints and not result.continuous:
@@ -105,6 +136,7 @@ class TestAlgorithm:
         self.http_mode = http_mode
         self.connection_ids = []
         self.speed_limited = False
+        self.smooth = False
         self.reset(normal_requests)
 
     def reset(self, normal_requests):
@@ -143,7 +175,10 @@ class TestAlgorithm:
         stale = self.normal_requests is not None and len(self.requests) >= self.normal_requests
         speed = math.hypot(header["ego"]["vx"], header["ego"]["vy"])
         response_control = {"throttle": .72, "steer": 0., "brake": 0.}
-        if self.speed_limited:
+        if self.smooth:
+            previous = self.requests[-1]["responseControl"]["throttle"] if self.requests else 0.
+            response_control = smooth_control(speed, previous, target=1.5, ceiling=.55, brake_at=1.8, brake=.15)
+        elif self.speed_limited:
             response_control.update(throttle=.55 if speed < 1.5 else 0., brake=.15 if speed > 1.8 else 0.)
         self.requests.append({"frame": frame, "simulationTime": header["simulationTime"], "runId": header["runId"],
                               "runRecordId": header["runRecordId"], "algorithmVersionId": header["algorithmVersionId"],
@@ -258,12 +293,13 @@ def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, spe
     def received(kind, identity, data):
         payload = data.raw_data
         descriptor = native_payload_metadata(kind, data)
-        raw.ingest(kind, identity, data.frame, data.timestamp, payload, descriptor)
-        with witness_lock:
-            witness[(kind, data.frame)] = (len(payload), hashlib.sha256(payload).hexdigest())
-            for name, frame in tuple(witness):
-                if frame < data.frame - 48:
-                    del witness[name, frame]
+        admitted = raw.ingest(kind, identity, data.frame, data.timestamp, payload, descriptor)
+        # Only admitted samples can be inputs. Keep them until readback,
+        # even when the asynchronous world advances after the stop.
+        if admitted:
+            digest = (len(payload), hashlib.sha256(payload).hexdigest())
+            with witness_lock:
+                witness[(kind, data.frame)] = digest
         live.ingest(kind, identity, data.frame, data.timestamp, payload, descriptor)
 
     for kind, (blueprint_id, attributes, mount) in sensor_configs(carla, False).items():
@@ -289,7 +325,8 @@ def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, spe
                                  "observe": True}, "limitations": ["Isolated NullRHI test"]}
 
     gate = MutationGate(lambda: source)
-    provider = CarlaRuntimeProvider(lambda: {"world": world, "ego": ego, "sensors": sensors}, session, gate,
+    provider_world = trace.profile.observe_world(world) if trace.profile else world
+    provider = CarlaRuntimeProvider(lambda: {"world": provider_world, "ego": ego, "sensors": sensors}, session, gate,
                                     lambda: service.read_ticket(), control_factory=carla.VehicleControl,
                                     settings_factory=carla.WorldSettings, raw_sensor_archive=raw, live_sensor_frames=live)
     class ObservedExecutionService(ExecutionService):
@@ -469,15 +506,6 @@ def verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, 
     return run_id
 
 
-def timing_stats(values):
-    ordered = sorted(values)
-    require(bool(ordered) and all(type(value) in (int, float) and math.isfinite(value) and value >= 0 for value in ordered),
-            "Loop has missing or invalid timing samples")
-    return {"count": len(ordered), "median": statistics.median(ordered),
-            "p95": ordered[math.ceil(len(ordered) * .95) - 1], "max": ordered[-1],
-            "over50ms": sum(value > STEP_BUDGET_MS for value in ordered)}
-
-
 def verify_gateway_trace(events, proofs, expected_steps, legacy, peers):
     observe = {"path": "GET /api/engine/session"}
     status = {"path": f"GET {EXECUTION_PREFIX}/status"}
@@ -489,6 +517,7 @@ def verify_gateway_trace(events, proofs, expected_steps, legacy, peers):
     offset = 1
     counts = []
     shared = 0
+    advance_peers = set()
     require(len(peers) == len(events) and all(peers), "Gateway trace lacks TCP peer evidence")
     for _ in range(expected_steps):
         require(events[offset:offset + 2] == [observe, status], "A step bypassed source or lease observation")
@@ -497,6 +526,7 @@ def verify_gateway_trace(events, proofs, expected_steps, legacy, peers):
             index += 1
         require(events[index:index + 1] == [advance], "Observed unexpected gateway request before an advance")
         shared += int(peers[offset] == peers[offset + 1] == peers[index])
+        advance_peers.add(peers[index])
         index += 1
         if legacy:
             require(events[index:index + 1] == [status], "Legacy advance did not independently confirm lease")
@@ -504,8 +534,11 @@ def verify_gateway_trace(events, proofs, expected_steps, legacy, peers):
         counts.append(index - offset)
         offset = index
     require(events[offset:] == [observe, status, stop, status], "Unexpected extra gateway calls or missing stop confirmation")
+    require(not advance_peers.intersection([peers[0], *peers[offset:]]),
+            "The advance connection crossed admission or stop boundaries")
     require(proofs == [not legacy] * expected_steps, "Actual successful advance receipts differ from negotiated confirmation")
     return {"admissionRequests": 1, "stopRequests": len(events) - offset,
+            "advancePeerCount": len(advance_peers),
             "stepsSharingSessionStatusCommandConnection": shared,
             "advanceRequests": sum(counts), "requestsPerAdvance": dict(sorted(Counter(counts).items())),
             "periodicRenewals": sum(event == renew for event in events),
@@ -534,6 +567,35 @@ def replay_digest(replay):
     return hashlib.sha256(payload).hexdigest()
 
 
+def verify_wal_seal(seal, expected_steps):
+    require(isinstance(seal, dict) and type(seal.get("count")) is int and seal["count"] == expected_steps
+            and isinstance(seal.get("digest"), str) and len(seal["digest"]) == 64
+            and all(c in "0123456789abcdef" for c in seal["digest"]),
+            "Replay is missing a matching WAL seal")
+    return seal
+
+
+def check_replay_mode(replay, archive_mode, expected_steps):
+    recording = replay["recording"]
+    require(recording.get("archiveMode", "strict") == archive_mode, "Replay has the wrong archive mode")
+    if archive_mode == WAL_MODE:
+        return verify_wal_seal(recording.get("walSeal"), expected_steps)
+    require("walSeal" not in recording, "Unexpected WAL seal on strict replay")
+
+
+def confirmed_movement(replay):
+    """Measure only the confirmed batch, excluding motion after restoration."""
+    frames = replay["frames"]
+    positions = []
+    for frame in (frames[0], frames[-1]):
+        ego = frame["recordedFrame"]["ego"]
+        xyz = [ego[axis] for axis in "xyz"]
+        require(all(type(value) in (int, float) and math.isfinite(value) for value in xyz),
+                "Invalid native position for confirmed movement")
+        positions.append(xyz)
+    return math.dist(*positions)
+
+
 def read_checkpoint_timings(log):
     traces = {}
     for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -541,7 +603,7 @@ def read_checkpoint_timings(log):
         if marker:
             trace = json.loads(payload)
             require(trace["runId"] not in traces, "Duplicate checkpoint trace")
-            traces[trace["runId"]] = trace["rows"]
+            traces[trace["runId"]] = trace
     return traces
 
 
@@ -549,7 +611,8 @@ def attach_checkpoint_timings(log, runs):
     """Match the isolated process's opt-in trace to the confirmed replay before restart."""
     traces = read_checkpoint_timings(log)
     for run in runs:
-        rows = traces.pop(run["runId"], [])
+        trace = traces.pop(run["runId"], {})
+        rows = trace.get("rows", [])
         require([row["frame"] for row in rows] == [row["frame"] for row in run["frames"]],
                 "Checkpoint trace did not match confirmed native frames")
         for row, stage in zip(rows, run["loop"]["stageTimingsMs"], strict=True):
@@ -559,24 +622,69 @@ def attach_checkpoint_timings(log, runs):
                     and all(type(ms) in (int, float) and math.isfinite(ms) and ms >= 0 for ms in times.values())
                     and sum(times.values()) <= stage["platformConfirmationMs"] + .001,
                     "Incomplete or inconsistent platform checkpoint profile")
+        stop = trace.get("stopMs")
+        loop = run["loop"]
+        stop_keys = {"gatewayStop", "archiveDispatch", "stopMarker", "assembleReplay", "saveReplay",
+                     "journalCleanup", "archiveResume", "autoEvaluate"}
+        if run.get("staleFaultBrake") is None:
+            stop_keys.add("verifyReplay")
+        require(isinstance(stop, dict) and set(stop) == stop_keys
+                and all(type(ms) in (float, int) and math.isfinite(ms) and ms >= 0 for ms in stop.values())
+                and len(loop["stepWallMs"]) == len(rows)
+                and math.fsum(stop.values()) + math.fsum(loop["stepWallMs"])
+                    <= loop["totalWallMs"] + (len(rows) + 1) * .0005 + len(stop) * .000005,
+                "Incomplete stop trace or stage times exceed the measured batch")
+        run["stopTimingsMs"] = stop
         run["checkpointTimings"] = rows
     require(not traces, "Unexpected checkpoint trace for another Run")
 
 
-def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace, max_steps, fail_after, report):
+def start_loop(port, route, steps, archive_mode):
+    payload = {"maxSteps": steps}
+    if archive_mode == WAL_MODE:
+        payload["archiveMode"] = archive_mode
+    admission = http(port, route, payload)
+    loop = admission["algorithmLoop"]
+    require(loop.get("archiveMode", "strict") == archive_mode and loop["maxSteps"] == steps,
+            "Loop admission differs from the requested archive mode or bound")
+    return admission
+
+
+def stage_summaries(loop, expected_steps):
+    stages = loop["stageTimingsMs"]
+    require(len(stages) == expected_steps, "A confirmed step lacks its execution stage timings")
+    stage_stats = {name: timing_stats([stage[name] for stage in stages])
+                   for name in ("observationMs", "leaseMs", "commandMs", "confirmationMs", "platformConfirmationMs", "totalMs")}
+    provider_stages = ("admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs", "preWriteChecksMs",
+                       "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs", "resultMs", "totalMs")
+    provider_stats = {name: timing_stats([stage["provider"][name] for stage in stages]) for name in provider_stages}
+    return {"stageTimingStatsMs": stage_stats, "providerTimingStatsMs": provider_stats}
+
+
+def wal_batch_evidence(loop, expected_steps, *, previous=None, paused=False):
+    stats = wal_confirmation_stats(loop, expected_steps=expected_steps, previous=previous, paused=paused)
+    stages = stage_summaries(loop, expected_steps)
+    for interval, stage in zip(loop["walStepWallMs"], loop["stageTimingsMs"], strict=True):
+        require(stage["platformConfirmationMs"] <= stage["totalMs"] + .001 and stage["totalMs"] <= interval + .001,
+                "WAL confirmation stage exceeds the measured step")
+    return {"walConfirmedStepWallMs": stats, "walFullBatchHz": expected_steps * 1000 / loop["totalWallMs"], **stages}
+
+
+def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace, max_steps, fail_after,
+                      report, *, archive_mode="strict"):
     report["realTime20Hz"] = False
+    report["archiveMode"] = archive_mode
     label = "healthy automated loop" if fail_after is None else "deliberate stale-frame fault"
     sidecar.reset(fail_after)
+    with sidecar.lock:
+        sidecar.witness.clear()
     run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, label)
-    initial = ego.get_transform().location
     report.update(scenario=label, runId=run_id, recordId=record_id, algorithmVersionId=reference, expectedMaxSteps=max_steps)
     base = f"/api/v1/engine/run/{record_id}"
     event_index, proof_index = len(trace.events), len(trace.advance_proofs)
     started = time.perf_counter()
-    admission = http(platform_port, base + "/algorithm-loop", {"maxSteps": max_steps})
-    admitted = admission["algorithmLoop"]
+    admission = start_loop(platform_port, base + "/algorithm-loop", max_steps, archive_mode)
     admission_ms = (time.perf_counter() - started) * 1000
-    require(admitted["maxSteps"] == max_steps, "Loop admission does not match requested bounded work")
     reported_limit = admission["algorithmLoopMaxSteps"]
     require(reported_limit == (60 if trace.legacy_confirmation else 240), "Gateway negotiated an unexpected continuous batch limit")
     deadline = started + max(30, max_steps * .25)
@@ -595,6 +703,9 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     require(loop["state"] == "stopped" and record["state"] == "STOPPED", f"Loop failed to stop: {loop}")
     require(loop["completedSteps"] == expected_steps, f"Unexpected number of confirmed steps: {loop}, {record.get('lastSensorAlgorithmDecision')}")
     require(loop["checkpointFailures"] == 0, "A continuous native step could not be durably recorded")
+    require(loop.get("archiveMode", "strict") == archive_mode, "Loop archive mode changed after admission")
+    if archive_mode == WAL_MODE:
+        report.update(wal_batch_evidence(loop, expected_steps))
     report["gatewayTraffic"] = verify_gateway_trace(trace.events[event_index:], trace.advance_proofs[proof_index:],
                                                    expected_steps, trace.legacy_confirmation, trace.peers[event_index:])
     if expected_safe_stops:
@@ -611,6 +722,9 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
             "Terminal automated Run did not release its execution lease")
     replay = read_replay(platform_port, run_id, expected_steps)
+    seal = check_replay_mode(replay, archive_mode, expected_steps)
+    if seal is not None:
+        report["walSeal"] = seal
     if trace.profile:
         report["advanceTimings"] = trace.profile.confirmed(run_id, replay["frames"])
     coverage = replay["recording"]["sensorAlgorithmCoverage"]
@@ -656,6 +770,18 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     require(manifest["status"] == "complete" and manifest["recordId"] == record_id
             and {row["kind"]: len(row["samples"]) for row in manifest["sensors"]} == dict.fromkeys(KINDS, expected_steps),
             "Same-Run raw streams do not cover each confirmed world frame")
+    report["sensorClocks"] = {s["kind"]: sensor_clock_check(s["samples"], replay["frames"])
+                              for s in manifest["sensors"]}
+    # No next inference consumes the last output frame. Check its payload
+    # separately against the persisted index and original callback digest.
+    for sensor in manifest["sensors"]:
+        sample = sensor["samples"][-1]
+        kind, frame = sensor["kind"], sample["frame"]
+        info, payload = raw.read_sample(run_id, kind, frame)
+        with sidecar.lock:
+            witness = sidecar.witness.get((kind, frame))
+        require(info == sample and witness == (len(payload), hashlib.sha256(payload).hexdigest()),
+                "Final raw frame differs from its native callback")
     for sample in requests:
         for row in sample["sensors"]:
             info, payload = raw.read_sample(run_id, row["kind"], row["frame"])
@@ -666,36 +792,29 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     require(len(evaluations) == 1 and evaluations[0]["verdict"] in {"incomplete", "failed"},
             "Evidence-limited automated loop did not yield one truthful evaluation")
     evaluation = http(platform_port, f"/api/v1/evaluations/{evaluations[0]['id']}")
+    report["motionEvidence"] = motion_evidence(replay, evaluation)
     failed_metrics = [row for row in evaluation["metrics"] if row["result"] == "failed"]
     require(evaluations[0]["verdict"] != "failed" or any(row["dataStatus"] == "complete" for row in failed_metrics),
             "Evaluation failed without a measured metric failure")
-    steps = loop["stepWallMs"]
-    require(len(steps) == expected_steps, "A confirmed step lacks its internal elapsed time measurement")
-    stats = timing_stats(steps)
-    require(loop["stepP95Ms"] == stats["p95"], "Loop P95 does not match its recorded step timings")
-    stages = loop["stageTimingsMs"]
-    require(len(stages) == expected_steps, "A confirmed step lacks its execution stage timings")
-    stage_stats = {name: timing_stats([stage[name] for stage in stages])
-                   for name in ("observationMs", "leaseMs", "commandMs", "confirmationMs", "platformConfirmationMs", "totalMs")}
-    provider_stages = ("admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs", "preWriteChecksMs",
-                       "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs", "resultMs", "totalMs")
-    provider_stats = {name: timing_stats([stage["provider"][name] for stage in stages]) for name in provider_stages}
     wall = loop["totalWallMs"]
     require(math.isfinite(wall) and wall > 0, "Invalid elapsed wall-clock time for continuous loop")
     duration = loop["simulationDurationSec"]
     require(math.isclose(duration, expected_steps * DT, abs_tol=1e-5), "Loop's simulated duration differs from native frame interval")
-    effective_hz = expected_steps / (wall / 1000)
-    final = ego.get_transform().location
-    movement = initial.distance(final)
+    movement = confirmed_movement(replay)
     require(expected_safe_stops or movement > .05, "Healthy loop did not move the native vehicle")
+    if archive_mode == "strict":
+        steps = loop["stepWallMs"]
+        require(len(steps) == expected_steps, "A confirmed step lacks its internal elapsed time measurement")
+        stats = timing_stats(steps)
+        require(loop["stepP95Ms"] == stats["p95"], "Loop P95 does not match its recorded step timings")
+        report.update(realTime20Hz=meets_realtime_20hz(loop, expected_steps=max_steps, functional_completion=fail_after is None),
+                      effectiveFullLoopHz=expected_steps / (wall / 1000), confirmedStepWallMs=stats,
+                      effectiveSteppingOnlyHz=expected_steps / (sum(steps) / 1000), **stage_summaries(loop, expected_steps))
     report.update(passed=True, gatewaySource=binding["source"], sensorAlgorithmCoverage=coverage,
                   replayFramesSha256=replay_digest(replay), negotiatedMaxSteps=reported_limit,
                   archiveManifestStatus=manifest["status"],
                   vehicleMovementM=movement, staleFaultBrake=(ego.get_control().brake if expected_safe_stops else None),
-                  realTime20Hz=meets_realtime_20hz(loop, expected_steps=max_steps, functional_completion=fail_after is None),
-                  effectiveFullLoopHz=effective_hz, confirmedStepWallMs=stats, admissionHttpRoundTripMs=admission_ms,
-                  effectiveSteppingOnlyHz=expected_steps / (sum(steps) / 1000), stageTimingStatsMs=stage_stats,
-                  providerTimingStatsMs=provider_stats,
+                  admissionHttpRoundTripMs=admission_ms,
                   managementObservedStopWallMs=management_observed_ms, authenticatedArchiveReadback=True,
                   confirmedSensorSamples=dict.fromkeys(KINDS, expected_steps), evaluationVerdict=evaluations[0]["verdict"],
                   evaluationFailedMetrics=failed_metrics,
@@ -705,7 +824,7 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
     return run_id
 
 
-def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report):
+def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report, *, archive_mode="strict"):
     sidecar.reset(None)
     run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, "operator pause/resume")
     prefix = "/api/v1/engine/run"
@@ -713,7 +832,7 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     loop_route = base + "/algorithm-loop"
     report.update(runId=run_id, recordId=record_id, algorithmVersionId=reference, source=binding["source"])
     first_bound = 35
-    http(platform_port, loop_route, {"maxSteps": first_bound})
+    start_loop(platform_port, loop_route, first_bound, archive_mode)
     deadline = time.monotonic() + 20
     while True:
         loop = http(platform_port, base)["algorithmLoop"]
@@ -728,6 +847,8 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     require(paused["state"] == "PAUSED" and batch["state"] == "paused" and not batch["lastError"]
             and batch["checkpointFailures"] == 0 and 3 <= completed < first_bound,
             "Operator pause did not interrupt the active batch before its configured bound")
+    if archive_mode == WAL_MODE:
+        report["pausedWalEvidence"] = wal_batch_evidence(batch, completed, paused=True)
     snapshot = world.get_snapshot()
     require(snapshot.frame == paused["gatewayExecution"]["clock"]["frame"] and world.get_settings().synchronous_mode,
             "Pause did not retain native world ownership or its confirmed frame")
@@ -744,7 +865,7 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     require(resumed["state"] == "RUNNING" and resumed["gatewayExecution"]["clock"]["frame"] == snapshot.frame,
             "Resume did not retain the paused native frame")
     second_bound = 8
-    http(platform_port, loop_route, {"maxSteps": second_bound})
+    start_loop(platform_port, loop_route, second_bound, archive_mode)
     deadline = time.monotonic() + 20
     while True:
         stopped = http(platform_port, base)
@@ -757,6 +878,8 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     require(stopped["state"] == "STOPPED" and resumed_batch["state"] == "stopped" and not resumed_batch["lastError"]
             and resumed_batch["checkpointFailures"] == 0 and resumed_batch["completedSteps"] == second_bound
             and not world.get_settings().synchronous_mode, "Resumed batch did not finish and restore native settings")
+    if archive_mode == WAL_MODE:
+        report["resumedWalEvidence"] = wal_batch_evidence(resumed_batch, second_bound, previous=batch["wal"])
     require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
             "Could not release ownership after the resumed batch")
     expected_total = completed + second_bound
@@ -765,6 +888,9 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
     require(before and after and before.isdisjoint(after), "Algorithm connection survived pause")
     report["connectionsByBatch"] = [len(before), len(after)]
     replay = http(platform_port, f"/api/v1/replays/{run_id}")
+    seal = check_replay_mode(replay, archive_mode, expected_total)
+    if seal is not None:
+        report["walSeal"] = seal
     coverage = replay["recording"]["sensorAlgorithmCoverage"]
     require(replay["totalFrames"] == expected_total and len(sidecar.requests) == expected_total - 1 and not sidecar.errors
             and coverage == {"primingFrames": 1, "appliedFrames": expected_total - 1, "safeStopFrames": 0, "missingFrames": 0},
@@ -774,7 +900,8 @@ def verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoi
             "Confirmed frame sequence has a gap or duplicate across pause and resume")
     verify_authenticated_archive(gateway_port, key, run_id, sidecar.requests, expected_total)
     require(raw.manifest(run_id)["status"] == "complete", "Pause/resume raw archive is incomplete")
-    report.update(frames=native_frames, sensorAlgorithmCoverage=coverage, leaseReleased=True, archiveAuthenticatedReadback=True)
+    report.update(frames=native_frames, replayFramesSha256=replay_digest(replay),
+                  sensorAlgorithmCoverage=coverage, leaseReleased=True, archiveAuthenticatedReadback=True)
 
 
 def isolated_engine_priority(engine, *, raise_priority=False):
@@ -799,6 +926,14 @@ def isolated_engine_priority(engine, *, raise_priority=False):
     return value
 
 
+def wal_preflight(report):
+    report["stage"] = "memory-preflight"
+    memory = report["memoryPreflight"] = {**available_memory(), "minPhysicalGiB": 8, "minCommitGiB": 10}
+    require(memory["physicalBytes"] >= memory["minPhysicalGiB"] * 2**30
+            and memory["commitAvailableBytes"] >= memory["minCommitGiB"] * 2**30,
+            "Insufficient memory for the isolated WAL trial; engine not started")
+
+
 def verify(args, report):
     require(sys.platform == "win32", "This verifier launches a Windows CARLA package")
     import carla
@@ -812,6 +947,8 @@ def verify(args, report):
     require(game.is_file(), f"Cannot find CARLA 1.0 shipping executable at {game}")
     ports = tuple(range(args.port, args.port + 6))
     require_available(ports)
+    if args.archive_mode == WAL_MODE and args.guard_resources:
+        wal_preflight(report)
     rpc, streaming, secondary, algorithm_port, gateway_port, platform_port = ports
     endpoint = f"http://127.0.0.1:{algorithm_port}/sense"
     os.environ["AW_HIL_SENSOR_ALGORITHM_ENDPOINTS"] = endpoint
@@ -825,12 +962,22 @@ def verify(args, report):
             stack.callback(stop_child, process)
             return process
 
+        if args.guard_resources:
+            owners = listener_pids((2000,))[2000]
         engine = spawn([str(game), "CarlaUnreal", "-nullrhi", "-nosound", "-unattended", "-SaveToUserDir", f"-UserDir={temp}",
                         f"-carla-rpc-port={rpc}", f"-carla-streaming-port={streaming}", f"-carla-secondary-port={secondary}"],
                        root, engine_log)
+        if args.guard_resources:
+            stop_guard = Event()
+            guard = Thread(target=observe_resources, args=(engine, stop_guard, owners, report), daemon=True)
+            guard.start()
+            stack.callback(guard.join, 8.)
+            stack.callback(stop_guard.set)
         try:
             report["stage"] = "isolated-engine"
-            client, world, version = wait_for_child(carla, engine, (rpc, streaming, secondary), args.startup_timeout)
+            report["clientWorkersRequested"] = args.client_workers
+            client, world, version = wait_for_child(carla, engine, (rpc, streaming, secondary), args.startup_timeout,
+                                                    client_workers=args.client_workers)
             report["isolatedPriority"] = {
                 "requested": args.isolated_priority,
                 "before": isolated_engine_priority(engine),
@@ -846,7 +993,8 @@ def verify(args, report):
             key = secrets.token_urlsafe(48)
             sidecar = TestAlgorithm(witness, witness_lock, args.request_count, args.algorithm_http)
             report["algorithmHttp"] = args.algorithm_http
-            sidecar.speed_limited = args.continuous and (args.continuous_steps > 60 or args.compare_confirmation)
+            sidecar.smooth = args.smooth_control
+            sidecar.speed_limited = args.continuous and (args.continuous_steps > 60 or args.compare_confirmation or sidecar.smooth)
             handler = sidecar.handler(http_mode=args.algorithm_http, connection_ids=sidecar.connection_ids)
             algorithm = ThreadingHTTPServer(("127.0.0.1", algorithm_port), handler)
             stack.callback(algorithm.server_close)
@@ -859,7 +1007,8 @@ def verify(args, report):
             trace = GatewayTrace(profile)
             gateway, ego, sensors = make_gateway(carla, world, raw, live, key, witness, witness_lock,
                                                  trace, sidecar.speed_limited, stack)
-            report.update(egoControlFixture="speed-gated low speed" if sidecar.speed_limited else "constant throttle",
+            report.update(egoControlFixture="smooth low speed" if sidecar.smooth else
+                          "speed-gated low speed" if sidecar.speed_limited else "constant throttle",
                           leadDistanceM=30 if sidecar.speed_limited else 16,
                           gatewayCapacity={"commandLedger": 2048, "kernelReceipts": 512})
             for sensor in sensors.values():
@@ -896,7 +1045,8 @@ def verify(args, report):
                     "Management API bind did not belong to the verifier child")
             report["stage"] = "sensor-algorithm-run"
             if args.pause_resume:
-                verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report)
+                verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report,
+                                    archive_mode=args.archive_mode)
                 runs = (report,)
             elif args.continuous:
                 healthy, fault = {}, {}
@@ -907,15 +1057,15 @@ def verify(args, report):
                     report["confirmationComparison"] = {"legacy": legacy, "embedded": embedded}
                     trace.legacy_confirmation = True
                     verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
-                                      35, None, legacy)
+                                      COMPARISON_STEPS, None, legacy, archive_mode=args.archive_mode)
                     trace.legacy_confirmation = False
                     verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
-                                      35, None, embedded)
+                                      COMPARISON_STEPS, None, embedded, archive_mode=args.archive_mode)
                     comparisons.extend((legacy, embedded))
                 verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
-                                  args.continuous_steps, None, healthy)
+                                  args.continuous_steps, None, healthy, archive_mode=args.archive_mode)
                 verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
-                                  12, 5, fault)
+                                  12, 5, fault, archive_mode=args.archive_mode)
                 runs = (*comparisons, healthy, fault)
                 require(len({run["runId"] for run in runs}) == len({run["recordId"] for run in runs}) == len(runs),
                         "Continuous cases reused a Run identity")
@@ -937,6 +1087,8 @@ def verify(args, report):
                     "Restarted management API bind did not belong to the verifier child")
             for run in runs:
                 replay = read_replay(platform_port, run["runId"], len(run["frames"]))
+                require(check_replay_mode(replay, args.archive_mode, len(run["frames"])) == run.get("walSeal"),
+                        "WAL seal changed after management restart")
                 require(replay["recordId"] == run["recordId"] and replay["totalFrames"] == len(run["frames"])
                         and replay["recording"]["sensorAlgorithmCoverage"] == run["sensorAlgorithmCoverage"],
                         "Native replay or decision coverage did not survive restart")
@@ -958,12 +1110,66 @@ def verify(args, report):
             raise
 
 
+def verify_wal_batches(runs, steps):
+    """Recompute both independent WAL conditions from the complete evidence."""
+    for name, count in (("healthy", steps), ("staleFrame", 7)):
+        run = runs.get(name)
+        require(isinstance(run, dict) and run.get("archiveMode") == WAL_MODE
+                and run.get("realTime20Hz") is False and run.get("replaySurvivesManagementRestart") is True
+                and run.get("passed") is True, "Missing verified WAL run or conflicting strict timing result")
+        verify_wal_seal(run.get("walSeal"), count)
+        evidence = wal_batch_evidence(run["loop"], count)
+        require(all(run.get(key) == value for key, value in evidence.items()),
+                "Inconsistent WAL confirmation summary")
+    healthy = runs["healthy"]
+    require(healthy.get("expectedMaxSteps") == steps and normal_completion(
+        healthy["loop"], expected_steps=steps, functional_completion=healthy["passed"]),
+        "WAL batch did not complete normally")
+    return (healthy["walConfirmedStepWallMs"]["over50ms"] == 0, healthy["walFullBatchHz"] >= 20)
+
+
+def check_continuous_gates(args, report):
+    def timely(run, steps):
+        return (verified_realtime_batch(run, steps) and type(run.get("expectedMaxSteps")) is int
+                and run["expectedMaxSteps"] == steps and run.get("replaySurvivesManagementRestart") is True)
+
+    runs = report.get("runs", {})
+    # A deliberate stale frame must still stop and survive restart. Its truncated
+    # batch is never evaluated as a healthy throughput sample.
+    fault = runs.get("staleFrame")
+    require(isinstance(fault, dict) and fault.get("passed") is True
+            and fault.get("replaySurvivesManagementRestart") is True,
+            "Missing verified stale-frame recovery")
+    batches = {"healthy": (runs.get("healthy"), args.continuous_steps)}
+    if args.compare_confirmation:
+        comparison = report.get("confirmationComparison", {})
+        for label in ("legacy", "embedded"):
+            batches[label] = (comparison.get(label), COMPARISON_STEPS)
+    if args.require_realtime:
+        apply_realtime_gate(report, {name: timely(*batch) for name, batch in batches.items()})
+    if args.archive_mode == WAL_MODE:
+        within_budget, throughput_ok = verify_wal_batches(runs, args.continuous_steps)
+        report["walTimingGate"] = {"healthyWithin50ms": within_budget, "required": args.require_wal_timing,
+                                   "healthyFullBatchAtLeast20Hz": throughput_ok,
+                                   "functionalPassed": report.get("passed") is True}
+        if args.require_wal_timing and not (within_budget and throughput_ok):
+            report["passed"] = False
+    if args.require_smoothness:
+        apply_smoothness_gate(report, batches)
+
+
 def main():
     args = arguments()
     report = {"schemaVersion": "1.0", "rendering": "NullRHI", "simulationStepSeconds": DT,
-              "scope": "Isolated real LiDAR and radar, with a deterministic external test service", "passed": False}
+              "scope": "Isolated real LiDAR and radar, with a deterministic external test service",
+              "archiveMode": args.archive_mode, "passed": False}
     try:
         verify(args, report)
+        if args.guard_resources:
+            health = report.get("resourceGuard", {})
+            require(health.get("samples") and not health.get("aborted"), "Isolated resource check failed")
+        if args.require_realtime or args.require_smoothness or args.continuous and args.archive_mode == WAL_MODE:
+            check_continuous_gates(args, report)
     except Exception as exc:
         report.update(passed=False, error=f"{type(exc).__name__}: {exc}")
     print(json.dumps(report, ensure_ascii=True, allow_nan=False, indent=2))

@@ -252,19 +252,27 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((result["status"], result["code"]), ("unknown", "unsupported"))
         self.assertEqual(self.provider.writes, [])
 
+    async def timeout_after_provider_entry(self, command):
+        # The worker must cross admission before expiration. Otherwise a busy
+        # test host can exercise a different, valid pre-write rejection.
+        waiter = self.kernel.submit(command)
+        try:
+            self.assertTrue(await asyncio.to_thread(self.provider.entered.wait, 1.))
+            receipt = await waiter  # Real asyncio timeout, still 30 ms.
+            self.clock.mono += .031
+            self.assertEqual((receipt["status"], receipt["code"]), ("unknown", "response_deadline"))
+            return receipt
+        finally:
+            waiter.close()
+
     async def test_waiter_timeout_keeps_native_slot_and_unknown_ownership_until_actual_exit(self):
-        self.kernel = ExecutionKernel(lambda: self.data, self.provider)
-        self.lease = self.kernel.acquire(self.bound)["lease"]
-        await self.ready()
-        self.provider.calls.clear(); self.provider.writes.clear(); self.provider.entered.clear()
         self.provider.block = True
-        command = self.envelope(deadlineAt=time.time() + .03)
-        result = await self.kernel.execute(command)
-        self.assertEqual(result["status"], "unknown")
+        command = self.envelope(deadlineAt=self.clock.wall + .03)
+        await self.timeout_after_provider_entry(command)
         self.assertTrue(self.kernel.snapshot()["inFlight"])
         self.assertTrue(self.kernel.snapshot()["lease"]["recoveryRequired"])
         self.assert_error("busy", lambda: self.kernel.acquire(self.bound))
-        await self.assert_command_error("busy", self.envelope(command_id="other", deadlineAt=time.time() + 1))
+        await self.assert_command_error("busy", self.envelope(command_id="other"))
         self.assertTrue((await self.kernel.execute(command))["replayed"])
         self.provider.resume.set()
         await self.wait_idle()
@@ -335,14 +343,13 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
                     raise AssertionError("Test native call was not released")
                 self.writes.append(action)
                 return {"state": TRANSITIONS[action][1]}
-        provider = NativeProvider()
-        self.kernel = ExecutionKernel(lambda: self.data, provider)
+        self.provider = NativeProvider()
+        self.kernel = self.make_kernel()
         self.lease = self.kernel.acquire(self.bound)["lease"]
-        command = self.envelope("initialize", deadlineAt=time.time() + .03)
-        response = await self.kernel.execute(command)
-        self.assertEqual(response["status"], "unknown")
+        command = self.envelope("initialize", deadlineAt=self.clock.wall + .03)
+        response = await self.timeout_after_provider_entry(command)
         self.assertTrue(self.kernel.snapshot()["inFlight"])
-        provider.resume.set()
+        self.provider.resume.set()
         await self.wait_idle()
         completed = self.kernel.receipt(command["commandId"])
         self.assertEqual(completed["status"], "succeeded")
@@ -351,7 +358,7 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("leaseConfirmation", completed)
         self.assertEqual(self.kernel.snapshot()["lease"]["phase"], "READY")
         self.assertTrue((await self.kernel.execute(command))["replayed"])
-        self.assertEqual(provider.writes, ["initialize"])
+        self.assertEqual(self.provider.writes, ["initialize"])
 
     async def test_source_change_after_native_write_prevents_confirmation(self):
         original = self.provider.execute
