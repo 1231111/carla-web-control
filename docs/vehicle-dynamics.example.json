@@ -1,0 +1,23 @@
+{
+  "blueprintId": "vehicle.tesla.model3",
+  "loadCase": "diagnostic-native-plus-75kg",
+  "surface": "dry",
+  "overrides": {
+    "massKg": 1925,
+    "centerOfMassSettingM": {"x": 0, "y": 0, "z": 0.35},
+    "wheels": [
+      {"position": "FL", "radiusM": 0.33625, "frictionMultiplier": 2, "maxBrakeTorqueNm": 1800, "maxSteerAngleDeg": 35},
+      {"position": "FR", "radiusM": 0.33625, "frictionMultiplier": 2, "maxBrakeTorqueNm": 1800, "maxSteerAngleDeg": 35},
+      {"position": "RL", "radiusM": 0.33625, "frictionMultiplier": 2, "maxBrakeTorqueNm": 1800},
+      {"position": "RR", "radiusM": 0.33625, "frictionMultiplier": 2, "maxBrakeTorqueNm": 1800}
+    ]
+  },
+  "actuators": {
+    "brake": {"delayMs": 50, "riseMs": 100, "fallMs": 80, "ratePerS": 6, "saturation": 1},
+    "steer": {"delayMs": 50, "riseMs": 120, "fallMs": 120, "ratePerS": 2, "saturation": 1},
+    "maxPressureKPa": 10000
+  },
+  "repeats": 5,
+  "speedsKph": [20, 40, 60],
+  "maneuvers": ["acceleration", "coast", "brake", "emergency", "step", "slalom", "steady"]
+}

@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-OfzTxfl1bDVahFPmezrNcTRJYobQgB9CwaHWeG5ICPY='; script-src 'sha256-FDw2WGcWmYBhPi3IecYeYazipwNL+cRI6n4dNueWuLk='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>车辆动力学试验报告</title><style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1120;color:#f8fafc;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1680px;margin:auto;padding:clamp(12px,2vw,36px)}
+header,nav,.line{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header{justify-content:space-between;padding-bottom:16px;border-bottom:1px solid #334155}
+strong{letter-spacing:.08em;color:#38bdf8}
+h1,h2,p,ul{margin:6px 0}
+h1{font-size:24px}h2{font-size:18px}
+code,footer,p,#sizes{color:#afbed1}
+code,li,h2,td{overflow-wrap:anywhere}
+.blocked{color:#fbbf24}.fail{color:#fb7185}.pass{color:#4ade80}
+ul{padding-left:20px;max-height:180px;overflow:auto}ul:empty{display:none}
+nav{margin:18px 0;background:#111827;padding:12px;align-items:end}
+button,select,input{font:inherit;cursor:pointer;color:inherit;accent-color:#38bdf8}
+button,select{background:#1e293b;border:1px solid #475569;padding:6px 10px;border-radius:4px}
+button:disabled{opacity:.45;cursor:default}button:hover:enabled{border-color:#38bdf8}
+select{display:block;width:100%;margin-top:4px}
+.grow{flex:1 1 220px;min-width:0}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;margin:8px 0 12px}
+th,td{padding:7px 12px;white-space:nowrap;text-align:right;border-bottom:1px solid #29384e}
+th{background:#1e293b;font-weight:500;color:#cbd5e1}
+th:first-child,td:first-child{text-align:left}
+td small{display:block;color:#afbed1}
+#events{color:#cbd5e1;gap:6px 24px;margin:6px 0}
+#metrics:empty,#events:empty,#noData:empty,#gaps:empty{display:none}
+#curves{border-top:1px solid #334155;margin-top:14px;padding-top:10px}
+#cursor{position:sticky;top:0;background:#0b1120;padding:8px 0;z-index:1}
+#cursor label{display:flex;align-items:center;gap:8px;white-space:nowrap}
+#clock{width:auto;margin:0}output{min-width:210px}
+.plots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px}
+main[data-history="1"] .plots{grid-template-columns:repeat(auto-fit,minmax(min(100%,550px),1fr))}
+article{background:#111827;border:1px solid #334155;padding:12px}
+article .line{gap:4px 12px;font-size:13px}article b{margin-right:auto}
+.sim{color:#38bdf8}.ref{color:#fbbf24}.model{color:#c4b5fd}
+article svg{display:block;width:100%;cursor:crosshair}
+article p{text-align:center;margin:18px 0}
+svg text{fill:#afbed1;font:12px system-ui}
+summary{cursor:pointer;color:#38bdf8;padding:10px 0}
+footer{margin-top:18px;border-top:1px solid #334155;padding-top:14px}
+@media print{body{print-color-adjust:exact}nav,button,input,#clock{display:none}#cursor{position:static}
+article{break-inside:avoid}ul,.scroll{overflow:visible;max-height:none}table{font-size:11px}td,th{padding:4px}}
+</style></head>
+<body><main data-history="1"><header>
+<div><strong>AW-HIL　/　离线诊断</strong><h1>车辆动力学试验报告</h1>
+<code>82bb565a1e6a48fe95502dab738dbda5</code></div>
+<div><b>本次检查　阻塞</b><p>工况 4　阻塞 4　未通过 0　通过 0</p>
+<span class="blocked">仅供专项核对，未签署生产验收</span></div></header>
+<p>历史制动轨迹仅展示车速和车道纵向投影距离。轮胎倍率与路面附着系数分别核验。</p><ul class="blocked"><li>2026-12-11 CARLA 原生制动档案。旧试验直接设置初速，首点为车道方向速度，后续为三维速率。缺少独立实测，仅作诊断。</li></ul>
+<noscript>查看曲线及逐项判定需要启用浏览器本地脚本。</noscript>
+<p id="empty">正在载入工况数据</p>
+
+<section id="panel" hidden>
+<nav>
+<label>动作<select id="kind"><option value="">全部动作</option></select></label>
+<label id="subset">样本<select id="split"><option value="">全部样本</option><option value="calibration">标定</option><option value="holdout">独立留出</option></select></label>
+<label>结论<select id="state"><option value="">全部结论</option></select></label>
+<label class="grow">当前工况<select id="chooser"></select></label>
+<button id="prev">上一项</button><button id="next">下一项</button>
+</nav>
+<section id="detail">
+<div class="line"><h2 id="caseName"></h2><b id="verdict"></b><code id="caseId"></code></div>
+<ul id="caseReasons" class="blocked"></ul>
+<div class="scroll"><table id="metrics"></table></div>
+<div class="line" id="events"></div>
+<section id="curves">
+<div class="line"><h2>响应曲线</h2><span id="sizes"></span></div>
+<p>横轴为相对触发时间（秒）。选中曲线或拖动滑块查看采样值。另一数据源仅显示同一时刻的原始点，不对缺测插值。</p>
+<p id="gaps" class="blocked"></p>
+<div class="line" id="cursor">
+<label>取点<select id="clock"><option value="simulation">仿真</option><option value="reference">参考</option></select></label>
+<button id="back">前一点</button>
+<input class="grow" type="range" id="seek" min="0" step="1" aria-label="采样序号">
+<button id="forward">后一点</button>
+<output id="point" for="clock seek"></output>
+</div>
+<div class="plots" id="plots"></div>
+<p id="modelNote">车体原点侧偏角为估计量，不能替代质心侧偏角。下发值为归一化指令，模型压力不参与实测建压判定。</p>
+<details><summary>查看选中时刻的原始数值</summary><div class="scroll"><table id="raw"></table></div></details>
+</section>
+<p id="noData" class="blocked"></p>
+</section>
+</section>
+
+<footer>判定使用未舍入的原始数据。缺测以破折号表示。逐帧数值与完整判定依据见同批原始文件。</footer>
+<script type="application/json" id="cases">[{"case":{"id":"vehicle.tesla.model3 · 轮胎倍率 0.1","maneuver":"emergency","speedKph":21.487805539633758},"status":"blocked","title":"vehicle.tesla.model3 · 轮胎倍率 0.1 · 紧急制动 · 初速 21.49 km/h"},{"case":{"id":"vehicle.tesla.model3 · 轮胎倍率 0.9","maneuver":"emergency","speedKph":20.745003249400778},"status":"blocked","title":"vehicle.tesla.model3 · 轮胎倍率 0.9 · 紧急制动 · 初速 20.75 km/h"},{"case":{"id":"vehicle.nissan.patrol · 轮胎倍率 0.9","maneuver":"emergency","speedKph":20.942295752100193},"status":"blocked","title":"vehicle.nissan.patrol · 轮胎倍率 0.9 · 紧急制动 · 初速 20.94 km/h"},{"case":{"id":"vehicle.nissan.patrol · 轮胎倍率 0.1","maneuver":"emergency","speedKph":21.487087277491245},"status":"blocked","title":"vehicle.nissan.patrol · 轮胎倍率 0.1 · 紧急制动 · 初速 21.49 km/h"}]</script>
+<script type="application/json" id="maneuvers">{"acceleration":"加速","coast":"滑行","brake":"常规制动","emergency":"紧急制动","step":"阶跃转向","slalom":"蛇形转向","steady":"稳态转向"}</script>
+<script type="application/json" id="pair0">{"simulation":{"tS":[0.0,0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1.0,1.05,1.1,1.15,1.2,1.25,1.3,1.35,1.4,1.45,1.5,1.55,1.6,1.65,1.7,1.75,1.8,1.85,1.9,1.95,2.0,2.05,2.1,2.15,2.2,2.25,2.3,2.35,2.4,2.45,2.5,2.55,2.6,2.65,2.7,2.75,2.8,2.85,2.9,2.95,3.0,3.05,3.1,3.15,3.2,3.25,3.3,3.35,3.4,3.45,3.5,3.55,3.6,3.65,3.7,3.75,3.8,3.85,3.9,3.95,4.0,4.05,4.1,4.15,4.2,4.25,4.3,4.35,4.4,4.45,4.5,4.55,4.6,4.65,4.7,4.75,4.8,4.85,4.9,4.95,5.0,5.05,5.1,5.15,5.2,5.25,5.3,5.35,5.4,5.45,5.5,5.55,5.6,5.65,5.7,5.75,5.8,5.85,5.9,5.95,6.0,6.05,6.1,6.15],"speedMps":[5.968834872120488,5.937813472200279,5.9069502596634225,5.876163412721278,5.846219716465302,5.818004831937353,5.7903147374498305,5.762666824054907,5.7357709901504235,5.709188957366983,5.682445660902099,5.655591946363326,5.628731427049856,5.601900593288262,5.575122995988885,5.548386347877275,5.52165204930486,5.495095757375736,5.4695425869013174,5.4446707573268585,5.419706904199345,5.393527335087378,5.365996657484383,5.338457404158598,5.311240648652411,5.284217709021383,5.2572986832093,5.23043206695095,5.203592892487282,5.176785451891525,5.150053542514948,5.123278068165796,5.095413415190051,5.066388252670474,5.037477200265691,5.008406896254411,4.977971976339463,4.9468467952446575,4.915981296022924,4.885356407706413,4.8548455287914445,4.8243762976212485,4.793913965514307,4.763449815079943,4.732998440844733,4.702597243729379,4.67217976970592,4.64115028185376,4.608816450500391,4.5757899054432425,4.542997490092192,4.511093524188518,4.480580490598647,4.4507134046041195,4.420653739450513,4.390409679787494,4.360089031070393,4.329732070491807,4.299372406795928,4.2690652452910935,4.238803566854024,4.208551659110497,4.178301305076961,4.148074181865515,4.118079167473413,4.089554829252217,4.061645200295866,4.033689037132293,4.005778174393541,3.9784062644548865,3.951669894297896,3.9253846633928697,3.8990046646274124,3.872533616845711,3.8460178401194813,3.819501397403249,3.793011697486293,3.7665293638286497,3.740076886019802,3.713638899073673,3.6872006691579964,3.660758693048455,3.634267627953708,3.6079835295496814,3.582124987313391,3.5569166200810023,3.5322618481391714,3.5075702355631595,3.4826855683464184,3.4574893801876305,3.4314328244902557,3.405133290073908,3.3788340942707116,3.352659135890042,3.3266146043622755,3.3006271358984063,3.2746379368534373,3.24867311496487,3.2227123560676874,3.196720376054774,3.1707434639073098,3.144775533111869,3.1187891244024732,3.0928460060738123,3.0669346727153215,3.0410224062924938,3.0149539163545067,2.9886671404517604,2.9617921852661557,2.934738847702442,2.9076397261230733,2.880636005571812,2.853764023162502,2.826966619565135,2.800430511318912,1.1393383644127704,1.1287761718525668,0.9149993420472946,0.6941741766836764,0.44526624293745454,0.22494048744799378,0.11676242630951661,0.08383708081728806,0.06372491355785422],"distanceM":[0.0,0.29718316504692055,0.5927287615806485,0.8867054901569169,1.179197229834216,1.4703907317226381,1.7604005099915163,2.0491406988785172,2.3365085455200365,2.6224567263506238,2.9069890558606346,3.1901362088902445,3.4719172578912314,3.7523532620192164,4.031457651449109,4.3092322936967555,4.585677307950153,4.860794482266481,5.134652636389472,5.407339583055968,5.67883994511655,5.949123087460375,6.218166043686644,6.485930589433135,6.752371030274247,7.017455062229956,7.281175135778216,7.5435254894541615,7.804513871426501,8.06414783121728,8.32244079900141,8.579396509810579,8.834948249792898,9.088958339731573,9.3414154156142,9.59238825745518,9.841934162068512,10.09006262595075,10.336745278800226,10.581940280411025,10.825619022105482,11.06776441813566,11.308368760062184,11.547431133991797,11.784958175553289,12.020959460701881,12.25544075090244,12.48837538445181,12.719639390413434,12.949151671137923,13.176945722603886,13.403075980757556,13.62757923946797,13.850493802556013,14.07186524525929,14.291721858420804,14.510081562223082,14.726946184452636,14.942314612569547,15.156182118190202,15.368542939849736,15.579396163654891,15.78873598841147,15.996556811571939,16.202878540022663,16.407795900234607,16.611390188503822,16.813672848301376,17.014592026443474,17.214109220462564,17.4122144571101,17.608913299204282,17.8042381301838,17.998215730939812,18.190861518351067,18.38218896232181,18.572203864046237,18.760906302983017,18.948294332157637,19.13436421653841,19.319115876666665,19.502543630536206,19.6846474384177,19.865431075072166,20.044923109447943,20.223192003724765,20.400268234096146,20.57615561505244,20.75082184261362,20.924251897194267,21.09642285212291,21.267323343387147,21.436938232213556,21.605256194319068,21.77226960072297,21.93797463693491,22.10237138241355,22.265463572190583,22.42725124599534,22.587738178588843,22.746922462725916,22.90480604538107,23.06139083379948,23.216678735226324,23.37067161717745,23.5233714663567,23.674766799563674,23.824846213056638,23.973560039002304,24.12089301943925,24.266839432631944,24.411420337736004,24.5546471782225,24.696535251782183,24.83708849209341,24.975158658100487,25.031659685968865,25.08429488915127,25.123125855197554,25.1499078401555,25.163779761252027,25.167657675515525,25.16791011297063,25.167236303007535],"frame":[321,322,323,324,325,326,327,328,329,330,331,332,333,334,335,336,337,338,339,340,341,342,343,344,345,346,347,348,349,350,351,352,353,354,355,356,357,358,359,360,361,362,363,364,365,366,367,368,369,370,371,372,373,374,375,376,377,378,379,380,381,382,383,384,385,386,387,388,389,390,391,392,393,394,395,396,397,398,399,400,401,402,403,404,405,406,407,408,409,410,411,412,413,414,415,416,417,418,419,420,421,422,423,424,425,426,427,428,429,430,431,432,433,434,435,436,437,438,439,440,441,442,443,444],"breaks":[]},"reference":{"tS":[],"breaks":[]},"metrics":{},"events":[{"initialSpeedKph":21.487805539633758,"stopTimeS":6.050000000000001,"stoppingDistanceM":25.167657675515525},null],"reasons":["旧档案取连续 3 帧速度 ≤0.15 m/s 的首帧。新试验要求持续 0.5 s 低于 0.1 m/s，不能合并判定。"]}</script><script type="application/json" id="pair1">{"simulation":{"tS":[0.0,0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1.0,1.05,1.1,1.15,1.2,1.25,1.3,1.35],"speedMps":[5.762500902611327,5.526658357871139,5.292128677821256,5.05855187678686,4.8260080840624635,4.596811499941962,4.370558636341711,4.143141709870277,3.914367029674829,3.6859445737705525,3.458003473289455,3.230422580156223,3.0026075769106186,2.77458507381273,2.5465434223878955,2.3185901652851664,2.090792506156972,1.8631359133515033,1.635597307637465,1.4081221971095155,1.180666713735122,0.9532110620921428,0.7257216273956699,0.4981786586561032,0.27046322380032223,0.04843109657708627,0.002266902130384798,0.0009270763386927994],"distanceM":[0.0,0.28031282659204493,0.5488128124593885,0.8057537006693423,1.0512538198815946,1.2854655113343725,1.508560427093677,1.7204946210617535,1.921096441172601,2.110257214180418,2.2879503975700466,2.4541970504971076,2.609001066910622,2.7523776650426797,2.8843440100998805,3.004915360043647,3.114108880080579,3.2119302124875446,3.298386986245255,3.3734792013537103,3.437206897542243,3.48956808810701,3.530562773048011,3.5601852306297133,3.5784297788459156,3.585346085529906,3.586185273408134,3.5867937243491816],"frame":[466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484,485,486,487,488,489,490,491,492,493],"breaks":[]},"reference":{"tS":[],"breaks":[]},"metrics":{},"events":[{"initialSpeedKph":20.745003249400778,"stopTimeS":1.25,"stoppingDistanceM":3.585346085529906},null],"reasons":["旧档案取连续 3 帧速度 ≤0.15 m/s 的首帧。新试验要求持续 0.5 s 低于 0.1 m/s，不能合并判定。"]}</script><script type="application/json" id="pair2">{"simulation":{"tS":[0.0,0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1.0,1.05,1.1,1.15,1.2,1.25,1.3,1.35,1.4],"speedMps":[5.817304375583387,5.584218442003689,5.351298302289016,5.119058686392771,4.8879927227093125,4.660106593841903,4.4360451141855,4.213532760182636,3.9914187287772704,3.7687562281969234,3.544842908320065,3.3197445717135983,3.0939846186122826,2.867937101244782,2.6419432470807895,2.4162847307200783,2.1910618171129332,1.9662941418925999,1.741884084447482,1.5177501542168264,1.2937428377314226,1.069763039521004,0.8457249951275558,0.6215873738455446,0.3972782085634255,0.17281109670996866,0.013473277029481404,0.004222201125454044,0.005657321199711595],"distanceM":[0.0,0.28352220350773294,0.5552242154153824,0.815296521864731,1.063893450797849,1.3011902701244296,1.5274082202850963,1.7426675371847153,1.946932102352907,2.140114420887489,2.3221058990013255,2.4928168564417277,2.652201439865763,2.8002481660730325,2.936966531560092,3.062387052249786,3.176540323523625,3.279458649361633,3.3711630491900983,3.4516725557314665,3.5209910232054256,3.579120398586486,3.6260530131646043,3.661786959694602,3.6863107947054132,3.6996170084043243,3.7026898187617405,3.703221940166344,3.703908588159681],"frame":[515,516,517,518,519,520,521,522,523,524,525,526,527,528,529,530,531,532,533,534,535,536,537,538,539,540,541,542,543],"breaks":[]},"reference":{"tS":[],"breaks":[]},"metrics":{},"events":[{"initialSpeedKph":20.942295752100193,"stopTimeS":1.3,"stoppingDistanceM":3.7026898187617405},null],"reasons":["旧档案取连续 3 帧速度 ≤0.15 m/s 的首帧。新试验要求持续 0.5 s 低于 0.1 m/s，不能合并判定。"]}</script><script type="application/json" id="pair3">{"simulation":{"tS":[0.0,0.05,0.1,0.15,0.2,0.25,0.3,0.35,0.4,0.45,0.5,0.55,0.6,0.65,0.7,0.75,0.8,0.85,0.9,0.95,1.0,1.05,1.1,1.15,1.2,1.25,1.3,1.35,1.4,1.45,1.5,1.55,1.6,1.65,1.7,1.75,1.8,1.85,1.9,1.95,2.0,2.05,2.1,2.15,2.2,2.25,2.3,2.35,2.4,2.45,2.5,2.55,2.6,2.65,2.7,2.75,2.8,2.85,2.9,2.95,3.0,3.05,3.1,3.15,3.2,3.25,3.3,3.35,3.4,3.45,3.5,3.55,3.6,3.65,3.7,3.75,3.8,3.85,3.9,3.95,4.0,4.05,4.1,4.15,4.2,4.25,4.3,4.35,4.4,4.45,4.5,4.55,4.6,4.65,4.7,4.75,4.8,4.85,4.9,4.95,5.0,5.05,5.1,5.15,5.2,5.25,5.3,5.35,5.4,5.45,5.5,5.55,5.6,5.65,5.7,5.75,5.8,5.85,5.9,5.95,6.0,6.05],"speedMps":[5.968635354858679,5.955702211961063,5.924563260405705,5.8934073564025935,5.862766200644787,5.833994589067558,5.806696060737986,5.7801459455687825,5.753678992051258,5.726991907825488,5.7001232778836926,5.673140815738856,5.646116017553842,5.6191044416454226,5.592120327939388,5.565219269857425,5.538340408078787,5.511587219462964,5.485770468774625,5.460667080336359,5.434205612415026,5.4067303967078,5.379364230362765,5.352184138293812,5.325089402506734,5.298079044748295,5.271115489634485,5.244216923131733,5.217313263063678,5.190458755061619,5.16366046178068,5.136919031111082,5.109335235421133,5.080323598090003,5.050157566782929,5.019027927892465,4.987958302558023,4.9571997715455165,4.926635117396668,4.896178623634587,4.865798380961436,4.835413778272362,4.805027616681051,4.774618641272271,4.744203627442235,4.7138255999526875,4.683485115470092,4.65271140374308,4.62051931548547,4.587669931802563,4.556386170194212,4.526129242422144,4.49592390000744,4.465632637629537,4.435316232276558,4.404964647871429,4.3746266419941975,4.344294351413155,4.31398615665582,4.283687786784335,4.253400911536085,4.223155927289053,4.192925128299839,4.162679032733155,4.132659803146233,4.104014333542211,4.076247254846882,4.049140815423398,4.022663144628035,3.996496262501731,3.9701490583901227,3.94365477365713,3.9170826802933205,3.8905360443084795,3.863993794632348,3.837465157501554,3.8110010485993913,3.7845790896400398,3.7581931793466627,3.7318385261016314,3.705486953283816,3.6791218244834507,3.652705924002525,3.626453438102616,3.6006563996152128,3.5755948054297613,3.5509387469332965,3.5257736575480783,3.4999982966420533,3.473825667057489,3.447737719925951,3.4217351179988653,3.395792253579914,3.369913687216907,3.3440889463702206,3.3182834033803923,3.2924910654735475,3.266713465766845,3.2409370884527173,3.215146754256452,3.189373811770983,3.1636012910686375,3.137819511623866,3.1120833203504406,3.0863758356813635,3.06067608164515,3.0347999864050075,3.008565793386881,2.9818549058326065,2.9549301867551407,2.928067754632964,2.9015358420076156,2.8751002451976246,1.255760601908786,1.2319827290244305,1.2064977135453057,0.764659877314643,0.510543043432952,0.26934351856655164,0.07778851474194923,0.015553268811843348,0.017570923115898827],"distanceM":[0.0,0.2978797860515989,0.5944988433113458,0.8894946760074625,1.1829128593775522,1.474898224867129,1.7656087957206203,2.055063803307135,2.3432255397457773,2.6300617010565226,2.9155437580203696,3.199663962468609,3.48241663239504,3.7638037147741734,4.043832679669389,4.322509209086888,4.599840932007382,4.875829715946715,5.150519546731974,5.423988820062114,5.696252555522559,5.967278051839958,6.237034872550133,6.5054830449630145,6.772592092885091,7.0383354738012045,7.3026997972657774,7.565686970523988,7.827298940550346,8.087547150815919,8.346444872578285,8.604005496283023,8.86020422774282,9.114928181928192,9.36811823423863,9.619780066680331,9.869932910622406,10.118584633421563,10.365737301240308,10.611383285097933,10.855516783800237,11.098124446630976,11.33920432661564,11.578755430402307,11.816777718261644,12.053274051061418,12.288254918650107,12.521708917285977,12.753550141477362,12.983691533463343,13.212135516970424,13.43893342858247,13.66412996937316,13.88776848950026,14.109884908787485,14.330504855856738,14.549640648343008,14.767295147114062,14.983461716541111,15.198132807102109,15.411299875923088,15.622955294023338,15.833093339667325,16.04171111225795,16.248817194398512,16.454481558101996,16.658784704959196,16.86176855463469,17.063426670264956,17.26374899914278,17.46272028330674,17.660340681674167,17.85661420738208,18.051550555573698,18.24515942139224,18.437442672353555,18.62840988441286,18.81806093838216,19.006399728210475,19.193422359948784,19.379128833597086,19.563519228614048,19.746585876289625,19.928336445333862,20.108786074520182,20.28799750429279,20.466003038631708,20.642812213762827,20.818394553492634,20.992727290066995,21.16578777491977,21.33755896203236,21.508031315178876,21.67719339088825,21.845047056676325,22.01159223308444,22.17683650936397,22.340781832489427,22.50343579171219,22.664802280981277,22.82488308835387,22.983678253559304,23.14118590908173,23.29740978995284,23.45234802865679,23.606002572168087,23.75836575177669,23.909424256495686,24.059132113794146,24.2074721981948,24.354442642181805,24.500055167331556,24.64432705803865,24.727612043573572,24.790330807063054,24.851224217729392,24.899479983708904,24.930652793244153,24.94906295395616,24.95614670092247,24.957275551691726,24.95650073339755],"frame":[565,566,567,568,569,570,571,572,573,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602,603,604,605,606,607,608,609,610,611,612,613,614,615,616,617,618,619,620,621,622,623,624,625,626,627,628,629,630,631,632,633,634,635,636,637,638,639,640,641,642,643,644,645,646,647,648,649,650,651,652,653,654,655,656,657,658,659,660,661,662,663,664,665,666,667,668,669,670,671,672,673,674,675,676,677,678,679,680,681,682,683,684,685,686],"breaks":[]},"reference":{"tS":[],"breaks":[]},"metrics":{},"events":[{"initialSpeedKph":21.487087277491245,"stopTimeS":5.95,"stoppingDistanceM":24.95614670092247},null],"reasons":["旧档案取连续 3 帧速度 ≤0.15 m/s 的首帧。新试验要求持续 0.5 s 低于 0.1 m/s，不能合并判定。"]}</script><script>
+'use strict';
+const $ = id => document.getElementById(id);
+const read = id => JSON.parse($(id).textContent);
+const cases = read('cases');
+const kinds = new Map(Object.entries(read('maneuvers')));
+const historical = document.querySelector('main').dataset.history === '1';
+const verdicts = new Map(Object.entries({pass:'通过',fail:'未通过',blocked:'阻塞'}));
+const labels = new Map(Object.entries({
+  speedRmseMps:'速度 RMSE', accelRmseMps2:'纵向加速度 RMSE', coastTimeErrorPct:'滑行耗时偏差',
+  stoppingDistanceErrorM:'停车距离偏差', pressure10ErrorMs:'建压 10% 时差', pressure90ErrorMs:'建压 90% 时差',
+  roadWheelRmseDeg:'路轮转角 RMSE', yawRateRmseDegS:'横摆角速度 RMSE', sideslipRmseDeg:'质心侧偏角 RMSE',
+  yawGainErrorPct:'稳态横摆增益偏差'}));
+const events = {initialSpeedKph:'初速 (km/h)', accelerationTimeS:'达到目标速度 (s)', coastTimeS:'滑行至 80% (s)',
+  stopTimeS:'停车时刻 (s)', stoppingDistanceM:'停车距离 (m)', steadyPressureKPa:'稳态压力 (kPa)',
+  pressure10Ms:'建压 10% (ms)',pressure90Ms:'建压 90% (ms)', yawGain:'稳态横摆增益 (1/s)'};
+const series = [
+  ['速度','m/s','speedMps'], ['纵向加速度','m/s²','accelMps2'], ['累计行驶距离','m','distanceM'],
+  ['横摆角速度','°/s','yawRateDegS'], ['质心侧偏角','°','sideslipDeg'], ['车体原点侧偏角估计','°','originSlipDeg'],
+  ['横向加速度','m/s²','lateralAccelMps2'], ['路轮转角','°','roadWheelDeg'],
+  ['制动压力','kPa','brakePressureKPa'], ['制动指令','','requestedBrake','appliedBrake'],
+  ['转向指令','','requestedSteer','appliedSteer'], ['油门指令','','requestedThrottle','appliedThrottle']];
+const num = value => Number.isFinite(value) ? String(Number(value.toPrecision(7))) : '—';
+function add(parent, name, text='', css='') {
+  const node = document.createElement(name);
+  node.textContent = text; node.className = css; parent.append(node);
+  return node;
+}
+function row(table, cells, header=false) {
+  const line = add(table,'tr');
+  for (const cell of cells) add(line,header?'th':'td',cell);
+  return line;
+}
+function badge(node, status) {
+  node.className = verdicts.has(status) ? status : 'blocked';
+  node.textContent = verdicts.get(status) ?? '待核实';
+}
+function metrics(pair) {
+  const table = $('metrics'); table.replaceChildren();
+  if (Object.keys(pair.metrics).length) {
+    row(table,['指标','单位','误差','扩展不确定度','误差 + 不确定度','上限','判定'],true);
+    for (const [name,m] of Object.entries(pair.metrics)) {
+      const tr = row(table,[labels.get(name) ?? name, m.unit ?? '', num(m.value), num(m.uncertainty),
+        num(m.guardedValue), num(m.limit),'']);
+      badge(tr.lastChild, m.status);
+      if (m.sampleCount) add(tr.firstChild,'small',
+        m.sampleCount+' 点 · P95 '+num(m.p95Abs)+' · P99 '+num(m.p99Abs)+' · 最大 '+num(m.maxAbs)+' @ '+num(m.worstAtS)+' s');
+    }
+  }
+  const info = $('events'); info.replaceChildren();
+  for (const [key,label] of Object.entries(events)) {
+    const [a,b] = pair.events.map(event => event?.[key]);
+    if (Number.isFinite(a) || Number.isFinite(b)) add(info,'span',label+
+        (historical ? '　旧档案 '+num(a) : '　仿真 '+num(a)+' / 参考 '+num(b)));
+  }
+}
+function svg(parent, name, attrs, label='') {
+  const node = document.createElementNS('http://www.w3.org/2000/svg',name);
+  for (const [key,value] of Object.entries(attrs)) node.setAttribute(key,String(value));
+  node.textContent = label;
+  parent.append(node);
+  return node;
+}
+const sourceNames = {simulation:historical?'历史仿真':'仿真',reference:'参考'};
+const colors = {sim:'#38bdf8',ref:'#fbbf24',model:'#c4b5fd'};
+const left = 73, right = 508, topY = 14, bottom = 128;
+let pair, domain, markers, raw;
+function nearest(times, t) {
+  let lo = 0, hi = times.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (times[mid] < t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo && (lo === times.length || t-times[lo-1] < times[lo]-t) ? lo-1 : lo;
+}
+const x = t => left+(right-left)*(t-domain[0])/(domain[1]-domain[0]);
+function pathData(source,values,y) {
+  // Keep endpoints and both extrema in each pixel bucket, in timestamp order.
+  // Each uninterrupted run is separate, even within the same horizontal pixel.
+  const {tS:times,breaks} = pair[source];
+  let pen=false, path='', start=-1, lo, hi, pixel;
+  function flush(end) {
+    if (start<0) return;
+    const first=Math.min(lo,hi), last=Math.max(lo,hi);
+    let previous=-1;
+    for (const i of [start,first,last,end]) {
+      if (i===previous) continue;
+      path+=(pen?'L':'M')+x(times[i]).toFixed(2)+' '+y(values[i]).toFixed(2);
+      if (!pen && i===end && (!Number.isFinite(values[i+1]) || breaks.has(i+1))) path+='l.1 0';
+      previous=i;
+      pen=true;
+    }
+    start=-1;
+  }
+  for (let i=0; i<times.length; i++) {
+    const valid=Number.isFinite(values[i]);
+    if (!valid || breaks.has(i)) { flush(i-1); pen=false; }
+    if (!valid) continue;
+    const col=Math.floor(x(times[i])*2);
+    if (col!==pixel) flush(i-1);
+    if (start<0) { start=lo=hi=i; pixel=col; }
+    if (values[i]<values[lo]) lo=i;
+    if (values[i]>values[hi]) hi=i;
+  }
+  flush(times.length-1);
+  return path;
+}
+function chart([title,unit,key,applied], braking) {
+  const article = add($('plots'),'article');
+  const heading = add(article,'div','','line');
+  if (key === 'distanceM' && braking) title = historical ? '车道纵向投影距离' : '制动距离（自触发累计）';
+  add(heading,'b',title+(unit?' · '+unit:''));
+  const lines = [['simulation',key,'sim',applied ? '请求' : sourceNames.simulation]];
+  if (applied) {
+    lines.push(['simulation',applied,'ref','下发']);
+    const confirmed = applied.replace('applied','confirmed');
+    if (pair.simulation[confirmed]) lines.push(['simulation',confirmed,'model','下一帧回读']);
+  }
+  else if (!historical && key !== 'originSlipDeg') lines.push(['reference',key,'ref','参考']);
+  if (key === 'brakePressureKPa') lines.push(['simulation','modelPressureKPa','model','建压模型']);
+  let low = Infinity, high = -Infinity;
+  for (const [source,field,css,label] of lines) {
+    const values = pair[source][field];
+    for (const value of values ?? []) if (Number.isFinite(value)) {
+      low = Math.min(low,value); high = Math.max(high,value);
+    }
+    const legend = add(heading,'span','',css);
+    raw.push({name:title+' · '+label,source,values,legend,label,unit});
+  }
+  if (!Number.isFinite(low)) { add(article,'p','缺测'); return; }
+  const pad = (high-low)*.08 || Math.max(Math.abs(low)*.05,.01);
+  high += pad; low -= pad;
+  if (['speedMps','distanceM','brakePressureKPa'].includes(key) && low<0 && low+pad>=0) low=0;
+  const y = value => bottom-(bottom-topY)*(value-low)/(high-low);
+  const plot = svg(article,'svg',{viewBox:'0 0 540 156', role:'img', 'aria-label':title});
+  for (let i=0; i<=4; i++) {
+    const y0 = bottom-i*(bottom-topY)/4, x0 = left+i*(right-left)/4;
+    svg(plot,'line',{x1:left,x2:right,y1:y0,y2:y0,stroke:'#334155'});
+    const yt = low+(high-low)*i/4;
+    const label = Math.abs(yt)<(high-low)*1e-5 ? '0' : String(Number(yt.toPrecision(4)));
+    svg(plot,'text',{x:left-8,y:y0+4,'text-anchor':'end'},label);
+    svg(plot,'text',{x:x0,y:148,'text-anchor':'middle'},num(domain[0]+(domain[1]-domain[0])*i/4));
+  }
+  for (const [source,field,css] of lines) {
+    const values = pair[source][field];
+    if (!values) continue;
+    const d=pathData(source,values,y);
+    svg(plot,'path',{d,fill:'none',stroke:colors[css],'stroke-width':2,'stroke-linecap':'round',
+      'stroke-dasharray':css==='ref'?'5 4':'none'});
+  }
+  markers.push(svg(plot,'line',{y1:topY,y2:bottom,stroke:'#e2e8f0','stroke-opacity':.8}));
+  plot.addEventListener('click',event => {
+    const local = new DOMPoint(event.clientX,event.clientY).matrixTransform(plot.getScreenCTM().inverse());
+    const t = domain[0]+(local.x-left)/(right-left)*(domain[1]-domain[0]);
+    $('seek').value = nearest(pair[$('clock').value].tS,t);
+    inspect();
+  });
+}
+function inspect() {
+  const source = $('clock').value, times = pair[source].tS, index = Number($('seek').value), t = times[index];
+  const frame=pair[source].frame?.[index];
+  $('point').textContent = (index+1)+' / '+times.length+'　'+num(t)+' s'+(frame!=null?' · 帧 '+frame:'');
+  $('back').disabled = index===0; $('forward').disabled = index===times.length-1;
+  for (const marker of markers) {
+    marker.setAttribute('x1',x(t)); marker.setAttribute('x2',x(t));
+  }
+  const table = $('raw');
+  if (!table.firstChild) row(table,['信号','数据源','相对时间 (s)','数值','单位'],true);
+  const indices = {simulation:nearest(pair.simulation.tS,t),reference:nearest(pair.reference.tS,t)};
+  for (const channel of raw) {
+    const stamps = pair[channel.source].tS;
+    const i = indices[channel.source], match = Math.abs(stamps[i]-t) < 1e-9;
+    const value = match ? channel.values?.[i] : null;
+    channel.legend.textContent = channel.label+' '+num(value);
+    channel.cells ??= row(table,[channel.name,sourceNames[channel.source],'','',channel.unit]).cells;
+    channel.cells[2].textContent=match ? stamps[i] : '—';
+    channel.cells[3].textContent=value ?? '—';
+  }
+}
+function startClock() {
+  $('seek').max = pair[$('clock').value].tS.length-1;
+  $('seek').value = 0; inspect();
+}
+function selectCase() {
+  const chooser = $('chooser'), n = chooser.selectedIndex;
+  $('prev').disabled = n < 1; $('next').disabled = n >= chooser.length-1;
+  $('detail').hidden = n < 0; $('empty').hidden = n >= 0;
+  if (n < 0) { $('empty').textContent = '没有符合筛选条件的工况。'; return; }
+  const entry = cases[chooser.value], c = entry.case;
+  pair = read('pair'+chooser.value);
+  $('caseName').textContent = entry.title; $('caseId').textContent = historical ? '' : c.id ?? '';
+  badge($('verdict'),entry.status);
+  $('caseReasons').replaceChildren();
+  for (const reason of new Set(pair.reasons)) add($('caseReasons'),'li',String(reason));
+  metrics(pair);
+  markers = []; raw = []; $('plots').replaceChildren(); $('raw').replaceChildren();
+  const clocks = [pair.simulation.tS,pair.reference.tS];
+  const invalid = clocks.some(times => times.some((t,i)=>!Number.isFinite(t) || (i && times[i-1]>=t)));
+  $('curves').hidden = invalid || clocks.every(times=>!times.length);
+  $('noData').textContent = invalid ? '采样时间缺失或顺序异常，已停用曲线。' :
+    $('curves').hidden ? '此工况没有可绘制的采样记录。' : '';
+  if ($('curves').hidden) return;
+  const missing=pair.simulation.breaks.length+pair.reference.breaks.length;
+  $('gaps').textContent=missing ? '时间轴存在 '+missing+' 处采样中断，已断开相应曲线。' : '';
+  for (const src of [pair.simulation,pair.reference]) src.breaks=new Set(src.breaks);
+  $('sizes').textContent = sourceNames.simulation+' '+clocks[0].length+' 点　参考 '+clocks[1].length+' 点';
+  clocks.forEach((times,i)=>{ $('clock').options[i].disabled = !times.length; });
+  $('clock').selectedIndex = clocks[0].length ? 0 : 1;
+  const live = clocks.filter(times=>times.length);
+  domain = [Math.min(...live.map(t=>t[0])),Math.max(...live.map(t=>t[t.length-1]))];
+  if (domain[1] === domain[0]) { domain[0]-=.5; domain[1]+=.5; }
+  for (const signal of series) {
+    if (historical && !['speedMps','distanceM'].includes(signal[2])) continue;
+    chart(signal,['brake','emergency'].includes(c.maneuver));
+  }
+  startClock();
+}
+function filter() {
+  const select = $('chooser'); select.replaceChildren();
+  cases.forEach(({case:c,status,title},i)=>{
+    if ($('kind').value && c.maneuver!==$('kind').value || $('state').value && status!==$('state').value ||
+        $('split').value && c.split!==$('split').value) return;
+    add(select,'option', (i+1)+' · '+title+' · '+(verdicts.get(status) ?? '待核实')).value = i;
+  });
+  selectCase();
+}
+if (cases.length) {
+  $('panel').hidden = false;
+  $('subset').hidden = !cases.some(item=>item.case.split);
+  $('modelNote').hidden = historical;
+  for (const [key,label] of kinds) if(cases.some(item=>item.case.maneuver===key)) add($('kind'),'option',label).value=key;
+  for (const [key,label] of verdicts) add($('state'),'option',label).value=key;
+  $('kind').onchange = $('state').onchange = $('split').onchange = filter;
+  $('chooser').onchange = selectCase;
+  $('prev').onclick = () => { $('chooser').selectedIndex--; selectCase(); };
+  $('next').onclick = () => { $('chooser').selectedIndex++; selectCase(); };
+  $('clock').onchange = startClock;
+  $('back').onclick = () => { $('seek').stepDown(); inspect(); };
+  $('forward').onclick = () => { $('seek').stepUp(); inspect(); };
+  $('seek').oninput = inspect;
+  filter();
+}
+</script></main></body></html>

@@ -1,0 +1,3 @@
+# Keep exported evidence byte-identical to its SHA-256 manifest on checkout.
+history/* -text
+run/* -text

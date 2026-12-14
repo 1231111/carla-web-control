@@ -1739,3 +1739,8 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 - 按用户要求继续第 2 项。新增 `backend/engine/chaos/` 只读采集器、准备脚本 `backend/scripts/prepare_chaos_wheels.py` 和离线校验器 `verify_wheel_substeps.py`，对应 C++ 和 Python 回归。更新规格、假设、需求矩阵与[现场记录、源码指纹和构建说明](verification/chaos-wheels-2026-12-14.md)。独立诊断文件 `aw-hil.chaos-wheel-substeps/1` 不修改既有场景、API、控制或 Run。
 - 固定提交的 CARLA 车辆源码已取得并核对。Shipping EXE 和 PDB 身份匹配，已锁定 8 项 UE 源文件指纹。LLVM 22.1.8 独立 C++17 编译及合成数据跨端检验通过，网关 658 项通过。现用 SDK 仍只读到三个逐轮字段。官方 UE 仓库当前不可访问，本机缺对应源码和完整工具链。未完成真实引擎编译、单位确认、物理子步采集和道路材料生效验证。第 2 项和生产验收维持阻塞。
+
+### V1.2.37 §74.4 P1-1 隔离车辆动力学专项（2026-12-14）
+
+- 按用户要求补齐参数应用与回滚、纵横向工况、执行器、曲线、自动误差与判定六项软件能力。新增 [命令入口](../backend/scripts/vehicle_dynamics.py)、8 个支撑模块、9 个测试文件、[操作说明和示例](vehicle-dynamics.md)、[试验报告与证据](verification/vehicle-dynamics-2026-12-14.md)。更新总规格、假设、需求矩阵和工程基线索引。原有 Run、管理接口、前端、引擎安装与台架不变。
+- 管理端 567 项、网关 738 项、脚本编译及 Chromium 报告回归通过。原生批次预检物理内存 6.76 GiB，低于 8 GiB，未启动隔离引擎。历史制动 4 条轨迹仅用于复读。两车型两载荷实车资料、路面物理标定和原生运行均待验证，不能签署生产交付。
