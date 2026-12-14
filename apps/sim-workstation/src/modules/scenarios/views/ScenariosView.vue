@@ -4,8 +4,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
+import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
-  AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
+  AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
 } from '../../../shared/components'
 import { useScenariosStore, scenarioStatusLabel } from '../stores/scenarios'
 import { api } from '../../../api'
@@ -17,6 +18,16 @@ const nativeSelected = computed(() => store.selected?.snapshotSchemaVersion === 
 const projects = ref<Project[]>([])
 const projectFilter = ref<string | null>(null)
 const statusFilter = ref<string | null>(null)
+const { notice, selectRow, loaded } = useRecordSelection({
+  path: '/scenarios', label: '场景', records: () => store.items, select: store.select,
+  resetFilters() {
+    const filtered = !!(projectFilter.value || statusFilter.value)
+    projectFilter.value = statusFilter.value = null
+    store.search = ''
+    return filtered
+  },
+  reload: loadScenarios,
+})
 
 const projectOptions = computed<OptionItem[]>(() => [
   { label: '全部项目', value: '' },
@@ -90,88 +101,99 @@ async function saveAssignment(): Promise<void> {
     saving.value = false
   }
 }
-async function refresh(): Promise<void> {
+async function loadProjects(): Promise<void> {
   try {
     const res = await api.listProjects()
     projects.value = res.projects ?? []
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
   }
+}
+async function loadScenarios(): Promise<void> {
   try {
     const params: { projectId?: string; status?: string } = {}
     if (projectFilter.value) params.projectId = projectFilter.value
     if (statusFilter.value) params.status = statusFilter.value
     await store.load(params)
+    loaded()
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
   }
 }
-function onRowClick(row: Record<string, unknown>): void {
-  store.select(String(row.id))
+function refresh(): void {
+  void loadProjects()
+  void loadScenarios()
 }
 
-onMounted(() => {
-  refresh()
-})
+onMounted(refresh)
 </script>
 
 <template>
-  <AdminPageContainer title="场景库" subtitle="场景的列表、搜索、过滤与归属管理；场景编辑在工作站进行">
-    <div class="p16-toolbar">
-      <AwSelect
-        v-model="projectFilter"
-        :options="projectOptions"
-        placeholder="全部项目"
-        aria-label="按项目过滤"
-        @change="refresh"
-      />
-      <AwSelect
-        v-model="statusFilter"
-        :options="[
-          { label: '全部状态', value: '' },
-          { label: '草稿', value: 'draft' },
-          { label: '已发布', value: 'active' },
-          { label: '已归档', value: 'archived' },
-        ]"
-        placeholder="全部状态"
-        aria-label="按状态过滤"
-        @change="refresh"
-      />
-      <AwInput v-model="store.search" placeholder="搜索名称 / 编码" aria-label="搜索场景" />
-      <AwButton data-testid="scenarios-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
-    </div>
-
+  <AdminPageContainer title="场景库" subtitle="按项目和发布状态筛选场景，选中场景后可管理归属或编辑草稿">
     <AwPanel title="场景列表" data-testid="scenarios-panel">
+      <template #header-actions>
+        <AwButton data-testid="scenarios-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
+      </template>
+      <div class="p16-toolbar">
+        <AwInput v-model="store.search" placeholder="搜索名称 / 编码" aria-label="搜索场景" />
+        <AwSelect
+          v-model="projectFilter"
+          :options="projectOptions"
+          placeholder="全部项目"
+          aria-label="按项目过滤"
+          :disabled="store.loading"
+          @change="loadScenarios"
+        />
+        <AwSelect
+          v-model="statusFilter"
+          :options="[
+            { label: '全部状态', value: '' },
+            { label: '草稿', value: 'draft' },
+            { label: '已发布', value: 'active' },
+            { label: '已归档', value: 'archived' },
+          ]"
+          placeholder="全部状态"
+          aria-label="按状态过滤"
+          :disabled="store.loading"
+          @change="loadScenarios"
+        />
+        <span v-if="!store.loading && !store.error" class="p16-hint">共 {{ rows.length }} 个场景</span>
+      </div>
+      <p v-if="store.error" class="p16-error" role="alert" data-testid="scenarios-error">{{ store.error }}</p>
+      <p v-else-if="notice" role="status" class="p16-hint">{{ notice }}</p>
       <AwTable
         :columns="columns"
         :data="rows"
         :loading="store.loading"
         row-key="id"
-        empty-text="暂无场景"
-        @row-click="onRowClick"
+        :border="false"
+        max-height="45vh"
+        highlight-current-row
+        :current-row-key="store.selectedId ?? undefined"
+        aria-label="选择场景查看详情"
+        :empty-text="store.error ? '场景加载失败' : store.search ? '没有匹配的场景' : '暂无场景'"
+        @row-click="selectRow"
       />
-      <AwEmpty v-if="!store.loading && rows.length === 0" description="暂无场景" />
-      <p v-if="store.error" class="p16-error" data-testid="scenarios-error">{{ store.error }}</p>
     </AwPanel>
 
-    <AwPanel v-if="store.selected" title="场景详情" data-testid="scenarios-detail">
-      <p>名称：{{ store.selected.name }}</p>
-      <p>编码：{{ store.selected.code ?? '—' }}</p>
-      <p>所属项目：{{ projectNameOf(store.selected.projectId) }}</p>
-      <p>
-        状态：
+    <AwPanel v-if="store.selected && rows.some(row => row.id === store.selectedId)" class="scenario-detail" title="场景详情" data-testid="scenarios-detail">
+      <template #header-actions>
+        <AwButton variant="primary" data-testid="scenarios-assign" @click="openAssign">归属 / 状态管理</AwButton>
+      </template>
+      <div class="scenario-summary">
+        <strong>{{ store.selected.name }}</strong>
         <AwStatusTag
           :status="store.selected.status === 'active' ? 'success' : store.selected.status === 'archived' ? 'warning' : 'default'"
           :label="scenarioStatusLabel(store.selected.status)"
         />
-      </p>
-      <p>引用资源：{{ (store.selected.resourceIds ?? []).length ? (store.selected.resourceIds ?? []).join(', ') : '无' }}</p>
+        <span>{{ projectNameOf(store.selected.projectId) }}</span>
+        <span>编码 {{ store.selected.code || '—' }}</span>
+        <span>版本 v{{ store.selected.version }}</span>
+      </div>
+      <p>引用资源 {{ store.selected.resourceIds?.join(', ') || '无' }}</p>
       <div class="p16-actions">
-        <AwButton data-testid="scenarios-assign" @click="openAssign">归属 / 状态管理</AwButton>
-        <a v-if="!nativeSelected" href="/scenario-editor" target="_blank" rel="noopener" data-testid="scenarios-open-workstation">
-          <AwButton>编辑场景草稿</AwButton>
-        </a>
-        <p v-else data-testid="native-scene-readonly">原生场景为真实世界约束快照，仅供统一Run准备与执行，不进入草稿编辑器。</p>
+        <a v-if="!nativeSelected" href="/scenario-editor" target="_blank" rel="noopener" data-testid="scenarios-open-workstation">编辑场景草稿</a>
+        <span v-else class="p16-hint" data-testid="native-scene-readonly">原生场景记录真实世界约束，仅供 Run 准备与执行，不进入草稿编辑器。</span>
         <RouterLink to="/sim-workstation">观察真实仿真会话</RouterLink>
       </div>
     </AwPanel>
@@ -204,7 +226,7 @@ onMounted(() => {
           ]"
           placeholder="请选择状态"
         />
-        <label>引用资源 ID（逗号分隔，不存在的 ID 后端会报 400）</label>
+        <label>引用资源 ID（用英文逗号分隔）</label>
         <AwInput v-model="formResourceIds" placeholder="resource-id-1, resource-id-2" />
       </div>
     </AwDialog>
@@ -212,18 +234,26 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.p16-toolbar {
+.p16-toolbar, .p16-actions, .scenario-summary {
   display: flex;
-  gap: var(--aw-space-md);
+  gap: var(--aw-space-sm);
   align-items: center;
-  margin-bottom: var(--aw-space-md);
   flex-wrap: wrap;
 }
-.p16-actions {
-  display: flex;
-  gap: var(--aw-space-md);
-  margin-top: var(--aw-space-md);
+.p16-toolbar { margin-bottom: var(--aw-space-md); }
+.p16-toolbar .aw-input { width: min(280px, 100%); }
+.p16-toolbar .aw-select { width: min(174px, 100%); }
+.p16-toolbar .p16-hint { margin-left: auto; }
+.scenario-detail { overflow-wrap: anywhere; }
+.aw-table :deep(.el-table__row) { cursor: pointer; }
+.p16-actions, .scenario-summary { gap: var(--aw-space-lg); }
+.p16-hint, .scenario-summary span { color: var(--aw-color-text-secondary); font-size: var(--aw-font-size-sm); }
+.p16-actions a {
+  color: var(--aw-color-primary);
+  text-decoration: none;
+  font-weight: var(--aw-font-weight-medium);
 }
+.p16-actions a:hover { text-decoration: underline; }
 .p16-form {
   display: flex;
   flex-direction: column;

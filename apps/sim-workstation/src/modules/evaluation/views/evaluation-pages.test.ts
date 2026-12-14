@@ -58,19 +58,29 @@ describe('测评独立页面', () => {
   })
 })
 
-describe('独立测试报告页', () => {
+describe('独立测评报告页', () => {
   it('共享测评记录及详情，没有测评/重评/指标规则修改操作', async () => {
     const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus] } })
     await flushPromises()
     useEvaluationStore().selectEvaluation('eval-1')
     await flushPromises()
-    expect(wrapper.find('.page-title').text()).toBe('测试报告')
+    expect(wrapper.find('.page-title').text()).toBe('测评报告')
     expect(wrapper.find('[data-testid="evaluation-detail"]').text()).toContain('无法判定')
+    expect(wrapper.find('[data-testid="evaluation-detail"]').text()).toContain('制动距离比')
     expect(wrapper.find('[data-testid="evaluation-evaluate"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="evaluation-reevaluate"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="evaluation-task-panel"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="report-export-pdf"]').exists()).toBe(true)
     expect(api.evaluateRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('加载失败显示错误，不把请求失败标为尚未测评', async () => {
+    vi.mocked(api.listEvaluations).mockRejectedValueOnce(new Error('报告服务暂时不可用'))
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('[role="alert"]').text()).toContain('报告服务暂时不可用')
+    expect(wrapper.text()).not.toContain('尚未测评')
     wrapper.unmount()
   })
 

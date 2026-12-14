@@ -11,7 +11,7 @@ import { displayEngineText } from '../models/presentation/displayEngineText.mjs'
 import type { ManualSteeringDisplay } from '../services/keyboardDriving'
 
 const props = defineProps<{ status: any | null; telemetry: any | null; connected: boolean;
-  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any; manualSteering?: ManualSteeringDisplay | null }>()
+  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any; manualSteering?: ManualSteeringDisplay | null; preview?: boolean }>()
 const labels: Record<string, string> = { person: '行人', bicycle: '自行车', car: '汽车', motorcycle: '摩托车',
   bus: '公交车', truck: '货车', 'traffic light': '交通灯', 'stop sign': '停车标志' }
 const viewport = ref<HTMLElement | null>(null), now = ref(performance.now())
@@ -142,7 +142,7 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
       <button type="button" :aria-pressed="!liveMode" @click="selectMode('detection')">同帧检测</button>
     </div>
     <div v-if="$slots.takeover" class="driver-takeover-slot"><slot name="takeover" /></div>
-    <div v-if="!noEgo && !spectator" class="driving-hud" aria-label="车辆驾驶指标" :title="metrics.displayStatus || '当前自车真实测量'">
+    <div v-if="!preview && !noEgo && !spectator" class="driving-hud" aria-label="车辆驾驶指标" :title="metrics.displayStatus || '当前自车真实测量'">
       <div class="driving-readouts">
         <dl class="driving-metrics">
           <div data-driving-metric="speed"><dt>速度</dt><dd>{{ formatDrivingValue(metrics.speedKmh) }}<small>km/h</small></dd></div>
@@ -193,6 +193,7 @@ onBeforeUnmount(() => { clearInterval(interval); observer?.disconnect(); loader.
         </svg><figcaption><strong>{{ steeringSource === 'wheel' ? '实体方向盘' : steeringSource === 'keyboard' ? '键盘转向示意' : '方向盘示意' }}</strong><span>{{ manualSteering ? manualAngle : steeringLabel }}</span></figcaption>
       </figure>
     </div>
+    <slot v-if="preview && (available || showRaw)" name="preview" :metrics="metrics" :spectator="spectator" />
     <span v-if="showRaw ? !rawFresh : available && !fresh" class="retained-image" role="status">{{ connected ? '画面暂未更新 · 保留末次真实图像' : '连接中断 · 保留末次真实图像' }}</span>
     <span v-else-if="showRaw && !liveMode" class="retained-image" role="status">原始相机画面 · 暂无同帧检测</span>
   </section>

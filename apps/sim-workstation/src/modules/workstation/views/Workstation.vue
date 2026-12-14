@@ -50,7 +50,7 @@
             data-testid="ws-driver-pane"
           >
             <div class="vp-head">
-              <span>驾驶 / 摄像头</span>
+              <span>驾驶视图</span>
               <AwStatusTag
                 :status="sim.isCarla ? 'info' : 'default'"
                 :label="sim.driverBadge"
@@ -70,7 +70,7 @@
               <span>3D LiDAR</span>
               <AwStatusTag
                 :status="sim.isCarla ? 'info' : 'default'"
-                :label="sim.isCarla ? 'CARLA LiDAR' : '等待 CARLA LiDAR'"
+                :label="sim.replayActive ? '历史轨迹' : '场景预览'"
               />
               <button class="vp-collapse" aria-label="折叠 LiDAR 面板" @click="ws.lidarCollapsed = true">
                 –
@@ -200,6 +200,10 @@ onMounted(() => {
   // 子组件先挂载（已注册视图实例），再同步当前选择与显隐状态。
   ws.syncViews()
   sim.startRuntime()
+  if (router.currentRoute.value.query.panel === 'replay') {
+    ws.bottomCollapsed = false
+    ws.bottomTab = 'replay'
+  }
   window.addEventListener('beforeunload', onBeforeUnload)
   window.addEventListener('keydown', onKeyDown)
 })

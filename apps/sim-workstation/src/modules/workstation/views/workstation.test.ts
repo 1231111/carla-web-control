@@ -16,26 +16,14 @@ vi.mock('../../../api', () => ({
     createRun: vi.fn(),
     getRun: vi.fn(),
     retryRun: vi.fn(),
-    triggerParticipant: vi.fn(),
     getRunState: vi.fn(),
-    disconnect: vi.fn(),
     pauseRun: vi.fn(),
     resumeRun: vi.fn(),
     stopRun: vi.fn(),
     stepRun: vi.fn(),
-    restartRun: vi.fn(),
-    setEnvironment: vi.fn(),
-    setVehicleControl: vi.fn(),
     listScenarios: vi.fn(),
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
-    validateScenario: vi.fn(),
-  },
-  RunWsClient: class {
-    onSnapshot: unknown = null
-    onStatus: unknown = null
-    connect = vi.fn()
-    close = vi.fn()
   },
 }))
 

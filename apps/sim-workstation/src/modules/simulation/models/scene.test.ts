@@ -228,7 +228,7 @@ describe('api 场景方法（fetch 打桩）', () => {
     expect(got.currentVersionId).toBe('v1-id')
   })
 
-  it('listScenarioVersions / publishScenarioVersion', async () => {
+  it('listScenarioVersions 仅读取既有版本', async () => {
     stubFetch({ versions: [{ id: 'v1-id', version: 'v1' }] })
     const list = await api.listScenarioVersions('sc-1')
     expect(list.versions).toHaveLength(1)
@@ -236,25 +236,16 @@ describe('api 场景方法（fetch 打桩）', () => {
       '/api/v1/scenarios/sc-1/versions',
       expect.objectContaining({}),
     )
-    stubFetch({ scenario: { id: 'sc-1' }, version: 2, id: 'sc-1', versionRecord: { id: 'v2-id', version: 'v2' } })
-    const pub = await api.publishScenarioVersion('sc-1')
-    expect(pub.version).toBe(2)
-    expect(pub.versionRecord.version).toBe('v2')
-    expect(fetchMock).toHaveBeenLastCalledWith(
-      '/api/v1/scenarios/sc-1/versions',
-      expect.objectContaining({ method: 'POST' }),
-    )
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  it('validateScenario 返回字段级问题对象', async () => {
-    stubFetch({
-      valid: false,
-      issues: [{ field: 'environment.roadFriction', message: 'must be between 0.1 and 0.9' }],
-      scenarioId: 'sc-1',
-    })
-    const v = await api.validateScenario('sc-1')
-    expect(v.valid).toBe(false)
-    expect(v.issues[0].field).toBe('environment.roadFriction')
+  it('读取指定场景版本，编码路径且不触发校验、发布写操作', async () => {
+    stubFetch({ id: 'version/1', version: 'v1' })
+    const version = await api.getScenarioVersion('sc/1', 'version/1')
+    expect(version.version).toBe('v1')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v1/scenarios/sc%2F1/versions/version%2F1')
+    expect(fetchMock.mock.calls[0][1]?.method ?? 'GET').toBe('GET')
   })
 
   it('createScenario 可带快照；code 非 0 抛错', async () => {

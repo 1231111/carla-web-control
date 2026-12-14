@@ -7,7 +7,7 @@ import { UpdateDelaySampler } from '../models/presentation/updateDelay.mjs'
 import { buildSensorCard } from '../models/presentation/sensorCards'
 
 const props = defineProps<{ status: any | null; telemetry: any | null; connected: boolean;
-  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any }>()
+  statusReceivedAtMs: number; telemetryReceivedAtMs: number; sensorFeed?: any; channels?: string[] }>()
 const sampler = new ReadableTelemetrySampler(), delaySampler = new UpdateDelaySampler()
 const cards = shallowRef<ReturnType<typeof buildSensorCard>[]>([])
 const detection = computed(() => props.sensorFeed && Object.prototype.hasOwnProperty.call(props.sensorFeed, 'detection')
@@ -30,7 +30,7 @@ function update() {
   const pairedDetection = result && (camera?.sensor_id == null || camera.sensor_id === result.cameraId)
     && (camera?.parent_id == null || camera.parent_id === result.parentId)
     && (camera?.generation == null || camera.generation === result.generation) ? result : null
-  cards.value = SENSOR_KEYS.map(key => buildSensorCard(display.sensors[key], key === 'camera' ? pairedDetection : null,
+  cards.value = SENSOR_KEYS.filter(key => !props.channels || props.channels.includes(key)).map(key => buildSensorCard(display.sensors[key], key === 'camera' ? pairedDetection : null,
     delays[key], props.status?.current_map ?? ''))
 }
 watch([() => props.status, () => props.telemetry, () => props.sensorFeed, () => props.connected], update, { immediate: true })

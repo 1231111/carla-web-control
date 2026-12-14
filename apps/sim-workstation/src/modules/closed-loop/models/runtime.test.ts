@@ -11,7 +11,7 @@ function fixture() {
   const methods = {
     getEngineStatus: vi.fn().mockResolvedValue(status), getRunState: vi.fn().mockResolvedValue(fakeRunState({ runId: record.runId! })),
     listScenarios: vi.fn().mockResolvedValue({ scenarios: [fakeScenario()] }), getRun: vi.fn(), connect: vi.fn(),
-    createRun: vi.fn(), startRun: vi.fn(), pauseRun: vi.fn(), resumeRun: vi.fn(), stopRun: vi.fn(), retryRun: vi.fn(), restartRun: vi.fn(),
+    createRun: vi.fn(), startRun: vi.fn(), pauseRun: vi.fn(), resumeRun: vi.fn(), stopRun: vi.fn(), retryRun: vi.fn(),
   }
   const getPrecisionReport = vi.fn().mockResolvedValue({ source: 'demo', runId: record.runId } as PrecisionReport)
   const monitor = createClosedLoopMonitor({ api: methods as unknown as typeof api, getPrecisionReport })
@@ -68,9 +68,16 @@ describe('独立闭环页面的控制安全与真实状态', () => {
     await monitor.perform('pause'); expect(methods.pauseRun).not.toHaveBeenCalled()
     expect(monitor.error.value).toContain('已暂停')
   })
-  it('重新运行调用后端复用绑定快照，不在前端捏造新实例', async () => {
-    const { monitor, methods } = setup(); await monitor.refresh(); await monitor.perform('restart')
-    expect(methods.restartRun).toHaveBeenCalledWith({}); expect(methods.createRun).not.toHaveBeenCalled()
+  it('遗留重启指令不会被执行或转成重试、创建、启动', async () => {
+    const { monitor, methods } = setup()
+    await monitor.refresh()
+    // @ts-expect-error 模拟旧调用方传入已移除的动作
+    await monitor.perform('restart')
+    expect(monitor.error.value).toContain('不支持')
+    expect(methods.createRun).not.toHaveBeenCalled()
+    expect(methods.retryRun).not.toHaveBeenCalled()
+    expect(methods.startRun).not.toHaveBeenCalled()
+    expect(methods.stopRun).not.toHaveBeenCalled()
   })
   it('创建前验证数值并检查运行占用，不自动开始新Run', async () => {
     const { monitor, methods, status } = setup(); await monitor.mount()

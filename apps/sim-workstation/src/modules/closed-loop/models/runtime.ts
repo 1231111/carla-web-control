@@ -2,11 +2,10 @@ import { ref } from 'vue'
 import { api, type EngineStatus, type RunRecord, type RunState, type ScenarioSummary } from '../../../api'
 import { getPrecisionReport, type PrecisionReport } from '../services/precision'
 
-export type RunAction = 'start' | 'pause' | 'resume' | 'stop' | 'retry' | 'restart'
+export type RunAction = 'start' | 'pause' | 'resume' | 'stop' | 'retry'
 const actionStates: Record<RunAction, string[]> = {
   start: ['READY'], pause: ['RUNNING'], resume: ['PAUSED'],
   stop: ['INITIALIZING', 'READY', 'RUNNING', 'PAUSED'], retry: ['FAILED'],
-  restart: ['RUNNING', 'PAUSED', 'STOPPED', 'COMPLETED', 'FAILED'],
 }
 export const runStateLabels: Record<string, string> = {
   CREATED: '待校验', VALIDATING: '校验中', INITIALIZING: '初始化中', READY: '就绪',
@@ -16,6 +15,7 @@ export const numberText = (value: unknown, digits = 2): string =>
   typeof value === 'number' && Number.isFinite(value) ? value.toFixed(digits) : '—'
 export const recordIdentity = (record: RunRecord | null | undefined) => record?.id ?? null
 export function actionBlockedReason(action: RunAction, engine: EngineStatus | null, selected: RunRecord | null, busy = false): string {
+  if (!Object.prototype.hasOwnProperty.call(actionStates, action)) return '当前版本不支持该运行操作'
   if (busy) return '操作处理中，请等待后端确认'
   if (!engine?.connected) return '请先在工作站显式连接引擎'
   if (!selected || selected.id !== engine.runRecord?.id) return '只能控制当前引擎的活动 Run，历史记录只读'
@@ -99,8 +99,7 @@ export function createClosedLoopMonitor(deps = { api, getPrecisionReport }) {
       else if (action === 'pause') await deps.api.pauseRun()
       else if (action === 'resume') await deps.api.resumeRun()
       else if (action === 'stop') await deps.api.stopRun()
-      else if (action === 'restart') await deps.api.restartRun({})
-      else await deps.api.retryRun(selected.value!.id)
+      else if (action === 'retry') await deps.api.retryRun(selected.value!.id)
       pinned = false; report.value = null; error.value = ''
     } catch (cause) { failure = String(cause instanceof Error ? cause.message : cause) }
     finally { busy.value = false; if (failure) actionFailure = failure; await refresh(); if (!disposed && failure) error.value = failure }

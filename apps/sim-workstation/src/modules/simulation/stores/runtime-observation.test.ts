@@ -6,19 +6,11 @@ import type { EngineStatus, RunState } from '../../../api'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
 import { useSimulationStore } from './simulation'
 
-const { clients, rafCallbacks } = vi.hoisted(() => ({
-  clients: [] as Array<Record<string, any>>,
-  rafCallbacks: [] as Array<(time: number) => void>,
-}))
+const rafCallbacks: Array<(time: number) => void> = []
 vi.mock('../../../api', () => ({
   api: {
     getEngineStatus: vi.fn(), getRunState: vi.fn(), startRun: vi.fn(),
-    createRun: vi.fn(), setVehicleControl: vi.fn(),
-  },
-  RunWsClient: class {
-    onSnapshot: any; onStatus: any; onEvent: any; onGap: any; onResync: any; onConnectionState: any
-    connect = vi.fn(); close = vi.fn(); reconnectNow = vi.fn()
-    constructor(readonly runId: string) { clients.push(this) }
+    createRun: vi.fn(),
   },
 }))
 
@@ -35,9 +27,10 @@ const snapshot = (run = 'run-1', frameId = 1) => fakeRunState({ runId: run, fram
 async function settle() { for (let i = 0; i < 12; i++) await Promise.resolve(); await nextTick() }
 let sim: ReturnType<typeof useSimulationStore>
 beforeEach(() => {
-  vi.useFakeTimers(); vi.resetAllMocks(); clients.length = 0; rafCallbacks.length = 0
+  vi.useFakeTimers(); vi.resetAllMocks(); rafCallbacks.length = 0
   vi.stubGlobal('requestAnimationFrame', vi.fn((callback) => { rafCallbacks.push(callback); return rafCallbacks.length }))
   vi.stubGlobal('cancelAnimationFrame', vi.fn())
+  vi.stubGlobal('WebSocket', vi.fn())
   setActivePinia(createPinia()); sim = useSimulationStore()
   vi.mocked(api.getEngineStatus).mockResolvedValue(status('run-1'))
   vi.mocked(api.getRunState).mockResolvedValue(snapshot())
@@ -49,17 +42,19 @@ describe('read-only workstation runtime observation lifecycle', () => {
     sim.startRuntime(); sim.startRuntime(); await settle()
     expect(api.getEngineStatus).toHaveBeenCalledTimes(1)
     expect(api.getRunState).toHaveBeenCalledTimes(1)
-    expect(clients).toHaveLength(1)
+    expect(WebSocket).not.toHaveBeenCalled()
     expect(sim.runId).toBe('run-1'); expect(sim.state?.frameId).toBe(1)
     expect(api.startRun).not.toHaveBeenCalled()
-    expect(api.createRun).not.toHaveBeenCalled(); expect(api.setVehicleControl).not.toHaveBeenCalled()
+    expect(api.createRun).not.toHaveBeenCalled()
     expect(rafCallbacks).toHaveLength(1)
   })
 
-  it('keeps a native Run record when its snapshot has no measured ego', async () => {
+  it('observes gateway records via engine status without polling the clock-only snapshot', async () => {
     vi.mocked(api.getEngineStatus).mockResolvedValue(status('run-native', 'carla-gateway'))
-    vi.mocked(api.getRunState).mockResolvedValue({ ...snapshot('run-native'), ego: null } as unknown as RunState)
     sim.startRuntime(); await settle()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(api.getEngineStatus).toHaveBeenCalledTimes(3)
+    expect(api.getRunState).not.toHaveBeenCalled()
     expect(sim.connected).toBe(true)
     expect(sim.runRecord?.runId).toBe('run-native')
     expect(sim.state).toBeNull()
@@ -69,12 +64,14 @@ describe('read-only workstation runtime observation lifecycle', () => {
     const pending = deferred<EngineStatus>()
     vi.mocked(api.getEngineStatus).mockReturnValueOnce(pending.promise)
     sim.startRuntime(); const lateFrame = rafCallbacks[0]
+    const signal = vi.mocked(api.getEngineStatus).mock.calls[0][0]
     sim.stopRuntime(); pending.resolve(status('late', 'carla')); lateFrame(30); await settle()
+    expect(signal?.aborted).toBe(true)
     expect(sim.engine).toBeNull(); expect(sim.runRecord).toBeNull(); expect(sim.state).toBeNull()
-    expect(api.getRunState).not.toHaveBeenCalled(); expect(clients).toHaveLength(0)
+    expect(api.getRunState).not.toHaveBeenCalled(); expect(WebSocket).not.toHaveBeenCalled()
     expect(rafCallbacks).toHaveLength(1)
     await vi.advanceTimersByTimeAsync(10000)
-    expect(api.getEngineStatus).toHaveBeenCalledTimes(1); expect(api.setVehicleControl).not.toHaveBeenCalled()
+    expect(api.getEngineStatus).toHaveBeenCalledTimes(1)
   })
 
   it('keeps only one slow state request in flight, and ignores its response after unmount', async () => {
@@ -84,7 +81,9 @@ describe('read-only workstation runtime observation lifecycle', () => {
     expect(api.getRunState).toHaveBeenCalledTimes(2)
     await vi.advanceTimersByTimeAsync(10000)
     expect(api.getRunState).toHaveBeenCalledTimes(2)
+    const signal = vi.mocked(api.getRunState).mock.calls[1][0]
     sim.stopRuntime(); pending.resolve(snapshot('run-1', 999)); await settle()
+    expect(signal?.aborted).toBe(true)
     expect(sim.state?.frameId).toBe(1)
     await vi.advanceTimersByTimeAsync(3000)
     expect(api.getRunState).toHaveBeenCalledTimes(2)
@@ -93,41 +92,36 @@ describe('read-only workstation runtime observation lifecycle', () => {
   it('keeps one slow engine poll in flight and never applies it or opens media after unmount', async () => {
     const pending = deferred<EngineStatus>()
     vi.mocked(api.getEngineStatus).mockResolvedValueOnce(status('run-1')).mockReturnValueOnce(pending.promise)
-    sim.startRuntime(); await settle(); clients[0].onStatus(true)
+    sim.startRuntime(); await settle()
     await vi.advanceTimersByTimeAsync(2000); await vi.advanceTimersByTimeAsync(10000)
     expect(api.getEngineStatus).toHaveBeenCalledTimes(2)
     sim.stopRuntime(); pending.resolve(status('carla-late', 'carla')); await settle()
     expect(sim.engine?.adapter).toBe('carla'); expect(sim.runId).toBe('run-1')
-    expect(clients).toHaveLength(1); expect(sim.camSrc).toBe('')
+    expect(WebSocket).not.toHaveBeenCalled()
   })
 
-  it('a new Run clears old state and rejects old pending state and closed-client callbacks', async () => {
+  it('a new Run clears old state and rejects old pending state', async () => {
     const oldState = deferred<RunState>(), newState = deferred<RunState>()
     vi.mocked(api.getEngineStatus).mockResolvedValueOnce(status('run-1')).mockResolvedValue(status('run-2'))
     vi.mocked(api.getRunState).mockResolvedValueOnce(snapshot()).mockReturnValueOnce(oldState.promise).mockReturnValueOnce(newState.promise)
-    sim.startRuntime(); await settle(); const oldClient = clients[0]
+    sim.startRuntime(); await settle()
     await vi.advanceTimersByTimeAsync(500)
     await vi.advanceTimersByTimeAsync(1500)
     expect(sim.runId).toBe('run-2'); expect(sim.state).toBeNull()
-    expect(clients).toHaveLength(2); expect(oldClient.close).toHaveBeenCalled()
-    oldClient.onSnapshot(snapshot('run-1', 800)); oldClient.onStatus(true)
-    oldClient.onGap({ from: 1, to: 3, count: 3 }); oldClient.onConnectionState('reconnecting')
     oldState.resolve(snapshot('run-1', 900)); await settle()
-    expect(sim.state).toBeNull(); expect(sim.wsOpen).toBe(false); expect(sim.wsMissedFrames).toBe(0)
-    expect(sim.wsReconnecting).toBe(false)
+    expect(sim.state).toBeNull()
     await vi.advanceTimersByTimeAsync(500)
     newState.resolve(snapshot('run-2', 2)); await settle()
     expect(sim.state?.runId).toBe('run-2'); expect(sim.state?.frameId).toBe(2)
   })
 
-  it('authoritative no-Run status clears prior record, Run id, snapshots and old websocket authority', async () => {
+  it('authoritative no-Run status clears prior record, Run id, snapshots', async () => {
     vi.mocked(api.getEngineStatus).mockResolvedValueOnce(status('run-1')).mockResolvedValue(status(null))
-    sim.startRuntime(); await settle(); const oldClient = clients[0]; oldClient.onStatus(true)
+    sim.startRuntime(); await settle()
     await vi.advanceTimersByTimeAsync(2000)
     expect(sim.engine?.connected).toBe(true)
     expect(sim.runRecord).toBeNull(); expect(sim.runId).toBeNull(); expect(sim.state).toBeNull()
-    oldClient.onSnapshot(snapshot('run-1', 900)); oldClient.onStatus(true)
-    expect(sim.state).toBeNull(); expect(sim.wsOpen).toBe(false)
+    expect(WebSocket).not.toHaveBeenCalled()
     expect(api.startRun).not.toHaveBeenCalled()
   })
 
@@ -135,12 +129,16 @@ describe('read-only workstation runtime observation lifecycle', () => {
     const pending = deferred<RunState>(), fresh = deferred<RunState>()
     vi.mocked(api.getEngineStatus).mockResolvedValueOnce(status('run-1')).mockResolvedValue(status('run-1', 'carla-gateway'))
     vi.mocked(api.getRunState).mockResolvedValueOnce(snapshot()).mockReturnValueOnce(pending.promise).mockReturnValueOnce(fresh.promise)
-    sim.startRuntime(); await settle(); const oldClient = clients[0]
+    sim.startRuntime(); await settle()
     await vi.advanceTimersByTimeAsync(2000)
     expect(sim.engine?.adapter).toBe('carla-gateway'); expect(sim.state).toBeNull()
-    pending.resolve(snapshot('run-1', 999)); oldClient.onSnapshot(snapshot('run-1', 888)); await settle()
+    pending.resolve(snapshot('run-1', 999)); await settle()
     expect(sim.state).toBeNull()
-    await vi.advanceTimersByTimeAsync(500)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(api.getRunState).toHaveBeenCalledTimes(2)
+    vi.mocked(api.getEngineStatus).mockResolvedValue(status('run-1'))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(api.getRunState).toHaveBeenCalledTimes(3)
     fresh.resolve(snapshot('run-1', 3)); await settle()
     expect(sim.state?.frameId).toBe(3)
   })
@@ -152,10 +150,10 @@ describe('read-only workstation runtime observation lifecycle', () => {
     sim.startRuntime(); sim.stopRuntime(); sim.startRuntime()
     expect(api.getEngineStatus).toHaveBeenCalledTimes(1)
     pending.resolve(status('run-1')); await settle()
-    expect(sim.engine).toBeNull(); expect(clients).toHaveLength(0)
+    expect(sim.engine).toBeNull(); expect(WebSocket).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2000)
     expect(sim.runId).toBe('run-2'); expect(sim.state?.frameId).toBe(2)
-    expect(api.getEngineStatus).toHaveBeenCalledTimes(2); expect(clients).toHaveLength(1)
+    expect(api.getEngineStatus).toHaveBeenCalledTimes(2); expect(WebSocket).not.toHaveBeenCalled()
   })
 
   it('real-time observation cannot clear or overwrite a replay when the live Run changes', async () => {

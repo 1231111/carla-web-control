@@ -4,8 +4,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
+import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
-  AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
+  AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
 } from '../../../shared/components'
 import {
   useAlgorithmsStore, algorithmHealthLabel, algorithmProtocolLabel, algorithmTypeLabel,
@@ -15,13 +16,17 @@ import { api, type AlgorithmProtocol, type AlgorithmType } from '../../../api'
 import type { TableColumnItem } from '../../../shared/components'
 
 const store = useAlgorithmsStore()
+const { notice, selectRow, loaded } = useRecordSelection({
+  path: '/algorithms', label: '算法模型', records: () => store.items, select: store.select,
+  reload: refresh,
+})
 
 const columns: TableColumnItem[] = [
   { prop: 'name', label: '名称' },
   { prop: 'typeLabel', label: '类型', width: 90 },
   { prop: 'protocolLabel', label: '协议', width: 130 },
   { prop: 'versionLabel', label: '版本', width: 80 },
-  { prop: 'healthLabel', label: '健康', width: 170 },
+  { prop: 'healthLabel', label: '契约状态', width: 190 },
 ]
 const rows = computed(() =>
   store.items.map((a) => ({
@@ -153,12 +158,10 @@ async function onHealthCheck(): Promise<void> {
 async function refresh(): Promise<void> {
   try {
     await store.load()
+    loaded()
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
   }
-}
-function onRowClick(row: Record<string, unknown>): void {
-  store.select(String(row.id))
 }
 function healthTagStatus(health: string): 'default' | 'primary' | 'success' | 'warning' | 'danger' | 'info' {
   if (health === 'contract_valid') return 'success'
@@ -173,47 +176,31 @@ onMounted(() => {
 </script>
 
 <template>
-  <AdminPageContainer title="算法" subtitle="算法的注册、版本、类型、协议、输入输出契约与健康检查（协议选项不等于接入成功）">
-    <div class="p16-toolbar">
-      <AwButton variant="primary" data-testid="algorithms-new" @click="openCreate">注册算法</AwButton>
-      <AwButton data-testid="algorithms-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
-    </div>
-
-    <AwPanel title="算法列表" data-testid="algorithms-panel">
+  <AdminPageContainer title="算法模型" subtitle="管理算法版本与协议，选中模型后可查看输入输出契约并执行健康检查">
+    <AwPanel title="算法列表" subtitle="契约验证只检查字段结构，实际接入状态需另行确认" data-testid="algorithms-panel">
+      <template #header-actions>
+        <AwButton data-testid="algorithms-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
+        <AwButton variant="primary" data-testid="algorithms-new" @click="openCreate">注册算法</AwButton>
+      </template>
+      <p v-if="store.error" class="p16-error" role="alert" data-testid="algorithms-error">{{ store.error }}</p>
+      <p v-else-if="notice" class="p16-hint" role="status">{{ notice }}</p>
       <AwTable
         :columns="columns"
         :data="rows"
         :loading="store.loading"
         row-key="id"
-        empty-text="暂无算法"
-        @row-click="onRowClick"
+        :border="false"
+        max-height="45vh"
+        highlight-current-row
+        :current-row-key="store.selectedId ?? undefined"
+        aria-label="选择算法查看契约"
+        :empty-text="store.error ? '算法加载失败' : '暂无算法'"
+        @row-click="selectRow"
       />
-      <AwEmpty v-if="!store.loading && rows.length === 0" description="暂无算法" />
-      <p v-if="store.error" class="p16-error" data-testid="algorithms-error">{{ store.error }}</p>
     </AwPanel>
 
-    <AwPanel v-if="store.selected" title="算法详情" data-testid="algorithms-detail">
-      <p>名称：{{ store.selected.name }}</p>
-      <p>类型：{{ algorithmTypeLabel(store.selected.type) }} · 协议：{{ algorithmProtocolLabel(store.selected.protocol) }} · 版本：v{{ store.selected.version }}</p>
-      <p>
-        健康：
-        <AwStatusTag :status="healthTagStatus(store.selected.health)" :label="algorithmHealthLabel(store.selected.health)" />
-        <span class="p16-hint">（健康检查只校验已声明的契约结构，不代表已连接）</span>
-      </p>
-      <p>契约：</p>
-      <pre class="p16-json">{{ JSON.stringify(store.selected.contract, null, 2) }}</pre>
-      <div v-if="store.selected.healthDetail">
-        <p>最近一次检查（{{ store.selected.healthDetail.checkedAt }}）：</p>
-        <ul>
-          <li v-for="c in store.selected.healthDetail.checks" :key="c.name">
-            {{ c.passed ? '通过' : '失败' }} · {{ c.name }} · {{ c.detail }}
-          </li>
-        </ul>
-      </div>
-      <p v-if="store.selected.history.length">
-        历史版本：{{ store.selected.history.map((h) => `v${String(h.version ?? '?')}`).join('、') }}
-      </p>
-      <div class="p16-actions">
+    <AwPanel v-if="store.selected" class="algorithm-detail" :title="store.selected.name" data-testid="algorithms-detail">
+      <template #header-actions>
         <AwButton data-testid="algorithms-edit" @click="openEdit">编辑</AwButton>
         <AwButton
           variant="primary"
@@ -223,12 +210,33 @@ onMounted(() => {
         >
           健康检查
         </AwButton>
+      </template>
+      <div class="algorithm-summary">
+        <AwStatusTag :status="healthTagStatus(store.selected.health)" :label="algorithmHealthLabel(store.selected.health)" />
+        <span>{{ algorithmTypeLabel(store.selected.type) }} · {{ algorithmProtocolLabel(store.selected.protocol) }} · v{{ store.selected.version }}</span>
+        <span v-if="store.selected.history.length" class="p16-hint">
+          历史版本 {{ store.selected.history.map((h) => `v${String(h.version ?? '?')}`).join('、') }}
+        </span>
+      </div>
+      <div class="contract-grid">
+        <div>
+          <h4>输入输出契约</h4>
+          <pre class="p16-json">{{ JSON.stringify(store.selected.contract, null, 2) }}</pre>
+        </div>
+        <div v-if="store.selected.healthDetail">
+          <h4>最近一次检查 <span class="p16-hint">{{ store.selected.healthDetail.checkedAt }}</span></h4>
+          <p v-for="c in store.selected.healthDetail.checks" :key="c.name">
+            <AwStatusTag :status="c.passed ? 'success' : 'danger'" :label="c.passed ? '通过' : '失败'" />
+            {{ c.name }} · {{ c.detail }}
+          </p>
+        </div>
       </div>
     </AwPanel>
 
     <AwDialog
       v-model="dialogOpen"
       :title="editingId ? '编辑算法' : '注册算法'"
+      width="min(620px, 94vw)"
       :confirm-loading="saving"
       @confirm="save"
     >
@@ -246,7 +254,7 @@ onMounted(() => {
             { label: '其他', value: 'other' },
           ]"
         />
-        <label>协议（选项不等于接入成功，须健康检查和契约验证）</label>
+        <label>协议</label>
         <AwSelect
           v-model="formProtocol"
           :options="[
@@ -257,8 +265,8 @@ onMounted(() => {
             { label: '无协议（未接入）', value: 'none' },
           ]"
         />
-        <label>输入输出契约（JSON；input/output 均须为非空对象，每个字段形如 {"type": "string"|"number"|"integer"|"boolean"|"array"|"object"}）</label>
-        <AwInput v-model="formContract" type="textarea" :placeholder="CONTRACT_PLACEHOLDER" />
+        <label>输入输出契约（JSON，input 和 output 均须为非空对象）</label>
+        <AwInput v-model="formContract" type="textarea" :rows="5" :placeholder="CONTRACT_PLACEHOLDER" />
         <label>参数（JSON，可选）</label>
         <AwInput v-model="formParams" type="textarea" placeholder="{}" />
         <label>环境（JSON，可选）</label>
@@ -269,17 +277,21 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.p16-toolbar {
+.algorithm-detail { overflow-wrap: anywhere; }
+.aw-table :deep(.el-table__row) { cursor: pointer; }
+.algorithm-summary {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--aw-space-md);
   align-items: center;
-  margin-bottom: var(--aw-space-md);
 }
-.p16-actions {
-  display: flex;
-  gap: var(--aw-space-md);
-  margin-top: var(--aw-space-md);
+.contract-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr));
+  gap: var(--aw-space-lg);
 }
+.contract-grid h4 { margin: var(--aw-space-lg) 0 var(--aw-space-sm); }
+.contract-grid h4 span { margin-left: var(--aw-space-sm); font-weight: normal; }
 .p16-form {
   display: flex;
   flex-direction: column;
@@ -297,6 +309,8 @@ onMounted(() => {
   font-size: var(--aw-font-size-sm);
 }
 .p16-json {
+  max-height: 300px;
+  margin: 0;
   background: var(--aw-color-panel-secondary);
   padding: var(--aw-space-sm);
   border-radius: var(--aw-radius-sm);

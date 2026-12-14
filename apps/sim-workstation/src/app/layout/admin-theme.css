@@ -1,0 +1,90 @@
+/* Scope Element Plus portals to management pages, including teleported menus. */
+html.dark:has(.admin-layout), .admin-layout {
+  --aw-color-background: #101212;
+  --aw-color-panel: #1a1d1e;
+  --aw-color-panel-secondary: #202425;
+  --aw-color-border: #333839;
+  --aw-color-text-primary: #eceeed;
+  --aw-color-text-secondary: #aeb5b1;
+  --aw-color-primary: #35d07f;
+  --aw-color-success: #35d07f;
+  --aw-color-warning: #e8a33d;
+  --aw-color-danger: #f07469;
+  --aw-color-info: #53c7c0;
+  --bench-muted: #909b96;
+  --bench-line: rgb(255 255 255 / 9%);
+  --bench-edge: rgb(255 255 255 / 16%);
+  --bench-mono: "IBM Plex Mono", Consolas, ui-monospace, monospace;
+  --el-bg-color: var(--aw-color-panel);
+  --el-bg-color-page: var(--aw-color-background);
+  --el-bg-color-overlay: #202425;
+  --el-color-primary: var(--aw-color-primary);
+  --el-color-primary-light-3: #58dc96;
+  --el-color-primary-light-5: #2f9f66;
+  --el-color-primary-light-7: #246146;
+  --el-color-primary-light-8: #1e4935;
+  --el-color-primary-light-9: #1b362a;
+  --el-color-primary-dark-2: #28ba6e;
+  --el-color-success: var(--aw-color-success);
+  --el-color-success-light-9: #163526;
+  --el-color-success-light-8: #275b41;
+  --el-color-warning-light-9: #352918;
+  --el-color-warning-light-8: #594225;
+  --el-color-danger-light-9: #371f20;
+  --el-color-danger-light-8: #633537;
+  --el-color-info-light-9: #1a3030;
+  --el-color-info-light-8: #285454;
+  --el-color-danger: var(--aw-color-danger);
+  --el-color-warning: var(--aw-color-warning);
+  --el-color-info: var(--aw-color-info);
+  --el-text-color-primary: var(--aw-color-text-primary);
+  --el-text-color-regular: var(--aw-color-text-primary);
+  --el-text-color-secondary: var(--aw-color-text-secondary);
+  --el-text-color-placeholder: var(--bench-muted);
+  --el-text-color-disabled: #75817b;
+  --el-border-color: #424a47;
+  --el-border-color-light: #383e3c;
+  --el-border-color-lighter: #303634;
+  --el-border-color-extra-light: #2a302e;
+  --el-border-color-dark: #4b5550;
+  --el-fill-color-blank: #1a1d1e;
+  --el-fill-color: #252b28;
+  --el-fill-color-light: #242928;
+  --el-fill-color-lighter: #1f2423;
+  --el-fill-color-extra-light: #161a19;
+  --el-fill-color-dark: #303733;
+  --el-border-radius-base: 6px;
+  color-scheme: dark;
+}
+.admin-layout *, .admin-layout *::before, .admin-layout *::after { box-sizing: border-box; }
+.admin-layout * { scrollbar-color: #39403d transparent; scrollbar-width: thin; }
+.admin-layout :is(button, input, select, textarea) { font-family: inherit; }
+.admin-layout a { text-decoration: none; }
+.admin-layout :is(a,button):focus-visible { outline: 2px solid #7ee2ae; outline-offset: -2px; }
+.admin-layout .aw-button.el-button--primary:not(.is-plain):not(.is-text),
+html:has(.admin-layout) .el-dialog .el-button--primary:not(.is-plain) {
+  --el-button-text-color: #0b1710;
+  --el-button-hover-text-color: #0b1710;
+  --el-button-active-text-color: #0b1710;
+  --el-button-disabled-text-color: #98b8a6;
+  font-weight: 700;
+}
+.admin-layout .el-loading-mask:not(.is-fullscreen) { z-index: 10; }
+.admin-layout .aw-panel-header { padding: 14px 16px; flex-wrap: wrap; }
+.admin-layout .aw-panel-title h3 { font-size: 14px; }
+.admin-layout .aw-panel-actions, .admin-layout .p16-toolbar { flex-wrap: wrap; }
+.admin-layout .aw-panel-actions .el-button + .el-button { margin-left: 0; }
+.admin-layout .aw-panel-body { padding: 14px 16px; }
+.admin-layout .aw-panel + .aw-panel { margin-top: 14px; }
+.admin-layout .aw-table {
+  --el-table-current-row-bg-color: #1e382b;
+  --el-table-row-hover-bg-color: #252e2a;
+  --el-table-header-text-color: #b1bdb7;
+  --el-table-text-color: #e2e8e4;
+  --el-table-header-bg-color: #222726;
+}
+.admin-layout .aw-table .el-table__cell { padding: 10px 0; }
+.admin-layout .aw-table .cell { overflow-wrap: anywhere; }
+.admin-layout .el-table__row.current-row td:first-child { box-shadow: inset 2px 0 var(--aw-color-primary); }
+.admin-layout .el-drawer__header { border-bottom: 1px solid var(--bench-line); margin-bottom: 0; padding-bottom: 15px; }
+.admin-layout .el-drawer__title { font-weight: 600; color: var(--aw-color-text-primary); }

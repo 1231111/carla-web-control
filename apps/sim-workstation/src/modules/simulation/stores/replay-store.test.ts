@@ -3,52 +3,28 @@ import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { api } from '../../../api'
 import { useSimulationStore } from './simulation'
-import { fakeRunRecord, fakeRunState } from '../../../test-helpers'
+import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
 import type { ReplayFrame, ReplayRecord } from '../models/replay'
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
 vi.mock('../../../api', () => ({
   api: {
     getEngineStatus: vi.fn(),
-    connect: vi.fn(),
     startRun: vi.fn(),
     createRun: vi.fn(),
     getRun: vi.fn(),
     retryRun: vi.fn(),
-    triggerParticipant: vi.fn(),
     getRunState: vi.fn(),
-    disconnect: vi.fn(),
     pauseRun: vi.fn(),
     resumeRun: vi.fn(),
     stopRun: vi.fn(),
     stepRun: vi.fn(),
-    restartRun: vi.fn(),
-    setEnvironment: vi.fn(),
-    setVehicleControl: vi.fn(),
     listScenarios: vi.fn(),
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
-    validateScenario: vi.fn(),
-    scanSensors: vi.fn(),
     listReplays: vi.fn(),
     getReplay: vi.fn(),
     deleteReplay: vi.fn(),
-  },
-  RunWsClient: class {
-    onSnapshot: unknown = null
-    onStatus: unknown = null
-    onEvent: unknown = null
-    onGap: unknown = null
-    onResync: unknown = null
-    onConnectionState: unknown = null
-    connect = vi.fn()
-    close = vi.fn()
-    reconnectNow = vi.fn()
-    constructor() {
-      const g = globalThis as Record<string, unknown>
-      const arr = (g.__mockWsInstances ??= []) as unknown[]
-      arr.push(this)
-    }
   },
 }))
 
@@ -109,7 +85,6 @@ describe('useSimulationStore — P15 回放', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.resetAllMocks()
-    ;(globalThis as Record<string, unknown>).__mockWsInstances = []
   })
 
   it('loadReplay 成功：进入回放、首帧落盘、标识与事件正确', async () => {
@@ -124,6 +99,7 @@ describe('useSimulationStore — P15 回放', () => {
     expect(sim.replayIndex).toBe(0)
     expect(sim.state?.frameId).toBe(1)
     expect(sim.state?.status).toBe('replay')
+    expect(sim.state?.sensors).toEqual({ camera: '未记录', lidar: '未记录', radar: '未记录' })
     expect(sim.replayLabel).toContain('Urban Intersection')
     expect(sim.replayLabel).toContain('COMPLETED')
     expect(sim.replayDuration).toBe(0.15)
@@ -195,22 +171,39 @@ describe('useSimulationStore — P15 回放', () => {
     expect(sim.replayIndex).toBe(0)
   })
 
-  it('回放时实时 WS 快照不覆盖回放帧', async () => {
+  it('回放时迟到的运行快照不覆盖回放帧', async () => {
     const record = fakeReplayRecord([fakeFrame(1, 0.05), fakeFrame(2, 0.1)])
     mockPagedReplay(record)
     vi.mocked(api.startRun).mockResolvedValue(fakeRunRecord({ state: 'READY', runId: 'run-test' }))
-    vi.mocked(api.getRunState).mockResolvedValue(fakeRunState({ frameId: 100 }))
+    let resolveState!: (value: ReturnType<typeof fakeRunState>) => void
+    vi.mocked(api.getRunState).mockReturnValueOnce(new Promise(resolve => { resolveState = resolve }))
     const sim = useSimulationStore()
-    await sim.startRunRecord()
-    const instances = (globalThis as Record<string, unknown>).__mockWsInstances as Array<{
-      onSnapshot: ((s: unknown) => void) | null
-    }>
-    expect(instances.length).toBe(1)
+    const pending = sim.startRunRecord()
+    await flushPromises()
     await sim.loadReplay('run-replay-1')
     expect(sim.state?.frameId).toBe(1)
-    instances[0].onSnapshot?.(fakeRunState({ frameId: 999, simulationTime: 50 }))
+    resolveState(fakeRunState({ frameId: 999, simulationTime: 50 }))
+    await pending
     expect(sim.state?.frameId).toBe(1)
     expect(sim.state?.simulationTime).toBe(0.05)
+  })
+
+  it('网关退出回放后不读取无自车信息的快照，归档环境不覆盖草稿', async () => {
+    const frame = fakeFrame(1, 0.05)
+    frame.environment = { ...frame.environment!, friction: 0.35 }
+    mockPagedReplay(fakeReplayRecord([frame, fakeFrame(2, 0.1)]))
+    const sim = useSimulationStore()
+    sim.engine = fakeEngineStatus({ adapter: 'carla-gateway', connected: true })
+    const initialFriction = sim.env.friction
+    await sim.loadReplay('run-replay-1')
+    expect(sim.state?.environment?.friction).toBe(0.35)
+    sim.playReplay()
+    sim.stopRuntime()
+    expect(sim.replayPlaying).toBe(false)
+    sim.exitReplay()
+    expect(sim.state).toBeNull()
+    expect(sim.env.friction).toBe(initialFriction)
+    expect(api.getRunState).not.toHaveBeenCalled()
   })
 
   it('退出回放：清空回放状态并恢复实时视图', async () => {

@@ -9,8 +9,8 @@ const { engine, selected, state, scenarios, error, stateError, loading, busy, ob
   report, reportError, reportLoading } = monitor
 const scenarioId = ref(''), npcCount = ref<string | number>(4), seed = ref<string | number>(42), inspectId = ref('')
 const sourceLabel = computed(() => !engine.value ? '来源未确认' : '真实引擎数据')
-const actionNames: Record<RunAction, string> = { start: '运行', pause: '暂停', resume: '恢复', stop: '停止', retry: '重新校验', restart: '重新运行' }
-const actions: RunAction[] = ['start', 'pause', 'resume', 'stop', 'retry', 'restart']
+const actionNames: Record<RunAction, string> = { start: '运行', pause: '暂停', resume: '恢复', stop: '停止', retry: '重新校验' }
+const actions: RunAction[] = ['start', 'pause', 'resume', 'stop', 'retry']
 const historyRows = computed(() => (selected.value?.history ?? []).map((h, i) => ({ id: i, state: runStateLabels[h.state] ?? h.state, reason: h.reason, at: h.at })))
 const createBlocked = computed(() => busy.value || !engine.value?.connected || (!!engine.value.runRecord && !['COMPLETED', 'STOPPED', 'FAILED', 'CREATED'].includes(engine.value.runRecord.state)))
 const reportCanRead = computed(() => !!engine.value?.runRecord?.runId && (engine.value.connected || engine.value.adapter === 'carla-gateway'))
@@ -18,7 +18,7 @@ const currentReport = computed(() => report.value && report.value.runId === engi
 
 async function doAction(action: RunAction) {
   if (actionBlockedReason(action, engine.value, selected.value, busy.value)) return
-  if (['start', 'stop', 'retry', 'restart'].includes(action)) {
+  if (['start', 'stop', 'retry'].includes(action)) {
     const agreed = await confirmDialog({ title: `${actionNames[action]}当前 Run`, message: `${actionNames[action]}将调用当前引擎执行。Run：${selected.value?.runId ?? selected.value?.id}。是否继续？` })
     if (!agreed) return
   }

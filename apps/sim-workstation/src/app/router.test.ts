@@ -1,12 +1,12 @@
 /**
  * src/app/router.test.ts — P02 管理平台框架：路由表测试。
- * 覆盖：8 个模块路由可达且挂管理布局、/sim-workstation 独立、
+ * 覆盖：既有模块路由可达且挂管理布局、/sim-workstation 独立、
  * / 不再重定向到工作站、未知路由 404、面包屑生成、导航定义。
  */
 import { describe, expect, it } from 'vitest'
 import { router } from '../router'
 import AdminLayout from './layout/AdminLayout.vue'
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, getNavItem } from './layout/nav'
+import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, getNavItem, sectionLinks } from './layout/nav'
 import { buildBreadcrumbs } from './layout/breadcrumb'
 
 describe('导航定义（nav.ts）', () => {
@@ -34,21 +34,27 @@ describe('导航定义（nav.ts）', () => {
     expect(getNavItem('reports').stageNote).toContain('P17 测评已实现')
   })
 
-  it('管理首页定义存在', () => {
+  it('资源和测评子页使用关联入口，系统管理仅从头像菜单进入', () => {
+    expect(sectionLinks('scenarios').map(item => item.name)).toEqual(['scenarios', 'vehicles', 'sensors', 'environments'])
+    expect(sectionLinks('reports').map(item => item.name)).toContain('data-center')
+    expect(ADMIN_NAV_ITEMS.flatMap(item => sectionLinks(item.name)).some(link => link.path === '/system')).toBe(false)
+  })
+
+  it('工作台定义存在', () => {
     expect(DASHBOARD_NAV.path).toBe('/')
     expect(DASHBOARD_NAV.name).toBe('dashboard')
   })
 })
 
 describe('路由表', () => {
-  it('/ 解析为管理首页，不重定向到工作站', () => {
+  it('/ 解析为工作台，不重定向到工作站', () => {
     const route = router.resolve('/')
     expect(route.name).toBe('dashboard')
     expect(route.redirectedFrom).toBeUndefined()
     expect(route.path).toBe('/')
   })
 
-  it('8 个模块路由均可达，且挂管理布局', () => {
+  it('既有模块路由均可达，且挂管理布局', () => {
     for (const item of ADMIN_NAV_ITEMS) {
       const route = router.resolve(item.path)
       expect(route.name).toBe(item.name)
@@ -85,20 +91,20 @@ describe('路由表', () => {
 })
 
 describe('面包屑生成（breadcrumb.ts）', () => {
-  it('/projects → 管理首页 / 项目', () => {
+  it('/projects → 工作台 / 项目', () => {
     const crumbs = buildBreadcrumbs(router.resolve('/projects').matched)
     expect(crumbs).toEqual([
-      { title: '管理首页', path: '/' },
+      { title: '仿真工作台', path: '/' },
       { title: '项目', path: '/projects' },
     ])
   })
 
-  it('/ 本身只有管理首页一项', () => {
+  it('/ 本身只有工作台一项', () => {
     const crumbs = buildBreadcrumbs(router.resolve('/').matched)
-    expect(crumbs).toEqual([{ title: '管理首页', path: '/' }])
+    expect(crumbs).toEqual([{ title: '仿真工作台', path: '/' }])
   })
 
-  it('空 matched 回落到管理首页，不崩溃', () => {
-    expect(buildBreadcrumbs([])).toEqual([{ title: '管理首页', path: '/' }])
+  it('空 matched 回落到工作台，不崩溃', () => {
+    expect(buildBreadcrumbs([])).toEqual([{ title: '仿真工作台', path: '/' }])
   })
 })

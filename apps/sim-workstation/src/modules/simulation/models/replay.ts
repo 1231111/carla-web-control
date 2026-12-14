@@ -183,7 +183,7 @@ export function replayFrameToRunState(frame: ReplayFrame, runId: string): RunSta
     velocityLimit: 50,
     emergency: false,
     algorithm: { name: 'Replay', status: 'stopped' },
-    sensors: { camera: 'ok', lidar: 'ok', radar: 'ok' },
+    sensors: { camera: '未记录', lidar: '未记录', radar: '未记录' },
   }
 }
 

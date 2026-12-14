@@ -3,7 +3,6 @@ import { createPinia, setActivePinia } from 'pinia'
 import { api } from '../../../api'
 import { useWorkstationStore } from './workstation'
 import { useSimulationStore } from '../../simulation/stores/simulation'
-import type { EnvironmentDraft } from '../../simulation/models/scene'
 import { buildObjectTree, findTreeNode } from '../models/objectTree'
 import type { ObjectTreeNode } from '../models/objectTree'
 import { fakeRunState, fakeScenarioDetail } from '../../../test-helpers'
@@ -17,33 +16,20 @@ vi.mock('../../../shared/components/confirm', () => ({
 vi.mock('../../../api', () => ({
   api: {
     getEngineStatus: vi.fn(),
-    connect: vi.fn(),
     startRun: vi.fn(),
     getRunState: vi.fn(),
-    disconnect: vi.fn(),
     pauseRun: vi.fn(),
     resumeRun: vi.fn(),
     stopRun: vi.fn(),
     stepRun: vi.fn(),
-    restartRun: vi.fn(),
-    setEnvironment: vi.fn(),
-    setVehicleControl: vi.fn(),
     listScenarios: vi.fn(),
     getScenario: vi.fn(),
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
-    validateScenario: vi.fn(),
     listScenarioVersions: vi.fn(),
     getScenarioVersion: vi.fn(),
-    publishScenarioVersion: vi.fn(),
     importScenario: vi.fn(),
     exportScenario: vi.fn(),
-  },
-  RunWsClient: class {
-    onSnapshot: unknown = null
-    onStatus: unknown = null
-    connect = vi.fn()
-    close = vi.fn()
   },
 }))
 
@@ -566,75 +552,56 @@ describe('P08 车辆编辑', () => {
     expect(ws.vehicleEditFor('ego')?.dynamicsModel).toBe('kinematic')
   })
 
-  // ---- P10：环境编辑（走命令，可撤销；下发经 fake dispatch 记录） ----
-  it('applyEnvironmentEdit：有效编辑下发、入栈、标脏；撤销恢复旧环境', () => {
+  // ---- P10：环境编辑（走命令，可撤销；仅修改工作草稿） ----
+  it('applyEnvironmentEdit：有效编辑入栈、标脏；撤销恢复旧环境', () => {
     const { sim, ws } = setupLive()
-    const dispatched: Array<Partial<EnvironmentDraft>> = []
-    const dispatch = async (patch: Partial<EnvironmentDraft>) => {
-      dispatched.push(patch)
-      sim.env = { ...sim.env, ...patch }
-    }
     const before = { ...sim.env }
-    const res = ws.applyEnvironmentEdit({ weather: 'rain', rain: 0.5 }, dispatch, '环境：天气改为雨')
+    const res = ws.applyEnvironmentEdit({ weather: 'rain', rain: 0.5 }, '环境：天气改为雨')
     expect(res.ok).toBe(true)
     expect(sim.env.weather).toBe('rain')
     expect(sim.env.rain).toBe(0.5)
-    expect(dispatched).toHaveLength(1)
     expect(ws.canUndo).toBe(true)
     expect(ws.dirty).toBe(true)
     expect(ws.undo()).toBe(true)
     expect(sim.env.weather).toBe(before.weather)
     expect(sim.env.rain).toBe(before.rain)
-    expect(dispatched).toHaveLength(2)
     expect(ws.redo()).toBe(true)
     expect(sim.env.weather).toBe('rain')
   })
 
-  it('applyEnvironmentEdit：非法值拒绝，不入栈、不下发', () => {
+  it('applyEnvironmentEdit：非法值拒绝，不入栈、不改草稿', () => {
     const { sim, ws } = setupLive()
-    const dispatched: Array<Partial<EnvironmentDraft>> = []
-    const dispatch = async (patch: Partial<EnvironmentDraft>) => {
-      dispatched.push(patch)
-      sim.env = { ...sim.env, ...patch }
-    }
-    expect(ws.applyEnvironmentEdit({ friction: 5 }, dispatch, '设置').ok).toBe(false)
-    expect(ws.applyEnvironmentEdit({ clockTime: '25:00' }, dispatch, '设置').ok).toBe(false)
-    expect(ws.applyEnvironmentEdit({ weather: 'x' }, dispatch, '设置').ok).toBe(false)
+    expect(ws.applyEnvironmentEdit({ friction: 5 }, '设置').ok).toBe(false)
+    expect(ws.applyEnvironmentEdit({ clockTime: '25:00' }, '设置').ok).toBe(false)
+    expect(ws.applyEnvironmentEdit({ weather: 'x' }, '设置').ok).toBe(false)
     expect(ws.canUndo).toBe(false)
-    expect(dispatched).toHaveLength(0)
     expect(sim.env.friction).toBe(0.8)
   })
 
   it('applyEnvironmentEdit：时刻派生时段（时刻优先）；显式时段获胜', () => {
     const { sim, ws } = setupLive()
-    const dispatch = async (patch: Partial<EnvironmentDraft>) => {
-      sim.env = { ...sim.env, ...patch }
-    }
-    ws.applyEnvironmentEdit({ clockTime: '06:00' }, dispatch, '环境：时刻改为 06:00')
+    ws.applyEnvironmentEdit({ clockTime: '06:00' }, '环境：时刻改为 06:00')
     expect(sim.env.timeOfDay).toBe('dawn')
-    ws.applyEnvironmentEdit({ clockTime: '22:30' }, dispatch, '环境：时刻改为 22:30')
+    ws.applyEnvironmentEdit({ clockTime: '22:30' }, '环境：时刻改为 22:30')
     expect(sim.env.timeOfDay).toBe('night')
     // 显式时段不被派生覆盖。
-    ws.applyEnvironmentEdit({ timeOfDay: 'day' }, dispatch, '环境：时段改为日间')
+    ws.applyEnvironmentEdit({ timeOfDay: 'day' }, '环境：时段改为日间')
     expect(sim.env.timeOfDay).toBe('day')
     // 时刻已设时改光照仍由时刻派生（时刻优先，A74）；清除时刻后由光照派生。
-    ws.applyEnvironmentEdit({ lighting: 'dusk' }, dispatch, '环境：光照改为黄昏')
+    ws.applyEnvironmentEdit({ lighting: 'dusk' }, '环境：光照改为黄昏')
     expect(sim.env.timeOfDay).toBe('night')
-    ws.applyEnvironmentEdit({ clockTime: null }, dispatch, '环境：清除时刻')
+    ws.applyEnvironmentEdit({ clockTime: null }, '环境：清除时刻')
     expect(sim.env.clockTime).toBeNull()
     expect(sim.env.timeOfDay).toBe('dusk')
-    ws.applyEnvironmentEdit({ lighting: 'dusk' }, dispatch, '环境：光照改为黄昏')
+    ws.applyEnvironmentEdit({ lighting: 'dusk' }, '环境：光照改为黄昏')
     expect(sim.env.timeOfDay).toBe('dusk')
   })
 
   it('applyEnvironmentEdit：清空时刻不回退旧值', () => {
     const { sim, ws } = setupLive()
-    const dispatch = async (patch: Partial<EnvironmentDraft>) => {
-      sim.env = { ...sim.env, ...patch }
-    }
-    ws.applyEnvironmentEdit({ clockTime: '06:00' }, dispatch, '环境：时刻改为 06:00')
+    ws.applyEnvironmentEdit({ clockTime: '06:00' }, '环境：时刻改为 06:00')
     expect(sim.env.clockTime).toBe('06:00')
-    ws.applyEnvironmentEdit({ clockTime: null }, dispatch, '环境：清除时刻')
+    ws.applyEnvironmentEdit({ clockTime: null }, '环境：清除时刻')
     expect(sim.env.clockTime).toBeNull()
   })
 
@@ -1102,11 +1069,12 @@ describe('P12 场景保存', () => {
   })
 
   it('loadScenario：应用快照、清草稿、还原重命名；失败保留当前编辑', async () => {
-    const { ws } = setupP12()
+    const { ws, sim } = setupP12()
     ws.applyRename('ego', '旧名字')
     ws.draftPoses = new Map([['ego', { x: 9, y: 9 }]])
     const snap = JSON.parse(JSON.stringify(fakeScenarioDetail().snapshot)) as Record<string, unknown>
     ;(snap.egoVehicle as Record<string, unknown>).name = '载入的车'
+    snap.environment = { weather: 'rain', roadFriction: 0.6, rain: 0.5, clockTime: '19:30' }
     vi.mocked(api.getScenario).mockResolvedValue(
       fakeScenarioDetail({ id: 'sc-2', name: '载入场景', version: 2, snapshot: snap as never }),
     )
@@ -1117,6 +1085,9 @@ describe('P12 场景保存', () => {
     expect(ws.savedScenarioId).toBe('sc-2')
     expect(ws.dirty).toBe(false)
     expect(ws.draftNames.get('ego')).toBe('载入的车')
+    expect(sim.env).toMatchObject({ weather: 'rain', friction: 0.6, rain: 0.5, clockTime: '19:30' })
+    expect(ws.snapshotEnvPending).toBe(true)
+    expect(ws.buildSaveSnapshot().environment).toMatchObject(snap.environment as object)
     expect(ws.draftPoses.size).toBe(0)
     expect(ws.canUndo).toBe(false)
 

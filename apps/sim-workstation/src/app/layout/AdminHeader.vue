@@ -1,104 +1,164 @@
-<!-- src/app/layout/AdminHeader.vue — P02 管理平台框架：顶栏。
-  平台名、项目/场景上下文占位、用户区占位、侧栏折叠开关、进入仿真工作站入口。
-  上下文与用户均为占位（RBAC/项目选择是 P16 的事），明确写“未选择/占位”，
-  不用假数据冒充。 -->
 <script setup lang="ts">
-import { AwButton } from '../../shared/components'
-import { useAppStore } from '../stores/app'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { useSystemStore } from '../../modules/system/stores/system'
+import { useAppStore } from '../stores/app'
+import { useCatalogue } from '../stores/catalogue'
+import { useSystemStore, userRoleLabel } from '../../modules/system/stores/system'
+import { useLiveEngineStore } from '../../modules/live-engine/stores/liveEngine'
+import LiveConnectionBadge from '../../modules/live-engine/components/LiveConnectionBadge.vue'
+import AdminBreadcrumb from './AdminBreadcrumb.vue'
+import RecordPicker from './RecordPicker.vue'
+import BenchIcon from './BenchIcon.vue'
+import { DASHBOARD_NAV, getNavItem } from './nav'
 
-const appStore = useAppStore()
 const route = useRoute()
+const app = useAppStore()
 const system = useSystemStore()
-
-function openWorkstation(): void {
-  window.open('/sim-workstation', '_blank', 'noopener')
+const catalogue = useCatalogue()
+const live = useLiveEngineStore()
+const search = ref<InstanceType<typeof RecordPicker>>()
+const actions = ref<HTMLElement>()
+const searchButton = ref<HTMLButtonElement>()
+const avatar = ref<HTMLButtonElement>()
+const panel = ref<'search' | 'account' | 'keys' | null>(null)
+const user = computed(() => system.actor?.name || system.actorId || '本地权限模式')
+const identity = computed(() => system.actor ? userRoleLabel(system.actor.role)
+  : system.actorId ? '身份信息待核验' : '使用本地默认权限')
+const accountPages = ['system', 'resources', 'requirements'].map(getNavItem)
+const icons: Record<string, string> = { system: 'settings', resources: 'activity', requirements: 'task' }
+const shortcuts = [
+  ['/', '搜索任务、场景和模型'],
+  ['F', '切换工作台视口全屏'],
+  ['R', '打开测评报告'],
+  ['?', '查看工作台快捷键'],
+  ['Esc', '关闭当前面板'],
+]
+const home = computed(() => !route.meta.module || route.meta.module === 'dashboard')
+let release: (() => void) | undefined
+function close() {
+  if (panel.value === 'search' && !home.value) catalogue.clear()
+  panel.value = null
 }
+function closeOutside(event: Event) {
+  if (panel.value && !actions.value?.contains(event.target as Node)) close()
+}
+async function openSearch() {
+  panel.value = 'search'
+  await nextTick()
+  search.value?.focus()
+}
+function toggleAccount() {
+  const wasOpen = panel.value === 'account' || panel.value === 'keys'
+  close()
+  if (!wasOpen) panel.value = 'account'
+}
+function onShortcut(event: KeyboardEvent) {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing || event.repeat || event.defaultPrevented) return
+  if (event.key === 'Escape' && panel.value) {
+    event.preventDefault()
+    event.stopPropagation()
+    const opener = panel.value === 'search' ? searchButton : avatar
+    close()
+    opener.value?.focus()
+    return
+  }
+  if ((event.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable],[role="dialog"]')) return
+  if (event.key !== '/' && event.key !== '?') return
+  event.preventDefault()
+  if (event.key === '/') void openSearch()
+  else {
+    close()
+    panel.value = 'keys'
+    avatar.value?.focus()
+  }
+}
+watch(() => route.fullPath, close)
+watch(() => system.actorId, () => { close(); catalogue.clear() })
+onMounted(() => {
+  release = live.acquire()
+  window.addEventListener('keydown', onShortcut, true)
+  document.addEventListener('click', closeOutside, true)
+  document.addEventListener('focusin', closeOutside)
+})
+onBeforeUnmount(() => {
+  release?.()
+  catalogue.clear()
+  window.removeEventListener('keydown', onShortcut, true)
+  document.removeEventListener('click', closeOutside, true)
+  document.removeEventListener('focusin', closeOutside)
+})
 </script>
 
 <template>
   <header class="admin-header" data-testid="admin-header">
-    <div class="header-left">
-      <AwButton
-        variant="default"
-        size="small"
-        :aria-label="appStore.sidebarCollapsed ? '展开侧栏' : '收起侧栏'"
-        data-testid="sidebar-toggle"
-        @click="appStore.toggleSidebar()"
-      >
-        {{ appStore.sidebarCollapsed ? '展开侧栏' : '收起侧栏' }}
-      </AwButton>
-      <span class="platform-name">AW-HIL · 自动驾驶 AI 在环测试平台</span>
+    <button type="button" class="toggle" :aria-label="app.sidebarCollapsed ? '展开侧栏' : '收起侧栏'"
+      :title="app.sidebarCollapsed ? '展开侧栏' : '收起侧栏'" data-testid="sidebar-toggle" @click="app.toggleSidebar()">
+      <BenchIcon name="toggle" />
+    </button>
+    <div class="context" data-testid="header-context">
+      <template v-if="home">
+        <h1>{{ DASHBOARD_NAV.title }}</h1>
+        <p>{{ DASHBOARD_NAV.description }}</p>
+      </template>
+      <AdminBreadcrumb v-else />
     </div>
-    <div class="header-context" data-testid="header-context">
-      <span class="context-item">{{ route.meta.title || '管理首页' }}</span>
-    </div>
-    <div class="header-right">
-      <RouterLink to="/system" class="user-area" data-testid="user-area" title="查看当前本地权限身份及审计；正式登录认证尚待部署">{{ system.actor?.name || '本地权限模式' }}</RouterLink>
-      <AwButton
-        variant="primary"
-        size="small"
-        aria-label="进入仿真工作站（新窗口打开）"
-        data-testid="open-workstation"
-        @click="openWorkstation"
-      >
-        进入仿真工作站
-      </AwButton>
+    <LiveConnectionBadge :status="live.status" :sensor-feed="live.sensorFeed"
+      :received-at-ms="live.statusReceivedAtMs" :channel-connected="live.wsState === 'open'" />
+    <div ref="actions" class="actions">
+      <button ref="searchButton" type="button" class="search-toggle" aria-label="搜索任务、场景和模型" title="搜索 (/)"
+        data-testid="search-toggle" :aria-expanded="panel === 'search'" aria-controls="header-search"
+        @click="panel === 'search' ? close() : openSearch()"><BenchIcon name="search" /></button>
+      <div v-if="panel === 'search'" id="header-search" class="lookup">
+        <RecordPicker ref="search" />
+      </div>
+      <button ref="avatar" type="button" class="avatar" data-testid="user-area" aria-label="账户与系统设置"
+        :aria-expanded="panel === 'account' || panel === 'keys'" aria-controls="account-menu"
+        :title="user + ' · 账户与系统设置'" @click="toggleAccount">{{ Array.from(user)[0] }}</button>
+      <nav class="account" v-if="panel === 'account' || panel === 'keys'" id="account-menu" aria-label="账户与系统设置">
+        <div class="identity"><strong>{{ user }}</strong><small>{{ identity }}</small></div>
+        <RouterLink v-for="entry in accountPages" :key="entry.name" :to="entry.path" @click="close">
+          <BenchIcon :name="icons[entry.name]" />{{ entry.title }}
+        </RouterLink>
+        <button type="button" :aria-expanded="panel === 'keys'" aria-controls="header-shortcuts"
+          data-testid="header-shortcuts-toggle" @click="panel = panel === 'keys' ? 'account' : 'keys'">
+          <BenchIcon name="keyboard" />键盘快捷键<kbd>?</kbd>
+        </button>
+        <section v-if="panel === 'keys'" id="header-shortcuts" aria-label="工作台快捷键">
+          <div v-for="[key, label] in shortcuts" :key="key">{{ label }}<kbd>{{ key }}</kbd></div>
+          <small>F 和 R 仅在仿真工作台生效。输入文字时快捷键暂停，Esc 仍可关闭搜索。</small>
+        </section>
+      </nav>
     </div>
   </header>
 </template>
 
 <style scoped>
-.admin-header {
-  display: flex;
-  align-items: center;
-  gap: var(--aw-space-lg);
-  height: 56px;
-  flex: none;
-  padding: 0 var(--aw-space-lg);
-  background: var(--aw-color-panel);
-  border-bottom: 1px solid var(--aw-color-border);
-  color: var(--aw-color-text-primary);
-}
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: var(--aw-space-md);
-  min-width: 0;
-}
-.platform-name {
-  font-size: var(--aw-font-size-lg);
-  font-weight: var(--aw-font-weight-bold);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.header-context {
-  display: flex;
-  gap: var(--aw-space-lg);
-  margin-left: var(--aw-space-lg);
-  color: var(--aw-color-text-secondary);
-  font-size: var(--aw-font-size-md);
-  white-space: nowrap;
-}
-.placeholder {
-  color: var(--aw-color-text-secondary);
-}
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--aw-space-md);
-  margin-left: auto;
-  white-space: nowrap;
-}
-.user-area {
-  text-decoration: none;
-  color: var(--aw-color-text-secondary);
-  font-size: var(--aw-font-size-md);
-}
-@media (max-width: 1450px) {
-  .header-context { display: none; }
-  .platform-name { font-size: var(--aw-font-size-md); }
-}
+.admin-header { display: flex; align-items: center; gap: 14px; position: relative; z-index: 20;
+  padding: 0 18px; flex: none; height: 60px; background: #141617; border-bottom: 1px solid var(--bench-line); }
+.context { min-width: 0; margin-right: auto; }
+h1 { margin: 0; font-size: 16px; line-height: 1.3; }
+p { margin: 1px 0 0; color: var(--bench-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actions { display: flex; align-items: center; gap: 12px; position: relative; }
+button, .account a { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 6px;
+  height: 34px; padding: 0 10px; cursor: pointer; font-size: 12.5px; color: var(--aw-color-text-secondary); }
+.toggle { padding: 0 2px; }
+.toggle:hover, .search-toggle:is(:hover,[aria-expanded=true]) { color: var(--aw-color-primary); }
+.avatar { justify-content: center; width: 34px; padding: 0; color: #0d1511; background: #cfe3d6; border-radius: 50%; font-weight: 700; }
+.avatar:is(:hover,[aria-expanded=true]) { background: var(--aw-color-primary); }
+.account, .lookup { position: absolute; right: 0; top: calc(100% + 8px); width: min(230px, 88vw); }
+.lookup { width: min(330px, 72vw); box-shadow: 0 12px 26px #0005; }
+.lookup :deep(input) { min-width: 0; flex: 1; }
+.account { background: #1d2021; border: 1px solid var(--bench-edge); border-radius: 10px; padding: 6px;
+  box-shadow: 0 14px 36px #0007; max-height: calc(100dvh - 72px); overflow: auto; }
+.identity { padding: 8px 10px 10px; border-bottom: 1px solid var(--bench-line); margin-bottom: 6px; overflow-wrap: anywhere; }
+small { display: block; font-size: 11.5px; color: var(--bench-muted); margin-top: 3px; }
+.account button { width: 100%; }
+.account :is(a,button):hover, .account button[aria-expanded=true] { background: #262b2c; color: var(--aw-color-text-primary); }
+section { margin-top: 6px; border-top: 1px solid var(--bench-line); padding: 8px 10px; }
+section div { display: flex; align-items: center; font-size: 12px; line-height: 28px; }
+kbd { margin-left: auto; min-width: 22px; text-align: center; padding: 1px 4px; font: 11px/16px var(--bench-mono);
+  color: var(--aw-color-text-secondary); border-radius: 4px; border: 1px solid var(--bench-edge); }
+:deep(.live-connection) { border-radius: 20px; font-size: 11.5px; padding: 5px 12px; }
+:deep(.live-connection.online) { background: #19241f; color: #a6edc8; border-color: #246642; }
+@media (max-width: 900px) { .admin-header { gap: 8px; padding: 0 10px; } p, :deep(.live-connection) { display: none; } }
 </style>

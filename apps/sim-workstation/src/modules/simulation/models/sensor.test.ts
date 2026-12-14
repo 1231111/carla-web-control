@@ -10,7 +10,6 @@ import type { SceneEditState } from './types'
 import {
   SENSOR_CALIBRATION_SPECS,
   SENSOR_CAPABILITY,
-  SENSOR_RUNTIME_PARAMS,
   SENSOR_TYPE_LABELS,
   applyDraftOverlays,
   captureSnapshot,
@@ -72,25 +71,6 @@ describe('P11 传感器规格表', () => {
     expect(lidar.find((s) => s.key === 'fovDeg')).toMatchObject({ min: 1, max: 360 })
     expect(lidar.find((s) => s.key === 'rangeM')).toMatchObject({ max: 500 })
     expect(lidar.find((s) => s.key === 'frequencyHz')).toMatchObject({ max: 200 })
-  })
-
-  it('运行层参数范围与后端一致（线数/畸变/丢点率/零偏）', () => {
-    expect(SENSOR_RUNTIME_PARAMS.lidar.find((s) => s.key === 'channels'))
-      .toMatchObject({ min: 1, max: 128, integer: true })
-    expect(SENSOR_RUNTIME_PARAMS.camera.find((s) => s.key === 'distortion'))
-      .toMatchObject({ min: -1, max: 1 })
-    expect(SENSOR_RUNTIME_PARAMS.lidar.find((s) => s.key === 'dropout'))
-      .toMatchObject({ min: 0, max: 1 })
-    expect(SENSOR_RUNTIME_PARAMS.imu.find((s) => s.key === 'accelBias'))
-      .toMatchObject({ min: -1, max: 1 })
-    expect(SENSOR_RUNTIME_PARAMS.imu.find((s) => s.key === 'gyroBiasDeg'))
-      .toMatchObject({ min: -10, max: 10 })
-    expect(SENSOR_RUNTIME_PARAMS.gnss.find((s) => s.key === 'positionSigma'))
-      .toMatchObject({ min: 0, max: 10 })
-    expect(SENSOR_RUNTIME_PARAMS.radar.find((s) => s.key === 'velocityResolution'))
-      .toMatchObject({ min: 0, max: 5 })
-    expect(SENSOR_RUNTIME_PARAMS.ultrasonic.find((s) => s.key === 'maxRange'))
-      .toMatchObject({ min: 0.2, max: 10 })
   })
 
   it('标定规格与后端一致（焦距/主点/线数/时间偏移）', () => {

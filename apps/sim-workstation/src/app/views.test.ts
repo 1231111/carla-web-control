@@ -1,6 +1,6 @@
 /**
  * src/app/views.test.ts — P02 管理平台框架：页面级测试。
- * 覆盖：管理首页（8 个模块快捷入口 + 工作站入口，无假数字）、404 页。
+ * 覆盖：管理首页（7 个配置入口 + 工作站入口，无假数字）、404 页。
  * P16：7 个管理模块真实页（列表/空态/详情/门禁/健康文案/监控/身份切换）。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,7 +12,6 @@ import { nextTick } from 'vue'
 import { router } from '../router'
 import DashboardView from '../modules/dashboard/views/DashboardView.vue'
 import NotFoundView from './views/NotFoundView.vue'
-import { ADMIN_NAV_ITEMS } from './layout/nav'
 import ProjectsView from '../modules/projects/views/ProjectsView.vue'
 import ScenariosView from '../modules/scenarios/views/ScenariosView.vue'
 import ResourceLibraryView from '../modules/resource-library/views/ResourceLibraryView.vue'
@@ -24,6 +23,7 @@ import EvaluationView from '../modules/evaluation/views/EvaluationView.vue'
 import DataCenterView from '../modules/data-center/views/DataCenterView.vue'
 import { useEvaluationStore } from '../modules/evaluation/stores/evaluation'
 import { useDataCenterStore } from '../modules/data-center/stores/dataCenter'
+vi.mock('../modules/dashboard/views/BenchViewport.vue', () => ({ default: { template: '<div><slot /></div>' } }))
 import { api } from '../api'
 import { useTasksStore } from '../modules/tasks/stores/tasks'
 import { useSystemStore } from '../modules/system/stores/system'
@@ -37,14 +37,10 @@ import {
 
 vi.mock('../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => ({ status: null, sensorFeed: null, lastError: '', statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), release: vi.fn(), refresh: vi.fn(async () => {}) }) }))
 
-// P16 视图测试：api 全部打桩（不触真实后端）；RunWsClient 只留存根以满足
-// router → 工作站 → 仿真 store 的导入。
+// 管理页面使用隔离的业务响应。
 vi.mock('../api', () => ({
   api: {
     getEngineStatus: vi.fn(),
-    connect: vi.fn(),
-    startRun: vi.fn(),
-    getRunState: vi.fn(),
     listProjects: vi.fn(),
     getProject: vi.fn(),
     createProject: vi.fn(),
@@ -55,10 +51,8 @@ vi.mock('../api', () => ({
     getScenario: vi.fn(),
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
-    validateScenario: vi.fn(),
     listScenarioVersions: vi.fn(),
     getScenarioVersion: vi.fn(),
-    publishScenarioVersion: vi.fn(),
     importScenario: vi.fn(),
     exportScenario: vi.fn(),
     listResources: vi.fn(),
@@ -75,7 +69,6 @@ vi.mock('../api', () => ({
     updateAlgorithm: vi.fn(),
     healthCheckAlgorithm: vi.fn(),
     listTestPlans: vi.fn(),
-    getTestPlan: vi.fn(),
     createTestPlan: vi.fn(),
     updateTestPlan: vi.fn(),
     deleteTestPlan: vi.fn(),
@@ -86,7 +79,6 @@ vi.mock('../api', () => ({
     cancelTestTask: vi.fn(),
     retryTestTask: vi.fn(),
     listUsers: vi.fn(),
-    getUser: vi.fn(),
     createUser: vi.fn(),
     updateUser: vi.fn(),
     deleteUser: vi.fn(),
@@ -116,12 +108,6 @@ vi.mock('../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-  RunWsClient: class {
-    onSnapshot: unknown = null
-    onStatus: unknown = null
-    connect = vi.fn()
-    close = vi.fn()
-  },
 }))
 
 async function settle(): Promise<void> {
@@ -147,9 +133,10 @@ describe('DashboardView（管理首页）', () => {
     await router.push('/')
     await router.isReady()
     const wrapper = mountWithPlugins(DashboardView)
-    for (const item of ADMIN_NAV_ITEMS) {
-      expect(wrapper.text()).toContain(item.title)
-    }
+    expect(wrapper.findAll('[data-testid=bench-deck] > button').map(button => button.attributes('aria-label')))
+      .toEqual(['配置车辆', '配置场景', '配置算法模型', '配置传感器', '配置环境', '配置动力学', '配置评价目标'])
+    expect(wrapper.get('a[href="/scenario-editor?panel=replay"]').text()).toContain('回放分析')
+    expect(wrapper.find('.steps a[href="/tasks?create=1"]').exists()).toBe(true)
     await settle()
     expect(wrapper.text()).toContain('读取失败')
     expect(wrapper.find('[data-testid="dashboard-open-workstation"]').exists()).toBe(true)

@@ -22,43 +22,26 @@ import CurveChart from './CurveChart.vue'
 vi.mock('../../../api', () => ({
   api: {
     getEngineStatus: vi.fn(),
-    connect: vi.fn(),
     startRun: vi.fn(),
     createRun: vi.fn(),
     getRun: vi.fn(),
     retryRun: vi.fn(),
-    triggerParticipant: vi.fn(),
     getRunState: vi.fn(),
-    disconnect: vi.fn(),
     pauseRun: vi.fn(),
     resumeRun: vi.fn(),
     stopRun: vi.fn(),
     stepRun: vi.fn(),
-    restartRun: vi.fn(),
-    setEnvironment: vi.fn(),
-    setVehicleControl: vi.fn(),
     listScenarios: vi.fn(),
     getScenario: vi.fn(),
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
-    validateScenario: vi.fn(),
     listScenarioVersions: vi.fn(),
     getScenarioVersion: vi.fn(),
-    publishScenarioVersion: vi.fn(),
     importScenario: vi.fn(),
     exportScenario: vi.fn(),
-    getSensorConfig: vi.fn(),
-    setSensorConfig: vi.fn(),
-    scanSensors: vi.fn(),
     listReplays: vi.fn(),
     getReplay: vi.fn(),
     deleteReplay: vi.fn(),
-  },
-  RunWsClient: class {
-    onSnapshot: unknown = null
-    onStatus: unknown = null
-    connect = vi.fn()
-    close = vi.fn()
   },
 }))
 
@@ -373,6 +356,45 @@ describe('ObjectTreePanel', () => {
 })
 
 describe('PropertiesPanel', () => {
+  it.each([false, true])('无自车快照时可编辑场景及标定并保存草稿（网关连接 %s）', async (connected) => {
+    const sim = useSimulationStore()
+    const ws = useWorkstationStore()
+    sim.engine = fakeEngineStatus({ adapter: 'carla-gateway', connected })
+    sim.connected = connected
+    sim.state = null
+    if (connected) sim.runRecord = fakeRunRecord({ state: 'RUNNING', engine: 'carla-gateway' })
+    const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
+    expect(wrapper.text()).toContain('场景属性')
+    expect(wrapper.text()).toContain(connected ? '运行中' : '未创建 Run')
+    expect(wrapper.text()).toContain('交通车辆—')
+    expect(wrapper.text()).toContain('仿真时间—')
+
+    ws.selectNodeById('sensor-lidar')
+    await flushPromises()
+    const input = wrapper.get('[aria-label="挂载位置 X"]')
+    await input.setValue('1.5')
+    await flushPromises()
+    expect(ws.sensorEditFor('sensor-lidar-ego')?.position?.x).toBe(1.5)
+    expect(ws.undo()).toBe(true)
+    expect(ws.sensorEditFor('sensor-lidar-ego')?.position?.x).toBe(0)
+    expect(ws.redo()).toBe(true)
+    const lidar = ws.buildSaveSnapshot().sensors?.find(s => s.id === 'sensor-lidar-ego')
+    expect(lidar?.position?.x).toBe(1.5)
+    wrapper.unmount()
+  })
+
+  it('引擎离线且无快照时可编辑新添加的车辆和行人', async () => {
+    const ws = useWorkstationStore()
+    const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
+    expect(ws.addDraftVehicle('suv').ok).toBe(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('草稿车辆')
+    expect(ws.addDraftParticipant('pedestrian', 'adult').ok).toBe(true)
+    await flushPromises()
+    expect(wrapper.text()).toContain('草稿行人')
+    wrapper.unmount()
+  })
+
   it('未选中实体显示场景属性（地图 + 摩擦系数）', () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
@@ -763,54 +785,20 @@ describe('BottomPanel', () => {
     wrapper.unmount()
   })
 
-  it('P14 传感器面板：未运行显示“未运行”；运行时取真实扫描；失败显示“无数据”不编造', async () => {
+  it('传感器页签提供真实工作站入口，不再启动旧扫描轮询或 WebSocket 重连', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
-    const wrapper = mount(BottomPanel, { global: { plugins: [pinia, router] } })
+    sim.runRecord = fakeRunRecord({ state: 'RUNNING' })
     ws.bottomTab = 'sensors'
-    await flushPromises()
-    expect(wrapper.find('[data-testid="sensor-status"]').text()).toContain('未运行')
-    expect(api.scanSensors).not.toHaveBeenCalled()
-
-    vi.mocked(api.scanSensors).mockResolvedValue({
-      frameId: 100, simTime: 5.0, truth: [],
-      lidar: { status: 'ok', points: [{ actorId: 'npc-1', angleDeg: 0, range: 6.6, x: 6.6, y: 0 }], channels: 32 },
-      radar: { status: 'ok', detections: [{ actorId: 'npc-1', range: 6.6, bearingDeg: 0, radialVelocity: -1 }] },
-      camera: { status: 'ok', detections: [{ actorId: 'npc-1', range: 6.6, bearingDeg: 0 }] },
-      gnss: { status: 'ok', position: { x: 3.4, y: 1.3 }, positionTruth: { x: 3.4, y: 1.3 } },
-      imu: { status: 'ok', accel: { x: 0.8, y: 0 }, gyro: { z: 0 }, accelTruth: { x: 0.8, y: 0 }, gyroTruth: { z: 0 } },
-      ultrasonic: { status: 'ok', distance: 6.6, actorId: 'npc-1', truthDistance: 6.6 },
-      errorStats: {},
-    })
-    sim.runRecord = fakeRunRecord({ state: 'RUNNING', engine: 'demo' })
-    await sim.refreshSensorScan()
-    await flushPromises()
-    expect(api.scanSensors).toHaveBeenCalled()
-    expect(wrapper.text()).toContain('1 点 · 32 线')
-    expect(wrapper.text()).toContain('0–10 m')
-    expect(wrapper.text()).toContain('npc-1 · 6.6 m')
-    expect(wrapper.find('[data-testid="sensor-scan"]').exists()).toBe(true)
-
-    vi.mocked(api.scanSensors).mockRejectedValue(new Error('scan boom'))
-    await sim.refreshSensorScan()
-    await flushPromises()
-    expect(wrapper.text()).toContain('无数据')
-    expect(wrapper.find('[data-testid="sensor-scan"]').exists()).toBe(false)
-    wrapper.unmount()
-  })
-
-  it('P14 断线重连横幅：wsReconnecting 时显示“连接中断——重连中”与立即重连按钮', async () => {
-    const sim = useSimulationStore()
     const wrapper = mount(BottomPanel, { global: { plugins: [pinia, router] } })
-    expect(wrapper.find('[data-testid="reconnect-banner"]').exists()).toBe(false)
-    sim.wsReconnecting = true
-    sim.wsMissedFrames = 3
     await flushPromises()
-    const banner = wrapper.find('[data-testid="reconnect-banner"]')
-    expect(banner.exists()).toBe(true)
-    expect(banner.text()).toContain('连接中断——重连中')
-    expect(banner.text()).toContain('缺失 3 帧')
-    expect(banner.text()).toContain('立即重连')
+    expect(wrapper.get('[data-testid="sensor-status"]').text()).toContain('场景草稿')
+    expect(wrapper.get('a[href="/sim-workstation"]').text()).toContain('CARLA')
+    expect(wrapper.find('[data-testid="reconnect-banner"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="sensor-scan"]').exists()).toBe(false)
+    sim.replayActive = true
+    await flushPromises()
+    expect(wrapper.get('[data-testid="sensor-status"]').text()).toContain('历史回放')
     wrapper.unmount()
   })
 
@@ -1071,37 +1059,15 @@ describe('WsDivider', () => {
 })
 
 describe('PropertiesPanel P11 传感器', () => {
-  const sensorConfig = {
-    config: {
-      lidar: { fault: 'none', channels: 32, rangeSigma: 0.05, dropout: 0, maxRange: 100 },
-      camera: { fault: 'none' },
-      radar: { fault: 'none' },
-      gnss: { fault: 'none' },
-      imu: { fault: 'none' },
-      ultrasonic: { fault: 'none' },
-    },
-  }
-  const sensorScan = {
-    frameId: 100, simTime: 5.0, truth: [],
-    lidar: { status: 'ok', points: [{ actorId: 'npc-1', angleDeg: 0, range: 12.3, x: 12.3, y: 0 }], channels: 32 },
-    radar: { status: 'ok', detections: [] },
-    camera: { status: 'ok', detections: [] },
-    gnss: { status: 'ok', position: { x: 1, y: 2 }, positionTruth: { x: 1, y: 2 } },
-    imu: { status: 'ok', accel: { x: 0.1, y: 0 }, gyro: { z: 1 }, accelTruth: { x: 0, y: 0 }, gyroTruth: { z: 0 } },
-    ultrasonic: { status: 'ok', distance: null, actorId: null, truthDistance: null },
-    errorStats: {},
-  }
-
-  it('选中 LiDAR 显示挂载/参数/标定/运行参数/故障/预览分支', async () => {
+  it('选中 LiDAR 显示挂载/参数/标定与能力声明', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.state = fakeRunState()
-    vi.mocked(api.getSensorConfig).mockResolvedValue(sensorConfig)
     ws.selectNodeById('sensor-lidar')
     const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
     const text = wrapper.text()
-    for (const label of ['传感器 · LiDAR', '挂载配置', '场景参数', '标定参数', '引擎运行参数', '故障注入', '传感器预览', '引擎能力']) {
+    for (const label of ['传感器 · LiDAR', '挂载配置', '场景参数', '标定参数', '引擎能力']) {
       expect(text).toContain(label)
     }
     expect(text).toContain('挂载实体')
@@ -1124,46 +1090,17 @@ describe('PropertiesPanel P11 传感器', () => {
     wrapper.unmount()
   })
 
-  it('预览未运行时显示“未运行”提示，不调用扫描接口、不编造读数', async () => {
+  it.each(['idle', 'running'])('选中传感器只显示草稿参数，不读取旧传感器配置或扫描数据（%s）', async (status) => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
-    sim.state = fakeRunState({ status: 'idle' })
-    vi.mocked(api.getSensorConfig).mockResolvedValue(sensorConfig)
+    sim.state = fakeRunState({ status })
     ws.selectNodeById('sensor-lidar')
     const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
-    expect(wrapper.text()).toContain('未运行——启动 Run 后可刷新预览')
-    expect(api.scanSensors).not.toHaveBeenCalled()
-    wrapper.unmount()
-  })
-
-  it('预览运行时加载扫描结果并显示 LiDAR 点数与量程直方图', async () => {
-    const sim = useSimulationStore()
-    const ws = useWorkstationStore()
-    sim.state = fakeRunState()
-    vi.mocked(api.getSensorConfig).mockResolvedValue(sensorConfig)
-    vi.mocked(api.scanSensors).mockResolvedValue(sensorScan)
-    ws.selectNodeById('sensor-lidar')
-    const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
-    await flushPromises()
-    expect(api.scanSensors).toHaveBeenCalled()
-    const text = wrapper.text()
-    expect(text).toContain('最近一帧点数')
-    expect(text).toContain('1 点')
-    expect(text).toContain('10–20 m')
-    wrapper.unmount()
-  })
-
-  it('预览接口失败显示“无数据”，不编造读数', async () => {
-    const sim = useSimulationStore()
-    const ws = useWorkstationStore()
-    sim.state = fakeRunState()
-    vi.mocked(api.getSensorConfig).mockResolvedValue(sensorConfig)
-    vi.mocked(api.scanSensors).mockRejectedValue(new Error('HTTP 500 /api/v1/precision/sensors/scan'))
-    ws.selectNodeById('sensor-lidar')
-    const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
-    await flushPromises()
-    expect(wrapper.text()).toContain('无数据')
+    expect(wrapper.text()).toContain('场景草稿配置')
+    expect(wrapper.text()).not.toContain('故障注入')
+    expect(wrapper.text()).not.toContain('最近一帧点数')
+    expect(wrapper.get('a[href="/sim-workstation"]').text()).toContain('CARLA')
     wrapper.unmount()
   })
 
@@ -1171,7 +1108,6 @@ describe('PropertiesPanel P11 传感器', () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.state = fakeRunState()
-    vi.mocked(api.getSensorConfig).mockResolvedValue(sensorConfig)
     ws.selectNodeById('sensor-lidar')
     const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
@@ -1190,7 +1126,6 @@ describe('PropertiesPanel P11 传感器', () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.state = fakeRunState()
-    vi.mocked(api.getSensorConfig).mockResolvedValue(sensorConfig)
     ws.selectNodeById('sensor-lidar')
     const wrapper = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
@@ -1353,7 +1288,7 @@ describe('P13 Run 控制', () => {
     pending.unmount()
 
     // 引擎环境改成与快照一致（如下次 Run 启动应用后），提示消失。
-    sim.env = { ...sim.env, weather: 'rain' }
+    sim.observedEnvironment = { ...sim.observedEnvironment, weather: 'rain' }
     expect(ws.snapshotEnvPending).toBe(false)
     const synced = mount(PropertiesPanel, { global: { plugins: [pinia, router] } })
     expect(synced.text()).not.toContain('快照环境待生效')

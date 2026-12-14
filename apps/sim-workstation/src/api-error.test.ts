@@ -69,3 +69,42 @@ describe('管理API错误分类与显式恢复', () => {
     await expect(api.getGatewayRun('record', abort.signal)).rejects.toMatchObject({ name: 'AbortError' })
   })
 })
+
+describe('首页及搜索只读请求的取消与超时', () => {
+  function hangUntilAborted() {
+    const fetch = vi.fn((_url: string, options: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      const signal = options.signal!
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    }))
+    vi.stubGlobal('fetch', fetch)
+    return fetch
+  }
+
+  it('调用方取消时同步终止所有在途查询，不重试', async () => {
+    const fetch = hangUntilAborted()
+    const owner = new AbortController()
+    const { signal } = owner
+    const pending = [
+      api.getEngineStatus(signal), api.listProjects('active', signal), api.listScenarios({ status: 'draft' }, signal),
+      api.listAlgorithms(signal), api.listTestTasks({ projectId: 'p1' }, signal), api.listResources('sensor', signal),
+    ]
+    owner.abort()
+    await Promise.all(pending.map(request => expect(request).rejects.toMatchObject({ name: 'AbortError' })))
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/engine/status', '/api/v1/projects?status=active', '/api/v1/scenarios?status=draft',
+      '/api/v1/algorithms', '/api/v1/test-tasks?projectId=p1', '/api/v1/resources?type=sensor',
+    ])
+  })
+
+  it('后端无响应时超过 12 秒自动终止', async () => {
+    vi.useFakeTimers()
+    try {
+      const fetch = hangUntilAborted()
+      const pending = expect(api.listProjects()).rejects.toMatchObject({ name: 'AbortError' })
+      await vi.advanceTimersByTimeAsync(12_000)
+      await pending
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(vi.getTimerCount()).toBe(0)
+    } finally { vi.useRealTimers() }
+  })
+})

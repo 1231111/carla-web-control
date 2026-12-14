@@ -31,6 +31,11 @@ describe('buildObjectTree', () => {
     expect(tree.find((n) => n.id === 'cat-event')?.children?.[0].label).toBe('暂无事件')
   })
 
+  it('网关模式下没有实测数据时仅展示 LiDAR 草稿配置', () => {
+    const tree = buildObjectTree(null, ui, { isCarla: true })
+    expect(findTreeNode(tree, 'sensor-lidar')?.label).toBe('LiDAR · —（草稿配置）')
+  })
+
   it('有状态时生成地图/自车/NPC/传感器/事件节点', () => {
     const tree = buildObjectTree(fakeRunState(), ui, { isCarla: false })
     const npc = tree.find((n) => n.id === 'cat-npc')

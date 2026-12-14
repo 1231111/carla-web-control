@@ -1,9 +1,9 @@
-// AW-HIL sim-workstation API client — REST + WebSocket, exact backend contract.
-// Base: http://localhost:8000 (proxied as /api and /ws by Vite in dev/preview).
+// AW-HIL management REST client. Native CARLA streams live in modules/live-engine.
+// Base: http://localhost:8000 (proxied as /api by Vite in dev/preview).
 // Envelope: { code: 0, message: "success", data: {...}, traceId: "..." }
 
 import type {
-  ParticipantEntity, SceneSnapshot, ScenarioVersion, ValidationIssue,
+  ParticipantEntity, SceneSnapshot, ScenarioVersion,
 } from './modules/simulation/models/scene'
 import type { ReplayPage, ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
@@ -144,30 +144,6 @@ export interface RunState {
   controlMode: string; velocityLimit: number; emergency: boolean;
   algorithm: { name: string; status: string };
   sensors: { camera: string; lidar: string; radar: string };
-}
-
-export interface EnvironmentInput {
-  weather?: string; friction?: number; timeOfDay?: string; rain?: number; fog?: number;
-  // P10：雪（0–1）、道路状态、时刻 HH:MM、光照预设。
-  snow?: number; roadState?: string; clockTime?: string | null; lighting?: string | null;
-}
-export interface ControlInput {
-  steer?: number; throttle?: number; brake?: number; targetSpeed?: number; mode?: string;
-}
-
-/** P11：传感器运行配置（后端 /api/v1/precision/sensors/config，内存态；按类型分组）。 */
-export interface SensorSuiteConfig { [sensor: string]: Record<string, unknown> }
-/** P11：传感器扫描结果（后端 /api/v1/precision/sensors/scan）。 */
-export interface SensorScanResult {
-  frameId: number; simTime: number;
-  truth: Array<Record<string, unknown>>;
-  lidar: { status: string; points: Array<{ actorId: string; angleDeg: number; range: number; x: number; y: number }>; channels: number };
-  radar: { status: string; detections: Array<{ actorId: string; range: number; bearingDeg: number; radialVelocity: number }> };
-  camera: { status: string; detections: Array<{ actorId: string; range: number; bearingDeg: number }> };
-  gnss: { status: string; position: { x: number; y: number } | null; positionTruth: { x: number; y: number } };
-  imu: { status: string; accel: { x: number; y: number } | null; gyro: { z: number } | null; accelTruth: { x: number; y: number }; gyroTruth: { z: number } };
-  ultrasonic: { status: string; distance: number | null; actorId: string | null; truthDistance: number | null };
-  errorStats: Record<string, { count: number; mean: number | null; max: number | null; rmse: number | null }>;
 }
 
 /** 场景（后端 /api/v1/scenarios，内存存储；完整 SceneSnapshot 模型是 P05）。 */
@@ -388,18 +364,6 @@ export interface OpenDriveLoadReceipt {
   world: { worldId: string; mapName: string; opendriveSha256: string } | null;
 }
 export type GatewayRunAction = 'start' | 'pause' | 'resume' | 'step' | 'stop'
-export interface ScenarioValidation {
-  valid: boolean;
-  /** P05：字段级问题（与后端 validate_snapshot 同格式）。 */
-  issues: ValidationIssue[];
-  scenarioId: string;
-}
-export interface PublishVersionResult {
-  scenario: ScenarioDetail;
-  version: number;
-  id: string;
-  versionRecord: ScenarioVersion;
-}
 
 /** P18 数据中心：九类编目条目（索引只存指针与摘要，不复制原始数据）。 */
 export type DataCatalogCategory =
@@ -555,7 +519,7 @@ export const api = {
       environment: { runtime: 'carla-python-api', controlSource: 'map-ground-truth-baseline' },
       contract: { input: { vehicleState: { type: 'object' }, mapWaypoint: { type: 'object' } }, output: { control: { type: 'object' } } } }),
   }, signal),
-  getEngineStatus: () => request<EngineStatus>('/api/v1/engine/status'),
+  getEngineStatus: (signal?: AbortSignal) => boundedRequest<EngineStatus>('/api/v1/engine/status', {}, signal),
   startRun: (opts: RunCreateInput = {}) =>
     request<RunRecord>('/api/v1/engine/run/start', { method: 'POST', body: JSON.stringify(opts) }),
   /** P13：创建 Run（绑定快照，VALIDATING → INITIALIZING → READY）。 */
@@ -566,18 +530,11 @@ export const api = {
   /** P13：重试 FAILED 的 Run（FAILED → VALIDATING → … → READY）。 */
   retryRun: (runId: string) =>
     request<RunRecord>(`/api/v1/engine/run/${runId}/retry`, { method: 'POST', body: '{}' }),
-  /** P13：手动触发等待中的 manual 参与者（仅 RUNNING/PAUSED）。 */
-  triggerParticipant: (participantId: string) =>
-    request<{ participant: ParticipantState; run: RunRecord }>(
-      `/api/v1/engine/run/participants/${participantId}/trigger`,
-      { method: 'POST', body: '{}' }),
   pauseRun: () => request<{ runId: string; status: string; frameId: number; simulationTime: number; run: RunRecord }>('/api/v1/engine/run/pause', { method: 'POST', body: '{}' }),
   resumeRun: () => request<{ runId: string; status: string; frameId: number; simulationTime: number; run: RunRecord }>('/api/v1/engine/run/resume', { method: 'POST', body: '{}' }),
   stopRun: () => request<RunRecord>('/api/v1/engine/run/stop', { method: 'POST', body: '{}' }),
   stepRun: () => request<{ runId: string; status: string; frameId: number; simulationTime: number; state: RunState; run: RunRecord }>('/api/v1/engine/run/step', { method: 'POST', body: '{}' }),
-  restartRun: (opts: { scenarioId?: string; npcCount?: number; seed?: number; timeScale?: number; participants?: ParticipantEntity[] } = {}) =>
-    request<RunRecord>('/api/v1/engine/run/restart', { method: 'POST', body: JSON.stringify(opts) }),
-  getRunState: () => request<RunState>('/api/v1/engine/run/state'),
+  getRunState: (signal?: AbortSignal) => boundedRequest<RunState>('/api/v1/engine/run/state', { cache: 'no-store' }, signal),
   // P15 回放：归档 Run 的列表/分页取帧/删除（只删记录文件）。
   listReplays: () => request<{ replays: ReplaySummary[] }>('/api/v1/replays'),
   getReplay: (runId: string, fromFrame = 0, toFrame = REPLAY_PAGE_SIZE - 1, signal?: AbortSignal) => {
@@ -586,17 +543,13 @@ export const api = {
   },
   deleteReplay: (runId: string) =>
     request<{ deleted: string }>(`/api/v1/replays/${encodeURIComponent(runId)}`, { method: 'DELETE' }),
-  setEnvironment: (env: EnvironmentInput) =>
-    request<unknown>('/api/v1/engine/environment', { method: 'PUT', body: JSON.stringify(env) }),
-  setVehicleControl: (ctl: ControlInput) =>
-    request<unknown>('/api/v1/engine/vehicle/control', { method: 'PUT', body: JSON.stringify(ctl) }),
   // 场景（P03 保存流程用；P05 补齐详情/版本/导入导出方法；P12 接保存 UI）。
-  listScenarios: (params: { projectId?: string; status?: string } = {}) => {
+  listScenarios: (params: { projectId?: string; status?: string } = {}, signal?: AbortSignal) => {
     const q = new URLSearchParams()
     if (params.projectId) q.set('projectId', params.projectId)
     if (params.status) q.set('status', params.status)
     const suffix = q.toString() ? `?${q.toString()}` : ''
-    return request<{ scenarios: ScenarioSummary[] }>(`/api/v1/scenarios${suffix}`)
+    return boundedRequest<{ scenarios: ScenarioSummary[] }>(`/api/v1/scenarios${suffix}`, {}, signal)
   },
   getScenario: (id: string) =>
     request<ScenarioDetail>(`/api/v1/scenarios/${encodeURIComponent(id)}`),
@@ -604,8 +557,6 @@ export const api = {
     request<ScenarioDetail>('/api/v1/scenarios', { method: 'POST', body: JSON.stringify(input) }),
   updateScenario: (id: string, input: ScenarioUpdateInput) =>
     request<ScenarioDetail>(`/api/v1/scenarios/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
-  validateScenario: (id: string) =>
-    request<ScenarioValidation>(`/api/v1/scenarios/${encodeURIComponent(id)}/validate`, { method: 'POST', body: '{}' }),
   importScenario: (body: Record<string, unknown>, signal?: AbortSignal) =>
     boundedRequest<ScenarioDetail>('/api/v1/scenarios/import', { method: 'POST', body: JSON.stringify(body) }, signal),
   importStandardSceneFile: (file: File, signal?: AbortSignal) =>
@@ -624,8 +575,6 @@ export const api = {
     request<{ versions: ScenarioVersion[] }>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions`),
   getScenarioVersion: (id: string, versionId: string) =>
     request<ScenarioVersion>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}`),
-  publishScenarioVersion: (id: string) =>
-    request<PublishVersionResult>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions`, { method: 'POST', body: '{}' }),
   // P12：导出场景 JSON 文件下载（下载接口不走标准信封；失败时后端
   // 返回信封 JSON，request 抛错，调用方按错误处理）。
   exportScenario: async (id: string): Promise<void> => {
@@ -653,16 +602,9 @@ export const api = {
     a.remove()
     URL.revokeObjectURL(url)
   },
-  // 传感器运行配置与预览（P11；复用已有 /precision/sensors/*，不新增接口）。
-  getSensorConfig: () => request<{ config: SensorSuiteConfig }>('/api/v1/precision/sensors/config'),
-  setSensorConfig: (config: Record<string, Record<string, unknown>>) =>
-    request<{ config: SensorSuiteConfig }>('/api/v1/precision/sensors/config', { method: 'POST', body: JSON.stringify(config) }),
-  scanSensors: (body: Record<string, unknown> = {}) =>
-    request<SensorScanResult>('/api/v1/precision/sensors/scan', { method: 'POST', body: JSON.stringify(body) }),
-
   // ---- P16 管理业务：项目 ----
-  listProjects: (status?: string) =>
-    request<{ projects: Project[] }>(`/api/v1/projects${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  listProjects: (status?: string, signal?: AbortSignal) =>
+    boundedRequest<{ projects: Project[] }>(`/api/v1/projects${status ? `?status=${encodeURIComponent(status)}` : ''}`, {}, signal),
   getProject: (id: string) =>
     request<ProjectDetail>(`/api/v1/projects/${encodeURIComponent(id)}`),
   createProject: (input: ProjectCreateInput) =>
@@ -675,8 +617,8 @@ export const api = {
     request<{ deleted: string }>(`/api/v1/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // ---- P16 管理业务：资源库 ----
-  listResources: (type?: string) =>
-    request<{ resources: ManagedResource[] }>(`/api/v1/resources${type ? `?type=${encodeURIComponent(type)}` : ''}`),
+  listResources: (type?: string, signal?: AbortSignal) =>
+    boundedRequest<{ resources: ManagedResource[] }>(`/api/v1/resources${type ? `?type=${encodeURIComponent(type)}` : ''}`, {}, signal),
   getResource: (id: string) =>
     request<ResourceDetail>(`/api/v1/resources/${encodeURIComponent(id)}`),
   createResource: (input: ResourceCreateInput) =>
@@ -718,7 +660,7 @@ export const api = {
   getMonitoring: () => request<Monitoring>('/api/v1/resources/monitoring'),
 
   // ---- P16 管理业务：算法 ----
-  listAlgorithms: () => request<{ algorithms: Algorithm[] }>('/api/v1/algorithms'),
+  listAlgorithms: (signal?: AbortSignal) => boundedRequest<{ algorithms: Algorithm[] }>('/api/v1/algorithms', {}, signal),
   getAlgorithm: (id: string, signal?: AbortSignal) =>
     boundedRequest<Algorithm>(`/api/v1/algorithms/${encodeURIComponent(id)}`, { cache: 'no-store' }, signal),
   createAlgorithm: (input: AlgorithmCreateInput, signal?: AbortSignal) =>
@@ -737,8 +679,6 @@ export const api = {
     const suffix = q.toString() ? `?${q.toString()}` : ''
     return request<{ testPlans: TestPlan[] }>(`/api/v1/test-plans${suffix}`)
   },
-  getTestPlan: (id: string) =>
-    request<TestPlan>(`/api/v1/test-plans/${encodeURIComponent(id)}`),
   createTestPlan: (input: TestPlanCreateInput) =>
     request<TestPlan>('/api/v1/test-plans', { method: 'POST', body: JSON.stringify(input) }),
   updateTestPlan: (id: string, input: TestPlanUpdateInput) =>
@@ -747,12 +687,12 @@ export const api = {
     request<{ deleted: string }>(`/api/v1/test-plans/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // ---- P16 管理业务：测试任务 ----
-  listTestTasks: (params: { projectId?: string; status?: string } = {}) => {
+  listTestTasks: (params: { projectId?: string; status?: string } = {}, signal?: AbortSignal) => {
     const q = new URLSearchParams()
     if (params.projectId) q.set('projectId', params.projectId)
     if (params.status) q.set('status', params.status)
     const suffix = q.toString() ? `?${q.toString()}` : ''
-    return request<{ testTasks: TestTask[] }>(`/api/v1/test-tasks${suffix}`)
+    return boundedRequest<{ testTasks: TestTask[] }>(`/api/v1/test-tasks${suffix}`, {}, signal)
   },
   getTestTask: (id: string) =>
     request<TestTask>(`/api/v1/test-tasks/${encodeURIComponent(id)}`),
@@ -771,21 +711,15 @@ export const api = {
 
   // ---- P17 测评：指标 / 规则 / 测评记录 ----
   listMetrics: () => request<{ metrics: MetricDefinition[] }>('/api/v1/metrics'),
-  getMetric: (id: string, version?: number) =>
-    request<MetricDefinition>(`/api/v1/metrics/${encodeURIComponent(id)}${version !== undefined ? `?version=${version}` : ''}`),
   createMetric: (input: MetricCreateInput) =>
     request<MetricDefinition>('/api/v1/metrics', { method: 'POST', body: JSON.stringify(input) }),
   updateMetric: (id: string, input: MetricUpdateInput) =>
     request<MetricDefinition>(`/api/v1/metrics/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
   listEvaluationRules: () => request<{ evaluationRules: EvaluationRule[] }>('/api/v1/evaluation-rules'),
-  getEvaluationRule: (id: string) =>
-    request<EvaluationRule>(`/api/v1/evaluation-rules/${encodeURIComponent(id)}`),
   createEvaluationRule: (input: RuleCreateInput) =>
     request<EvaluationRule>('/api/v1/evaluation-rules', { method: 'POST', body: JSON.stringify(input) }),
   evaluateRun: (runId: string, input: EvaluateInput = {}) =>
     request<Evaluation>(`/api/v1/runs/${encodeURIComponent(runId)}/evaluate`, { method: 'POST', body: JSON.stringify(input) }),
-  getEvaluation: (id: string) =>
-    request<Evaluation>(`/api/v1/evaluations/${encodeURIComponent(id)}`),
   listEvaluations: (params: { runId?: string; taskId?: string } = {}) => {
     const q = new URLSearchParams()
     if (params.runId) q.set('runId', params.runId)
@@ -796,7 +730,6 @@ export const api = {
 
   // ---- P16 管理业务：系统（用户 / 审计） ----
   listUsers: () => request<{ users: AppUser[] }>('/api/v1/users'),
-  getUser: (id: string) => request<AppUser>(`/api/v1/users/${encodeURIComponent(id)}`),
   createUser: (input: UserCreateInput) =>
     request<AppUser>('/api/v1/users', { method: 'POST', body: JSON.stringify(input) }),
   updateUser: (id: string, input: UserUpdateInput) =>
@@ -893,131 +826,4 @@ export const api = {
   },
   cleanupDataCenter: (body: { dryRun?: boolean; confirm?: boolean } = {}) =>
     request<CleanupResult>('/api/v1/data-center/cleanup', { method: 'POST', body: JSON.stringify(body) }),
-}
-
-/** P14：WS 断线重连的缺口（sequence 不连续时产生；缺失帧只计数、不补造）。 */
-export interface WsGapInfo { from: number; to: number; count: number }
-/** P14：resync 回复（当前状态 + Run 记录 + 缺失帧数 + 漏掉的事件）。 */
-export interface WsResyncInfo {
-  type: 'resync'; sequence: number; runId: string; frameId: number;
-  simulationTime: number; timestamp: string | number;
-  runRecord: RunRecord | null; payload: { state: RunState };
-  missedCount: number | null; missedEvents: SimEvent[];
-}
-
-/** WebSocket client for /ws/v1/run/{runId} with exponential-backoff reconnect. */
-export type WsMessage =
-  | { type: 'snapshot' | 'state'; runId: string; frameId: number; simulationTime: number; timestamp: string | number; sequence?: number; payload: { state: RunState } }
-  | { type: 'event'; runId: string; frameId: number; simulationTime: number; timestamp: string | number; sequence?: number; payload: unknown }
-  | WsResyncInfo
-  | { type: 'ack'; for: string; timestamp: string | number; sequence?: number }
-  | { type: 'pong'; timestamp: string | number; sequence?: number }
-
-export class RunWsClient {
-  private ws: WebSocket | null = null
-  private closed = false
-  private attempt = 0
-  private timer: ReturnType<typeof setTimeout> | null = null
-  onSnapshot: (s: RunState) => void = () => {}
-  onEvent: (m: WsMessage) => void = () => {}
-  onStatus: (open: boolean) => void = () => {}
-  // P14：断线恢复（§12：消息带 sequence；重连按序号补偿）。
-  /** 收到不连续的 sequence 时回调（缺失帧只计数、不补造）。 */
-  onGap: (gap: WsGapInfo) => void = () => {}
-  /** 收到 resync 回复时回调（当前状态 + Run 记录 + 缺失帧数 + 漏掉的事件）。 */
-  onResync: (info: WsResyncInfo) => void = () => {}
-  /** 连接状态：open / reconnecting（断线自动重连中）/ closed（主动关闭）。 */
-  onConnectionState: (state: 'open' | 'reconnecting' | 'closed') => void = () => {}
-  /** 最后收到的消息 sequence（0 = 尚未收到任何带序号的消息）。 */
-  lastSequence = 0
-  /** 最后收到的事件 seq（resync 时用来补漏掉的事件）。 */
-  lastEventSeq = 0
-
-  constructor(private runId: string) {}
-
-  connect() {
-    this.closed = false
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const url = `${proto}//${location.host}/ws/v1/run/${encodeURIComponent(this.runId)}`
-    const ws = new WebSocket(url)
-    this.ws = ws
-    ws.onopen = () => {
-      this.attempt = 0
-      this.onStatus(true)
-      this.onConnectionState('open')
-      // 重连（不是首次连接）时立即发 resync：服务端回当前状态 +
-      // Run 记录 + 缺失帧数 + 漏掉的事件；首次连接靠 snapshot 即可。
-      if (this.lastSequence > 0) this.sendResync()
-    }
-    ws.onmessage = (ev) => {
-      try {
-        const msg = JSON.parse(ev.data) as WsMessage
-        if (typeof msg.sequence === 'number') this.trackSequence(msg.sequence)
-        if ((msg.type === 'snapshot' || msg.type === 'state') && 'payload' in msg && msg.payload && typeof msg.payload === 'object' && 'state' in (msg.payload as Record<string, unknown>)) {
-          const state = (msg.payload as { state: RunState }).state
-          this.trackEventSeqs(state.events)
-          this.onSnapshot(state)
-        } else if (msg.type === 'event') {
-          this.trackEventSeqs([msg.payload as SimEvent])
-          this.onEvent(msg)
-        } else if (msg.type === 'resync') {
-          this.trackEventSeqs(msg.missedEvents)
-          this.onResync(msg)
-        }
-      } catch { /* ignore malformed frame */ }
-    }
-    ws.onclose = () => {
-      this.onStatus(false)
-      if (this.closed) {
-        this.onConnectionState('closed')
-        return
-      }
-      this.onConnectionState('reconnecting')
-      const delay = Math.min(30000, 1000 * 2 ** this.attempt)
-      this.attempt += 1
-      this.timer = setTimeout(() => this.connect(), delay)
-    }
-    ws.onerror = () => { try { ws.close() } catch { /* noop */ } }
-  }
-  close() {
-    this.closed = true
-    if (this.timer) clearTimeout(this.timer)
-    try { this.ws?.close() } catch { /* noop */ }
-    this.ws = null
-  }
-  /** 立即重连一次（忽略退避等待；用户点的“立即重连”用）。 */
-  reconnectNow() {
-    if (this.timer) clearTimeout(this.timer)
-    try { this.ws?.close() } catch { /* noop */ }
-    this.ws = null
-    this.closed = false
-    this.connect()
-  }
-  /** 向服务端发 resync 请求（lastSequence/lastEventSeq 由本端跟踪）。 */
-  sendResync() {
-    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) return
-    try {
-      this.ws.send(JSON.stringify({
-        type: 'resync', lastSequence: this.lastSequence, lastEventSeq: this.lastEventSeq,
-      }))
-    } catch { /* socket half-open; auto-reconnect will resync */ }
-  }
-  get isOpen() { return this.ws?.readyState === WebSocket.OPEN }
-
-  /** 跟踪消息序号：不连续时报缺口（旧后端无 sequence 时不报）。 */
-  private trackSequence(sequence: number) {
-    if (this.lastSequence > 0 && sequence > this.lastSequence + 1) {
-      this.onGap({
-        from: this.lastSequence + 1, to: sequence - 1,
-        count: sequence - this.lastSequence - 1,
-      })
-    }
-    if (sequence > this.lastSequence) this.lastSequence = sequence
-  }
-  /** 跟踪事件 seq（快照事件与单条事件消息都可能携带）。 */
-  private trackEventSeqs(events: SimEvent[] | undefined) {
-    for (const e of events ?? []) {
-      if (typeof e?.seq === 'number' && e.seq > this.lastEventSeq) this.lastEventSeq = e.seq
-    }
-  }
 }

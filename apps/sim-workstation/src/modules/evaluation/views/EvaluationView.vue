@@ -10,7 +10,7 @@ import {
 } from '../../../shared/components'
 import {
   useEvaluationStore, categoryLabel, dataStatusLabel, metricValueText,
-  resultLabel, resultStatus, ruleText, verdictLabel, verdictStatus,
+  resultLabel, ruleText, verdictLabel, verdictStatus,
 } from '../stores/evaluation'
 import { useDataCenterStore } from '../../data-center/stores/dataCenter'
 import type { ExportFormat } from '../../../api'
@@ -21,7 +21,7 @@ const store = useEvaluationStore()
 const dataStore = useDataCenterStore()
 const activeTab = ref('results')
 const currentSection = computed(() => props.section || activeTab.value)
-const pageTitle = computed(() => props.reportMode ? '测试报告' : props.section === 'metrics'
+const pageTitle = computed(() => props.reportMode ? '测评报告' : props.section === 'metrics'
   ? '测评指标' : props.section === 'rules' ? '测评规则' : props.section === 'results' ? '测评结果' : '测评')
 const tabs: TabItem[] = [
   { name: 'results', label: '测评结果' },
@@ -34,6 +34,7 @@ const taskQueryId = ref('')
 
 const exporting = ref(false)
 const exportNotice = ref('')
+watch(() => store.selectedEvaluationId, () => { exportNotice.value = '' })
 async function exportReport(format: ExportFormat): Promise<void> {
   const evaluation = store.selectedEvaluation
   if (!evaluation) return
@@ -42,12 +43,15 @@ async function exportReport(format: ExportFormat): Promise<void> {
   try {
     const job = await dataStore.createExport({ runId: evaluation.runId }, format)
     if (job.status !== 'ready') throw new Error(job.reason || '报告导出未就绪')
-    exportNotice.value = job.missing.length ? `导出包含缺失项：${job.missing.join('；')}` : ''
+    if (store.selectedEvaluationId === evaluation.id && job.missing.length) {
+      exportNotice.value = `导出包含缺失项：${job.missing.join('；')}`
+    }
     await dataStore.downloadExport(job)
     toast.success('报告数据已导出')
   } catch (e) {
-    exportNotice.value = e instanceof Error ? e.message : String(e)
-    toast.error(exportNotice.value)
+    const message = e instanceof Error ? e.message : String(e)
+    if (store.selectedEvaluationId === evaluation.id) exportNotice.value = message
+    toast.error(message)
   } finally {
     exporting.value = false
   }
@@ -77,6 +81,7 @@ const evaluationRows = computed(() =>
   })),
 )
 const resultMetricColumns: TableColumnItem[] = [
+  { prop: 'name', label: '指标', width: 180 },
   { prop: 'category', label: '分类', width: 80 },
   { prop: 'value', label: '实测值', width: 110 },
   { prop: 'threshold', label: '阈值', width: 150 },
@@ -332,28 +337,42 @@ watch([() => props.section, () => props.reportMode, currentSection], async ([, ,
 </script>
 
 <template>
-  <AdminPageContainer :title="pageTitle" :subtitle="props.reportMode ? '查看已生成的测评记录及数据完整性，按 Run 导出报告；缺失数据不会默认判定通过' : undefined" data-testid="evaluation-page">
+  <AdminPageContainer :title="pageTitle" :subtitle="props.reportMode ? '选中测评记录，核对数据完整性与指标明细，按 Run 导出报告' : undefined" data-testid="evaluation-page">
     <AwTabs v-if="!props.section && !props.reportMode" v-model="activeTab" :tabs="tabs" />
-    <div class="p17-tab-body">
+    <div class="p17-tab-body" :class="{ 'report-body': props.reportMode }">
       <template v-if="currentSection === 'results'">
-        <div class="p17-toolbar">
-          <AwInput v-if="!props.reportMode" v-model="evaluateRunId" placeholder="输入终态 Run ID" data-testid="evaluation-run-id" />
-          <AwButton v-if="!props.reportMode" variant="primary" data-testid="evaluation-evaluate" @click="doEvaluate">测评</AwButton>
+        <div v-if="!props.reportMode" class="p17-toolbar">
+          <AwInput v-model="evaluateRunId" placeholder="输入终态 Run ID" data-testid="evaluation-run-id" />
+          <AwButton variant="primary" data-testid="evaluation-evaluate" @click="doEvaluate">测评</AwButton>
           <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
         </div>
         <AwPanel title="测评记录" data-testid="evaluation-list-panel">
+          <template v-if="props.reportMode" #header-actions>
+            <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
+          </template>
+          <p v-if="store.error" class="p17-error" role="alert">{{ store.error }}</p>
           <AwTable
             :columns="evaluationColumns"
             :data="evaluationRows"
             :loading="store.loading"
             row-key="id"
-            empty-text="尚未测评"
+            :empty-text="store.error ? '测评记录加载失败' : '尚未测评'"
+            :border="!props.reportMode"
+            :max-height="props.reportMode ? '42vh' : undefined"
+            highlight-current-row
+            :current-row-key="store.selectedEvaluationId ?? undefined"
+            aria-label="选择测评记录查看报告"
             @row-click="(row) => store.selectEvaluation(String(row.id))"
           />
-          <AwEmpty v-if="!store.loading && evaluationRows.length === 0" description="尚未测评" />
         </AwPanel>
 
         <AwPanel v-if="store.selectedEvaluation" title="测评报告" data-testid="evaluation-detail">
+          <template v-if="props.reportMode" #header-actions>
+            <AwButton data-testid="report-export-json" :disabled="exporting" @click="exportReport('json')">导出 JSON</AwButton>
+            <AwButton variant="primary" data-testid="report-export-pdf" :loading="exporting" @click="exportReport('pdf')">导出 PDF</AwButton>
+          </template>
+          <p v-if="props.reportMode" class="p17-hint">导出按 Run 范围读取归档数据与测评记录；不是单条测评版本的导出。</p>
+          <p v-if="exportNotice" role="status" class="p17-warn" data-testid="report-export-notice">{{ exportNotice }}</p>
           <p>
             总体结论：
             <AwStatusTag :status="verdictStatus(store.selectedEvaluation.verdict)" :label="verdictLabel(store.selectedEvaluation.verdict)" />
@@ -367,15 +386,9 @@ watch([() => props.section, () => props.reportMode, currentSection], async ([, ,
           <AwTable :columns="[{ prop: 'label', label: '检查项', width: 120 }, { prop: 'status', label: '状态', width: 80 }, { prop: 'detail', label: '说明' }]" :data="completenessRows" row-key="key" />
           <h4>指标明细</h4>
           <AwTable :columns="resultMetricColumns" :data="metricRows" row-key="id" />
-          <div class="p17-toolbar">
-            <AwButton v-if="!props.reportMode" data-testid="evaluation-reevaluate" @click="doReevaluate">重新测评（新建记录）</AwButton>
-            <template v-else>
-              <AwButton data-testid="report-export-pdf" :loading="exporting" :disabled="exporting" @click="exportReport('pdf')">导出该 Run 的 PDF</AwButton>
-              <AwButton data-testid="report-export-json" :disabled="exporting" @click="exportReport('json')">导出该 Run 的 JSON</AwButton>
-            </template>
+          <div v-if="!props.reportMode" class="p17-toolbar">
+            <AwButton data-testid="evaluation-reevaluate" @click="doReevaluate">重新测评（新建记录）</AwButton>
           </div>
-          <p v-if="props.reportMode" class="p17-hint">导出按 Run 范围读取归档数据与测评记录；不是单条测评版本的导出。</p>
-          <p v-if="exportNotice" role="status" class="p17-warn" data-testid="report-export-notice">{{ exportNotice }}</p>
         </AwPanel>
 
         <AwPanel v-if="!props.reportMode" title="任务级汇总" data-testid="evaluation-task-panel">
@@ -510,6 +523,10 @@ watch([() => props.section, () => props.reportMode, currentSection], async ([, ,
 
 <style scoped>
 .p17-tab-body { padding: var(--aw-space-md); }
+.report-body { padding: 0; overflow-wrap: anywhere; }
+.report-body [data-testid="evaluation-list-panel"] :deep(.el-table__row) { cursor: pointer; }
+.report-body h4 { margin: var(--aw-space-lg) 0 var(--aw-space-sm); }
+.p17-error { color: var(--aw-color-danger); }
 .p17-toolbar { display: flex; gap: var(--aw-space-md); margin-bottom: var(--aw-space-md); align-items: center; }
 .p17-hint { color: var(--aw-color-text-secondary); font-size: 12px; }
 .p17-warn { color: var(--aw-color-warning); }

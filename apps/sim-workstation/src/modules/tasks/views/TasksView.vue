@@ -4,8 +4,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
+import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
-  AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
+  AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
   confirmDialog, toast,
 } from '../../../shared/components'
 import {
@@ -31,6 +32,16 @@ const projects = ref<Project[]>([])
 const scenarios = ref<ScenarioSummary[]>([])
 const algorithms = ref<Algorithm[]>([])
 const projectFilter = ref<string | null>(null)
+const { notice, selectRow, loaded } = useRecordSelection({
+  path: '/tasks', label: '测试任务', records: () => store.tasks, select: store.selectTask,
+  resetFilters() {
+    const filtered = !!projectFilter.value
+    projectFilter.value = null
+    return filtered
+  },
+  reload: loadFiltered,
+  create: openTaskCreate,
+})
 
 const projectOptions = computed(() => [
   { label: '全部项目', value: '' },
@@ -58,10 +69,10 @@ const planRows = computed(() =>
 const taskColumns: TableColumnItem[] = [
   { prop: 'name', label: '名称' },
   { prop: 'projectName', label: '项目', width: 140 },
-  { prop: 'executionTarget', label: '执行目标', width: 220 },
+  { prop: 'executionTarget', label: '执行目标', width: 190 },
   { prop: 'statusLabel', label: '状态', width: 100 },
   { prop: 'outcome', label: '结果', width: 110 },
-  { prop: 'summary', label: 'Run 汇总', width: 170 },
+  { prop: 'summary', label: 'Run 汇总', width: 260 },
 ]
 const taskRows = computed(() =>
   store.tasks.map((t) => ({
@@ -70,7 +81,7 @@ const taskRows = computed(() =>
     projectName: projectNameOf(t.projectId),
     executionTarget: executionTargetLabel(t.executionConfig.executionTarget),
     statusLabel: taskStatusLabel(t.status),
-    outcome: t.aggregation.outcome,
+    outcome: taskStatusLabel(t.aggregation.outcome),
     summary: `共 ${t.aggregation.summary.total} · 完成 ${t.aggregation.summary.completed} · 失败 ${t.aggregation.summary.failed} · 运行中 ${t.aggregation.summary.running} · 未知 ${t.aggregation.summary.unknown}`,
   })),
 )
@@ -312,30 +323,40 @@ async function onRefreshTask(): Promise<void> {
   }
 }
 
+const refreshing = ref(false)
 let refreshSequence = 0
 async function refresh(): Promise<void> {
   const sequence = ++refreshSequence
   const section = currentSection.value
+  refreshing.value = true
+  const results = await Promise.allSettled([
+    api.listProjects(),
+    section === 'tasks' ? api.listScenarios() : null,
+    section === 'tasks' ? api.listAlgorithms() : null,
+  ])
+  if (sequence !== refreshSequence) return
+  const [projRes, scRes, algRes] = results
+  if (projRes.status === 'fulfilled') projects.value = projRes.value.projects ?? []
+  if (scRes.status === 'fulfilled') scenarios.value = scRes.value?.scenarios ?? []
+  if (algRes.status === 'fulfilled') algorithms.value = algRes.value?.algorithms ?? []
+  for (const result of results) {
+    if (result.status === 'rejected') toast.error(result.reason instanceof Error ? result.reason.message : String(result.reason))
+  }
+  await loadFiltered()
+}
+async function loadFiltered(): Promise<void> {
+  const sequence = refreshSequence
+  refreshing.value = true
   try {
-    const projRes = await api.listProjects()
-    if (sequence !== refreshSequence) return
-    projects.value = projRes.projects ?? []
-    if (section === 'tasks') {
-      const [scRes, algRes] = await Promise.all([api.listScenarios(), api.listAlgorithms()])
-      if (sequence !== refreshSequence) return
-      scenarios.value = scRes.scenarios ?? []
-      algorithms.value = algRes.algorithms ?? []
+    if (currentSection.value === 'plans') await store.loadPlans(projectFilter.value ?? undefined)
+    else {
+      await store.loadAll(projectFilter.value ?? undefined)
+      if (sequence === refreshSequence) loaded()
     }
   } catch (e) {
-    if (sequence !== refreshSequence) return
-    toast.error(e instanceof Error ? e.message : String(e))
-  }
-  try {
-    if (sequence !== refreshSequence) return
-    if (section === 'plans') await store.loadPlans(projectFilter.value ?? undefined)
-    else await store.loadAll(projectFilter.value ?? undefined)
-  } catch (e) {
-    toast.error(e instanceof Error ? e.message : String(e))
+    if (sequence === refreshSequence) toast.error(e instanceof Error ? e.message : String(e))
+  } finally {
+    if (sequence === refreshSequence) refreshing.value = false
   }
 }
 
@@ -359,56 +380,62 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
 </script>
 
 <template>
-  <AdminPageContainer :title="pageTitle" :subtitle="props.section === 'plans' ? '按项目组织测试用例，绑定已发布的场景版本并维护计划状态' : '任务绑定场景版本、算法版本与执行配置，支持提交、取消、重试与结果聚合'">
-    <div class="p16-toolbar">
-      <AwSelect
-        v-model="projectFilter"
-        :options="projectOptions"
-        placeholder="全部项目"
-        aria-label="按项目过滤"
-        @change="refresh"
-      />
-      <AwButton data-testid="tasks-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
-    </div>
-
+  <AdminPageContainer :title="pageTitle" :subtitle="props.section === 'plans' ? '按项目组织测试用例，绑定已发布的场景版本并维护计划状态' : '绑定场景与算法版本，选中任务后可预检、提交或查看运行结果'">
     <AwTabs v-if="!props.section" v-model="activeTab" :tabs="tabs" />
     <div class="p16-tab-body">
+      <div class="p16-toolbar">
+        <AwSelect
+          v-model="projectFilter"
+          :options="projectOptions"
+          placeholder="全部项目"
+          aria-label="按项目过滤"
+          :disabled="refreshing"
+          @change="loadFiltered"
+        />
+        <AwButton data-testid="tasks-refresh" :loading="refreshing" @click="refresh">刷新</AwButton>
+        <AwButton v-if="currentSection === 'tasks'" class="new-record" variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
+        <AwButton v-else class="new-record" variant="primary" data-testid="plans-new" @click="openPlanCreate">新建计划</AwButton>
+      </div>
+      <p v-if="store.error" class="p16-error" role="alert" data-testid="tasks-error">{{ store.error }}</p>
       <template v-if="currentSection === 'tasks'">
-        <div class="p16-toolbar">
-          <AwButton variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
-        </div>
+        <p v-if="notice && !store.error" class="p16-hint" role="status">{{ notice }}</p>
         <AwPanel title="测试任务列表" data-testid="tasks-panel">
           <AwTable
             :columns="taskColumns"
             :data="taskRows"
-            :loading="store.loading"
+            :loading="refreshing"
             row-key="id"
-            empty-text="暂无测试任务"
-            @row-click="(row) => store.selectTask(String(row.id))"
+            :border="false"
+            max-height="42vh"
+            highlight-current-row
+            :current-row-key="store.selectedTaskId ?? undefined"
+            aria-label="选择测试任务查看执行状态"
+            :empty-text="store.error ? '任务加载失败' : '暂无测试任务'"
+            @row-click="selectRow"
           />
-          <AwEmpty v-if="!store.loading && taskRows.length === 0" description="暂无测试任务" />
         </AwPanel>
 
-        <AwPanel v-if="store.selectedTask" title="任务详情与结果聚合" data-testid="tasks-detail">
-          <p>名称：{{ store.selectedTask.name }} · 项目：{{ projectNameOf(store.selectedTask.projectId) }}</p>
-          <p>
-            状态：
+        <AwPanel v-if="store.selectedTask" :title="store.selectedTask.name" :subtitle="projectNameOf(store.selectedTask.projectId)" data-testid="tasks-detail">
+          <template #header-actions>
             <AwStatusTag :status="store.selectedTask.status === 'completed' ? 'success' : store.selectedTask.status === 'failed' ? 'danger' : 'info'" :label="taskStatusLabel(store.selectedTask.status)" />
-            <span class="p16-hint">（派生状态，由后端按其 Runs 聚合；incomplete 表示缺失数据无法判定）</span>
-          </p>
-          <p>场景版本：{{ store.selectedTask.scenarioVersionId }}</p>
-          <p>算法版本：{{ store.selectedTask.algorithmVersionId ?? '未绑定' }}</p>
-          <p data-testid="task-execution-target">执行目标：{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</p>
+            <AwButton data-testid="tasks-refresh-one" @click="onRefreshTask">刷新状态</AwButton>
+          </template>
+          <dl class="task-parameters">
+            <div><dt>场景版本</dt><dd>{{ store.selectedTask.scenarioVersionId }}</dd></div>
+            <div><dt>算法版本</dt><dd>{{ store.selectedTask.algorithmVersionId ?? '未绑定' }}</dd></div>
+            <div data-testid="task-execution-target"><dt>执行目标</dt><dd>{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</dd></div>
+            <div><dt>所属计划</dt><dd>{{ store.selectedTask.testPlanId ?? '未绑定' }}</dd></div>
+          </dl>
           <p v-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">预检只核对场景、算法版本及当前 CARLA 会话。</p>
-          <p>所属计划：{{ store.selectedTask.testPlanId ?? '未绑定' }}</p>
           <p>
-            聚合结果：{{ store.selectedTask.aggregation.outcome }} ·
+            聚合结果：{{ taskStatusLabel(store.selectedTask.aggregation.outcome) }} ·
             共 {{ store.selectedTask.aggregation.summary.total }} 个 Run ·
             完成 {{ store.selectedTask.aggregation.summary.completed }} ·
             失败 {{ store.selectedTask.aggregation.summary.failed }} ·
             运行中 {{ store.selectedTask.aggregation.summary.running }} ·
             未知 {{ store.selectedTask.aggregation.summary.unknown }}
           </p>
+          <p v-if="store.selectedTask.aggregation.outcome === 'incomplete'" class="p16-hint">数据不完整，当前无法判定结果。</p>
           <div v-if="store.selectedTask.aggregation.runs.length">
             <p>Run 明细（只展示已完成 Run 的真实数据）：</p>
             <ul>
@@ -443,7 +470,6 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             >
               重试
             </AwButton>
-            <AwButton data-testid="tasks-refresh-one" @click="onRefreshTask">刷新状态</AwButton>
           </div>
           <p v-if="store.preflightError" class="p16-error" role="alert" data-testid="task-preflight-error">{{ store.preflightError }}</p>
           <section v-if="taskPreflight" class="p16-preflight" data-testid="task-preflight-result">
@@ -460,9 +486,6 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
       </template>
 
       <template v-else>
-        <div class="p16-toolbar">
-          <AwButton variant="primary" data-testid="plans-new" @click="openPlanCreate">新建计划</AwButton>
-        </div>
         <AwPanel title="测试计划列表" data-testid="plans-panel">
           <AwTable
             :columns="planColumns"
@@ -472,7 +495,6 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             empty-text="暂无测试计划"
             @row-click="(row) => store.selectPlan(String(row.id))"
           />
-          <AwEmpty v-if="!store.loading && planRows.length === 0" description="暂无测试计划" />
         </AwPanel>
 
         <AwPanel v-if="store.selectedPlan" title="测试计划详情" data-testid="plans-detail">
@@ -498,7 +520,6 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         </AwPanel>
       </template>
     </div>
-    <p v-if="store.error" class="p16-error" data-testid="tasks-error">{{ store.error }}</p>
 
     <AwDialog
       v-model="planDialogOpen"
@@ -535,10 +556,11 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
     <AwDialog
       v-model="taskDialogOpen"
       title="新建测试任务"
+      width="min(680px, 94vw)"
       :confirm-loading="taskSaving"
       @confirm="saveTask"
     >
-      <div class="p16-form">
+      <div class="p16-form task-form">
         <label>项目</label>
         <AwSelect
           v-model="taskFormProject"
@@ -560,12 +582,13 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           :options="taskVersions.map((v) => ({ label: `${v.version}（${v.id}）`, value: v.id }))"
           placeholder="请先选场景"
         />
-        <label>算法（可选；版本号可选，填则绑定“算法 id@vN”）</label>
+        <label>算法（可选）</label>
         <AwSelect
           v-model="taskFormAlgorithm"
           :options="algorithms.map((a) => ({ label: `${a.name}（v${a.version}）`, value: a.id }))"
           placeholder="不绑定算法"
         />
+        <label>算法版本号</label>
         <AwInput v-model="taskFormAlgorithmVersion" type="number" placeholder="算法版本号（可选，如 2）" />
         <label>所属测试计划（可选）</label>
         <AwSelect
@@ -576,12 +599,15 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         <label>执行目标</label>
         <AwSelect :model-value="taskFormTarget" :clearable="false" aria-label="测试任务执行目标" data-testid="task-target-select" :options="[{ label: 'CARLA 真实引擎网关', value: 'carla-gateway' }]" @update:model-value="value => { if (value === 'carla-gateway') taskFormTarget = value }" />
         <p class="p16-hint">执行目标固定为 CARLA 真实引擎网关。保存任务不会启动引擎，真实执行须通过服务端能力门禁。</p>
-        <label>执行配置</label>
+        <label>NPC 数量</label>
         <AwInput v-model="taskFormNpc" type="number" placeholder="NPC 数量 0–16" />
+        <label>随机种子</label>
         <AwInput v-model="taskFormSeed" type="number" placeholder="随机种子" />
+        <label>时间倍率</label>
         <AwInput v-model="taskFormTimeScale" type="number" placeholder="时间倍率 0.25–4" />
+        <label>计划时长（仿真秒）</label>
         <AwInput v-model="taskFormDuration" type="number" placeholder="计划时长（仿真秒，1–3600，可选）" />
-        <label>测评配置（JSON 对象，可选；测评判定是 P17 的事）</label>
+        <label>测评配置（JSON，可选）</label>
         <AwInput v-model="taskFormEvaluation" type="textarea" placeholder="{}" />
       </div>
     </AwDialog>
@@ -591,14 +617,28 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
 <style scoped>
 .p16-toolbar {
   display: flex;
-  gap: var(--aw-space-md);
+  gap: var(--aw-space-sm);
   align-items: center;
-  margin-bottom: var(--aw-space-md);
   flex-wrap: wrap;
 }
+.p16-toolbar .aw-select { width: min(210px, 100%); }
+.p16-toolbar .aw-button.new-record { margin-left: auto; }
 .p16-tab-body {
-  margin-top: var(--aw-space-md);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--aw-space-md);
+  overflow-wrap: anywhere;
 }
+.p16-tab-body .aw-panel + .aw-panel { margin-top: 0; }
+.p16-tab-body [data-testid="tasks-panel"] :deep(.el-table__row) { cursor: pointer; }
+.task-parameters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--aw-space-md);
+  margin: 0;
+}
+.task-parameters dt { color: var(--aw-color-text-secondary); font-size: var(--aw-font-size-sm); }
+.task-parameters dd { margin: var(--aw-space-xs) 0 0; }
 .p16-actions {
   display: flex;
   gap: var(--aw-space-md);
@@ -613,6 +653,10 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
 .p16-form label {
   color: var(--aw-color-text-secondary);
   font-size: var(--aw-font-size-md);
+}
+@media (min-width: 640px) {
+  .task-form { display: grid; grid-template-columns: 180px minmax(0, 1fr); align-items: center; }
+  .task-form .p16-hint { grid-column: 1 / -1; margin: 0; }
 }
 .p16-error {
   color: var(--aw-color-danger);

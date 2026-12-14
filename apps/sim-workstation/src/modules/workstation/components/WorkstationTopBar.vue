@@ -13,7 +13,7 @@
       data-testid="topbar-save-status"
     />
     <div class="engine" data-testid="topbar-engine">
-      Engine: <b>{{ sim.engineLabel }}</b> · {{ sim.wsOpen ? 'WS live' : 'WS down — polling' }}
+      Engine: <b>{{ sim.engineLabel }}</b>
     </div>
     <!-- Run 状态与绑定版本。 -->
     <div class="run-chip" data-testid="topbar-run">

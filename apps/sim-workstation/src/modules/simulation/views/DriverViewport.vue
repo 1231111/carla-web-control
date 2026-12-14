@@ -1,10 +1,6 @@
 <template>
   <div class="driver-viewport" data-testid="driver-viewport">
-    <div v-show="!sim.isCarlaRunning || sim.replayActive" ref="driverEl" class="viewport" />
-    <div v-show="sim.isCarlaRunning && sim.carlaCamOk" class="carla-cam">
-      <img v-if="sim.camSrc" :src="sim.camSrc" alt="CARLA camera" @load="sim.onCamLoad" />
-    </div>
-    <span v-if="sim.isCarlaRunning && !sim.carlaCamOk" class="cam-note">CARLA 相机暂无帧</span>
+    <div ref="driverEl" class="viewport" />
     <!-- 相机控制（悬浮条，只占视口顶部一小行，不遮挡画面主体） -->
     <div class="vp-controls">
       <label class="ctl"
@@ -129,30 +125,6 @@ onUnmounted(() => {
   width: 100% !important;
   height: 100% !important;
   display: block;
-}
-.carla-cam {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  background: #000;
-}
-.carla-cam img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.cam-note {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  z-index: 6;
-  font-size: 11px;
-  background: rgba(127, 29, 29, 0.85);
-  color: #fff;
-  padding: 3px 8px;
-  border-radius: 4px;
-  pointer-events: none;
 }
 .vp-controls {
   position: absolute;

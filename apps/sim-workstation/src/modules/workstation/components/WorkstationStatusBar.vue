@@ -9,7 +9,7 @@
       >Sensors Cam {{ sim.state?.sensors.camera ?? '—' }} / LiDAR
       {{ sim.state?.sensors.lidar ?? '—' }} / Radar {{ sim.state?.sensors.radar ?? '—' }}</span
     >
-    <span>Latency {{ sim.latencyMs === null ? '—' : sim.latencyMs + ' ms' }} (WS/poll est.)</span>
+    <span>Latency {{ sim.latencyMs === null ? '—' : sim.latencyMs + ' ms' }} (HTTP RTT)</span>
     <span
       >Events {{ sim.state?.events.length ?? 0 }} · Collisions {{ sim.state?.collisions ?? 0 }} ·
       Near misses {{ sim.state?.nearMisses ?? 0 }}</span

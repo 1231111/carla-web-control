@@ -37,7 +37,7 @@ services:
     ports:
       - "4173:4173"
     environment:
-      # Tells vite preview where to proxy /api and /ws (see vite.config.ts).
+      # Tells vite preview where to proxy management /api (see vite.config.ts).
       # The browser only talks same-origin to :4173; the proxy forwards to
       # the platform-api container. Do not point this at localhost here —
       # inside the container, localhost is the workstation itself.

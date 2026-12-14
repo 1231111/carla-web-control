@@ -18,7 +18,7 @@ import AdminPageContainer from './AdminPageContainer.vue'
 import AdminStatusBar from './AdminStatusBar.vue'
 import AdminLayout from './AdminLayout.vue'
 import ModulePlaceholder from './ModulePlaceholder.vue'
-import { ADMIN_NAV_ITEMS } from './nav'
+import { PRIMARY_NAV } from './nav'
 
 vi.mock('../../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => ({ status: null, sensorFeed: null, lastError: '', statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), release: vi.fn(), refresh: vi.fn(async () => {}) }) }))
 
@@ -71,40 +71,112 @@ describe('app store（src/app/stores/app.ts）', () => {
 })
 
 describe('AdminHeader', () => {
-  it('平台名、上下文占位、用户占位、工作站入口齐全；折叠开关切换 store', async () => {
-    const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null)
+  it('默认只显示精简操作、页面上下文和引擎徽标，折叠开关切换 store', async () => {
+    await router.push('/')
     const wrapper = mountWithPlugins(AdminHeader)
-    expect(wrapper.text()).toContain('AW-HIL')
-    expect(wrapper.find('[data-testid="header-context"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('本地权限模式')
+    expect(wrapper.find('input[type=search]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="header-context"] h1').text()).toContain('工作台')
+    expect(wrapper.find('[data-testid="live-engine-connection"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="open-workstation"]').exists()).toBe(false)
+    expect(wrapper.get('[data-testid="user-area"]').attributes('aria-expanded')).toBe('false')
     const toggle = wrapper.find('[data-testid="sidebar-toggle"]')
-    expect(toggle.text()).toContain('收起侧栏')
+    expect(toggle.attributes('aria-label')).toContain('收起侧栏')
     await toggle.trigger('click')
     expect(useAppStore().sidebarCollapsed).toBe(true)
-    expect(wrapper.find('[data-testid="sidebar-toggle"]').text()).toContain('展开侧栏')
-    await wrapper.find('[data-testid="open-workstation"]').trigger('click')
-    expect(openSpy).toHaveBeenCalledWith('/sim-workstation', '_blank', 'noopener')
-    openSpy.mockRestore()
+    expect(wrapper.find('[data-testid="sidebar-toggle"]').attributes('aria-label')).toContain('展开侧栏')
+    await router.push('/scenarios')
+    await nextTick()
+    expect(wrapper.find('[data-testid="admin-breadcrumb"]').exists()).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('头像菜单展示本地权限及系统页面，点击空白或 Esc 关闭，显示快捷键作用范围', async () => {
+    await router.push('/')
+    const wrapper = mountWithPlugins(AdminHeader, { attachTo: document.body })
+    const avatar = wrapper.get('[data-testid="user-area"]')
+    await avatar.trigger('click')
+    expect(wrapper.get('#account-menu').text()).toContain('本地权限模式')
+    expect(wrapper.findAll('#account-menu a').map(link => link.attributes('href')))
+      .toEqual(['/system', '/resources', '/requirements'])
+    await wrapper.get('[data-testid="header-shortcuts-toggle"]').trigger('click')
+    expect(wrapper.findAll('#header-shortcuts kbd').map(key => key.text())).toEqual(['/', 'F', 'R', '?', 'Esc'])
+    expect(wrapper.get('#header-shortcuts').text()).toContain('仅在仿真工作台')
+    document.body.click()
+    await nextTick()
+    expect(wrapper.find('#account-menu').exists()).toBe(false)
+    await wrapper.trigger('keydown', { key: '?' })
+    expect(wrapper.find('#header-shortcuts').exists()).toBe(true)
+    await avatar.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('#account-menu').exists()).toBe(false)
+    expect(document.activeElement).toBe(avatar.element)
+    wrapper.unmount()
+  })
+
+  it('身份切换后按真实用户及角色显示，找不到身份时保留待核验标记', async () => {
+    const { useSystemStore } = await import('../../modules/system/stores/system')
+    const wrapper = mountWithPlugins(AdminHeader)
+    const system = useSystemStore()
+    system.users = [{ id: 'test-viewer', name: '观测员', role: 'viewer', createdAt: '', updatedAt: '' }]
+    system.actorId = 'test-viewer'
+    await nextTick()
+    const avatar = wrapper.get('[data-testid="user-area"]')
+    await avatar.trigger('click')
+    expect(avatar.text()).toBe('观')
+    expect(wrapper.get('#account-menu').text()).toContain('观测员')
+    expect(wrapper.get('#account-menu').text()).toContain('只读')
+    system.actorId = 'unknown-user'
+    await nextTick()
+    await avatar.trigger('click')
+    expect(wrapper.get('#account-menu').text()).toContain('身份信息待核验')
+    expect(wrapper.get('#account-menu').text()).not.toContain('本地权限模式')
+    wrapper.unmount()
+  })
+
+  it('按 / 或点击搜索按钮展开并聚焦搜索，输入中不抢快捷键，Esc 收起并恢复焦点', async () => {
+    await router.push('/')
+    const wrapper = mountWithPlugins(AdminHeader, { attachTo: document.body })
+    const opener = wrapper.get('[data-testid="search-toggle"]')
+    await wrapper.trigger('keydown', { key: '/', ctrlKey: true })
+    expect(wrapper.find('input[type=search]').exists()).toBe(false)
+    await wrapper.trigger('keydown', { key: '/' })
+    await nextTick()
+    const search = wrapper.get('input[type=search]')
+    expect(document.activeElement).toBe(search.element)
+    expect(search.attributes('aria-expanded')).toBe('true')
+    await search.trigger('keydown', { key: '?' })
+    expect(wrapper.find('#account-menu').exists()).toBe(false)
+    await search.trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('input[type=search]').exists()).toBe(false)
+    expect(document.activeElement).toBe(opener.element)
+    await opener.trigger('click')
+    await nextTick()
+    expect(wrapper.find('input[type=search]').exists()).toBe(true)
+    document.body.click()
+    await nextTick()
+    expect(wrapper.find('input[type=search]').exists()).toBe(false)
     wrapper.unmount()
   })
 })
 
 describe('AdminSidebar', () => {
-  it('8 个模块导航 + 管理首页齐全；当前路由高亮', async () => {
+  it('五项主导航，项目归入任务并高亮', async () => {
+    vi.stubGlobal('fetch', onlineFetch())
     await router.push('/projects')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminSidebar)
-    expect(wrapper.find('[data-testid="nav-dashboard"]').text()).toContain('管理首页')
-    for (const item of ADMIN_NAV_ITEMS) {
+    expect(wrapper.findAll('nav a').map(a => a.attributes('aria-label'))).toEqual(['仿真工作台', '测试任务', '场景库', '算法模型', '测评报告'])
+    expect(wrapper.find('a[href="/system"]').exists()).toBe(false)
+    for (const item of PRIMARY_NAV) {
       expect(wrapper.find(`[data-testid="nav-${item.name}"]`).text()).toContain(item.title)
     }
-    const active = wrapper.find('[data-testid="nav-projects"]')
-    expect(active.classes()).toContain('router-link-active')
+    const active = wrapper.find('[data-testid="nav-tasks"]')
+    expect(active.classes()).toContain('active')
     expect(active.attributes('aria-current')).toBe('page')
     wrapper.unmount()
   })
 
   it('折叠后加 collapsed 类', async () => {
+    vi.stubGlobal('fetch', onlineFetch())
     await router.push('/')
     const wrapper = mountWithPlugins(AdminSidebar)
     expect(wrapper.classes()).not.toContain('collapsed')
@@ -116,11 +188,11 @@ describe('AdminSidebar', () => {
 })
 
 describe('AdminBreadcrumb', () => {
-  it('/scenarios 显示 管理首页 / 场景库', async () => {
+  it('/scenarios 显示 工作台 / 场景库', async () => {
     await router.push('/scenarios')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminBreadcrumb)
-    expect(wrapper.text()).toContain('管理首页')
+    expect(wrapper.text()).toContain('工作台')
     expect(wrapper.text()).toContain('场景库')
     wrapper.unmount()
   })

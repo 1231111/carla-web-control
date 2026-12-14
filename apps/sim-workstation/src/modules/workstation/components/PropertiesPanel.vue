@@ -140,7 +140,7 @@
                 @change="onTimeOfDay"
               />
             </div>
-            <p class="note">环境修改走命令（可撤销），实时下发到引擎（PUT /engine/environment），并标记场景未保存。光照/时刻会派生时段（时刻优先，最后一次编辑获胜）。</p>
+            <p class="note">环境修改保存在场景草稿中，可撤销。光照和时刻会影响时段，时刻优先。</p>
             <div class="section-title">
               引擎能力映射
               <AwButton size="small" text :aria-label="capabilityOpen ? '折叠能力映射表' : '展开能力映射表'" @click="capabilityOpen = !capabilityOpen">{{ capabilityOpen ? '▾' : '▸' }}</AwButton>
@@ -156,13 +156,12 @@
                   </tr>
                 </tbody>
               </table>
-              <p class="note">降雨/雾会增大 LiDAR/摄像头噪声（P11：噪声 σ ×（1 + 0.5×雨 + 0.5×雾）；雷达/IMU/GNSS/超声波不受影响）。</p>
             </div>
             <div class="section-title">运行状态</div>
             <div class="prop-row"><span>引擎</span><b>{{ sim.engineLabel }}</b></div>
-            <div class="prop-row"><span>Run 状态</span><b>{{ sim.state?.status ?? '—' }}</b></div>
-            <div class="prop-row"><span>交通车辆</span><b>{{ sim.state?.npcs.length ?? 0 }} 辆</b></div>
-            <div class="prop-row"><span>仿真时间</span><b>{{ sim.simTime.toFixed(1) }}s · 帧 {{ sim.state?.frameId ?? '—' }}</b></div>
+            <div class="prop-row"><span>Run 状态</span><b>{{ sim.state?.status ?? sim.runStateText }}</b></div>
+            <div class="prop-row"><span>交通车辆</span><b>{{ sim.state ? sim.state.npcs.length + ' 辆' : '—' }}</b></div>
+            <div class="prop-row"><span>仿真时间</span><b>{{ sim.state ? sim.simTime.toFixed(1) + 's · 帧 ' + sim.state.frameId : '—' }}</b></div>
             <div class="section-title">添加车辆</div>
             <div class="prop-row">
               <span>模型</span>
@@ -879,12 +878,12 @@
             <p class="note">草稿参与者未进实时运行，不出现在对象树与视口中；下次 Run 启动后生效。全部编辑走命令（可撤销）。</p>
           </template>
 
-          <!-- 传感器属性（P11：挂载/参数/标定/故障/预览） -->
+          <!-- 传感器属性（P11：挂载/参数/标定） -->
           <template v-else-if="selection.kind === 'sensor'">
             <template v-if="currentSensor">
               <div class="section-title">传感器 · {{ SENSOR_TYPE_LABELS[currentSensor.type] }}</div>
               <div class="prop-row"><span>状态</span><b>{{ sensorStatusText }}</b></div>
-              <div class="prop-row"><span>数据来源</span><b>{{ sensorSourceText }}</b></div>
+              <div class="prop-row"><span>数据来源</span><b>场景草稿配置</b></div>
               <p v-if="!sensorSupported" class="field-error">当前引擎不支持该传感器（{{ sensorUnsupportedReason }}），参数已禁用，仅作记录。</p>
               <div class="section-title">挂载配置</div>
               <div class="prop-row">
@@ -964,80 +963,6 @@
                 <div v-if="fieldErrors[`sensor.calibration.${spec.key}`]" class="field-error">{{ fieldErrors[`sensor.calibration.${spec.key}`] }}</div>
               </div>
               <p class="note">标定参数：内参（Camera 焦距/主点）、外参（挂载位姿即外参）、时间同步（时间戳偏移 ms）。非法标定拒绝并提示。</p>
-              <div class="section-title">引擎运行参数</div>
-              <div v-for="spec in SENSOR_RUNTIME_PARAMS[currentSensor.type]" :key="spec.key">
-                <div class="prop-row">
-                  <span>{{ spec.label }}（{{ spec.unit }}）</span>
-                  <AwInput
-                    :key="`sensor-rt-${spec.key}-${formKey}`"
-                    :model-value="(suiteConfig?.[currentSensor.type]?.[spec.key] as number | undefined) ?? ''"
-                    type="number"
-                    size="small"
-                    :disabled="!sensorSupported || !suiteConfig"
-                    :aria-label="spec.label"
-                    @change="(v) => onSensorRuntimeParam(spec, v)"
-                  />
-                </div>
-                <div v-if="fieldErrors[`sensor.runtime.${spec.key}`]" class="field-error">{{ fieldErrors[`sensor.runtime.${spec.key}`] }}</div>
-              </div>
-              <p class="note">引擎运行参数立即下发到后端传感器套件（内存态，不进快照、不进命令栈、不随场景保存）。</p>
-              <div class="section-title">故障注入</div>
-              <div class="prop-row">
-                <span>故障模式</span>
-                <AwSelect
-                  :model-value="sensorFault"
-                  :options="faultOptions"
-                  :disabled="!sensorSupported || !suiteConfig"
-                  size="small"
-                  aria-label="故障模式"
-                  @change="onSensorFault"
-                />
-              </div>
-              <p class="note">故障模式沿用 Phase 4：none 正常 / blocked 遮挡（无回波）/ failed 失效（无回波）。故障是运行态，不进快照。</p>
-              <div class="section-title">
-                传感器预览
-                <AwButton size="small" text aria-label="刷新传感器预览" @click="loadSensorPreview">刷新</AwButton>
-              </div>
-              <div v-if="previewLoading">加载中…</div>
-              <div v-else-if="previewError" class="field-error">{{ previewError }}</div>
-              <div v-else-if="!sim.state || sim.state.status !== 'running'" class="note">未运行——启动 Run 后可刷新预览。</div>
-              <div v-else-if="!sensorPreview">无数据</div>
-              <template v-else-if="currentSensor.type === 'lidar'">
-                <div class="prop-row"><span>最近一帧点数</span><b>{{ sensorPreview.lidar.points.length }} 点 · {{ sensorPreview.lidar.channels }} 线</b></div>
-                <div class="prop-row"><span>状态</span><b>{{ sensorPreview.lidar.status }}</b></div>
-                <div v-for="b in lidarHistogram" :key="b.label" class="prop-row"><span>{{ b.label }}</span><b>{{ b.count }} 点</b></div>
-              </template>
-              <template v-else-if="currentSensor.type === 'camera'">
-                <div class="prop-row"><span>状态</span><b>{{ sensorPreview.camera.status }}</b></div>
-                <div v-if="sensorPreview.camera.detections.length === 0" class="note">视场内无目标</div>
-                <div v-for="d in sensorPreview.camera.detections.slice(0, 10)" :key="d.actorId" class="prop-row">
-                  <span>{{ d.actorId }}</span><b>{{ d.range.toFixed(1) }} m · {{ d.bearingDeg.toFixed(1) }}°</b>
-                </div>
-              </template>
-              <template v-else-if="currentSensor.type === 'radar'">
-                <div class="prop-row"><span>状态</span><b>{{ sensorPreview.radar.status }}</b></div>
-                <div v-if="sensorPreview.radar.detections.length === 0" class="note">视场内无目标</div>
-                <div v-for="d in sensorPreview.radar.detections.slice(0, 10)" :key="d.actorId" class="prop-row">
-                  <span>{{ d.actorId }}</span><b>{{ d.range.toFixed(1) }} m · {{ d.bearingDeg.toFixed(1) }}° · {{ d.radialVelocity.toFixed(1) }} m/s</b>
-                </div>
-              </template>
-              <template v-else-if="currentSensor.type === 'gnss'">
-                <div class="prop-row"><span>状态</span><b>{{ sensorPreview.gnss.status }}</b></div>
-                <div v-if="sensorPreview.gnss.position" class="prop-row"><span>定位</span><b>{{ sensorPreview.gnss.position.x.toFixed(2) }}，{{ sensorPreview.gnss.position.y.toFixed(2) }}</b></div>
-                <div class="prop-row"><span>真值</span><b>{{ sensorPreview.gnss.positionTruth.x.toFixed(2) }}，{{ sensorPreview.gnss.positionTruth.y.toFixed(2) }}</b></div>
-              </template>
-              <template v-else-if="currentSensor.type === 'imu'">
-                <div class="prop-row"><span>状态</span><b>{{ sensorPreview.imu.status }}</b></div>
-                <div v-if="sensorPreview.imu.accel" class="prop-row"><span>加速度 x / y</span><b>{{ sensorPreview.imu.accel.x.toFixed(2) }} / {{ sensorPreview.imu.accel.y.toFixed(2) }} m/s²</b></div>
-                <div v-if="sensorPreview.imu.gyro" class="prop-row"><span>角速度 z</span><b>{{ sensorPreview.imu.gyro.z.toFixed(2) }} °/s</b></div>
-                <div class="prop-row"><span>真值加速度 x / y</span><b>{{ sensorPreview.imu.accelTruth.x.toFixed(2) }} / {{ sensorPreview.imu.accelTruth.y.toFixed(2) }} m/s²</b></div>
-              </template>
-              <template v-else-if="currentSensor.type === 'ultrasonic'">
-                <div class="prop-row"><span>状态</span><b>{{ sensorPreview.ultrasonic.status }}</b></div>
-                <div v-if="sensorPreview.ultrasonic.distance !== null" class="prop-row"><span>最近距离</span><b>{{ sensorPreview.ultrasonic.distance.toFixed(2) }} m · {{ sensorPreview.ultrasonic.actorId }}</b></div>
-                <div v-else class="note">量程内无目标</div>
-              </template>
-              <p class="note">预览来自真实后端接口（/api/v1/precision/sensors/scan），基于当前运行位姿；无数据时明确显示“无数据”，不编造读数。</p>
               <div class="section-title">引擎能力</div>
               <table class="capability-table">
                 <thead><tr><th>能力</th><th>CARLA</th><th>说明</th></tr></thead>
@@ -1052,7 +977,7 @@
               <div v-if="currentSensor.id.startsWith('draft-sensor-')" class="prop-actions">
                 <AwButton size="small" variant="danger" @click="onDeleteDraftSensor">删除草稿传感器</AwButton>
               </div>
-              <p class="note">全部场景编辑走命令（可撤销）；引擎运行参数与故障注入是运行态，不进命令栈。</p>
+              <p class="note">编辑仅影响场景草稿。<RouterLink to="/sim-workstation">查看 CARLA 实时传感器</RouterLink></p>
             </template>
             <template v-else>
               <div class="section-title">传感器</div>
@@ -1074,11 +999,6 @@
             <div class="prop-row"><span>相位</span><b>{{ sim.state?.trafficLight.phase ?? '—' }}</b></div>
             <div class="prop-row"><span>相位内时间</span><b>{{ sim.state?.trafficLight.timeInPhase.toFixed(1) ?? '—' }}s</b></div>
           </template>
-
-          <!-- 路线属性 -->
-          <template v-else>
-            <AwEmpty description="未连接引擎，暂无属性" />
-          </template>
         </div>
       </template>
       <template #control>
@@ -1092,7 +1012,6 @@
 import { computed, ref, watch } from 'vue'
 import {
   AwButton,
-  AwEmpty,
   AwInput,
   AwPanel,
   AwSelect,
@@ -1104,8 +1023,6 @@ import {
 import type { OptionItem, TabItem } from '../../../shared/components'
 import { useSimulationStore } from '../../simulation/stores/simulation'
 import { useWorkstationStore } from '../stores/workstation'
-import { api } from '../../../api'
-import type { SensorScanResult } from '../../../api'
 import {
   CAPABILITY_LEVEL_LABELS,
   DYNAMICS_RANGES,
@@ -1118,7 +1035,6 @@ import {
   SENSOR_CALIBRATION_SPECS,
   SENSOR_CAPABILITY,
   SENSOR_MOUNT_SCENE_ID,
-  SENSOR_RUNTIME_PARAMS,
   SENSOR_TYPES,
   SENSOR_TYPE_LABELS,
   TIME_OF_DAY_LABELS,
@@ -1138,7 +1054,7 @@ import {
   validateVehiclePose,
   vehicleModelInfo,
 } from '../../simulation/models/scene'
-import type { DynamicsParams, EnvironmentDraft, ParticipantEntity, SensorDraftEdit, SensorEntity, SensorRuntimeParamSpec, VehicleModelInfo } from '../../simulation/models/scene'
+import type { DynamicsParams, EnvironmentDraft, ParticipantEntity, SensorDraftEdit, SensorEntity, VehicleModelInfo } from '../../simulation/models/scene'
 
 const sim = useSimulationStore()
 const ws = useWorkstationStore()
@@ -1167,7 +1083,6 @@ type Selection =
   | { kind: 'sensor'; sensor: SensorEntity }
   | { kind: 'event'; event: NonNullable<ReturnType<typeof findEvent>> }
   | { kind: 'traffic-light' }
-  | { kind: 'none' }
 
 function findNpc() {
   const id = ws.selectedNodeId
@@ -1189,8 +1104,7 @@ function findEvent() {
 
 const selection = computed<Selection>(() => {
   const id = ws.selectedNodeId
-  if (!sim.state) return { kind: 'none' }
-  if (id === 'ego') return { kind: 'ego' }
+  if (id === 'ego' && sim.state) return { kind: 'ego' }
   if (id?.startsWith('npc-')) {
     const npc = findNpc()
     return npc ? { kind: 'npc', npc } : { kind: 'scene' }
@@ -1216,7 +1130,7 @@ const selection = computed<Selection>(() => {
     const event = findEvent()
     return event ? { kind: 'event', event } : { kind: 'scene' }
   }
-  if (id?.startsWith('tl-')) return { kind: 'traffic-light' }
+  if (id?.startsWith('tl-') && sim.state?.trafficLight) return { kind: 'traffic-light' }
   return { kind: 'scene' }
 })
 
@@ -1241,7 +1155,7 @@ const isLocked = computed(() => {
   return pid ? ws.lockedIds.has(pid) : false
 })
 
-// ---- P11：传感器编辑（挂载/参数/标定/故障/预览） ----
+// ---- P11：传感器编辑（挂载/参数/标定） ----
 /** 当前选中传感器（有效视图；未选中时 null）。 */
 const currentSensor = computed(() => {
   const sel = selection.value
@@ -1263,13 +1177,6 @@ const mountOptions = computed<OptionItem[]>(() => {
   opts.push({ label: '场景固定点', value: SENSOR_MOUNT_SCENE_ID })
   return opts
 })
-/** 后端传感器运行配置（故障/运行参数的当前值；未加载时 null）。 */
-const suiteConfig = ref<Record<string, Record<string, unknown>> | null>(null)
-/** 传感器预览（最近一次 /precision/sensors/scan 结果）。 */
-const sensorPreview = ref<SensorScanResult | null>(null)
-const previewLoading = ref(false)
-const previewError = ref('')
-
 const sensorSupported = computed(() => {
   const s = currentSensor.value
   if (!s) return false
@@ -1287,27 +1194,11 @@ const sensorStatusText = computed(() => {
   const s = currentSensor.value
   if (!s) return '—'
   if (!sensorSupported.value) return '不支持'
-  if (s.type === 'camera') return sim.state?.sensors.camera ?? '—'
-  if (s.type === 'lidar') return sim.state?.sensors.lidar ?? '—'
-  if (s.type === 'radar') return sim.state?.sensors.radar ?? '—'
+  if (s.type === 'camera') return sim.state?.sensors?.camera ?? '—'
+  if (s.type === 'lidar') return sim.state?.sensors?.lidar ?? '—'
+  if (s.type === 'radar') return sim.state?.sensors?.radar ?? '—'
   return '—'
 })
-const sensorSourceText = computed(() => {
-  const s = currentSensor.value
-  if (!s) return '—'
-  if (!sim.isCarla || !sim.connected) return '场景草稿配置'
-  return s.type === 'ultrasonic' ? 'CARLA 近距射线' : 'CARLA 传感器配置'
-})
-const sensorFault = computed(() => {
-  const s = currentSensor.value
-  if (!s) return 'none'
-  return (suiteConfig.value?.[s.type]?.fault as string | undefined) ?? 'none'
-})
-const faultOptions: OptionItem[] = [
-  { label: '正常（none）', value: 'none' },
-  { label: '遮挡（blocked）', value: 'blocked' },
-  { label: '失效（failed）', value: 'failed' },
-]
 /** 当前选中传感器的能力行（能力表只显示当前类型一行）。 */
 const sensorCapabilityRow = computed(() => {
   const s = currentSensor.value
@@ -1320,53 +1211,6 @@ const sensorSceneParamRangeText = computed(() => {
   if (!s) return ''
   return sensorSceneParams(s.type).map((spec) => `${spec.label} ${spec.min}..${spec.max}${spec.unit}`).join('；')
 })
-/** LiDAR 量程直方图（预览点按量程分桶）。 */
-const lidarHistogram = computed(() => {
-  const pts = sensorPreview.value?.lidar.points ?? []
-  const buckets = [
-    { label: '0–10 m', min: 0, max: 10, count: 0 },
-    { label: '10–20 m', min: 10, max: 20, count: 0 },
-    { label: '20–40 m', min: 20, max: 40, count: 0 },
-    { label: '40–80 m', min: 40, max: 80, count: 0 },
-    { label: '80 m 以上', min: 80, max: Infinity, count: 0 },
-  ]
-  for (const p of pts) {
-    const b = buckets.find((x) => p.range >= x.min && p.range < x.max)
-    if (b) b.count += 1
-  }
-  return buckets
-})
-
-async function loadSensorConfig() {
-  try {
-    const data = await api.getSensorConfig()
-    if (data?.config) suiteConfig.value = data.config
-  } catch { /* 配置加载失败时运行参数区显示空值，不阻塞面板 */ }
-}
-async function loadSensorPreview() {
-  if (!sim.state || sim.state.status !== 'running') {
-    sensorPreview.value = null
-    previewError.value = ''
-    return
-  }
-  previewLoading.value = true
-  previewError.value = ''
-  try {
-    const data = await api.scanSensors({})
-    sensorPreview.value = data ?? null
-    if (!data) previewError.value = '无数据'
-  } catch (e) {
-    sensorPreview.value = null
-    previewError.value = `无数据（${e instanceof Error ? e.message : '接口失败'}）`
-  } finally {
-    previewLoading.value = false
-  }
-}
-watch(() => currentSensor.value?.id, (id) => {
-  if (!id) return
-  void loadSensorConfig()
-  if (sim.state?.status === 'running') void loadSensorPreview()
-}, { immediate: true })
 /** 视口注册完成后补推挂载标记（store 的 refresh 在视口为空时跳过）。 */
 watch(() => sim.driverView, (v) => {
   if (v) ws.refreshSensorMountMarkers()
@@ -1437,41 +1281,6 @@ function onSensorCalibration(key: string, label: string, value: string | number)
     formKey.value += 1
   } else fieldErrors.value = {}
 }
-async function onSensorRuntimeParam(spec: SensorRuntimeParamSpec, value: string | number) {
-  const s = currentSensor.value
-  if (!s) return
-  const n = parseNumber(value, `sensor.runtime.${spec.key}`)
-  if (n === null) return
-  if (spec.integer && !Number.isInteger(n)) {
-    fieldErrors.value = { [`sensor.runtime.${spec.key}`]: '请输入整数' }
-    formKey.value += 1
-    return
-  }
-  if (n < spec.min || n > spec.max) {
-    fieldErrors.value = { [`sensor.runtime.${spec.key}`]: `取值范围 ${spec.min}..${spec.max}` }
-    formKey.value += 1
-    return
-  }
-  try {
-    const data = await api.setSensorConfig({ [s.type]: { [spec.key]: n } })
-    if (data?.config) suiteConfig.value = data.config
-    fieldErrors.value = {}
-  } catch (e) {
-    toast.show({ message: e instanceof Error ? e.message : '下发失败', type: 'error' })
-    formKey.value += 1
-  }
-}
-async function onSensorFault(value: string | number | null) {
-  const s = currentSensor.value
-  if (!s || typeof value !== 'string') return
-  try {
-    const data = await api.setSensorConfig({ [s.type]: { fault: value } })
-    if (data?.config) suiteConfig.value = data.config
-  } catch (e) {
-    toast.show({ message: e instanceof Error ? e.message : '故障注入失败', type: 'error' })
-  }
-}
-
 // ---- P08：车辆编辑（模型/位姿/动力学/行为/路线；全部走命令，可撤销） ----
 /** 字段级错误（key：'pose.x' / 'dynamics.massKg' / 'model' / 'behavior' / 'route' / 'add-model'）。 */
 const fieldErrors = ref<Record<string, string>>({})
@@ -2080,15 +1889,6 @@ async function onDeleteDraftParticipant() {
 function onSceneName(value: string | number) {
   ws.setSceneName(String(value))
 }
-/** P10：环境下发（命令内调用；失败 toast 提示，命令仍保留，见 A78）。 */
-async function dispatchEnv(patch: Partial<EnvironmentDraft>): Promise<void> {
-  try {
-    await sim.setEnv(patch)
-  } catch (e) {
-    toast.show({ message: `环境下发失败：${e instanceof Error ? e.message : String(e)}`, type: 'error' })
-  }
-}
-
 /** P10：环境编辑提交（先本地校验，再走命令入栈；失败列出字段级错误并恢复输入）。 */
 function submitEnv(patch: Partial<EnvironmentDraft>, label: string): void {
   const issues = validateEnvironmentPatch(patch)
@@ -2097,7 +1897,7 @@ function submitEnv(patch: Partial<EnvironmentDraft>, label: string): void {
     return
   }
   fieldErrors.value = {}
-  const res = ws.applyEnvironmentEdit(patch, dispatchEnv, label)
+  const res = ws.applyEnvironmentEdit(patch, label)
   if (!res.ok) {
     fieldErrors.value = { environment: res.error ?? '设置失败' }
     formKey.value += 1
@@ -2162,6 +1962,7 @@ function onLocate() {
 </script>
 
 <style scoped>
+.note a { color: var(--aw-color-info); }
 .props-panel {
   height: 100%;
   min-height: 0;

@@ -4,6 +4,8 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
 import Dashboard from './DashboardView.vue'
+vi.mock('./BenchViewport.vue', () => ({ default: { props: ['sensors'], template: '<div><slot /><div v-if="sensors" data-testid="bench-sensors" /></div>' } }))
+import { useAppStore } from '../../../app/stores/app'
 import { api } from '../../../api'
 import { fakeProject, fakeScenario, fakeAlgorithm, fakeTestTask, fakeEngineStatus } from '../../../test-helpers'
 const live = vi.hoisted(() => ({ status: null as any, lastError: '', sensorFeed: null, statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), refresh: vi.fn(async () => {}) }))
@@ -28,7 +30,7 @@ beforeEach(() => {
   vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'demo', connected: true }))
 })
 describe('真实业务概览', () => {
-  it('统计接口返回的记录，真实零值可见；Demo来源明确且没有自动写操作', async () => {
+  it('统计接口返回的记录，真实零值可见；真实会话与管理状态分开且没有自动写操作', async () => {
     const wrapper = await show()
     expect(wrapper.find('[data-testid="overview-projects"] strong').text()).toBe('1')
     expect(wrapper.find('[data-testid="overview-scenarios"] strong').text()).toBe('2')
@@ -40,6 +42,53 @@ describe('真实业务概览', () => {
     expect(wrapper.text()).not.toContain('管理首页占位')
     expect(api.listProjects).toHaveBeenCalledTimes(1)
     wrapper.unmount()
+  })
+  it('传感器小窗和检查器默认隐藏，可按需打开和关闭', async () => {
+    const wrapper = await show()
+    expect(wrapper.find('[data-testid=bench-sensors]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid=bench-inspector]').exists()).toBe(false)
+    await wrapper.get('[data-testid=toggle-sensors]').trigger('click')
+    expect(wrapper.find('[data-testid=bench-sensors]').exists()).toBe(true)
+    await wrapper.get('.actions button').trigger('click')
+    expect(wrapper.find('[data-testid=bench-inspector]').exists()).toBe(true)
+    await wrapper.get('[data-testid=bench-inspector-collapse]').trigger('click')
+    expect(wrapper.find('[data-testid=bench-inspector]').exists()).toBe(false)
+    await wrapper.get('[data-testid=toggle-sensors]').trigger('click')
+    expect(wrapper.find('[data-testid=bench-sensors]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+  it('只在运行标识匹配时显示绑定任务', async () => {
+    vi.mocked(api.listTestTasks).mockResolvedValue({ testTasks: [fakeTestTask({ name: '绑定测试', runIds: ['run-A'] })] })
+    const wrapper = await show()
+    const app = useAppStore()
+    app.run = { id: 'r1', runId: 'run-B', engine: 'carla', dynamicsModel: 'native' }
+    await flushPromises()
+    expect(wrapper.get('.session').text()).not.toContain('绑定测试')
+    app.run.runId = 'run-A'
+    await flushPromises()
+    expect(wrapper.get('.session').text()).toContain('绑定测试')
+    expect(wrapper.get('.session').attributes('href')).toContain('/tasks?select=')
+    wrapper.unmount()
+  })
+  it('运行绑定只使用与档案版本匹配的模型名称', async () => {
+    vi.mocked(api.listAlgorithms).mockResolvedValue({ algorithms: [fakeAlgorithm({ id: 'a1', name: '当前模型', version: 2 })] })
+    const wrapper = await show()
+    const app = useAppStore()
+    app.run = { id: 'r1', runId: null, engine: 'carla-gateway', dynamicsModel: 'carla', algorithmVersionId: 'a1', algorithmVersion: 1 }
+    await flushPromises()
+    expect(wrapper.get('.summary').text()).not.toContain('当前模型')
+    app.run.algorithmVersion = 2
+    await flushPromises()
+    expect(wrapper.get('.summary').text()).toContain('当前模型 · v2')
+    wrapper.unmount()
+  })
+  it('离开页面时取消未完成的请求', async () => {
+    vi.mocked(api.listAlgorithms).mockReturnValue(new Promise(() => {}))
+    const wrapper = await show()
+    const signal = vi.mocked(api.listAlgorithms).mock.calls[0][0]
+    expect(signal?.aborted).toBe(false)
+    wrapper.unmount()
+    expect(signal?.aborted).toBe(true)
   })
   it('单项失败不清空其他业务结果，不把失败显示成0', async () => {
     vi.mocked(api.listScenarios).mockRejectedValue(new Error('权限不足'))

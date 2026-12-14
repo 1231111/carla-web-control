@@ -333,56 +333,6 @@ export function sensorSceneParams(type: SensorEntity['type']): SensorParamSpec[]
   ]
 }
 
-/** P11：引擎运行层参数（后端 suite 配置字段；范围与后端 validate_sensor_config 同值）。 */
-export interface SensorRuntimeParamSpec {
-  key: string
-  label: string
-  unit: string
-  min: number
-  max: number
-  step: number
-  integer?: boolean
-}
-export const SENSOR_RUNTIME_PARAMS: Readonly<Record<SensorEntity['type'], readonly SensorRuntimeParamSpec[]>> = {
-  camera: [
-    { key: 'resolutionPx', label: '水平分辨率', unit: 'px', min: 64, max: 8192, step: 1, integer: true },
-    { key: 'distortion', label: '畸变系数 k1', unit: '', min: -1, max: 1, step: 0.05 },
-    { key: 'dropout', label: '丢帧率', unit: '', min: 0, max: 1, step: 0.05 },
-    { key: 'angleSigmaDeg', label: '方位角噪声 σ', unit: '°', min: 0, max: 10, step: 0.1 },
-    { key: 'rangeSigma', label: '距离噪声 σ', unit: 'm', min: 0, max: 5, step: 0.1 },
-    { key: 'maxRange', label: '最大量程', unit: 'm', min: 1, max: 300, step: 1 },
-  ],
-  lidar: [
-    { key: 'channels', label: '线数', unit: '线', min: 1, max: 128, step: 1, integer: true },
-    { key: 'rangeSigma', label: '距离噪声 σ', unit: 'm', min: 0, max: 5, step: 0.01 },
-    { key: 'dropout', label: '丢点率', unit: '', min: 0, max: 1, step: 0.05 },
-    { key: 'maxRange', label: '最大量程', unit: 'm', min: 1, max: 300, step: 1 },
-  ],
-  radar: [
-    { key: 'fovDeg', label: '视场角', unit: '°', min: 10, max: 360, step: 1 },
-    { key: 'velocityResolution', label: '速度分辨率', unit: 'm/s', min: 0, max: 5, step: 0.05 },
-    { key: 'rangeSigma', label: '距离噪声 σ', unit: 'm', min: 0, max: 5, step: 0.1 },
-    { key: 'velocitySigma', label: '径向速度噪声 σ', unit: 'm/s', min: 0, max: 5, step: 0.05 },
-    { key: 'azimuthSigmaDeg', label: '方位角噪声 σ', unit: '°', min: 0, max: 10, step: 0.1 },
-    { key: 'dropout', label: '丢帧率', unit: '', min: 0, max: 1, step: 0.05 },
-    { key: 'maxRange', label: '最大量程', unit: 'm', min: 1, max: 300, step: 1 },
-  ],
-  gnss: [
-    { key: 'positionSigma', label: '定位噪声 σ', unit: 'm', min: 0, max: 10, step: 0.1 },
-  ],
-  imu: [
-    { key: 'accelSigma', label: '加速度噪声 σ', unit: 'm/s²', min: 0, max: 5, step: 0.01 },
-    { key: 'gyroSigmaDeg', label: '角速度噪声 σ', unit: '°/s', min: 0, max: 10, step: 0.05 },
-    { key: 'accelBias', label: '加速度零偏', unit: 'm/s²', min: -1, max: 1, step: 0.05 },
-    { key: 'gyroBiasDeg', label: '角速度零偏', unit: '°/s', min: -10, max: 10, step: 0.1 },
-  ],
-  ultrasonic: [
-    { key: 'maxRange', label: '最大量程', unit: 'm', min: 0.2, max: 10, step: 0.1 },
-    { key: 'rangeSigma', label: '距离噪声 σ', unit: 'm', min: 0, max: 5, step: 0.01 },
-    { key: 'dropout', label: '丢帧率', unit: '', min: 0, max: 1, step: 0.05 },
-  ],
-}
-
 /** P11：标定参数字段（与后端 CALIBRATION_KEYS/RANGES 同值）。 */
 export interface SensorCalibrationSpec {
   key: string

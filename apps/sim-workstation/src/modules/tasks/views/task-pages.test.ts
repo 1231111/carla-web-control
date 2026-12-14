@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { api } from '../../../api'
@@ -26,6 +27,47 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('测试计划与任务独立页面', () => {
+  it('从工作台打开新建任务，刷新不重复打开且不自动提交', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tasks', component: TasksView }] })
+    await router.push('/tasks?create=1')
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
+    expect(dialog.props('modelValue')).toBe(true)
+    await dialog.vm.$emit('update:modelValue', false)
+    await wrapper.get('[data-testid="tasks-refresh"]').trigger('click')
+    await flushPromises()
+    expect(dialog.props('modelValue')).toBe(false)
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    expect(api.submitTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('搜索定位任务只读，切换项目只请求任务与计划，不重拉项目/算法/场景', async () => {
+    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tasks', component: TasksView }] })
+    await router.push('/tasks?select=task-1')
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tasks-detail"]').text()).toContain('演示测试任务')
+    const filter = wrapper.getComponent(AwSelect)
+    filter.vm.$emit('update:modelValue', 'proj-1')
+    filter.vm.$emit('change', 'proj-1')
+    await flushPromises()
+    expect(api.listTestTasks).toHaveBeenLastCalledWith({ projectId: 'proj-1' })
+    expect(api.listTestPlans).toHaveBeenLastCalledWith({ projectId: 'proj-1' })
+    expect(api.listProjects).toHaveBeenCalledTimes(1)
+    expect(api.listAlgorithms).toHaveBeenCalledTimes(1)
+    expect(api.listScenarios).toHaveBeenCalledTimes(1)
+    await router.push('/tasks?select=missing')
+    await flushPromises()
+    expect(api.listTestTasks).toHaveBeenLastCalledWith({})
+    expect(wrapper.text()).toContain('未找到对应的测试任务')
+    expect(wrapper.find('[data-testid="tasks-detail"]').exists()).toBe(false)
+    expect(api.submitTestTask).not.toHaveBeenCalled()
+    expect(api.getTestTaskPreflight).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('计划页只取计划及项目，不拉任务/算法，不出现任务执行入口', async () => {
     const wrapper = mount(TasksView, { props: { section: 'plans' }, global: { plugins: [createPinia(), ElementPlus] } })
     await flushPromises()

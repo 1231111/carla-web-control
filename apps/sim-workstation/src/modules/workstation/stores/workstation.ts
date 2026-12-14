@@ -370,7 +370,7 @@ export const useWorkstationStore = defineStore('workstation', () => {
     const snap = loadedSnapshotEnv.value
     if (!snap) return false
     const sim = useSimulationStore()
-    const env = sim.env
+    const env = sim.observedEnvironment
     // CARLA 只认天气（A77），其余键不参与比较。
     const keys: (keyof SnapshotEnv)[] = sim.isCarla
       ? ['weather']
@@ -1016,17 +1016,13 @@ export const useWorkstationStore = defineStore('workstation', () => {
 
   /**
    * P10：应用环境编辑（一条命令，可撤销；校验失败返回 { ok: false, error }，
-   * 不入栈、不改环境）。与车辆编辑不同：环境编辑实时下发到引擎——
-   * execute/undo 经 dispatch 下发（dispatch 即 sim.setEnv 的包装，
-   * 由面板传入；store 不直接持有下发逻辑）。乐观更新：本地环境先改，
-   * 下发失败由 dispatch 方 toast 提示，命令仍留在历史里（见 A78）。
+   * 不入栈、不改环境）。仅更新场景草稿，不操作 CARLA 会话。
    * 派生规则（A74）：补丁含 clockTime 时 timeOfDay 由时刻派生；含
    * lighting 时由光照派生；补丁自带 timeOfDay 时以它为准（最后一次
    * 编辑获胜）。
    */
   function applyEnvironmentEdit(
     patch: Partial<EnvironmentDraft>,
-    dispatch: (patch: Partial<EnvironmentDraft>) => Promise<void>,
     label: string,
   ): { ok: boolean; error?: string } {
     const issues = validateEnvironmentPatch(patch)
@@ -1048,10 +1044,10 @@ export const useWorkstationStore = defineStore('workstation', () => {
         label,
         'environment-edit',
         () => {
-          void dispatch(effective)
+          sim.env = { ...before, ...effective }
         },
         () => {
-          void dispatch({ ...before })
+          sim.env = { ...before }
         },
       ),
     )
@@ -1620,6 +1616,7 @@ export const useWorkstationStore = defineStore('workstation', () => {
    * 须先把草稿清干净再调用）。
    */
   function clearDrafts(): void {
+    useSimulationStore().clearDraftEnvironment()
     draftPoses.value = new Map()
     draftNames.value = new Map()
     draftDeletedIds.value = new Set()
@@ -1704,6 +1701,13 @@ export const useWorkstationStore = defineStore('workstation', () => {
     // P13：记下快照环境（不改运行中引擎环境，A86）；与引擎环境不同时
     // 属性面板显示“快照环境待生效”提示。
     loadedSnapshotEnv.value = normalizeSnapshotEnv(snapshot.environment)
+    if (loadedSnapshotEnv.value) {
+      useSimulationStore().env = {
+        ...loadedSnapshotEnv.value,
+        clockTime: snapshot.environment?.clockTime ?? null,
+        lighting: snapshot.environment?.lighting ?? null,
+      }
+    }
     // 还原重命名（有对应树节点的实体；IMU/GNSS/超声波传感器与障碍物
     // 无树节点，进快照后无法还原进 draftNames，见 P12 报告未完成项）。
     const names = new Map<string, string>()

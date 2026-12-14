@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { managementProxy } from './dev-proxy'
 
-// Backend target for the /api + /ws proxy. Local dev/preview default to
+// Backend target for the management /api proxy. Local dev/preview default to
 // localhost:8000; in Docker Compose set VITE_BACKEND_URL=http://platform-api:8000
 // (see deploy/docker-compose.yml). The frontend itself only ever talks
 // same-origin, so this one variable is what makes the workstation work
@@ -21,7 +21,6 @@ export default defineConfig(({ mode }) => {
     '/engine-ws': { target: wsTarget(engineTarget), ws: true, changeOrigin: true,
       rewrite: (path: string) => path.replace(/^\/engine-ws(?=\/|\?|$)/, '/ws') },
     '/api': managementProxy(target),
-    '/ws': { target: wsTarget(target), ws: true, changeOrigin: true }
   }
   return {
     plugins: [vue()],
@@ -30,9 +29,6 @@ export default defineConfig(({ mode }) => {
       host: true,
       proxy
     },
-    // vite preview previously had no proxy, so in Docker the workstation
-    // (served on :4173) had nowhere to forward /api and /ws to. The
-    // preview proxy below fixes that; local `npm run preview` is unchanged.
     preview: { port: 4173, host: true, proxy }
   }
 })

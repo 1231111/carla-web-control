@@ -14,12 +14,6 @@
       @pointerdown="onDragStart"
       @keydown="onDragKey"
     />
-    <!-- P14：WS 断线重连提示（绝不显示假的“连接成功”；失败可手动立即重连）。 -->
-    <div v-if="sim.wsReconnecting" class="reconnect-banner" data-testid="reconnect-banner">
-      <span>连接中断——重连中…</span>
-      <span v-if="sim.wsMissedFrames > 0" class="note">已确认缺失 {{ sim.wsMissedFrames }} 帧（标记缺失，不补造）</span>
-      <AwButton size="small" @click="sim.reconnectNow()">立即重连</AwButton>
-    </div>
     <div class="bottom-head">
       <AwTabs v-model="ws.bottomTab" :tabs="BOTTOM_TABS" class="bottom-tabs">
         <template #timeline>
@@ -189,13 +183,12 @@
         </template>
         <template #curves>
           <div class="tab-body">
-            <!-- P14：实时曲线（WS 遥测真值；仅 RUNNING 采样，PAUSED 冻结，STOPPED 保留最后一段）。 -->
+            <!-- P14：实时曲线（运行状态快照；仅 RUNNING 采样，PAUSED 冻结，STOPPED 保留最后一段）。 -->
             <!-- P15：回放时同一组件显示记录的遥测采样，明确标“回放数据”，不与实时混淆。 -->
             <div class="curve-head">
               <span v-if="sim.replayActive" class="note">速度 / 加速度 / 转向角（回放数据：录制遥测，非实时）</span>
-              <span v-else class="note">速度 / 加速度 / 转向角（WS 遥测真值，环形缓存 300 点）</span>
+              <span v-else class="note">速度 / 加速度 / 转向角（运行状态快照，环形缓存 300 点）</span>
               <AwStatusTag v-if="sim.replayActive" status="warning" label="回放" />
-              <span v-if="sim.wsMissedFrames > 0" class="note">缺失 {{ sim.wsMissedFrames }} 帧</span>
               <span v-if="sim.runState === 'PAUSED'" class="note">已暂停：曲线冻结</span>
               <AwButton
                 size="small"
@@ -276,81 +269,9 @@
         </template>
         <template #sensors>
           <div class="tab-body scroll">
-            <!-- P14：传感器数据面板（真实扫描接口，页签激活且运行时 2 s 刷新；未运行/失败不编造）。 -->
-            <div class="sensor-head">
-              <span class="note">数据来自真实扫描接口（POST /api/v1/precision/sensors/scan）</span>
-              <!-- P15：回放中传感器面板仍显示上次实时扫描，明确不是回放数据。 -->
-              <span v-if="sim.replayActive" class="note">回放中：以下为上次实时扫描结果，非回放数据</span>
-              <span class="note" data-testid="sensor-status">{{ sensorStatusText }}</span>
-              <AwButton size="small" :disabled="!sensorRefreshable" @click="sim.refreshSensorScan()">刷新</AwButton>
-            </div>
-            <div v-if="sim.sensorScanStatus === 'idle'" class="empty">未运行</div>
-            <div v-else-if="sim.sensorScanStatus === 'loading' && !sim.sensorScan" class="empty">加载中…</div>
-            <div v-else-if="sim.sensorScanStatus === 'error'" class="empty">
-              无数据{{ sim.sensorScanError ? `（${sim.sensorScanError}）` : '' }}
-            </div>
-            <div v-else-if="sim.sensorScan" class="sensor-grid" data-testid="sensor-scan">
-              <div class="sensor-card">
-                <div class="k">LiDAR（{{ sim.sensorScan.lidar.status }}）</div>
-                <div class="v">{{ sim.sensorScan.lidar.points.length }} 点 · {{ sim.sensorScan.lidar.channels }} 线</div>
-                <div v-for="b in sensorHistogram" :key="b.label" class="hist-row">
-                  <span class="hist-label">{{ b.label }}</span>
-                  <span class="hist-bar" :style="{ width: `${histWidth(b.count)}%` }" />
-                  <span>{{ b.count }}</span>
-                </div>
-              </div>
-              <div class="sensor-card">
-                <div class="k">Camera（{{ sim.sensorScan.camera.status }}）</div>
-                <div class="v">{{ sim.sensorScan.camera.detections.length }} 个检测</div>
-                <div v-for="d in sim.sensorScan.camera.detections.slice(0, 10)" :key="d.actorId" class="note">
-                  {{ d.actorId }} · {{ d.range.toFixed(1) }} m · {{ d.bearingDeg.toFixed(1) }}°
-                </div>
-                <div v-if="!sim.sensorScan.camera.detections.length" class="note">无检测目标</div>
-              </div>
-              <div class="sensor-card">
-                <div class="k">Radar（{{ sim.sensorScan.radar.status }}）</div>
-                <div class="v">{{ sim.sensorScan.radar.detections.length }} 个目标</div>
-                <div v-for="d in sim.sensorScan.radar.detections.slice(0, 10)" :key="d.actorId" class="note">
-                  {{ d.actorId }} · {{ d.range.toFixed(1) }} m · 径向 {{ d.radialVelocity.toFixed(1) }} m/s
-                </div>
-                <div v-if="!sim.sensorScan.radar.detections.length" class="note">无目标</div>
-              </div>
-              <div class="sensor-card">
-                <div class="k">GNSS（{{ sim.sensorScan.gnss.status }}）</div>
-                <div class="v">
-                  {{ sim.sensorScan.gnss.position ? `${sim.sensorScan.gnss.position.x.toFixed(2)}, ${sim.sensorScan.gnss.position.y.toFixed(2)}` : '—' }}
-                </div>
-                <div class="note">
-                  真值 {{ sim.sensorScan.gnss.positionTruth.x.toFixed(2) }},
-                  {{ sim.sensorScan.gnss.positionTruth.y.toFixed(2) }}
-                </div>
-              </div>
-              <div class="sensor-card">
-                <div class="k">IMU（{{ sim.sensorScan.imu.status }}）{{ sim.isCarla ? ' · CARLA 不支持' : '' }}</div>
-                <div class="v">
-                  加速度
-                  {{ sim.sensorScan.imu.accel ? `${sim.sensorScan.imu.accel.x.toFixed(2)}, ${sim.sensorScan.imu.accel.y.toFixed(2)}` : '—' }}
-                  m/s²
-                </div>
-                <div class="note">
-                  真值 {{ sim.sensorScan.imu.accelTruth.x.toFixed(2) }},
-                  {{ sim.sensorScan.imu.accelTruth.y.toFixed(2) }} · 陀螺
-                  {{ sim.sensorScan.imu.gyro ? `${sim.sensorScan.imu.gyro.z.toFixed(2)}` : '—' }}
-                  rad/s（真值 {{ sim.sensorScan.imu.gyroTruth.z.toFixed(2) }}）
-                </div>
-              </div>
-              <div class="sensor-card">
-                <div class="k">超声波（{{ sim.sensorScan.ultrasonic.status }}）{{ sim.isCarla ? ' · CARLA 不支持' : '' }}</div>
-                <div class="v">
-                  {{ sim.sensorScan.ultrasonic.distance != null ? `${sim.sensorScan.ultrasonic.distance.toFixed(2)} m` : '—' }}
-                </div>
-                <div class="note">
-                  目标 {{ sim.sensorScan.ultrasonic.actorId ?? '—' }} · 真值
-                  {{ sim.sensorScan.ultrasonic.truthDistance != null ? `${sim.sensorScan.ultrasonic.truthDistance.toFixed(2)} m` : '—' }}
-                </div>
-              </div>
-            </div>
-            <div v-if="sim.isCarla" class="note">CARLA 模式：IMU / 超声波不支持（见 P11 能力表）。</div>
+            <p data-testid="sensor-status">{{ sim.replayActive ? '当前为历史回放' : '当前为场景草稿' }}</p>
+            <p class="note">实时传感器数据由 CARLA 仿真工作站提供。已归档的传感器记录可在回放中查看。</p>
+            <RouterLink class="workstation-link" to="/sim-workstation">查看 CARLA 实时传感器</RouterLink>
           </div>
         </template>
         <template #history>
@@ -370,7 +291,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   AwButton,
   AwSelect,
@@ -387,7 +308,6 @@ import type { MonitorEvent, MonitorEventFilter } from '../../simulation/models/m
 import {
   MONITOR_EVENT_FILTERS,
   eventFilterOf,
-  lidarHistogram,
   nearestCurveSample,
 } from '../../simulation/models/monitor'
 // P15：回放倍速档位与缺失帧段类型。
@@ -508,28 +428,9 @@ const selectedEventFrameText = computed(() => {
   return e.frame != null ? `帧 ${e.frame}` : '无帧号'
 })
 
-// ---- 传感器数据面板（P14）：真实扫描接口；页签激活且运行时 2 s 自动刷新 ----
-const sensorStatusText = computed(() => {
-  switch (sim.sensorScanStatus) {
-    case 'idle': return '未运行'
-    case 'loading': return '加载中…'
-    case 'ready': return sim.sensorScan ? `帧 ${sim.sensorScan.frameId} · ${sim.sensorScan.simTime.toFixed(1)}s` : '就绪'
-    case 'error': return '无数据'
-  }
-})
-const sensorRefreshable = computed(() => sim.runState === 'RUNNING' || sim.runState === 'PAUSED')
-const sensorHistogram = computed(() =>
-  sim.sensorScan ? lidarHistogram(sim.sensorScan.lidar.points) : [],
-)
-function histWidth(count: number): number {
-  const max = Math.max(1, ...sensorHistogram.value.map((b) => b.count))
-  return Math.round((count / max) * 100)
-}
 watch(
   () => ws.bottomTab,
   (tab) => {
-    if (tab === 'sensors') sim.startSensorPolling()
-    else sim.stopSensorPolling()
     // P15：切到回放页签时刷新归档列表（回放中不刷新，以免打断播放）。
     if (tab === 'replay' && !sim.replayActive) void sim.refreshReplayList()
     else if (tab !== 'replay') nativeReplayId.value = null
@@ -571,7 +472,6 @@ async function onDeleteReplay(runId: string) {
     toast.show({ message: sim.replayError || '删除回放失败', type: 'error' })
   }
 }
-onUnmounted(() => sim.stopSensorPolling())
 const logList = computed(() => [...sim.logs].reverse().slice(0, 200))
 function eventStatus(type: string): StatusKind {
   const t = type.toLowerCase()
@@ -738,32 +638,11 @@ function formatTime(iso: string): string {
   color: var(--aw-color-text-secondary);
   font-size: var(--aw-font-size-sm);
 }
-.sensor-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(180px, 1fr));
-  gap: 10px;
-}
-.sensor-card {
-  background: var(--aw-color-panel-secondary);
-  border: 1px solid var(--aw-color-border);
-  border-radius: var(--aw-radius-md);
-  padding: 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.sensor-card .k {
-  color: var(--aw-color-text-secondary);
-  font-size: 11px;
-}
-.sensor-card .v {
-  font-weight: 600;
-}
 .note {
   color: var(--aw-color-text-secondary);
   font-size: 11px;
 }
-/* P13：Run 状态行 / 失败原因 / 手动触发区。 */
+/* P13：Run 状态行 / 失败原因。 */
 .run-status {
   display: flex;
   align-items: center;
@@ -775,32 +654,7 @@ function formatTime(iso: string): string {
   color: var(--aw-color-warning);
   font-size: 11px;
 }
-.run-trigger {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.trigger-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--aw-font-size-sm);
-}
-/* P14：断线重连横幅 / 曲线头 / 事件过滤与详情 / 传感器面板。 */
-.reconnect-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 12px;
-  background: color-mix(in srgb, var(--aw-color-warning) 18%, transparent);
-  border-bottom: 1px solid var(--aw-color-warning);
-  color: var(--aw-color-warning);
-  font-size: var(--aw-font-size-sm);
-  flex-shrink: 0;
-}
 .curve-head,
-.sensor-head,
 .event-filters {
   display: flex;
   align-items: center;
@@ -823,23 +677,6 @@ function formatTime(iso: string): string {
 }
 .event-detail .k {
   font-weight: 600;
-}
-.hist-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--aw-color-text-secondary);
-}
-.hist-label {
-  width: 64px;
-  flex-shrink: 0;
-}
-.hist-bar {
-  height: 8px;
-  background: var(--aw-color-primary);
-  border-radius: 2px;
-  min-width: 2px;
 }
 .timeline-marker {
   cursor: pointer;

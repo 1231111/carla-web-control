@@ -9,31 +9,18 @@ import { fakeRunRecord, fakeRunState } from '../../../test-helpers'
 vi.mock('../../../api', () => ({
   api: {
     getEngineStatus: vi.fn(),
-    connect: vi.fn(),
     startRun: vi.fn(),
     createRun: vi.fn(),
     getRun: vi.fn(),
     retryRun: vi.fn(),
-    triggerParticipant: vi.fn(),
     getRunState: vi.fn(),
-    disconnect: vi.fn(),
     pauseRun: vi.fn(),
     resumeRun: vi.fn(),
     stopRun: vi.fn(),
     stepRun: vi.fn(),
-    restartRun: vi.fn(),
-    setEnvironment: vi.fn(),
-    setVehicleControl: vi.fn(),
     listScenarios: vi.fn(),
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
-    validateScenario: vi.fn(),
-  },
-  RunWsClient: class {
-    onSnapshot: unknown = null
-    onStatus: unknown = null
-    connect = vi.fn()
-    close = vi.fn()
   },
 }))
 
@@ -60,7 +47,6 @@ describe('P13 Run 控制（simulation store）', () => {
     expect(sim.canResume).toBe(false)
     expect(sim.canStep).toBe(false)
     expect(sim.canStop).toBe(false)
-    expect(sim.canRestart).toBe(false)
     expect(sim.canRetry).toBe(false)
     expect(sim.canCreateRun).toBe(true)
     expect(sim.runDisabledReason('start')).toContain('未创建 Run')
@@ -72,7 +58,6 @@ describe('P13 Run 控制（simulation store）', () => {
     expect(ready.canStop).toBe(true)
     expect(ready.canPause).toBe(false)
     expect(ready.canStep).toBe(false)
-    expect(ready.canRestart).toBe(false)
     expect(ready.runDisabledReason('pause')).toContain('RUNNING')
     expect(ready.runDisabledReason('pause')).toContain('READY')
 
@@ -87,20 +72,17 @@ describe('P13 Run 控制（simulation store）', () => {
     expect(paused.canResume).toBe(true)
     expect(paused.canStep).toBe(true)
     expect(paused.canStop).toBe(true)
-    expect(paused.canRestart).toBe(true)
     expect(paused.canPause).toBe(false)
     expect(paused.runDisabledReason('start')).toContain('READY')
   })
 
-  it('FAILED：仅重试/重启可用；STOPPED：仅重启/创建可用；CREATED：仅创建可用', () => {
+  it('FAILED 可重试，STOPPED 和 CREATED 可显式创建', () => {
     const failed = setRecord('FAILED', { stateReason: 'engine disconnected' })
     expect(failed.canRetry).toBe(true)
-    expect(failed.canRestart).toBe(true)
     expect(failed.canStart).toBe(false)
     expect(failed.runStateText).toBe('失败')
 
     const stopped = setRecord('STOPPED')
-    expect(stopped.canRestart).toBe(true)
     expect(stopped.canCreateRun).toBe(true)
     expect(stopped.canRetry).toBe(false)
     expect(stopped.canStop).toBe(false)
@@ -111,29 +93,23 @@ describe('P13 Run 控制（simulation store）', () => {
     expect(created.canRetry).toBe(false)
   })
 
+  it('已结束 Run 不暴露重启入口，点击运行不会隐式新建或启动 Run', async () => {
+    const sim = setRecord('STOPPED')
+    expect(sim).not.toHaveProperty('onRestart')
+    expect(sim).not.toHaveProperty('restartRunRecord')
+    await sim.onRun()
+    expect(sim.runState).toBe('STOPPED')
+    expect(sim.lastError).toContain('READY')
+    expect(api.createRun).not.toHaveBeenCalled()
+    expect(api.startRun).not.toHaveBeenCalled()
+    expect(api.retryRun).not.toHaveBeenCalled()
+  })
+
   it('绑定显示：场景名 + 版本；未绑定显示“未绑定场景”', () => {
     const sim = setRecord('RUNNING')
     expect(sim.runBindingLabel).toBe('Urban Intersection v2')
     const unbound = setRecord('READY', { scenarioId: null, scenarioName: null, version: null })
     expect(unbound.runBindingLabel).toBe('未绑定场景')
-  })
-
-  it('manualWaiting：仅 manual 且未开始、未完成的参与者；门禁随状态变化', () => {
-    const sim = useSimulationStore()
-    sim.runRecord = fakeRunRecord({ state: 'RUNNING' })
-    sim.state = fakeRunState({
-      participants: [
-        { id: 'ped-1', kind: 'pedestrian', model: 'adult', x: 12, y: 3.5, yaw: 180, speed: 1.2, behavior: 'crossing', active: false, finished: false, waypointIndex: 0, triggerType: 'manual' },
-        { id: 'ped-2', kind: 'pedestrian', model: 'adult', x: 0, y: 0, yaw: 0, speed: 1.2, behavior: 'crossing', active: true, finished: false, waypointIndex: 1, triggerType: 'manual' },
-        { id: 'ped-3', kind: 'pedestrian', model: 'adult', x: 0, y: 0, yaw: 0, speed: 1.2, behavior: 'crossing', active: false, finished: false, waypointIndex: 0, triggerType: 'none' },
-      ],
-    })
-    expect(sim.manualWaiting.map((p) => p.id)).toEqual(['ped-1'])
-    expect(sim.canTriggerManual).toBe(true)
-    expect(sim.runDisabledReason('trigger')).toBe('')
-    sim.runRecord = fakeRunRecord({ state: 'READY' })
-    expect(sim.canTriggerManual).toBe(false)
-    expect(sim.runDisabledReason('trigger')).toContain('RUNNING')
   })
 
   it('createRunRecord：带场景绑定创建，READY 落盘；precheck 失败停在 CREATED 并写 lastError', async () => {
@@ -177,7 +153,7 @@ describe('P13 Run 控制（simulation store）', () => {
     expect(api.startRun).toHaveBeenCalledWith({})
   })
 
-  it('pause/resume/step/stop/restart/retry/trigger：成功更新记录，失败写 lastError 并返回 null/false', async () => {
+  it('pause/resume/step/stop/retry：成功更新记录，失败写 lastError 并返回 null', async () => {
     const sim = setRecord('RUNNING')
     vi.mocked(api.pauseRun).mockResolvedValue({
       runId: 'run-test', status: 'paused', frameId: 101, simulationTime: 5.05,
@@ -202,26 +178,14 @@ describe('P13 Run 控制（simulation store）', () => {
     vi.mocked(api.stopRun).mockResolvedValue(fakeRunRecord({ state: 'STOPPED' }))
     expect((await sim.stopRun())?.state).toBe('STOPPED')
 
-    sim.runRecord = fakeRunRecord({ state: 'STOPPED' })
-    vi.mocked(api.restartRun).mockResolvedValue(fakeRunRecord({ state: 'RUNNING' }))
-    const restarted = await sim.restartRunRecord()
-    expect(restarted?.state).toBe('RUNNING')
-    expect(restarted?.id).toBe('run-rec-1')
-    expect(api.restartRun).toHaveBeenCalledWith()
+    expect(api.createRun).not.toHaveBeenCalled()
+    expect(api.startRun).not.toHaveBeenCalled()
 
     sim.runRecord = fakeRunRecord({ state: 'FAILED' })
     vi.mocked(api.retryRun).mockResolvedValue(fakeRunRecord({ state: 'READY' }))
     const retried = await sim.retryRunRecord()
     expect(retried?.state).toBe('READY')
     expect(api.retryRun).toHaveBeenCalledWith('run-rec-1')
-
-    sim.runRecord = fakeRunRecord({ state: 'RUNNING' })
-    vi.mocked(api.triggerParticipant).mockResolvedValue({
-      participant: { id: 'ped-1' } as never,
-      run: fakeRunRecord({ state: 'RUNNING' }),
-    })
-    expect(await sim.triggerParticipant('ped-1')).toBe(true)
-    expect(api.triggerParticipant).toHaveBeenCalledWith('ped-1')
 
     vi.mocked(api.pauseRun).mockRejectedValue(new Error('state: cannot pause a run in state PAUSED (expected RUNNING)'))
     sim.runRecord = fakeRunRecord({ state: 'PAUSED' })

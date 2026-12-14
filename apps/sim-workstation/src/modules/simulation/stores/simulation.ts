@@ -1,22 +1,14 @@
 /**
  * src/modules/simulation/stores/simulation.ts — P03 仿真模块：仿真运行时。
  *
- * 持有引擎连接、Run 生命周期、WebSocket、CARLA 摄像头/点云轮询、键盘驾驶、
- * FPS 统计与运行时日志。原 `src/views/Workstation.vue` 的全部运行逻辑搬到这里，
- * 页面只负责布局与接线（总规格 §2：核心逻辑不得全部放在页面组件）。
- *
- * Three.js 视图实例由 DriverViewport / LidarViewport 组件注册
- * （registerDriver / registerLidar），本 store 只调用其 update /
- * setExternalPoints 等方法，不直接碰 DOM。
- *
- * 场景编辑（环境/交通配置）会调用 onSceneEdit 回调——由工作站外壳在挂载时
- * 注册为“标记未保存”（脏位在 workstation store；此处不反向依赖它，
- * 避免两个 store 循环引用）。
+ * 场景草稿页只读观察网关状态，管理历史回放、FPS 与日志。
+ * 实时驾驶、原生点云与控制通道由 live-engine 独立管理。
+ * DriverViewport / LidarViewport 注册视图，store 不直接操作 DOM。
  */
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { api, RunWsClient } from '../../../api'
-import type { RunState, EngineStatus, RunRecord, RunStateName, SensorScanResult, SimEvent, WsGapInfo, WsResyncInfo } from '../../../api'
+import { api } from '../../../api'
+import type { RunState, EngineStatus, RunRecord, RunStateName, SimEvent } from '../../../api'
 import type { ParticipantEntity } from '../models/scene'
 import { ENVIRONMENT_DRAFT_DEFAULTS } from '../models/scene'
 import type { EnvironmentDraft } from '../models/scene'
@@ -31,8 +23,6 @@ import { mergeMonitorEvents, normalizeRunTransition, normalizeSimEvent } from '.
 import type { ReplayEvent, ReplayFrame, ReplayGap, ReplaySpeed, ReplaySummary } from '../models/replay'
 import { REPLAY_PAGE_SIZE, findFrameIndexForFrameId, findFrameIndexForTime, isCarlaRunReplay, replayCurvePoints, replayDurationSec, replayFrameToRunState } from '../models/replay'
 import type { CurvePoint } from '../models/types'
-import { LidarBinaryClient } from '../runtime/lidarBinary'
-import type { LidarStreamState } from '../runtime/lidarBinary'
 
 export const useSimulationStore = defineStore('simulation', () => {
   // ---- 连接与运行状态 ----
@@ -69,23 +59,10 @@ export const useSimulationStore = defineStore('simulation', () => {
     () => runState.value !== null
       && ['RUNNING', 'PAUSED', 'INITIALIZING', 'READY'].includes(runState.value),
   )
-  const canRestart = computed(
-    () => runState.value !== null
-      && ['RUNNING', 'PAUSED', 'STOPPED', 'COMPLETED', 'FAILED'].includes(runState.value),
-  )
   const canRetry = computed(() => runState.value === 'FAILED')
   const canCreateRun = computed(() => runState.value === null || ['STOPPED', 'COMPLETED', 'FAILED', 'CREATED'].includes(runState.value))
-  /** 等待手动触发的参与者（triggerType manual 且未开始、未完成）。 */
-  const manualWaiting = computed(() =>
-    (state.value?.participants ?? []).filter(
-      (p) => p.triggerType === 'manual' && !p.active && !p.finished,
-    ),
-  )
-  const canTriggerManual = computed(
-    () => (runState.value === 'RUNNING' || runState.value === 'PAUSED') && manualWaiting.value.length > 0,
-  )
   /** 某动作在当前状态不可用时返回 tooltip 原因，否则返回 ''。 */
-  function runDisabledReason(action: 'start' | 'pause' | 'resume' | 'step' | 'stop' | 'restart' | 'retry' | 'trigger'): string {
+  function runDisabledReason(action: 'start' | 'pause' | 'resume' | 'step' | 'stop' | 'retry'): string {
     const s = runState.value
     const label = s ? `${RUN_STATE_TEXT[s]}（${s}）` : '未创建 Run'
     switch (action) {
@@ -94,9 +71,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       case 'resume': return canResume.value ? '' : `恢复仅在 PAUSED 状态可用，当前：${label}`
       case 'step': return canStep.value ? '' : `单步仅在 PAUSED 状态可用，当前：${label}`
       case 'stop': return canStop.value ? '' : `停止仅在 RUNNING / PAUSED / INITIALIZING / READY 状态可用，当前：${label}`
-      case 'restart': return canRestart.value ? '' : `重启仅在 RUNNING / PAUSED / STOPPED / COMPLETED / FAILED 状态可用，当前：${label}`
       case 'retry': return canRetry.value ? '' : `重试仅在 FAILED 状态可用，当前：${label}`
-      case 'trigger': return canTriggerManual.value ? '' : `手动触发仅在 RUNNING / PAUSED 且有等待中的 manual 参与者时可用，当前：${label}`
     }
   }
   // P04：FPS 滑动窗口统计（均值 + 最低）。FPS 是实测值，不写死；
@@ -108,23 +83,13 @@ export const useSimulationStore = defineStore('simulation', () => {
   let lastFpsWarnAt = 0
   const simTime = computed(() => state.value?.simulationTime ?? 0)
   const latencyMs = ref<number | null>(null)
-  const wsOpen = ref(false)
   // ---- P14 实时监控 ----
   /** 计划时长（仿真秒；null = 不自动完成，A94）。底部 Run 页签设置，随创建/启动传给后端。 */
   const durationSec = ref<number | null>(null)
   /** 事件时间轴 feed：仿真事件 + Run 状态转换，按观测顺序合并、按 id 去重、上限 200。 */
   const monitorEvents = ref<MonitorEvent[]>([])
-  /** WS 断线重连中（自动重连等待中；绝不显示假的“连接成功”）。 */
-  const wsReconnecting = ref(false)
-  /** 本次会话确认缺失的 WS 帧数（只计数、不补造；resync 的 missedCount 只记日志）。 */
-  const wsMissedFrames = ref(0)
   /** 选中的事件（点击时间轴/事件列表后，定位到对应帧的曲线数据）。 */
   const selectedMonitorEvent = ref<MonitorEvent | null>(null)
-  /** 传感器扫描结果（真实扫描接口，见 refreshSensorScan；失败时为 null，不编造）。 */
-  const sensorScan = ref<SensorScanResult | null>(null)
-  const sensorScanStatus = ref<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  const sensorScanError = ref('')
-  let sensorTimer: ReturnType<typeof setInterval> | null = null
   /** 把 Run 记录 history 的状态转换并入事件 feed（按 id 去重）。 */
   function mergeRunTransitions(r: RunRecord | null) {
     if (!r?.history?.length) return
@@ -132,7 +97,7 @@ export const useSimulationStore = defineStore('simulation', () => {
       monitorEvents.value, r.history.map(normalizeRunTransition),
     )
   }
-  /** 把快照/WS 事件并入 feed；无 id 且无 seq 的事件用内容派生 id（绝不编造帧号）。 */
+  /** 把快照事件并入 feed；无 id 且无 seq 的事件用内容派生 id（绝不编造帧号）。 */
   function mergeSimEvents(events: SimEvent[] | undefined) {
     if (!events?.length) return
     monitorEvents.value = mergeMonitorEvents(
@@ -204,7 +169,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (!frame || !replaySummary.value) return
     const rs = replayFrameToRunState(frame, replaySummary.value.runId)
     state.value = rs
-    if (rs.environment) applyEnvironment(rs.environment)
     driverView.value?.update(rs)
     lidarView.value?.update(rs)
   }
@@ -329,7 +293,9 @@ export const useSimulationStore = defineStore('simulation', () => {
     replayIndex.value = 0
     replayAcc = 0
     replayError.value = ''
-    void refreshRunState()
+    state.value = null
+    if (runtimeActive) void observeRuntime(runtimeEpoch, true)
+    else void refreshRunState()
   }
 
   /** 删除一条回放归档（只删记录文件）；正在回放它时先退出回放。 */
@@ -347,28 +313,13 @@ export const useSimulationStore = defineStore('simulation', () => {
   const isPaused = computed(() => (state.value?.status || '').toLowerCase() === 'paused')
   // CARLA mode: backend /engine/status reports adapter === 'carla'.
   const isCarla = computed(() => ['carla', 'carla-gateway'].includes(engine.value?.adapter ?? ''))
-  const isCarlaRunning = computed(
-    () =>
-      isCarla.value &&
-      connected.value &&
-      !!state.value &&
-      ['running', 'paused'].includes((state.value.status || '').toLowerCase()),
-  )
   const engineLabel = computed(() => {
     if (!connected.value) return '真实引擎未连接'
     return isCarla.value ? `CARLA (${engine.value?.adapter})` : '真实引擎未连接'
   })
-  const brandTag = computed(() =>
-    isCarla.value ? 'CARLA · CARLAAdapter — LIVE' : '真实引擎未连接',
-  )
-  const driverBadge = computed(() =>
-    !isCarla.value ? '等待 CARLA' : carlaCamOk.value ? 'CARLA camera · live' : 'CARLA camera',
-  )
-  const driverCaption = computed(() =>
-    isCarla.value
-      ? 'CARLA live camera from the CARLA server (Tesla Model 3 ego).'
-      : '等待已确认的 CARLA 真实会话。',
-  )
+  const brandTag = computed(() => replayActive.value ? '历史回放' : '场景草稿')
+  const driverBadge = computed(() => replayActive.value ? '历史回放' : '三维预览')
+  const driverCaption = computed(() => replayActive.value ? '归档记录回放' : '场景编辑预览 · 实时画面请前往 CARLA 仿真工作站')
   const motion = computed(() => (state.value?.ego.speed ?? 0) > 0.1 ? 'Running' : 'Stopped')
 
   // ---- 视图实例（组件注册） ----
@@ -378,10 +329,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     driverView.value = v
   }
   function registerLidar(v: LidarView | null) {
-    if (lidarView.value === v) return
-    // A pending frame belongs to the old viewport. Closing its connection
-    // releases the ACK gate before registering a replacement viewport.
-    stopCarlaLidar()
     lidarView.value = v
   }
   function setWebglError(msg: string) {
@@ -403,7 +350,14 @@ export const useSimulationStore = defineStore('simulation', () => {
   const colorMode = ref<LidarColorMode>('distance')
   // P10：完整草稿环境（EnvironmentDraft，见 scene.ts）；雨/雾/雪独立量值，
   // 不再由 weather 自动派生（A75）。
-  const env = ref<EnvironmentDraft>({ ...ENVIRONMENT_DRAFT_DEFAULTS })
+  const observedEnvironment = ref<EnvironmentDraft>({ ...ENVIRONMENT_DRAFT_DEFAULTS })
+  // A Run observation or replay must never overwrite a local environment edit.
+  const draftEnvironment = ref<EnvironmentDraft | null>(null)
+  const env = computed({
+    get: () => draftEnvironment.value ?? observedEnvironment.value,
+    set: (draft: EnvironmentDraft) => { draftEnvironment.value = draft },
+  })
+  function clearDraftEnvironment() { draftEnvironment.value = null }
   // P04：网格/坐标轴开关（工具栏接线，默认关闭）。
   const showGrid = ref(false)
   const showAxes = ref(false)
@@ -415,10 +369,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     showAxes.value = v
     driverView.value?.setAxesVisible(v)
   }
-
-  // ---- CARLA 摄像头画面 ----
-  const camSrc = ref('')
-  const carlaCamOk = ref(false)
 
   // ---- 运行时日志（底部“日志”页签；上限 200 条） ----
   const logs = ref<RuntimeLogEntry[]>([])
@@ -437,7 +387,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   // ---- Run 参与者提供方（P09，工作站 store 注册） ----
-  // 工作站持有草稿参与者（新增/编辑）；仿真 store 在每次启动/重启
+  // 工作站持有草稿参与者（新增/编辑）；仿真 store 在每次启动
   // Run 时调用它，把“草稿新增 + 实时参与者上的草稿编辑”合并成
   // run-start 配置发给后端。回调模式与 setSceneEditHandler 相同，
   // 避免仿真 store import 工作站 store 造成循环依赖。
@@ -470,8 +420,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     }
   }
   async function refreshRunState() {
+    if (engine.value?.adapter === 'carla-gateway' || replayActive.value) return
+    const source = runtimeSourceKey()
     try {
-      applyState(await api.getRunState())
+      const snapshot = await api.getRunState()
+      if (source === runtimeSourceKey()) applyState(snapshot)
     } catch { /* keep last state */ }
   }
   /** 创建 Run（绑定快照 → READY；precheck 失败时记录停在 CREATED 并带全部 issues）。 */
@@ -523,7 +476,6 @@ export const useSimulationStore = defineStore('simulation', () => {
             participants: runParticipants(),
           })
       applyRunRecord(record)
-      if (record.runId) openWs(record.runId)
       await refreshRunState()
       return record
     } catch (e) {
@@ -580,23 +532,6 @@ export const useSimulationStore = defineStore('simulation', () => {
       return null
     }
   }
-  /** 重启复用绑定快照与配置（A70），不接受新快照。 */
-  async function restartRunRecord(): Promise<RunRecord | null> {
-    // P15：开始新的实时 Run 时自动退出回放模式。
-    exitReplay()
-    lastError.value = ''
-    try {
-      const record = await api.restartRun()
-      applyRunRecord(record)
-      emergency.value = false
-      if (record.runId) openWs(record.runId)
-      await refreshRunState()
-      return record
-    } catch (e) {
-      lastError.value = e instanceof Error ? e.message : String(e)
-      return null
-    }
-  }
   /** 重试 FAILED 的 Run（FAILED → VALIDATING → … → READY）。 */
   async function retryRunRecord(): Promise<RunRecord | null> {
     // P15：开始新的实时 Run 时自动退出回放模式。
@@ -616,45 +551,21 @@ export const useSimulationStore = defineStore('simulation', () => {
       return null
     }
   }
-  /** 手动触发等待中的 manual 参与者（仅 RUNNING/PAUSED）。 */
-  async function triggerParticipant(participantId: string): Promise<boolean> {
-    lastError.value = ''
-    try {
-      const res = await api.triggerParticipant(participantId)
-      applyRunRecord(res.run)
-      await refreshRunState()
-      log('info', `已手动触发参与者 ${participantId}`)
-      return true
-    } catch (e) {
-      lastError.value = e instanceof Error ? e.message : String(e)
-      return false
-    }
-  }
 
   // ---- 内部句柄 ----
-  let ws: RunWsClient | null = null
   let pollTimer: ReturnType<typeof setTimeout> | null = null
   let engineTimer: ReturnType<typeof setTimeout> | null = null
   let fpsRaf = 0
-  let camTimer: ReturnType<typeof setInterval> | null = null
-  let lastCamFrameAt = 0
-  let lidarStream: LidarBinaryClient | null = null
   let runtimeActive = false
-  let runtimeStopped = false
+  let observation: AbortController | null = null
   let engineObservationInFlight = false
   let stateObservationInFlight = false
-  let wsRunId: string | null = null
-  const lidarStreamState = ref<LidarStreamState>('closed')
-  const lidarStreamReason = ref('')
-  function getLidarTransportStats() {
-    return lidarStream ? { ...lidarStream.stats } : { received: 0, receivedHz: 0, coalesced: 0, rejected: 0, bytes: 0, lastReceiveAt: 0 }
-  }
 
   /** 环境合并（P10）：新字段后端缺失时保留既有值（CARLA 适配器不回传
-   *  这些键，见 A77），不回退默认值。实时与回放共用。 */
+   *  这些键，见 A77），不回退默认值。回放环境只读归档帧，不写入草稿。 */
   function applyEnvironment(e: RunState['environment']) {
-    env.value = {
-      ...env.value,
+    observedEnvironment.value = {
+      ...observedEnvironment.value,
       weather: e.weather,
       friction: e.friction,
       timeOfDay: e.timeOfDay,
@@ -668,12 +579,12 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   function applyState(s: RunState) {
-    // P15：回放模式下实时快照不得覆盖回放帧（WS/轮询/重同步均经此口）。
+    // P15：回放模式下实时快照不得覆盖回放帧。
     if (replayActive.value) return
     // Gateway lifecycle snapshots may have a clock and no measured vehicle.
     if (!s.ego) { state.value = null; return }
     state.value = s
-    // P14：快照里的事件进时间轴（WS 单条事件与快照重复出现时按 id 去重）。
+    // P14：快照里的事件进时间轴（按 id 去重）。
     mergeSimEvents(s.events)
     if (s.environment) applyEnvironment(s.environment)
     if (s.controlMode) controlMode.value = s.controlMode
@@ -684,7 +595,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   }
 
   async function retryConnect() {
-    await observeRuntime(runtimeEpoch)
+    await observeRuntime(runtimeEpoch, true)
   }
 
   // Opening a workstation observes the existing engine/session. It must not
@@ -693,42 +604,31 @@ export const useSimulationStore = defineStore('simulation', () => {
   function runtimeSourceKey() {
     return `${engine.value?.adapter ?? ''}:${runRecord.value?.id ?? ''}:${runId.value ?? ''}`
   }
-  function closeRuntimeWs() {
-    const previous = ws
-    ws = null; wsRunId = null
-    previous?.close()
-    wsOpen.value = false; wsReconnecting.value = false
-  }
   function clearObservedRun() {
-    closeRuntimeWs()
     state.value = null; runRecord.value = null; runId.value = null
-    sensorScan.value = null; sensorScanStatus.value = 'idle'; sensorScanError.value = ''
     latencyMs.value = null
   }
+  // The gateway reports the Run record in /engine/status. Only the legacy
+  // CARLA adapter exposes measured ego frames via /engine/run/state.
+  function canPollRuntimeState() {
+    return engine.value?.adapter === 'carla' && connected.value && !!runId.value && !replayActive.value
+  }
   function scheduleRuntimeState(epoch: number) {
-    if (!runtimeActive || epoch !== runtimeEpoch || pollTimer) return
-    pollTimer = setTimeout(async () => {
+    if (!runtimeActive || epoch !== runtimeEpoch || pollTimer || !canPollRuntimeState()) return
+    pollTimer = setTimeout(() => {
       pollTimer = null
-      if (!runtimeActive || epoch !== runtimeEpoch) return
-      // An initial state read may still be pending; its finally schedules the
-      // next poll. Never queue another request behind a slow one.
-      if (stateObservationInFlight) return
-      if (!connected.value || !runId.value || wsOpen.value || replayActive.value) {
-        scheduleRuntimeState(epoch); return
-      }
-      await observeRuntimeState(epoch)
+      void observeRuntimeState(epoch)
     }, 500)
   }
   async function observeRuntimeState(epoch: number) {
-    if (!runtimeActive || epoch !== runtimeEpoch || stateObservationInFlight
-      || !connected.value || !runId.value || replayActive.value) return
+    if (!runtimeActive || epoch !== runtimeEpoch || stateObservationInFlight || !canPollRuntimeState()) return
     const source = runtimeSourceKey(), expectedRun = runId.value
     const started = performance.now()
     stateObservationInFlight = true
     try {
-      const snapshot = await api.getRunState()
+      const snapshot = await api.getRunState(observation?.signal)
       if (!runtimeActive || epoch !== runtimeEpoch || source !== runtimeSourceKey()
-        || snapshot.runId !== expectedRun || replayActive.value) return
+        || snapshot.runId !== expectedRun || !canPollRuntimeState()) return
       latencyMs.value = Math.round(performance.now() - started)
       applyState(snapshot)
     } catch { /* keep the last state only while its source is still current */ }
@@ -744,12 +644,12 @@ export const useSimulationStore = defineStore('simulation', () => {
       void observeRuntime(epoch)
     }, 2000)
   }
-  async function observeRuntime(epoch: number) {
+  async function observeRuntime(epoch: number, refresh = false) {
     if (!runtimeActive || epoch !== runtimeEpoch || engineObservationInFlight) return
     const previousSource = runtimeSourceKey()
     engineObservationInFlight = true
     try {
-      const current = await api.getEngineStatus()
+      const current = await api.getEngineStatus(observation?.signal)
       if (!runtimeActive || epoch !== runtimeEpoch || previousSource !== runtimeSourceKey()) return
       const confirmed = current.adapter === 'carla' || current.adapter === 'carla-gateway'
       const next = confirmed && ['carla', 'carla-gateway'].includes(current.runRecord?.engine ?? '') ? current.runRecord : null
@@ -764,10 +664,9 @@ export const useSimulationStore = defineStore('simulation', () => {
         if (!next) clearObservedRun()
         else {
           applyRunRecord(next)
-          if (connected.value && next.runId) {
-            if (!ws || wsRunId !== next.runId) openWs(next.runId)
-            if (!wsOpen.value) await observeRuntimeState(epoch)
-          } else closeRuntimeWs()
+          if (canPollRuntimeState() && (refresh || previousSource !== nextSource || !pollTimer)) {
+            await observeRuntimeState(epoch)
+          }
         }
       }
     } catch (e) {
@@ -777,89 +676,11 @@ export const useSimulationStore = defineStore('simulation', () => {
       log('error', `读取现有引擎状态失败：${lastError.value}`)
     } finally {
       engineObservationInFlight = false
+      if (!canPollRuntimeState() && pollTimer) {
+        clearTimeout(pollTimer)
+        pollTimer = null
+      }
       scheduleRuntimeEngine(runtimeEpoch)
-    }
-  }
-
-  function openWs(id: string) {
-    closeRuntimeWs()
-    const client = new RunWsClient(id), epoch = runtimeEpoch
-    ws = client; wsRunId = id
-    const current = () => ws === client && epoch === runtimeEpoch && runId.value === id
-    client.onSnapshot = (s) => { if (current() && s.runId === id) applyState(s) }
-    client.onStatus = (open) => {
-      if (!current()) return
-      wsOpen.value = open
-    }
-    // P14：单条事件消息（之前已解析但未接线，事件被丢弃）。
-    // P15：回放时 WS 事件不得并入实时 feed。
-    client.onEvent = (m) => {
-      if (current() && m.type === 'event' && m.runId === id && !replayActive.value) mergeSimEvents([m.payload as SimEvent])
-    }
-    // P14：sequence 不连续 → 缺失帧计数 + 警告日志（不补造数据）。
-    client.onGap = (gap: WsGapInfo) => {
-      if (!current()) return
-      wsMissedFrames.value += gap.count
-      log('warn', `WS 遥测缺失 ${gap.count} 帧（seq ${gap.from}–${gap.to}），已标记缺失、不补造`)
-    }
-    // P14：重连 resync → 用当前状态 + Run 记录重同步；漏掉的事件并入
-    // feed；missedCount 与本端 onGap 的计数是同一缺口的两面，只记
-    // 日志，不重复累加到 wsMissedFrames。
-    client.onResync = (info: WsResyncInfo) => {
-      // P15：回放时重连不得覆盖回放帧（applyState 本身也有守卫）。
-      if (!current() || replayActive.value || info.runId !== id || info.payload.state.runId !== id
-        || (info.runRecord?.runId && info.runRecord.runId !== id)) return
-      applyState(info.payload.state)
-      if (info.runRecord) applyRunRecord(info.runRecord)
-      mergeSimEvents(info.missedEvents)
-      log('info', `WS 重连已重同步：缺失 ${info.missedCount ?? '未知'} 帧，补回 ${info.missedEvents.length} 个事件`)
-    }
-    client.onConnectionState = (connState) => {
-      if (!current()) return
-      wsReconnecting.value = connState === 'reconnecting'
-      if (connState === 'reconnecting') log('warn', 'WS 连接中断——重连中')
-    }
-    client.connect()
-  }
-
-  /** P14：用户点的“立即重连”（忽略退避等待，马上再连一次）。 */
-  function reconnectNow() {
-    if (ws) ws.reconnectNow()
-    else if (runId.value) openWs(runId.value)
-  }
-
-  // ---- P14 传感器数据面板：真实扫描接口（P11 同款，不编造） ----
-  /** 刷新一次传感器扫描（仅 RUNNING/PAUSED；未运行时不发请求，面板显示“未运行”）。 */
-  async function refreshSensorScan() {
-    if (runState.value !== 'RUNNING' && runState.value !== 'PAUSED') {
-      sensorScan.value = null
-      sensorScanStatus.value = 'idle'
-      sensorScanError.value = ''
-      return
-    }
-    sensorScanStatus.value = 'loading'
-    sensorScanError.value = ''
-    try {
-      const data = await api.scanSensors({})
-      sensorScan.value = data ?? null
-      sensorScanStatus.value = data ? 'ready' : 'error'
-      if (!data) sensorScanError.value = '无数据'
-    } catch (e) {
-      sensorScan.value = null
-      sensorScanStatus.value = 'error'
-      sensorScanError.value = e instanceof Error ? e.message : '接口失败'
-    }
-  }
-  /** 传感器页签激活且运行时每 2 s 自动刷新；否则停掉（不空转请求）。 */
-  function startSensorPolling() {
-    if (sensorTimer) return
-    void refreshSensorScan()
-    sensorTimer = setInterval(() => void refreshSensorScan(), 2000)
-  }
-  function stopSensorPolling() {
-    if (sensorTimer) {
-      clearInterval(sensorTimer)
-      sensorTimer = null
     }
   }
 
@@ -874,8 +695,6 @@ export const useSimulationStore = defineStore('simulation', () => {
       else if (!runRecord.value) lastError.value = '请在 CARLA 仿真工作站创建 Run'
       else if (canStart.value) await startRunRecord()
       else lastError.value = runDisabledReason('start')
-      const s = await api.getRunState()
-      applyState(s)
     } catch (e) {
       lastError.value = String(e)
     }
@@ -885,8 +704,6 @@ export const useSimulationStore = defineStore('simulation', () => {
       if (canPause.value) await pauseRun()
       else if (canResume.value) await resumeRun()
       else lastError.value = runDisabledReason(isPaused.value ? 'resume' : 'pause')
-      const s = await api.getRunState()
-      applyState(s)
     } catch (e) {
       lastError.value = String(e)
     }
@@ -895,8 +712,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     try {
       if (canStep.value) await stepRun()
       else lastError.value = runDisabledReason('step')
-      const s = await api.getRunState()
-      applyState(s)
     } catch (e) {
       lastError.value = String(e)
     }
@@ -905,21 +720,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     try {
       if (canStop.value) await stopRun()
       else lastError.value = runDisabledReason('stop')
-      const s = await api.getRunState()
-      applyState(s)
-    } catch (e) {
-      lastError.value = String(e)
-    }
-  }
-  async function onRestart(markDirty = false) {
-    try {
-      if (!canRestart.value) {
-        lastError.value = runDisabledReason('restart')
-        return
-      }
-      const r = await restartRunRecord()
-      if (!r) return
-      if (markDirty) notifySceneEdit()
     } catch (e) {
       lastError.value = String(e)
     }
@@ -951,33 +751,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     driverView.value?.setMode(m)
   }
 
-  async function setControlMode(m: string) {
-    controlMode.value = m
-    try {
-      await api.setVehicleControl({ mode: m })
-    } catch (e) {
-      lastError.value = String(e)
-    }
-  }
-  async function setVelocityLimit(v: number) {
-    velocityLimit.value = v
-    try {
-      await api.setVehicleControl({ targetSpeed: v })
-    } catch (e) {
-      lastError.value = String(e)
-    }
-  }
-  async function setEnv(patch: Partial<EnvironmentDraft>) {
-    env.value = { ...env.value, ...patch }
-    try {
-      // P10：直接发送完整草稿环境（雨/雾/雪独立量值，不再由 weather 派生，A75）。
-      await api.setEnvironment({ ...env.value })
-      notifySceneEdit()
-    } catch (e) {
-      lastError.value = String(e)
-      throw e
-    }
-  }
   function setRoute() {
     routeSet.value = true
   }
@@ -985,20 +758,11 @@ export const useSimulationStore = defineStore('simulation', () => {
     emergency.value = true
     try {
       await api.stopRun()
-      const s = await api.getRunState()
-      applyState(s)
+      await refreshRunState()
       emergency.value = true
       log('warn', '紧急停止（MRM Active）：Run 已停止')
     } catch (e) {
       lastError.value = String(e)
-    }
-  }
-  async function clearEmergency() {
-    emergency.value = false
-    try {
-      await onRestart()
-    } catch {
-      /* stay cleared locally if backend down */
     }
   }
   function takeScreenshot() {
@@ -1010,82 +774,12 @@ export const useSimulationStore = defineStore('simulation', () => {
     a.click()
   }
 
-  // ---- CARLA 模式：实时摄像头 + 真实 LiDAR 点云 ----
-  function pollCamera() {
-    if (!isCarlaRunning.value) {
-      stopCarlaCamera()
-      return
-    }
-    if (Date.now() - lastCamFrameAt > 2000) carlaCamOk.value = false
-    camSrc.value = `/api/v1/engine/carla/camera?t=${Date.now()}`
-  }
-  function startCarlaCamera() {
-    if (runtimeStopped || camTimer) return
-    lastCamFrameAt = 0
-    carlaCamOk.value = false
-    camTimer = setInterval(pollCamera, 125)
-    pollCamera()
-  }
-  function stopCarlaCamera() {
-    if (camTimer) {
-      clearInterval(camTimer)
-      camTimer = null
-    }
-    carlaCamOk.value = false
-    camSrc.value = ''
-  }
-  function onCamLoad() {
-    lastCamFrameAt = Date.now()
-    carlaCamOk.value = true
-  }
-
-  function startCarlaLidar() {
-    if (runtimeStopped || lidarStream || !lidarView.value || !connected.value || !isCarla.value || replayActive.value) return
-    const stream = new LidarBinaryClient()
-    lidarStream = stream
-    lidarView.value.setExternalMode(true)
-    lidarView.value.setFrameConsumedHandler(sequence => stream.acknowledge(sequence))
-    stream.onFrame = frame => {
-      if (lidarStream !== stream) return
-      const view = lidarView.value
-      if (view) view.setExternalBinaryFrame(frame.points, frame)
-      else stream.acknowledge(frame.sequence)
-    }
-    stream.onReset = () => {
-      if (lidarStream === stream) lidarView.value?.clearExternalFrame()
-    }
-    stream.onStatus = (status, reason) => {
-      if (lidarStream !== stream) return
-      lidarStreamState.value = status
-      lidarStreamReason.value = reason || ''
-    }
-    stream.connect()
-  }
-  function stopCarlaLidar() {
-    const stream = lidarStream
-    lidarStream = null
-    stream?.close()
-    lidarStreamState.value = 'closed'; lidarStreamReason.value = ''
-    lidarView.value?.setFrameConsumedHandler?.(null)
-    if (isCarla.value && !replayActive.value) lidarView.value?.clearExternalFrame()
-    else lidarView.value?.exitExternalMode()
-  }
-
-  watch(isCarlaRunning, (on) => {
-    if (on) startCarlaCamera()
-    else stopCarlaCamera()
-  })
-  watch([isCarla, connected, replayActive, lidarView], ([carla, online, replaying, view]) => {
-    if (carla && online && !replaying && view) startCarlaLidar()
-    else stopCarlaLidar()
-  })
-
   // ---- 运行时生命周期（工作站外壳挂载/卸载时调用） ----
   function startRuntime() {
     if (runtimeActive) return
-    runtimeActive = true; runtimeStopped = false
+    runtimeActive = true
+    observation = new AbortController()
     const epoch = ++runtimeEpoch
-    closeRuntimeWs()
     const raf =
       typeof requestAnimationFrame === 'function'
         ? requestAnimationFrame
@@ -1103,15 +797,14 @@ export const useSimulationStore = defineStore('simulation', () => {
       fpsRaf = raf(tick)
     }
     fpsRaf = raf(tick)
-    // Both GET loops are completion-driven and keep at most one in flight.
-    scheduleRuntimeState(epoch)
-    // A remount may reuse unchanged CARLA/view state, so no watcher would fire.
-    startCarlaLidar()
     void observeRuntime(epoch)
   }
 
   function stopRuntime() {
-    runtimeActive = false; runtimeStopped = true; runtimeEpoch++
+    pauseReplay()
+    runtimeActive = false; runtimeEpoch++
+    observation?.abort()
+    observation = null
     if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(fpsRaf)
     else clearTimeout(fpsRaf)
     fpsStats.reset()
@@ -1120,10 +813,6 @@ export const useSimulationStore = defineStore('simulation', () => {
     if (pollTimer) clearTimeout(pollTimer)
     if (engineTimer) clearTimeout(engineTimer)
     pollTimer = null; engineTimer = null
-    stopCarlaCamera()
-    stopCarlaLidar()
-    stopSensorPolling()
-    closeRuntimeWs()
   }
 
   return {
@@ -1144,35 +833,21 @@ export const useSimulationStore = defineStore('simulation', () => {
     canResume,
     canStep,
     canStop,
-    canRestart,
     canRetry,
     canCreateRun,
-    manualWaiting,
-    canTriggerManual,
     runDisabledReason,
     fps,
     fpsMin,
     fpsLow,
     simTime,
     latencyMs,
-    wsOpen,
     isPaused,
-    // P14：实时监控（计划时长 / 事件 feed / 断线重连 / 传感器扫描）
+    // P14：实时监控（计划时长 / 事件 feed）
     durationSec,
     monitorEvents,
-    wsReconnecting,
-    wsMissedFrames,
     selectedMonitorEvent,
-    sensorScan,
-    sensorScanStatus,
-    sensorScanError,
-    reconnectNow,
-    refreshSensorScan,
-    startSensorPolling,
-    stopSensorPolling,
     selectMonitorEvent,
     isCarla,
-    isCarlaRunning,
     engineLabel,
     brandTag,
     driverBadge,
@@ -1191,15 +866,12 @@ export const useSimulationStore = defineStore('simulation', () => {
     pointSize,
     colorMode,
     env,
+    observedEnvironment,
+    clearDraftEnvironment,
     showGrid,
     showAxes,
     setGridVisible,
     setAxesVisible,
-    camSrc,
-    carlaCamOk,
-    lidarStreamState,
-    lidarStreamReason,
-    getLidarTransportStats,
     logs,
     // 视图实例
     driverView,
@@ -1213,19 +885,13 @@ export const useSimulationStore = defineStore('simulation', () => {
     onPauseResume,
     onStep,
     onStop,
-    onRestart,
     applyTraffic,
     applyTimeScale,
     onFollowToggle,
     setCameraMode,
-    setControlMode,
-    setVelocityLimit,
-    setEnv,
     setRoute,
     confirmEmergency,
-    clearEmergency,
     takeScreenshot,
-    onCamLoad,
     setSceneEditHandler,
     setRunParticipantsProvider,
     setRunScenarioProvider,
@@ -1236,9 +902,7 @@ export const useSimulationStore = defineStore('simulation', () => {
     resumeRun,
     stepRun,
     stopRun,
-    restartRunRecord,
     retryRunRecord,
-    triggerParticipant,
     // P15：回放
     replayActive,
     replayList,

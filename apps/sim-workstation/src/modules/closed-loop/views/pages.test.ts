@@ -3,7 +3,6 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { api } from '../../../api'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
-import { readBsm } from '../../cloud-control/services/bsm'
 import ClosedLoopView from './ClosedLoopView.vue'
 import CloudControlView from '../../cloud-control/views/CloudControlView.vue'
 import { getPrecisionReport } from '../services/precision'
@@ -13,7 +12,6 @@ vi.mock('../../../api', () => ({
     createRun: vi.fn(), startRun: vi.fn(), pauseRun: vi.fn(), resumeRun: vi.fn(), stopRun: vi.fn(), retryRun: vi.fn() },
   getApiActor: vi.fn(() => null),
 }))
-vi.mock('../../cloud-control/services/bsm', () => ({ readBsm: vi.fn(), readBsmExport: vi.fn() }))
 vi.mock('../services/precision', () => ({ getPrecisionReport: vi.fn() }))
 const wrappers: VueWrapper[] = []
 const globals = { plugins: [ElementPlus], stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } }
@@ -37,6 +35,7 @@ describe('多页闭环与云控独立视图', () => {
     vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'carla', connected: true, runRecord: record }))
     vi.mocked(api.getRunState).mockResolvedValue(fakeRunState({ runId: record.runId! }))
     const page = mount(ClosedLoopView, { global: globals }); wrappers.push(page); await flushPromises()
+    expect(page.find('[data-testid="closed-loop-restart"]').exists()).toBe(false)
     await page.get('[data-testid="closed-loop-pause"]').trigger('click'); await flushPromises()
     expect(api.pauseRun).toHaveBeenCalledTimes(1)
     expect(page.get('[data-testid="closed-loop-run-state"]').text()).toBe('运行中')
@@ -53,17 +52,26 @@ describe('多页闭环与云控独立视图', () => {
     expect(page.text()).toContain('当前 CARLA Run 的传感器精度尚无标定实测')
     expect(page.text()).not.toContain('后端步进平均计算耗时')
   })
-  it('云控从真实接口显示零值，注入与下行捕获明确未接入', async () => {
-    vi.mocked(api.getEngineStatus).mockResolvedValue(fakeEngineStatus({ adapter: 'carla', connected: true, runRecord: fakeRunRecord() }))
-    vi.mocked(readBsm).mockResolvedValue({ vehicleIds: ['ego'], count: 1, records: [{ vehicleId: 'ego', frameId: 1, simTime: 0, x: 0, y: 0, speed: 0, accel: 0, headingDeg: 0 }] })
-    const page = mount(CloudControlView, { global: globals }); wrappers.push(page); await flushPromises()
-    expect(page.get('[data-testid="cloud-control-view"]').text()).toContain('引擎适配器缓冲报文')
-    expect(page.text()).toContain('0.000'); expect(page.text()).toContain('外部云控BSM注入')
-    expect(page.text()).toContain('各VUT协同调度指令捕获'); expect(page.text()).toContain('未接入')
-    expect(page.get('[data-testid="cloud-control-coverage"]').text()).toContain('Run归属与四车同时运行均未验证')
-    expect(page.get('[data-testid="cloud-control-attribution"]').text()).toContain('Run归属未提供，未验证')
-    expect(page.text()).toContain('观察上下文 Run（非报文归属）')
-    expect(page.text()).not.toContain('可归属于当前会话')
-    expect(api.startRun).not.toHaveBeenCalled()
+  it('云控标明接入边界，不请求退役 BSM 或启动引擎', async () => {
+    vi.useFakeTimers()
+    const fetch = vi.fn()
+    vi.stubGlobal('fetch', fetch)
+    try {
+      const page = mount(CloudControlView, { global: globals })
+      wrappers.push(page)
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(page.get('[data-testid="cloud-control-view"]').text()).toContain('合成报文服务已停用')
+      expect(page.text()).toContain('外部云控BSM注入')
+      expect(page.text()).toContain('各VUT协同调度指令捕获')
+      expect(page.text()).toContain('未接入')
+      expect(page.get('a[href="/sim-workstation"]').text()).toContain('CARLA')
+      expect(page.get('a[href="/data-center"]').text()).toContain('数据中心')
+      expect(fetch).not.toHaveBeenCalled()
+      expect(api.getEngineStatus).not.toHaveBeenCalled()
+      expect(api.startRun).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+      vi.useRealTimers()
+    }
   })
 })

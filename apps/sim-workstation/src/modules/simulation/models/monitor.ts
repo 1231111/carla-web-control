@@ -1,13 +1,12 @@
 /**
  * src/modules/simulation/models/monitor.ts — P14 实时监控模型（纯函数，可单元测试）。
  *
- * 事件时间轴的数据源：仿真事件（碰撞/近碰/红绿灯/手动触发，来自 WS 与快照）
+ * 事件时间轴的数据源：仿真事件（碰撞/近碰/红绿灯/手动触发，来自运行状态快照）
  * 与 Run 状态转换（P13 history）合并成一条按观测顺序排列的 feed。
  * 关键诚实性规则：
- * - 事件按 id 去重（WS 单条事件与快照里的最后 20 条会重复出现）；
+ * - 事件按 id 去重（连续快照中的历史事件会重复出现）；
  * - CARLA 事件没有 id/frame（只有 seq/type/message/time），id 由 seq 派生、
  *   frame 为 null，绝不编造；
- * - 缺失的 WS 帧只计数、不补造（见 api.ts RunWsClient）。
  */
 import type { CurvePoint } from './types'
 import type { RunStateTransition, SimEvent } from '../../../api'
@@ -26,7 +25,7 @@ export interface MonitorEvent {
   /** 事件类型：collision / near_miss / traffic_light / manual_trigger / run:<STATE> 等。 */
   type: string
   message: string
-  /** 后端事件 seq（有则用于 resync 补漏与去重辅助）。 */
+  /** 后端事件 seq（用于跨快照去重）。 */
   seq?: number
 }
 

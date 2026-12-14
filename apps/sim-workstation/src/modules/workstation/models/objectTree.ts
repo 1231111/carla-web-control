@@ -198,7 +198,7 @@ export function buildObjectTree(
           key === 'camera'
             ? `Camera · ${state?.sensors.camera ?? '—'}`
             : key === 'lidar'
-              ? `LiDAR · ${state?.sensors.lidar ?? '—'}${opts.isCarla ? '（真实点云）' : '（草稿配置）'}`
+              ? `LiDAR · ${state?.sensors.lidar ?? '—'}（草稿配置）`
               : `Radar · ${state?.sensors.radar ?? '—'}`
         const mount = sensorMounts.get(`sensor-${key}`)
         const mountSuffix =

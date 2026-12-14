@@ -2,8 +2,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import AdminLayout from './app/layout/AdminLayout.vue'
 import NotFoundView from './app/views/NotFoundView.vue'
-import DashboardView from './modules/dashboard/views/DashboardView.vue'
-import { ADMIN_NAV_ITEMS } from './app/layout/nav'
+import { ADMIN_NAV_ITEMS, DASHBOARD_NAV } from './app/layout/nav'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -14,6 +13,7 @@ declare module 'vue-router' {
     standalone?: boolean
   }
 }
+const DashboardView = () => import('./modules/dashboard/views/DashboardView.vue')
 const resourceView = () => import('./modules/resource-library/views/ResourceLibraryView.vue')
 const evaluationView = () => import('./modules/evaluation/views/EvaluationView.vue')
 const tasksView = () => import('./modules/tasks/views/TasksView.vue')
@@ -41,7 +41,7 @@ const pageProps: Record<string, Record<string, string>> = {
 }
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
-    meta: { title: '管理首页', module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
+    meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
   ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => item.module === 'simulation' ? {
     path: item.path.slice(1), name: item.name, redirect: '/sim-workstation',
     meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },

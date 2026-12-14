@@ -27,7 +27,7 @@ onBeforeUnmount(() => live.release())
 <template>
   <div class="live-workstation" data-testid="live-workstation">
     <header class="live-topbar">
-      <div class="live-title"><RouterLink to="/" class="return-link" aria-label="返回管理平台">‹ 管理平台</RouterLink><strong>仿真工作站</strong></div>
+      <div class="live-title"><RouterLink to="/" class="return-link" aria-label="返回仿真工作台">‹ 仿真工作台</RouterLink><strong>仿真工作站</strong></div>
       <nav class="live-page-links" aria-label="仿真功能">
         <button v-for="item in controlSections" :key="item.id" type="button"
           :data-testid="item.id === 'driving' ? 'live-controls-toggle' : 'live-config-' + item.id"
