@@ -1,0 +1,581 @@
+{
+  "original": {
+    "archiveSha256": "175b7566dffcae2cad581de424cab6cdcc62cc73ecc92598234beeb772a853af",
+    "blueprintId": "vehicle.tesla.model3",
+    "commands": 11630,
+    "completed": 120,
+    "directionalPeakG": {
+      "0.1": {
+        "maximum": 0.06477156662514451,
+        "mean": 0.06340073283547938,
+        "minimum": 0.06107868345471632,
+        "n": 30
+      },
+      "0.2": {
+        "maximum": 0.12949023952976424,
+        "mean": 0.1267858936891163,
+        "minimum": 0.12216783083809228,
+        "n": 30
+      }
+    },
+    "enginePid": 26484,
+    "frozenSha256": "959f87a9ee7ae755ed9f68476467007075098149778ea985634789599c235315",
+    "lateralCovered": 0,
+    "longitudinal": {
+      "acceleration-20-accelerationTimeS": {
+        "maximum": 1.6603136617036645,
+        "mean": 1.6603136617036642,
+        "minimum": 1.6603136617036645,
+        "n": 5
+      },
+      "acceleration-40-accelerationTimeS": {
+        "maximum": 3.290606243069058,
+        "mean": 3.290606243069058,
+        "minimum": 3.290606243069058,
+        "n": 5
+      },
+      "acceleration-60-accelerationTimeS": {
+        "maximum": 4.963270388835265,
+        "mean": 4.963270388835265,
+        "minimum": 4.963270388835265,
+        "n": 5
+      },
+      "brake-20-stoppingDistanceM": {
+        "maximum": 4.300489482501669,
+        "mean": 4.300489482501669,
+        "minimum": 4.300489482501669,
+        "n": 5
+      },
+      "brake-40-stoppingDistanceM": {
+        "maximum": 15.112823786867176,
+        "mean": 15.112823786867176,
+        "minimum": 15.112823786867176,
+        "n": 5
+      },
+      "brake-60-stoppingDistanceM": {
+        "maximum": 31.494400239555087,
+        "mean": 31.494400239555084,
+        "minimum": 31.494400239555087,
+        "n": 5
+      },
+      "coast-20-coastTimeS": {
+        "maximum": 3.7846278536689115,
+        "mean": 3.784627853668911,
+        "minimum": 3.7846278536689115,
+        "n": 5
+      },
+      "coast-40-coastTimeS": {
+        "maximum": 3.9174056080844895,
+        "mean": 3.917405608084489,
+        "minimum": 3.9174056080844895,
+        "n": 5
+      },
+      "coast-60-coastTimeS": {
+        "maximum": 3.888526839981483,
+        "mean": 3.888526839981483,
+        "minimum": 3.888526839981483,
+        "n": 5
+      },
+      "emergency-20-stoppingDistanceM": {
+        "maximum": 2.2610917151955383,
+        "mean": 2.2610917151955383,
+        "minimum": 2.2610917151955383,
+        "n": 5
+      },
+      "emergency-40-stoppingDistanceM": {
+        "maximum": 7.513764276827844,
+        "mean": 7.513764276827844,
+        "minimum": 7.513764276827844,
+        "n": 5
+      },
+      "emergency-60-stoppingDistanceM": {
+        "maximum": 15.617284527561171,
+        "mean": 15.617284527561171,
+        "minimum": 15.617284527561171,
+        "n": 5
+      }
+    },
+    "manifestSha256": "1c316b807f26d5d2d81482c0ab9c02cbd9f2edaf5874eb565688d68122f9434a",
+    "maxAbsFinalYawRateDegS": {
+      "slalom": 0.0007679142872802913,
+      "steady": 0.0007586213178001344,
+      "step": 0.0008251339313574135
+    },
+    "maxControlReadbackError": 2.934455123337898e-08,
+    "maxInitialErrorKph": 0.47455672278221783,
+    "maxTimeResidualS": 1.1920928955078125e-07,
+    "preflight": {
+      "commitAvailableBytes": 24052150272,
+      "minCommitGiB": 10,
+      "minPhysicalGiB": 8,
+      "physicalBytes": 15304179712
+    },
+    "productionAccepted": false,
+    "referenceCount": 0,
+    "runId": "38c91dcb65e441239acb094365b38c8b",
+    "samples": 11750,
+    "softwareSha256": "016739e092bf4b3bad9abb64b3c5db00a5609062e672c17b0420c503669de4fb",
+    "status": "blocked",
+    "weatherReadback": {
+      "fog_density": 0.0,
+      "precipitation": 0.0,
+      "precipitation_deposits": 0.0,
+      "sun_altitude_angle": 60.0,
+      "wetness": 0.0
+    },
+    "worldId": "10661835460784124026",
+    "writeRollbackPairs": 0,
+    "yawDifferenceRmseDegS": {
+      "slalom": 0.07876945062334847,
+      "steady": 0.038354029642384706,
+      "step": 0.07282261523042702
+    }
+  },
+  "parameters": {
+    "archiveSha256": "e9b25d2e8107afd03b84e1dde93950afbefb1a4152ab2e06b1671350aa67cf98",
+    "blueprintId": "vehicle.tesla.model3",
+    "commands": 66,
+    "completed": 2,
+    "directionalPeakG": {},
+    "enginePid": 18440,
+    "frozenSha256": "a888d9c3262c012e4a59b83da853a56b2b166b5310c96ce3df43eab67887f741",
+    "lateralCovered": 0,
+    "longitudinal": {
+      "brake-20-stoppingDistanceM": {
+        "maximum": 4.564998677330758,
+        "mean": 4.564998677330758,
+        "minimum": 4.564998677330758,
+        "n": 1
+      },
+      "emergency-20-stoppingDistanceM": {
+        "maximum": 2.344827017460761,
+        "mean": 2.344827017460761,
+        "minimum": 2.344827017460761,
+        "n": 1
+      }
+    },
+    "manifestSha256": "dc6dfdeb262d67862d6a80d9396a7b6482d9547e22dffa7d468e379c3bf0aa23",
+    "maxAbsFinalYawRateDegS": {},
+    "maxControlReadbackError": 2.7563862081692037e-08,
+    "maxInitialErrorKph": 0.3984353992481289,
+    "maxTimeResidualS": 3.054738062502338e-08,
+    "preflight": {
+      "commitAvailableBytes": 24239816704,
+      "minCommitGiB": 10,
+      "minPhysicalGiB": 8,
+      "physicalBytes": 15647469568
+    },
+    "productionAccepted": false,
+    "referenceCount": 0,
+    "runId": "479b15dfa0ad4ee591b6f95c494c9bd7",
+    "samples": 68,
+    "softwareSha256": "016739e092bf4b3bad9abb64b3c5db00a5609062e672c17b0420c503669de4fb",
+    "status": "blocked",
+    "weatherReadback": {
+      "fog_density": 0.0,
+      "precipitation": 0.0,
+      "precipitation_deposits": 0.0,
+      "sun_altitude_angle": 60.0,
+      "wetness": 0.0
+    },
+    "worldId": "8622335893819561640",
+    "writeRollbackPairs": 2,
+    "yawDifferenceRmseDegS": {}
+  },
+  "sedan-fixed": {
+    "archiveSha256": "251d3dab824fd5d51e1b102355a9d8e8fee3a4575c5524f384dc678131944a12",
+    "blueprintId": "vehicle.tesla.model3",
+    "commands": 11630,
+    "completed": 120,
+    "directionalPeakG": {
+      "0.1": {
+        "maximum": 0.10004836840529004,
+        "mean": 0.10004156627108078,
+        "minimum": 0.10003742760866058,
+        "n": 30
+      },
+      "0.2": {
+        "maximum": 0.20002674997761413,
+        "mean": 0.19993385938358996,
+        "minimum": 0.19976928074848935,
+        "n": 30
+      }
+    },
+    "enginePid": 17200,
+    "frozenSha256": "75b08f9dd25ec802fdec2ad8a19bc8ac6d3102e335fb82583f3435c9609d12d4",
+    "lateralCovered": 60,
+    "longitudinal": {
+      "acceleration-20-accelerationTimeS": {
+        "maximum": 1.6603136617036645,
+        "mean": 1.6603136617036642,
+        "minimum": 1.6603136617036645,
+        "n": 5
+      },
+      "acceleration-40-accelerationTimeS": {
+        "maximum": 3.290606243069058,
+        "mean": 3.290606243069058,
+        "minimum": 3.290606243069058,
+        "n": 5
+      },
+      "acceleration-60-accelerationTimeS": {
+        "maximum": 4.963270388835265,
+        "mean": 4.963270388835265,
+        "minimum": 4.963270388835265,
+        "n": 5
+      },
+      "brake-20-stoppingDistanceM": {
+        "maximum": 4.300489482501669,
+        "mean": 4.300489482501669,
+        "minimum": 4.300489482501669,
+        "n": 5
+      },
+      "brake-40-stoppingDistanceM": {
+        "maximum": 15.112823786867176,
+        "mean": 15.112823786867176,
+        "minimum": 15.112823786867176,
+        "n": 5
+      },
+      "brake-60-stoppingDistanceM": {
+        "maximum": 31.494400239555087,
+        "mean": 31.494400239555084,
+        "minimum": 31.494400239555087,
+        "n": 5
+      },
+      "coast-20-coastTimeS": {
+        "maximum": 3.7846278536689115,
+        "mean": 3.784627853668911,
+        "minimum": 3.7846278536689115,
+        "n": 5
+      },
+      "coast-40-coastTimeS": {
+        "maximum": 3.9174056080844895,
+        "mean": 3.917405608084489,
+        "minimum": 3.9174056080844895,
+        "n": 5
+      },
+      "coast-60-coastTimeS": {
+        "maximum": 3.888526839981483,
+        "mean": 3.888526839981483,
+        "minimum": 3.888526839981483,
+        "n": 5
+      },
+      "emergency-20-stoppingDistanceM": {
+        "maximum": 2.2610917151955383,
+        "mean": 2.2610917151955383,
+        "minimum": 2.2610917151955383,
+        "n": 5
+      },
+      "emergency-40-stoppingDistanceM": {
+        "maximum": 7.513764276827844,
+        "mean": 7.513764276827844,
+        "minimum": 7.513764276827844,
+        "n": 5
+      },
+      "emergency-60-stoppingDistanceM": {
+        "maximum": 15.617284527561171,
+        "mean": 15.617284527561171,
+        "minimum": 15.617284527561171,
+        "n": 5
+      }
+    },
+    "manifestSha256": "351bf34513a2102e0be60b236e77782f5605afc1bb13a56dfb6e1cf295369b0d",
+    "maxAbsFinalYawRateDegS": {
+      "slalom": 0.0005119289853610098,
+      "steady": 0.0006291329045780003,
+      "step": 0.0006893592653796077
+    },
+    "maxControlReadbackError": 2.934455123337898e-08,
+    "maxInitialErrorKph": 0.47455672278221783,
+    "maxTimeResidualS": 1.1920928955078125e-07,
+    "preflight": {
+      "commitAvailableBytes": 23998550016,
+      "minCommitGiB": 10,
+      "minPhysicalGiB": 8,
+      "physicalBytes": 15629656064
+    },
+    "productionAccepted": false,
+    "referenceCount": 0,
+    "runId": "d47286cdbd1744b0a912675ec3d9884a",
+    "samples": 11750,
+    "softwareSha256": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+    "status": "blocked",
+    "weatherReadback": {
+      "fog_density": 0.0,
+      "precipitation": 0.0,
+      "precipitation_deposits": 0.0,
+      "sun_altitude_angle": 60.0,
+      "wetness": 0.0
+    },
+    "worldId": "4277338864902948902",
+    "writeRollbackPairs": 0,
+    "yawDifferenceRmseDegS": {
+      "slalom": 0.12914258078166763,
+      "steady": 0.05935807694413593,
+      "step": 0.11334880524191447
+    }
+  },
+  "suv-fixed": {
+    "archiveSha256": "c1ec3a6dd6dcce2bc97233f1df518e73edf90120294f7c2c4b1a8431610518b9",
+    "blueprintId": "vehicle.nissan.patrol",
+    "commands": 12445,
+    "completed": 120,
+    "directionalPeakG": {
+      "0.1": {
+        "maximum": 0.10021586698371442,
+        "mean": 0.10015299044745651,
+        "minimum": 0.10010750888409192,
+        "n": 30
+      },
+      "0.2": {
+        "maximum": 0.19969518645803533,
+        "mean": 0.19955323408258868,
+        "minimum": 0.19929014183174235,
+        "n": 30
+      }
+    },
+    "enginePid": 38428,
+    "frozenSha256": "d165bfab84f3349117fba4b9d0bce8db1b131bd8bcbbdef21a23addb04b6ac56",
+    "lateralCovered": 60,
+    "longitudinal": {
+      "acceleration-20-accelerationTimeS": {
+        "maximum": 3.149796452491262,
+        "mean": 3.149796452491262,
+        "minimum": 3.149796452491262,
+        "n": 5
+      },
+      "acceleration-40-accelerationTimeS": {
+        "maximum": 4.613348672932272,
+        "mean": 4.613348672932272,
+        "minimum": 4.613348672932272,
+        "n": 5
+      },
+      "acceleration-60-accelerationTimeS": {
+        "maximum": 7.173334390848548,
+        "mean": 7.173334390848548,
+        "minimum": 7.173334390848548,
+        "n": 5
+      },
+      "brake-20-stoppingDistanceM": {
+        "maximum": 6.068988982088683,
+        "mean": 6.068988982088683,
+        "minimum": 6.068988982088683,
+        "n": 5
+      },
+      "brake-40-stoppingDistanceM": {
+        "maximum": 22.100547865156116,
+        "mean": 22.100547865156116,
+        "minimum": 22.100547865156116,
+        "n": 5
+      },
+      "brake-60-stoppingDistanceM": {
+        "maximum": 47.91151468844096,
+        "mean": 47.91151468844096,
+        "minimum": 47.91151468844096,
+        "n": 5
+      },
+      "coast-20-coastTimeS": {
+        "maximum": 2.004929182007753,
+        "mean": 2.004929182007753,
+        "minimum": 2.004929182007753,
+        "n": 5
+      },
+      "coast-40-coastTimeS": {
+        "maximum": 3.038039642836558,
+        "mean": 3.038039642836558,
+        "minimum": 3.038039642836558,
+        "n": 5
+      },
+      "coast-60-coastTimeS": {
+        "maximum": 4.169547719421729,
+        "mean": 4.169547719421729,
+        "minimum": 4.169547719421729,
+        "n": 5
+      },
+      "emergency-20-stoppingDistanceM": {
+        "maximum": 2.9332549794827667,
+        "mean": 2.9332549794827667,
+        "minimum": 2.9332549794827667,
+        "n": 5
+      },
+      "emergency-40-stoppingDistanceM": {
+        "maximum": 9.965328454068326,
+        "mean": 9.965328454068326,
+        "minimum": 9.965328454068326,
+        "n": 5
+      },
+      "emergency-60-stoppingDistanceM": {
+        "maximum": 21.13650534640372,
+        "mean": 21.13650534640372,
+        "minimum": 21.13650534640372,
+        "n": 5
+      }
+    },
+    "manifestSha256": "69e700654b83ff6cb2c22df4f0abf0750ee7a2e0c4a1221bfc9b5ef7366793ec",
+    "maxAbsFinalYawRateDegS": {
+      "slalom": 0.0005184737965464592,
+      "steady": 0.0004524685791693628,
+      "step": 0.0005256746662780643
+    },
+    "maxControlReadbackError": 2.934455123337898e-08,
+    "maxInitialErrorKph": 0.4751875131758325,
+    "maxTimeResidualS": 1.1920928955078125e-07,
+    "preflight": {
+      "commitAvailableBytes": 24011177984,
+      "minCommitGiB": 10,
+      "minPhysicalGiB": 8,
+      "physicalBytes": 16176050176
+    },
+    "productionAccepted": false,
+    "referenceCount": 0,
+    "runId": "db60c24bc3cc408b9bb82b827f4c9c0b",
+    "samples": 12565,
+    "softwareSha256": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+    "status": "blocked",
+    "weatherReadback": {
+      "fog_density": 0.0,
+      "precipitation": 0.0,
+      "precipitation_deposits": 0.0,
+      "sun_altitude_angle": 60.0,
+      "wetness": 0.0
+    },
+    "worldId": "8630750242805987409",
+    "writeRollbackPairs": 0,
+    "yawDifferenceRmseDegS": {
+      "slalom": 0.12237405200277027,
+      "steady": 0.05486005219996304,
+      "step": 0.10487658629802611
+    }
+  },
+  "suv-original": {
+    "archiveSha256": "2326c45d50c794faa120f7226b28e8be01e9eaa983cfa81fbd46fdabccd5c713",
+    "blueprintId": "vehicle.nissan.patrol",
+    "commands": 12445,
+    "completed": 120,
+    "directionalPeakG": {
+      "0.1": {
+        "maximum": 0.08001603474062607,
+        "mean": 0.07772936706910419,
+        "minimum": 0.07377971047288924,
+        "n": 30
+      },
+      "0.2": {
+        "maximum": 0.15952109844505902,
+        "mean": 0.1550737902876182,
+        "minimum": 0.14729754021955024,
+        "n": 30
+      }
+    },
+    "enginePid": 37708,
+    "frozenSha256": "eab5c6d511cf9c20b7b23bd3acd9104a9740344802b592e6f697609c29f690ef",
+    "lateralCovered": 0,
+    "longitudinal": {
+      "acceleration-20-accelerationTimeS": {
+        "maximum": 3.149796452491262,
+        "mean": 3.149796452491262,
+        "minimum": 3.149796452491262,
+        "n": 5
+      },
+      "acceleration-40-accelerationTimeS": {
+        "maximum": 4.613348672932272,
+        "mean": 4.613348672932272,
+        "minimum": 4.613348672932272,
+        "n": 5
+      },
+      "acceleration-60-accelerationTimeS": {
+        "maximum": 7.173334390848548,
+        "mean": 7.173334390848548,
+        "minimum": 7.173334390848548,
+        "n": 5
+      },
+      "brake-20-stoppingDistanceM": {
+        "maximum": 6.068988982088683,
+        "mean": 6.068988982088683,
+        "minimum": 6.068988982088683,
+        "n": 5
+      },
+      "brake-40-stoppingDistanceM": {
+        "maximum": 22.100547865156116,
+        "mean": 22.100547865156116,
+        "minimum": 22.100547865156116,
+        "n": 5
+      },
+      "brake-60-stoppingDistanceM": {
+        "maximum": 47.91151468844096,
+        "mean": 47.91151468844096,
+        "minimum": 47.91151468844096,
+        "n": 5
+      },
+      "coast-20-coastTimeS": {
+        "maximum": 2.004929182007753,
+        "mean": 2.004929182007753,
+        "minimum": 2.004929182007753,
+        "n": 5
+      },
+      "coast-40-coastTimeS": {
+        "maximum": 3.038039642836558,
+        "mean": 3.038039642836558,
+        "minimum": 3.038039642836558,
+        "n": 5
+      },
+      "coast-60-coastTimeS": {
+        "maximum": 4.169547719421729,
+        "mean": 4.169547719421729,
+        "minimum": 4.169547719421729,
+        "n": 5
+      },
+      "emergency-20-stoppingDistanceM": {
+        "maximum": 2.9332549794827667,
+        "mean": 2.9332549794827667,
+        "minimum": 2.9332549794827667,
+        "n": 5
+      },
+      "emergency-40-stoppingDistanceM": {
+        "maximum": 9.965328454068326,
+        "mean": 9.965328454068326,
+        "minimum": 9.965328454068326,
+        "n": 5
+      },
+      "emergency-60-stoppingDistanceM": {
+        "maximum": 21.13650534640372,
+        "mean": 21.13650534640372,
+        "minimum": 21.13650534640372,
+        "n": 5
+      }
+    },
+    "manifestSha256": "497ebdc960f41421c69bdf30d3fcdd690fca05d593d3b74bd96d44867c078fa9",
+    "maxAbsFinalYawRateDegS": {
+      "slalom": 0.00051225780043751,
+      "steady": 0.0007661606650799513,
+      "step": 0.0007589937304146588
+    },
+    "maxControlReadbackError": 2.934455123337898e-08,
+    "maxInitialErrorKph": 0.4751875131758325,
+    "maxTimeResidualS": 1.1920928955078125e-07,
+    "preflight": {
+      "commitAvailableBytes": 23589392384,
+      "minCommitGiB": 10,
+      "minPhysicalGiB": 8,
+      "physicalBytes": 15406551040
+    },
+    "productionAccepted": false,
+    "referenceCount": 0,
+    "runId": "082feac4e0c34b9793c7df4fce80f5a3",
+    "samples": 12565,
+    "softwareSha256": "016739e092bf4b3bad9abb64b3c5db00a5609062e672c17b0420c503669de4fb",
+    "status": "blocked",
+    "weatherReadback": {
+      "fog_density": 0.0,
+      "precipitation": 0.0,
+      "precipitation_deposits": 0.0,
+      "sun_altitude_angle": 60.0,
+      "wetness": 0.0
+    },
+    "worldId": "7128107039241473757",
+    "writeRollbackPairs": 0,
+    "yawDifferenceRmseDegS": {
+      "slalom": 0.09019375720481207,
+      "steady": 0.043790994643693,
+      "step": 0.08314114845663322
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "loadCase": "diagnostic-parameter-roundtrip",
+  "repeats": 1,
+  "speedsKph": [
+    20
+  ],
+  "maneuvers": [
+    "brake",
+    "emergency"
+  ],
+  "overrides": {
+    "massKg": 1925,
+    "centerOfMassSettingM": {
+      "x": 0,
+      "y": 0,
+      "z": 0.33
+    },
+    "wheels": [
+      {
+        "position": "FL",
+        "frictionMultiplier": 1.95,
+        "maxBrakeTorqueNm": 1750,
+        "maxSteerAngleDeg": 34
+      },
+      {
+        "position": "FR",
+        "frictionMultiplier": 1.95,
+        "maxBrakeTorqueNm": 1750,
+        "maxSteerAngleDeg": 34
+      },
+      {
+        "position": "RL",
+        "frictionMultiplier": 1.95,
+        "maxBrakeTorqueNm": 1750
+      },
+      {
+        "position": "RR",
+        "frictionMultiplier": 1.95,
+        "maxBrakeTorqueNm": 1750
+      }
+    ]
+  }
+}

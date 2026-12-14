@@ -1,0 +1,194 @@
+{
+  "listeners": {
+    "2000": [
+      26740
+    ],
+    "2001": [
+      26740
+    ],
+    "2002": [
+      26740
+    ],
+    "27920": [],
+    "27921": [],
+    "27922": [],
+    "8000": [
+      31624
+    ],
+    "8001": [
+      4908
+    ],
+    "5173": [
+      17280
+    ]
+  },
+  "workstationHttp": 200,
+  "observations": [
+    {
+      "capturedAt": "2026-12-14T10:56:19.595134+00:00",
+      "map": "Town10HD_Opt",
+      "source": {
+        "worldId": "8371279895112423407",
+        "egoId": 27,
+        "cameraId": 33
+      },
+      "sensors": {
+        "camera": {
+          "kind": "camera",
+          "sensorId": 33,
+          "parentId": 27,
+          "generation": 16,
+          "frame": 33491,
+          "ageMs": 47.0,
+          "status": "live"
+        },
+        "gnss": {
+          "kind": "gnss",
+          "sensorId": 31,
+          "parentId": 27,
+          "generation": 14,
+          "frame": 33491,
+          "ageMs": 109.0,
+          "status": "live"
+        },
+        "imu": {
+          "kind": "imu",
+          "sensorId": 32,
+          "parentId": 27,
+          "generation": 15,
+          "frame": 33491,
+          "ageMs": 109.0,
+          "status": "live"
+        },
+        "lidar": {
+          "kind": "lidar",
+          "sensorId": 29,
+          "parentId": 27,
+          "generation": 12,
+          "frame": 33489,
+          "ageMs": 187.0,
+          "status": "live"
+        },
+        "radar": {
+          "kind": "radar",
+          "sensorId": 30,
+          "parentId": 27,
+          "generation": 13,
+          "frame": 33491,
+          "ageMs": 109.0,
+          "status": "live"
+        }
+      },
+      "frame": 33492,
+      "connection": "healthy",
+      "sensorHealth": {
+        "lidar": "live",
+        "camera": "live",
+        "radar": "live",
+        "gnss": "live",
+        "imu": "live",
+        "ultrasonic": "not_connected"
+      },
+      "engineSessionConnected": true,
+      "cameraOnline": true,
+      "hasFrame": true,
+      "control": {
+        "steer": 0.0,
+        "throttle": 0.0,
+        "brake": 1.0,
+        "reverse": false,
+        "hand_brake": false
+      },
+      "egoType": "vehicle.tesla.model3",
+      "speedMps": 0.0,
+      "autoPilot": false,
+      "aiLoop": false,
+      "emergencyStop": false,
+      "nativeRunId": null,
+      "nativeRunStatus": "unavailable"
+    },
+    {
+      "capturedAt": "2026-12-14T10:56:19.691229+00:00",
+      "map": "Town10HD_Opt",
+      "source": {
+        "worldId": "8371279895112423407",
+        "egoId": 27,
+        "cameraId": 33
+      },
+      "sensors": {
+        "camera": {
+          "kind": "camera",
+          "sensorId": 33,
+          "parentId": 27,
+          "generation": 16,
+          "frame": 33492,
+          "ageMs": 94.0,
+          "status": "live"
+        },
+        "gnss": {
+          "kind": "gnss",
+          "sensorId": 31,
+          "parentId": 27,
+          "generation": 14,
+          "frame": 33493,
+          "ageMs": 16.0,
+          "status": "live"
+        },
+        "imu": {
+          "kind": "imu",
+          "sensorId": 32,
+          "parentId": 27,
+          "generation": 15,
+          "frame": 33493,
+          "ageMs": 16.0,
+          "status": "live"
+        },
+        "lidar": {
+          "kind": "lidar",
+          "sensorId": 29,
+          "parentId": 27,
+          "generation": 12,
+          "frame": 33492,
+          "ageMs": 0.0,
+          "status": "live"
+        },
+        "radar": {
+          "kind": "radar",
+          "sensorId": 30,
+          "parentId": 27,
+          "generation": 13,
+          "frame": 33493,
+          "ageMs": 16.0,
+          "status": "live"
+        }
+      },
+      "frame": 33493,
+      "connection": "healthy",
+      "sensorHealth": {
+        "lidar": "live",
+        "camera": "live",
+        "radar": "live",
+        "gnss": "live",
+        "imu": "live",
+        "ultrasonic": "not_connected"
+      },
+      "engineSessionConnected": true,
+      "cameraOnline": true,
+      "hasFrame": true,
+      "control": {
+        "steer": 0.0,
+        "throttle": 0.0,
+        "brake": 1.0,
+        "reverse": false,
+        "hand_brake": false
+      },
+      "egoType": "vehicle.tesla.model3",
+      "speedMps": 0.0,
+      "autoPilot": false,
+      "aiLoop": false,
+      "emergencyStop": false,
+      "nativeRunId": null,
+      "nativeRunStatus": "unavailable"
+    }
+  ]
+}

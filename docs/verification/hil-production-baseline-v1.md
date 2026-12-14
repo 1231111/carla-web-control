@@ -77,7 +77,7 @@ python backend/scripts/verify_hil_series.py --carla-root $carlaRoot --port 25800
 
 ## 4. P1-1 车辆、路面与执行器
 
-[隔离车辆动力学工具](../vehicle-dynamics.md)已实现以下纵横向试验的计划、控制、配对复算和报告。[本轮证据](vehicle-dynamics-2026-12-14.md)包含历史制动轨迹与新计划预检。新计划未进入实机工况。路面、实车精度、AEB 和 ECU 仍须分别验收。
+[隔离车辆动力学工具](../vehicle-dynamics.md)已实现以下纵横向试验的计划、控制、配对复算和报告。保留[历史制动与首次预检](vehicle-dynamics-2026-12-14.md)。[原生复验](vehicle-dynamics-retest-2026-12-14.md)完成两车型各 120 次诊断及 2 次参数写入回滚。只有原生载荷与干路标签，缺独立实车对照，未计入以下生产组合。路面、实车精度、AEB 和 ECU 仍须分别验收。
 
 ### 参考功能与运行设计域
 

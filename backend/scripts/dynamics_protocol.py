@@ -63,7 +63,9 @@ def steering_wave(case, t):
 
 
 class Inputs:
-    def __init__(self, case, spec, wheelbase, max_angle, reference=None):
+    def __init__(self, case, spec, wheelbase, max_angle, reference=None, *, gain=1.):
+        if type(gain) not in (int, float) or not 0 < gain <= 4:
+            raise ValueError("invalid diagnostic steering gain")
         self.case = case
         self.model = Actuators(spec)
         self.replay = reference is not None
@@ -77,7 +79,8 @@ class Inputs:
                 raise ValueError("lateral control requires a measured wheelbase and steering limit")
             # Initial kinematic estimate only. Verify actual ay against the plan separately.
             radians = math.atan(wheelbase * case["targetG"] * GRAVITY / self.target**2)
-            self.amplitude = case["direction"] * min(1., math.degrees(radians) / max_angle)
+            scale = 1. if self.replay else gain
+            self.amplitude = case["direction"] * min(1., scale * math.degrees(radians) / max_angle)
 
     def request(self, t, speed):
         if type(t) not in (float, int) or not math.isfinite(t) or t < 0:

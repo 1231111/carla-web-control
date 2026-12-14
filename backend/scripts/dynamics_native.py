@@ -14,11 +14,13 @@ if __package__:
     from . import verify_world_dynamics as host
     from .dynamics_physics import applied_physics
     from .dynamics_protocol import Inputs, LATERAL
+    from .dynamics_steering import diagnostic_gain
     from .vehicle_physics_profile import axle_span
 else:
     import verify_world_dynamics as host
     from dynamics_physics import applied_physics
     from dynamics_protocol import Inputs, LATERAL
+    from dynamics_steering import diagnostic_gain
     from vehicle_physics_profile import axle_span
 
 DT = host.DT
@@ -241,9 +243,11 @@ class Bench:
         centers = [(w.location.x, w.location.y, w.location.z) for w in actor.get_physics_control().wheels]
         span = axle_span(centers)
         angle = max(w["maxSteerAngleDeg"] for w in active["wheels"] if w["steeringEnabled"])
-        inputs = Inputs(case, plan["actuators"], span, angle, reference)
+        gain = diagnostic_gain(plan, case, active, reference)
+        inputs = Inputs(case, plan["actuators"], span, angle, reference, gain=gain)
         self.prepare_speed(actor, 0. if case["maneuver"] == "acceleration" else case["speedKph"] / 3.6)
-        row.update(wheelbaseEstimateM=span, steeringAmplitude=inputs.amplitude, triggerFrame=self.snap.frame,
+        row.update(wheelbaseEstimateM=span, steeringAmplitude=inputs.amplitude, diagnosticSteeringGain=gain,
+                   triggerFrame=self.snap.frame,
                    triggerSimulationS=self.snap.timestamp.elapsed_seconds,
                    inputSource="measured-replay" if reference else "diagnostic")
         wheels = self.sdk.VehicleWheelLocation

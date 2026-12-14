@@ -23,6 +23,7 @@ if __package__:
     from .dynamics_protocol import Actuators, cases_for, disqualifications
     from .dynamics_reference import load_references
     from .dynamics_report import render_report
+    from .dynamics_steering import select as select_steering
 else:
     import dynamics_native as native
     import vehicle_physics_profile as profiles
@@ -32,6 +33,7 @@ else:
     from dynamics_protocol import Actuators, cases_for, disqualifications
     from dynamics_reference import load_references
     from dynamics_report import render_report
+    from dynamics_steering import select as select_steering
 
 
 HERE = Path(__file__).resolve().parent
@@ -96,10 +98,12 @@ def make_plan(settings, profile=None):
         if key in settings and not isinstance(settings[key], list):
             raise ValueError(f"{key} 必须为数组")
     cases = cases_for(settings.get("repeats", 5), settings.get("maneuvers"), settings.get("speedsKph"))
-    return dict(schemaVersion=PLAN, blueprintId=blueprint, surface=surface, loadCase=load,
+    plan = dict(schemaVersion=PLAN, blueprintId=blueprint, surface=surface, loadCase=load,
                 profile=profile, overrides=validate_overrides(settings.get("overrides")),
                 actuators=Actuators(settings.get("actuators")).spec, cases=cases, dtS=native.DT,
                 trackSha256=digest(native.TRACK.encode()), softwareSha256=_code_digest())
+    plan["diagnosticSteering"] = select_steering(plan)
+    return plan
 
 
 def new_report(source, run_id):
