@@ -2,11 +2,10 @@
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { ElDialog } from 'element-plus'
 import { api, type EvaluationRule, type ManagedResource, type ResourceType } from '../../../api'
-import { getNavItem } from '../../../app/layout/nav'
 import { useCatalogue } from '../../../app/stores/catalogue'
 import { type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { resourceCapabilitySummary } from '../../resource-library/stores/resourceLibrary'
-import { readMass } from '../../resource-library/nativeMass'
+import { nativeMassSettings, readMass } from '../../resource-library/nativeMass'
 import type { ScenarioVersion } from '../../simulation/models/scene'
 import { testModes, type TaskSelection } from '../models/benchTask'
 import { parameters, sceneInfo } from '../models/benchParameters'
@@ -14,12 +13,13 @@ import { blankFault, draftFault, describeFault, faultChannel, faultLabels, senso
 import { useBenchTransaction } from '../models/useBenchTransaction'
 import { readTrafficPlan, type TrafficPlan } from '../../simulation/models/trafficPlan'
 import TrafficPlanEditor from './TrafficPlanEditor.vue'
+import DynamicsConfig from './DynamicsConfig.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{
   mode: ExecutionMode
   registry?: CapabilityRegistry
-  cards: { title: string; message: string; value: string; to: string }[]
+  cards: { title: string; message: string; value: string; to: string; slot?: string }[]
 }>()
 const catalogue = useCatalogue()
 const { task, taskId, run, active, checked, error, busy, uncertain, reset, persist, restore, preflight, create, reconcile } = useBenchTransaction()
@@ -138,6 +138,58 @@ const rule = computed(() => rules.value.find(row => row.id === draft.rule))
 const params = computed(() => parameters(version.value, current.value.to, asset.value))
 const extra = computed(() => resources.value.filter(row => draft[row.type] === row.id))
 const massProfile = computed(() => readMass(assetFor('vehicle')?.config))
+const envWeather = ref('clear')
+const envFriction = ref(0.8)
+const envBusy = ref(false)
+watch(() => assetFor('environment'), asset => {
+  if (!asset) return
+  if (typeof asset.config.weather === 'string') envWeather.value = asset.config.weather
+  if (typeof asset.config.friction === 'number') envFriction.value = asset.config.friction
+})
+async function applyEnvironment() {
+  if (envBusy.value) return
+  envBusy.value = true
+  dynamicsError.value = ''
+  try {
+    const config = { weather: envWeather.value, friction: envFriction.value }
+    const existing = assetFor('environment')
+    const saved = existing
+      ? await api.updateResource(existing.id, { name: existing.name, config, expectedVersion: existing.version })
+      : await api.createResource({ type: 'environment', name: `环境档案 · ${envWeather.value} · μ${envFriction.value}`, config })
+    resources.value = [...resources.value.filter(row => row.id !== saved.id), saved]
+    draft.environment = saved.id
+  } catch (e) {
+    dynamicsError.value = e instanceof Error ? e.message : String(e)
+  } finally { envBusy.value = false }
+}
+const dynamicsBusy = ref(false)
+const dynamicsError = ref('')
+const sceneMassKg = computed(() => {
+  const physics = info.value.ego.physics as Record<string, unknown> | undefined
+  const value = physics?.massKg
+  return typeof value === 'number' ? value : undefined
+})
+const sceneFriction = computed(() => {
+  const asset = assetFor('environment')
+  const value = asset ? asset.config.friction : info.value.environment.roadFriction
+  return typeof value === 'number' ? value : undefined
+})
+async function applyDynamics(payload: { profileId: string; model: string; massKg: number; source: string }) {
+  const config = nativeMassSettings(payload.model, payload.massKg, payload.source)
+  if (!config || dynamicsBusy.value) return
+  dynamicsBusy.value = true
+  dynamicsError.value = ''
+  try {
+    const existing = resources.value.find(row => row.id === payload.profileId)
+    const saved = existing
+      ? await api.updateResource(existing.id, { name: existing.name, config, expectedVersion: existing.version })
+      : await api.createResource({ type: 'vehicle', name: `动力学档案 · ${payload.model} · ${payload.massKg}kg`, config })
+    resources.value = [...resources.value.filter(row => row.id !== saved.id), saved]
+    draft.vehicle = saved.id
+  } catch (e) {
+    dynamicsError.value = e instanceof Error ? e.message : String(e)
+  } finally { dynamicsBusy.value = false }
+}
 const trafficSceneBound = computed(() => info.value.native && typeof info.value.digest === 'string'
   && /^[0-9a-f]{64}$/.test(info.value.digest))
 const trafficBlocked = computed(() => {
@@ -246,6 +298,14 @@ async function apply() {
             </select></label>
             <p v-if="rule">{{ rule.metrics.length }} 项指标 · 必需 {{ rule.required.join('、') || '无' }}</p>
           </template>
+          <template v-else-if="current.slot === 'dynamics'">
+            <DynamicsConfig :resources="resources" :selected-id="draft.vehicle"
+              :ego-type-id="typeof info.ego.typeId === 'string' ? info.ego.typeId : undefined"
+              :native="info.native" :scene-mass-kg="sceneMassKg" :friction="sceneFriction"
+              :busy="dynamicsBusy" @apply="applyDynamics" @clear="draft.vehicle = ''" />
+            <p v-if="dynamicsError" role="alert">动力学档案保存失败：{{ dynamicsError }}</p>
+            <p v-else-if="massProfile">已绑定质量档案 {{ massProfile.massKg }} kg · {{ massProfile.source }}，随任务草稿冻结。</p>
+          </template>
           <template v-else-if="kind">
             <label>{{ current.title }}来源<select v-model="draft[kind]" :aria-label="current.title + '来源'">
               <option value="">默认沿用场景快照</option>
@@ -261,7 +321,20 @@ async function apply() {
               <tbody><tr v-for="(row, index) in params" :key="index"><td>{{ row.label }}</td><td>{{ row.value }}</td>
                 <td>{{ row.unit }}</td><td>{{ row.range }}</td><td>{{ row.fallback }}</td><td>{{ row.source }}</td><td>{{ row.effect }}</td></tr></tbody>
             </table>
-            <p v-if="kind === 'environment'" class="muted">路面摩擦 μ 为模型层生效：按路段区域标注，逐轮有效摩擦尚未取得物理回读，不显示推算值。</p>
+            <template v-if="kind === 'environment'">
+              <div class="pair">
+                <label>天气<select v-model="envWeather" aria-label="天气">
+                  <option v-for="w in ['clear', 'cloudy', 'rain', 'fog', 'snow', 'dust']" :key="w" :value="w">{{ w }}</option>
+                </select></label>
+                <label>路面摩擦 μ（0.1–0.9，模型层生效）
+                  <input v-model.number="envFriction" type="range" aria-label="路面摩擦滑杆" min="0.1" max="0.9" step="0.05" />
+                  <input v-model.number="envFriction" type="number" aria-label="路面摩擦" min="0.1" max="0.9" step="0.05" />
+                </label>
+              </div>
+              <button type="button" class="confirm" :disabled="envBusy" @click="applyEnvironment">应用环境并保存档案</button>
+              <p class="muted">路面摩擦 μ 为模型层生效：按路段区域标注，逐轮有效摩擦尚未取得物理回读，不显示推算值。光照/能见度随天气档案登记，实时事务未接入。</p>
+              <p v-if="dynamicsError" role="alert">环境档案保存失败：{{ dynamicsError }}</p>
+            </template>
             <fieldset v-if="kind === 'sensor' && mode === 'single-ai'">
               <legend>算法输入故障 · 隔离软件测试</legend>
               <div class="pair">
@@ -307,14 +380,7 @@ async function apply() {
             </fieldset>
           </template>
           <p class="muted">{{ current.value }} · {{ current.message }}</p>
-          <nav>
-            <RouterLink :to="'/' + current.to" @click="close">打开{{ getNavItem(current.to).title }} →</RouterLink>
-            <RouterLink v-if="current.to === 'scenarios'" to="/scenario-editor" @click="close">打开场景编辑器 →</RouterLink>
-            <RouterLink v-if="current.to === 'scenarios'" to="/sim-workstation?panel=control" @click="close">采集原生场景 →</RouterLink>
-            <RouterLink v-if="current.to === 'algorithms'" to="/tasks" @click="close">配置测试任务 →</RouterLink>
-            <RouterLink v-if="current.to === 'sensors'" to="/?panel=monitor" @click="close">查看运行监控 →</RouterLink>
-            <RouterLink v-if="current.to === 'evaluation-rules'" to="/metrics" @click="close">管理指标定义 →</RouterLink>
-          </nav>
+          <p class="muted">全部配置在本仿真大屏弹层内完成；独立页面仅保留档案与版本管理。</p>
         </div>
         <p v-if="loading" role="status">正在读取资源和评价规则…</p>
         <p v-if="loadError || versionError || catalogue.projects.error || catalogue.scenarios.error || catalogue.algorithms.error" role="alert">

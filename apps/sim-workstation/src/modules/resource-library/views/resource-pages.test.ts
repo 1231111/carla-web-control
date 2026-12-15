@@ -29,13 +29,13 @@ describe('独立资源页面', () => {
     const wrapper = setup('vehicle')
     await flushPromises()
     expect(api.listResources).toHaveBeenCalledWith('vehicle')
-    expect(wrapper.find('.page-title').text()).toBe('车辆资源')
+    expect(wrapper.find('.page-title').text()).toBe('车辆档案（只读）')
     expect(wrapper.find('[data-testid="resources-panel"]').text()).toContain('车辆A')
     expect(wrapper.find('[data-testid="resources-panel"]').text()).not.toContain('传感器B')
     expect(wrapper.find('.el-tabs').exists()).toBe(false)
-    await wrapper.find('[data-testid="resources-new"]').trigger('click')
-    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建资源')!
-    expect(dialog.find('[data-testid="resources-fixed-type"]').text()).toBe('车辆')
+    expect(wrapper.find('[data-testid="resources-new"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="resources-import-open"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="vehicle-readonly-note"]').text()).toContain('仿真工作站内配置')
     wrapper.unmount()
   })
 
@@ -45,7 +45,7 @@ describe('独立资源页面', () => {
     const store = useResourceLibraryStore()
     store.select('vehicle-a')
     await flushPromises()
-    await wrapper.find('[data-testid="resources-edit"]').trigger('click')
+    expect(wrapper.find('[data-testid="resources-edit"]').exists()).toBe(false)
     let resolveDetail!: (value: ReturnType<typeof fakeResourceDetail>) => void
     vi.mocked(api.getResource).mockReturnValueOnce(new Promise(resolve => { resolveDetail = resolve }))
     const pending = store.loadDetail('vehicle-a')
@@ -91,7 +91,7 @@ describe('独立资源页面', () => {
   it('资源页签进入同类型独立路由时仍关闭未提交表单', async () => {
     const wrapper = setup()
     await flushPromises()
-    await wrapper.findAll('.el-tabs__item')[1].trigger('click')
+    await wrapper.findAll('.el-tabs__item')[2].trigger('click')
     await flushPromises()
     await wrapper.find('[data-testid="resources-new"]').trigger('click')
     const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建资源')!
@@ -201,28 +201,18 @@ describe('车辆物理参数登记', () => {
     wrapper.unmount()
   })
 
-  it.each([
-    { label: '新增档案', original: vehicle, edited: config, expected: { expectedVersion: 1 } },
-    { label: '保留档案', original: car, edited: config, expected: { expectedVersion: 2 } },
-    { label: '移除档案', original: car, edited: vehicle.config, expected: { expectedVersion: 2 } },
-    { label: '旧版资源', original: vehicle, edited: vehicle.config, expected: {} },
-  ])('$label 时仅涉及物理参数的编辑提交打开弹窗时的版本', async ({ original, edited, expected }) => {
-    const wrapper = await selectCar(original)
-    await wrapper.get('[data-testid="resources-edit"]').trigger('click')
-    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '编辑资源')!
-    dialog.findAllComponents(AwInput)[1].vm.$emit('update:modelValue', JSON.stringify(edited))
-    useResourceLibraryStore().items = [{ ...original, version: 9 }]
-    vi.mocked(api.updateResource).mockRejectedValueOnce(new Error('版本冲突'))
-    await flushPromises()
-    dialog.vm.$emit('confirm')
-    await flushPromises()
-    expect(api.updateResource).toHaveBeenCalledWith(original.id, { name: original.name, config: edited, ...expected })
-    expect(dialog.props('modelValue')).toBe(true)
+  it('车辆档案只读：无新建/导入/编辑/删除入口，动力学配置在仿真工作站', async () => {
+    const wrapper = await selectCar()
+    expect(wrapper.find('[data-testid="resources-new"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="resources-import-open"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="resources-edit"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="resources-delete"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="vehicle-readonly-note"]').text()).toContain('仿真工作站内配置')
     wrapper.unmount()
   })
 
   async function openImport() {
-    const wrapper = setup('vehicle')
+    const wrapper = setup()
     await flushPromises()
     await wrapper.get('[data-testid="resources-import-open"]').trigger('click')
     const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '导入资源')!

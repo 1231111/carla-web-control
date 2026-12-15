@@ -105,14 +105,17 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks())
 
 describe('工作台草稿、任务和 Run 绑定', () => {
-  it('预览并取消后不写入，车辆与动力学共享一个版本', async () => {
+  it('预览并取消后不写入，动力学在工作站弹层内配置且与车辆共享版本', async () => {
     const { wrapper, prepare, click, control } = await show()
     await prepare()
     await click('车辆')
     expect(wrapper.text()).toContain('2000')
     await control('车辆来源').setValue('res-1')
     await click('动力学')
-    expect((control('动力学来源').element as HTMLSelectElement).value).toBe('res-1')
+    expect(wrapper.find('[data-testid="dynamics-config"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('车身/载荷')
+    expect(wrapper.text()).toContain('运行时直接生效')
+    expect(wrapper.text()).not.toContain('打开车辆档案')
     await click('预览草稿')
     expect(wrapper.text()).toContain('禁止创建 Run')
     await click('取消')

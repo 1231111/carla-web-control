@@ -21,7 +21,9 @@ const props = defineProps<{ resourceType?: ResourceType }>()
 const store = useResourceLibraryStore()
 const activeTab = ref('')
 const currentType = computed(() => props.resourceType || activeTab.value || undefined)
-const pageTitle = computed(() => props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源` : '资源库')
+const vehicleReadOnly = computed(() => currentType.value === 'vehicle')
+const pageTitle = computed(() => props.resourceType === 'vehicle' ? '车辆档案（只读）'
+  : props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源` : '资源库')
 const selected = computed(() => {
   const item = store.selected
   return item && (!currentType.value || item.type === currentType.value) ? item : null
@@ -274,8 +276,12 @@ watch([() => props.resourceType, currentType], () => {
   <AdminPageContainer :title="pageTitle" :subtitle="props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源的配置、版本、能力、引用与导入导出` : '车辆、传感器、环境资源的配置、版本、能力、校验、引用与导入导出'">
     <div class="p16-toolbar">
       <AwTabs v-if="!props.resourceType" v-model="activeTab" :tabs="tabs" />
-      <AwButton variant="primary" data-testid="resources-new" @click="openCreate">新建资源</AwButton>
-      <AwButton data-testid="resources-import-open" @click="importOpen = true">导入</AwButton>
+      <AwButton v-if="!vehicleReadOnly" variant="primary" data-testid="resources-new" @click="openCreate">新建资源</AwButton>
+      <AwButton v-if="!vehicleReadOnly" data-testid="resources-import-open" @click="importOpen = true">导入</AwButton>
+      <span v-if="vehicleReadOnly" class="p16-hint" data-testid="vehicle-readonly-note">
+        车辆与动力学参数在仿真工作站内配置，本页仅只读核对档案与版本。
+        <RouterLink to="/">去仿真工作站配置 →</RouterLink>
+      </span>
       <AwButton data-testid="resources-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
     </div>
 
@@ -310,9 +316,9 @@ watch([() => props.resourceType, currentType], () => {
         历史版本：{{ selected.history.map((h) => `v${String(h.version ?? '?')}`).join('、') }}（旧版配置保留，不可原地改）
       </p>
       <div class="p16-actions">
-        <AwButton data-testid="resources-edit" @click="openEdit">编辑</AwButton>
+        <AwButton v-if="selected.type !== 'vehicle'" data-testid="resources-edit" @click="openEdit">编辑</AwButton>
         <AwButton data-testid="resources-export" @click="onExport">导出 JSON</AwButton>
-        <AwButton variant="danger" data-testid="resources-delete" @click="onDelete">删除</AwButton>
+        <AwButton v-if="selected.type !== 'vehicle'" variant="danger" data-testid="resources-delete" @click="onDelete">删除</AwButton>
       </div>
     </AwPanel>
 

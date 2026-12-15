@@ -11,6 +11,7 @@ import BenchInspector from './BenchInspector.vue'
 import BenchDeck from './BenchDeck.vue'
 import BenchMonitor from './BenchMonitor.vue'
 import ParticipantChain from './ParticipantChain.vue'
+import BenchStatusPanel from './BenchStatusPanel.vue'
 import type { ExecutionMode } from '../../requirements/models/capabilityRegistry'
 
 const catalogue = useCatalogue()
@@ -91,10 +92,10 @@ onBeforeUnmount(() => {
           <small>{{ app.run?.engine || source }}</small>
         </RouterLink>
         <div class="summary">
-          <RouterLink to="/scenarios">场景 <b>{{ map }}</b></RouterLink>
-          <RouterLink to="/vehicles">车辆 <b>{{ vehicle }}</b></RouterLink>
-          <RouterLink to="/algorithms" :title="model">模型 <b>{{ model }}</b></RouterLink>
-          <RouterLink to="/environments">天气 <b>环境配置</b></RouterLink>
+          <span>场景 <b>{{ map }}</b></span>
+          <span>车辆 <b>{{ vehicle }}</b></span>
+          <span :title="model">模型 <b>{{ model }}</b></span>
+          <span>天气 <b>底部槽位配置</b></span>
         </div>
         <div class="observations">
           <RouterLink class="run" :class="{ active: app.runState === 'RUNNING' }" :to="monitoring ? '/' : '/?panel=monitor'">{{ run }}</RouterLink>
@@ -120,6 +121,7 @@ onBeforeUnmount(() => {
         </BenchViewport>
         <BenchInspector v-if="inspector" @collapse="inspector = false" />
       </div>
+      <BenchStatusPanel :mode="mode" :vehicle="vehicle" />
       <div class="chain-wrap"><ParticipantChain :mode="mode" /></div>
       <nav class="session-info" aria-label="仿真工具">
         <RouterLink :to="monitoring ? '/' : '/?panel=monitor'" :aria-expanded="monitoring"><BenchIcon name="activity" />{{ monitoring ? '收起监控' : '运行监控' }}</RouterLink>
@@ -153,7 +155,7 @@ onBeforeUnmount(() => {
 .session i { height: 8px; width: 8px; margin: 0 3px 0 1px; background: var(--bench-muted); border-radius: 50%; }
 .session i.online { background: var(--aw-color-primary); box-shadow: 0 0 0 3px #35d07f38; }
 .summary { gap: 6px; }
-.summary a, .run { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--aw-color-text-secondary);
+.summary a, .summary span, .run { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--aw-color-text-secondary);
   background: #222526; border: 1px solid var(--bench-line); border-radius: 18px; padding: 3px 10px; }
 .summary b { color: var(--aw-color-text-primary); max-width: 130px; }
 .observations { margin-left: auto; gap: 12px; }
