@@ -2,7 +2,8 @@
   编目与索引、关联链、归档/保留/清理、按范围导出。只展示后端算出的真实值；
   缺失环节标“缺失”，导出缺失项列在作业记录里，绝不补造数据。 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref, watch } from 'vue'
+import { routeLocationKey } from 'vue-router'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable,
   confirmDialog, toast,
@@ -16,15 +17,20 @@ import type { TableColumnItem } from '../../../shared/components'
 import type { ExportFormat, ExportScope } from '../../../api'
 
 const store = useDataCenterStore()
+const route = inject(routeLocationKey, null)
+const linkedRun = computed(() => {
+  const id = route?.query.runId
+  return route?.path === '/data-center' && typeof id === 'string' ? id.trim() : ''
+})
 
 const catalogCategory = ref('')
-const catalogRunId = ref('')
+const catalogRunId = ref(linkedRun.value)
 const catalogFrom = ref('')
 const catalogTo = ref('')
 const catalogOffset = ref(0)
 const CATALOG_LIMIT = 50
 
-const lineageRunId = ref('')
+const lineageRunId = ref(linkedRun.value)
 
 const exportRunId = ref('')
 const exportTaskId = ref('')
@@ -38,10 +44,17 @@ const archiveRunId = ref('')
 const policyDialogOpen = ref(false)
 const policySaving = ref(false)
 
+watch(linkedRun, runId => {
+  if (route?.path !== '/data-center') return
+  catalogRunId.value = lineageRunId.value = runId
+  catalogCategory.value = catalogFrom.value = catalogTo.value = ''
+  void doCatalogQuery()
+})
+
 onMounted(async () => {
   try {
     await Promise.all([
-      store.loadOverview(), store.loadCatalog(), store.loadPolicies(),
+      store.loadOverview(), store.loadCatalog(linkedRun.value ? { runId: linkedRun.value } : {}), store.loadPolicies(),
       store.loadArchives(), store.loadExports(),
     ])
   } catch {
@@ -302,7 +315,7 @@ async function doConfirmCleanup(): Promise<void> {
 
 <template>
   <div data-testid="data-center-page">
-    <AwPanel title="数据总览" data-testid="data-center-overview">
+    <AwPanel title="数据总览（全平台）" data-testid="data-center-overview">
       <p v-if="store.overview">
         共 {{ store.overview.total }} 条编目记录
         <span class="p18-hint">（总大小约 {{ bytesText(store.overview.totalSize) }}；实时 Run：{{ store.overview.liveRun ? `${store.overview.liveRun.runId}（${store.overview.liveRun.state}）` : '无' }}）</span>

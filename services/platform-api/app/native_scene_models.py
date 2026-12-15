@@ -61,7 +61,13 @@ def validate_native(value):
     if value["schemaVersion"] != NATIVE_SCHEMA or value["mode"] != "bind-existing":
         raise ValueError("native schema requires bind-existing mode")
     _uuid(value["sceneId"], "sceneId")
-    _exact(value["map"], {"nativeName"}, "map")
+    map_fields = {"nativeName"}
+    if isinstance(value["map"], dict) and "opendriveSha256" in value["map"]:
+        map_fields.add("opendriveSha256")
+        digest = value["map"]["opendriveSha256"]
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("map.opendriveSha256: expected lowercase SHA256")
+    _exact(value["map"], map_fields, "map")
     _text(value["map"]["nativeName"], "map.nativeName", 512)
     identity = value["identity"]
     _exact(identity, {"gatewayId", "source", "sensors"}, "identity")

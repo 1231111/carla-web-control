@@ -121,7 +121,7 @@ onBeforeUnmount(() => {
         <RouterLink :to="monitoring ? '/' : '/?panel=monitor'" :aria-expanded="monitoring"><BenchIcon name="activity" />{{ monitoring ? '收起监控' : '运行监控' }}</RouterLink>
         <RouterLink to="/scenario-editor"><BenchIcon name="scene" />场景编辑</RouterLink>
         <RouterLink to="/scenario-editor?panel=replay"><BenchIcon name="monitor" />回放分析</RouterLink>
-        <RouterLink to="/data-center"><BenchIcon name="data" />数据中心</RouterLink>
+        <RouterLink to="/reports"><BenchIcon name="data" />报告与证据</RouterLink>
         <RouterLink to="/resources">资源监控 ↗</RouterLink>
       </nav>
       <div v-if="monitoring" ref="monitor" class="monitor"><BenchMonitor /></div>

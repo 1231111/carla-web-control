@@ -8,6 +8,7 @@ import { AwDialog } from '../../../shared/components'
 import { useEvaluationStore } from '../stores/evaluation'
 import EvaluationView from './EvaluationView.vue'
 import ReportsView from '../../reports/views/ReportsView.vue'
+import { routeLocationKey } from 'vue-router'
 
 vi.mock('../../../api', () => ({ api: {
   listMetrics: vi.fn(), listEvaluationRules: vi.fn(), listEvaluations: vi.fn(),
@@ -23,6 +24,33 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('测评独立页面', () => {
+  it('从任务进入时按 Run 查询并展示历史冻结证据，不取代为当前服务版本', async () => {
+    const item = fakeEvaluation({ capabilityEvidence: {
+      simulationSnapshotHash: 'e'.repeat(64), ruleSource: 'frozen',
+      registry: {
+        version: 'historical', sha256: 'b'.repeat(64), productionAccepted: false,
+        capabilities: [{ id: 'B1138', clause: 'B1138', productPath: '/vehicles', version: 'v1',
+          status: 'partial', evidenceLevel: 'native-observation', limitations: ['缺实测留出集'],
+          engineApplication: '绑定车辆', readback: '原生质量' }],
+        modes: [{ id: 'single-ai', status: 'partial', reason: 'SIL' },
+          { id: 'multi-vut', status: 'blocked', reason: '等待实跑' },
+          { id: 'hil', status: 'blocked', reason: '缺控制器' }],
+      },
+    } })
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [item] })
+    const page = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus],
+      stubs: { RouterLink: true },
+      provide: { [routeLocationKey as symbol]: { meta: { module: 'reports' }, query: { runId: item.runId } } } } })
+    await flushPromises()
+    expect(api.listEvaluations).toHaveBeenCalledWith({ runId: item.runId })
+    const evidence = page.get('[data-testid="capability-evidence"]').text()
+    expect(evidence).toContain('historical')
+    expect(evidence).toContain('缺实测留出集')
+    expect(evidence).toContain('尚未通过生产验收')
+    expect(page.text()).toContain('e'.repeat(64))
+    page.unmount()
+  })
+
   it('结果页只加载记录，不夹带指标/规则编辑或数据中心', async () => {
     const wrapper = mount(EvaluationView, { props: { section: 'results' }, global: { plugins: [createPinia(), ElementPlus] } })
     await flushPromises()

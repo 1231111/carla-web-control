@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+import hashlib
 import inspect
 import json
 from types import SimpleNamespace as NS
@@ -58,6 +59,25 @@ class NativeSceneTests(unittest.TestCase):
         return self.provider.execute(binding=self.binding, action="initialize", payload=payload, guard=lambda: None)
     def action(self, name, payload=None):
         return self.provider.execute(binding=self.binding, action=name, payload=payload or {}, guard=lambda: None)
+    def test_same_map_name_different_content_rejected_before_mutation(self):
+        source = "<OpenDRIVE><!--弯道--></OpenDRIVE>"
+        self.world.get_map = lambda: NS(name="Town", to_opendrive=lambda: source)
+        snapshot = self.captured()["snapshot"]
+        self.assertEqual(snapshot["map"]["opendriveSha256"], hashlib.sha256(source.encode()).hexdigest())
+        source = "<OpenDRIVE/>"
+        with self.assertRaises(ExecutionNotApplied) as caught:
+            self.initialize(snapshot)
+        self.assertEqual(caught.exception.code, "scene_preparation_failed")
+        self.assertEqual(self.world.applied, [])
+        self.assertEqual(self.world.ticks, 0)
+
+    def test_declared_native_map_content_must_be_available(self):
+        self.world.get_map = lambda: NS(name="Town", to_opendrive=lambda: "")
+        with self.assertRaises(ExecutionError) as caught:
+            self.provider.collect_profile(self.identity())
+        self.assertEqual(caught.exception.code, "native_map_unavailable")
+        self.assertEqual(self.world.applied, [])
+
     def test_capture_has_exact_native_identity_attributes_and_no_writes_or_defaults(self):
         before = deepcopy(self.session)
         captured = self.captured()

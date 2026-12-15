@@ -1,0 +1,90 @@
+{
+  "observedAtUtc": "2026-12-15T03:45:46.967723+00:00",
+  "mode": "read-only CARLA native scene capture + profile comparison, no Run execution",
+  "server": "1.0",
+  "client": "1.0",
+  "map": {
+    "nativeName": "Carla/Maps/Town10HD_Opt",
+    "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7"
+  },
+  "source": {
+    "worldId": "11610377522416312625",
+    "egoId": 27,
+    "cameraId": 33
+  },
+  "ego": {
+    "actorId": 27,
+    "typeId": "vehicle.tesla.model3",
+    "initialStatePolicy": "preserve-existing",
+    "physics": {
+      "massKg": 1850,
+      "nativeModel": "carla-native"
+    }
+  },
+  "identities": [
+    {
+      "parentId": 27,
+      "generation": 22,
+      "sensorId": 33,
+      "kind": "camera"
+    },
+    {
+      "parentId": 27,
+      "generation": 20,
+      "sensorId": 31,
+      "kind": "gnss"
+    },
+    {
+      "parentId": 27,
+      "generation": 21,
+      "sensorId": 32,
+      "kind": "imu"
+    },
+    {
+      "parentId": 27,
+      "generation": 18,
+      "sensorId": 29,
+      "kind": "lidar"
+    },
+    {
+      "parentId": 27,
+      "generation": 19,
+      "sensorId": 30,
+      "kind": "radar"
+    },
+    {
+      "parentId": 27,
+      "generation": 10,
+      "sensorId": null,
+      "kind": "ultrasonic"
+    }
+  ],
+  "captureClock": {
+    "frame": 534859,
+    "simulationTime": 9057.674937397242,
+    "ageMs": 372.89640004746616
+  },
+  "comparisonClock": {
+    "frame": 534865,
+    "simulationTime": 9058.168025396764,
+    "ageMs": 651.1635999195278
+  },
+  "preparationReady": true,
+  "mapChecks": [
+    {
+      "field": "map.nativeName",
+      "status": "matched",
+      "requested": "Carla/Maps/Town10HD_Opt",
+      "observed": "Carla/Maps/Town10HD_Opt",
+      "reason": "Native measured constraint; no settings or source substitution"
+    },
+    {
+      "field": "map.opendriveSha256",
+      "status": "matched",
+      "requested": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+      "observed": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+      "reason": "Native measured constraint; no settings or source substitution"
+    }
+  ],
+  "productionAccepted": false
+}

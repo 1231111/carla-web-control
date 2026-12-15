@@ -1,0 +1,662 @@
+{
+  "schemaVersion": "1.0",
+  "rendering": "NullRHI",
+  "simulationStepSeconds": 0.05,
+  "scope": "Isolated real LiDAR and radar, with a deterministic external test service",
+  "archiveMode": "realtime-wal",
+  "passed": true,
+  "stage": "complete",
+  "memoryPreflight": {
+    "physicalBytes": 14386118656,
+    "commitAvailableBytes": 18837012480,
+    "minPhysicalGiB": 8,
+    "minCommitGiB": 10
+  },
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 8989720576,
+    "observedLiveOwnersAtStart": [],
+    "samples": [
+      {
+        "elapsedSec": 0.063,
+        "availablePhysicalBytes": 14348439552,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 4.157,
+        "availablePhysicalBytes": 8989720576,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 9.813,
+        "availablePhysicalBytes": 9341575168,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 13.907,
+        "availablePhysicalBytes": 9137930240,
+        "liveOwners": []
+      }
+    ]
+  },
+  "clientWorkersRequested": 2,
+  "isolatedPriority": {
+    "requested": "default",
+    "before": 32,
+    "atStart": 32,
+    "atStop": 32
+  },
+  "engineVersion": "1.0",
+  "enginePid": 3936,
+  "worldId": "15939593643859726432",
+  "ports": [
+    24840,
+    24841,
+    24842,
+    24843,
+    24844,
+    24845
+  ],
+  "algorithmHttp": "keep-alive",
+  "egoControlFixture": "constant throttle",
+  "leadDistanceM": 16,
+  "gatewayCapacity": {
+    "commandLedger": 2048,
+    "kernelReceipts": 512
+  },
+  "runId": "822467de-3e7e-4e65-adce-c66cda82bedf",
+  "recordId": "376abd04-40d4-4453-a77e-945440909ced",
+  "algorithmVersionId": "efac4f31-c172-4343-b485-db9c4b2f2c1b@v1",
+  "source": {
+    "worldId": "15939593643859726432",
+    "egoId": 25,
+    "cameraId": null
+  },
+  "pausedBatch": {
+    "state": "paused",
+    "completedSteps": 4,
+    "maxSteps": 35,
+    "startedAt": "2026-12-15T03:52:23.889714+00:00",
+    "finishedAt": "2026-12-15T03:52:23.972711+00:00",
+    "totalWallMs": 82.777,
+    "stepWallMs": [],
+    "lastError": null,
+    "source": "CARLA native sensor REST / version-bound control",
+    "stepP95Ms": 24.616,
+    "simulationDurationSec": 0.200000003,
+    "stageTimingsMs": [
+      {
+        "observationMs": 4.648,
+        "leaseMs": 1.696,
+        "commandMs": 15.446,
+        "confirmationMs": 0.104,
+        "platformConfirmationMs": 0.641,
+        "totalMs": 22.686,
+        "provider": {
+          "admissionAndSettingsMs": 0.153,
+          "inputSnapshotMs": 0.011,
+          "algorithmMs": 0.007,
+          "preWriteChecksMs": 0.346,
+          "applyControlAndGuardMs": 0.131,
+          "beforeTickMs": 0.08,
+          "tickAndSnapshotMs": 10.927,
+          "resultMs": 0.113,
+          "totalMs": 11.767
+        }
+      },
+      {
+        "observationMs": 1.342,
+        "leaseMs": 0.904,
+        "commandMs": 12.467,
+        "confirmationMs": 0.096,
+        "platformConfirmationMs": 0.559,
+        "totalMs": 15.547,
+        "provider": {
+          "admissionAndSettingsMs": 0.482,
+          "inputSnapshotMs": 0.018,
+          "algorithmMs": 3.88,
+          "preWriteChecksMs": 0.429,
+          "applyControlAndGuardMs": 0.216,
+          "beforeTickMs": 0.109,
+          "tickAndSnapshotMs": 4.97,
+          "resultMs": 0.074,
+          "totalMs": 10.177
+        }
+      },
+      {
+        "observationMs": 1.421,
+        "leaseMs": 0.962,
+        "commandMs": 11.366,
+        "confirmationMs": 0.099,
+        "platformConfirmationMs": 0.56,
+        "totalMs": 14.597,
+        "provider": {
+          "admissionAndSettingsMs": 0.524,
+          "inputSnapshotMs": 0.013,
+          "algorithmMs": 1.252,
+          "preWriteChecksMs": 0.598,
+          "applyControlAndGuardMs": 0.155,
+          "beforeTickMs": 0.08,
+          "tickAndSnapshotMs": 6.184,
+          "resultMs": 0.085,
+          "totalMs": 8.892
+        }
+      },
+      {
+        "observationMs": 1.283,
+        "leaseMs": 0.91,
+        "commandMs": 12.569,
+        "confirmationMs": 0.102,
+        "platformConfirmationMs": 1.212,
+        "totalMs": 16.25,
+        "provider": {
+          "admissionAndSettingsMs": 0.477,
+          "inputSnapshotMs": 0.013,
+          "algorithmMs": 1.124,
+          "preWriteChecksMs": 0.893,
+          "applyControlAndGuardMs": 0.174,
+          "beforeTickMs": 0.085,
+          "tickAndSnapshotMs": 7.364,
+          "resultMs": 0.079,
+          "totalMs": 10.208
+        }
+      }
+    ],
+    "checkpointFailures": 0,
+    "archiveMode": "realtime-wal",
+    "walStepWallMs": [
+      24.616,
+      15.589,
+      14.634,
+      16.286
+    ],
+    "wal": {
+      "accepted": 4,
+      "synced": 4,
+      "pending": 0,
+      "peakPending": 4,
+      "capacity": 32,
+      "syncBatches": 1,
+      "failed": false,
+      "published": false
+    }
+  },
+  "pausedWalEvidence": {
+    "walConfirmedStepWallMs": {
+      "count": 4,
+      "median": 15.9375,
+      "p95": 24.616,
+      "max": 24.616,
+      "over50ms": 0,
+      "mean": 17.78125,
+      "p99": 24.616,
+      "over50msRate": 0.0
+    },
+    "walFullBatchHz": 48.322601688874926,
+    "stageTimingStatsMs": {
+      "observationMs": {
+        "count": 4,
+        "median": 1.3815,
+        "p95": 4.648,
+        "max": 4.648,
+        "over50ms": 0
+      },
+      "leaseMs": {
+        "count": 4,
+        "median": 0.9359999999999999,
+        "p95": 1.696,
+        "max": 1.696,
+        "over50ms": 0
+      },
+      "commandMs": {
+        "count": 4,
+        "median": 12.518,
+        "p95": 15.446,
+        "max": 15.446,
+        "over50ms": 0
+      },
+      "confirmationMs": {
+        "count": 4,
+        "median": 0.1005,
+        "p95": 0.104,
+        "max": 0.104,
+        "over50ms": 0
+      },
+      "platformConfirmationMs": {
+        "count": 4,
+        "median": 0.6005,
+        "p95": 1.212,
+        "max": 1.212,
+        "over50ms": 0
+      },
+      "totalMs": {
+        "count": 4,
+        "median": 15.8985,
+        "p95": 22.686,
+        "max": 22.686,
+        "over50ms": 0
+      }
+    },
+    "providerTimingStatsMs": {
+      "admissionAndSettingsMs": {
+        "count": 4,
+        "median": 0.4795,
+        "p95": 0.524,
+        "max": 0.524,
+        "over50ms": 0
+      },
+      "inputSnapshotMs": {
+        "count": 4,
+        "median": 0.013,
+        "p95": 0.018,
+        "max": 0.018,
+        "over50ms": 0
+      },
+      "algorithmMs": {
+        "count": 4,
+        "median": 1.1880000000000002,
+        "p95": 3.88,
+        "max": 3.88,
+        "over50ms": 0
+      },
+      "preWriteChecksMs": {
+        "count": 4,
+        "median": 0.5135,
+        "p95": 0.893,
+        "max": 0.893,
+        "over50ms": 0
+      },
+      "applyControlAndGuardMs": {
+        "count": 4,
+        "median": 0.16449999999999998,
+        "p95": 0.216,
+        "max": 0.216,
+        "over50ms": 0
+      },
+      "beforeTickMs": {
+        "count": 4,
+        "median": 0.0825,
+        "p95": 0.109,
+        "max": 0.109,
+        "over50ms": 0
+      },
+      "tickAndSnapshotMs": {
+        "count": 4,
+        "median": 6.774,
+        "p95": 10.927,
+        "max": 10.927,
+        "over50ms": 0
+      },
+      "resultMs": {
+        "count": 4,
+        "median": 0.082,
+        "p95": 0.113,
+        "max": 0.113,
+        "over50ms": 0
+      },
+      "totalMs": {
+        "count": 4,
+        "median": 10.192499999999999,
+        "p95": 11.767,
+        "max": 11.767,
+        "over50ms": 0
+      }
+    }
+  },
+  "pausedFrame": 4462,
+  "pausedSimTime": 4.156087398529053,
+  "pausedObservedStableSec": 0.31200000003445894,
+  "requestsAtPause": 3,
+  "resumedBatch": {
+    "state": "stopped",
+    "completedSteps": 8,
+    "maxSteps": 8,
+    "startedAt": "2026-12-15T03:52:24.316614+00:00",
+    "finishedAt": "2026-12-15T03:52:24.555984+00:00",
+    "totalWallMs": 239.054,
+    "stepWallMs": [],
+    "lastError": null,
+    "source": "CARLA native sensor REST / version-bound control",
+    "stepP95Ms": 30.887,
+    "simulationDurationSec": 0.400000006,
+    "stageTimingsMs": [
+      {
+        "observationMs": 4.81,
+        "leaseMs": 1.597,
+        "commandMs": 21.062,
+        "confirmationMs": 0.124,
+        "platformConfirmationMs": 0.689,
+        "totalMs": 28.457,
+        "provider": {
+          "admissionAndSettingsMs": 0.4,
+          "inputSnapshotMs": 0.009,
+          "algorithmMs": 3.31,
+          "preWriteChecksMs": 0.707,
+          "applyControlAndGuardMs": 0.129,
+          "beforeTickMs": 0.06,
+          "tickAndSnapshotMs": 13.457,
+          "resultMs": 0.095,
+          "totalMs": 18.167
+        }
+      },
+      {
+        "observationMs": 1.232,
+        "leaseMs": 0.829,
+        "commandMs": 12.938,
+        "confirmationMs": 0.096,
+        "platformConfirmationMs": 0.475,
+        "totalMs": 15.749,
+        "provider": {
+          "admissionAndSettingsMs": 0.503,
+          "inputSnapshotMs": 0.015,
+          "algorithmMs": 1.25,
+          "preWriteChecksMs": 0.48,
+          "applyControlAndGuardMs": 0.16,
+          "beforeTickMs": 0.079,
+          "tickAndSnapshotMs": 7.792,
+          "resultMs": 0.117,
+          "totalMs": 10.397
+        }
+      },
+      {
+        "observationMs": 1.533,
+        "leaseMs": 1.233,
+        "commandMs": 13.118,
+        "confirmationMs": 0.086,
+        "platformConfirmationMs": 0.558,
+        "totalMs": 16.702,
+        "provider": {
+          "admissionAndSettingsMs": 0.528,
+          "inputSnapshotMs": 0.017,
+          "algorithmMs": 1.168,
+          "preWriteChecksMs": 0.408,
+          "applyControlAndGuardMs": 0.176,
+          "beforeTickMs": 0.088,
+          "tickAndSnapshotMs": 6.78,
+          "resultMs": 0.098,
+          "totalMs": 9.264
+        }
+      },
+      {
+        "observationMs": 1.624,
+        "leaseMs": 1.032,
+        "commandMs": 11.17,
+        "confirmationMs": 0.094,
+        "platformConfirmationMs": 0.712,
+        "totalMs": 14.815,
+        "provider": {
+          "admissionAndSettingsMs": 0.493,
+          "inputSnapshotMs": 0.017,
+          "algorithmMs": 1.042,
+          "preWriteChecksMs": 0.457,
+          "applyControlAndGuardMs": 0.168,
+          "beforeTickMs": 0.08,
+          "tickAndSnapshotMs": 6.257,
+          "resultMs": 0.083,
+          "totalMs": 8.598
+        }
+      },
+      {
+        "observationMs": 1.336,
+        "leaseMs": 0.886,
+        "commandMs": 12.201,
+        "confirmationMs": 0.108,
+        "platformConfirmationMs": 0.667,
+        "totalMs": 15.38,
+        "provider": {
+          "admissionAndSettingsMs": 0.496,
+          "inputSnapshotMs": 0.012,
+          "algorithmMs": 1.159,
+          "preWriteChecksMs": 0.357,
+          "applyControlAndGuardMs": 0.142,
+          "beforeTickMs": 0.075,
+          "tickAndSnapshotMs": 7.25,
+          "resultMs": 0.101,
+          "totalMs": 9.593
+        }
+      },
+      {
+        "observationMs": 1.652,
+        "leaseMs": 1.049,
+        "commandMs": 11.451,
+        "confirmationMs": 0.111,
+        "platformConfirmationMs": 0.696,
+        "totalMs": 15.155,
+        "provider": {
+          "admissionAndSettingsMs": 0.503,
+          "inputSnapshotMs": 0.015,
+          "algorithmMs": 1.22,
+          "preWriteChecksMs": 0.369,
+          "applyControlAndGuardMs": 0.154,
+          "beforeTickMs": 0.08,
+          "tickAndSnapshotMs": 6.558,
+          "resultMs": 0.121,
+          "totalMs": 9.02
+        }
+      },
+      {
+        "observationMs": 1.473,
+        "leaseMs": 0.978,
+        "commandMs": 12.604,
+        "confirmationMs": 0.095,
+        "platformConfirmationMs": 0.581,
+        "totalMs": 15.913,
+        "provider": {
+          "admissionAndSettingsMs": 0.506,
+          "inputSnapshotMs": 0.029,
+          "algorithmMs": 1.281,
+          "preWriteChecksMs": 0.436,
+          "applyControlAndGuardMs": 0.159,
+          "beforeTickMs": 0.076,
+          "tickAndSnapshotMs": 7.444,
+          "resultMs": 0.087,
+          "totalMs": 10.017
+        }
+      },
+      {
+        "observationMs": 1.904,
+        "leaseMs": 1.141,
+        "commandMs": 12.157,
+        "confirmationMs": 0.093,
+        "platformConfirmationMs": 0.689,
+        "totalMs": 16.178,
+        "provider": {
+          "admissionAndSettingsMs": 0.493,
+          "inputSnapshotMs": 0.012,
+          "algorithmMs": 1.396,
+          "preWriteChecksMs": 0.413,
+          "applyControlAndGuardMs": 0.151,
+          "beforeTickMs": 0.083,
+          "tickAndSnapshotMs": 6.571,
+          "resultMs": 0.11,
+          "totalMs": 9.228
+        }
+      }
+    ],
+    "checkpointFailures": 0,
+    "archiveMode": "realtime-wal",
+    "walStepWallMs": [
+      30.887,
+      15.788,
+      16.741,
+      14.85,
+      15.418,
+      15.191,
+      15.948,
+      16.216
+    ],
+    "wal": {
+      "accepted": 12,
+      "synced": 12,
+      "pending": 0,
+      "peakPending": 7,
+      "capacity": 32,
+      "syncBatches": 3,
+      "failed": false,
+      "published": true
+    }
+  },
+  "resumedWalEvidence": {
+    "walConfirmedStepWallMs": {
+      "count": 8,
+      "median": 15.868,
+      "p95": 30.887,
+      "max": 30.887,
+      "over50ms": 0,
+      "mean": 17.629875,
+      "p99": 30.887,
+      "over50msRate": 0.0
+    },
+    "walFullBatchHz": 33.4652421628586,
+    "stageTimingStatsMs": {
+      "observationMs": {
+        "count": 8,
+        "median": 1.5785,
+        "p95": 4.81,
+        "max": 4.81,
+        "over50ms": 0
+      },
+      "leaseMs": {
+        "count": 8,
+        "median": 1.0405,
+        "p95": 1.597,
+        "max": 1.597,
+        "over50ms": 0
+      },
+      "commandMs": {
+        "count": 8,
+        "median": 12.4025,
+        "p95": 21.062,
+        "max": 21.062,
+        "over50ms": 0
+      },
+      "confirmationMs": {
+        "count": 8,
+        "median": 0.0955,
+        "p95": 0.124,
+        "max": 0.124,
+        "over50ms": 0
+      },
+      "platformConfirmationMs": {
+        "count": 8,
+        "median": 0.6779999999999999,
+        "p95": 0.712,
+        "max": 0.712,
+        "over50ms": 0
+      },
+      "totalMs": {
+        "count": 8,
+        "median": 15.831,
+        "p95": 28.457,
+        "max": 28.457,
+        "over50ms": 0
+      }
+    },
+    "providerTimingStatsMs": {
+      "admissionAndSettingsMs": {
+        "count": 8,
+        "median": 0.4995,
+        "p95": 0.528,
+        "max": 0.528,
+        "over50ms": 0
+      },
+      "inputSnapshotMs": {
+        "count": 8,
+        "median": 0.015,
+        "p95": 0.029,
+        "max": 0.029,
+        "over50ms": 0
+      },
+      "algorithmMs": {
+        "count": 8,
+        "median": 1.2349999999999999,
+        "p95": 3.31,
+        "max": 3.31,
+        "over50ms": 0
+      },
+      "preWriteChecksMs": {
+        "count": 8,
+        "median": 0.4245,
+        "p95": 0.707,
+        "max": 0.707,
+        "over50ms": 0
+      },
+      "applyControlAndGuardMs": {
+        "count": 8,
+        "median": 0.1565,
+        "p95": 0.176,
+        "max": 0.176,
+        "over50ms": 0
+      },
+      "beforeTickMs": {
+        "count": 8,
+        "median": 0.0795,
+        "p95": 0.088,
+        "max": 0.088,
+        "over50ms": 0
+      },
+      "tickAndSnapshotMs": {
+        "count": 8,
+        "median": 7.015000000000001,
+        "p95": 13.457,
+        "max": 13.457,
+        "over50ms": 0
+      },
+      "resultMs": {
+        "count": 8,
+        "median": 0.0995,
+        "p95": 0.121,
+        "max": 0.121,
+        "over50ms": 0
+      },
+      "totalMs": {
+        "count": 8,
+        "median": 9.4285,
+        "p95": 18.167,
+        "max": 18.167,
+        "over50ms": 0
+      }
+    }
+  },
+  "connectionsByBatch": [
+    1,
+    1
+  ],
+  "walSeal": {
+    "count": 12,
+    "digest": "eb957c9c0fe98eb423fd94c43ad816e2a765f637acfed6a5ecff80bb6833b111"
+  },
+  "frames": [
+    4459,
+    4460,
+    4461,
+    4462,
+    4463,
+    4464,
+    4465,
+    4466,
+    4467,
+    4468,
+    4469,
+    4470
+  ],
+  "replayFramesSha256": "2ccc753fbc4cbd7cc2d1b614985456dd6bf93e916145dc05d322b9ab47f4efa5",
+  "sensorAlgorithmCoverage": {
+    "primingFrames": 1,
+    "appliedFrames": 11,
+    "safeStopFrames": 0,
+    "missingFrames": 0
+  },
+  "leaseReleased": true,
+  "archiveAuthenticatedReadback": true,
+  "taskEvidence": {
+    "taskId": "49c93bd0-a2d4-48e7-a7c6-8305a122c6d9",
+    "evaluationId": "52a5cfe1-7973-4171-a572-d75390a9379a",
+    "ruleVersion": "v1",
+    "mode": "single-ai",
+    "simulationSnapshotHash": "411aa41fc88b474cbbdc18fb421e15a6103b421b226225ace57d3b98ec58bc5b",
+    "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+    "registrySha256": "6630bc171e22c18bb6ac9a357c034d6213d8e540adabcf1f480199146bb6c8cd",
+    "productionAccepted": false
+  },
+  "replaySurvivesManagementRestart": true
+}

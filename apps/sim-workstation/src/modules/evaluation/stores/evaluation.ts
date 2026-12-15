@@ -170,17 +170,24 @@ export const useEvaluationStore = defineStore('evaluation', () => {
     }
   }
 
+  let listRevision = 0
   async function loadEvaluations(params: { runId?: string; taskId?: string } = {}): Promise<void> {
+    const revision = ++listRevision
     loading.value = true
     error.value = null
     try {
       const res = await api.listEvaluations(params)
+      if (revision !== listRevision) return
+      if (params.runId && res.evaluations.some(item => item.runId !== params.runId)) {
+        throw new Error('测评报告与所选 Run 不一致')
+      }
       evaluations.value = res.evaluations ?? []
     } catch (e) {
+      if (revision !== listRevision) return
       error.value = e instanceof Error ? e.message : String(e)
       throw e
     } finally {
-      loading.value = false
+      if (revision === listRevision) loading.value = false
     }
   }
 

@@ -745,6 +745,17 @@ def build_export(scope: dict, fmt: str, ctx: dict,
         for key, entry in comp.items():
             lines.append(f"{key}: {entry.get('status')} - "
                          f"{entry.get('detail') or ''}")
+        evidence = latest.get("capabilityEvidence")
+        if evidence:
+            registry = evidence["registry"]
+            lines.extend(["", f"Run snapshot: {evidence['simulationSnapshotHash']}",
+                          f"Rule source: {evidence['ruleSource']}",
+                          f"Capabilities: {registry['version']} | productionAccepted={registry['productionAccepted']}",
+                          f"SHA256: {registry['sha256']}", "Clause | status | evidence level | path"])
+            lines.extend(f"{item['clause']} | {item['status']} | {item['evidenceLevel']} | {item['productPath']}"
+                         for item in registry["capabilities"])
+        else:
+            lines.append("Run capability evidence unavailable")
         sections.append((f"Evaluation {latest.get('id')}", lines))
     if len(evaluated) > 10:
         missing.append(f"测评报告超 10 条，仅导出前 10 条")

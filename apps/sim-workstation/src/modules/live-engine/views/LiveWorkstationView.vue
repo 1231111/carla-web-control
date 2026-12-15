@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useLiveEngineStore } from '../stores/liveEngine'
 import LiveConnectionBadge from '../components/LiveConnectionBadge.vue'
@@ -10,11 +10,21 @@ import LiveCarlaControls from '../components/LiveCarlaControls.vue'
 import ManualTakeover from '../components/ManualTakeover.vue'
 import type { ManualSteeringDisplay } from '../services/keyboardDriving'
 import { controlSections, type ControlSection } from '../models/controlSections'
+const props = defineProps<{ showControls?: boolean }>()
 const live = useLiveEngineStore()
 const { status, telemetry, sensorFeed, vehicleStatus, connected, statusReceivedAtMs, telemetryReceivedAtMs, vehicleReceivedAtMs, actors, actorEgo } = storeToRefs(live)
 const sensorsOpen = ref(true)
 const controlsOpen = ref(false), controlsMounted = ref(false)
 const section = ref<ControlSection>('driving')
+// Opening a legacy control bookmark only reveals the existing panel. It never
+// dispatches a command or acquires a second engine subscription.
+watch(() => props.showControls, open => {
+  if (open) {
+    section.value = 'driving'
+    controlsMounted.value = true
+    controlsOpen.value = true
+  }
+}, { immediate: true })
 const takeoverActive = ref(false), takeoverBlocked = ref(false), manualSteering = ref<ManualSteeringDisplay | null>(null)
 function toggleControls(next: ControlSection) {
   controlsMounted.value = true

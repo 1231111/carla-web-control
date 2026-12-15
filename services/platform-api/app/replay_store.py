@@ -18,7 +18,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, Protocol
 
-from . import checkpoint_timing
+from . import checkpoint_timing, simulation_snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -71,6 +71,8 @@ def replay_summary(record: dict) -> dict:
     }
     if record.get("recording") is not None:
         result["recording"] = record["recording"]
+        if "simulationSnapshotHash" in record["recording"]:
+            result["simulationSnapshotHash"] = record["recording"]["simulationSnapshotHash"]
     return result
 
 
@@ -129,7 +131,13 @@ class JsonFileReplayStore:
         safe = run_id.replace("/", "_").replace("\\", "_")
         return self.directory / f"{safe}.json"
 
+    def revision(self, run_id: str) -> tuple[int, ...]:
+        """Invalidate cached task summaries when an archive changes or disappears."""
+        info = self._path(run_id).stat()
+        return info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
+
     def save(self, record: dict) -> None:
+        simulation_snapshot.verify_replay(record)
         payload = {
             "format": REPLAY_FILE_FORMAT,
             "formatVersion": REPLAY_FILE_FORMAT_VERSION,
@@ -151,6 +159,7 @@ class JsonFileReplayStore:
         record = data.get("record")
         if not isinstance(record, dict) or record.get("runId") != run_id:
             raise ValueError(f"replay record is corrupt: {run_id}")
+        simulation_snapshot.verify_replay(record)
         return record
 
     def list(self) -> list[dict]:

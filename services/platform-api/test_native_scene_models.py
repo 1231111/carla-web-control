@@ -40,6 +40,17 @@ def native_snapshot(scene_id=None, gateway_id=None):
 
 
 class NativeSceneModelTests(unittest.TestCase):
+    def test_map_content_identity_is_preserved_by_both_contracts(self):
+        snap = native_snapshot()
+        snap["map"]["opendriveSha256"] = "a" * 64
+        self.assertFalse(validate_scene_snapshot(snap))
+        self.assertFalse(validate_native_snapshot(snap))
+        self.assertEqual(parse_scene_snapshot(snap)["map"], snap["map"])
+        for digest in (None, "", "A" * 64, 1, "a" * 63):
+            snap["map"]["opendriveSha256"] = digest
+            self.assertTrue(validate_scene_snapshot(snap))
+            self.assertTrue(validate_native_snapshot(snap))
+
     def test_native_wire_roundtrip_and_gateway_compiler_validation_agree(self):
         native = native_snapshot()
         self.assertEqual(validate_scene_snapshot(native), [])

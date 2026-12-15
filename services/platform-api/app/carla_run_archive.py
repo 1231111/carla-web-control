@@ -12,10 +12,10 @@ from contextlib import closing
 from itertools import chain
 from pathlib import Path
 
-from . import checkpoint_timing, replay_store
+from . import checkpoint_timing, replay_store, simulation_snapshot
 from .carla_wal import FrameWal, read_wal
 from .carla_adapter import carla_to_sim_xy, carla_yaw_to_sim_deg
-from .carla_collision_evidence import project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
+from .carla_collision_evidence import native_collision_count, project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage, raw_sensor_samples, validate_raw_sensor_summary
 from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_step
 
@@ -26,6 +26,7 @@ EGO_FIELDS = {"actorId", "x", "y", "z", "pitch", "yaw", "roll", "vx", "vy", "vz"
               "ax", "ay", "az", "wx", "wy", "wz"}
 FRAME_FIELDS = {"schemaVersion", "frame", "simulationTime", "wallStepMs", "ego", "control"}
 MAX_JSON_BYTES = 65536
+SNAPSHOT_FILE = "simulation-snapshot.json"
 WAL_MODE = "realtime-wal"
 # Read only sealed frame files. Keep no more than this many reads outstanding
 # even during recovery of a 3600-frame journal.
@@ -50,15 +51,28 @@ def _uuid(value):
     return value
 
 
-def _read(path):
+def _read(path, limit=MAX_JSON_BYTES):
     with path.open("rb") as stream:
-        encoded = stream.read(MAX_JSON_BYTES + 1)
-    if len(encoded) > MAX_JSON_BYTES:
+        encoded = stream.read(limit + 1)
+    if len(encoded) > limit:
         raise ValueError("CARLA replay evidence exceeds the storage limit")
     value = json.loads(encoded)
     if not isinstance(value, dict):
         raise ValueError("CARLA replay evidence must be an object")
     return value
+
+
+def _read_simulation_snapshot(directory, header):
+    path = directory / SNAPSHOT_FILE
+    if "simulationSnapshotHash" not in header:
+        if path.exists():
+            raise ValueError("unbound CARLA simulation snapshot")
+        return None
+    snapshot = _read(path, simulation_snapshot.MAX_BYTES)
+    simulation_snapshot.verify_link(snapshot, header["simulationSnapshotHash"], header["scenarioId"],
+        header["scenarioVersionId"], header["snapshotHash"], header["algorithmVersionId"],
+        header["algorithmSnapshotHash"], header["gateway"])
+    return snapshot
 
 
 def _read_frames(paths):
@@ -173,6 +187,12 @@ class CarlaRunArchive:
             "algorithmSnapshotHash": binding["algorithm"]["snapshotHash"],
             "gateway": copy.deepcopy(binding["gateway"]), "start": _clock(start_result),
         }
+        self.snapshot = None
+        self._snapshot_saved = False
+        if "simulationSnapshot" in record or "simulationSnapshotHash" in binding:
+            simulation_snapshot.verify_run(record)
+            self.snapshot = copy.deepcopy(record["simulationSnapshot"])
+            self.header["simulationSnapshotHash"] = binding["simulationSnapshotHash"]
         if is_sensor_rest(binding["algorithm"].get("snapshot")):
             self.header["sensorAlgorithmKinds"] = list(binding["algorithm"]["snapshot"]["params"]["sensors"])
         if valid_collision_sensor_id(start_result.get("collisionSensorId")):
@@ -186,6 +206,18 @@ class CarlaRunArchive:
         self.mode = None
         self.setup_failed = False
 
+    def prepare_snapshot(self):
+        """Commit the immutable sidecar once before stepping, outside frame/WAL size limits."""
+        if self.snapshot is None or self._snapshot_saved:
+            return
+        self.setup_failed = True
+        self.directory.mkdir(parents=True, exist_ok=False)
+        replay_store.write_replay_json(self.directory / SNAPSHOT_FILE, self.snapshot,
+                                      max_bytes=simulation_snapshot.MAX_BYTES, create_parent=False)
+        _read_simulation_snapshot(self.directory, self.header)
+        self._snapshot_saved = True
+        self.setup_failed = False
+
     def bind_mode(self, mode):
         """Select once, during admission, before the first external advance."""
         if self.setup_failed or mode not in ("strict", WAL_MODE) or self.mode not in (None, mode):
@@ -195,8 +227,10 @@ class CarlaRunArchive:
                     or "sensorAlgorithmKinds" not in self.header):
                 raise ValueError("WAL requires a fresh sensor Run")
             header = {**self.header, "archiveMode": WAL_MODE}
+            self.prepare_snapshot()
             self.setup_failed = True
-            self.directory.mkdir(parents=True, exist_ok=False)
+            if not self._snapshot_saved:
+                self.directory.mkdir(parents=True, exist_ok=False)
             write_replay_json(self.directory / "manifest.json", header)
             self.wal = FrameWal(self.directory, header)
             self.setup_failed = False
@@ -285,6 +319,7 @@ class CarlaRunArchive:
         manifest = self.directory / "manifest.json"
         checkpoint_timing.mark("archivePreparation")
         if not self.frames_written:
+            self.prepare_snapshot()
             if self._manifest_bound or manifest.exists():
                 if _read(manifest) != self.header:
                     raise ValueError("CARLA recording manifest does not match bound run")
@@ -350,11 +385,16 @@ class CarlaRunArchive:
                 terminal["walSeal"] = self.wal.seal()
             elif not self.frames_written and not ({"rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
                                                  "collisionEvidenceError"} & terminal.keys()):
+                if self._snapshot_saved and not manifest_exists:
+                    (self.directory / SNAPSHOT_FILE).unlink()
+                    self.directory.rmdir()
+                    self._snapshot_saved = False
                 return None
             if not manifest_exists:
                 try:
                     archive = self.store.load(self.run_id)
                 except FileNotFoundError:
+                    self.prepare_snapshot()
                     write_replay_json(manifest, self.header)
                     self._manifest_bound = True
                 else:
@@ -389,6 +429,7 @@ def _valid_sensor_step(step, measurement, header, previous):
 
 
 def _verify_existing_archive(archive, header, end):
+    simulation_snapshot.verify_replay(archive)
     recording = archive.get("recording")
     if not isinstance(recording, dict):
         raise ValueError("CARLA replay recording is invalid")
@@ -398,6 +439,7 @@ def _verify_existing_archive(archive, header, end):
             or any(archive.get(k) != header[k] for k in ("runId", "recordId", "snapshotHash"))
             or any(recording.get(k) != header[k] for k in (
                 "gateway", "start", "scenarioVersionId", "algorithmVersionId", "algorithmSnapshotHash"))
+            or recording.get("simulationSnapshotHash") != header.get("simulationSnapshotHash")
             or recording.get("end") != end or recording.get("archiveMode") != header.get("archiveMode")
             or collision is not None and (not isinstance(collision, dict)
                 or collision.get("sensorId") != header.get("collisionSensorId"))):
@@ -446,6 +488,46 @@ def _verify_existing_archive(archive, header, end):
     return evidence
 
 
+def task_replay_summary(archive):
+    """Recover a confirmed stop. A valid partial replay is never full task evidence."""
+    snapshot = archive["simulationSnapshot"]
+    components = snapshot["components"]
+    task = components["task"]
+    recording = archive["recording"]
+    start, end = _clock(recording["start"]), _clock(recording["end"])
+    header = {key: recording[key] for key in ("gateway", "scenarioVersionId", "algorithmVersionId",
+                                               "algorithmSnapshotHash", "simulationSnapshotHash")}
+    header.update(runId=_uuid(archive["runId"]), recordId=_uuid(archive["recordId"]),
+                  snapshotHash=archive["snapshotHash"], start=start, archiveMode=recording.get("archiveMode"))
+    kinds = components["execution"]["value"].get("sensorAlgorithmKinds")
+    if kinds:
+        header["sensorAlgorithmKinds"] = kinds
+    collision = recording.get("collisionEvidence") or {}
+    collisions = native_collision_count(recording, archive.get("events"))
+    if collision:
+        header["collisionSensorId"] = collision["sensorId"]
+    _verify_existing_archive(archive, header, end)
+    duration = round(end["simulationTime"] - start["simulationTime"], 9)
+    expected = recording["expectedFrames"]
+    raw = recording.get("rawSensorArchive")
+    if raw is not None:
+        _validated_raw_summary(raw, header, end)
+    coverage = recording.get("sensorAlgorithmCoverage")
+    complete = (expected > 0 and duration > 0 and duration == archive["durationSec"]
+                and archive.get("truncated") is False and not archive["gaps"]
+                and archive["frameCount"] == recording["issuedControlFrames"] == expected
+                and not recording.get("rawSensorArchiveError") and not recording.get("collisionEvidenceError")
+                and not collision.get("droppedCount") and not collision.get("unverifiedCount")
+                and (not collision or collisions is not None)
+                and (raw is None or raw_sensor_coverage(recording) == "complete")
+                and (coverage is None or coverage == {"primingFrames": 1, "appliedFrames": expected - 1,
+                                                       "safeStopFrames": 0, "missingFrames": 0}))
+    return {"taskId": task["id"], "taskHash": task["sha256"], "simulationSnapshotHash": snapshot["sha256"],
+            "runId": archive["runId"], "state": archive["terminalState"], "scenarioId": archive["scenarioId"],
+            "dataStatus": "complete" if complete else "incomplete", "frames": archive["frameCount"],
+            "simulationTime": duration, "collisions": collisions, "nearMisses": None}
+
+
 def _wal_records(directory, header, seal):
     if (_uuid(header["runId"]) != directory.name or header.get("archiveMode") != WAL_MODE
             or "sensorAlgorithmKinds" not in header or any(directory.glob("frame-*.json"))):
@@ -470,6 +552,7 @@ def _wal_records(directory, header, seal):
 
 def _publish(store, directory: Path):
     header = _read(directory / "manifest.json")
+    snapshot = _read_simulation_snapshot(directory, header)
     run_id = _uuid(header["runId"])
     if run_id != directory.name:
         raise ValueError("CARLA journal directory does not match its execution ID")
@@ -597,6 +680,9 @@ def _publish(store, directory: Path):
         recording = archive["recording"]
         if wal_rows is not None:
             recording.update(archiveMode=WAL_MODE, walSeal=terminal["walSeal"])
+        if snapshot is not None:
+            archive["simulationSnapshot"] = snapshot
+            recording["simulationSnapshotHash"] = header["simulationSnapshotHash"]
         if collision_summary is not None:
             collision, events = project_collision_evidence(collision_summary, clocks, start)
             recording["collisionEvidence"] = collision
@@ -630,6 +716,7 @@ def _publish(store, directory: Path):
                 path.unlink()
             (directory / "stop.json").unlink()
             (directory / "manifest.json").unlink()
+            (directory / SNAPSHOT_FILE).unlink(missing_ok=True)
             directory.rmdir()
     except OSError:
         logger.warning("CARLA journal remains after replay publication for %s", run_id, exc_info=True)
@@ -642,6 +729,7 @@ def _cleanup_published_wal(directory):
     (directory / "stop.json").unlink(missing_ok=True)
     (directory / "frames.wal").unlink()
     (directory / "manifest.json").unlink()
+    (directory / SNAPSHOT_FILE).unlink(missing_ok=True)
     directory.rmdir()
 
 
@@ -663,6 +751,7 @@ def recover_carla_archives(store, directories=None):
                 _publish(store, directory)
             elif wal.exists():
                 header = _read(directory / "manifest.json")
+                _read_simulation_snapshot(directory, header)
                 try:
                     published = store.load(_uuid(directory.name))
                 except FileNotFoundError:

@@ -402,6 +402,19 @@ describe('P18 数据中心独立页面', () => {
     return wrapper
   }
 
+  it('Run 原始数据链接只读筛选编目，路由更新后自动切换 Run', async () => {
+    await router.push('/data-center?runId=run-A')
+    const wrapper = await mountReportsWithDataCenter()
+    expect(api.listCatalog).toHaveBeenLastCalledWith({ runId: 'run-A', limit: 50 })
+    await router.push('/data-center?runId=run-B')
+    await settle()
+    expect(api.listCatalog).toHaveBeenLastCalledWith(expect.objectContaining({ runId: 'run-B' }))
+    expect(api.archiveRun).not.toHaveBeenCalled()
+    expect(api.createExport).not.toHaveBeenCalled()
+    wrapper.unmount()
+    await router.push('/data-center')
+  })
+
   it('数据中心页签：总览/编目/关联链/导出/归档/清理六区齐全', async () => {
     const wrapper = await mountReportsWithDataCenter()
     expect(wrapper.text()).toContain('数据总览')

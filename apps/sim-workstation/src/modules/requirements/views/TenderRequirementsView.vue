@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { api } from '../../../api'
+import type { CapabilityRegistry } from '../models/capabilityRegistry'
+import CapabilityEvidence from './CapabilityEvidence.vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { AwButton, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag } from '../../../shared/components'
 import type { StatusKind } from '../../../shared/components'
@@ -11,6 +14,20 @@ import type { RequirementGroup, RequirementKind, RequirementStatus, TenderRequir
 import { filterTenderRequirements } from '../models/filter'
 
 const search = ref('')
+const registry = shallowRef<CapabilityRegistry>()
+const pending = ref(false)
+const failure = ref('')
+const lifetime = new AbortController()
+onBeforeUnmount(() => lifetime.abort())
+async function readRegistry() {
+  if (pending.value) return
+  pending.value = true
+  failure.value = ''
+  registry.value = undefined
+  try { registry.value = await api.capabilityRegistry(lifetime.signal) }
+  catch (err) { failure.value = err instanceof Error ? err.message : '能力注册表暂不可用' }
+  finally { pending.value = false }
+}
 const group = ref<RequirementGroup | '' | null>('')
 const kind = ref<RequirementKind | '' | null>('')
 const status = ref<RequirementStatus | '' | null>('')
@@ -43,8 +60,13 @@ function clearFilters(): void {
 </script>
 
 <template>
-  <AdminPageContainer title="技术需求追踪" subtitle="第五章技术条款、功能入口与当前实现边界">
+  <AdminPageContainer title="能力注册表" subtitle="技术需求追踪与报告证据映射">
     <div class="requirements-page" data-testid="tender-requirements-view">
+      <AwPanel title="服务能力与验收限制">
+        <AwButton data-testid="read-capabilities" :loading="pending" @click="readRegistry">读取当前能力</AwButton>
+        <span v-if="failure" role="alert">{{ failure }}</span>
+        <CapabilityEvidence v-if="registry" :registry="registry" />
+      </AwPanel>
       <AwPanel title="原文与审查依据">
         <p class="notice" data-testid="requirements-boundary">
           本页登记招标条款、实现状态与验收证据。运行测评结果请在测试报告查看。
@@ -74,13 +96,13 @@ function clearFilters(): void {
         <AwButton @click="clearFilters" data-testid="requirements-reset">重置</AwButton>
       </section>
 
-      <AwPanel title="条款清单">
+      <AwPanel title="原文清单与历史审查记录">
         <p class="muted" role="status" aria-live="polite" data-testid="requirements-visible-count">显示 {{ visible.length }} / {{ TENDER_REQUIREMENTS.length }} 条原文记录</p>
         <AwEmpty v-if="visible.length === 0" description="没有符合筛选条件的技术条款" />
         <div v-else class="requirements-table-wrap">
           <table class="requirements-table" data-testid="requirements-table">
             <caption>招标技术条款与功能边界，展开条款可查看原文与验收依赖</caption>
-            <thead><tr><th scope="col">条款 / 来源</th><th scope="col">技术要求</th><th scope="col">功能模块</th><th scope="col">当前能力</th><th scope="col">功能入口</th><th scope="col">原文</th></tr></thead>
+            <thead><tr><th scope="col">条款 / 来源</th><th scope="col">技术要求</th><th scope="col">功能模块</th><th scope="col">历史审查</th><th scope="col">功能入口</th><th scope="col">原文</th></tr></thead>
             <tbody>
               <template v-for="item in visible" :key="item.id">
                 <tr :data-requirement="item.id">
@@ -98,7 +120,7 @@ function clearFilters(): void {
                       <p class="detail-label">招标原文 · {{ item.sourceBlock }}</p>
                       <blockquote>{{ item.quote }}</blockquote>
                       <p v-if="item.critical" class="critical-note">★ 来源 {{ item.criticalSourceBlock }}{{ item.criticalSourceBlock === item.sourceBlock ? '：原条款直接标注。' : '：继承所属章节的重要条款标记。' }}</p>
-                      <p class="detail-label">当前实现与验收边界</p>
+                      <p class="detail-label">{{ TENDER_SOURCE.reviewedAt }} 审查记录</p>
                       <p data-testid="requirement-evidence">{{ item.evidenceBoundary }}</p>
                       <RouterLink :to="item.pagePath" class="page-link">进入{{ item.pageLabel }} →</RouterLink>
                     </div>

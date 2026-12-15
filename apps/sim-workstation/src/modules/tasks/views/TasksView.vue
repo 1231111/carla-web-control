@@ -2,7 +2,9 @@
   计划组织用例；任务绑定场景版本、算法版本、执行配置，支持提交/取消/重试，
   状态与结果聚合由后端按其 Runs 派生。 -->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
+import { sectionDestination } from '../../../app/layout/nav'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
@@ -31,7 +33,13 @@ const tabs: TabItem[] = [
 const projects = ref<Project[]>([])
 const scenarios = ref<ScenarioSummary[]>([])
 const algorithms = ref<Algorithm[]>([])
-const projectFilter = ref<string | null>(null)
+const route = inject(routeLocationKey, null)
+const router = inject(routerKey, null)
+const routeProject = computed(() => {
+  const id = route?.query.projectId
+  return typeof id === 'string' && id.trim() && !route?.query.select ? id : null
+})
+const projectFilter = ref<string | null>(routeProject.value)
 const { notice, selectRow, loaded } = useRecordSelection({
   path: '/tasks', label: '测试任务', records: () => store.tasks, select: store.selectTask,
   resetFilters() {
@@ -50,6 +58,25 @@ const projectOptions = computed(() => [
 const projectNameOf = (projectId: string): string =>
   projects.value.find((p) => p.id === projectId)?.name ?? projectId
 
+function changeProject() {
+  if (route && router && (route.path === '/tasks' || route.path === '/test-plans')) {
+    const { select, create, ...query } = route.query
+    void router.replace({ path: route.path, query: { ...query, projectId: projectFilter.value || undefined }, hash: route.hash })
+  }
+  store.selectTask(null)
+  store.selectPlan(null)
+  void loadFiltered()
+}
+
+watch(routeProject, id => {
+  if (route?.path !== '/tasks' && route?.path !== '/test-plans') return
+  if (route?.query.select || (projectFilter.value || null) === id) return
+  projectFilter.value = id
+  store.selectTask(null)
+  store.selectPlan(null)
+  void loadFiltered()
+})
+
 const planColumns: TableColumnItem[] = [
   { prop: 'name', label: '名称' },
   { prop: 'projectName', label: '项目', width: 160 },
@@ -57,7 +84,7 @@ const planColumns: TableColumnItem[] = [
   { prop: 'statusLabel', label: '状态', width: 100 },
 ]
 const planRows = computed(() =>
-  store.plans.map((p) => ({
+  store.plans.filter(p => !projectFilter.value || p.projectId === projectFilter.value).map((p) => ({
     id: p.id,
     name: p.name,
     projectName: projectNameOf(p.projectId),
@@ -75,7 +102,7 @@ const taskColumns: TableColumnItem[] = [
   { prop: 'summary', label: 'Run 汇总', width: 260 },
 ]
 const taskRows = computed(() =>
-  store.tasks.map((t) => ({
+  store.tasks.filter(t => !projectFilter.value || t.projectId === projectFilter.value).map((t) => ({
     id: t.id,
     name: t.name,
     projectName: projectNameOf(t.projectId),
@@ -106,6 +133,8 @@ const taskVersions = ref<ScenarioVersion[]>([])
 const taskFormAlgorithm = ref<string | null>(null)
 const taskFormAlgorithmVersion = ref('')
 const taskFormPlan = ref<string | null>(null)
+const availablePlans = computed(() => store.plans.filter(p => p.projectId === taskFormProject.value))
+watch(taskFormProject, () => { taskFormPlan.value = null })
 const taskFormNpc = ref<number | ''>(8)
 const taskFormSeed = ref<number | ''>(42)
 const taskFormTimeScale = ref<number | ''>(1)
@@ -118,6 +147,7 @@ const preflightCheckNames: Record<string, string> = {
   gateway_available: '网关接口', gateway_connected: '引擎连接', gateway_identity: '世界与传感器来源',
   gateway_clock: '真实时钟新鲜度', gateway_run_lifecycle: '运行控制能力',
   platform_execution_transport: '平台执行链路', gateway_observation: '网关观察',
+  simulation_snapshot: '运行快照与版本', gateway_algorithm_sensors: '算法传感器输入',
 }
 const preflightRows = computed(() => (store.preflight?.checks ?? []).map((check, index) => ({
   id: index, name: preflightCheckNames[check.name] ?? check.name, result: check.passed ? '通过' : '未通过', detail: check.detail,
@@ -345,7 +375,7 @@ async function refresh(): Promise<void> {
   await loadFiltered()
 }
 async function loadFiltered(): Promise<void> {
-  const sequence = refreshSequence
+  const sequence = ++refreshSequence
   refreshing.value = true
   try {
     if (currentSection.value === 'plans') await store.loadPlans(projectFilter.value ?? undefined)
@@ -390,8 +420,9 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           placeholder="全部项目"
           aria-label="按项目过滤"
           :disabled="refreshing"
-          @change="loadFiltered"
+          @change="changeProject"
         />
+        <RouterLink v-if="router" :to="sectionDestination('projects', projectFilter)" data-testid="tasks-projects">管理项目</RouterLink>
         <AwButton data-testid="tasks-refresh" :loading="refreshing" @click="refresh">刷新</AwButton>
         <AwButton v-if="currentSection === 'tasks'" class="new-record" variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
         <AwButton v-else class="new-record" variant="primary" data-testid="plans-new" @click="openPlanCreate">新建计划</AwButton>
@@ -426,7 +457,12 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             <div data-testid="task-execution-target"><dt>执行目标</dt><dd>{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</dd></div>
             <div><dt>所属计划</dt><dd>{{ store.selectedTask.testPlanId ?? '未绑定' }}</dd></div>
           </dl>
-          <p v-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">预检只核对场景、算法版本及当前 CARLA 会话。</p>
+          <p v-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">
+            预检核对配置快照、版本摘要与网关会话。启动前须显式初始化同一任务的 Run。
+            <RouterLink v-if="router && store.selectedTask.executionConfig.mode === 'single-ai'"
+              :to="{ path: '/', query: { taskId: store.selectedTask.id } }" data-testid="task-open-workbench">在工作台核对任务</RouterLink>
+            <RouterLink v-if="router" to="/sim-workstation?panel=control">查看当前 Run 与初始化状态</RouterLink>
+          </p>
           <p>
             聚合结果：{{ taskStatusLabel(store.selectedTask.aggregation.outcome) }} ·
             共 {{ store.selectedTask.aggregation.summary.total }} 个 Run ·
@@ -441,6 +477,10 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             <ul>
               <li v-for="run in store.selectedTask.aggregation.runs" :key="run.runId">
                 {{ run.runId }} · {{ run.state }} · {{ run.dataStatus }} · {{ runResultLabel(run) }}
+                <template v-if="router && run.runId">
+                  <RouterLink :to="{ path: '/reports', query: { runId: run.runId } }">测评报告</RouterLink>
+                  <RouterLink :to="{ path: '/data-center', query: { runId: run.runId } }">原始数据</RouterLink>
+                </template>
               </li>
             </ul>
           </div>
@@ -593,12 +633,12 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         <label>所属测试计划（可选）</label>
         <AwSelect
           v-model="taskFormPlan"
-          :options="store.plans.map((p) => ({ label: p.name, value: p.id }))"
+          :options="availablePlans.map((p) => ({ label: p.name, value: p.id }))"
           placeholder="不绑定计划"
         />
         <label>执行目标</label>
         <AwSelect :model-value="taskFormTarget" :clearable="false" aria-label="测试任务执行目标" data-testid="task-target-select" :options="[{ label: 'CARLA 真实引擎网关', value: 'carla-gateway' }]" @update:model-value="value => { if (value === 'carla-gateway') taskFormTarget = value }" />
-        <p class="p16-hint">执行目标固定为 CARLA 真实引擎网关。保存任务不会启动引擎，真实执行须通过服务端能力门禁。</p>
+        <p class="p16-hint">执行目标固定为 CARLA 真实引擎网关。保存任务不会启动引擎。以下 NPC 数量、种子、时间倍率和时长不会应用到已有原生世界。</p>
         <label>NPC 数量</label>
         <AwInput v-model="taskFormNpc" type="number" placeholder="NPC 数量 0–16" />
         <label>随机种子</label>
@@ -622,6 +662,8 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
   flex-wrap: wrap;
 }
 .p16-toolbar .aw-select { width: min(210px, 100%); }
+.p16-tab-body a { color: var(--aw-color-info); margin-inline: 5px; }
+.p16-tab-body a:hover { text-decoration: underline; }
 .p16-toolbar .aw-button.new-record { margin-left: auto; }
 .p16-tab-body {
   display: grid;

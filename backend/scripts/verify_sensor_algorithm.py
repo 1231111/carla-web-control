@@ -405,16 +405,58 @@ def open_run(gateway_port, platform_port, endpoint, label):
         "contract": sensor_rest_contract(),
     })
     reference = f"{registration['id']}@v{registration['version']}"
-    record = http(platform_port, "/api/v1/engine/run", {"executionTarget": "carla-gateway",
-                  "scenarioId": scenario["id"], "versionId": scenario["currentVersionId"],
-                  "algorithmVersionId": reference, "expectedGateway": binding})
+    project = http(platform_port, "/api/v1/projects", {"name": "Isolated sensor validation / " + registration["id"]})
+    rule = http(platform_port, "/api/v1/evaluation-rules")["evaluationRules"][0]
+    task = http(platform_port, "/api/v1/test-tasks", {
+        "name": label, "projectId": project["id"], "scenarioVersionId": scenario["currentVersionId"],
+        "algorithmVersionId": reference, "evaluationConfig": {"ruleId": rule["id"], "ruleVersion": rule["version"]},
+        "executionConfig": {"executionTarget": "carla-gateway", "mode": "single-ai", "resourceVersions": []}})
+    preflight = http(platform_port, f"/api/v1/test-tasks/{task['id']}/preflight")
+    require(any(row["name"] == "simulation_snapshot" and row["passed"] for row in preflight["checks"]),
+            f"Task configuration was not admitted: {preflight['checks']}")
+    snapshot = preflight["binding"]["simulationSnapshot"]
+    record = http(platform_port, "/api/v1/engine/run", {"taskId": task["id"],
+                  "expectedSimulationSnapshotHash": snapshot["sha256"], "expectedGateway": binding})
+    require(record["simulationSnapshot"] == snapshot and snapshot["components"]["map"]["value"]["openDriveSha256"],
+            "Run did not preserve the task version and native OpenDRIVE hash")
     record_id = record["id"]
     prefix = "/api/v1/engine/run"
     base = f"{prefix}/{record_id}"
     require(http(platform_port, base + "/initialize", {})["state"] == "READY", "Run did not initialize")
     run = http(platform_port, prefix + "/start", {})
     require(run["state"] == "RUNNING", "Run did not start")
+    require(run["runId"] in http(platform_port, f"/api/v1/test-tasks/{task['id']}")["runIds"],
+            "Confirmed Run was not linked to its task")
     return run["runId"], record_id, reference, binding
+
+
+def verify_task_evidence(port, run_id, replay, expected_stops):
+    from app.simulation_snapshot import verify_snapshot
+    snapshot = verify_snapshot(replay["simulationSnapshot"])
+    parts = snapshot["components"]
+    task_id = parts["task"]["id"]
+    task = http(port, f"/api/v1/test-tasks/{task_id}")
+    results = http(port, f"/api/v1/evaluations?runId={run_id}")["evaluations"]
+    require(task["runIds"] == [run_id] and len(results) == 1 and results[0]["taskId"] == task_id,
+            "Task, Run and automatic report lost their association after restart")
+    recovered, = task["aggregation"]["runs"]
+    # A captured safety stop terminates the requested algorithm sequence early.
+    # Its raw stream must remain intact, but its task coverage is incomplete.
+    coverage = replay["recording"]["sensorAlgorithmCoverage"]
+    require(coverage["safeStopFrames"] == expected_stops and coverage["missingFrames"] == 0,
+            "Unexpected safety stop count or missing archived decision")
+    require(recovered["state"] == "STOPPED" and recovered["frames"] == replay["totalFrames"]
+            and recovered["dataStatus"] == ("incomplete" if expected_stops else "complete"),
+            f"Task did not recover a confirmed stop: {recovered}")
+    evidence = results[0]["capabilityEvidence"]
+    require(evidence["simulationSnapshotHash"] == replay["recording"]["simulationSnapshotHash"] == snapshot["sha256"]
+            and evidence["registry"] == snapshot["capabilityRegistry"] and evidence["ruleSource"] == "frozen"
+            and evidence["registry"]["productionAccepted"] is False, "Report and replay evidence differ")
+    return {"taskId": task_id, "recoveredRun": recovered,
+            "evaluationId": results[0]["id"], "ruleVersion": results[0]["ruleVersion"],
+            "mode": snapshot["mode"], "simulationSnapshotHash": snapshot["sha256"],
+            "mapSha256": parts["map"]["value"]["openDriveSha256"], "registrySha256": evidence["registry"]["sha256"],
+            "productionAccepted": False}
 
 
 def verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, execution_key, report):
@@ -1087,6 +1129,8 @@ def verify(args, report):
                     "Restarted management API bind did not belong to the verifier child")
             for run in runs:
                 replay = read_replay(platform_port, run["runId"], len(run["frames"]))
+                expected_stops = int(not args.pause_resume and (not args.continuous or run is fault))
+                run["taskEvidence"] = verify_task_evidence(platform_port, run["runId"], replay, expected_stops)
                 require(check_replay_mode(replay, args.archive_mode, len(run["frames"])) == run.get("walSeal"),
                         "WAL seal changed after management restart")
                 require(replay["recordId"] == run["recordId"] and replay["totalFrames"] == len(run["frames"])

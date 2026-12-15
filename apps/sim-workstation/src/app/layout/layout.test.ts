@@ -164,7 +164,9 @@ describe('AdminSidebar', () => {
     await router.push('/projects')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminSidebar)
-    expect(wrapper.findAll('nav a').map(a => a.attributes('aria-label'))).toEqual(['仿真工作台', '测试任务', '场景库', '算法模型', '测评报告'])
+    expect(wrapper.findAll('nav a').map(a => a.attributes('aria-label'))).toEqual(['仿真工作台', '测试任务', '场景与资产', '算法与云控', '测评报告'])
+    expect(wrapper.findAll('nav a').map(a => router.resolve(a.attributes('href')!).meta.title))
+      .toEqual(['仿真工作台', '测试任务', '场景库', '算法模型', '测评报告'])
     expect(wrapper.find('a[href="/system"]').exists()).toBe(false)
     for (const item of PRIMARY_NAV) {
       expect(wrapper.find(`[data-testid="nav-${item.name}"]`).text()).toContain(item.title)

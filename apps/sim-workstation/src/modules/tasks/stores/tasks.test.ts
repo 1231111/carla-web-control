@@ -85,6 +85,23 @@ describe('useTasksStore', () => {
     expect(store.tasks).toHaveLength(1)
   })
 
+  it('快速切换项目后迟到的任务与计划响应不得覆盖新筛选', async () => {
+    const store = useTasksStore()
+    let resolveTasks!: (value: { testTasks: ReturnType<typeof fakeTestTask>[] }) => void
+    let resolvePlans!: (value: { testPlans: ReturnType<typeof fakeTestPlan>[] }) => void
+    vi.mocked(api.listTestTasks).mockImplementationOnce(() => new Promise(resolve => { resolveTasks = resolve }))
+    vi.mocked(api.listTestPlans).mockImplementationOnce(() => new Promise(resolve => { resolvePlans = resolve }))
+    const first = store.loadAll('proj-1')
+    vi.mocked(api.listTestTasks).mockResolvedValueOnce({ testTasks: [fakeTestTask({ projectId: 'proj-2' })] })
+    vi.mocked(api.listTestPlans).mockResolvedValueOnce({ testPlans: [fakeTestPlan({ projectId: 'proj-2' })] })
+    await store.loadAll('proj-2')
+    resolveTasks({ testTasks: [fakeTestTask()] })
+    resolvePlans({ testPlans: [fakeTestPlan()] })
+    await first
+    expect(store.tasks.map(task => task.projectId)).toEqual(['proj-2'])
+    expect(store.plans.map(plan => plan.projectId)).toEqual(['proj-2'])
+  })
+
   it('createPlan：用例版本不存在时后端 400 透传', async () => {
     const store = useTasksStore()
     vi.mocked(api.createTestPlan).mockRejectedValueOnce(new Error('cases[0].scenarioVersionId: version ver-x not found'))

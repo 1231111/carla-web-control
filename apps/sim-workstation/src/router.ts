@@ -25,7 +25,6 @@ const views = {
   vehicles: resourceView, sensors: resourceView, environments: resourceView,
   algorithms: () => import('./modules/algorithms/views/AlgorithmsView.vue'),
   'test-plans': tasksView, tasks: tasksView,
-  'closed-loop': () => import('./modules/live-engine/views/LiveControlView.vue'),
   'cloud-control': () => import('./modules/cloud-control/views/CloudControlView.vue'),
   evaluation: evaluationView, metrics: evaluationView, 'evaluation-rules': evaluationView,
   reports: () => import('./modules/reports/views/ReportsView.vue'),
@@ -42,8 +41,12 @@ const pageProps: Record<string, Record<string, string>> = {
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
     meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
-  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => item.module === 'simulation' ? {
-    path: item.path.slice(1), name: item.name, redirect: '/sim-workstation',
+  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => ['simulation', 'closed-loop'].includes(item.module) ? {
+    path: item.path.slice(1), name: item.name,
+    redirect: to => ({
+      path: '/sim-workstation', hash: to.hash,
+      query: item.module === 'closed-loop' ? { ...to.query, panel: 'control' } : to.query,
+    }),
     meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },
   } : ({
     path: item.path.slice(1), name: item.name,
@@ -59,6 +62,7 @@ export const router = createRouter({
   routes: [
     { path: '/', component: AdminLayout, children: adminChildren },
     { path: '/sim-workstation', name: 'sim-workstation', component: workstationView,
+      props: route => ({ showControls: route.query.panel === 'control' }),
       meta: { title: '仿真工作站', standalone: true, requiresAuth: false } },
     { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorView,
       meta: { title: '场景草稿编辑', standalone: true, requiresAuth: false } },

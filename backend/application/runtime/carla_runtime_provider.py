@@ -296,7 +296,20 @@ class CarlaRuntimeProvider:
                 raise ExecutionError("missing_native_sensor", "A session sensor has no verified native Actor or supported auxiliary model")
             auxiliary.append({**{key: row.get(key) for key in ("kind", "sensorId", "parentId", "generation")},
                               "model": "ray-proximity", "policy": "observe-only"})
-        map_id = world.get_map().name
+        native_map = world.get_map()
+        map_id = native_map.name
+        map_evidence = {}
+        # Admission/capture only. Never serialize the road network on a control step.
+        export_map = getattr(native_map, "to_opendrive", None)
+        if callable(export_map):
+            collected()
+            try:
+                xodr = export_map()
+                if not isinstance(xodr, str) or not xodr.strip():
+                    raise ValueError("missing OpenDRIVE content")
+                map_evidence["opendriveSha256"] = hashlib.sha256(xodr.encode("utf-8")).hexdigest()
+            except (RuntimeError, ValueError, OSError) as exc:
+                raise ExecutionError("native_map_unavailable", "Cannot verify the current OpenDRIVE map") from exc
         collected()
         self._handles(binding)
         collected()
@@ -313,7 +326,7 @@ class CarlaRuntimeProvider:
         return {"gatewayId": session["gatewayId"], "source": deepcopy(session["source"]), "observedAt": completed_at,
             "clock": {"frame": frame, "simulationTime": sim, "ageMs": age_ms},
             "clockFreshness": "native-frame-arrival" if frame_arrived is not None else "verified-session-frame" if age_ms is not None else "unavailable",
-            "mapId": map_id,
+            "mapId": map_id, **map_evidence,
             "ego": {"actorId": ego.id, "typeId": ego.type_id, "pose": _pose(transform), "speedMps": speed,
                 "color": attributes.get("color"), "physics": {"massKg": _number(getattr(physics, "mass", None)), "nativeModel": "carla-native"}},
             "sensors": sensors, "auxiliarySources": auxiliary, "environment": weather}

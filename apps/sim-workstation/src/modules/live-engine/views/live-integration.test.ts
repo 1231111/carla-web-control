@@ -35,6 +35,19 @@ function setup(component: any, realRunPanel = false) {
 beforeEach(() => { vi.resetAllMocks(); vi.mocked(liveEngineApi.manualControl).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.setAutopilot).mockResolvedValue({ ok: true }); vi.mocked(liveEngineApi.resetSafety).mockResolvedValue({ ok: true }) })
 afterEach(() => vi.unstubAllGlobals())
 describe('Vue统一真实工作站与车辆运行', () => {
+  it('旧控制链接打开现有抽屉且不自动创建或控制车辆', async () => {
+    const { wrapper, live, release } = setup(LiveWorkstationView)
+    await wrapper.setProps({ showControls: true })
+    expect(wrapper.get('[data-testid="live-controls-toggle"]').attributes('aria-expanded')).toBe('true')
+    expect(wrapper.find('[data-testid="live-controls-drawer"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="native-driver"]').exists()).toBe(true)
+    expect(live.acquire).toHaveBeenCalledTimes(1)
+    expect(liveEngineApi.createEgoIfEmpty).not.toHaveBeenCalled()
+    expect(liveEngineApi.manualControl).not.toHaveBeenCalled()
+    expect(liveEngineApi.setAutopilot).not.toHaveBeenCalled()
+    wrapper.unmount()
+    expect(release).toHaveBeenCalledTimes(1)
+  })
   it('顶栏引擎版本与各项配置同页可达，切换保留参与者草稿、租约与双视口', async () => {
     const { wrapper, live } = setup(LiveWorkstationView)
     for (const [tab, panel] of [['version','version-panel'],['braking','brake-config'],['traffic','traffic'],['pedestrians','pedestrians'],['import','scene-file-input']]) {

@@ -116,7 +116,13 @@ def validate_native_snapshot(snapshot):
     exact(snap.get("mode"), "bind-existing", "mode")
     if not _uuid(snap.get("sceneId")):
         issue("sceneId", "canonical scene UUID is required")
-    map_ref = obj(snap.get("map"), {"nativeName"}, "map")
+    map_fields = {"nativeName"}
+    if isinstance(snap.get("map"), dict) and "opendriveSha256" in snap["map"]:
+        map_fields.add("opendriveSha256")
+        digest = snap["map"]["opendriveSha256"]
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            issue("map.opendriveSha256", "lowercase SHA256 of the native OpenDRIVE bytes is required")
+    map_ref = obj(snap.get("map"), map_fields, "map")
     if not _text(map_ref.get("nativeName"), 512):
         issue("map.nativeName", "exact native map name is required")
     identity = obj(snap.get("identity"), {"gatewayId", "source", "sensors"}, "identity")
@@ -264,6 +270,8 @@ def compile_native_scene(snapshot, profile, expected_source=None):
     observed_at = profile.get("observedAt")
     add("profile.observedAt", "matched" if _number(observed_at) and observed_at >= 0 else "missing", observed=observed_at)
     compare("map.nativeName", snapshot["map"]["nativeName"], profile.get("mapId"))
+    if "opendriveSha256" in snapshot["map"]:
+        compare("map.opendriveSha256", snapshot["map"]["opendriveSha256"], profile.get("opendriveSha256"))
     ego = profile.get("ego") if isinstance(profile.get("ego"), dict) else {}
     for field in ("actorId", "typeId"):
         compare("ego." + field, snapshot["ego"][field], ego.get(field))
@@ -318,6 +326,8 @@ def capture_native_scene(profile, scene_id, name):
         "captureEvidence": {"observedAt": profile.get("observedAt"), "clock": deepcopy(profile.get("clock")),
                             "egoPose": deepcopy(ego.get("pose")), "speedMps": ego.get("speedMps")},
         "metadata": {"name": name, "source": "native-current-world"}}
+    if "opendriveSha256" in profile:
+        snapshot["map"]["opendriveSha256"] = profile["opendriveSha256"]
     issues = validate_native_snapshot(snapshot)
     if issues:
         raise NativeSceneError(issues)

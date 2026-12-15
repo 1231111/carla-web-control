@@ -1,0 +1,78 @@
+"""Versioned product boundaries. A capability is never proof of a successful Run."""
+from copy import deepcopy
+import hashlib
+import json
+
+VERSION = "2026.12.15.1"
+_STATUS = {"supported", "partial", "unsupported", "blocked"}
+
+
+def _entry(clause, path, status, level, application, readback, *limits):
+    if status not in _STATUS or (status != "supported" and not limits):
+        raise ValueError(f"invalid capability {clause}")
+    return {"id": clause, "clause": clause, "productPath": path, "version": VERSION,
+            "status": status, "evidenceLevel": level, "engineApplication": application,
+            "readback": readback, "limitations": list(limits)}
+
+
+_ENTRIES = [
+    _entry("B1134", "/scenario-editor", "partial", "native-observation",
+           "绑定现有 CARLA 地图", "地图名、世界 ID",
+           "四类道路及损坏、施工、积水尚未逐项验证物理或观测影响"),
+    _entry("B1135", "/scenario-editor", "partial", "configuration",
+           "参与者草稿与现有世界分开", "当前自车身份，不足以确认其他参与者",
+           "缺七类模型、数量、随机种子和违规行为的逐车执行证据"),
+    _entry("B1136", "/environments", "partial", "native-observation",
+           "绑定原生天气", "天气字段和来源帧",
+           "缺雪、动态路面附着和逐轮接触证据", "轮胎倍率不能证明路面 μ 的六点响应"),
+    _entry("B1137", "/sensors", "partial", "native-observation",
+           "绑定原生传感器和算法输入", "传感器身份、代次、帧及归档覆盖",
+           "缺全套故障执行与标定验证，几何射线不能证明超声精度"),
+    _entry("B1138", "/vehicles", "partial", "native-observation",
+           "绑定原生车辆与物理回读", "蓝图、车辆身份及物理档案",
+           "隔离动力学试验不能替代任务内调参", "缺双车型、双载荷实车标定集及独立留出集"),
+    _entry("B1139", "/scenario-editor", "partial", "configuration",
+           "编辑、保存及标准文件校验", "场景版本、文件校验结果",
+           "缺两种标准的逐元素执行及保真往返证据"),
+    _entry("B1140", "/cloud-control", "blocked", "unverified",
+           "未开放多车任务写入", "无四车执行回执",
+           "自建云控与四辆真实 VUT 尚未完成隔离闭环验证"),
+    _entry("B1142", "/algorithms", "partial", "software",
+           "版本化在线契约及受限制动插件", "注册版本、输入输出与超时",
+           "未覆盖任意离线程序和在线开发环境"),
+    _entry("B1145", "/algorithms", "unsupported", "unverified",
+           "单次绑定一个算法版本", "没有并行模块回执", "不支持并行算法独立启停"),
+    _entry("B1151", "/tasks", "partial", "software",
+           "独占执行、暂停、停止及未知结果对账", "租约、命令回执、步耗时及归档状态",
+           "异常自动恢复和持续无丢失尚待长稳验证"),
+    _entry("B1153", "/scenarios", "partial", "configuration",
+           "搜索和绑定场景版本", "场景哈希与绑定校验",
+           "缺高速、城市、乡村与全部规定工况的实跑覆盖"),
+    _entry("B1166", "/resources", "blocked", "unverified",
+           "未执行交付硬件帧率验收", "无目标硬件基准", "需独立验证单场景仿真帧率 ≥60 FPS"),
+    _entry("B1180", "/resources", "blocked", "unverified",
+           "未执行交付缓存验收", "无目标存储实测", "缓存读写各 ≤1 ms 须独立取证"),
+    _entry("B1192", "/resources", "blocked", "unverified",
+           "未执行交付集群验收", "无跨节点网络实测", "需验证端到端 ≤1 ms 及 80% 负载无丢包、无卡顿"),
+    _entry("B1236", "/requirements", "partial", "documentation",
+           "源码与构建说明", "版本及测试记录", "缺独立环境复建及运维移交记录"),
+    _entry("B1237", "/requirements", "partial", "documentation",
+           "可移交模块追踪", "源文件及接口映射", "关键模块尚未逐项完成交付验收"),
+    _entry("B1238", "/requirements", "blocked", "documentation",
+           "第三方组件核对", "依赖清单", "需核准地图、模型、CARLA 和 Unreal 源码许可与移交权"),
+]
+
+
+def registry_snapshot():
+    entries = deepcopy(_ENTRIES)
+    by_id = {entry["id"]: entry for entry in entries}
+    modes = [
+        {"id": "single-ai", "status": "partial", "reason": "软件在环，须通过原生场景和算法预检"},
+        {"id": "multi-vut", "status": by_id["B1140"]["status"],
+         "reason": by_id["B1140"]["limitations"][0]},
+        {"id": "hil", "status": "blocked", "reason": "未绑定并验证真实控制器及其接口"},
+    ]
+    body = {"version": VERSION, "capabilities": entries, "modes": modes, "productionAccepted": False}
+    body["sha256"] = hashlib.sha256(json.dumps(body, sort_keys=True, separators=(",", ":"),
+                                               allow_nan=False).encode()).hexdigest()
+    return body

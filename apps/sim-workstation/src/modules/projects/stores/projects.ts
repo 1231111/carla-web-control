@@ -42,16 +42,19 @@ export const useProjectsStore = defineStore('projects', () => {
     }
   }
 
+  let detailRequest = 0
   async function loadDetail(id: string): Promise<ProjectDetail> {
+    const request = ++detailRequest
+    select(id)
     const res = await api.getProject(id)
-    detail.value = res
-    selectedId.value = id
+    if (res.id !== id) throw new Error('项目详情与所选项目不匹配')
+    if (request === detailRequest && selectedId.value === id) detail.value = res
     return res
   }
 
   function select(id: string | null): void {
     selectedId.value = id
-    if (!id) detail.value = null
+    if (detail.value?.id !== id) detail.value = null
   }
 
   async function create(input: ProjectCreateInput): Promise<Project> {

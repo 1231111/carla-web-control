@@ -101,14 +101,33 @@ export const useDataCenterStore = defineStore('dataCenter', () => {
     } catch (e) { fail(e) } finally { loading.value = false }
   }
 
+  let catalogRequest = 0
+  let catalogRun: string | undefined
   async function loadCatalog(query: CatalogQuery = {}): Promise<void> {
+    const request = ++catalogRequest
+    // A failed refresh may retain the last page for this Run only.
+    if (catalogRun !== query.runId) {
+      entries.value = []
+      catalogTotal.value = 0
+      selectedEntryId.value = null
+      lineage.value = null
+      catalogRun = query.runId
+    }
     loading.value = true
     error.value = null
     try {
       const res = await api.listCatalog({ limit: 50, ...query })
+      if (request !== catalogRequest) return
+      if (query.runId && res.entries?.some(entry => entry.runId !== query.runId)) {
+        throw new Error('数据编目返回了其他 Run 的记录，已阻止显示')
+      }
       entries.value = res.entries ?? []
       catalogTotal.value = res.total
-    } catch (e) { fail(e) } finally { loading.value = false }
+    } catch (e) {
+      if (request === catalogRequest) fail(e)
+    } finally {
+      if (request === catalogRequest) loading.value = false
+    }
   }
 
   async function loadLineage(runId: string): Promise<Lineage> {

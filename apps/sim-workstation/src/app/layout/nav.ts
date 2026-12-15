@@ -29,7 +29,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   item('tasks', '测试任务', 'execution', '绑定场景与算法版本，提交、监控、重试和归档。', 'P16 任务管理已实现；定时和并发调度待接入'),
   item('simulation', '仿真工作站', 'execution', '进入当前真实会话的驾驶画面、点云与传感器工作站。', '复用现有真实引擎服务；不自动重建世界'),
   item('closed-loop', '车辆运行', 'execution', '查看同一真实车辆会话，显式手动控制或开启引擎自动驾驶。', '真实车辆控制已接入；外部AI闭环独立验证'),
-  item('cloud-control', '云控协同', 'execution', '查看云控接入能力与验证状态。', '合成 BSM 已退役，外部云控注入和指令捕获未接入'),
+  item('cloud-control', '云控协同', 'execution', '查看自建云控服务、VUT 和协同调度能力。', '按服务版本和真实四车闭环证据核验'),
   item('evaluation', '测评结果', 'analysis', '对已结束的 Run 执行测评，查看缺失数据及结论。', 'P17 测评已实现；缺失证据不判通过'),
   item('metrics', '指标定义', 'analysis', '管理指标公式、阈值、版本和数据来源。', 'P17 指标定义已实现'),
   item('evaluation-rules', '测评规则', 'analysis', '配置不可覆盖的测评规则版本。', 'P17 规则版本已实现'),
@@ -37,7 +37,7 @@ export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   item('data-center', '数据中心', 'analysis', '独立编目、关联链、批量导出、归档和清理。', 'P18 数据管理已实现'),
   item('resources', '资源监控', 'platform', '查看当前节点、进程、GPU 和资源告警。', 'P16 本机监控已实现；招标集群性能待实测'),
   item('system', '系统管理', 'platform', '管理角色、资源权限与操作审计。', 'P16 权限模型已实现；正式认证与加密部署待接入'),
-  item('requirements', '技术需求追踪', 'platform', '核对招标原始条款、对应模块、实现边界与验收证据。', '原始文档逐条追踪；页面入口不等于验收通过'),
+  item('requirements', '能力注册表', 'analysis', '技术需求追踪与报告证据映射。', '原始文档逐条追踪；页面入口不等于验收通过'),
 ]
 const LEGACY_RESOURCE: AdminNavItem = item('resource-library', '资源库', 'configuration',
   '车辆、传感器、环境的兼容总览入口。', 'P16 资源管理已实现')
@@ -53,22 +53,38 @@ export function getNavItem(module: string): AdminNavItem {
 export const PRIMARY_NAV = [
   { ...DASHBOARD_NAV, icon: 'grid' },
   { ...getNavItem('tasks'), icon: 'task' },
-  { ...getNavItem('scenarios'), icon: 'scene' },
-  { ...getNavItem('algorithms'), icon: 'cpu' },
+  { ...getNavItem('scenarios'), title: '场景与资产', icon: 'scene' },
+  { ...getNavItem('algorithms'), title: '算法与云控', icon: 'cpu' },
   { ...getNavItem('reports'), icon: 'report' },
 ]
 
-const parents: Record<string, string> = {
-  projects: 'tasks', 'test-plans': 'tasks', vehicles: 'scenarios', sensors: 'scenarios',
-  environments: 'scenarios', 'resource-library': 'scenarios', 'closed-loop': 'dashboard',
-  'cloud-control': 'dashboard', evaluation: 'reports', 'data-center': 'reports',
-  metrics: 'reports', 'evaluation-rules': 'reports', requirements: 'system', resources: 'system',
+// Legacy paths keep their route names. The owning section also drives highlighting
+// on contextual links (project settings, replay, raw Run data).
+const sections: Record<string, string[]> = {
+  dashboard: ['dashboard', 'simulation', 'sim-workstation', 'closed-loop'],
+  tasks: ['tasks', 'test-plans', 'projects'],
+  scenarios: ['scenarios', 'vehicles', 'sensors', 'environments', 'resources', 'resource-library', 'scenario-editor'],
+  algorithms: ['algorithms', 'cloud-control'],
+  reports: ['reports', 'evaluation', 'metrics', 'evaluation-rules', 'requirements', 'data-center'],
 }
 export function activeEntry(module: string) {
-  return parents[module] ?? module
+  return Object.keys(sections).find(key => sections[key].includes(module)) ?? module
 }
 export function sectionLinks(module: string) {
   const parent = activeEntry(module)
-  if (parent === 'system') return []
-  return ADMIN_NAV_ITEMS.filter(item => activeEntry(item.name) === parent)
+  if (!parent || parent === 'dashboard' || !Object.prototype.hasOwnProperty.call(sections, parent)) return []
+  return sections[parent]
+    .filter(name => !['projects', 'resource-library', 'scenario-editor'].includes(name))
+    .filter(name => name !== 'data-center' || module === 'reports' || module === 'data-center')
+    .map(getNavItem)
+}
+
+export function sectionDestination(name: string, projectId: unknown, runId?: unknown) {
+  const path = getNavItem(name).path
+  if ((name === 'reports' || name === 'data-center') && typeof runId === 'string' && runId.trim()) {
+    return { path, query: { runId } }
+  }
+  return activeEntry(name) === 'tasks' && typeof projectId === 'string' && projectId.trim()
+    ? { path, query: { projectId } }
+    : path
 }

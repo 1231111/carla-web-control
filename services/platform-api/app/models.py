@@ -88,6 +88,8 @@ class RunCreate(BaseModel):
     are run parameters, not snapshot content (snapshot traffic vehicles
     are NOT applied to NPC spawning; see A89).
     """
+    taskId: Optional[str] = Field(default=None, min_length=1)
+    expectedSimulationSnapshotHash: Optional[str] = Field(default=None, pattern="^[0-9a-f]{64}$")
     executionTarget: Literal["carla-gateway"] = "carla-gateway"
     algorithmVersionId: Optional[str] = None
     expectedGateway: Optional[dict] = None
@@ -105,6 +107,7 @@ class RunCreate(BaseModel):
 
 class ExecutionPreflightRequest(BaseModel):
     model_config = {"extra": "forbid"}
+    taskId: Optional[str] = Field(default=None, min_length=1)
     scenarioId: Optional[str] = None
     versionId: Optional[str] = None
     algorithmVersionId: Optional[str] = None

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, inject } from 'vue'
 import { RouterLink, routeLocationKey } from 'vue-router'
-import { sectionLinks } from './nav'
+import { sectionDestination, sectionLinks } from './nav'
 defineProps<{ title: string; subtitle?: string }>()
 const route = inject(routeLocationKey, null)
 const siblings = computed(() => sectionLinks(route?.meta.module ?? ''))
@@ -16,7 +16,9 @@ const siblings = computed(() => sectionLinks(route?.meta.module ?? ''))
       <div v-if="$slots['header-actions']" class="page-actions"><slot name="header-actions" /></div>
     </div>
     <nav v-if="siblings.length > 1" aria-label="相关页面">
-      <RouterLink v-for="link in siblings" :key="link.name" :to="link.path">{{ link.title }}</RouterLink>
+      <RouterLink v-for="link in siblings" :key="link.name"
+        :to="sectionDestination(link.name, route?.query.projectId, route?.query.runId)">{{ link.title }}</RouterLink>
+      <RouterLink v-if="route?.meta.module === 'reports'" to="/scenario-editor?panel=replay">回放分析</RouterLink>
     </nav>
     <div class="page-content"><slot /></div>
   </div>

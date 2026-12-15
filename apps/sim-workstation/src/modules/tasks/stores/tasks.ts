@@ -35,7 +35,7 @@ export function executionTargetLabel(target: unknown): string {
   return '未知目标（不可确认）'
 }
 
-function validatePreflight(value: ExecutionPreflight, task: TestTask): ExecutionPreflight {
+export function validatePreflight(value: ExecutionPreflight, task: TestTask): ExecutionPreflight {
   const object = (input: unknown): input is Record<string, any> => input !== null && typeof input === 'object' && !Array.isArray(input)
   const nullableString = (input: unknown) => input === null || typeof input === 'string'
   const nullableId = (input: unknown) => input === null || (typeof input === 'number' && Number.isSafeInteger(input) && input >= 0)
@@ -111,32 +111,39 @@ export const useTasksStore = defineStore('tasks', () => {
   const selectedPlan = computed(() => plans.value.find((p) => p.id === selectedPlanId.value) ?? null)
   const selectedTask = computed(() => tasks.value.find((t) => t.id === selectedTaskId.value) ?? null)
 
+  let planRequest = 0, taskRequest = 0
   async function loadPlans(projectId?: string): Promise<void> {
+    const request = ++planRequest
     loading.value = true
     error.value = null
     try {
       const res = await api.listTestPlans(projectId ? { projectId } : {})
+      if (request !== planRequest) return
       plans.value = res.testPlans ?? []
     } catch (e) {
+      if (request !== planRequest) return
       error.value = e instanceof Error ? e.message : String(e)
       throw e
     } finally {
-      loading.value = false
+      if (request === planRequest) loading.value = false
     }
   }
 
   async function loadTasks(projectId?: string): Promise<void> {
+    const request = ++taskRequest
     clearPreflight()
     loading.value = true
     error.value = null
     try {
       const res = await api.listTestTasks(projectId ? { projectId } : {})
+      if (request !== taskRequest) return
       tasks.value = res.testTasks ?? []
     } catch (e) {
+      if (request !== taskRequest) return
       error.value = e instanceof Error ? e.message : String(e)
       throw e
     } finally {
-      loading.value = false
+      if (request === taskRequest) loading.value = false
     }
   }
 

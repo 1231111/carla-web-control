@@ -1,15 +1,18 @@
 <!-- src/modules/projects/views/ProjectsView.vue — P16 管理业务：项目真实页。 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, inject, onMounted, ref } from 'vue'
+import { routeLocationKey } from 'vue-router'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable,
   confirmDialog, toast,
 } from '../../../shared/components'
 import { useProjectsStore, projectStatusLabel } from '../stores/projects'
+import { sectionDestination } from '../../../app/layout/nav'
 import type { TableColumnItem } from '../../../shared/components'
 
 const store = useProjectsStore()
+const route = inject(routeLocationKey, null)
 const statusFilter = ref<string | null>(null)
 
 const columns: TableColumnItem[] = [
@@ -105,14 +108,17 @@ async function onFilterChange(): Promise<void> {
 }
 function onRowClick(row: Record<string, unknown>): void {
   const id = String(row.id)
-  store.select(id)
   store.loadDetail(id).catch((e: unknown) => {
     toast.error(e instanceof Error ? e.message : String(e))
   })
 }
 
-onMounted(() => {
-  refresh()
+onMounted(async () => {
+  const id = route?.query.projectId
+  await refresh()
+  if (id && route?.path === '/projects' && !store.error && store.items.some(p => p.id === id)) {
+    onRowClick({ id })
+  }
 })
 </script>
 
@@ -160,6 +166,8 @@ onMounted(() => {
         {{ store.detail.testTaskCount }} 个测试任务
       </p>
       <div class="p16-actions">
+        <RouterLink :to="sectionDestination('tasks', store.selected.id)" data-testid="project-tasks">查看该项目任务</RouterLink>
+        <RouterLink :to="sectionDestination('test-plans', store.selected.id)" data-testid="project-plans">查看该项目计划</RouterLink>
         <AwButton data-testid="projects-edit" @click="openEdit">编辑</AwButton>
         <AwButton
           data-testid="projects-archive"

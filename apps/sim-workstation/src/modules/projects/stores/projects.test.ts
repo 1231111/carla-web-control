@@ -71,6 +71,19 @@ describe('useProjectsStore', () => {
     expect(store.selectedId).toBe('proj-1')
   })
 
+  it('迟到的项目详情不能将任务筛选入口切回旧项目', async () => {
+    const store = useProjectsStore()
+    let release!: (value: ReturnType<typeof fakeProjectDetail>) => void
+    vi.mocked(api.getProject).mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    const first = store.loadDetail('proj-1')
+    vi.mocked(api.getProject).mockResolvedValueOnce(fakeProjectDetail({ id: 'proj-2' }))
+    await store.loadDetail('proj-2')
+    release(fakeProjectDetail())
+    await first
+    expect(store.detail?.id).toBe('proj-2')
+    expect(store.selectedId).toBe('proj-2')
+  })
+
   it('remove 失败（有关联时后端 400）透传原因、列表不动', async () => {
     const store = useProjectsStore()
     vi.mocked(api.listProjects).mockResolvedValueOnce({ projects: [fakeProject()] })

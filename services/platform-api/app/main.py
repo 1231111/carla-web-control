@@ -24,6 +24,7 @@ import subprocess
 import uuid
 from contextlib import asynccontextmanager, nullcontext
 from datetime import datetime, timezone
+from functools import lru_cache
 from time import perf_counter, perf_counter_ns
 from typing import Literal, Optional
 
@@ -34,6 +35,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from . import checkpoint_timing, vehicle_physics
+from .capability_registry import registry_snapshot
 from .models import (
     AlgorithmCreate, AlgorithmUpdate, ArchivePolicyCreate, CaptureExistingScenarioRequest, CleanupRequest,
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
@@ -54,7 +56,7 @@ from .replay_store import (
     JsonFileReplayStore, replay_summary,
 )
 from .carla_run_archive import (WAL_MODE, CarlaRunArchive, pending_journals, recover_carla_archives,
-                                validate_recorded_frame)
+                                task_replay_summary, validate_recorded_frame)
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage
 from .management_store import JsonFileManagementStore
 from .evaluation import (
@@ -75,8 +77,9 @@ from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown, continuou
 from .gateway_execution import (ALGORITHM_LOOP_MAX_STEPS, LEGACY_ALGORITHM_LOOP_MAX_STEPS,
     GatewayExecutionAdapter, algorithm_loop_limit, enabled as gateway_execution_enabled)
 from .execution_preflight import (
-    algorithm_configuration, execution_target, preflight as execution_preflight, same_gateway,
+    algorithm_binding, algorithm_configuration, content_hash, execution_target, preflight as execution_preflight, same_gateway,
 )
+from . import simulation_snapshot
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
 from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_registration, validate_sensor_rest_step
 
@@ -1052,7 +1055,9 @@ def _resource_references(resource_id: str) -> list[dict]:
                 refs.append({"type": "test-plan", "id": plan["id"],
                              "name": plan.get("name"), "case": i})
     for task in test_tasks.values():
-        if resource_id in ((task.get("executionConfig") or {}).get("resourceIds") or []):
+        cfg = task.get("executionConfig") or {}
+        if (resource_id in (cfg.get("resourceIds") or [])
+                or any(r.get("id") == resource_id for r in (cfg.get("resourceVersions") or []) if isinstance(r, dict))):
             refs.append({"type": "test-task", "id": task["id"],
                          "name": task.get("name")})
     return refs
@@ -1155,6 +1160,27 @@ def _norm_run_state(raw: str | None) -> str:
             "stopped": "STOPPED"}.get(raw or "", "unknown")
 
 
+@lru_cache(maxsize=256)
+def _archived_task_result(store, run_id, revision):
+    # Cache summaries only. Revalidate the replay after atomic replacement or modification.
+    return task_replay_summary(store.load(run_id))
+
+
+def _task_replay_result(task, run_id):
+    try:
+        result = (_archived_task_result(replay_store, run_id, replay_store.revision(run_id))
+                  if isinstance(replay_store, JsonFileReplayStore)
+                  else task_replay_summary(replay_store.load(run_id)))
+        expected = (task.get("runSnapshotHashes") or {}).get(run_id)
+        if (result["taskId"] != task["id"] or result["runId"] != run_id
+                or result["taskHash"] != content_hash(simulation_snapshot.task_configuration(task))
+                or expected is not None and expected != result["simulationSnapshotHash"]):
+            return None
+        return {key: value for key, value in result.items() if key not in {"taskId", "taskHash"}}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def _task_run_states(task: dict) -> list[dict]:
     """Per-Run state for a task, from the live record + run history.
 
@@ -1167,6 +1193,14 @@ def _task_run_states(task: dict) -> list[dict]:
     for run_id in task.get("runIds") or []:
         if live and live.get("runId") == run_id:
             state = live["state"]
+            if "simulationSnapshot" in live:
+                if live.get("taskId") != task["id"]:
+                    out.append({"runId": run_id, "state": "unknown", "dataStatus": "incomplete"})
+                    continue
+                if state in RUN_TERMINAL:
+                    out.append(_task_replay_result(task, run_id) or {
+                        "runId": run_id, "state": state, "dataStatus": "incomplete"})
+                    continue
             snap = live.get("lastSnapshot") or {}
             entry = {"runId": run_id, "state": state,
                      "dataStatus": "complete" if state in RUN_TERMINAL
@@ -1198,12 +1232,12 @@ def _task_run_states(task: dict) -> list[dict]:
                         "collisions": h.get("collisions"),
                         "nearMisses": h.get("nearMisses")})
         else:
-            out.append({"runId": run_id, "state": "unknown",
+            out.append(_task_replay_result(task, run_id) or {"runId": run_id, "state": "unknown",
                         "dataStatus": "incomplete"})
     return out
 
 
-def _task_derived_status(task: dict) -> str:
+def _task_derived_status(task: dict, runs=None) -> str:
     """Effective task status, derived from its Runs (P16 proposal).
 
     Stored status only records the last explicit action (draft /
@@ -1214,7 +1248,8 @@ def _task_derived_status(task: dict) -> str:
     stored = task.get("status") or "draft"
     if stored in ("draft", "cancelled"):
         return stored
-    runs = _task_run_states(task)
+    if runs is None:
+        runs = _task_run_states(task)
     if not runs:
         return "submitted" if stored == "submitted" else stored
     states = [r["state"] for r in runs]
@@ -1224,7 +1259,7 @@ def _task_derived_status(task: dict) -> str:
         return "paused"
     if any(s == "FAILED" for s in states):
         return "failed"
-    if any(s == "unknown" for s in states):
+    if any(s == "unknown" for s in states) or any(r["dataStatus"] != "complete" for r in runs):
         return "incomplete"
     if all(s == "COMPLETED" for s in states):
         return "completed"
@@ -1236,12 +1271,18 @@ def _task_derived_status(task: dict) -> str:
 def _task_view(task: dict) -> dict:
     """Task + live aggregation (runs, outcome, summary)."""
     runs = _task_run_states(task)
-    status = _task_derived_status(task)
+    status = _task_derived_status(task, runs)
+    try:
+        scenario_id = _resolve_scenario_version(task.get("scenarioVersionId"))[0]["id"]
+    except HTTPException:
+        scenario_id = None
     outcome = {"completed": "completed", "failed": "failed",
                "running": "running", "paused": "running",
                "cancelled": "cancelled"}.get(status, "incomplete")
     declared_target = (task.get("executionConfig") or {}).get("executionTarget")
-    return {**task, "status": status, "storedStatus": task.get("status"),
+    # The version bodies are available through explicit preflight and replay detail.
+    summary = {k: v for k, v in task.items() if k != "frozenInputs"}
+    return {**summary, "scenarioId": scenario_id, "status": status, "storedStatus": task.get("status"),
             "executionTarget": declared_target,
             "targetOrigin": "explicit" if declared_target is not None else "legacy",
             "aggregation": {
@@ -1267,6 +1308,8 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
         execution_target(cfg.get("executionTarget"))
     except ValueError as exc:
         issues.append(f"executionConfig.{exc}")
+    if "mode" in cfg and not any(m["id"] == cfg["mode"] for m in registry_snapshot()["modes"]):
+        issues.append("executionConfig.mode: unknown simulation mode")
     npc = cfg.get("npcCount")
     if npc is not None and (not isinstance(npc, int) or isinstance(npc, bool)
                             or not 0 <= npc <= 16):
@@ -1296,6 +1339,61 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
     if parts is not None and not isinstance(parts, list):
         issues.append("executionConfig.participants: must be an array")
     return issues
+
+
+def _freeze_task_inputs(task):
+    config = task.get("evaluationConfig") or {}
+    if "ruleVersion" in config:
+        rule = _rule_by_version(config["ruleVersion"])
+    elif "ruleId" in config:
+        rule = eval_rules.get(str(config["ruleId"]))
+    else:
+        rule = _latest_rule()
+    return {"task": simulation_snapshot.task_configuration(task),
+            "resources": simulation_snapshot.freeze_resources(task.get("executionConfig") or {}, resources),
+            "evaluation": simulation_snapshot.freeze_evaluation(config, rule, metric_latest)}
+
+
+def _task_run_config(cfg):
+    """Derive a task Run from one authoritative configuration, never override its selected versions."""
+    if cfg.get("taskId") is None:
+        return cfg
+    task = test_tasks.get(cfg["taskId"])
+    if not task:
+        raise HTTPException(404, "test task not found")
+    requested = copy.deepcopy(task.get("executionConfig") or {})
+    try:
+        scene, version = _resolve_scenario_version(task["scenarioVersionId"])
+        requested.update(scenarioId=scene["id"], versionId=version["id"])
+    except HTTPException:
+        requested.update(scenarioId="missing-task-scenario", versionId=task["scenarioVersionId"])
+    requested.update(algorithmVersionId=task.get("algorithmVersionId"), taskId=task["id"])
+    for key in ("executionTarget", "scenarioId", "versionId", "algorithmVersionId", *simulation_snapshot.RUN_DEFAULTS):
+        if cfg.get(key) is not None and cfg[key] != requested.get(key, simulation_snapshot.RUN_DEFAULTS.get(key)):
+            raise HTTPException(409, f"{key} differs from the saved task")
+    if cfg.get("expectedGateway") is not None:
+        if requested.get("expectedGateway") is not None and not same_gateway(requested["expectedGateway"], cfg["expectedGateway"]):
+            raise HTTPException(409, "gateway differs from the saved task")
+        requested["expectedGateway"] = cfg["expectedGateway"]
+    requested["expectedSimulationSnapshotHash"] = cfg.get("expectedSimulationSnapshotHash")
+    return requested
+
+
+def _record_task_start(record):
+    """Called once a start is confirmed, including reconciliation of an unknown command."""
+    task_id = record.get("taskId")
+    if task_id is None:
+        return
+    task = test_tasks.get(task_id)
+    if not task:
+        raise HTTPException(409, "originating task unavailable")
+    if record["runId"] in task.get("runIds", []):
+        return
+    previous = copy.deepcopy(task)
+    task.setdefault("runIds", []).append(record["runId"])
+    task.setdefault("runSnapshotHashes", {})[record["runId"]] = record["executionBinding"]["simulationSnapshotHash"]
+    task.update(status="submitted", updatedAt=_now())
+    _mgmt_persist("test-tasks", task_id, previous)
 
 
 def _validate_plan_cases(cases: list | None) -> list[str]:
@@ -1470,9 +1568,36 @@ class EngineManager:
             raise HTTPException(409, f"executionTarget carla-gateway cannot {action}: use an enabled explicit gateway lifecycle action; no fallback is allowed")
 
     async def execution_preflight(self, cfg, *, bound=None):
-        return await execution_preflight(cfg, resolve_scene=self._resolve_binding,
+        if bound is None:
+            cfg = _task_run_config(cfg)
+        report = await execution_preflight(cfg, resolve_scene=self._resolve_binding,
             resolve_algorithm=lambda reference: _resolve_algorithm_version(reference)[0],
             gateway=gateway_client, bound=bound, transport_enabled=gateway_execution_enabled())
+        binding = report["binding"]
+        try:
+            if bound is not None:
+                simulation_snapshot.verify_run(self.run_record)
+            else:
+                task = test_tasks.get(cfg.get("taskId"))
+                if task and ("frozenInputs" in task or "frozenInputsHash" in task):
+                    inputs = task["frozenInputs"]
+                    if (content_hash(inputs) != task["frozenInputsHash"]
+                            or inputs["task"] != simulation_snapshot.task_configuration(task)):
+                        raise ValueError("saved task configuration hash mismatch")
+                    for key in ("scene", "algorithm"):
+                        if inputs[key + "Hash"] != (binding.get(key) or {}).get("snapshotHash"):
+                            raise ValueError(f"{key}: task version unavailable or its content changed")
+                else:
+                    inputs = _freeze_task_inputs(task or {})
+                snapshot = simulation_snapshot.build_snapshot(
+                    binding, cfg, task, inputs["resources"], inputs["evaluation"])
+                binding["simulationSnapshot"] = snapshot
+                simulation_snapshot.check_execution(snapshot, binding)
+            check = {"passed": True, "detail": "配置版本及摘要一致，尚未应用到引擎"}
+        except (ValueError, KeyError, TypeError) as exc:
+            check = {"passed": False, "detail": str(exc)}
+        report["checks"].append({"name": "simulation_snapshot", **check})
+        return report
 
     def _gateway_adapter(self):
         if self._gateway_executor is None:
@@ -1575,13 +1700,23 @@ class EngineManager:
                 record["rawSensorArchiveError"] = evidence["rawSensorArchiveError"]
             try:
                 self._gateway_archive = CarlaRunArchive(replay_store, record, evidence)
-            except (TypeError, ValueError, KeyError):
+                if "simulationSnapshot" in record:
+                    await asyncio.to_thread(self._gateway_archive.prepare_snapshot)
+            except (TypeError, ValueError, KeyError, OSError):
                 self._gateway_archive = None
                 record["replayNote"] = "CARLA recording could not be bound to the confirmed start"
+                if "simulationSnapshot" in record:
+                    record["snapshotArchiveError"] = "运行快照归档失败，禁止继续推进，请停止并核对运行记录"
                 logger.warning("CARLA archive setup failed for run %s", self.run_id, exc_info=True)
             self.started_at = _now()
             self.status = "running"
             self._transition(record, "RUNNING", "provider confirmed explicit external-step start; no automatic algorithm loop")
+            try:
+                _record_task_start(record)
+            except HTTPException:
+                # The external start already happened. Preserve the real state, lease and stop path.
+                record["taskLinkError"] = "已确认启动，任务关联持久化失败，请停止并核对运行记录"
+                logger.exception("Could not persist task for confirmed Run %s", self.run_id)
         elif action == "pause":
             self.status = "paused"; self._transition(record, "PAUSED", "provider confirmed pause")
             archive = self._gateway_archive
@@ -1728,6 +1863,15 @@ class EngineManager:
             raise _run_illegal(record, action, ", ".join(sorted(allowed.get(action, set()))))
         if record.get("gatewayOutcomeUnknown"):
             raise HTTPException(409, "gateway action result is unknown; use read-only reconciliation")
+        if action in {"initialize", "start"}:
+            try:
+                simulation_snapshot.verify_run(record)
+            except ValueError as exc:
+                raise HTTPException(409, f"simulation_snapshot: {exc}") from exc
+        if record.get("taskLinkError") and action in {"step", "advance", "resume"}:
+            raise HTTPException(409, record["taskLinkError"])
+        if record.get("snapshotArchiveError") and action in {"step", "advance", "resume"}:
+            raise HTTPException(409, record["snapshotArchiveError"])
         if record.get("collisionStopRequired") and action in {"step", "advance", "resume"}:
             raise HTTPException(409, "native_collision_stop_required")
         algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot")
@@ -1763,7 +1907,7 @@ class EngineManager:
         try:
             if action == "initialize" and record["state"] == "CREATED":
                 report = await self.execution_preflight({"executionTarget": "carla-gateway"}, bound=record["executionBinding"])
-                hard = {"scene_binding", "algorithm_binding", "algorithm_contract", "gateway_available",
+                hard = {"simulation_snapshot", "scene_binding", "algorithm_binding", "algorithm_contract", "gateway_available",
                         "gateway_connected", "gateway_identity", "gateway_clock", "gateway_run_lifecycle"}
                 if sensor_rest:
                     hard.add("gateway_algorithm_sensors")
@@ -1955,6 +2099,8 @@ class EngineManager:
         return record, algorithm
 
     def _check_gateway_loop_start(self, record):
+        if record.get("taskLinkError") or record.get("snapshotArchiveError"):
+            raise HTTPException(409, "Run evidence binding failed; stop required")
         if self._active_gateway_loop() is not None:
             raise HTTPException(409, "one gateway loop is already active; nothing was queued")
         if local_versions.switching():
@@ -2228,6 +2374,7 @@ class EngineManager:
         discarded and replaced — otherwise it would block every later
         Run with no way out.
         """
+        cfg = _task_run_config(cfg)
         try:
             target = execution_target(cfg.get("executionTarget"))
         except ValueError as exc:
@@ -2237,23 +2384,32 @@ class EngineManager:
         if (self.run_record and self.run_record.get("executionTarget") == "carla-gateway"
                 and (self.run_record.get("gatewayOutcomeUnknown") or self.run_record.get("gatewayExecution", {}).get("lease") is not None)):
             raise HTTPException(409, "the existing gateway lease/outcome must be reconciled and released before another Run")
-        if self.run_record and self.run_record["state"] == "CREATED":
-            self.run_record = None
-        if self.run_record and self.run_record["state"] not in RUN_TERMINAL:
+        if self.run_record and self.run_record["state"] not in (*RUN_TERMINAL, "CREATED"):
             raise _run_illegal(
                 self.run_record, "create a new run",
                 "stop the current run first (STOPPED/COMPLETED/FAILED)")
         report = await self.execution_preflight(cfg)
+        snapshot = report["binding"].pop("simulationSnapshot", None)
+        expected = cfg.get("expectedSimulationSnapshotHash")
+        if "mode" in cfg and expected is None:
+            raise HTTPException(409, "expectedSimulationSnapshotHash is required for this task; run preflight first")
+        if expected is not None and expected != (snapshot or {}).get("sha256"):
+            raise HTTPException(409, "simulation snapshot changed since preflight")
+        gate = next(row for row in report["checks"] if row["name"] == "simulation_snapshot")
+        if not snapshot or (cfg.get("mode") and not gate["passed"]):
+            raise HTTPException(409, f"simulation_snapshot: {gate['detail']}")
         binding = report["binding"]["scene"] or {
             "scenarioId": cfg.get("scenarioId"), "scenarioName": None,
             "versionId": cfg.get("versionId"), "version": None,
             "snapshotId": None, "snapshotHash": None, "snapshot": None}
-        run_cfg = {"npcCount": cfg.get("npcCount"), "seed": cfg.get("seed"),
-                   "timeScale": cfg.get("timeScale"), "durationSec": cfg.get("durationSec"),
+        algorithm = report["binding"].get("algorithm") or {}
+        run_cfg = {**snapshot["components"]["execution"]["value"]["requested"],
                    "dynamicsModel": "carla", "participants": None,
-                   "executionTarget": target, "algorithmVersionId": cfg.get("algorithmVersionId")}
+                   "executionTarget": target, "algorithmVersionId": algorithm.get("reference", cfg.get("algorithmVersionId"))}
         record = self._new_run_record(binding, run_cfg)
-        record.update(executionBinding=copy.deepcopy(report["binding"]), executionReady=False)
+        report["binding"]["simulationSnapshotHash"] = snapshot["sha256"]
+        record.update(executionBinding=copy.deepcopy(report["binding"]), executionReady=False,
+                      simulationSnapshot=snapshot, taskId=cfg.get("taskId"))
         self.run_record = record
         self.run_id = None
         self.status = "idle"
@@ -2408,7 +2564,7 @@ async def _gather_evaluation_sources(run_id: str) -> dict:
 
 def _resolve_rule_for_run(run_id: str, body_rule_version: str | None,
                           body_required: list | None,
-                          body_eval_config: dict | None) -> tuple[dict, list, list]:
+                          body_eval_config: dict | None, frozen: dict | None = None) -> tuple[dict, list, list]:
     """Resolve (rule, required metric ids, config notes) for an evaluation.
 
     Precedence: explicit body ruleVersion > the owning task's
@@ -2419,9 +2575,11 @@ def _resolve_rule_for_run(run_id: str, body_rule_version: str | None,
     """
     notes: list[str] = []
     task = _task_for_run(run_id)
-    task_config = (task or {}).get("evaluationConfig") or {}
+    task_config = (frozen.get("config") if frozen else (task or {}).get("evaluationConfig")) or {}
     rule_version = body_rule_version or task_config.get("ruleVersion")
-    if rule_version is not None:
+    if frozen and (body_rule_version is None or body_rule_version == frozen["rule"]["version"]):
+        rule = frozen["rule"]
+    elif rule_version is not None:
         rule = _rule_by_version(str(rule_version))
         if rule is None:
             raise HTTPException(400, f"evaluation rule version '{rule_version}' not found")
@@ -2452,12 +2610,52 @@ def _resolve_rule_for_run(run_id: str, body_rule_version: str | None,
     return rule, required, notes
 
 
-async def _execute_evaluation(run_id: str, rule: dict, required: list,
-                              notes: list, actor_id: str | None) -> dict:
+def _report_snapshot(sources: dict) -> dict | None:
+    """Use only the Run's own evidence. Legacy records cannot acquire today's capabilities."""
+    from .simulation_snapshot import verify_snapshot
+    live, replay = sources.get("liveRecord") or {}, sources.get("replay") or {}
+    verified = None
+    for record, binding in ((live, live.get("executionBinding")), (replay, replay.get("recording"))):
+        expected = (binding or {}).get("simulationSnapshotHash")
+        if "simulationSnapshot" not in record and expected is None:
+            continue
+        try:
+            current = verify_snapshot(record.get("simulationSnapshot"))
+            if expected != current["sha256"] or (verified and current != verified):
+                raise ValueError("inconsistent Run and replay evidence")
+            verified = current
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(409, "invalid Run simulation snapshot or evidence binding") from exc
+    return verified
+
+
+async def _execute_evaluation(run_id: str, actor_id: str | None, request: EvaluateRequest | None = None) -> dict:
     """Gather sources, run the engine, persist the evaluation record."""
     sources = await _gather_evaluation_sources(run_id)
     task = _task_for_run(run_id)
-    body = _evaluate_engine(metric_latest, dict(rule, required=required), sources)
+    snapshot = _report_snapshot(sources)
+    frozen = snapshot["components"]["evaluation"]["value"] if snapshot else None
+    requested = request.ruleVersion if request else None
+    if snapshot and not (frozen and frozen.get("rule") and frozen.get("metrics")):
+        raise HTTPException(409, "missing frozen evaluation rule or metric definitions")
+    rule, required, notes = _resolve_rule_for_run(
+        run_id, requested, request.required if request else None,
+        request.evaluationConfig if request else None, frozen)
+    definitions = metric_latest
+    evidence = None
+    if frozen:
+        same_rule = rule == frozen["rule"]
+        if same_rule:
+            definitions = frozen["metrics"]
+        else:
+            notes.append("显式重评采用另选规则及其当前指标版本，原 Run 证据保持不变")
+        if any(key not in definitions for key in rule["metrics"]):
+            raise HTTPException(409, "incomplete metric definitions for selected rule")
+        override = request and (request.required is not None or (request.evaluationConfig or {}).get("required") is not None)
+        evidence = {"simulationSnapshotHash": snapshot["sha256"],
+                    "registry": copy.deepcopy(snapshot["capabilityRegistry"]),
+                    "ruleSource": "frozen" if same_rule and not override else "explicit"}
+    body = _evaluate_engine(definitions, dict(rule, required=required), sources)
     now = _now()
     record = {
         "id": str(uuid.uuid4()),
@@ -2473,6 +2671,8 @@ async def _execute_evaluation(run_id: str, rule: dict, required: list,
         "events": body["events"],
         "counts": body["counts"],
         "configNotes": notes,
+        "required": list(required),
+        "capabilityEvidence": evidence,
         "createdAt": now,
         "createdBy": actor_id or "system",
     }
@@ -2498,8 +2698,7 @@ async def _auto_evaluate_run(record: dict | None) -> None:
     try:
         # The owning task's evaluationConfig (rule version + required
         # set) applies to the automatic evaluation too (P17).
-        rule, required, _notes = _resolve_rule_for_run(run_id, None, None, None)
-        await _execute_evaluation(run_id, rule, required, _notes, "system")
+        await _execute_evaluation(run_id, "system")
     except Exception:  # noqa: BLE001 - auto-evaluation must never break a run
         logger.warning("P17: auto-evaluation failed for run %s", run_id,
                        exc_info=True)
@@ -3053,6 +3252,12 @@ async def engine_status():
                "runRecord": record, "mapId": None, "source": "carla-gateway", "reason": reason})
 
 
+@app.get("/api/v1/capability-registry")
+async def capability_registry(response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return ok(registry_snapshot())
+
+
 @app.get("/api/v1/engine/capabilities")
 async def engine_capabilities():
     connected, capabilities, reason = await _engine_view()
@@ -3105,16 +3310,7 @@ async def run_create(request: Request, body: RunCreate):
     precheck fails, the full issue list in `precheck` (state CREATED).
     """
     _require_perm(request, "write")
-    record = await manager.create_run({
-        "executionTarget": body.executionTarget, "algorithmVersionId": body.algorithmVersionId,
-        "expectedGateway": body.expectedGateway,
-        "scenarioId": body.scenarioId, "versionId": body.versionId,
-        "npcCount": body.npcCount, "seed": body.seed,
-        "timeScale": body.timeScale,
-        "durationSec": body.durationSec,
-        "dynamicsModel": body.dynamicsModel,
-        "participants": body.participants,
-    })
+    record = await manager.create_run(body.model_dump(exclude_unset=body.taskId is not None))
     return ok(record)
 
 
@@ -3274,8 +3470,11 @@ async def get_replay(
         raise HTTPException(400, str(exc))
     frames = record.get("frames") or []
     total = len(frames)
+    summary = replay_summary(record)
+    if "simulationSnapshot" in record:
+        summary["simulationSnapshot"] = record["simulationSnapshot"]
     if not total and fromFrame == 0 and (record.get("recording") or {}).get("source") == "carla-gateway":
-        return ok({**replay_summary(record), "events": record.get("events") or [], "gaps": record.get("gaps") or [],
+        return ok({**summary, "events": record.get("events") or [], "gaps": record.get("gaps") or [],
                    "frames": [], "fromFrame": 0, "toFrame": -1, "totalFrames": 0})
     if fromFrame >= total:
         raise HTTPException(
@@ -3287,7 +3486,6 @@ async def get_replay(
         raise HTTPException(
             400, f"page too large: at most {REPLAY_PAGE_SIZE} frames per call")
     end = min(toFrame, total - 1)
-    summary = replay_summary(record)
     return ok({**summary,
                "sampleRateHz": record.get("sampleRateHz"),
                "events": record.get("events") or [],
@@ -3320,26 +3518,20 @@ async def set_vehicle_control(body: VehicleControl):
 
 async def _submit_test_task(task: dict) -> dict:
     """Bind the task before allowing the existing explicit gateway Run flow."""
-    sc, version = _resolve_scenario_version(task["scenarioVersionId"])
-    cfg: dict = {"scenarioId": sc["id"], "versionId": version["id"],
-                 "algorithmVersionId": task.get("algorithmVersionId")}
-    exec_cfg = task.get("executionConfig") or {}
-    for key in ("npcCount", "seed", "timeScale", "durationSec",
-                "dynamicsModel", "participants", "executionTarget", "expectedGateway"):
-        if exec_cfg.get(key) is not None:
-            cfg[key] = exec_cfg[key]
-    record = await manager.create_run(cfg)
+    record = manager.run_record
+    if not record or record.get("taskId") != task["id"] or record["state"] != "READY":
+        if "mode" in (task.get("executionConfig") or {}):
+            raise HTTPException(409, "请先在仿真工作台预检并显式初始化本任务的 Run")
+        record = await manager.create_run({"taskId": task["id"]})
     if record["state"] != "READY":
         checks = record.get("precheck") or {}
         failed = [check["name"] for check in checks.get("checks", []) if not check["passed"]]
         detail = "; ".join(failed) or record["state"]
         raise HTTPException(400, f"CARLA Run requires explicit initialization ({detail}).")
-    record = await manager.start_run({})
-    run_id = record.get("runId")
-    if run_id:
-        task.setdefault("runIds", []).append(run_id)
-    task["status"] = "submitted"
-    task["updatedAt"] = _now()
+    record = await manager.start_run({"versionId": task["scenarioVersionId"],
+                                      "algorithmVersionId": task.get("algorithmVersionId")})
+    if record.get("taskLinkError") or record.get("snapshotArchiveError"):
+        raise HTTPException(409, record.get("taskLinkError") or record["snapshotArchiveError"])
     return record
 
 
@@ -3829,14 +4021,20 @@ async def create_test_task(request: Request, body: TestTaskCreate):
     if not body.scenarioVersionId:
         return err(400, "scenarioVersionId: required")
     try:
-        _resolve_scenario_version(body.scenarioVersionId)
+        _, scene_version = _resolve_scenario_version(body.scenarioVersionId)
     except HTTPException:
         return err(400, f"scenarioVersionId: version {body.scenarioVersionId} not found")
+    algorithm_ref = body.algorithmVersionId
+    algorithm_hash = None
     if body.algorithmVersionId:
         try:
-            _resolve_algorithm_version(body.algorithmVersionId)
+            algorithm, version = _resolve_algorithm_version(body.algorithmVersionId)
+            algorithm_ref = f"{algorithm['id']}@v{version}"
+            algorithm_hash = algorithm_binding(algorithm)["snapshotHash"]
         except HTTPException as exc:
             return err(400, f"algorithmVersionId: {exc.detail}")
+        except (ValueError, TypeError) as exc:
+            return err(400, f"algorithmVersionId: {exc}")
     if body.testPlanId and body.testPlanId not in test_plans:
         return err(400, f"testPlanId: test plan {body.testPlanId} not found")
     exec_cfg = body.executionConfig or {}
@@ -3849,12 +4047,18 @@ async def create_test_task(request: Request, body: TestTaskCreate):
     rec = {"id": str(uuid.uuid4()), "projectId": body.projectId,
            "name": (body.name or "").strip() or "Untitled Test Task",
            "scenarioVersionId": body.scenarioVersionId,
-           "algorithmVersionId": body.algorithmVersionId,
+           "algorithmVersionId": algorithm_ref,
            "testPlanId": body.testPlanId,
            "executionConfig": exec_cfg,
            "evaluationConfig": body.evaluationConfig or {},
            "status": "draft", "runIds": [],
            "createdAt": now, "updatedAt": now}
+    try:
+        rec["frozenInputs"] = _freeze_task_inputs(rec)
+        rec["frozenInputs"].update(sceneHash=content_hash(scene_version["snapshot"]), algorithmHash=algorithm_hash)
+        rec["frozenInputsHash"] = content_hash(rec["frozenInputs"])
+    except (ValueError, TypeError, KeyError) as exc:
+        return err(400, f"task configuration: {exc}")
     test_tasks[rec["id"]] = rec
     _mgmt_persist("test-tasks", rec["id"], None)
     _audit(actor, "create", "test-task", rec["id"], rec["name"])
@@ -3871,19 +4075,7 @@ async def get_test_task(task_id: str):
 
 @app.get("/api/v1/test-tasks/{task_id}/preflight")
 async def test_task_execution_preflight(task_id: str):
-    task = test_tasks.get(task_id)
-    if not task:
-        raise HTTPException(404, f"test task {task_id} not found")
-    cfg = copy.deepcopy(task.get("executionConfig") or {})
-    cfg["algorithmVersionId"] = task.get("algorithmVersionId")
-    try:
-        scene, version = _resolve_scenario_version(task["scenarioVersionId"])
-        cfg.update(scenarioId=scene["id"], versionId=version["id"])
-    except HTTPException:
-        # Resolve through the common report so failure is an explicit check,
-        # without changing a Task or manufacturing a replacement snapshot.
-        cfg.update(scenarioId="missing-task-scenario", versionId=task.get("scenarioVersionId"))
-    return ok(await manager.execution_preflight(cfg))
+    return ok(await manager.execution_preflight({"taskId": task_id}))
 
 
 @app.post("/api/v1/test-tasks/{task_id}/submit")
@@ -3897,9 +4089,7 @@ async def submit_test_task(request: Request, task_id: str):
         raise HTTPException(
             409, f"state: cannot submit a task in state {status} "
                  "(expected draft or a terminal state)")
-    previous = copy.deepcopy(task)
     record = await _submit_test_task(task)
-    _mgmt_persist("test-tasks", task_id, previous)
     _audit(actor, "submit", "test-task", task_id,
            f"run {record.get('runId')}")
     return ok(_task_view(task))
@@ -3939,9 +4129,7 @@ async def retry_test_task(request: Request, task_id: str):
         raise HTTPException(
             409, f"state: cannot retry a task in state {status} "
                  "(expected a terminal state)")
-    previous = copy.deepcopy(task)
     record = await _submit_test_task(task)
-    _mgmt_persist("test-tasks", task_id, previous)
     _audit(actor, "retry", "test-task", task_id,
            f"run {record.get('runId')}")
     return ok(_task_view(task))
@@ -4118,13 +4306,7 @@ async def evaluate_run_endpoint(request: Request, run_id: str,
         raise HTTPException(
             409, f"state: cannot evaluate a run in state {state} "
                  "(expected a terminal state)")
-    rule, required, notes = _resolve_rule_for_run(
-        run_id,
-        (body.ruleVersion if body else None),
-        (body.required if body else None),
-        (body.evaluationConfig if body else None))
-    record = await _execute_evaluation(
-        run_id, rule, required, notes, actor.get("id"))
+    record = await _execute_evaluation(run_id, actor.get("id"), body)
     _audit(actor, "evaluate", "evaluation", record["id"],
            f"run {run_id} verdict {record['verdict']}")
     return ok(record)

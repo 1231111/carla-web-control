@@ -4,15 +4,15 @@ import { AwPanel, AwStatusTag } from '../../../shared/components'
 </script>
 
 <template>
-  <AdminPageContainer title="云控协同" subtitle="查看基本安全消息（BSM）和车辆协同调度的接入状态">
+  <AdminPageContainer title="云控协同" subtitle="自建云控服务 · 基本安全消息（BSM）校验与车辆协同调度">
     <div class="cloud-control" data-testid="cloud-control-view">
       <AwPanel title="协同链路能力">
         <div class="capability">
           <strong>BSM 报文记录</strong>
-          <span>合成报文服务已停用。当前未接入外部 BSM 数据源。</span>
+          <span>合成报文服务已停用。尚无四辆 VUT 接入自建云控服务的可核验证据。</span>
           <AwStatusTag status="warning" label="未接入" />
         </div>
-        <div class="capability"><strong>外部云控BSM注入</strong><span>尚无目标端点、时间戳/坐标/速度注入协议及发送确认。</span><AwStatusTag status="warning" label="未接入" /></div>
+        <div class="capability"><strong>隔离测试注入</strong><span>旧版外部云控BSM注入入口已停用。测试脚本仅允许调用自建云控的隔离测试接口。</span><AwStatusTag status="warning" label="未接入" /></div>
         <div class="capability"><strong>各VUT协同调度指令捕获</strong><span>尚未接入云控下行指令通道，不能用本车控制量替代。</span><AwStatusTag status="warning" label="未接入" /></div>
       </AwPanel>
 

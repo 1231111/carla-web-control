@@ -4,9 +4,10 @@
  * / 不再重定向到工作站、未知路由 404、面包屑生成、导航定义。
  */
 import { describe, expect, it } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { router } from '../router'
 import AdminLayout from './layout/AdminLayout.vue'
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, getNavItem, sectionLinks } from './layout/nav'
+import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PRIMARY_NAV, activeEntry, getNavItem, sectionLinks } from './layout/nav'
 import { buildBreadcrumbs } from './layout/breadcrumb'
 
 describe('导航定义（nav.ts）', () => {
@@ -35,9 +36,36 @@ describe('导航定义（nav.ts）', () => {
   })
 
   it('资源和测评子页使用关联入口，系统管理仅从头像菜单进入', () => {
-    expect(sectionLinks('scenarios').map(item => item.name)).toEqual(['scenarios', 'vehicles', 'sensors', 'environments'])
+    expect(sectionLinks('scenarios').map(item => item.name)).toEqual(['scenarios', 'vehicles', 'sensors', 'environments', 'resources'])
+    expect(sectionLinks('cloud-control').map(item => item.name)).toEqual(['algorithms', 'cloud-control'])
+    expect(sectionLinks('tasks').map(item => item.name)).toEqual(['tasks', 'test-plans'])
+    expect(sectionLinks('reports').map(item => item.name)).toContain('requirements')
+    expect(sectionLinks('metrics').map(item => item.name)).not.toContain('data-center')
     expect(sectionLinks('reports').map(item => item.name)).toContain('data-center')
     expect(ADMIN_NAV_ITEMS.flatMap(item => sectionLinks(item.name)).some(link => link.path === '/system')).toBe(false)
+  })
+
+  it('五个一级入口唯一，历史链接归属与头像快捷菜单独立', () => {
+    expect(PRIMARY_NAV.map(item => item.path)).toEqual(['/', '/tasks', '/scenarios', '/algorithms', '/reports'])
+    for (const item of ADMIN_NAV_ITEMS.filter(item => item.name !== 'system')) {
+      expect(PRIMARY_NAV.filter(entry => entry.name === activeEntry(item.module))).toHaveLength(1)
+      expect(sectionLinks(item.name).some(link => link.name === 'closed-loop')).toBe(false)
+    }
+    expect(activeEntry('resource-library')).toBe('scenarios')
+    expect(activeEntry('cloud-control')).toBe('algorithms')
+    expect(activeEntry('requirements')).toBe('reports')
+    expect(activeEntry('resources')).toBe('scenarios')
+    expect(activeEntry('system')).toBe('system')
+  })
+
+  it('旧控制入口进入同一工作站，并保留书签上下文', async () => {
+    const history = createRouter({ history: createMemoryHistory(), routes: router.options.routes })
+    await history.push('/closed-loop?runId=original#controls')
+    expect(history.currentRoute.value.path).toBe('/sim-workstation')
+    expect(history.currentRoute.value.query).toEqual({ runId: 'original', panel: 'control' })
+    expect(history.currentRoute.value.hash).toBe('#controls')
+    await history.push('/simulation?view=lidar#frame')
+    expect(history.currentRoute.value.fullPath).toBe('/sim-workstation?view=lidar#frame')
   })
 
   it('工作台定义存在', () => {

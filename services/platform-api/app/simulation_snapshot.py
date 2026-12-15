@@ -1,0 +1,240 @@
+"""Immutable Run evidence. A configuration binding is never an application receipt."""
+from copy import deepcopy
+import json
+
+from .capability_registry import registry_snapshot
+from .execution_preflight import content_hash, same_gateway
+from .native_scene_models import is_native, validate_native
+from .sensor_rest_contract import is_sensor_rest
+
+
+SCHEMA = "aw-hil.run-simulation-snapshot/1"
+MAX_BYTES = 4 * 1024 * 1024
+_COMPONENTS = frozenset(("scene", "map", "vehicle", "dynamics", "traffic", "behaviors",
+                         "environment", "sensors", "faults", "algorithm", "cloudControl",
+                         "bsm", "evaluation", "resources", "task", "execution"))
+RUN_DEFAULTS = {"npcCount": 8, "seed": 42, "timeScale": 1.0, "durationSec": None,
+                "dynamicsModel": None, "participants": None}
+
+
+def _component(kind, value, identifier=None, version=None):
+    return {"kind": kind, "id": identifier, "version": version, "sha256": content_hash(value),
+            "value": deepcopy(value)}
+
+
+def freeze_resources(config, catalogue):
+    """Resolve exact resource revisions before bounded management history can expire."""
+    versions = config.get("resourceVersions", [])
+    if not isinstance(versions, list):
+        raise ValueError("resourceVersions must be an array")
+    references = list(versions)
+    if config.get("resourceIds"):
+        if versions:
+            raise ValueError("use either resourceVersions or legacy resourceIds")
+        for key in config["resourceIds"]:
+            current = catalogue.get(key) or {}
+            references.append({"id": key, "type": current.get("type"), "version": current.get("version")})
+    seen, result = set(), []
+    for ref in references:
+        if (not isinstance(ref, dict) or set(ref) != {"id", "version", "type"}
+                or type(ref["id"]) is not str or type(ref["version"]) is not int
+                or ref["version"] < 1 or ref["id"] in seen):
+            raise ValueError("resourceVersions contains an invalid or duplicate version reference")
+        key = ref["id"]
+        current = catalogue.get(key)
+        if not current or ref["type"] != current.get("type"):
+            raise ValueError("resourceVersions: missing resource or mismatched type")
+        row = next((r for r in (current, *current.get("history", []))
+                    if r.get("version") == ref["version"]), None)
+        if not row or not isinstance(row.get("config"), dict):
+            raise ValueError("resourceVersions: requested version unavailable")
+        seen.add(key)
+        result.append(_component(ref["type"], row["config"], key, ref["version"]))
+    return result
+
+
+def freeze_evaluation(config, rule, metrics):
+    if (not rule or config.get("ruleId", rule["id"]) != rule["id"]
+            or config.get("ruleVersion", rule["version"]) != rule["version"]):
+        raise ValueError("evaluationConfig: missing or inconsistent evaluation rule version")
+    required = config.get("required", [])
+    if not isinstance(required, list) or any(key not in rule["metrics"] for key in required):
+        raise ValueError("evaluationConfig: invalid required metrics")
+    if not rule["metrics"] or any(key not in metrics for key in rule["metrics"]):
+        raise ValueError("evaluationConfig: incomplete metric definitions")
+    return deepcopy({"rule": rule, "config": config, "metrics": {k: metrics[k] for k in rule["metrics"]}})
+
+
+def task_configuration(task):
+    if not task:
+        return None
+    return {k: deepcopy(task.get(k)) for k in ("id", "projectId", "testPlanId", "scenarioVersionId",
+                                                "algorithmVersionId", "executionConfig", "evaluationConfig")}
+
+
+def _identity(gateway):
+    if not gateway:
+        return None
+    # Exclude moving clocks, receipt timestamps and health from configuration identity.
+    return {"gatewayId": gateway["gatewayId"], "source": deepcopy(gateway["source"]),
+            "sensors": sorted(deepcopy(gateway["sensors"]), key=lambda row: row["kind"])}
+
+
+def build_snapshot(binding, cfg, task, resources, evaluation):
+    scene = binding.get("scene") or {}
+    data = scene.get("snapshot") or {}
+    native = is_native(data)
+    algorithm = binding.get("algorithm") or {}
+    source = algorithm.get("snapshot") or {}
+    vehicle = data.get("ego" if native else "egoVehicle")
+    dynamics = (vehicle or {}).get("physics" if native else "dynamics")
+    road = data.get("map")
+    actors = data.get("traffic")
+    sensors = ({"nativeSensors": data.get("nativeSensors"), "auxiliarySources": data.get("auxiliarySources")}
+               if native else data.get("sensors"))
+    version = scene.get("version")
+    rule = evaluation["rule"]
+    execution = {"target": cfg.get("executionTarget"), "scenarioId": scene.get("scenarioId"),
+                 "gateway": _identity(binding.get("gateway")),
+                 "sensorAlgorithmKinds": source["params"]["sensors"] if is_sensor_rest(source) else None,
+                 "requested": {key: cfg.get(key, value) for key, value in RUN_DEFAULTS.items()}}
+    components = {
+        "scene": _component("scene", scene.get("snapshot"), scene.get("versionId"), version),
+        # A name or asset pointer cannot establish the hash of the underlying OpenDRIVE bytes.
+        "map": _component("map", {"reference": road, "openDriveSha256": (road or {}).get("opendriveSha256")},
+                          (road or {}).get("nativeName" if native else "mapId"), version),
+        "vehicle": _component("vehicle", vehicle, (vehicle or {}).get("actorId" if native else "id"), version),
+        "dynamics": _component("dynamics", dynamics, version=version),
+        "traffic": _component("traffic", actors, version=version),
+        "behaviors": _component("behaviors", None if actors is None else [
+            {"id": row.get("id"), "behavior": row.get("behavior")} for row in actors], version=version),
+        "environment": _component("environment", data.get("nativeWeather" if native else "environment"), version=version),
+        "sensors": _component("sensors", sensors, version=version),
+        "faults": _component("faults", cfg.get("faults"), version=version),
+        # Full algorithm settings remain in the private execution binding. Do not publish
+        # endpoints or credentials into the replay catalogue.
+        "algorithm": _component("algorithm", {"reference": algorithm.get("reference"),
+            "snapshotHash": algorithm.get("snapshotHash")}, source.get("id"), source.get("version")),
+        "cloudControl": _component("cloudControl", cfg.get("cloudControl")),
+        "bsm": _component("bsm", cfg.get("bsm")),
+        "evaluation": _component("evaluation", evaluation, rule["id"], rule["version"]),
+        "resources": _component("resources", resources),
+        "task": _component("task", task_configuration(task), task.get("id") if task else None, 1 if task else None),
+        "execution": _component("execution", execution),
+    }
+    result = {"schemaVersion": SCHEMA, "mode": cfg.get("mode", "single-ai"),
+              "capabilityRegistry": registry_snapshot(), "components": components, "productionAccepted": False}
+    result["sha256"] = content_hash(result)
+    return verify_snapshot(result)
+
+
+def _check_digest(obj):
+    if not isinstance(obj, dict) or obj.get("sha256") != content_hash({k: v for k, v in obj.items() if k != "sha256"}):
+        raise ValueError("simulation snapshot digest mismatch")
+
+
+def verify_snapshot(snapshot):
+    """Verify a self-contained historical snapshot without consulting today's assets."""
+    try:
+        _check_digest(snapshot)
+        if snapshot["schemaVersion"] != SCHEMA or snapshot["productionAccepted"] is not False:
+            raise ValueError("unsupported simulation snapshot schema or acceptance claim")
+        registry = snapshot["capabilityRegistry"]
+        _check_digest(registry)
+        if registry["productionAccepted"] is not False or not any(m["id"] == snapshot["mode"] for m in registry["modes"]):
+            raise ValueError("invalid simulation mode or registry")
+        components = snapshot["components"]
+        if set(components) != _COMPONENTS:
+            raise ValueError("incomplete simulation snapshot")
+        for kind, row in components.items():
+            if row["kind"] != kind:
+                raise ValueError("invalid simulation component kind")
+        for row in (*components.values(), *components["resources"]["value"]):
+            if (set(row) != {"kind", "id", "version", "value", "sha256"}
+                    or content_hash(row["value"]) != row["sha256"]):
+                raise ValueError("invalid simulation component digest")
+        evaluation = components["evaluation"]
+        value = evaluation["value"]
+        rule = value["rule"]
+        if (rule["id"] != evaluation["id"] or rule["version"] != evaluation["version"]
+                or freeze_evaluation(value["config"], rule, value["metrics"]) != value):
+            raise ValueError("invalid frozen evaluation configuration")
+        if len(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode()) > MAX_BYTES:
+            raise ValueError("simulation snapshot exceeds archive limit")
+    except (KeyError, TypeError, AttributeError, OverflowError) as exc:
+        raise ValueError("invalid simulation snapshot") from exc
+    return snapshot
+
+
+def verify_link(snapshot, expected_hash, scenario_id, version_id, scene_hash, algorithm_id, algorithm_hash, gateway):
+    components = verify_snapshot(snapshot)["components"]
+    execution = components["execution"]["value"]
+    if (snapshot["sha256"] != expected_hash or execution["scenarioId"] != scenario_id
+            or components["scene"]["id"] != version_id or components["scene"]["sha256"] != scene_hash
+            or components["algorithm"]["value"] != {"reference": algorithm_id, "snapshotHash": algorithm_hash}
+            or execution["gateway"] != _identity(gateway)):
+        raise ValueError("simulation snapshot differs from Run binding")
+
+
+def verify_replay(record):
+    recording = record.get("recording") or {}
+    if "simulationSnapshot" not in record and "simulationSnapshotHash" not in recording:
+        return
+    try:
+        verify_link(record["simulationSnapshot"], recording["simulationSnapshotHash"], record["scenarioId"],
+                    recording["scenarioVersionId"], record["snapshotHash"], recording["algorithmVersionId"],
+                    recording["algorithmSnapshotHash"], recording["gateway"])
+    except (TypeError, KeyError, AttributeError) as exc:
+        raise ValueError("incomplete simulation snapshot in replay") from exc
+
+
+def check_execution(snapshot, binding):
+    """Called before lease acquisition/start, never by frame stepping or safety stop."""
+    components = snapshot["components"]
+    mode = next(m for m in snapshot["capabilityRegistry"]["modes"] if m["id"] == snapshot["mode"])
+    if mode["status"] not in ("supported", "partial"):
+        raise ValueError(mode["reason"])
+    if components["resources"]["value"]:
+        raise ValueError("所选资源版本已冻结，当前网关尚不支持应用和回读，禁止执行")
+    if any(components[key]["value"] is not None for key in ("faults", "cloudControl", "bsm")):
+        raise ValueError("当前网关无法执行故障、云控或 BSM 配置")
+    scene = components["scene"]
+    if not scene["id"] or not (binding.get("algorithm") or {}).get("reference"):
+        raise ValueError("需要已发布的场景和算法版本")
+    task = components["task"]["value"]
+    task_config = (task or {}).get("executionConfig") or {}
+    if "mode" in task_config:
+        data = scene["value"]
+        if not is_native(data):
+            raise ValueError("当前工作台仅可执行已采集的 CARLA 原生场景版本")
+        validate_native(data)
+        if not components["map"]["value"]["openDriveSha256"]:
+            raise ValueError("原生场景缺少 OpenDRIVE 内容摘要，请更新网关并重新采集")
+        if not binding.get("gateway") or not same_gateway(data["identity"], binding["gateway"]):
+            raise ValueError("当前网关与场景采集身份不同，需重新采集")
+        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "expectedGateway"}
+        if set(task_config) - allowed:
+            raise ValueError("当前原生场景不支持附加执行参数，禁止忽略未应用配置")
+
+
+def verify_run(record):
+    try:
+        binding = record["executionBinding"]
+        snapshot = record["simulationSnapshot"]
+        scene, algorithm = binding["scene"], binding["algorithm"]
+        verify_link(snapshot, binding["simulationSnapshotHash"], record["scenarioId"], record["versionId"],
+                    record["snapshotHash"], algorithm["reference"], algorithm["snapshotHash"], binding["gateway"])
+        components = snapshot["components"]
+        requested = components["execution"]["value"]["requested"]
+        if (record.get("taskId") != components["task"]["id"]
+                or record["algorithmVersionId"] != algorithm["reference"]
+                or record["executionTarget"] != components["execution"]["value"]["target"]
+                or any(record[k] != requested[k] for k in ("npcCount", "seed", "timeScale", "durationSec"))
+                or record["version"] != components["scene"]["version"] or record["version"] != scene["version"]
+                or record["versionId"] != scene["versionId"] or record["scenarioId"] != scene["scenarioId"]
+                or record["snapshotHash"] != scene["snapshotHash"] or content_hash(scene["snapshot"]) != scene["snapshotHash"]
+                or content_hash(algorithm["snapshot"]) != algorithm["snapshotHash"]):
+            raise ValueError("simulation snapshot binding changed")
+        check_execution(snapshot, binding)
+    except (TypeError, KeyError, AttributeError) as exc:
+        raise ValueError("incomplete Run simulation snapshot") from exc

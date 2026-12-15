@@ -2,7 +2,9 @@
   测评结果与报告、任务级汇总。判定结果只展示后端算出的真实值；缺失数据
   一律标“无法判定”，绝不默认通过。 -->
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
+import { routeLocationKey } from 'vue-router'
+import CapabilityEvidence from '../../requirements/views/CapabilityEvidence.vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
@@ -17,6 +19,9 @@ import type { ExportFormat } from '../../../api'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
 
 const props = defineProps<{ section?: 'results' | 'metrics' | 'rules'; reportMode?: boolean }>()
+const route = inject(routeLocationKey, null)
+const reportRunId = computed(() => props.reportMode && typeof route?.query.runId === 'string'
+  ? route.query.runId.trim() : '')
 const store = useEvaluationStore()
 const dataStore = useDataCenterStore()
 const activeTab = ref('results')
@@ -58,8 +63,15 @@ async function exportReport(format: ExportFormat): Promise<void> {
 }
 
 async function refreshEvaluations(): Promise<void> {
-  try { await store.loadEvaluations() }
+  try { await readResults() }
   catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
+}
+async function readResults() {
+  const runId = reportRunId.value
+  await store.loadEvaluations(runId ? { runId } : {})
+  if (runId && runId === reportRunId.value && !store.selectedEvaluation) {
+    store.selectEvaluation(store.evaluations.find(item => item.runId === runId)?.id ?? null)
+  }
 }
 
 // ---- 测评结果 ----
@@ -71,7 +83,7 @@ const evaluationColumns: TableColumnItem[] = [
   { prop: 'createdAt', label: '测评时间', width: 180 },
 ]
 const evaluationRows = computed(() =>
-  store.evaluations.map((e) => ({
+  store.evaluations.filter(e => !reportRunId.value || reportRunId.value === e.runId).map((e) => ({
     id: e.id,
     runId: e.runId,
     ruleVersion: e.ruleVersion,
@@ -117,7 +129,7 @@ async function doEvaluate(): Promise<void> {
   if (!runId) { toast.error('Run ID：不能为空'); return }
   const ok = await confirmDialog({
     title: '测评确认',
-    message: `对 Run ${runId} 测评（按最新规则；重复测评新建记录，不覆盖旧记录）？`,
+    message: `对 Run ${runId} 测评？优先采用冻结的规则和指标版本，重复测评会新建记录。`,
   })
   if (!ok) return
   try {
@@ -316,7 +328,7 @@ async function saveRule(): Promise<void> {
   }
 }
 
-watch([() => props.section, () => props.reportMode, currentSection], async ([, , section]) => {
+watch([() => props.section, () => props.reportMode, currentSection, reportRunId], async ([, , section]) => {
   store.selectMetric(null)
   store.selectRule(null)
   store.selectEvaluation(null)
@@ -327,7 +339,7 @@ watch([() => props.section, () => props.reportMode, currentSection], async ([, ,
   taskQueryId.value = ''
   exportNotice.value = ''
   try {
-    if (section === 'results') await store.loadEvaluations()
+    if (section === 'results') await readResults()
     else if (section === 'metrics') await store.loadMetrics()
     else await Promise.all([store.loadRules(), store.loadMetrics()])
   } catch {
@@ -347,6 +359,7 @@ watch([() => props.section, () => props.reportMode, currentSection], async ([, ,
           <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
         </div>
         <AwPanel title="测评记录" data-testid="evaluation-list-panel">
+          <p v-if="reportRunId">筛选 Run {{ reportRunId }} · <a href="/reports">显示全部报告</a></p>
           <template v-if="props.reportMode" #header-actions>
             <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
           </template>
@@ -379,6 +392,12 @@ watch([() => props.section, () => props.reportMode, currentSection], async ([, ,
             <span class="p17-hint">（规则版本 {{ store.selectedEvaluation.ruleVersion }}；通过 {{ store.selectedEvaluation.counts.passed }} · 不通过 {{ store.selectedEvaluation.counts.failed }} · 无法判定 {{ store.selectedEvaluation.counts.inconclusive }}）</span>
           </p>
           <p>Run：{{ store.selectedEvaluation.runId }} · 任务：{{ store.selectedEvaluation.taskId ?? '未关联' }} · 测评时间：{{ store.selectedEvaluation.createdAt }}</p>
+          <details v-if="store.selectedEvaluation.capabilityEvidence" style="overflow-wrap:anywhere">
+            <summary>Run 快照与能力证据 · {{ store.selectedEvaluation.capabilityEvidence.ruleSource === 'frozen' ? '冻结规则' : '指定重评配置' }}</summary>
+            <p>快照 SHA-256 {{ store.selectedEvaluation.capabilityEvidence.simulationSnapshotHash }}</p>
+            <CapabilityEvidence frozen :registry="store.selectedEvaluation.capabilityEvidence.registry" />
+          </details>
+          <p v-else class="p17-hint">本记录缺少运行时能力快照，无法追溯当时的能力版本。</p>
           <p v-if="store.selectedEvaluation.configNotes.length > 0" class="p17-warn">
             配置说明：{{ store.selectedEvaluation.configNotes.join('；') }}
           </p>

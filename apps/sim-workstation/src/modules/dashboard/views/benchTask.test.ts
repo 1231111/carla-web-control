@@ -1,0 +1,232 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { api, type ExecutionPreflight, type RunSimulationSnapshot } from '../../../api'
+import { fakeEvaluationRule, fakeManagedResource, fakeRunRecord, fakeTestTask } from '../../../test-helpers'
+import { useCatalogue } from '../../../app/stores/catalogue'
+import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
+import { candidate, type TaskSelection } from '../models/benchTask'
+import { type ScenarioVersion } from '../../simulation/models/scene'
+import BenchDeck from './BenchDeck.vue'
+
+const hash = 'a'.repeat(64)
+const source = { worldId: '22', egoId: 12, cameraId: 21 }
+const gateway = { gatewayId: '33090000-5231-4801-bdef-c18291982712', source, sensors: [] }
+const input = {
+  projectId: 'proj-1', name: '任务测试', scenarioVersionId: 'ver-1', algorithmVersionId: 'alg-1@v2',
+  evaluationConfig: { ruleId: 'rule-1', ruleVersion: 'v1' },
+  executionConfig: { executionTarget: 'carla-gateway' as const, mode: 'single-ai', resourceVersions: [] },
+}
+const task = fakeTestTask({ ...input, scenarioId: 'scene' })
+const selection: TaskSelection = { input, scenarioId: 'scene', registryHash: hash }
+const registry = {
+  version: 'v1', sha256: hash, productionAccepted: false, capabilities: [],
+  modes: [{ id: 'single-ai', status: 'partial', reason: '支持原生场景' },
+    { id: 'multi-vut', status: 'blocked', reason: '四车闭环待验证' },
+    { id: 'hil', status: 'blocked', reason: '未接入物理控制器' }] as const,
+}
+const version = {
+  id: 'ver-1', scenarioId: 'scene', validationStatus: 'valid', version: 'v1', mapId: 'Town',
+  snapshot: { schemaVersion: 'carla-native-bind-existing/1.0', map: { opendriveSha256: hash },
+    ego: { typeId: 'vehicle.test', physics: { massKg: 2000 } } },
+} as unknown as ScenarioVersion
+function report(): ExecutionPreflight {
+  const snapshot = { schemaVersion: 'aw-hil.run-simulation-snapshot/1', mode: 'single-ai', sha256: hash,
+    productionAccepted: false, capabilityRegistry: registry, components: {
+      scene: { id: 'ver-1', sha256: hash }, map: { value: { openDriveSha256: hash } },
+      task: { id: task.id, value: { id: task.id, projectId: task.projectId, testPlanId: null, scenarioVersionId: task.scenarioVersionId,
+        algorithmVersionId: task.algorithmVersionId, executionConfig: task.executionConfig, evaluationConfig: task.evaluationConfig } },
+      evaluation: { id: 'rule-1', version: 'v1' },
+      algorithm: { value: { reference: input.algorithmVersionId, snapshotHash: hash } }, resources: { value: [] },
+    } } as unknown as RunSimulationSnapshot
+  return { checkedAt: 1, executionTarget: 'carla-gateway', executionReady: false,
+    checks: ['execution_target', 'simulation_snapshot', 'scene_binding', 'algorithm_binding', 'algorithm_contract',
+      'gateway_available', 'gateway_connected', 'gateway_identity', 'gateway_clock', 'gateway_run_lifecycle',
+      'platform_execution_transport', 'algorithm_runtime'].map(name => ({ name, passed: name !== 'algorithm_runtime', detail: name })),
+    binding: { gateway, scene: { scenarioId: 'scene', versionId: 'ver-1', snapshotHash: hash },
+      algorithm: { reference: input.algorithmVersionId, snapshotHash: hash, snapshot: {} }, simulationSnapshot: snapshot } }
+}
+async function show(path = '/') {
+  const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }] })
+  await router.push(path)
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const catalogue = useCatalogue()
+  catalogue.projects.items = [{ id: 'proj-1', name: '测试项目', detail: 'p' }]
+  catalogue.scenarios.items = [{ id: 'scene', name: '原生采集', detail: 't' }]
+  catalogue.algorithms.items = [{ id: 'alg-1', name: '测试模型', detail: 'v2' }]
+  const live = useLiveEngineStore()
+  live.status = { connected: true, world_id: source.worldId, ego: { id: source.egoId },
+    camera_geometry: { camera_id: source.cameraId }, status_freshness: { age_ms: 1 } }
+  live.statusReceivedAtMs = performance.now()
+  const wrapper = mount(BenchDeck, {
+    props: { vehicle: '自车', map: '地图', model: '模型' },
+    global: { plugins: [pinia, router], stubs: { ElDialog: { props: ['modelValue'],
+      template: '<div v-if="modelValue"><slot /><slot name="footer" /></div>' } } },
+  })
+  await flushPromises()
+  const control = (name: string) => wrapper.get('[aria-label="' + name + '"]')
+  const button = (title: string) => wrapper.findAll('button').find(row => row.text() === title)!
+  const click = async (title: string) => { await button(title).trigger('click'); await flushPromises() }
+  async function prepare() {
+    await control('配置场景').trigger('click')
+    await flushPromises()
+    await control('任务名称').setValue(input.name)
+    await control('所属项目').setValue(input.projectId)
+    await control('场景').setValue('scene')
+    await flushPromises()
+    await control('已校验版本').setValue('ver-1')
+    await click('算法模型')
+    await control('算法版本').setValue(input.algorithmVersionId)
+    await click('评价目标')
+    await control('测评规则').setValue('rule-1')
+  }
+  return { wrapper, control, click, button, prepare }
+}
+beforeEach(() => {
+  vi.spyOn(api, 'capabilityRegistry').mockResolvedValue({ ...registry, modes: [...registry.modes] })
+  vi.spyOn(api, 'listScenarioVersions').mockResolvedValue({ versions: [version] })
+  vi.spyOn(api, 'listResources').mockResolvedValue({ resources: [fakeManagedResource()] })
+  vi.spyOn(api, 'listEvaluationRules').mockResolvedValue({ evaluationRules: [fakeEvaluationRule()] })
+  vi.spyOn(api, 'listTestTasks').mockResolvedValue({ testTasks: [task] })
+  vi.spyOn(api, 'createTestTask').mockResolvedValue(task)
+  vi.spyOn(api, 'getTestTask').mockResolvedValue(task)
+  vi.spyOn(api, 'getTestTaskPreflight').mockImplementation(async () => report())
+  const run = fakeRunRecord({ id: 'run', taskId: task.id, state: 'CREATED', executionTarget: 'carla-gateway', scenarioId: 'scene',
+    versionId: 'ver-1', algorithmVersionId: task.algorithmVersionId, simulationSnapshot: report().binding!.simulationSnapshot,
+    executionBinding: { ...report().binding!, simulationSnapshotHash: hash } })
+  vi.spyOn(api, 'createGatewayRun').mockResolvedValue(run)
+  vi.spyOn(api, 'getGatewayRun').mockResolvedValue(run)
+  vi.spyOn(api, 'initializeGatewayRun').mockRejectedValue(new Error('unexpected init'))
+})
+afterEach(() => vi.restoreAllMocks())
+
+describe('工作台草稿、任务和 Run 绑定', () => {
+  it('预览并取消后不写入，车辆与动力学共享一个版本', async () => {
+    const { wrapper, prepare, click, control } = await show()
+    await prepare()
+    await click('车辆')
+    expect(wrapper.text()).toContain('2000')
+    await control('车辆来源').setValue('res-1')
+    await click('动力学')
+    expect((control('动力学来源').element as HTMLSelectElement).value).toBe('res-1')
+    await click('预览草稿')
+    expect(wrapper.text()).toContain('禁止创建 Run')
+    await click('取消')
+    await control('配置场景').trigger('click')
+    expect((control('任务名称').element as HTMLInputElement).value).toBe('')
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('只在多车模式显示云控槽，硬件、云控和不可读能力禁止写入', async () => {
+    const { wrapper, control, click } = await show()
+    await control('测试模式').setValue('multi-vut')
+    expect(wrapper.findAll('.deck > button')).toHaveLength(8)
+    await control('配置云控').trigger('click')
+    expect(wrapper.text()).toContain('四车闭环待验证')
+    await click('取消')
+    await control('测试模式').setValue('hil')
+    expect(wrapper.findAll('.deck > button')).toHaveLength(7)
+    await control('配置场景').trigger('click')
+    expect(wrapper.text()).toContain('只能标记软件在环')
+    wrapper.unmount()
+    vi.mocked(api.capabilityRegistry).mockRejectedValueOnce(new Error('offline'))
+    const blocked = await show()
+    await blocked.prepare()
+    expect(blocked.button('预览草稿').attributes('disabled')).toBeDefined()
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    blocked.wrapper.unmount()
+  })
+  it('保存后回读任务，显式预检，再次校验版本后创建并回读 Run，不自动初始化', async () => {
+    const { wrapper, prepare, click } = await show()
+    await prepare()
+    await click('预览草稿')
+    await click('应用到新任务')
+    expect(api.createTestTask).toHaveBeenCalledWith(input, expect.any(AbortSignal))
+    expect(api.getTestTask).toHaveBeenCalledWith(task.id, expect.any(AbortSignal))
+    expect(api.getTestTaskPreflight).not.toHaveBeenCalled()
+    await click('只读预检')
+    expect(api.createGatewayRun).not.toHaveBeenCalled()
+    await click('创建绑定 Run')
+    expect(api.getTestTaskPreflight).toHaveBeenCalledTimes(2)
+    expect(api.createGatewayRun).toHaveBeenCalledWith({ taskId: task.id, expectedGateway: gateway, expectedSimulationSnapshotHash: hash }, expect.any(AbortSignal))
+    expect(api.getGatewayRun).toHaveBeenCalledOnce()
+    expect(api.initializeGatewayRun).not.toHaveBeenCalled()
+    expect(wrapper.text()).toContain('尚未初始化和启动')
+    wrapper.unmount()
+  })
+  it('预检与创建之间的快照漂移阻塞写入，任务深链不会新建任务', async () => {
+    const { wrapper, click } = await show('/?taskId=task-1')
+    await click('只读预检')
+    const changed = report()
+    changed.binding!.simulationSnapshot!.sha256 = 'c'.repeat(64)
+    vi.mocked(api.getTestTaskPreflight).mockResolvedValueOnce(changed)
+    await click('创建绑定 Run')
+    expect(wrapper.text()).toContain('预检后配置发生变化')
+    expect(api.createGatewayRun).not.toHaveBeenCalled()
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('写入后任务内容不匹配时只读核对，不重发', async () => {
+    vi.mocked(api.getTestTask).mockResolvedValueOnce({ ...task, algorithmVersionId: 'wrong' })
+    const { wrapper, prepare, click } = await show()
+    await prepare()
+    await click('预览草稿')
+    await click('应用到新任务')
+    expect(wrapper.text()).toContain('已禁止再次提交')
+    await click('只读核对')
+    expect(wrapper.text()).toContain('已回读任务')
+    expect(api.createTestTask).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+  it('未知 Run 创建结果只读核对，禁止自动重发', async () => {
+    vi.mocked(api.createGatewayRun).mockRejectedValueOnce(new Error('断连'))
+    vi.spyOn(api, 'getGatewayEngineStatus').mockRejectedValueOnce(new Error('离线'))
+    const { wrapper, click } = await show('/?taskId=task-1')
+    await click('只读预检')
+    await click('创建绑定 Run')
+    await click('只读核对')
+    expect(api.getGatewayEngineStatus).toHaveBeenCalledOnce()
+    expect(wrapper.text()).toContain('已禁止再次提交')
+    expect(api.createGatewayRun).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+  it('注册表、快照、网关、必需检查任一失配都拒绝创建', () => {
+    expect(() => candidate(report(), task, selection, null)).toThrow('遥测过期')
+    expect(() => candidate(report(), task, { ...selection, registryHash: 'b'.repeat(64) }, source)).toThrow('不一致')
+    const result = report()
+    result.binding!.simulationSnapshot!.components.task.id = 'other'
+    expect(() => candidate(result, task, selection, source)).toThrow('不一致')
+    result.checks[1].passed = false
+    result.checks[1].detail = 'OpenDRIVE 摘要缺失'
+    expect(() => candidate(result, task, selection, source)).toThrow('OpenDRIVE 摘要缺失')
+    result.checks.splice(1, 1)
+    expect(() => candidate(result, task, selection, source)).toThrow('缺项')
+  })
+  it('缺少原生地图哈希或任务内嵌版本不一致时，即使返回检查成功也阻止绑定', () => {
+    const result = report()
+    const parts = result.binding!.simulationSnapshot!.components
+    parts.map.value = { openDriveSha256: null }
+    expect(() => candidate(result, task, selection, source)).toThrow('更新网关并重新采集')
+    parts.task.value = { id: task.id, scenarioVersionId: 'other' }
+    expect(() => candidate(result, task, selection, source)).toThrow('不一致')
+  })
+  it('切换场景时之前的版本响应无法覆盖新选项', async () => {
+    let finish!: (result: { versions: ScenarioVersion[] }) => void
+    vi.mocked(api.listScenarioVersions).mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const { wrapper, control } = await show()
+    const catalogue = useCatalogue()
+    catalogue.scenarios.items!.push({ id: 'another', name: '其他场景', detail: 'B' })
+    await control('配置场景').trigger('click')
+    await control('场景').setValue('another')
+    await control('场景').setValue('scene')
+    await flushPromises()
+    finish({ versions: [{ ...version, scenarioId: 'another', id: 'old', version: 'v0' }] })
+    await flushPromises()
+    expect(control('已校验版本').text()).toContain('v1')
+    expect(control('已校验版本').text()).not.toContain('v0')
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})

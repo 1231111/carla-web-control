@@ -298,6 +298,11 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       <div v-if="importedScene" class="setup"><AwButton :disabled="baseBlocked || ownsWorld || !importMatches" @click="selectImport">使用导入的原生版本</AwButton><span>{{ importedScene.name }} · {{ importMatches ? '来源一致' : '网关、世界或传感器身份尚未匹配' }}</span></div>
       <div class="setup"><AwSelect v-model="selectedAlgorithm" :options="options" :disabled="busy || ownsWorld" placeholder="明确选择算法版本" aria-label="真实Run算法版本" data-testid="run-algorithm" /><AwButton :disabled="busy || ownsWorld" data-testid="run-register-baseline" @click="registerBaseline">登记CARLA PID基准（非被测AI）</AwButton><AwButton :disabled="!canCreate" data-testid="run-create" @click="create">创建CARLA Run</AwButton></div>
       <p class="hint">在「制动算法」上传 WASM 文件或配置 REST、内置制动，再选择已保存的版本创建 Run。PID 的道路与参与者输入来自 CARLA 真值。</p>
+      <dl v-if="run?.simulationSnapshot" data-testid="carla-run-snapshot">
+        <template v-if="run.taskId"><dt>测试任务</dt><dd>{{ run.taskId }}</dd></template>
+        <dt>配置快照</dt><dd>{{ run.simulationSnapshot.mode }} · 版本绑定，执行结果以回执为准</dd>
+        <dt>SHA-256</dt><dd style="overflow-wrap:anywhere">{{ run.simulationSnapshot.sha256 }}</dd>
+      </dl>
       <dl v-if="run?.lastBrakeDecision"><dt>制动输入帧</dt><dd>{{ run.lastBrakeDecision.frame }}</dd>
         <dt>插件返回 / 实际施加</dt><dd>{{ run.lastBrakeDecision.requested?.brake ?? '无外部输出' }} / {{ run.lastBrakeDecision.applied.brake }}</dd>
         <dt>控制策略</dt><dd>{{ run.lastBrakeDecision.policy.state }} · {{ run.lastBrakeDecision.policy.reason }}</dd></dl>

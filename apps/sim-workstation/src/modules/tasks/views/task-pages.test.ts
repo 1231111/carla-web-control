@@ -26,9 +26,45 @@ beforeEach(() => {
 })
 afterEach(() => { document.body.innerHTML = '' })
 
+function taskRouter() {
+  return createRouter({
+    history: createMemoryHistory(),
+    routes: ['', 'tasks', 'test-plans', 'projects', 'reports', 'data-center', 'sim-workstation'].map(module => ({
+      path: '/' + module, component: TasksView, meta: { module },
+    })),
+  })
+}
+
 describe('测试计划与任务独立页面', () => {
+  it('项目筛选可通过地址复用至计划，Run 可定位报告与原始数据', async () => {
+    const router = taskRouter()
+    await router.push('/tasks?projectId=proj-1')
+    const task = fakeTestTask({ executionConfig: { executionTarget: 'carla-gateway', mode: 'single-ai' } })
+    task.aggregation.runs.push({ runId: 'run-A', state: 'COMPLETED', dataStatus: 'complete' })
+    vi.mocked(api.listTestTasks).mockResolvedValueOnce({ testTasks: [task] })
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    expect(api.listTestTasks).toHaveBeenCalledWith({ projectId: 'proj-1' })
+    expect(wrapper.get('a[href="/test-plans?projectId=proj-1"]').text()).toBe('测试计划')
+    expect(wrapper.get('a[href="/projects?projectId=proj-1"]').text()).toBe('管理项目')
+    useTasksStore().selectTask('task-1')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="task-open-workbench"]').attributes('href')).toBe('/?taskId=task-1')
+    expect(wrapper.get('a[href="/sim-workstation?panel=control"]').text()).toContain('初始化状态')
+    expect(wrapper.get('a[href="/reports?runId=run-A"]').text()).toBe('测评报告')
+    expect(wrapper.get('a[href="/data-center?runId=run-A"]').text()).toBe('原始数据')
+    await router.push('/tasks?projectId=proj-2')
+    await flushPromises()
+    expect(useTasksStore().selectedTask).toBeNull()
+    expect(api.listTestTasks).toHaveBeenLastCalledWith({ projectId: 'proj-2' })
+    expect(wrapper.text()).not.toContain('演示测试任务')
+    expect(api.submitTestTask).not.toHaveBeenCalled()
+    expect(api.getTestTaskPreflight).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('从工作台打开新建任务，刷新不重复打开且不自动提交', async () => {
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tasks', component: TasksView }] })
+    const router = taskRouter()
     await router.push('/tasks?create=1')
     const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
     await flushPromises()
@@ -44,7 +80,7 @@ describe('测试计划与任务独立页面', () => {
   })
 
   it('搜索定位任务只读，切换项目只请求任务与计划，不重拉项目/算法/场景', async () => {
-    const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/tasks', component: TasksView }] })
+    const router = taskRouter()
     await router.push('/tasks?select=task-1')
     const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
     await flushPromises()
@@ -53,6 +89,7 @@ describe('测试计划与任务独立页面', () => {
     filter.vm.$emit('update:modelValue', 'proj-1')
     filter.vm.$emit('change', 'proj-1')
     await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/tasks?projectId=proj-1')
     expect(api.listTestTasks).toHaveBeenLastCalledWith({ projectId: 'proj-1' })
     expect(api.listTestPlans).toHaveBeenLastCalledWith({ projectId: 'proj-1' })
     expect(api.listProjects).toHaveBeenCalledTimes(1)

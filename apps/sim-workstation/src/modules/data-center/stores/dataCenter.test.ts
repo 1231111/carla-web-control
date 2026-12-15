@@ -108,6 +108,23 @@ describe('数据中心 store', () => {
     expect(store.error).toBe('后端不可达')
   })
 
+  it('不同 Run 的请求倒序完成时仅接收最新查询，拒绝跨 Run 的错误响应', async () => {
+    const store = freshStore()
+    const result = (runId: string) => ({ entries: [fakeCatalogEntry({ runId })], total: 1, limit: 50, offset: 0 })
+    let release!: (items: ReturnType<typeof result>) => void
+    mockedApi.listCatalog.mockImplementationOnce(() => new Promise(resolve => { release = resolve }))
+    const pending = store.loadCatalog({ runId: 'run-A' })
+    mockedApi.listCatalog.mockResolvedValueOnce(result('run-B'))
+    await store.loadCatalog({ runId: 'run-B' })
+    release(result('run-A'))
+    await pending
+    expect(store.entries.map(entry => entry.runId)).toEqual(['run-B'])
+    mockedApi.listCatalog.mockResolvedValueOnce(result('run-A'))
+    await expect(store.loadCatalog({ runId: 'run-C' })).rejects.toThrow('其他 Run')
+    expect(store.entries).toEqual([])
+    expect(store.catalogTotal).toBe(0)
+  })
+
   it('loadLineage：关联链进 store，缺失环节保留', async () => {
     mockedApi.getLineage.mockResolvedValue(fakeLineage())
     const store = freshStore()

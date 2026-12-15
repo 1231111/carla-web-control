@@ -7,6 +7,7 @@ import type {
 } from './modules/simulation/models/scene'
 import type { ReplayPage, ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
+import { parseRegistry, type CapabilityRegistry } from './modules/requirements/models/capabilityRegistry'
 
 export type { ReplayRecord, ReplaySummary }
 
@@ -44,6 +45,7 @@ export interface RunRecord {
   id: string; runId: string | null; state: RunStateName; stateReason: string;
   executionTarget?: ExecutionTarget | null; targetOrigin?: 'explicit' | 'legacy';
   algorithmVersionId?: string | null; executionBinding?: ExecutionPreflight['binding'];
+  taskId?: string | null; simulationSnapshot?: RunSimulationSnapshot;
   executionReady?: false;
   pendingRunId?: string; gatewayOutcomeUnknown?: boolean;
   lastBrakeDecision?: { frame: number; policy: { state: string; reason: string; consecutiveTimeouts: number };
@@ -83,6 +85,7 @@ export interface RunRecord {
 }
 
 export interface RunCreateInput {
+  taskId?: string; expectedSimulationSnapshotHash?: string;
   executionTarget?: ExecutionTarget; algorithmVersionId?: string;
   expectedGateway?: Record<string, unknown>;
   scenarioId?: string; versionId?: string; npcCount?: number; seed?: number;
@@ -247,6 +250,16 @@ export type TestTaskStatus =
   | 'failed' | 'cancelled' | 'incomplete'
 export type ExecutionTarget = 'carla-gateway'
 export interface TaskExecutionConfig extends Record<string, unknown> { executionTarget?: ExecutionTarget }
+export interface RunSimulationSnapshot {
+  schemaVersion: 'aw-hil.run-simulation-snapshot/1'
+  mode: string
+  sha256: string
+  productionAccepted: boolean
+  capabilityRegistry: CapabilityRegistry
+  components: Record<string, {
+    kind: string; id: string | number | null; version: string | number | null; sha256: string; value: unknown
+  }>
+}
 export interface ExecutionPreflight {
   executionTarget: ExecutionTarget | null
   targetOrigin?: 'explicit' | 'legacy'
@@ -255,6 +268,8 @@ export interface ExecutionPreflight {
   binding: {
     scene: { scenarioId: string | null; versionId: string | null; snapshotHash: string | null; [key: string]: unknown } | null
     algorithm: { reference: string; snapshotHash: string; snapshot: Record<string, unknown> } | null
+    simulationSnapshot?: RunSimulationSnapshot
+    simulationSnapshotHash?: string
     gateway: { gatewayId: string; source: { worldId: string | null; egoId: number | null; cameraId: number | null }; [key: string]: unknown } | null
   } | null
   checkedAt: number
@@ -266,6 +281,7 @@ export interface TestTaskRunEntry {
 }
 export interface TestTask {
   id: string; projectId: string; name: string;
+  scenarioId?: string | null;
   scenarioVersionId: string; algorithmVersionId?: string | null; testPlanId?: string | null;
   executionConfig: TaskExecutionConfig; evaluationConfig: Record<string, unknown>;
   /** 派生状态（见 TestTaskStatus）；storedStatus 为后端存的最后显式动作状态。 */
@@ -329,6 +345,11 @@ export interface EvaluationMetricResult {
 }
 /** P17 测评：测评记录（append-only；重评新建记录，不覆盖旧记录）。 */
 export interface Evaluation {
+  capabilityEvidence?: {
+    simulationSnapshotHash: string
+    registry: CapabilityRegistry
+    ruleSource: 'frozen' | 'explicit'
+  } | null
   id: string; runId: string; recordId?: string | null; taskId?: string | null;
   ruleId: string; ruleVersion: string; status: string; verdict: Exclude<EvaluationVerdict, 'not_evaluated'>;
   metrics: EvaluationMetricResult[];
@@ -485,6 +506,8 @@ async function boundedRequest<T>(path: string, init: RequestInit = {}, signal?: 
 }
 
 export const api = {
+  capabilityRegistry: async (signal?: AbortSignal) =>
+    parseRegistry(await boundedRequest<unknown>('/api/v1/capability-registry', { cache: 'no-store' }, signal)),
   getCarlaVersions: (signal?: AbortSignal) =>
     boundedRequest<CarlaVersionStatus>('/api/v1/engine/carla-versions', { cache: 'no-store' }, signal),
   selectCarlaVersion: (version: CarlaVersionFamily, signal?: AbortSignal) =>
@@ -571,8 +594,8 @@ export const api = {
   getOpenDriveLoad: (sha256: string, requestId: string, signal?: AbortSignal) =>
     boundedRequest<OpenDriveLoadReceipt>(`/api/v1/scenarios/source-files/${encodeURIComponent(sha256)}/load-opendrive/${encodeURIComponent(requestId)}`,
       { cache: 'no-store' }, signal),
-  listScenarioVersions: (id: string) =>
-    request<{ versions: ScenarioVersion[] }>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions`),
+  listScenarioVersions: (id: string, signal?: AbortSignal) =>
+    boundedRequest<{ versions: ScenarioVersion[] }>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions`, { cache: 'no-store' }, signal),
   getScenarioVersion: (id: string, versionId: string) =>
     request<ScenarioVersion>(`/api/v1/scenarios/${encodeURIComponent(id)}/versions/${encodeURIComponent(versionId)}`),
   // P12：导出场景 JSON 文件下载（下载接口不走标准信封；失败时后端
@@ -694,12 +717,12 @@ export const api = {
     const suffix = q.toString() ? `?${q.toString()}` : ''
     return boundedRequest<{ testTasks: TestTask[] }>(`/api/v1/test-tasks${suffix}`, {}, signal)
   },
-  getTestTask: (id: string) =>
-    request<TestTask>(`/api/v1/test-tasks/${encodeURIComponent(id)}`),
+  getTestTask: (id: string, signal?: AbortSignal) =>
+    boundedRequest<TestTask>(`/api/v1/test-tasks/${encodeURIComponent(id)}`, { cache: 'no-store' }, signal),
   getTestTaskPreflight: (id: string, signal?: AbortSignal) =>
-    request<ExecutionPreflight>(`/api/v1/test-tasks/${encodeURIComponent(id)}/preflight`, { method: 'GET', signal, cache: 'no-store' }),
-  createTestTask: (input: TestTaskCreateInput) =>
-    request<TestTask>('/api/v1/test-tasks', { method: 'POST', body: JSON.stringify(input) }),
+    boundedRequest<ExecutionPreflight>(`/api/v1/test-tasks/${encodeURIComponent(id)}/preflight`, { method: 'GET', cache: 'no-store' }, signal),
+  createTestTask: (input: TestTaskCreateInput, signal?: AbortSignal) =>
+    boundedRequest<TestTask>('/api/v1/test-tasks', { method: 'POST', body: JSON.stringify(input) }, signal),
   submitTestTask: (id: string) =>
     request<TestTask>(`/api/v1/test-tasks/${encodeURIComponent(id)}/submit`, { method: 'POST', body: '{}' }),
   cancelTestTask: (id: string) =>
@@ -715,7 +738,8 @@ export const api = {
     request<MetricDefinition>('/api/v1/metrics', { method: 'POST', body: JSON.stringify(input) }),
   updateMetric: (id: string, input: MetricUpdateInput) =>
     request<MetricDefinition>(`/api/v1/metrics/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
-  listEvaluationRules: () => request<{ evaluationRules: EvaluationRule[] }>('/api/v1/evaluation-rules'),
+  listEvaluationRules: (signal?: AbortSignal) =>
+    boundedRequest<{ evaluationRules: EvaluationRule[] }>('/api/v1/evaluation-rules', { cache: 'no-store' }, signal),
   createEvaluationRule: (input: RuleCreateInput) =>
     request<EvaluationRule>('/api/v1/evaluation-rules', { method: 'POST', body: JSON.stringify(input) }),
   evaluateRun: (runId: string, input: EvaluateInput = {}) =>
