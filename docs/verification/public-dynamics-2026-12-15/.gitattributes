@@ -1,0 +1,5 @@
+*.csv binary
+*.xz binary
+*.json text eol=lf
+native/model.json -text
+*.html text eol=lf

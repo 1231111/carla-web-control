@@ -1,0 +1,49 @@
+{
+  "checksumsFile": "Checksums.sha512",
+  "checksumsSha256": "261b103cc848375fb20dd1870c916bc8b8634d595765ef547f681389f7036bff",
+  "doi": "https://doi.org/10.14459/2024mp1735494",
+  "files": {
+    "Recuperation_highbrakepedal_start60kph_Run1.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_highbrakepedal_start60kph_Run1.csv",
+      "sha512": "ffaed38c792a257ad9c63f7ba500bcdbc3664fe21eb27b40da23a065e4aff1992cb9d5d91fd0913a6268857798163bebfbeaf37929e68e951ed5479301fe6b55"
+    },
+    "Recuperation_highbrakepedal_start60kph_Run2.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_highbrakepedal_start60kph_Run2.csv",
+      "sha512": "c4c21e0e88da4c451eb78a87dd5bfffad665fdda2531ba3c131aef2b4af368efc05853154a8cb4cd24b8b7f0b86bc5022ea86a964f77ea313c3772fffe506319"
+    },
+    "Recuperation_lowbrakepedal_start60kph_Run1.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_lowbrakepedal_start60kph_Run1.csv",
+      "sha512": "34cfbf1a0b190e75418bffb60353cfe18a20f5ac7176cc10715b76fd2f57158f3373e0646501e711ec9e9ac719293cef8ea98e060ba0d2a7d45950558797de59"
+    },
+    "Recuperation_lowbrakepedal_start60kph_Run2.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_lowbrakepedal_start60kph_Run2.csv",
+      "sha512": "60b3ff5cb98499d74240c4052bfc85963320ee194bff527d012c12991ba416607b98e487ed02ec9b5fcfeb409d3a2cc064dc4124cd8fd7a014ceb099e928bd71"
+    },
+    "Recuperation_nobrakepedal_start60kph_Run1.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_nobrakepedal_start60kph_Run1.csv",
+      "sha512": "8c1011439e3bd60eee61293f2234ea3ab5fe93fb6e20a3ab00f676dbdabdfacff9307d88dfd0128d977033fac2c8014822a9b325094c6723b82e9d9b6ec6a91c"
+    },
+    "Recuperation_nobrakepedal_start60kph_Run2.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_nobrakepedal_start60kph_Run2.csv",
+      "sha512": "06b7d5311c21ca6082e5accfe4013ec511915d8c40dd6ac7389ff951b301045323168c79eb5e90d83801eed707a8c9cc0ef8440a5dfc67fc727609801bf32401"
+    },
+    "Recuperation_nobrakepedal_start60kph_Stop_Run1.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_nobrakepedal_start60kph_Stop_Run1.csv",
+      "sha512": "d683a44a581dd75430ad23f89274a172a98159ef75bde998e529d04dadcca7a0f2a226778b8dea6f0a71fe35f9f4c03fd3bd53ddfe9d9b3dcf88b3ccdd8f79e6"
+    },
+    "Recuperation_nobrakepedal_start60kph_Stop_Run2.csv": {
+      "path": "Dataset_article/3_Driving_Range/4_Recuperation/Recuperation_nobrakepedal_start60kph_Stop_Run2.csv",
+      "sha512": "c758a22828d621e58be4b2a247d1c9bd317792f3723e5c5875a1f88c2a98a252324e35ff423b5e13ef770a23d63d7406548596d8536ca63563edc0b726d01f77"
+    },
+    "Tesla_Model3_Coastdown_Dynamometer.csv": {
+      "path": "Dataset_article/5_Vehicle_Coastdown/Tesla_Model3_Coastdown_Dynamometer.csv",
+      "sha512": "6ed297b99f3fded7f26ed8c9ae81052e9a613f94bc47392e2b6ee4da387a674b722a5ddef87027d2c69bcb1ed92cf7dd6b3b18c91d03c4219e11ecabc010aff2"
+    },
+    "Tesla_Model3_Coastdown_Street.csv": {
+      "path": "Dataset_article/5_Vehicle_Coastdown/Tesla_Model3_Coastdown_Street .csv",
+      "sha512": "884e77193deecc7d58ca251b132217de01ab0fc84d2172b8f5c9e844f960c3bd292e827ccb3c9862ca6613bc4ac462ff6fa91599e524132ea21c4d40eccf4abb"
+    }
+  },
+  "license": "https://creativecommons.org/licenses/by/4.0/",
+  "root": "https://dataserv.ub.tum.de/public.php/dav/files/m1735494/"
+}

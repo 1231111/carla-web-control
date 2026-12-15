@@ -1,0 +1,5 @@
+*.mat binary
+*.xlsx binary
+*.pdf binary
+*.png binary
+report.json -text

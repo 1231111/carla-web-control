@@ -1,0 +1,631 @@
+{
+  "bySection": {
+    "01": {
+      "count": 20,
+      "maxIds": [
+        "01P0106"
+      ],
+      "maxMu": 0.46,
+      "meanMu": 0.352,
+      "minIds": [
+        "01P0210"
+      ],
+      "minMu": 0.27
+    },
+    "02": {
+      "count": 20,
+      "maxIds": [
+        "02P0105"
+      ],
+      "maxMu": 0.34,
+      "meanMu": 0.1735,
+      "minIds": [
+        "02P0110"
+      ],
+      "minMu": 0.09
+    },
+    "03": {
+      "count": 20,
+      "maxIds": [
+        "03P0105"
+      ],
+      "maxMu": 0.45,
+      "meanMu": 0.3535,
+      "minIds": [
+        "03P0205"
+      ],
+      "minMu": 0.2
+    },
+    "04": {
+      "count": 20,
+      "maxIds": [
+        "04P0105"
+      ],
+      "maxMu": 0.32,
+      "meanMu": 0.218,
+      "minIds": [
+        "04P0209"
+      ],
+      "minMu": 0.1
+    },
+    "05": {
+      "count": 20,
+      "maxIds": [
+        "05P0105"
+      ],
+      "maxMu": 0.43,
+      "meanMu": 0.2795,
+      "minIds": [
+        "05P0110"
+      ],
+      "minMu": 0.19
+    },
+    "06": {
+      "count": 20,
+      "maxIds": [
+        "06P0103"
+      ],
+      "maxMu": 0.79,
+      "meanMu": 0.67,
+      "minIds": [
+        "06P0205"
+      ],
+      "minMu": 0.52
+    },
+    "07": {
+      "count": 20,
+      "maxIds": [
+        "07P0103"
+      ],
+      "maxMu": 0.83,
+      "meanMu": 0.764,
+      "minIds": [
+        "07P0109"
+      ],
+      "minMu": 0.65
+    },
+    "08": {
+      "count": 20,
+      "maxIds": [
+        "08P0203",
+        "08P0204"
+      ],
+      "maxMu": 0.67,
+      "meanMu": 0.5435,
+      "minIds": [
+        "08P0108"
+      ],
+      "minMu": 0.35
+    },
+    "09": {
+      "count": 20,
+      "maxIds": [
+        "09P0204"
+      ],
+      "maxMu": 0.7,
+      "meanMu": 0.515,
+      "minIds": [
+        "09P0109"
+      ],
+      "minMu": 0.28
+    },
+    "10": {
+      "count": 20,
+      "maxIds": [
+        "10P0110",
+        "10P0204",
+        "10P0205"
+      ],
+      "maxMu": 0.53,
+      "meanMu": 0.506,
+      "minIds": [
+        "10P0103"
+      ],
+      "minMu": 0.47
+    },
+    "11": {
+      "count": 20,
+      "maxIds": [
+        "11P0101"
+      ],
+      "maxMu": 0.79,
+      "meanMu": 0.7255,
+      "minIds": [
+        "11P0109"
+      ],
+      "minMu": 0.68
+    },
+    "12": {
+      "count": 20,
+      "maxIds": [
+        "12P0207"
+      ],
+      "maxMu": 0.68,
+      "meanMu": 0.636,
+      "minIds": [
+        "12P0208"
+      ],
+      "minMu": 0.56
+    },
+    "13": {
+      "count": 20,
+      "maxIds": [
+        "13P0205",
+        "13P0207",
+        "13P0209"
+      ],
+      "maxMu": 0.6,
+      "meanMu": 0.5555,
+      "minIds": [
+        "13P0101"
+      ],
+      "minMu": 0.5
+    },
+    "14": {
+      "count": 20,
+      "maxIds": [
+        "14P0110"
+      ],
+      "maxMu": 0.52,
+      "meanMu": 0.46,
+      "minIds": [
+        "14P0205"
+      ],
+      "minMu": 0.4
+    },
+    "15": {
+      "count": 20,
+      "maxIds": [
+        "15P0102",
+        "15P0107"
+      ],
+      "maxMu": 0.72,
+      "meanMu": 0.664,
+      "minIds": [
+        "15P0101"
+      ],
+      "minMu": 0.59
+    },
+    "16": {
+      "count": 20,
+      "maxIds": [
+        "16P0208"
+      ],
+      "maxMu": 0.7,
+      "meanMu": 0.617,
+      "minIds": [
+        "16P0209"
+      ],
+      "minMu": 0.54
+    },
+    "17": {
+      "count": 20,
+      "maxIds": [
+        "17P0109"
+      ],
+      "maxMu": 0.55,
+      "meanMu": 0.505,
+      "minIds": [
+        "17P0101",
+        "17P0103"
+      ],
+      "minMu": 0.46
+    },
+    "18": {
+      "count": 20,
+      "maxIds": [
+        "18P0106"
+      ],
+      "maxMu": 0.41,
+      "meanMu": 0.3355,
+      "minIds": [
+        "18P0102"
+      ],
+      "minMu": 0.28
+    },
+    "19": {
+      "count": 20,
+      "maxIds": [
+        "19P0101"
+      ],
+      "maxMu": 0.42,
+      "meanMu": 0.321,
+      "minIds": [
+        "19P0108"
+      ],
+      "minMu": 0.27
+    },
+    "20": {
+      "count": 20,
+      "maxIds": [
+        "20P0110"
+      ],
+      "maxMu": 0.42,
+      "meanMu": 0.342,
+      "minIds": [
+        "20P0102"
+      ],
+      "minMu": 0.25
+    },
+    "21": {
+      "count": 19,
+      "maxIds": [
+        "21P0201"
+      ],
+      "maxMu": 0.65,
+      "meanMu": 0.5863157894736842,
+      "minIds": [
+        "21P0208"
+      ],
+      "minMu": 0.44
+    },
+    "22": {
+      "count": 20,
+      "maxIds": [
+        "22P0103",
+        "22P0109",
+        "22P0110"
+      ],
+      "maxMu": 0.8,
+      "meanMu": 0.7655,
+      "minIds": [
+        "22P0202"
+      ],
+      "minMu": 0.71
+    },
+    "23": {
+      "count": 20,
+      "maxIds": [
+        "23P0208"
+      ],
+      "maxMu": 0.15,
+      "meanMu": 0.1015,
+      "minIds": [
+        "23P0109",
+        "23P0203"
+      ],
+      "minMu": 0.07
+    },
+    "24": {
+      "count": 20,
+      "maxIds": [
+        "24P0103"
+      ],
+      "maxMu": 0.55,
+      "meanMu": 0.5075,
+      "minIds": [
+        "24P0205"
+      ],
+      "minMu": 0.46
+    },
+    "25": {
+      "count": 20,
+      "maxIds": [
+        "25P0202"
+      ],
+      "maxMu": 0.59,
+      "meanMu": 0.535,
+      "minIds": [
+        "25P0210"
+      ],
+      "minMu": 0.47
+    },
+    "26": {
+      "count": 20,
+      "maxIds": [
+        "26P0209"
+      ],
+      "maxMu": 0.77,
+      "meanMu": 0.668,
+      "minIds": [
+        "26P0108"
+      ],
+      "minMu": 0.57
+    },
+    "27": {
+      "count": 20,
+      "maxIds": [
+        "27P0101"
+      ],
+      "maxMu": 0.79,
+      "meanMu": 0.7135,
+      "minIds": [
+        "27P0210"
+      ],
+      "minMu": 0.63
+    },
+    "28": {
+      "count": 20,
+      "maxIds": [
+        "28P0201"
+      ],
+      "maxMu": 0.83,
+      "meanMu": 0.7465,
+      "minIds": [
+        "28P0102"
+      ],
+      "minMu": 0.68
+    },
+    "29": {
+      "count": 20,
+      "maxIds": [
+        "29P0109"
+      ],
+      "maxMu": 0.79,
+      "meanMu": 0.7225,
+      "minIds": [
+        "29P0205"
+      ],
+      "minMu": 0.62
+    },
+    "30": {
+      "count": 20,
+      "maxIds": [
+        "30P0105",
+        "30P0107"
+      ],
+      "maxMu": 0.75,
+      "meanMu": 0.7155,
+      "minIds": [
+        "30P0209"
+      ],
+      "minMu": 0.64
+    },
+    "31": {
+      "count": 20,
+      "maxIds": [
+        "31P0207"
+      ],
+      "maxMu": 0.75,
+      "meanMu": 0.694,
+      "minIds": [
+        "31P0109"
+      ],
+      "minMu": 0.63
+    },
+    "32": {
+      "count": 20,
+      "maxIds": [
+        "32P0102"
+      ],
+      "maxMu": 0.75,
+      "meanMu": 0.6965,
+      "minIds": [
+        "32P0202"
+      ],
+      "minMu": 0.64
+    },
+    "33": {
+      "count": 20,
+      "maxIds": [
+        "33P0107"
+      ],
+      "maxMu": 0.76,
+      "meanMu": 0.676,
+      "minIds": [
+        "33P0101"
+      ],
+      "minMu": 0.62
+    },
+    "34": {
+      "count": 20,
+      "maxIds": [
+        "34P0110"
+      ],
+      "maxMu": 0.41,
+      "meanMu": 0.346,
+      "minIds": [
+        "34P0208"
+      ],
+      "minMu": 0.28
+    },
+    "35": {
+      "count": 0
+    },
+    "36": {
+      "count": 20,
+      "maxIds": [
+        "36P0107"
+      ],
+      "maxMu": 0.4,
+      "meanMu": 0.343,
+      "minIds": [
+        "36P0210"
+      ],
+      "minMu": 0.26
+    },
+    "37": {
+      "count": 20,
+      "maxIds": [
+        "37P0105",
+        "37P0108"
+      ],
+      "maxMu": 0.65,
+      "meanMu": 0.5025,
+      "minIds": [
+        "37P0203",
+        "37P0205",
+        "37P0208"
+      ],
+      "minMu": 0.41
+    },
+    "38": {
+      "count": 20,
+      "maxIds": [
+        "38P0106"
+      ],
+      "maxMu": 0.64,
+      "meanMu": 0.5415,
+      "minIds": [
+        "38P0203"
+      ],
+      "minMu": 0.43
+    },
+    "39": {
+      "count": 20,
+      "maxIds": [
+        "39P0201"
+      ],
+      "maxMu": 0.73,
+      "meanMu": 0.6625,
+      "minIds": [
+        "39P0110"
+      ],
+      "minMu": 0.61
+    },
+    "40": {
+      "count": 20,
+      "maxIds": [
+        "40P0207"
+      ],
+      "maxMu": 0.6,
+      "meanMu": 0.4845,
+      "minIds": [
+        "40P0101"
+      ],
+      "minMu": 0.41
+    },
+    "41": {
+      "count": 20,
+      "maxIds": [
+        "41P0202"
+      ],
+      "maxMu": 0.55,
+      "meanMu": 0.49,
+      "minIds": [
+        "41P0109",
+        "41P0207"
+      ],
+      "minMu": 0.41
+    },
+    "42": {
+      "count": 20,
+      "maxIds": [
+        "42P0202"
+      ],
+      "maxMu": 0.56,
+      "meanMu": 0.37675,
+      "minIds": [
+        "42P0109"
+      ],
+      "minMu": 0.16
+    },
+    "43": {
+      "count": 20,
+      "maxIds": [
+        "43P0201"
+      ],
+      "maxMu": 0.61,
+      "meanMu": 0.3465,
+      "minIds": [
+        "43P0103"
+      ],
+      "minMu": 0.08
+    },
+    "44": {
+      "count": 20,
+      "maxIds": [
+        "44P0107"
+      ],
+      "maxMu": 0.41,
+      "meanMu": 0.3035,
+      "minIds": [
+        "44P0203"
+      ],
+      "minMu": 0.21
+    },
+    "45": {
+      "count": 20,
+      "maxIds": [
+        "45P0105"
+      ],
+      "maxMu": 0.48,
+      "meanMu": 0.405,
+      "minIds": [
+        "45P0108"
+      ],
+      "minMu": 0.34
+    }
+  },
+  "descriptiveBands": {
+    "0.1": {
+      "equal": 8,
+      "withinInclusive005": 33
+    },
+    "0.3": {
+      "equal": 16,
+      "withinInclusive005": 140
+    },
+    "0.5": {
+      "equal": 23,
+      "withinInclusive005": 181
+    },
+    "0.7": {
+      "equal": 23,
+      "withinInclusive005": 219
+    },
+    "0.8": {
+      "equal": 5,
+      "withinInclusive005": 63
+    },
+    "0.9": {
+      "equal": 0,
+      "withinInclusive005": 0
+    }
+  },
+  "expectedSites": 900,
+  "license": "CC-BY-4.0",
+  "measurement": "Traction Watcher One longitudinal friction coefficient (dimensionless)",
+  "missingIds": [
+    "21P0209",
+    "35P0101",
+    "35P0102",
+    "35P0103",
+    "35P0104",
+    "35P0105",
+    "35P0106",
+    "35P0107",
+    "35P0108",
+    "35P0109",
+    "35P0110",
+    "35P0201",
+    "35P0202",
+    "35P0203",
+    "35P0204",
+    "35P0205",
+    "35P0206",
+    "35P0207",
+    "35P0208",
+    "35P0209",
+    "35P0210"
+  ],
+  "observations": {
+    "count": 879,
+    "maxIds": [
+      "07P0103",
+      "28P0201"
+    ],
+    "maxMu": 0.83,
+    "meanMu": 0.5105176336746302,
+    "minIds": [
+      "23P0109",
+      "23P0203"
+    ],
+    "minMu": 0.07
+  },
+  "observedSections": 44,
+  "productionAccepted": false,
+  "reasons": [
+    "Site coefficients do not provide wheel Fx, Fz, slip sweeps or contact material readback.",
+    "No matching vehicle, tire, load, speed, synchronized simulation or unchanged control section.",
+    "No independent uncertainty budget or calibration and holdout trials for either vehicle."
+  ],
+  "sha256": {
+    "pendulum_notempcorr.csv": "824f0edd4c8647b43cd61129941c56c15f5bbdaa1c9e2f24229e2908e735ac65",
+    "pendulum_tempcorr.csv": "cec08b4a39536a9b771ffaf83fbe1590b63c992a9546f1ea54e2c00704eef408",
+    "two.csv": "c7eab18bc3b66f7d6802aa638ddffc21dca6812a9083aefe63a78dfdbff3dcca"
+  },
+  "sourceDoi": "10.5281/zenodo.20606458",
+  "status": "blocked",
+  "verifiedPeakPoints": 0
+}

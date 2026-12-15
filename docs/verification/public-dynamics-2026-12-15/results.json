@@ -1,0 +1,574 @@
+{
+  "mode": "neutral-speed-window-diagnostic",
+  "productionAccepted": false,
+  "independentVehicleComparison": false,
+  "confirmedWheelForces": false,
+  "curveClocks": {
+    "street": {
+      "samples": 2039,
+      "intervalMs": [
+        100.0,
+        100.0,
+        100.0
+      ]
+    },
+    "dyno": {
+      "samples": 10906,
+      "intervalMs": [
+        17.0,
+        20.0,
+        23.0
+      ]
+    }
+  },
+  "modelSha256": "f590a36e784528357db37a607e2a5469d4ba164ff9782b43ddbbecf8d8cfb1c3",
+  "probeSha256": "d9e8a250f9e368b7d8b0e96e4479f21f590945917cf1da2dfa375cae232b00f1",
+  "roadSha256": "605d5d2632c0ea9173d0fe309a814e098899a4e8b72360f73ba6e7a704d1259d",
+  "windows": [
+    {
+      "speedKph": 20,
+      "public": {
+        "street": {
+          "start": {
+            "firstS": 167.65980392156862,
+            "lastS": 167.65980392156862,
+            "downwardCrossings": 1
+          },
+          "end": {
+            "firstS": 178.16612021857924,
+            "lastS": 178.16612021857924,
+            "downwardCrossings": 1
+          },
+          "seconds": 10.506316297010613
+        },
+        "dyno": {
+          "start": {
+            "firstS": 168.0,
+            "lastS": 168.26,
+            "downwardCrossings": 3
+          },
+          "end": {
+            "firstS": 177.779,
+            "lastS": 178.019,
+            "downwardCrossings": 3
+          },
+          "seconds": 9.778999999999996
+        }
+      },
+      "observations": [
+        {
+          "mode": "stock",
+          "repeat": 1,
+          "speedKph": 20,
+          "actorId": 26,
+          "window": {
+            "start": {
+              "firstS": 1.2240829854541782,
+              "lastS": 1.2240829854541782,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 5.309614850275076,
+              "lastS": 5.309614850275076,
+              "downwardCrossings": 1
+            },
+            "seconds": 4.085531864820898
+          },
+          "versusStreetPct": -61.11356493252194,
+          "versusDynoPct": -58.221373710799675
+        },
+        {
+          "mode": "road",
+          "repeat": 1,
+          "speedKph": 20,
+          "actorId": 26,
+          "window": {
+            "start": {
+              "firstS": 3.7755049378307177,
+              "lastS": 3.7755049378307177,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 14.514222602757334,
+              "lastS": 14.514222602757334,
+              "downwardCrossings": 1
+            },
+            "seconds": 10.738717664926616
+          },
+          "versusStreetPct": 2.2120157184124523,
+          "versusDynoPct": 9.814067541943139
+        },
+        {
+          "mode": "road",
+          "repeat": 2,
+          "speedKph": 20,
+          "actorId": 29,
+          "window": {
+            "start": {
+              "firstS": 3.775504937920772,
+              "lastS": 3.775504937920772,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 14.51680038068906,
+              "lastS": 14.51680038068906,
+              "downwardCrossings": 1
+            },
+            "seconds": 10.741295442768289
+          },
+          "versusStreetPct": 2.2365512241862895,
+          "versusDynoPct": 9.840427883917503
+        },
+        {
+          "mode": "road",
+          "repeat": 3,
+          "speedKph": 20,
+          "actorId": 32,
+          "window": {
+            "start": {
+              "firstS": 3.7755049378307177,
+              "lastS": 3.7755049378307177,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 14.514222602757334,
+              "lastS": 14.514222602757334,
+              "downwardCrossings": 1
+            },
+            "seconds": 10.738717664926616
+          },
+          "versusStreetPct": 2.2120157184124523,
+          "versusDynoPct": 9.814067541943139
+        }
+      ]
+    },
+    {
+      "speedKph": 40,
+      "public": {
+        "street": {
+          "start": {
+            "firstS": 121.48333333333333,
+            "lastS": 121.48333333333333,
+            "downwardCrossings": 1
+          },
+          "end": {
+            "firstS": 139.0771144278607,
+            "lastS": 139.0771144278607,
+            "downwardCrossings": 1
+          },
+          "seconds": 17.59378109452736
+        },
+        "dyno": {
+          "start": {
+            "firstS": 122.245,
+            "lastS": 122.245,
+            "downwardCrossings": 1
+          },
+          "end": {
+            "firstS": 139.364,
+            "lastS": 139.6735,
+            "downwardCrossings": 6
+          },
+          "seconds": 17.119
+        }
+      },
+      "observations": [
+        {
+          "mode": "stock",
+          "repeat": 1,
+          "speedKph": 40,
+          "actorId": 27,
+          "window": {
+            "start": {
+              "firstS": 0.5081790897153899,
+              "lastS": 0.5081790897153899,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 4.6681405857670155,
+              "lastS": 4.6681405857670155,
+              "downwardCrossings": 1
+            },
+            "seconds": 4.159961496051626
+          },
+          "versusStreetPct": -76.35550042539973,
+          "versusDynoPct": -75.69974007797403
+        },
+        {
+          "mode": "road",
+          "repeat": 1,
+          "speedKph": 40,
+          "actorId": 27,
+          "window": {
+            "start": {
+              "firstS": 2.763390830637025,
+              "lastS": 2.763390830637025,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 19.296408361714903,
+              "lastS": 19.296408361714903,
+              "downwardCrossings": 1
+            },
+            "seconds": 16.533017531077878
+          },
+          "versusStreetPct": -6.029196099179823,
+          "versusDynoPct": -3.422994736387186
+        },
+        {
+          "mode": "road",
+          "repeat": 2,
+          "speedKph": 40,
+          "actorId": 30,
+          "window": {
+            "start": {
+              "firstS": 2.765093135139699,
+              "lastS": 2.765093135139699,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 19.298100995123182,
+              "lastS": 19.298100995123182,
+              "downwardCrossings": 1
+            },
+            "seconds": 16.533007859983485
+          },
+          "versusStreetPct": -6.02925106800285,
+          "versusDynoPct": -3.423051229724372
+        },
+        {
+          "mode": "road",
+          "repeat": 3,
+          "speedKph": 40,
+          "actorId": 33,
+          "window": {
+            "start": {
+              "firstS": 2.763390830637025,
+              "lastS": 2.763390830637025,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 19.296408361714903,
+              "lastS": 19.296408361714903,
+              "downwardCrossings": 1
+            },
+            "seconds": 16.533017531077878
+          },
+          "versusStreetPct": -6.029196099179823,
+          "versusDynoPct": -3.422994736387186
+        }
+      ]
+    },
+    {
+      "speedKph": 60,
+      "public": {
+        "street": {
+          "start": {
+            "firstS": 87.67142857142856,
+            "lastS": 87.67142857142856,
+            "downwardCrossings": 1
+          },
+          "end": {
+            "firstS": 107.43365384615385,
+            "lastS": 107.43365384615385,
+            "downwardCrossings": 1
+          },
+          "seconds": 19.76222527472528
+        },
+        "dyno": {
+          "start": {
+            "firstS": 85.549,
+            "lastS": 85.7595,
+            "downwardCrossings": 5
+          },
+          "end": {
+            "firstS": 106.407,
+            "lastS": 106.667,
+            "downwardCrossings": 6
+          },
+          "seconds": 20.85799999999999
+        }
+      },
+      "observations": [
+        {
+          "mode": "stock",
+          "repeat": 1,
+          "speedKph": 60,
+          "actorId": 28,
+          "window": {
+            "start": {
+              "firstS": 0.2573423978616788,
+              "lastS": 0.2573423978616788,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 4.456872230763905,
+              "lastS": 4.456872230763905,
+              "downwardCrossings": 1
+            },
+            "seconds": 4.1995298329022255
+          },
+          "versusStreetPct": -78.74971176311215,
+          "versusDynoPct": -79.86609534518061
+        },
+        {
+          "mode": "road",
+          "repeat": 1,
+          "speedKph": 60,
+          "actorId": 28,
+          "window": {
+            "start": {
+              "firstS": 2.0171675793511823,
+              "lastS": 2.0171675793511823,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 21.752570481600284,
+              "lastS": 21.752570481600284,
+              "downwardCrossings": 1
+            },
+            "seconds": 19.735402902249103
+          },
+          "versusStreetPct": -0.13572546665826524,
+          "versusDynoPct": -5.382093670298627
+        },
+        {
+          "mode": "road",
+          "repeat": 2,
+          "speedKph": 60,
+          "actorId": 31,
+          "window": {
+            "start": {
+              "firstS": 2.017167578444113,
+              "lastS": 2.017167578444113,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 21.751824434005382,
+              "lastS": 21.751824434005382,
+              "downwardCrossings": 1
+            },
+            "seconds": 19.73465685556127
+          },
+          "versusStreetPct": -0.13950058144145405,
+          "versusDynoPct": -5.385670459481839
+        },
+        {
+          "mode": "road",
+          "repeat": 3,
+          "speedKph": 60,
+          "actorId": 34,
+          "window": {
+            "start": {
+              "firstS": 2.0171675793511823,
+              "lastS": 2.0171675793511823,
+              "downwardCrossings": 1
+            },
+            "end": {
+              "firstS": 21.752570481600284,
+              "lastS": 21.752570481600284,
+              "downwardCrossings": 1
+            },
+            "seconds": 19.735402902249103
+          },
+          "versusStreetPct": -0.13572546665826524,
+          "versusDynoPct": -5.382093670298627
+        }
+      ]
+    }
+  ],
+  "recuperation": {
+    "Recuperation_highbrakepedal_start60kph_Run1.csv": {
+      "rows": 32,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": 0.0,
+          "maximum": 64.1664
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 40.188
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.03125,
+          "maximum": 15.54875
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -952.8,
+          "maximum": 1934.8
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_highbrakepedal_start60kph_Run2.csv": {
+      "rows": 27,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": 0.0,
+          "maximum": 63.8224
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 46.916
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.0325,
+          "maximum": 15.829375
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -842.2,
+          "maximum": 2458.4
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_lowbrakepedal_start60kph_Run1.csv": {
+      "rows": 26,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": 0.0,
+          "maximum": 65.4784
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 46.672
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.0425,
+          "maximum": 8.765625
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -1241.2,
+          "maximum": 2415.0
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_lowbrakepedal_start60kph_Run2.csv": {
+      "rows": 28,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": 0.0,
+          "maximum": 66.0624
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 44.408
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.035,
+          "maximum": 9.960625
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -1242.8,
+          "maximum": 2273.0
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_nobrakepedal_start60kph_Run1.csv": {
+      "rows": 34,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": -0.00639999999999972,
+          "maximum": 65.936
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 36.836
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.03125,
+          "maximum": 6.15625
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -1238.6,
+          "maximum": 1621.8
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_nobrakepedal_start60kph_Run2.csv": {
+      "rows": 32,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": -0.0095999999999998,
+          "maximum": 62.6448
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 42.496
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.03125,
+          "maximum": 5.765625
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -1240.2,
+          "maximum": 2132.6
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_nobrakepedal_start60kph_Stop_Run1.csv": {
+      "rows": 31,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": -0.0191999999999996,
+          "maximum": 63.4736
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 44.584
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.03125,
+          "maximum": 5.34875
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -1243.8,
+          "maximum": 2279.8
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    },
+    "Recuperation_nobrakepedal_start60kph_Stop_Run2.csv": {
+      "rows": 33,
+      "intervalS": 1,
+      "ranges": {
+        "UIspeed_signed_kph": {
+          "minimum": 0.0,
+          "maximum": 67.88
+        },
+        "DI_accelPedalPos": {
+          "minimum": 0.0,
+          "maximum": 42.476
+        },
+        "IBST_sInputRodDrive": {
+          "minimum": -0.034375,
+          "maximum": 3.203125
+        },
+        "DIR_torqueActual_Nm": {
+          "minimum": -1243.8,
+          "maximum": 2100.2
+        }
+      },
+      "hydraulicPressureKPa": null,
+      "qualifiedAsBrakeInput": false
+    }
+  }
+}

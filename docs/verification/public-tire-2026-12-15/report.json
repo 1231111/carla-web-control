@@ -1,0 +1,70 @@
+{
+  "doi": "10.5281/zenodo.1009017",
+  "forceChannels": {
+    "WhlLongFrc": {
+      "confirmedUnit": null,
+      "maxRaw": 334.6243,
+      "meanRaw": -630.3782844562221,
+      "minRaw": -2303.865
+    },
+    "WhlLongFrcFilt": {
+      "confirmedUnit": null,
+      "maxRaw": 121.05257025277257,
+      "meanRaw": -634.5066058383427,
+      "minRaw": -2173.7816506455983
+    },
+    "WhlVertFrc": {
+      "confirmedUnit": null,
+      "maxRaw": 5099.83,
+      "meanRaw": 4919.884114006989,
+      "minRaw": 3141.159
+    },
+    "WhlVertFrcFilt": {
+      "confirmedUnit": null,
+      "maxRaw": 5036.252568169715,
+      "meanRaw": 4919.284871026236,
+      "minRaw": 3140.985348999028
+    }
+  },
+  "license": "CC-BY-4.0",
+  "matName": "P_0_1_2_3_1p5_5000_EVE2_1",
+  "matrixSettingsOnly": {
+    "camberDeg": 0.0,
+    "filename": "P_0_1_2_3_1p5_5000_EVE_1",
+    "mode": "Traction",
+    "nominalLoadKN": 5.0,
+    "number": 1,
+    "pressureBar": 1.5,
+    "requestedSlipPercent": [
+      0.0,
+      1.0,
+      2.0,
+      3.0
+    ]
+  },
+  "measuredSlip": null,
+  "nameMatch": false,
+  "peakMu": null,
+  "productionAccepted": false,
+  "reasons": [
+    "Trial identifiers differ between the matrix and MAT. The matrix gives settings only.",
+    "The illustration labels longitudinal force in N. No per-channel MAT units or sign convention.",
+    "No measured slip channel, calibrated contact forces or target vehicle and tire identification."
+  ],
+  "samples": 20604,
+  "sha256": {
+    "1.mat": "a883713ea04bb2580f9bfab859a5a8b9080a647a83163986e1c940a10f03c6be",
+    "EVE_trk_1p5_5000.png": "30ce5c8d4e2c2cf716d671db037d4e8f699d7e1c27bcd1c974b2c2e98bfbb15c",
+    "Test_matrix.xlsx": "cba47d0afd6f5b867e09d3927b976ed9d47e7dade2fe92576be6b32e8fe39530",
+    "readme.pdf": "e3b7b91b5904290b16fce6bd98f1890313dd282dad5054c43314647ef65b7786"
+  },
+  "status": "blocked",
+  "timeRaw": {
+    "confirmedUnit": null,
+    "first": 0.0,
+    "last": 128.76875,
+    "maxStep": 0.006250000000022737,
+    "minStep": 0.006249999999994316
+  },
+  "vehicleIdentityVerified": false
+}

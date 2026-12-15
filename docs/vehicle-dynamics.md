@@ -4,7 +4,9 @@
 
 ## 先看已有曲线
 
-最新的 [Model 3](verification/vehicle-dynamics-retest-2026-12-14/model3.html) 和 [Patrol](verification/vehicle-dynamics-retest-2026-12-14/patrol.html) 各有 120 次原生诊断。浏览器里的“独立留出”是计划分组，未附实车原件时不能用它证明独立性。[复验记录](verification/vehicle-dynamics-retest-2026-12-14.md)提供原始包、命令、修复前后对比和缺测项。
+[Model 3 空挡滑行对照](verification/public-dynamics-2026-12-15/coast.html)可切换原生、补偿、TUM 道路和测功机曲线。运行与限制见[独立试验说明](verification/public-dynamics-2026-12-15/README.md)。仅在独占隔离试验中按实测阻力加载。原 `coast` 工况保持自动挡松踏板，不能与确认空挡的记录混合计分。
+
+[Model 3](verification/vehicle-dynamics-retest-2026-12-14/model3.html) 和 [Patrol](verification/vehicle-dynamics-retest-2026-12-14/patrol.html) 各有 120 次原生诊断。浏览器里的“独立留出”是计划分组，未附实车原件时不能用它证明独立性。[复验记录](verification/vehicle-dynamics-retest-2026-12-14.md)提供原始包、命令、修复前后对比和缺测项。
 
 直接用浏览器打开[历史制动报告](verification/vehicle-dynamics-2026-12-14/history/report.html)，从下拉框选择车型和轮胎倍率，点击曲线读数。也可重新从固定的[旧档案](verification/native-wheel-grip-2026-12-11.json)生成一份。输出目录须为新目录。所有命令在仓库根目录使用已安装项目依赖的 Python 3.12。
 

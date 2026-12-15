@@ -1,0 +1,168 @@
+{
+  "use": "public-scalars-only",
+  "status": "blocked",
+  "productionAccepted": false,
+  "summarySha256": "c9fa6d0bcc55b53b09e55a5337659a5f9256ead1ed25655ec262ba40d853f9f0",
+  "sourcesSha256": "d5a11f174e7cb594d021047890fe141f73f16edddde9a72cd8cf142a5940a245",
+  "simulations": {
+    "sedan-fixed": {
+      "blueprintId": "vehicle.tesla.model3",
+      "runId": "d47286cdbd1744b0a912675ec3d9884a",
+      "archiveSha256": "251d3dab824fd5d51e1b102355a9d8e8fee3a4575c5524f384dc678131944a12",
+      "frozenSha256": "75b08f9dd25ec802fdec2ad8a19bc8ac6d3102e335fb82583f3435c9609d12d4",
+      "loadCase": "native-baseline",
+      "surface": "dry",
+      "brakeModel": {
+        "delayMs": 50.0,
+        "fallMs": 80.0,
+        "ratePerS": 6.0,
+        "riseMs": 100.0,
+        "saturation": 1.0
+      },
+      "accelerationS": {
+        "metric": "acceleration-60-accelerationTimeS",
+        "n": 5,
+        "mean": 4.963270388835265,
+        "minInitialKph": 0.0,
+        "maxInitialKph": 0.0,
+        "recomputed": [
+          4.963270388835265,
+          4.963270388835265,
+          4.963270388835265,
+          4.963270388835265,
+          4.963270388835265
+        ]
+      },
+      "brakingM": {
+        "metric": "emergency-60-stoppingDistanceM",
+        "n": 5,
+        "mean": 15.617284527561171,
+        "minInitialKph": 59.52544327733705,
+        "maxInitialKph": 59.52544327733705,
+        "recomputed": [
+          15.617284527561171,
+          15.617284527561171,
+          15.617284527561171,
+          15.617284527561171,
+          15.617284527561171
+        ]
+      },
+      "massKg": 1850.0,
+      "meanWheelbaseEstimateMm": 2875.000000000042,
+      "widthMm": 235.0,
+      "radiusMm": 336.25
+    },
+    "suv-fixed": {
+      "blueprintId": "vehicle.nissan.patrol",
+      "runId": "db60c24bc3cc408b9bb82b827f4c9c0b",
+      "archiveSha256": "c1ec3a6dd6dcce2bc97233f1df518e73edf90120294f7c2c4b1a8431610518b9",
+      "frozenSha256": "d165bfab84f3349117fba4b9d0bce8db1b131bd8bcbbdef21a23addb04b6ac56",
+      "loadCase": "native-baseline",
+      "surface": "dry",
+      "brakeModel": {
+        "delayMs": 50.0,
+        "fallMs": 80.0,
+        "ratePerS": 6.0,
+        "riseMs": 100.0,
+        "saturation": 1.0
+      },
+      "accelerationS": {
+        "metric": "acceleration-60-accelerationTimeS",
+        "n": 5,
+        "mean": 7.173334390848548,
+        "minInitialKph": 0.12838380864733395,
+        "maxInitialKph": 0.12838380864733395,
+        "recomputed": [
+          7.173334390848548,
+          7.173334390848548,
+          7.173334390848548,
+          7.173334390848548,
+          7.173334390848548
+        ]
+      },
+      "brakingM": {
+        "metric": "emergency-60-stoppingDistanceM",
+        "n": 5,
+        "mean": 21.13650534640372,
+        "minInitialKph": 59.543564175298386,
+        "maxInitialKph": 59.543564175298386,
+        "recomputed": [
+          21.13650534640372,
+          21.13650534640372,
+          21.13650534640372,
+          21.13650534640372,
+          21.13650534640372
+        ]
+      },
+      "massKg": 2355.0,
+      "meanWheelbaseEstimateMm": 3279.01601882471,
+      "widthMm": 310.0,
+      "radiusMm": 450.0
+    }
+  },
+  "comparisons": [
+    {
+      "id": "model3-202003",
+      "batch": "sedan-fixed",
+      "massMinusKerbKg": null,
+      "estimatedWheelbaseDeltaMm": 4.18367562815547e-11,
+      "widthDeltaMm": 0.0,
+      "nominalRadiusMm": 334.35,
+      "radiusMinusNominalMm": 1.8999999999999773,
+      "accelerationS": {
+        "published": 2.97,
+        "simulated": 4.963270388835265,
+        "delta": 1.9932703888352648,
+        "relativePct": 67.11348110556447
+      },
+      "brakingM": {
+        "published": 12.84,
+        "simulated": 15.617284527561171,
+        "delta": 2.7772845275611715,
+        "relativePct": 21.629941803435912
+      }
+    },
+    {
+      "id": "model3-202103",
+      "batch": "sedan-fixed",
+      "massMinusKerbKg": null,
+      "estimatedWheelbaseDeltaMm": 4.18367562815547e-11,
+      "widthDeltaMm": 0.0,
+      "nominalRadiusMm": 334.35,
+      "radiusMinusNominalMm": 1.8999999999999773,
+      "accelerationS": {
+        "published": 3.1,
+        "simulated": 4.963270388835265,
+        "delta": 1.8632703888352649,
+        "relativePct": 60.1054964140408
+      },
+      "brakingM": {
+        "published": 13.66,
+        "simulated": 15.617284527561171,
+        "delta": 1.9572845275611712,
+        "relativePct": 14.328583657109599
+      }
+    },
+    {
+      "id": "patrol-201204",
+      "batch": "suv-fixed",
+      "massMinusKerbKg": -405.0,
+      "estimatedWheelbaseDeltaMm": 204.01601882471005,
+      "widthDeltaMm": 45.0,
+      "nominalRadiusMm": 414.1,
+      "radiusMinusNominalMm": 35.89999999999998,
+      "accelerationS": {
+        "published": 3.6,
+        "simulated": 7.173334390848548,
+        "delta": 3.5733343908485478,
+        "relativePct": 99.25928863468188
+      },
+      "brakingM": {
+        "published": 17.3,
+        "simulated": 21.13650534640372,
+        "delta": 3.836505346403719,
+        "relativePct": 22.176331482102423
+      }
+    }
+  ]
+}

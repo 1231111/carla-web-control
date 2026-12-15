@@ -1754,3 +1754,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 - 新增 `backend/scripts/dynamics_steering.py`、`diagnostic_steering.json` 和 `backend/test_dynamics_steering.py`。修改同目录试验入口 `vehicle_dynamics.py`、`dynamics_protocol.py` 和 `dynamics_native.py`，按车型、动作修正原生干路基线的诊断转向请求。冻结计划和逐次记录增加补偿来源与系数。原实测回放、物理参数、验收阈值、应用 API、工作站代码与 Run 未改。
 - [五批证据、复算和恢复记录](verification/vehicle-dynamics-retest-2026-12-14.md)覆盖原始 240 次、参数事务 2 次和修复后 240 次。横向激励覆盖从 0/120 到 120/120，纵向指标不变。Python 编译、749 项网关测试和两档 Chromium 报告检查通过。单独试验退出后恢复 2000 端口新世界与五路传感器。实测原件、道路和逐轮物理仍缺证，生产阻塞。同步总规格、假设、矩阵、试验说明和工程基线索引。
+
+### V1.2.40 §74.5 P1-1 公开实测对照与隔离空挡试验（2026-12-15）
+
+- 新增网关 `scripts/neutral_coast_bench.py`、`public_coastdown.py`、`public_friction_check.py`、`public_signal_check.py`、`public_tire_forces.py` 和 4 个测试文件。[试验索引、归档与使用说明](verification/public-dynamics-2026-12-15/README.md)链接 5 组资料。同步总规格、工程基线、假设、矩阵及试验说明。未改管理端、前端、既有控制、默认车辆模型、原验收限值或引擎安装。
+- TUM Model 3 原件 10 份，原生探测 9 次和冻结后 9 次均完成。按首次下穿速度区间复算，最大绝对耗时偏差相对拟合道路为 6.03%，相对测功机为 9.84%。保留另两次中止记录和一次探索批次。后端 774 项、脚本编译和 Chromium 两档 18 条曲线切换回归通过。专用进程退出后恢复 2000 端口工作站和五路传感器，世界和位置已变化。
+- 另复核两车型三组实测标量、879 点道路纵向摩擦测量、601 帧实车信号、20604 点冰面台架原始力通道。异车、原始单位存疑、未核实触发或参与拟合的记录未进入正式留出集。未签署同车型实车精度、逐轮接触、AEB、ECU 或整机验收。

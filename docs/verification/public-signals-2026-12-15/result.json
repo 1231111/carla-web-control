@@ -1,0 +1,80 @@
+{
+  "scope": "public-cross-sensor-diagnostic-only",
+  "productionAccepted": false,
+  "source": {
+    "doi": "10.5281/zenodo.15270060",
+    "file": "Recording_7_ReVSTED.csv",
+    "zenodoMd5": "fdb54a7af1e360e4bede4e2d3a3a1532",
+    "sha256": "36d8f5b751b09d7d9f93501604124112af1b6930cee36bbef126e9cc2ca74de4",
+    "dataRowsOneBasedInclusive": [
+      1201,
+      1801
+    ],
+    "excerptSha256Lf": "cf2a5734c53c966fc3044f29882686ef04c54e4f26bb265ef0116e76a90a5761"
+  },
+  "time": {
+    "samples": 601,
+    "startUnixS": 1723034076.8,
+    "endUnixS": 1723034088.8,
+    "durationS": 12.0,
+    "sampleRateHz": 50.0
+  },
+  "obd": {
+    "brakePressureAsPublishedKPaMinMax": [
+      0.0,
+      8.818181991577148
+    ],
+    "positivePressureSamples": 445,
+    "steeringWheelDegMinMax": [
+      -172.9010772705078,
+      336.4833679199219
+    ],
+    "wheelSpeedsKphMinMax": {
+      "VelFL_obd": [
+        17.25,
+        51.8
+      ],
+      "VelFR_obd": [
+        19.85,
+        51.65
+      ],
+      "VelRL_obd": [
+        16.9,
+        51.85
+      ],
+      "VelRR_obd": [
+        19.65,
+        51.7
+      ]
+    }
+  },
+  "channelDifferences": {
+    "insMinusCorrevitCogSideslipDeg": {
+      "bias": -0.050409281,
+      "rmse": 0.268924727,
+      "maxAbs": 0.752798306
+    },
+    "insMinusCorrevitCogLongitudinalMps": {
+      "bias": -0.016538978,
+      "rmse": 0.035767974,
+      "maxAbs": 0.085144932
+    },
+    "obdMinusHorizontalImuYawDegPerS": {
+      "bias": 0.46266223,
+      "rmse": 0.78952059,
+      "maxAbs": 2.34
+    }
+  },
+  "formulaChecks": {
+    "insAtan2MinusPublishedCogSideslipDeg": {
+      "bias": 0.0,
+      "rmse": 0.0,
+      "maxAbs": 0.0
+    },
+    "correvitAtan2MinusPublishedCogSideslipDeg": {
+      "bias": 0.0,
+      "rmse": 0.0,
+      "maxAbs": 0.0
+    }
+  }
+}

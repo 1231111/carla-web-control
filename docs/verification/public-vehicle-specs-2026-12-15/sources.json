@@ -1,0 +1,85 @@
+{
+  "publisher": "汽车之家",
+  "retrieved": "2026-12-15",
+  "records": [
+    {
+      "id": "model3-202003",
+      "batch": "sedan-fixed",
+      "published": "2020-03-18",
+      "configuration": "国产 Model 3 标准续航后驱升级版，配置表列 2019 款",
+      "parameterUrl": "https://www.autohome.com.cn/drive/202003/978784-6.html",
+      "wheelbaseMm": 2875,
+      "tyres": "235/45 R18",
+      "kerbMassKg": null,
+      "testMassKg": null,
+      "accelerationS": {
+        "kph60": 2.97,
+        "kph100": 5.42,
+        "articleUrl": "https://www.autohome.com.cn/drive/202003/978784-2.html",
+        "chartUrl": "https://www3.autoimg.cn/newsdfs/g28/M05/32/C3/620x0_0_autohomecar__ChsEfV5x7LeAEPo8AACcY2KZxpw188.JPG",
+        "sha256": "f88a714691306081919a66c000aa103937484fa26dbb796c22f919c51b680893"
+      },
+      "brakingM": {
+        "kph60": 12.84,
+        "kph100": 36.42,
+        "articleUrl": "https://www.autohome.com.cn/drive/202003/978784-3.html",
+        "chartUrl": "https://www3.autoimg.cn/newsdfs/g28/M07/32/11/620x0_0_autohomecar__ChsEnl5x7LeAWv1rAAC3qn_zSCk961.JPG",
+        "sha256": "22dab3c02e7e3596258b90ddc68f998e0abdd3023be5de6c1c6cbdeb15bd7291"
+      },
+      "qualification": "表列三元锂 52 kWh。正文与表列功率分别为 202 和 175 kW，电机型号未核定。"
+    },
+    {
+      "id": "model3-202103",
+      "batch": "sedan-fixed",
+      "published": "2021-03-20",
+      "configuration": "Model 3 标准续航后驱升级版，配置表列 2021 款",
+      "parameterUrl": "https://www.autohome.com.cn/drive/202103/1126903-7.html",
+      "wheelbaseMm": 2875,
+      "tyres": "235/45 R18",
+      "kerbMassKg": null,
+      "testMassKg": null,
+      "accelerationS": {
+        "kph60": 3.1,
+        "kph100": 5.64,
+        "articleUrl": "https://www.autohome.com.cn/drive/202103/1126903-2.html",
+        "chartUrl": "https://www2.autoimg.cn/newsdfs/g7/M14/9D/3B/620x0_0_autohomecar__ChsEvmBRrbqALcOsAAEGfaSPpGs928.jpg",
+        "sha256": "aa2979ef9bee7c087c4412f56d3415cf07ce6f6f2d644a471363395d7f2841a7"
+      },
+      "brakingM": {
+        "kph60": 13.66,
+        "kph100": 38.87,
+        "articleUrl": "https://www.autohome.com.cn/drive/202103/1126903-3.html",
+        "chartUrl": "https://www2.autoimg.cn/newsdfs/g7/M15/9D/43/620x0_0_autohomecar__ChwEmWBRrbqATRt_AAE9iFLXd5k903.jpg",
+        "sha256": "d4294c76b2a3eb70968fc734b51b840a78a32e20fe6bfa7565da4ed21f21f154"
+      },
+      "qualification": "第 1 页称测试车为小改款前版本，加速测试电量 95% 以上。无法确认实测车使用磷酸铁锂。",
+      "testCarNoteUrl": "https://www.autohome.com.cn/drive/202103/1126903.html"
+    },
+    {
+      "id": "patrol-201204",
+      "batch": "suv-fixed",
+      "published": "2012-04-18",
+      "configuration": "进口日产途乐 2012 款 5.6L V8 旗舰版",
+      "parameterUrl": "https://www.autohome.com.cn/drive/201204/321904-7.html",
+      "wheelbaseMm": 3075,
+      "tyres": "265/70 R18",
+      "kerbMassKg": 2760,
+      "testMassKg": null,
+      "accelerationS": {
+        "kph60": 3.6,
+        "kph100": 7.5,
+        "articleUrl": "https://www.autohome.com.cn/drive/201204/321904-6.html",
+        "chartUrl": "https://img.autohome.com.cn/2012/4/17/17-18-45-16-657316341.jpg",
+        "sha256": "a8627fd5b91ce5e95e7b662b115d88900ff7f1b6406cf3bb62a65ce98d35e382"
+      },
+      "brakingM": {
+        "kph60": 17.3,
+        "kph100": 44.8,
+        "articleUrl": "https://www.autohome.com.cn/drive/201204/321904-6.html",
+        "chartUrl": "https://img.autohome.com.cn/2012/4/17/17-18-45-59-371624422.jpg",
+        "sha256": "0414a9eb02f6509199c59efd192be9e2b94607f9818665d3bde91827d2f67801"
+      },
+      "qualification": "配置表列 VK56VD 和 7 挡自动变速箱。整备质量不代表道路试验称重。"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "shift-rejected": {
+    "sha256": "a5d8c1c4a88795cde55d67b0de36fa38f086b78866db4d57e6177e77f32f218f",
+    "completed": 0,
+    "diagnosticComplete": false,
+    "startedAt": "2026-12-15T01:07:29.309863+00:00",
+    "error": "neutral or zero controls not confirmed",
+    "software": {
+      "bench": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+      "runner": "2a7517a73c6a0f318872e28d52383bde575a96397425fe2c800250d94b034c12",
+      "track": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+    }
+  },
+  "speed-rejected": {
+    "sha256": "c8cdde9b4bc0c09ddc4491580090c03283aa04148d21a0235274ab04e45bf706",
+    "completed": 3,
+    "diagnosticComplete": false,
+    "startedAt": "2026-12-15T01:08:13.412596+00:00",
+    "error": "outside speed domain",
+    "software": {
+      "bench": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+      "runner": "d4bd35616f43db7ccf6b66910fe1d66b04dcb700aeaf36cf19a5c55e41807a9f",
+      "track": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+    }
+  },
+  "pilot": {
+    "sha256": "aac27590f3a2d08e782dcde24355ceb8a951054052f4bbc11e64fe397a2a23c6",
+    "completed": 9,
+    "diagnosticComplete": true,
+    "startedAt": "2026-12-15T01:09:39.360251+00:00",
+    "error": null,
+    "software": {
+      "bench": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+      "runner": "9989fa98cf914a74acb0df22a1ebb1f4cc1df9d54db0584a00f708747d32c433",
+      "track": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+    }
+  },
+  "probe": {
+    "sha256": "d9e8a250f9e368b7d8b0e96e4479f21f590945917cf1da2dfa375cae232b00f1",
+    "completed": 9,
+    "diagnosticComplete": true,
+    "startedAt": "2026-12-15T01:11:08.867306+00:00",
+    "error": null,
+    "software": {
+      "bench": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+      "runner": "116da615b9f9ea50f3a8f664ad26b450c87ec550e41c47bc902e2f2d317b17d6",
+      "track": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+    }
+  },
+  "road": {
+    "sha256": "605d5d2632c0ea9173d0fe309a814e098899a4e8b72360f73ba6e7a704d1259d",
+    "completed": 9,
+    "diagnosticComplete": true,
+    "startedAt": "2026-12-15T01:12:53.363218+00:00",
+    "error": null,
+    "software": {
+      "bench": "f14085aaaf429ee0c33cfd0f00d29e49645bfebd4a3986c8fd7c10c8b7dec87b",
+      "runner": "116da615b9f9ea50f3a8f664ad26b450c87ec550e41c47bc902e2f2d317b17d6",
+      "track": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+    }
+  }
+}
