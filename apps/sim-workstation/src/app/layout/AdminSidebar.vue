@@ -3,14 +3,15 @@ import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../stores/app'
 import { useCatalogue } from '../stores/catalogue'
-import { PRIMARY_NAV, activeEntry } from './nav'
+import { PLATFORM_MODULES, getNavItem, moduleOf } from './nav'
 import BenchIcon from './BenchIcon.vue'
 import AdminStatusBar from './AdminStatusBar.vue'
 
 const route = useRoute()
 const app = useAppStore()
 const catalogue = useCatalogue()
-const current = computed(() => activeEntry(route.meta.module ?? ''))
+const currentModule = computed(() => { try { return moduleOf(route.meta.module ?? 'dashboard').id } catch { return 'simulation' } })
+const currentPage = computed(() => route.meta.module ?? 'dashboard')
 </script>
 
 <template>
@@ -20,15 +21,22 @@ const current = computed(() => activeEntry(route.meta.module ?? ''))
       <strong>自动驾驶人工智能<br>在环测试平台</strong>
       <small>AI-IN-THE-LOOP TEST PLATFORM</small>
     </RouterLink>
-    <nav aria-label="管理平台导航">
-      <RouterLink v-for="item in PRIMARY_NAV" :key="item.name" custom :to="item.path" v-slot="{ href, navigate }">
-        <a :href="href" class="nav-item" :class="{ active: item.name === current }"
-          :aria-current="item.name === current ? 'page' : undefined"
-          :aria-label="item.title" :title="item.title" :data-testid="'nav-' + item.name" @click="navigate">
-          <BenchIcon :name="item.icon" /><span>{{ item.title }}</span>
-          <small v-if="item.name === 'tasks' && catalogue.tasks.items">{{ catalogue.tasks.items.length }}</small>
-        </a>
-      </RouterLink>
+    <nav aria-label="平台四模块导航">
+      <section v-for="mod in PLATFORM_MODULES" :key="mod.id" class="module"
+        :class="{ active: mod.id === currentModule }" :data-testid="'module-' + mod.id">
+        <header><span class="index">{{ mod.index }}</span><strong>{{ mod.title }}</strong></header>
+        <p>{{ mod.description }}</p>
+        <RouterLink v-for="name in mod.children" :key="name" custom :to="getNavItem(name).path"
+          v-slot="{ href, navigate }">
+          <a :href="href" class="nav-item" :class="{ active: name === currentPage }"
+            :aria-current="name === currentPage ? 'page' : undefined"
+            :aria-label="getNavItem(name).title" :title="getNavItem(name).title"
+            :data-testid="'nav-' + name" @click="navigate">
+            <BenchIcon :name="getNavItem(name).icon" /><span>{{ getNavItem(name).title }}</span>
+            <small v-if="name === 'tasks' && catalogue.tasks.items">{{ catalogue.tasks.items.length }}</small>
+          </a>
+        </RouterLink>
+      </section>
     </nav>
     <AdminStatusBar />
   </aside>
@@ -36,7 +44,7 @@ const current = computed(() => activeEntry(route.meta.module ?? ''))
 
 <style scoped>
 .admin-sidebar {
-  width: 200px; flex: none; display: flex; flex-direction: column; min-height: 0;
+  width: 228px; flex: none; display: flex; flex-direction: column; min-height: 0;
   border-right: 1px solid var(--bench-line); background: #141617;
 }
 .brand { padding: 16px 15px 13px; border-bottom: 1px solid var(--bench-line); color: inherit;
@@ -44,8 +52,15 @@ const current = computed(() => activeEntry(route.meta.module ?? ''))
 .brand strong { font-size: 13.5px; line-height: 1.45; white-space: nowrap; }
 .logo { width: 34px; height: 34px; border-radius: 7px; display: grid; place-items: center; color: #0d1511; background: var(--aw-color-primary); }
 .brand small { grid-column: 1/-1; font: 9px/1.5 var(--bench-mono); max-width: 144px; letter-spacing: .13em; color: var(--bench-muted); }
-nav { flex: 1; padding: 12px 8px; overflow: auto; }
-.nav-item { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 8px 10px; margin: 2px 0; border-radius: 6px; color: var(--aw-color-text-secondary); white-space: nowrap; }
+nav { flex: 1; padding: 10px 8px; overflow: auto; }
+.module { padding: 8px 4px 10px; border-bottom: 1px solid var(--bench-line); }
+.module header { display: flex; align-items: baseline; gap: 8px; padding: 2px 8px; }
+.module .index { font: 700 11px var(--bench-mono); color: var(--bench-muted); }
+.module.active .index { color: var(--aw-color-primary); }
+.module header strong { font-size: 13px; letter-spacing: .02em; }
+.module p { margin: 2px 8px 6px; font-size: 10.5px; line-height: 1.45; color: var(--bench-muted); }
+.module.active { background: #171b1a; box-shadow: inset 2px 0 var(--aw-color-primary); }
+.nav-item { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 6px 10px; font-size: 12.5px; margin: 2px 0; border-radius: 6px; color: var(--aw-color-text-secondary); white-space: nowrap; }
 .nav-item svg { color: var(--bench-muted); }
 .nav-item:hover { background: #1e2223; color: var(--aw-color-text-primary); }
 .nav-item.active { background: #232a28; color: var(--aw-color-text-primary); font-weight: 600; box-shadow: inset 2px 0 var(--aw-color-primary); }
@@ -53,6 +68,7 @@ nav { flex: 1; padding: 12px 8px; overflow: auto; }
 .nav-item small { margin-left: auto; font: 11px var(--bench-mono); color: var(--bench-muted); }
 .collapsed { width: 56px; }
 .collapsed .brand { display: flex; padding-inline: 0; justify-content: center; }
+.collapsed .module header, .collapsed .module p { display: none; }
 .collapsed :is(strong, small, .nav-item span), .collapsed :deep(.admin-status-bar span) { display: none; }
 .collapsed .nav-item, .collapsed :deep(.summary) { justify-content: center; }
 @media (max-width: 980px) {

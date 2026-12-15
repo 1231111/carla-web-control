@@ -18,7 +18,7 @@ import AdminPageContainer from './AdminPageContainer.vue'
 import AdminStatusBar from './AdminStatusBar.vue'
 import AdminLayout from './AdminLayout.vue'
 import ModulePlaceholder from './ModulePlaceholder.vue'
-import { PRIMARY_NAV } from './nav'
+import { PLATFORM_MODULES, getNavItem } from './nav'
 
 vi.mock('../../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => ({ status: null, sensorFeed: null, lastError: '', statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), release: vi.fn(), refresh: vi.fn(async () => {}) }) }))
 
@@ -75,7 +75,7 @@ describe('AdminHeader', () => {
     await router.push('/')
     const wrapper = mountWithPlugins(AdminHeader)
     expect(wrapper.find('input[type=search]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="header-context"] h1').text()).toContain('工作台')
+    expect(wrapper.get('[data-testid="header-context"] h1').text()).toContain('仿真工作站')
     expect(wrapper.find('[data-testid="live-engine-connection"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="open-workstation"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="user-area"]').attributes('aria-expanded')).toBe('false')
@@ -96,8 +96,8 @@ describe('AdminHeader', () => {
     const avatar = wrapper.get('[data-testid="user-area"]')
     await avatar.trigger('click')
     expect(wrapper.get('#account-menu').text()).toContain('本地权限模式')
-    expect(wrapper.findAll('#account-menu a').map(link => link.attributes('href')))
-      .toEqual(['/system', '/resources', '/requirements'])
+    expect(wrapper.findAll('#account-menu a')).toHaveLength(0)
+    expect(wrapper.get('#account-menu').text()).toContain('04 基础系统')
     await wrapper.get('[data-testid="header-shortcuts-toggle"]').trigger('click')
     expect(wrapper.findAll('#header-shortcuts kbd').map(key => key.text())).toEqual(['/', 'F', 'R', '?', 'Esc'])
     expect(wrapper.get('#header-shortcuts').text()).toContain('仅在仿真工作台')
@@ -159,21 +159,23 @@ describe('AdminHeader', () => {
 })
 
 describe('AdminSidebar', () => {
-  it('五项主导航，项目归入任务并高亮', async () => {
+  it('四模块导航，项目归入基础系统并高亮', async () => {
     vi.stubGlobal('fetch', onlineFetch())
     await router.push('/projects')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminSidebar)
-    expect(wrapper.findAll('nav a').map(a => a.attributes('aria-label'))).toEqual(['仿真工作台', '测试任务', '场景与资产', '算法与云控', '测评报告'])
-    expect(wrapper.findAll('nav a').map(a => router.resolve(a.attributes('href')!).meta.title))
-      .toEqual(['仿真工作台', '测试任务', '场景库', '算法模型', '测评报告'])
-    expect(wrapper.find('a[href="/system"]').exists()).toBe(false)
-    for (const item of PRIMARY_NAV) {
-      expect(wrapper.find(`[data-testid="nav-${item.name}"]`).text()).toContain(item.title)
+    expect(wrapper.findAll('.module header strong').map(n => n.text()))
+      .toEqual(['虚拟仿真平台', '闭环控制', '虚拟世界编辑', '基础系统'])
+    for (const mod of PLATFORM_MODULES) {
+      expect(wrapper.find(`[data-testid="module-${mod.id}"]`).exists()).toBe(true)
+      for (const name of mod.children) {
+        expect(wrapper.find(`[data-testid="nav-${name}"]`).text()).toContain(getNavItem(name).title)
+      }
     }
-    const active = wrapper.find('[data-testid="nav-tasks"]')
+    const active = wrapper.find('[data-testid="nav-projects"]')
     expect(active.classes()).toContain('active')
     expect(active.attributes('aria-current')).toBe('page')
+    expect(wrapper.find('[data-testid="module-foundation"]').classes()).toContain('active')
     wrapper.unmount()
   })
 
@@ -190,11 +192,11 @@ describe('AdminSidebar', () => {
 })
 
 describe('AdminBreadcrumb', () => {
-  it('/scenarios 显示 工作台 / 场景库', async () => {
+  it('/scenarios 显示 虚拟世界编辑 / 场景库', async () => {
     await router.push('/scenarios')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminBreadcrumb)
-    expect(wrapper.text()).toContain('工作台')
+    expect(wrapper.text()).toContain('03 虚拟世界编辑')
     expect(wrapper.text()).toContain('场景库')
     wrapper.unmount()
   })

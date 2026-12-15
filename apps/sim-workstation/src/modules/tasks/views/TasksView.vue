@@ -424,7 +424,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           :disabled="refreshing"
           @change="changeProject"
         />
-        <RouterLink v-if="router" :to="sectionDestination('projects', projectFilter)" data-testid="tasks-projects">管理项目</RouterLink>
+        <RouterLink v-if="router" :to="{ path: '/projects', query: projectFilter ? { projectId: projectFilter } : {} }" data-testid="tasks-projects">管理项目</RouterLink>
         <AwButton data-testid="tasks-refresh" :loading="refreshing" @click="refresh">刷新</AwButton>
         <AwButton v-if="currentSection === 'tasks'" class="new-record" variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
         <AwButton v-else class="new-record" variant="primary" data-testid="plans-new" @click="openPlanCreate">新建计划</AwButton>

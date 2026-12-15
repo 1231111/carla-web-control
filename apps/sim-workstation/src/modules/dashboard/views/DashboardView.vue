@@ -10,6 +10,8 @@ import BenchViewport from './BenchViewport.vue'
 import BenchInspector from './BenchInspector.vue'
 import BenchDeck from './BenchDeck.vue'
 import BenchMonitor from './BenchMonitor.vue'
+import ParticipantChain from './ParticipantChain.vue'
+import type { ExecutionMode } from '../../requirements/models/capabilityRegistry'
 
 const catalogue = useCatalogue()
 const app = useAppStore()
@@ -22,6 +24,7 @@ const sensors = ref(false)
 const monitor = ref<HTMLElement>()
 const dashboard = ref<HTMLElement>()
 const monitoring = computed(() => route.query.panel === 'monitor')
+const mode = ref<ExecutionMode>(route.query.mode === 'multi-vut' ? 'multi-vut' : 'single-ai')
 const source = computed(() => !live.status ? '等待真实会话状态' : live.status.connected ? '真实引擎会话' : '真实引擎未连接')
 const error = computed(() => {
   if (/Failed to fetch|NetworkError|Load failed/i.test(live.lastError)) return '暂时无法读取引擎状态，请检查仿真服务。'
@@ -113,10 +116,11 @@ onBeforeUnmount(() => {
       <p v-if="error" class="error" role="status">{{ error }}</p>
       <div class="console-grid" :class="{ inspect: inspector }">
         <BenchViewport ref="viewport" :sensors="sensors">
-          <BenchDeck :vehicle="vehicle" :map="map" :model="model" />
+          <BenchDeck :vehicle="vehicle" :map="map" :model="model" @mode-change="mode = $event" />
         </BenchViewport>
         <BenchInspector v-if="inspector" @collapse="inspector = false" />
       </div>
+      <div class="chain-wrap"><ParticipantChain :mode="mode" /></div>
       <nav class="session-info" aria-label="仿真工具">
         <RouterLink :to="monitoring ? '/' : '/?panel=monitor'" :aria-expanded="monitoring"><BenchIcon name="activity" />{{ monitoring ? '收起监控' : '运行监控' }}</RouterLink>
         <RouterLink to="/scenario-editor"><BenchIcon name="scene" />场景编辑</RouterLink>
@@ -175,6 +179,7 @@ onBeforeUnmount(() => {
 .session-info a, .overview a { font-size: 12px; color: var(--aw-color-text-secondary); }
 .session-info a:last-child { margin-left: auto; }
 .monitor { margin: 10px; }
+.chain-wrap { margin: 0 10px 10px; }
 .session-info a:hover, .session-info a[aria-expanded=true], .overview a:hover, .session:hover { color: var(--aw-color-primary); }
 .error { margin: 0; color: var(--aw-color-danger); overflow-wrap: anywhere; font-size: 12px; }
 p.error { padding: 10px 14px 0; }

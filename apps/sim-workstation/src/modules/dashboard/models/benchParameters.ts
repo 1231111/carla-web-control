@@ -15,13 +15,20 @@ export function sceneInfo(version?: ScenarioVersion) {
     environment: fields(native ? scene.nativeWeather : scene.environment) }
 }
 
-interface Parameter { label: string; value: string | number; unit: string; range: string; fallback: string | number }
+export type ParameterSource = '官方规格' | '用户填写' | '经验估计' | '引擎回读' | '未标注'
+export type ParameterEffect = '运行时直接生效' | '换资产生效' | '模型层生效' | '只读核验'
+interface Parameter { label: string; value: string | number; unit: string; range: string; fallback: string | number
+  source: ParameterSource; effect: ParameterEffect }
 
 export function parameters(version: ScenarioVersion | undefined, slot: string, asset?: ManagedResource) {
   const { scene, ego, environment, native } = sceneInfo(version)
   const result: Parameter[] = []
-  function add(label: string, value: unknown, unit: string, range = '只读', fallback: string | number = '沿用快照') {
-    result.push({ label, value: typeof value === 'number' || typeof value === 'string' ? value : '未提供', unit, range, fallback })
+  function add(label: string, value: unknown, unit: string, range = '只读', fallback: string | number = '沿用快照',
+    source: ParameterSource = asset ? '用户填写' : native ? '引擎回读' : '未标注',
+    effect: ParameterEffect = range === '只读' ? '只读核验'
+      : /轴距|轮距|尺寸/.test(label) ? '换资产生效'
+      : slot === 'environments' || slot === 'sensors' ? '模型层生效' : '运行时直接生效') {
+    result.push({ label, value: typeof value === 'number' || typeof value === 'string' ? value : '未提供', unit, range, fallback, source, effect })
   }
   if (slot === 'vehicles') {
     const mass = readMass(asset?.config)

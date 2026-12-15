@@ -12,6 +12,7 @@ import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import { SENSOR_TITLES } from '../../live-engine/models/presentation/sensorCards'
 
 const props = defineProps<{ vehicle: string; map: string; model: string }>()
+const emit = defineEmits<{ 'mode-change': [mode: ExecutionMode] }>()
 const app = useAppStore()
 const live = useLiveEngineStore()
 const route = useRoute()
@@ -19,6 +20,7 @@ const mode = ref<ExecutionMode>(route.query.mode === 'multi-vut' ? 'multi-vut' :
 const registry = shallowRef<CapabilityRegistry>()
 const availability = computed(() => registry.value?.modes.find(row => row.id === mode.value))
 const composer = ref<InstanceType<typeof BenchTaskComposer> | InstanceType<typeof FleetTaskComposer>>()
+watch(mode, value => emit('mode-change', value), { immediate: true })
 watch(() => route.query.mode, value => {
   if (!composer.value?.locked) mode.value = value === 'multi-vut' ? 'multi-vut' : 'single-ai'
 })

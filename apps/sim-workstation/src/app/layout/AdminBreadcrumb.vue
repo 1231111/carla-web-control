@@ -2,15 +2,13 @@
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { buildBreadcrumbs } from './breadcrumb'
-import { activeEntry, PRIMARY_NAV, sectionDestination } from './nav'
+import { moduleOf } from './nav'
 const route = useRoute()
 const items = computed(() => {
   const crumbs = buildBreadcrumbs(route.matched)
-  const parent = PRIMARY_NAV.find(entry => entry.name === activeEntry(route.meta.module ?? ''))
-  if (parent && parent.path !== '/' && parent.title !== route.meta.title) {
-    return [crumbs[0], { title: parent.title, path: sectionDestination(parent.name, route.query.projectId, route.query.runId) }, ...crumbs.slice(1)]
-  }
-  return crumbs
+  let mod
+  try { mod = moduleOf(route.meta.module ?? 'dashboard') } catch { return crumbs }
+  return [{ title: `${mod.index} ${mod.title}`, path: crumbs[0]?.path ?? '/' }, ...crumbs.slice(1)]
 })
 </script>
 <template>

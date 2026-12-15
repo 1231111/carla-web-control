@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { router } from '../router'
 import AdminLayout from './layout/AdminLayout.vue'
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PRIMARY_NAV, activeEntry, getNavItem, sectionLinks } from './layout/nav'
+import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PLATFORM_MODULES, getNavItem, moduleOf, sectionLinks } from './layout/nav'
 import { buildBreadcrumbs } from './layout/breadcrumb'
 
 describe('导航定义（nav.ts）', () => {
@@ -35,27 +35,22 @@ describe('导航定义（nav.ts）', () => {
     expect(getNavItem('reports').stageNote).toContain('P17 测评已实现')
   })
 
-  it('资源和测评子页使用关联入口，系统管理仅从头像菜单进入', () => {
-    expect(sectionLinks('scenarios').map(item => item.name)).toEqual(['scenarios', 'vehicles', 'sensors', 'environments', 'resources'])
-    expect(sectionLinks('cloud-control').map(item => item.name)).toEqual(['algorithms', 'cloud-control'])
-    expect(sectionLinks('tasks').map(item => item.name)).toEqual(['tasks', 'test-plans'])
-    expect(sectionLinks('reports').map(item => item.name)).toContain('requirements')
-    expect(sectionLinks('metrics').map(item => item.name)).not.toContain('data-center')
-    expect(sectionLinks('reports').map(item => item.name)).toContain('data-center')
-    expect(ADMIN_NAV_ITEMS.flatMap(item => sectionLinks(item.name)).some(link => link.path === '/system')).toBe(false)
-  })
-
-  it('五个一级入口唯一，历史链接归属与头像快捷菜单独立', () => {
-    expect(PRIMARY_NAV.map(item => item.path)).toEqual(['/', '/tasks', '/scenarios', '/algorithms', '/reports'])
-    for (const item of ADMIN_NAV_ITEMS.filter(item => item.name !== 'system')) {
-      expect(PRIMARY_NAV.filter(entry => entry.name === activeEntry(item.module))).toHaveLength(1)
-      expect(sectionLinks(item.name).some(link => link.name === 'closed-loop')).toBe(false)
-    }
-    expect(activeEntry('resource-library')).toBe('scenarios')
-    expect(activeEntry('cloud-control')).toBe('algorithms')
-    expect(activeEntry('requirements')).toBe('reports')
-    expect(activeEntry('resources')).toBe('scenarios')
-    expect(activeEntry('system')).toBe('system')
+  it('四模块归属唯一，子页只在所属模块内关联', () => {
+    expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['虚拟仿真平台', '闭环控制', '虚拟世界编辑', '基础系统'])
+    const children = PLATFORM_MODULES.flatMap(m => m.children)
+    expect(new Set(children).size).toBe(children.length)
+    for (const item of ADMIN_NAV_ITEMS) expect(moduleOf(item.module).children).toContain(item.name)
+    expect(moduleOf('dashboard').id).toBe('simulation')
+    expect(moduleOf('algorithms').id).toBe('closed-loop')
+    expect(moduleOf('cloud-control').id).toBe('closed-loop')
+    expect(moduleOf('scenarios').id).toBe('editor')
+    expect(moduleOf('scenario-editor').id).toBe('editor')
+    expect(moduleOf('tasks').id).toBe('foundation')
+    expect(moduleOf('reports').id).toBe('foundation')
+    expect(moduleOf('system').id).toBe('foundation')
+    expect(sectionLinks('cloud-control').map(i => i.name)).toEqual(['algorithms', 'cloud-control', 'closed-loop'])
+    expect(sectionLinks('scenarios').map(i => i.name)).toEqual(['scenarios', 'scenario-editor'])
+    expect(sectionLinks('tasks').map(i => i.name)).toContain('projects')
   })
 
   it('旧控制入口进入同一工作站，并保留书签上下文', async () => {
@@ -122,17 +117,17 @@ describe('面包屑生成（breadcrumb.ts）', () => {
   it('/projects → 工作台 / 项目', () => {
     const crumbs = buildBreadcrumbs(router.resolve('/projects').matched)
     expect(crumbs).toEqual([
-      { title: '仿真工作台', path: '/' },
+      { title: '仿真工作站', path: '/' },
       { title: '项目', path: '/projects' },
     ])
   })
 
   it('/ 本身只有工作台一项', () => {
     const crumbs = buildBreadcrumbs(router.resolve('/').matched)
-    expect(crumbs).toEqual([{ title: '仿真工作台', path: '/' }])
+    expect(crumbs).toEqual([{ title: '仿真工作站', path: '/' }])
   })
 
   it('空 matched 回落到工作台，不崩溃', () => {
-    expect(buildBreadcrumbs([])).toEqual([{ title: '仿真工作台', path: '/' }])
+    expect(buildBreadcrumbs([])).toEqual([{ title: '仿真工作站', path: '/' }])
   })
 })

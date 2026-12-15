@@ -257,11 +257,11 @@ async function apply() {
             <p v-if="asset">{{ resourceCapabilitySummary(asset) }} · {{ asset.status }}</p>
             <p v-else-if="kind === 'vehicle' && version">车型 {{ info.ego.typeId || info.ego.model || '未提供' }}</p>
             <table v-if="params.length">
-              <thead><tr><th>参数</th><th>版本值</th><th>单位</th><th>范围</th><th>默认值</th></tr></thead>
+              <thead><tr><th>参数</th><th>版本值</th><th>单位</th><th>范围</th><th>默认值</th><th>来源</th><th>生效方式</th></tr></thead>
               <tbody><tr v-for="(row, index) in params" :key="index"><td>{{ row.label }}</td><td>{{ row.value }}</td>
-                <td>{{ row.unit }}</td><td>{{ row.range }}</td><td>{{ row.fallback }}</td></tr></tbody>
+                <td>{{ row.unit }}</td><td>{{ row.range }}</td><td>{{ row.fallback }}</td><td>{{ row.source }}</td><td>{{ row.effect }}</td></tr></tbody>
             </table>
-            <p v-if="kind === 'environment'" class="muted">路面附着设定尚未取得物理回读。</p>
+            <p v-if="kind === 'environment'" class="muted">路面摩擦 μ 为模型层生效：按路段区域标注，逐轮有效摩擦尚未取得物理回读，不显示推算值。</p>
             <fieldset v-if="kind === 'sensor' && mode === 'single-ai'">
               <legend>算法输入故障 · 隔离软件测试</legend>
               <div class="pair">

@@ -9,7 +9,7 @@ import LiveConnectionBadge from '../../modules/live-engine/components/LiveConnec
 import AdminBreadcrumb from './AdminBreadcrumb.vue'
 import RecordPicker from './RecordPicker.vue'
 import BenchIcon from './BenchIcon.vue'
-import { DASHBOARD_NAV, getNavItem } from './nav'
+import { DASHBOARD_NAV } from './nav'
 
 const route = useRoute()
 const app = useAppStore()
@@ -24,8 +24,6 @@ const panel = ref<'search' | 'account' | 'keys' | null>(null)
 const user = computed(() => system.actor?.name || system.actorId || '本地权限模式')
 const identity = computed(() => system.actor ? userRoleLabel(system.actor.role)
   : system.actorId ? '身份信息待核验' : '使用本地默认权限')
-const accountPages = ['system', 'resources', 'requirements'].map(getNavItem)
-const icons: Record<string, string> = { system: 'settings', resources: 'activity', requirements: 'task' }
 const shortcuts = [
   ['/', '搜索任务、场景和模型'],
   ['F', '切换工作台视口全屏'],
@@ -116,9 +114,7 @@ onBeforeUnmount(() => {
         :title="user + ' · 账户与系统设置'" @click="toggleAccount">{{ Array.from(user)[0] }}</button>
       <nav class="account" v-if="panel === 'account' || panel === 'keys'" id="account-menu" aria-label="账户与系统设置">
         <div class="identity"><strong>{{ user }}</strong><small>{{ identity }}</small></div>
-        <RouterLink v-for="entry in accountPages" :key="entry.name" :to="entry.path" @click="close">
-          <BenchIcon :name="icons[entry.name]" />{{ entry.title }}
-        </RouterLink>
+        <p class="account-note">系统功能统一在左侧「04 基础系统」进入</p>
         <button type="button" :aria-expanded="panel === 'keys'" aria-controls="header-shortcuts"
           data-testid="header-shortcuts-toggle" @click="panel = panel === 'keys' ? 'account' : 'keys'">
           <BenchIcon name="keyboard" />键盘快捷键<kbd>?</kbd>
@@ -151,6 +147,7 @@ button, .account a { display: flex; align-items: center; gap: 9px; border: 0; ba
 .account { background: #1d2021; border: 1px solid var(--bench-edge); border-radius: 10px; padding: 6px;
   box-shadow: 0 14px 36px #0007; max-height: calc(100dvh - 72px); overflow: auto; }
 .identity { padding: 8px 10px 10px; border-bottom: 1px solid var(--bench-line); margin-bottom: 6px; overflow-wrap: anywhere; }
+.account-note { margin: 0; padding: 4px 10px 8px; font-size: 11.5px; color: var(--bench-muted); }
 small { display: block; font-size: 11.5px; color: var(--bench-muted); margin-top: 3px; }
 .account button { width: 100%; }
 .account :is(a,button):hover, .account button[aria-expanded=true] { background: #262b2c; color: var(--aw-color-text-primary); }
