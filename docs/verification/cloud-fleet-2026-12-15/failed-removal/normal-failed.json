@@ -1,0 +1,4550 @@
+{
+  "frames": [
+    {
+      "alerts": [],
+      "frame": 14551,
+      "injection": null,
+      "inputFrame": 14550,
+      "simulationTime": 4.784965522587299,
+      "status": "normal",
+      "step": 1,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V1",
+            "frame": 14550,
+            "speedMps": 0.0,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14550,
+            "seq": 1,
+            "speedMps": 0.0,
+            "timestampMs": 4735,
+            "vutId": "V1",
+            "x": -78.78974914550781,
+            "y": -57.14740753173828,
+            "yawDeg": -15.58447265625
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V1",
+            "followingDistanceM": 6.0,
+            "frame": 14550,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08990351110696793,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08990351164417508,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -6.0,
+          "speedMps": 0.0,
+          "vutId": "V1",
+          "vx": 0.0,
+          "vy": 0.0,
+          "vz": 0.0,
+          "x": -78.78974914550781,
+          "y": -57.14740753173828,
+          "yawDeg": -15.58447265625,
+          "z": 0.0045231180265545845
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V2",
+            "frame": 14550,
+            "speedMps": 0.0001050830726359331,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14550,
+            "seq": 1,
+            "speedMps": 0.0003592893601973684,
+            "timestampMs": 4735,
+            "vutId": "V2",
+            "x": -92.98432922363281,
+            "y": -48.25973892211914,
+            "yawDeg": -48.53475570678711
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V2",
+            "followingDistanceM": 6.0005,
+            "frame": 14550,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09054693579673767,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09054693844296482,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.999894916927364,
+          "speedMps": 0.0001050830726359331,
+          "vutId": "V2",
+          "vx": -9.027700434671715e-05,
+          "vy": -5.3782103350386024e-05,
+          "vz": 0.03823794424533844,
+          "x": -92.98432922363281,
+          "y": -48.25974655151367,
+          "yawDeg": -48.534767150878906,
+          "z": 0.01351093128323555
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V3",
+            "frame": 14550,
+            "speedMps": 0.0,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14550,
+            "seq": 1,
+            "speedMps": 0.0,
+            "timestampMs": 4735,
+            "vutId": "V3",
+            "x": -101.38563537597656,
+            "y": -32.8613395690918,
+            "yawDeg": -73.82174682617188
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V3",
+            "followingDistanceM": 6.0,
+            "frame": 14550,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06773486733436584,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06773486479341645,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -6.0,
+          "speedMps": 0.0,
+          "vutId": "V3",
+          "vx": 0.0,
+          "vy": 0.0,
+          "vz": 0.0,
+          "x": -101.38563537597656,
+          "y": -32.8613395690918,
+          "yawDeg": -73.82174682617188,
+          "z": -0.08940733224153519
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V4",
+            "frame": 14550,
+            "speedMps": 0.0,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14550,
+            "seq": 1,
+            "speedMps": 0.00044096521525529073,
+            "timestampMs": 4735,
+            "vutId": "V4",
+            "x": -103.17912292480469,
+            "y": -14.437098503112793,
+            "yawDeg": -89.33302307128906
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V4",
+            "followingDistanceM": 6.0007,
+            "frame": 14550,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14550.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024471741169691086,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.024471740500049133,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -6.0,
+          "speedMps": 0.0,
+          "vutId": "V4",
+          "vx": 0.0,
+          "vy": 0.0,
+          "vz": 0.0,
+          "x": -103.17912292480469,
+          "y": -14.437098503112793,
+          "yawDeg": -89.33302307128906,
+          "z": -0.0689690038561821
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14552,
+      "injection": null,
+      "inputFrame": 14551,
+      "simulationTime": 4.834965523332357,
+      "status": "normal",
+      "step": 2,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V1",
+            "frame": 14551,
+            "speedMps": 0.07244741296584477,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14551,
+            "seq": 2,
+            "speedMps": 0.0,
+            "timestampMs": 4785,
+            "vutId": "V1",
+            "x": -78.78974914550781,
+            "y": -57.14740753173828,
+            "yawDeg": -15.58447265625
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V1",
+            "followingDistanceM": 6.0,
+            "frame": 14551,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08990351110696793,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08990351164417508,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.927552587034155,
+          "speedMps": 0.07244741296584477,
+          "vutId": "V1",
+          "vx": 0.07004418224096298,
+          "vy": -0.018505139276385307,
+          "vz": 0.0038222598377615213,
+          "x": -78.78759765625,
+          "y": -57.14798355102539,
+          "yawDeg": -15.583364486694336,
+          "z": 0.004874120932072401
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V2",
+            "frame": 14551,
+            "speedMps": 0.027567843117251925,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14551,
+            "seq": 2,
+            "speedMps": 0.0001050830726359331,
+            "timestampMs": 4785,
+            "vutId": "V2",
+            "x": -92.98432922363281,
+            "y": -48.25974655151367,
+            "yawDeg": -48.534767150878906
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V2",
+            "followingDistanceM": 6.0002,
+            "frame": 14551,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09054958075284958,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09054958049632827,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.972432156882748,
+          "speedMps": 0.027567843117251925,
+          "vutId": "V2",
+          "vx": 0.01940416917204857,
+          "vy": -0.019582241773605347,
+          "vz": 0.03999227285385132,
+          "x": -92.9837646484375,
+          "y": -48.260318756103516,
+          "yawDeg": -48.533084869384766,
+          "z": 0.015511466190218925
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V3",
+            "frame": 14551,
+            "speedMps": 0.07245786567271997,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14551,
+            "seq": 2,
+            "speedMps": 0.0,
+            "timestampMs": 4785,
+            "vutId": "V3",
+            "x": -101.38563537597656,
+            "y": -32.8613395690918,
+            "yawDeg": -73.82174682617188
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V3",
+            "followingDistanceM": 6.0,
+            "frame": 14551,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06773486733436584,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06773486479341645,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.92754213432728,
+          "speedMps": 0.07245786567271997,
+          "vutId": "V3",
+          "vx": 0.020956384018063545,
+          "vy": -0.06936117261648178,
+          "vz": 0.004421992227435112,
+          "x": -101.38496398925781,
+          "y": -32.86347198486328,
+          "yawDeg": -73.82125854492188,
+          "z": -0.08906878530979156
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V4",
+            "frame": 14551,
+            "speedMps": 0.02760882822650639,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14551,
+            "seq": 2,
+            "speedMps": 0.0,
+            "timestampMs": 4785,
+            "vutId": "V4",
+            "x": -103.17912292480469,
+            "y": -14.437098503112793,
+            "yawDeg": -89.33302307128906
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V4",
+            "followingDistanceM": 6.0,
+            "frame": 14551,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14551.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024471741169691086,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.024471740500049133,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.972391171773493,
+          "speedMps": 0.02760882822650639,
+          "vutId": "V4",
+          "vx": 0.0007183291600085795,
+          "vy": -0.027599481865763664,
+          "vz": 0.022747984156012535,
+          "x": -103.1791000366211,
+          "y": -14.437933921813965,
+          "yawDeg": -89.33258056640625,
+          "z": -0.06796016544103622
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14553,
+      "injection": null,
+      "inputFrame": 14552,
+      "simulationTime": 4.8849655240774155,
+      "status": "normal",
+      "step": 3,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V1",
+            "frame": 14552,
+            "speedMps": 0.1448369250366715,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14552,
+            "seq": 3,
+            "speedMps": 0.07244741296584477,
+            "timestampMs": 4835,
+            "vutId": "V1",
+            "x": -78.78759765625,
+            "y": -57.14798355102539,
+            "yawDeg": -15.583364486694336
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V1",
+            "followingDistanceM": 6.1087,
+            "frame": 14552,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08995965123176575,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08995965195258214,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.855163074963328,
+          "speedMps": 0.1448369250366715,
+          "vutId": "V1",
+          "vx": 0.1401577591896057,
+          "vy": -0.03651763126254082,
+          "vz": 0.005141105502843857,
+          "x": -78.78184509277344,
+          "y": -57.14948272705078,
+          "yawDeg": -15.578866004943848,
+          "z": 0.005111370701342821
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V2",
+            "frame": 14552,
+            "speedMps": 0.055151028723439764,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14552,
+            "seq": 3,
+            "speedMps": 0.027567843117251925,
+            "timestampMs": 4835,
+            "vutId": "V2",
+            "x": -92.9837646484375,
+            "y": -48.260318756103516,
+            "yawDeg": -48.533084869384766
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V2",
+            "followingDistanceM": 6.0414,
+            "frame": 14552,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0905308797955513,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09053088217383723,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.94484897127656,
+          "speedMps": 0.055151028723439764,
+          "vutId": "V2",
+          "vx": 0.03865020349621773,
+          "vy": -0.039342060685157776,
+          "vz": 0.03415404632687569,
+          "x": -92.98223114013672,
+          "y": -48.26188278198242,
+          "yawDeg": -48.528602600097656,
+          "z": 0.017363067716360092
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V3",
+            "frame": 14552,
+            "speedMps": 0.14486605357838148,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14552,
+            "seq": 3,
+            "speedMps": 0.07245786567271997,
+            "timestampMs": 4835,
+            "vutId": "V3",
+            "x": -101.38496398925781,
+            "y": -32.86347198486328,
+            "yawDeg": -73.82125854492188
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V3",
+            "followingDistanceM": 6.1087,
+            "frame": 14552,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06777530908584595,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06777531100307155,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.855133946421619,
+          "speedMps": 0.14486605357838148,
+          "vutId": "V3",
+          "vx": 0.04229478910565376,
+          "vy": -0.1385544091463089,
+          "vz": 0.006269101984798908,
+          "x": -101.38322448730469,
+          "y": -32.86915969848633,
+          "yawDeg": -73.81864166259766,
+          "z": -0.08878311514854431
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V4",
+            "frame": 14552,
+            "speedMps": 0.05520382774237151,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14552,
+            "seq": 3,
+            "speedMps": 0.02760882822650639,
+            "timestampMs": 4835,
+            "vutId": "V4",
+            "x": -103.1791000366211,
+            "y": -14.437933921813965,
+            "yawDeg": -89.33258056640625
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V4",
+            "followingDistanceM": 6.0414,
+            "frame": 14552,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14552.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024458274245262146,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02445827427516395,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.944796172257629,
+          "speedMps": 0.05520382774237151,
+          "vutId": "V4",
+          "vx": 0.001436318620108068,
+          "vy": -0.055185139179229736,
+          "vz": 0.034521397203207016,
+          "x": -103.17903900146484,
+          "y": -14.440150260925293,
+          "yawDeg": -89.33136749267578,
+          "z": -0.0664413645863533
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14554,
+      "injection": null,
+      "inputFrame": 14553,
+      "simulationTime": 4.9349655248224735,
+      "status": "normal",
+      "step": 4,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V1",
+            "frame": 14553,
+            "speedMps": 0.21718283912549707,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14553,
+            "seq": 4,
+            "speedMps": 0.1448369250366715,
+            "timestampMs": 4885,
+            "vutId": "V1",
+            "x": -78.78184509277344,
+            "y": -57.14948272705078,
+            "yawDeg": -15.578866004943848
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V1",
+            "followingDistanceM": 6.2173,
+            "frame": 14553,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0900648683309555,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09006486507244826,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.782817160874503,
+          "speedMps": 0.21718283912549707,
+          "vutId": "V1",
+          "vx": 0.21030013263225555,
+          "vy": -0.054242417216300964,
+          "vz": 0.004706067964434624,
+          "x": -78.77259826660156,
+          "y": -57.1518669128418,
+          "yawDeg": -15.57087516784668,
+          "z": 0.0053602783009409904
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V2",
+            "frame": 14553,
+            "speedMps": 0.0827223534143293,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14553,
+            "seq": 4,
+            "speedMps": 0.055151028723439764,
+            "timestampMs": 4885,
+            "vutId": "V2",
+            "x": -92.98223114013672,
+            "y": -48.26188278198242,
+            "yawDeg": -48.528602600097656
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V2",
+            "followingDistanceM": 6.0827,
+            "frame": 14553,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09048538655042648,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09048538875915335,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.917277646585671,
+          "speedMps": 0.0827223534143293,
+          "vutId": "V2",
+          "vx": 0.05771424248814583,
+          "vy": -0.059262584894895554,
+          "vz": 0.024061279371380806,
+          "x": -92.979736328125,
+          "y": -48.264442443847656,
+          "yawDeg": -48.52180480957031,
+          "z": 0.01878477819263935
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V3",
+            "frame": 14553,
+            "speedMps": 0.21723163544098748,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14553,
+            "seq": 4,
+            "speedMps": 0.14486605357838148,
+            "timestampMs": 4885,
+            "vutId": "V3",
+            "x": -101.38322448730469,
+            "y": -32.86915969848633,
+            "yawDeg": -73.81864166259766
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V3",
+            "followingDistanceM": 6.2173,
+            "frame": 14553,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06786838173866272,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06786838196651518,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.782768364559012,
+          "speedMps": 0.21723163544098748,
+          "vutId": "V3",
+          "vx": 0.06378064304590225,
+          "vy": -0.20765744149684906,
+          "vz": 0.006430530454963446,
+          "x": -101.38040924072266,
+          "y": -32.8782958984375,
+          "yawDeg": -73.81365203857422,
+          "z": -0.0884571373462677
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V4",
+            "frame": 14553,
+            "speedMps": 0.08278497166694317,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14553,
+            "seq": 4,
+            "speedMps": 0.05520382774237151,
+            "timestampMs": 4885,
+            "vutId": "V4",
+            "x": -103.17903900146484,
+            "y": -14.440150260925293,
+            "yawDeg": -89.33136749267578
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V4",
+            "followingDistanceM": 6.0828,
+            "frame": 14553,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14553.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.02442418411374092,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.024424184577785668,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.9172150283330565,
+          "speedMps": 0.08278497166694317,
+          "vutId": "V4",
+          "vx": 0.0021540087182074785,
+          "vy": -0.08275694400072098,
+          "vz": 0.03662010654807091,
+          "x": -103.17894744873047,
+          "y": -14.443743705749512,
+          "yawDeg": -89.32938385009766,
+          "z": -0.06462432444095612
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14555,
+      "injection": null,
+      "inputFrame": 14554,
+      "simulationTime": 4.984965525567532,
+      "status": "normal",
+      "step": 5,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V1",
+            "frame": 14554,
+            "speedMps": 0.2894937838816155,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14554,
+            "seq": 5,
+            "speedMps": 0.21718283912549707,
+            "timestampMs": 4935,
+            "vutId": "V1",
+            "x": -78.77259826660156,
+            "y": -57.1518669128418,
+            "yawDeg": -15.57087516784668
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V1",
+            "followingDistanceM": 6.3258,
+            "frame": 14554,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0902102142572403,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09021021348202173,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.710506216118384,
+          "speedMps": 0.2894937838816155,
+          "vutId": "V1",
+          "vx": 0.28040632605552673,
+          "vy": -0.07196487486362457,
+          "vz": 0.0032938383519649506,
+          "x": -78.7598876953125,
+          "y": -57.15512466430664,
+          "yawDeg": -15.559467315673828,
+          "z": 0.0055563077330589294
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V2",
+            "frame": 14554,
+            "speedMps": 0.11028620546361352,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14554,
+            "seq": 5,
+            "speedMps": 0.0827223534143293,
+            "timestampMs": 4935,
+            "vutId": "V2",
+            "x": -92.979736328125,
+            "y": -48.264442443847656,
+            "yawDeg": -48.52180480957031
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V2",
+            "followingDistanceM": 6.1241,
+            "frame": 14554,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09042530506849289,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.0904253040277711,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.889713794536386,
+          "speedMps": 0.11028620546361352,
+          "vutId": "V2",
+          "vx": 0.07683295756578445,
+          "vy": -0.07911854237318039,
+          "vz": 0.01278094295412302,
+          "x": -92.9762954711914,
+          "y": -48.268001556396484,
+          "yawDeg": -48.5127067565918,
+          "z": 0.019656416028738022
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V3",
+            "frame": 14554,
+            "speedMps": 0.2895594373343635,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14554,
+            "seq": 5,
+            "speedMps": 0.21723163544098748,
+            "timestampMs": 4935,
+            "vutId": "V3",
+            "x": -101.38040924072266,
+            "y": -32.8782958984375,
+            "yawDeg": -73.81365203857422
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V3",
+            "followingDistanceM": 6.3258,
+            "frame": 14554,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06799033284187317,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06799033154210349,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.710440562665637,
+          "speedMps": 0.2895594373343635,
+          "vutId": "V3",
+          "vx": 0.08524402230978012,
+          "vy": -0.2767275273799896,
+          "vz": 0.005717778112739325,
+          "x": -101.37653350830078,
+          "y": -32.89083480834961,
+          "yawDeg": -73.8060073852539,
+          "z": -0.08815240114927292
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V4",
+            "frame": 14554,
+            "speedMps": 0.11035286449062519,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14554,
+            "seq": 5,
+            "speedMps": 0.08278497166694317,
+            "timestampMs": 4935,
+            "vutId": "V4",
+            "x": -103.17894744873047,
+            "y": -14.443743705749512,
+            "yawDeg": -89.32938385009766
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V4",
+            "followingDistanceM": 6.1242,
+            "frame": 14554,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14554.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024367565289139748,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.024367565268505198,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.8896471355093745,
+          "speedMps": 0.11035286449062519,
+          "vutId": "V4",
+          "vx": 0.002819378860294819,
+          "vy": -0.11031684279441833,
+          "vz": 0.03164718672633171,
+          "x": -103.17882537841797,
+          "y": -14.44870376586914,
+          "yawDeg": -89.32660675048828,
+          "z": -0.06291881948709488
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14556,
+      "injection": null,
+      "inputFrame": 14555,
+      "simulationTime": 5.03496552631259,
+      "status": "normal",
+      "step": 6,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V1",
+            "frame": 14555,
+            "speedMps": 0.36176186096944324,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14555,
+            "seq": 6,
+            "speedMps": 0.2894937838816155,
+            "timestampMs": 4985,
+            "vutId": "V1",
+            "x": -78.7598876953125,
+            "y": -57.15512466430664,
+            "yawDeg": -15.559467315673828
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V1",
+            "followingDistanceM": 6.4342,
+            "frame": 14555,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0903964713215828,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09039647467702941,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.638238139030557,
+          "speedMps": 0.36176186096944324,
+          "vutId": "V1",
+          "vx": 0.35047733783721924,
+          "vy": -0.08965087682008743,
+          "vz": 0.0015399932162836194,
+          "x": -78.74373626708984,
+          "y": -57.15925598144531,
+          "yawDeg": -15.544821739196777,
+          "z": 0.005669843405485153
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V2",
+            "frame": 14555,
+            "speedMps": 0.137831640930256,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14555,
+            "seq": 6,
+            "speedMps": 0.11028620546361352,
+            "timestampMs": 4985,
+            "vutId": "V2",
+            "x": -92.9762954711914,
+            "y": -48.268001556396484,
+            "yawDeg": -48.5127067565918
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V2",
+            "followingDistanceM": 6.1654,
+            "frame": 14555,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09035658091306686,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09035658419113135,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.862168359069744,
+          "speedMps": 0.137831640930256,
+          "vutId": "V2",
+          "vx": 0.09587132185697556,
+          "vy": -0.09902651607990265,
+          "vz": 0.0026504562702029943,
+          "x": -92.9719009399414,
+          "y": -48.272552490234375,
+          "yawDeg": -48.501319885253906,
+          "z": 0.019990550354123116
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V3",
+            "frame": 14555,
+            "speedMps": 0.36184679928982466,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14555,
+            "seq": 6,
+            "speedMps": 0.2895594373343635,
+            "timestampMs": 4985,
+            "vutId": "V3",
+            "x": -101.37653350830078,
+            "y": -32.89083480834961,
+            "yawDeg": -73.8060073852539
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V3",
+            "followingDistanceM": 6.4343,
+            "frame": 14555,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06814126670360565,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06814126381039481,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.638153200710176,
+          "speedMps": 0.36184679928982466,
+          "vutId": "V3",
+          "vx": 0.10666715353727341,
+          "vy": -0.3457675874233246,
+          "vz": 0.0048810625448822975,
+          "x": -101.3716049194336,
+          "y": -32.90677261352539,
+          "yawDeg": -73.79586029052734,
+          "z": -0.08789050579071045
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V4",
+            "frame": 14555,
+            "speedMps": 0.13790686937599206,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14555,
+            "seq": 6,
+            "speedMps": 0.11035286449062519,
+            "timestampMs": 4985,
+            "vutId": "V4",
+            "x": -103.17882537841797,
+            "y": -14.44870376586914,
+            "yawDeg": -89.32660675048828
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V4",
+            "followingDistanceM": 6.1655,
+            "frame": 14555,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14555.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024289801716804504,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.024289800831915342,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.862093130624008,
+          "speedMps": 0.13790686937599206,
+          "vutId": "V4",
+          "vx": 0.003486053552478552,
+          "vy": -0.13786280155181885,
+          "vz": 0.022647513076663017,
+          "x": -103.17866516113281,
+          "y": -14.455029487609863,
+          "yawDeg": -89.32319641113281,
+          "z": -0.06158958375453949
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14557,
+      "injection": null,
+      "inputFrame": 14556,
+      "simulationTime": 5.084965527057648,
+      "status": "normal",
+      "step": 7,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V1",
+            "frame": 14556,
+            "speedMps": 0.4339873714780859,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14556,
+            "seq": 7,
+            "speedMps": 0.36176186096944324,
+            "timestampMs": 5035,
+            "vutId": "V1",
+            "x": -78.74373626708984,
+            "y": -57.15925598144531,
+            "yawDeg": -15.544821739196777
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V1",
+            "followingDistanceM": 6.5426,
+            "frame": 14556,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0906294509768486,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.0906294528058538,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.566012628521914,
+          "speedMps": 0.4339873714780859,
+          "vutId": "V1",
+          "vx": 0.4205194115638733,
+          "vy": -0.10727750509977341,
+          "vz": -0.0001288986240979284,
+          "x": -78.72412872314453,
+          "y": -57.16425704956055,
+          "yawDeg": -15.526864051818848,
+          "z": 0.0056970687583088875
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V2",
+            "frame": 14556,
+            "speedMps": 0.16536686261773403,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14556,
+            "seq": 7,
+            "speedMps": 0.137831640930256,
+            "timestampMs": 5035,
+            "vutId": "V2",
+            "x": -92.9719009399414,
+            "y": -48.272552490234375,
+            "yawDeg": -48.501319885253906
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V2",
+            "followingDistanceM": 6.2067,
+            "frame": 14556,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09027311205863953,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09027311419736964,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.834633137382266,
+          "speedMps": 0.16536686261773403,
+          "vutId": "V2",
+          "vx": 0.11499139666557312,
+          "vy": -0.11884097754955292,
+          "vz": -0.004903068300336599,
+          "x": -92.966552734375,
+          "y": -48.27809143066406,
+          "yawDeg": -48.48773956298828,
+          "z": 0.01988998055458069
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V3",
+            "frame": 14556,
+            "speedMps": 0.4340936928610814,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14556,
+            "seq": 7,
+            "speedMps": 0.36184679928982466,
+            "timestampMs": 5035,
+            "vutId": "V3",
+            "x": -101.3716049194336,
+            "y": -32.90677261352539,
+            "yawDeg": -73.79586029052734
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V3",
+            "followingDistanceM": 6.5428,
+            "frame": 14556,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06832468509674072,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06832468600229957,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.565906307138919,
+          "speedMps": 0.4340936928610814,
+          "vutId": "V3",
+          "vx": 0.1281103938817978,
+          "vy": -0.4147590398788452,
+          "vz": 0.004235534463077784,
+          "x": -101.36563110351562,
+          "y": -32.92610549926758,
+          "yawDeg": -73.78311920166016,
+          "z": -0.08766550570726395
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V4",
+            "frame": 14556,
+            "speedMps": 0.1654476558220838,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14556,
+            "seq": 7,
+            "speedMps": 0.13790686937599206,
+            "timestampMs": 5035,
+            "vutId": "V4",
+            "x": -103.17866516113281,
+            "y": -14.455029487609863,
+            "yawDeg": -89.32319641113281
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V4",
+            "followingDistanceM": 6.2069,
+            "frame": 14556,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14556.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024192532524466515,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.024192532556004953,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.834552344177916,
+          "speedMps": 0.1654476558220838,
+          "vutId": "V4",
+          "vx": 0.004097880329936743,
+          "vy": -0.16539689898490906,
+          "vz": 0.01243545487523079,
+          "x": -103.17848205566406,
+          "y": -14.46272087097168,
+          "yawDeg": -89.3191909790039,
+          "z": -0.06075436621904373
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14558,
+      "injection": null,
+      "inputFrame": 14557,
+      "simulationTime": 5.134965527802706,
+      "status": "normal",
+      "step": 8,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V1",
+            "frame": 14557,
+            "speedMps": 0.5064331263431062,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14557,
+            "seq": 8,
+            "speedMps": 0.4339873714780859,
+            "timestampMs": 5085,
+            "vutId": "V1",
+            "x": -78.72412872314453,
+            "y": -57.16425704956055,
+            "yawDeg": -15.526864051818848
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V1",
+            "followingDistanceM": 6.651,
+            "frame": 14557,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09090794622898102,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09090794919345901,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.493566873656894,
+          "speedMps": 0.5064331263431062,
+          "vutId": "V1",
+          "vx": 0.49084213376045227,
+          "vy": -0.12469366937875748,
+          "vz": -0.0016023826319724321,
+          "x": -78.7010498046875,
+          "y": -57.17013168334961,
+          "yawDeg": -15.505568504333496,
+          "z": 0.005646379664540291
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V2",
+            "frame": 14557,
+            "speedMps": 0.19288745374319624,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14557,
+            "seq": 8,
+            "speedMps": 0.16536686261773403,
+            "timestampMs": 5085,
+            "vutId": "V2",
+            "x": -92.966552734375,
+            "y": -48.27809143066406,
+            "yawDeg": -48.48773956298828
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V2",
+            "followingDistanceM": 6.2481,
+            "frame": 14557,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09017860889434814,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.0901786079502312,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.807112546256803,
+          "speedMps": 0.19288745374319624,
+          "vutId": "V2",
+          "vx": 0.1341194063425064,
+          "vy": -0.13862739503383636,
+          "vz": -0.009347276762127876,
+          "x": -92.96025848388672,
+          "y": -48.28462219238281,
+          "yawDeg": -48.47188949584961,
+          "z": 0.019502218812704086
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V3",
+            "frame": 14557,
+            "speedMps": 0.505799743025377,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14557,
+            "seq": 8,
+            "speedMps": 0.4340936928610814,
+            "timestampMs": 5085,
+            "vutId": "V3",
+            "x": -101.36563110351562,
+            "y": -32.92610549926758,
+            "yawDeg": -73.78311920166016
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V3",
+            "followingDistanceM": 6.6511,
+            "frame": 14557,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06854051351547241,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06854051535960748,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.494200256974623,
+          "speedMps": 0.505799743025377,
+          "vutId": "V3",
+          "vx": 0.14918740093708038,
+          "vy": -0.48329752683639526,
+          "vz": 0.004027447663247585,
+          "x": -101.3586196899414,
+          "y": -32.948848724365234,
+          "yawDeg": -73.76761627197266,
+          "z": -0.08746112883090973
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V4",
+            "frame": 14557,
+            "speedMps": 0.19297378414641492,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14557,
+            "seq": 8,
+            "speedMps": 0.1654476558220838,
+            "timestampMs": 5085,
+            "vutId": "V4",
+            "x": -103.17848205566406,
+            "y": -14.46272087097168,
+            "yawDeg": -89.3191909790039
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V4",
+            "followingDistanceM": 6.2482,
+            "frame": 14557,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14557.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.024082250893115997,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02408225163897909,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.807026215853585,
+          "speedMps": 0.19297378414641492,
+          "vutId": "V4",
+          "vx": 0.004763691686093807,
+          "vy": -0.19291497766971588,
+          "vz": 0.0031754779629409313,
+          "x": -103.17826080322266,
+          "y": -14.471783638000488,
+          "yawDeg": -89.3145751953125,
+          "z": -0.06040829047560692
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14559,
+      "injection": null,
+      "inputFrame": 14558,
+      "simulationTime": 5.184965528547764,
+      "status": "normal",
+      "step": 9,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V1",
+            "frame": 14558,
+            "speedMps": 0.5788864687073152,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14558,
+            "seq": 9,
+            "speedMps": 0.5064331263431062,
+            "timestampMs": 5135,
+            "vutId": "V1",
+            "x": -78.7010498046875,
+            "y": -57.17013168334961,
+            "yawDeg": -15.505568504333496
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V1",
+            "followingDistanceM": 6.7596,
+            "frame": 14558,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09123370051383972,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09123369870016121,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.421113531292685,
+          "speedMps": 0.5788864687073152,
+          "vutId": "V1",
+          "vx": 0.5611571073532104,
+          "vy": -0.1421697735786438,
+          "vz": -0.0027044867165386677,
+          "x": -78.67446899414062,
+          "y": -57.1768798828125,
+          "yawDeg": -15.480902671813965,
+          "z": 0.005532579962164164
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V2",
+            "frame": 14558,
+            "speedMps": 0.22039777004408928,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14558,
+            "seq": 9,
+            "speedMps": 0.19288745374319624,
+            "timestampMs": 5135,
+            "vutId": "V2",
+            "x": -92.96025848388672,
+            "y": -48.28462219238281,
+            "yawDeg": -48.47188949584961
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V2",
+            "followingDistanceM": 6.2893,
+            "frame": 14558,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09007466584444046,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09007466684458149,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.779602229955911,
+          "speedMps": 0.22039777004408928,
+          "vutId": "V2",
+          "vx": 0.15333141386508942,
+          "vy": -0.15831820666790009,
+          "vz": -0.010859212838113308,
+          "x": -92.9530029296875,
+          "y": -48.29214096069336,
+          "yawDeg": -48.45384979248047,
+          "z": 0.01897977851331234
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V3",
+            "frame": 14558,
+            "speedMps": 0.5773336327761757,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14558,
+            "seq": 9,
+            "speedMps": 0.505799743025377,
+            "timestampMs": 5135,
+            "vutId": "V3",
+            "x": -101.3586196899414,
+            "y": -32.948848724365234,
+            "yawDeg": -73.76761627197266
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V3",
+            "followingDistanceM": 6.7587,
+            "frame": 14558,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06879295408725739,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06879295207621844,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.422666367223824,
+          "speedMps": 0.5773336327761757,
+          "vutId": "V3",
+          "vx": 0.1704981029033661,
+          "vy": -0.5515836477279663,
+          "vz": 0.004252448212355375,
+          "x": -101.35055541992188,
+          "y": -32.974998474121094,
+          "yawDeg": -73.74918365478516,
+          "z": -0.08725524693727493
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V4",
+            "frame": 14558,
+            "speedMps": 0.22048666030857864,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14558,
+            "seq": 9,
+            "speedMps": 0.19297378414641492,
+            "timestampMs": 5135,
+            "vutId": "V4",
+            "x": -103.17826080322266,
+            "y": -14.471783638000488,
+            "yawDeg": -89.3145751953125
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V4",
+            "followingDistanceM": 6.2895,
+            "frame": 14558,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14558.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.02395104430615902,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.023951045189906373,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.779513339691421,
+          "speedMps": 0.22048666030857864,
+          "vutId": "V4",
+          "vx": 0.00537498202174902,
+          "vy": -0.22042113542556763,
+          "vz": -0.003803033847361803,
+          "x": -103.17801666259766,
+          "y": -14.482222557067871,
+          "yawDeg": -89.30937957763672,
+          "z": -0.0604623518884182
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14560,
+      "injection": null,
+      "inputFrame": 14559,
+      "simulationTime": 5.234965529292822,
+      "status": "normal",
+      "step": 10,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V1",
+            "frame": 14559,
+            "speedMps": 0.6513494891851449,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14559,
+            "seq": 10,
+            "speedMps": 0.5788864687073152,
+            "timestampMs": 5185,
+            "vutId": "V1",
+            "x": -78.67446899414062,
+            "y": -57.1768798828125,
+            "yawDeg": -15.480902671813965
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V1",
+            "followingDistanceM": 6.8683,
+            "frame": 14559,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09160884469747543,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09160884238144265,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.348650510814855,
+          "speedMps": 0.6513494891851449,
+          "vutId": "V1",
+          "vx": 0.631493091583252,
+          "vy": -0.15960147976875305,
+          "vz": -0.0034735011868178844,
+          "x": -78.64437866210938,
+          "y": -57.184505462646484,
+          "yawDeg": -15.452760696411133,
+          "z": 0.005374261178076267
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V2",
+            "frame": 14559,
+            "speedMps": 0.2478864971244021,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14559,
+            "seq": 10,
+            "speedMps": 0.22039777004408928,
+            "timestampMs": 5185,
+            "vutId": "V2",
+            "x": -92.9530029296875,
+            "y": -48.29214096069336,
+            "yawDeg": -48.45384979248047
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V2",
+            "followingDistanceM": 6.3306,
+            "frame": 14559,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08996071666479111,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08996071814904166,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.752113502875598,
+          "speedMps": 0.2478864971244021,
+          "vutId": "V2",
+          "vx": 0.17250093817710876,
+          "vy": -0.17802006006240845,
+          "vz": -0.010074892081320286,
+          "x": -92.94478607177734,
+          "y": -48.30064392089844,
+          "yawDeg": -48.43354034423828,
+          "z": 0.018451960757374763
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V3",
+            "frame": 14559,
+            "speedMps": 0.6487413573281888,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14559,
+            "seq": 10,
+            "speedMps": 0.5773336327761757,
+            "timestampMs": 5185,
+            "vutId": "V3",
+            "x": -101.35055541992188,
+            "y": -32.974998474121094,
+            "yawDeg": -73.74918365478516
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V3",
+            "followingDistanceM": 6.866,
+            "frame": 14559,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06907181441783905,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06907181149453046,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.351258642671811,
+          "speedMps": 0.6487413573281888,
+          "vutId": "V3",
+          "vx": 0.19190624356269836,
+          "vy": -0.619707465171814,
+          "vz": 0.004875626415014267,
+          "x": -101.34143829345703,
+          "y": -33.00455856323242,
+          "yawDeg": -73.7281723022461,
+          "z": -0.08702609688043594
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V4",
+            "frame": 14559,
+            "speedMps": 0.24798483801501592,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14559,
+            "seq": 10,
+            "speedMps": 0.22048666030857864,
+            "timestampMs": 5185,
+            "vutId": "V4",
+            "x": -103.17801666259766,
+            "y": -14.482222557067871,
+            "yawDeg": -89.30937957763672
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V4",
+            "followingDistanceM": 6.3307,
+            "frame": 14559,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14559.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.023805275559425354,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02380527513446501,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.752015161984984,
+          "speedMps": 0.24798483801501592,
+          "vutId": "V4",
+          "vx": 0.006039858795702457,
+          "vy": -0.247911274433136,
+          "vz": -0.007976674474775791,
+          "x": -103.17774200439453,
+          "y": -14.494039535522461,
+          "yawDeg": -89.30357360839844,
+          "z": -0.06078476086258888
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14561,
+      "injection": null,
+      "inputFrame": 14560,
+      "simulationTime": 5.28496553003788,
+      "status": "normal",
+      "step": 11,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V1",
+            "frame": 14560,
+            "speedMps": 0.7238363705035182,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14560,
+            "seq": 11,
+            "speedMps": 0.6513494891851449,
+            "timestampMs": 5235,
+            "vutId": "V1",
+            "x": -78.64437866210938,
+            "y": -57.184505462646484,
+            "yawDeg": -15.452760696411133
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V1",
+            "followingDistanceM": 6.977,
+            "frame": 14560,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09203090518712997,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09203090764871108,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.276163629496482,
+          "speedMps": 0.7238363705035182,
+          "vutId": "V1",
+          "vx": 0.701908528804779,
+          "vy": -0.17681489884853363,
+          "vz": -0.004039211198687553,
+          "x": -78.61076354980469,
+          "y": -57.1929931640625,
+          "yawDeg": -15.421082496643066,
+          "z": 0.005183360539376736
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V2",
+            "frame": 14560,
+            "speedMps": 0.27536563957455734,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14560,
+            "seq": 11,
+            "speedMps": 0.2478864971244021,
+            "timestampMs": 5235,
+            "vutId": "V2",
+            "x": -92.94478607177734,
+            "y": -48.30064392089844,
+            "yawDeg": -48.43354034423828
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V2",
+            "followingDistanceM": 6.3718,
+            "frame": 14560,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08982953429222107,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08982953279659603,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.724634360425442,
+          "speedMps": 0.27536563957455734,
+          "vutId": "V2",
+          "vx": 0.19176210463047028,
+          "vy": -0.19761966168880463,
+          "vz": -0.00784315075725317,
+          "x": -92.93561553955078,
+          "y": -48.31013488769531,
+          "yawDeg": -48.41093826293945,
+          "z": 0.018009213730692863
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V3",
+            "frame": 14560,
+            "speedMps": 0.7200267731186867,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14560,
+            "seq": 11,
+            "speedMps": 0.6487413573281888,
+            "timestampMs": 5235,
+            "vutId": "V3",
+            "x": -101.34143829345703,
+            "y": -33.00455856323242,
+            "yawDeg": -73.7281723022461
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V3",
+            "followingDistanceM": 6.9731,
+            "frame": 14560,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06938959658145905,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06938959767133351,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.279973226881314,
+          "speedMps": 0.7200267731186867,
+          "vutId": "V3",
+          "vx": 0.21331018209457397,
+          "vy": -0.6877043843269348,
+          "vz": 0.00576220965012908,
+          "x": -101.33125305175781,
+          "y": -33.03752136230469,
+          "yawDeg": -73.70459747314453,
+          "z": -0.08675740659236908
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V4",
+            "frame": 14560,
+            "speedMps": 0.2754696675126447,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14560,
+            "seq": 11,
+            "speedMps": 0.24798483801501592,
+            "timestampMs": 5235,
+            "vutId": "V4",
+            "x": -103.17774200439453,
+            "y": -14.494039535522461,
+            "yawDeg": -89.30357360839844
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V4",
+            "followingDistanceM": 6.372,
+            "frame": 14560,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14560.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.02364429086446762,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.023644290504838406,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.7245303324873555,
+          "speedMps": 0.2754696675126447,
+          "vutId": "V4",
+          "vx": 0.006650623399764299,
+          "vy": -0.2753893733024597,
+          "vz": -0.009475278668105602,
+          "x": -103.17742919921875,
+          "y": -14.507235527038574,
+          "yawDeg": -89.29718780517578,
+          "z": -0.061237115412950516
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14562,
+      "injection": null,
+      "inputFrame": 14561,
+      "simulationTime": 5.334965530782938,
+      "status": "normal",
+      "step": 12,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V1",
+            "frame": 14561,
+            "speedMps": 0.7963116270808245,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14561,
+            "seq": 12,
+            "speedMps": 0.7238363705035182,
+            "timestampMs": 5285,
+            "vutId": "V1",
+            "x": -78.61076354980469,
+            "y": -57.1929931640625,
+            "yawDeg": -15.421082496643066
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V1",
+            "followingDistanceM": 7.0858,
+            "frame": 14561,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09250029921531677,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09250029968193012,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.203688372919175,
+          "speedMps": 0.7963116270808245,
+          "vutId": "V1",
+          "vx": 0.7723395228385925,
+          "vy": -0.1939171701669693,
+          "vz": -0.004424924962222576,
+          "x": -78.57362365722656,
+          "y": -57.20233917236328,
+          "yawDeg": -15.385892868041992,
+          "z": 0.004969485104084015
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V2",
+            "frame": 14561,
+            "speedMps": 0.30282522649992877,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14561,
+            "seq": 12,
+            "speedMps": 0.27536563957455734,
+            "timestampMs": 5285,
+            "vutId": "V2",
+            "x": -92.93561553955078,
+            "y": -48.31013488769531,
+            "yawDeg": -48.41093826293945
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V2",
+            "followingDistanceM": 6.413,
+            "frame": 14561,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0896870419383049,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08968704321994661,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.6971747735000715,
+          "speedMps": 0.30282522649992877,
+          "vutId": "V2",
+          "vx": 0.21094200015068054,
+          "vy": -0.21727077662944794,
+          "vz": -0.004998426418751478,
+          "x": -92.92548370361328,
+          "y": -48.32060241699219,
+          "yawDeg": -48.38606262207031,
+          "z": 0.017699215561151505
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V3",
+            "frame": 14561,
+            "speedMps": 0.7912036496645308,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14561,
+            "seq": 12,
+            "speedMps": 0.7200267731186867,
+            "timestampMs": 5285,
+            "vutId": "V3",
+            "x": -101.33125305175781,
+            "y": -33.03752136230469,
+            "yawDeg": -73.70459747314453
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V3",
+            "followingDistanceM": 7.08,
+            "frame": 14561,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.06974298506975174,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.06974298858570538,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.2087963503354695,
+          "speedMps": 0.7912036496645308,
+          "vutId": "V3",
+          "vx": 0.23485241830348969,
+          "vy": -0.7555445432662964,
+          "vz": 0.00674812775105238,
+          "x": -101.31998443603516,
+          "y": -33.073890686035156,
+          "yawDeg": -73.67843627929688,
+          "z": -0.08644089102745056
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V4",
+            "frame": 14561,
+            "speedMps": 0.302939739142689,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14561,
+            "seq": 12,
+            "speedMps": 0.2754696675126447,
+            "timestampMs": 5285,
+            "vutId": "V4",
+            "x": -103.17742919921875,
+            "y": -14.507235527038574,
+            "yawDeg": -89.29718780517578
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V4",
+            "followingDistanceM": 6.4132,
+            "frame": 14561,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14561.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.023463016375899315,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02346301641826587,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.697060260857311,
+          "speedMps": 0.302939739142689,
+          "vutId": "V4",
+          "vx": 0.007316272240132093,
+          "vy": -0.3028513789176941,
+          "vz": -0.008844956755638123,
+          "x": -103.17708587646484,
+          "y": -14.521810531616211,
+          "yawDeg": -89.29021453857422,
+          "z": -0.061700381338596344
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14563,
+      "injection": null,
+      "inputFrame": 14562,
+      "simulationTime": 5.384965531527996,
+      "status": "normal",
+      "step": 13,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V1",
+            "frame": 14562,
+            "speedMps": 0.8687827598011134,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14562,
+            "seq": 13,
+            "speedMps": 0.7963116270808245,
+            "timestampMs": 5335,
+            "vutId": "V1",
+            "x": -78.57362365722656,
+            "y": -57.20233917236328,
+            "yawDeg": -15.385892868041992
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V1",
+            "followingDistanceM": 7.1945,
+            "frame": 14562,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09301848709583282,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09301848417482769,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.131217240198887,
+          "speedMps": 0.8687827598011134,
+          "vutId": "V1",
+          "vx": 0.842793881893158,
+          "vy": -0.2109074592590332,
+          "vz": -0.004699172917753458,
+          "x": -78.53295135498047,
+          "y": -57.21253204345703,
+          "yawDeg": -15.34714412689209,
+          "z": 0.004740071948617697
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V2",
+            "frame": 14562,
+            "speedMps": 0.33027520431118673,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14562,
+            "seq": 13,
+            "speedMps": 0.30282522649992877,
+            "timestampMs": 5335,
+            "vutId": "V2",
+            "x": -92.92548370361328,
+            "y": -48.32060241699219,
+            "yawDeg": -48.38606262207031
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V2",
+            "followingDistanceM": 6.4542,
+            "frame": 14562,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08952820301055908,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08952820232489445,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.669724795688813,
+          "speedMps": 0.33027520431118673,
+          "vutId": "V2",
+          "vx": 0.23021554946899414,
+          "vy": -0.23681746423244476,
+          "vz": -0.002240266650915146,
+          "x": -92.91439056396484,
+          "y": -48.33205032348633,
+          "yawDeg": -48.35893630981445,
+          "z": 0.017531508579850197
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V3",
+            "frame": 14562,
+            "speedMps": 0.8622972405878054,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14562,
+            "seq": 13,
+            "speedMps": 0.7912036496645308,
+            "timestampMs": 5335,
+            "vutId": "V3",
+            "x": -101.31998443603516,
+            "y": -33.073890686035156,
+            "yawDeg": -73.67843627929688
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V3",
+            "followingDistanceM": 7.1868,
+            "frame": 14562,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.07013161480426788,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.07013161453593153,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.1377027594121945,
+          "speedMps": 0.8622972405878054,
+          "vutId": "V3",
+          "vx": 0.2565322816371918,
+          "vy": -0.8232543468475342,
+          "vz": 0.007720751687884331,
+          "x": -101.3076400756836,
+          "y": -33.113651275634766,
+          "yawDeg": -73.64965057373047,
+          "z": -0.08607542514801025
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V4",
+            "frame": 14562,
+            "speedMps": 0.33039642013362275,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14562,
+            "seq": 13,
+            "speedMps": 0.302939739142689,
+            "timestampMs": 5335,
+            "vutId": "V4",
+            "x": -103.17708587646484,
+            "y": -14.521810531616211,
+            "yawDeg": -89.29021453857422
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V4",
+            "followingDistanceM": 6.4544,
+            "frame": 14562,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14562.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.02326703444123268,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02326703445483219,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.6696035798663775,
+          "speedMps": 0.33039642013362275,
+          "vutId": "V4",
+          "vx": 0.007925675250589848,
+          "vy": -0.33030134439468384,
+          "vz": -0.006837425287812948,
+          "x": -103.17671203613281,
+          "y": -14.537761688232422,
+          "yawDeg": -89.28265380859375,
+          "z": -0.06208924949169159
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14564,
+      "injection": null,
+      "inputFrame": 14563,
+      "simulationTime": 5.434965532273054,
+      "status": "normal",
+      "step": 14,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V1",
+            "frame": 14563,
+            "speedMps": 0.9412614472719111,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14563,
+            "seq": 14,
+            "speedMps": 0.8687827598011134,
+            "timestampMs": 5385,
+            "vutId": "V1",
+            "x": -78.53295135498047,
+            "y": -57.21253204345703,
+            "yawDeg": -15.34714412689209
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V1",
+            "followingDistanceM": 7.3032,
+            "frame": 14563,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09358613193035126,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09358613094917922,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.058738552728089,
+          "speedMps": 0.9412614472719111,
+          "vutId": "V1",
+          "vx": 0.9133177995681763,
+          "vy": -0.22764821350574493,
+          "vz": -0.004953555762767792,
+          "x": -78.4887466430664,
+          "y": -57.223567962646484,
+          "yawDeg": -15.304792404174805,
+          "z": 0.00449764309450984
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V2",
+            "frame": 14563,
+            "speedMps": 0.35771057753246466,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14563,
+            "seq": 14,
+            "speedMps": 0.33027520431118673,
+            "timestampMs": 5385,
+            "vutId": "V2",
+            "x": -92.91439056396484,
+            "y": -48.33205032348633,
+            "yawDeg": -48.35893630981445
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V2",
+            "followingDistanceM": 6.4954,
+            "frame": 14563,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08935923129320145,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08935923352176078,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.6422894224675355,
+          "speedMps": 0.35771057753246466,
+          "vutId": "V2",
+          "vx": 0.24947823584079742,
+          "vy": -0.2563541829586029,
+          "vz": -2.5472640118096024e-05,
+          "x": -92.90234375,
+          "y": -48.344478607177734,
+          "yawDeg": -48.32957077026367,
+          "z": 0.017487438395619392
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V3",
+            "frame": 14563,
+            "speedMps": 0.9331420658298825,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14563,
+            "seq": 14,
+            "speedMps": 0.8622972405878054,
+            "timestampMs": 5385,
+            "vutId": "V3",
+            "x": -101.3076400756836,
+            "y": -33.113651275634766,
+            "yawDeg": -73.64965057373047
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V3",
+            "followingDistanceM": 7.2934,
+            "frame": 14563,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.07055965811014175,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.07055966171379963,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.066857934170118,
+          "speedMps": 0.9331420658298825,
+          "vutId": "V3",
+          "vx": 0.2781812846660614,
+          "vy": -0.8907127976417542,
+          "vz": 0.008937320671975613,
+          "x": -101.2942123413086,
+          "y": -33.15679168701172,
+          "yawDeg": -73.6181640625,
+          "z": -0.08565404266119003
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V4",
+            "frame": 14563,
+            "speedMps": 0.35783827954378306,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14563,
+            "seq": 14,
+            "speedMps": 0.33039642013362275,
+            "timestampMs": 5385,
+            "vutId": "V4",
+            "x": -103.17671203613281,
+            "y": -14.537761688232422,
+            "yawDeg": -89.28265380859375
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V4",
+            "followingDistanceM": 6.4956,
+            "frame": 14563,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14563.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.023052509874105453,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.023052510096877865,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.642161720456217,
+          "speedMps": 0.35783827954378306,
+          "vutId": "V4",
+          "vx": 0.00859021209180355,
+          "vy": -0.35773515701293945,
+          "vz": -0.004211969207972288,
+          "x": -103.17631530761719,
+          "y": -14.555086135864258,
+          "yawDeg": -89.27452087402344,
+          "z": -0.06235705316066742
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14565,
+      "injection": null,
+      "inputFrame": 14564,
+      "simulationTime": 5.484965533018112,
+      "status": "normal",
+      "step": 15,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V1",
+            "frame": 14564,
+            "speedMps": 1.013729819210485,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14564,
+            "seq": 15,
+            "speedMps": 0.9412614472719111,
+            "timestampMs": 5435,
+            "vutId": "V1",
+            "x": -78.4887466430664,
+            "y": -57.223567962646484,
+            "yawDeg": -15.304792404174805
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V1",
+            "followingDistanceM": 7.4119,
+            "frame": 14564,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09420411288738251,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09420411358449628,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.986270180789515,
+          "speedMps": 1.013729819210485,
+          "vutId": "V1",
+          "vx": 0.983870267868042,
+          "vy": -0.24422825872898102,
+          "vz": -0.005215902347117662,
+          "x": -78.44100952148438,
+          "y": -57.23543167114258,
+          "yawDeg": -15.258787155151367,
+          "z": 0.004242267459630966
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V2",
+            "frame": 14564,
+            "speedMps": 0.3851324344436858,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14564,
+            "seq": 15,
+            "speedMps": 0.35771057753246466,
+            "timestampMs": 5435,
+            "vutId": "V2",
+            "x": -92.90234375,
+            "y": -48.344478607177734,
+            "yawDeg": -48.32957077026367
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V2",
+            "followingDistanceM": 6.5366,
+            "frame": 14564,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0891764909029007,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08917648898254721,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.614867565556314,
+          "speedMps": 0.3851324344436858,
+          "vutId": "V2",
+          "vx": 0.26873156428337097,
+          "vy": -0.2758810222148895,
+          "vz": 0.001416606828570366,
+          "x": -92.88932800292969,
+          "y": -48.35788345336914,
+          "yawDeg": -48.29798126220703,
+          "z": 0.017532270401716232
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V3",
+            "frame": 14564,
+            "speedMps": 1.0038301162422725,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14564,
+            "seq": 15,
+            "speedMps": 0.9331420658298825,
+            "timestampMs": 5435,
+            "vutId": "V3",
+            "x": -101.2942123413086,
+            "y": -33.15679168701172,
+            "yawDeg": -73.6181640625
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V3",
+            "followingDistanceM": 7.3997,
+            "frame": 14564,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.07101953774690628,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.07101954145525169,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.9961698837577275,
+          "speedMps": 1.0038301162422725,
+          "vutId": "V3",
+          "vx": 0.2999272346496582,
+          "vy": -0.9579762816429138,
+          "vz": 0.010137776844203472,
+          "x": -101.27970123291016,
+          "y": -33.20328903198242,
+          "yawDeg": -73.58394622802734,
+          "z": -0.08517251163721085
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V4",
+            "frame": 14564,
+            "speedMps": 0.38526676063204296,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14564,
+            "seq": 15,
+            "speedMps": 0.35783827954378306,
+            "timestampMs": 5435,
+            "vutId": "V4",
+            "x": -103.17631530761719,
+            "y": -14.555086135864258,
+            "yawDeg": -89.27452087402344
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V4",
+            "followingDistanceM": 6.5368,
+            "frame": 14564,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14564.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.02282356657087803,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.022823566446131538,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.614733239367957,
+          "speedMps": 0.38526676063204296,
+          "vutId": "V4",
+          "vx": 0.00919872336089611,
+          "vy": -0.38515692949295044,
+          "vz": -0.0016020297771319747,
+          "x": -103.1758804321289,
+          "y": -14.57378101348877,
+          "yawDeg": -89.2658462524414,
+          "z": -0.06249168887734413
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14566,
+      "injection": null,
+      "inputFrame": 14565,
+      "simulationTime": 5.53496553376317,
+      "status": "normal",
+      "step": 16,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V1",
+            "frame": 14565,
+            "speedMps": 1.0861708226627207,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14565,
+            "seq": 16,
+            "speedMps": 1.013729819210485,
+            "timestampMs": 5485,
+            "vutId": "V1",
+            "x": -78.44100952148438,
+            "y": -57.23543167114258,
+            "yawDeg": -15.258787155151367
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V1",
+            "followingDistanceM": 7.5206,
+            "frame": 14565,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09487146884202957,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09487146809241076,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.913829177337279,
+          "speedMps": 1.0861708226627207,
+          "vutId": "V1",
+          "vx": 1.0544381141662598,
+          "vy": -0.26062870025634766,
+          "vz": -0.005466651637107134,
+          "x": -78.38973999023438,
+          "y": -57.24811553955078,
+          "yawDeg": -15.208982467651367,
+          "z": 0.003973853308707476
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V2",
+            "frame": 14565,
+            "speedMps": 0.4125399495437079,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14565,
+            "seq": 16,
+            "speedMps": 0.3851324344436858,
+            "timestampMs": 5485,
+            "vutId": "V2",
+            "x": -92.88932800292969,
+            "y": -48.35788345336914,
+            "yawDeg": -48.29798126220703
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V2",
+            "followingDistanceM": 6.5777,
+            "frame": 14565,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08898206800222397,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08898206690064692,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.587460050456292,
+          "speedMps": 0.4125399495437079,
+          "vutId": "V2",
+          "vx": 0.2879955768585205,
+          "vy": -0.29537731409072876,
+          "vz": 0.0020655631087720394,
+          "x": -92.87535858154297,
+          "y": -48.37226486206055,
+          "yawDeg": -48.264163970947266,
+          "z": 0.017626004293560982
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V3",
+            "frame": 14565,
+            "speedMps": 1.0743065397210156,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14565,
+            "seq": 16,
+            "speedMps": 1.0038301162422725,
+            "timestampMs": 5485,
+            "vutId": "V3",
+            "x": -101.27970123291016,
+            "y": -33.20328903198242,
+            "yawDeg": -73.58394622802734
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V3",
+            "followingDistanceM": 7.5057,
+            "frame": 14565,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.07151535153388977,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.07151535141110388,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.925693460278985,
+          "speedMps": 1.0743065397210156,
+          "vutId": "V3",
+          "vx": 0.3217674195766449,
+          "vy": -1.0249879360198975,
+          "vz": 0.011427517049014568,
+          "x": -101.26409149169922,
+          "y": -33.253135681152344,
+          "yawDeg": -73.54690551757812,
+          "z": -0.08462807536125183
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V4",
+            "frame": 14565,
+            "speedMps": 0.41268145719666827,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14565,
+            "seq": 16,
+            "speedMps": 0.38526676063204296,
+            "timestampMs": 5485,
+            "vutId": "V4",
+            "x": -103.1758804321289,
+            "y": -14.57378101348877,
+            "yawDeg": -89.2658462524414
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V4",
+            "followingDistanceM": 6.5779,
+            "frame": 14565,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14565.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.022579029202461243,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02257902947480378,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.587318542803332,
+          "speedMps": 0.41268145719666827,
+          "vutId": "V4",
+          "vx": 0.009962898679077625,
+          "vy": -0.41256117820739746,
+          "vz": 0.0005385208060033619,
+          "x": -103.1754150390625,
+          "y": -14.593844413757324,
+          "yawDeg": -89.25675201416016,
+          "z": -0.06250781565904617
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14567,
+      "injection": null,
+      "inputFrame": 14566,
+      "simulationTime": 5.584965534508228,
+      "status": "normal",
+      "step": 17,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V1",
+            "frame": 14566,
+            "speedMps": 1.1586133039058195,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14566,
+            "seq": 17,
+            "speedMps": 1.0861708226627207,
+            "timestampMs": 5535,
+            "vutId": "V1",
+            "x": -78.38973999023438,
+            "y": -57.24811553955078,
+            "yawDeg": -15.208982467651367
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V1",
+            "followingDistanceM": 7.6293,
+            "frame": 14566,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09558950364589691,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.0955895007709854,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.8413866960941805,
+          "speedMps": 1.1586133039058195,
+          "vutId": "V1",
+          "vx": 1.1250648498535156,
+          "vy": -0.27679210901260376,
+          "vz": -0.0057550715282559395,
+          "x": -78.33494567871094,
+          "y": -57.2616081237793,
+          "yawDeg": -15.155414581298828,
+          "z": 0.0036921172868460417
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V2",
+            "frame": 14566,
+            "speedMps": 0.43994837855575936,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14566,
+            "seq": 17,
+            "speedMps": 0.4125399495437079,
+            "timestampMs": 5535,
+            "vutId": "V2",
+            "x": -92.87535858154297,
+            "y": -48.37226486206055,
+            "yawDeg": -48.264163970947266
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V2",
+            "followingDistanceM": 6.6188,
+            "frame": 14566,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08877440541982651,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.0887744029306281,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.560051621444241,
+          "speedMps": 0.43994837855575936,
+          "vutId": "V2",
+          "vx": 0.30734047293663025,
+          "vy": -0.3147958219051361,
+          "vz": 0.0020260619930922985,
+          "x": -92.86042785644531,
+          "y": -48.38762283325195,
+          "yawDeg": -48.22815704345703,
+          "z": 0.017731785774230957
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V3",
+            "frame": 14566,
+            "speedMps": 1.1447660828849486,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14566,
+            "seq": 17,
+            "speedMps": 1.0743065397210156,
+            "timestampMs": 5535,
+            "vutId": "V3",
+            "x": -101.26409149169922,
+            "y": -33.253135681152344,
+            "yawDeg": -73.54690551757812
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V3",
+            "followingDistanceM": 7.6115,
+            "frame": 14566,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.07204411923885345,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.07204411702937924,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.855233917115052,
+          "speedMps": 1.1447660828849486,
+          "vutId": "V3",
+          "vx": 0.3437853157520294,
+          "vy": -1.0919253826141357,
+          "vz": 0.012442274019122124,
+          "x": -101.24738311767578,
+          "y": -33.30632400512695,
+          "yawDeg": -73.507080078125,
+          "z": -0.0840241014957428
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V4",
+            "frame": 14566,
+            "speedMps": 0.44007631100946504,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14566,
+            "seq": 17,
+            "speedMps": 0.41268145719666827,
+            "timestampMs": 5535,
+            "vutId": "V4",
+            "x": -103.1754150390625,
+            "y": -14.593844413757324,
+            "yawDeg": -89.25675201416016
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V4",
+            "followingDistanceM": 6.619,
+            "frame": 14566,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14566.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.02231961116194725,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.022319611898506675,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.559923688990535,
+          "speedMps": 0.44007631100946504,
+          "vutId": "V4",
+          "vx": 0.010532350279390812,
+          "vy": -0.43995025753974915,
+          "vz": 0.0019794844556599855,
+          "x": -103.17491912841797,
+          "y": -14.615275382995605,
+          "yawDeg": -89.24713897705078,
+          "z": -0.06243642419576645
+        }
+      ]
+    },
+    {
+      "alerts": [],
+      "frame": 14568,
+      "injection": null,
+      "inputFrame": 14567,
+      "simulationTime": 5.634965535253286,
+      "status": "normal",
+      "step": 18,
+      "vehicles": [
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V1",
+            "frame": 14567,
+            "speedMps": 1.2310025423013562,
+            "vutId": "V1"
+          },
+          "acknowledged": true,
+          "actorId": 25,
+          "bsm": {
+            "frame": 14567,
+            "seq": 18,
+            "speedMps": 1.1586133039058195,
+            "timestampMs": 5585,
+            "vutId": "V1",
+            "x": -78.33494567871094,
+            "y": -57.2616081237793,
+            "yawDeg": -15.155414581298828
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V1",
+            "followingDistanceM": 7.7379,
+            "frame": 14567,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V1",
+            "priority": 1,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V1"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.09636189043521881,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.09636188942818935,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.768997457698644,
+          "speedMps": 1.2310025423013562,
+          "vutId": "V1",
+          "vx": 1.1957134008407593,
+          "vy": -0.29263752698898315,
+          "vz": -0.0059766387566924095,
+          "x": -78.276611328125,
+          "y": -57.27589797973633,
+          "yawDeg": -15.098026275634766,
+          "z": 0.003397576743736863
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V2",
+            "frame": 14567,
+            "speedMps": 0.46742897690562957,
+            "vutId": "V2"
+          },
+          "acknowledged": true,
+          "actorId": 26,
+          "bsm": {
+            "frame": 14567,
+            "seq": 18,
+            "speedMps": 0.43994837855575936,
+            "timestampMs": 5585,
+            "vutId": "V2",
+            "x": -92.86042785644531,
+            "y": -48.38762283325195,
+            "yawDeg": -48.22815704345703
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V2",
+            "followingDistanceM": 6.6599,
+            "frame": 14567,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V2",
+            "priority": 2,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V2"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.08856011182069778,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.08856011305109227,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.532571023094371,
+          "speedMps": 0.46742897690562957,
+          "vutId": "V2",
+          "vx": 0.3267580270767212,
+          "vy": -0.3342439830303192,
+          "vz": 0.001469201990403235,
+          "x": -92.84452819824219,
+          "y": -48.403953552246094,
+          "yawDeg": -48.189857482910156,
+          "z": 0.017819615080952644
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V3",
+            "frame": 14567,
+            "speedMps": 1.2151560485718944,
+            "vutId": "V3"
+          },
+          "acknowledged": true,
+          "actorId": 27,
+          "bsm": {
+            "frame": 14567,
+            "seq": 18,
+            "speedMps": 1.1447660828849486,
+            "timestampMs": 5585,
+            "vutId": "V3",
+            "x": -101.24738311767578,
+            "y": -33.30632400512695,
+            "yawDeg": -73.507080078125
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V3",
+            "followingDistanceM": 7.7171,
+            "frame": 14567,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V3",
+            "priority": 3,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V3"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.07260632514953613,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.07260632383041143,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -4.784843951428106,
+          "speedMps": 1.2151560485718944,
+          "vutId": "V3",
+          "vx": 0.3659514784812927,
+          "vy": -1.1587423086166382,
+          "vz": 0.013113908469676971,
+          "x": -101.22956848144531,
+          "y": -33.36286163330078,
+          "yawDeg": -73.46446228027344,
+          "z": -0.08338430523872375
+        },
+        {
+          "ack": {
+            "applied": true,
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V4",
+            "frame": 14567,
+            "speedMps": 0.46743469499130846,
+            "vutId": "V4"
+          },
+          "acknowledged": true,
+          "actorId": 28,
+          "bsm": {
+            "frame": 14567,
+            "seq": 18,
+            "speedMps": 0.44007631100946504,
+            "timestampMs": 5585,
+            "vutId": "V4",
+            "x": -103.17491912841797,
+            "y": -14.615275382995605,
+            "yawDeg": -89.24713897705078
+          },
+          "command": {
+            "action": "proceed",
+            "commandId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V4",
+            "followingDistanceM": 6.6601,
+            "frame": 14567,
+            "id": "64d38fe4-17b9-46ed-8368-ac5bbb468d33.14567.V4",
+            "priority": 4,
+            "reason": "clear",
+            "routeOffsetM": 0.0,
+            "targetSpeedMps": 6.0,
+            "vutId": "V4"
+          },
+          "control": {
+            "brake": 0.0,
+            "steer": 0.022046955302357674,
+            "throttle": 0.44999998807907104
+          },
+          "requestedControl": {
+            "brake": 0.0,
+            "steer": 0.02204695490367281,
+            "throttle": 0.45
+          },
+          "requestedLaneOffsetM": 0.0,
+          "speedErrorMps": -5.532565305008691,
+          "speedMps": 0.46743469499130846,
+          "vutId": "V4",
+          "vx": 0.011179757304489613,
+          "vy": -0.46730098128318787,
+          "vz": 0.0026853226590901613,
+          "x": -103.17438507080078,
+          "y": -14.638072967529297,
+          "yawDeg": -89.23706817626953,
+          "z": -0.062314167618751526
+        }
+      ]
+    }
+  ],
+  "total": 18,
+  "report": {
+    "steps": 18,
+    "commands": 72,
+    "acknowledged": 72,
+    "alerts": 0,
+    "restored": false,
+    "complete": false,
+    "injectionChanged": null,
+    "anomalyDetected": null,
+    "recovered": null,
+    "framesSha256": "f7f2623ff73810c3228daaa8dfcd83a7c82bcfa9185ad0c094e5e0b7b0cba109",
+    "vehicles": [
+      {
+        "vutId": "V1",
+        "actorId": 25,
+        "distanceM": 0.5289838303181897,
+        "speedRmseMps": 5.3977525044776895
+      },
+      {
+        "vutId": "V2",
+        "actorId": 26,
+        "distanceM": 0.20085610030203332,
+        "speedRmseMps": 5.767795452773591
+      },
+      {
+        "vutId": "V3",
+        "actorId": 27,
+        "distanceM": 0.5252452623687717,
+        "speedRmseMps": 5.4018227608749205
+      },
+      {
+        "vutId": "V4",
+        "actorId": 28,
+        "distanceM": 0.20103035813758768,
+        "speedRmseMps": 5.7677171638756475
+      }
+    ],
+    "productionAccepted": false
+  },
+  "simulationSnapshot": {
+    "schemaVersion": "aw-hil.fleet-snapshot/1",
+    "mode": "multi-vut",
+    "taskId": "71fb8996-040b-4c03-a858-91db6d6ef366",
+    "projectId": "3001cdbc-ffdf-46bd-8fd6-0dcc2c0a5d30",
+    "scenarioVersionId": "fleet-map-d3803addd0ff5eb4e66a970809ebeccdfa931fe5c5801f9da83238cec207b5b9",
+    "worldId": "234729314538115528",
+    "gatewayId": "7a6b0840-f785-490e-b764-a93ea0e131a3",
+    "map": {
+      "nativeName": "Carla/Maps/Town10HD_Opt",
+      "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7"
+    },
+    "executionConfig": {
+      "executionTarget": "carla-gateway",
+      "mode": "multi-vut",
+      "bsm": null,
+      "cloudControl": {
+        "steps": 18,
+        "blueprints": [
+          "vehicle.tesla.model3",
+          "vehicle.nissan.patrol",
+          "vehicle.tesla.model3",
+          "vehicle.nissan.patrol"
+        ],
+        "cloudVersion": "aw-hil.cloud-control/1",
+        "policyVersion": "aw-hil.cooperative/1"
+      }
+    },
+    "evaluation": {
+      "id": "aw-hil.fleet-evaluation/1"
+    },
+    "capabilityRegistry": {
+      "version": "2026.12.15.4",
+      "capabilities": [
+        {
+          "id": "B1134",
+          "clause": "B1134",
+          "productPath": "/scenario-editor",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "native-observation",
+          "engineApplication": "绑定现有 CARLA 地图",
+          "readback": "地图名、世界 ID",
+          "limitations": [
+            "四类道路及损坏、施工、积水尚未逐项验证物理或观测影响"
+          ]
+        },
+        {
+          "id": "B1135",
+          "clause": "B1135",
+          "productPath": "/scenario-editor",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "configuration",
+          "engineApplication": "参与者草稿与现有世界分开",
+          "readback": "当前自车身份，不足以确认其他参与者",
+          "limitations": [
+            "缺七类模型、数量、随机种子和违规行为的逐车执行证据"
+          ]
+        },
+        {
+          "id": "B1136",
+          "clause": "B1136",
+          "productPath": "/environments",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "native-observation",
+          "engineApplication": "绑定原生天气",
+          "readback": "天气字段和来源帧",
+          "limitations": [
+            "缺雪、动态路面附着和逐轮接触证据",
+            "轮胎倍率不能证明路面 μ 的六点响应"
+          ]
+        },
+        {
+          "id": "B1137",
+          "clause": "B1137",
+          "productPath": "/sensors",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "native-observation",
+          "engineApplication": "原生通道绑定，支持隔离环境的激光雷达和毫米波雷达算法输入故障",
+          "readback": "传感器身份、代次、原始与注入摘要、延迟实测、冻结来源、覆盖与锁停",
+          "limitations": [
+            "故障仅作用于算法输入，脏污仅模拟激光雷达强度衰减。缺相机故障、六类套件全参数应用与真实标定",
+            "超声几何射线仅为近似观测"
+          ]
+        },
+        {
+          "id": "B1138",
+          "clause": "B1138",
+          "productPath": "/vehicles",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "native-observation",
+          "engineApplication": "Model 3 与 Patrol 原生场景绑定，支持独占质量应用与恢复",
+          "readback": "蓝图、两次质量回读、准备帧及漂移记录",
+          "limitations": [
+            "完整物理档案仍为只读，车体速度夹角不能替代质心侧偏",
+            "缺双车型、双载荷实车标定集及独立留出集"
+          ]
+        },
+        {
+          "id": "B1139",
+          "clause": "B1139",
+          "productPath": "/scenario-editor",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "configuration",
+          "engineApplication": "编辑、保存及标准文件校验",
+          "readback": "场景版本、文件校验结果",
+          "limitations": [
+            "缺两种标准的逐元素执行及保真往返证据"
+          ]
+        },
+        {
+          "id": "B1140",
+          "clause": "B1140",
+          "productPath": "/cloud-control",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "software",
+          "engineApplication": "四辆原生车辆通过本地签名 BSM 接入独立自建云控，按帧执行并确认调度",
+          "readback": "逐车原生身份、输入、下行指令、控制回读、确认、误差与清理证据",
+          "limitations": [
+            "仅限隔离环境，须通过空世界预检。轨迹调整限车道内，缺目标台架长稳和生产验收"
+          ]
+        },
+        {
+          "id": "B1142",
+          "clause": "B1142",
+          "productPath": "/algorithms",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "software",
+          "engineApplication": "版本化在线契约及受限制动插件",
+          "readback": "注册版本、输入输出与超时",
+          "limitations": [
+            "未覆盖任意离线程序和在线开发环境"
+          ]
+        },
+        {
+          "id": "B1145",
+          "clause": "B1145",
+          "productPath": "/algorithms",
+          "version": "2026.12.15.4",
+          "status": "unsupported",
+          "evidenceLevel": "unverified",
+          "engineApplication": "单次绑定一个算法版本",
+          "readback": "没有并行模块回执",
+          "limitations": [
+            "不支持并行算法独立启停"
+          ]
+        },
+        {
+          "id": "B1151",
+          "clause": "B1151",
+          "productPath": "/tasks",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "software",
+          "engineApplication": "独占执行、暂停、停止及未知结果对账",
+          "readback": "租约、命令回执、步耗时及归档状态",
+          "limitations": [
+            "异常自动恢复和持续无丢失尚待长稳验证"
+          ]
+        },
+        {
+          "id": "B1153",
+          "clause": "B1153",
+          "productPath": "/scenarios",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "configuration",
+          "engineApplication": "搜索和绑定场景版本",
+          "readback": "场景哈希与绑定校验",
+          "limitations": [
+            "缺高速、城市、乡村与全部规定工况的实跑覆盖"
+          ]
+        },
+        {
+          "id": "B1166",
+          "clause": "B1166",
+          "productPath": "/resources",
+          "version": "2026.12.15.4",
+          "status": "blocked",
+          "evidenceLevel": "unverified",
+          "engineApplication": "未执行交付硬件帧率验收",
+          "readback": "无目标硬件基准",
+          "limitations": [
+            "需独立验证单场景仿真帧率 ≥60 FPS"
+          ]
+        },
+        {
+          "id": "B1180",
+          "clause": "B1180",
+          "productPath": "/resources",
+          "version": "2026.12.15.4",
+          "status": "blocked",
+          "evidenceLevel": "unverified",
+          "engineApplication": "未执行交付缓存验收",
+          "readback": "无目标存储实测",
+          "limitations": [
+            "缓存读写各 ≤1 ms 须独立取证"
+          ]
+        },
+        {
+          "id": "B1192",
+          "clause": "B1192",
+          "productPath": "/resources",
+          "version": "2026.12.15.4",
+          "status": "blocked",
+          "evidenceLevel": "unverified",
+          "engineApplication": "未执行交付集群验收",
+          "readback": "无跨节点网络实测",
+          "limitations": [
+            "需验证端到端 ≤1 ms 及 80% 负载无丢包、无卡顿"
+          ]
+        },
+        {
+          "id": "B1236",
+          "clause": "B1236",
+          "productPath": "/requirements",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "documentation",
+          "engineApplication": "源码与构建说明",
+          "readback": "版本及测试记录",
+          "limitations": [
+            "缺独立环境复建及运维移交记录"
+          ]
+        },
+        {
+          "id": "B1237",
+          "clause": "B1237",
+          "productPath": "/requirements",
+          "version": "2026.12.15.4",
+          "status": "partial",
+          "evidenceLevel": "documentation",
+          "engineApplication": "可移交模块追踪",
+          "readback": "源文件及接口映射",
+          "limitations": [
+            "关键模块尚未逐项完成交付验收"
+          ]
+        },
+        {
+          "id": "B1238",
+          "clause": "B1238",
+          "productPath": "/requirements",
+          "version": "2026.12.15.4",
+          "status": "blocked",
+          "evidenceLevel": "documentation",
+          "engineApplication": "第三方组件核对",
+          "readback": "依赖清单",
+          "limitations": [
+            "需核准地图、模型、CARLA 和 Unreal 源码许可与移交权"
+          ]
+        }
+      ],
+      "modes": [
+        {
+          "id": "single-ai",
+          "status": "partial",
+          "reason": "软件在环，须通过原生场景和算法预检"
+        },
+        {
+          "id": "multi-vut",
+          "status": "partial",
+          "reason": "仅限隔离环境，须通过空世界预检。轨迹调整限车道内，缺目标台架长稳和生产验收"
+        },
+        {
+          "id": "hil",
+          "status": "blocked",
+          "reason": "未绑定并验证真实控制器及其接口"
+        }
+      ],
+      "productionAccepted": false,
+      "sha256": "3230cd5a415fc33bad99e278c3a3a7f0127ef9ae82659ea765f00851973a4d32"
+    },
+    "productionAccepted": false,
+    "sha256": "d5ca5e45d9ffdfe556a401d686fec0001e6f6640b30e64db08455d9e3a45742b"
+  },
+  "preparation": {
+    "coordinates": "CARLA world metres; +x forward, +y right at zero yaw; clockwise degrees",
+    "frame": 14550,
+    "layout": "same-lane",
+    "preparationTicks": 24,
+    "productionAccepted": false,
+    "simulationTime": 4.734965521842241,
+    "speed": "horizontal m/s",
+    "vehicles": [
+      {
+        "actorId": 25,
+        "blueprint": "vehicle.tesla.model3",
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.0,
+        "vutId": "V1",
+        "vx": 0.0,
+        "vy": 0.0,
+        "vz": 0.0,
+        "x": -78.78974914550781,
+        "y": -57.14740753173828,
+        "yawDeg": -15.58447265625,
+        "z": 0.0045231180265545845
+      },
+      {
+        "actorId": 26,
+        "blueprint": "vehicle.nissan.patrol",
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.0003592893601973684,
+        "vutId": "V2",
+        "vx": 0.00016466002853121608,
+        "vy": -0.00031933668651618063,
+        "vz": 0.02599627524614334,
+        "x": -92.98432922363281,
+        "y": -48.25973892211914,
+        "yawDeg": -48.53475570678711,
+        "z": 0.011807777918875217
+      },
+      {
+        "actorId": 27,
+        "blueprint": "vehicle.tesla.model3",
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.0,
+        "vutId": "V3",
+        "vx": 0.0,
+        "vy": 0.0,
+        "vz": 0.0,
+        "x": -101.38563537597656,
+        "y": -32.8613395690918,
+        "yawDeg": -73.82174682617188,
+        "z": -0.08940733224153519
+      },
+      {
+        "actorId": 28,
+        "blueprint": "vehicle.nissan.patrol",
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.00044096521525529073,
+        "vutId": "V4",
+        "vx": 2.8164269679109566e-05,
+        "vy": -0.00044006487587466836,
+        "vz": 0.012428317219018936,
+        "x": -103.17912292480469,
+        "y": -14.437098503112793,
+        "yawDeg": -89.33302307128906,
+        "z": -0.0689690038561821
+      }
+    ]
+  },
+  "cleanup": {
+    "brakeConfirmed": true,
+    "brakeTicks": 4,
+    "cleanupFrame": 14573,
+    "destroyedActorIds": [
+      28,
+      27,
+      26,
+      25
+    ],
+    "frame": 14572,
+    "restored": false,
+    "vehicles": [
+      {
+        "actorId": 25,
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.012014878558937335,
+        "vutId": "V1"
+      },
+      {
+        "actorId": 26,
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.0016293331848623502,
+        "vutId": "V2"
+      },
+      {
+        "actorId": 27,
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.010733930645636788,
+        "vutId": "V3"
+      },
+      {
+        "actorId": 28,
+        "control": {
+          "brake": 1.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "speedMps": 0.0016176215905306722,
+        "vutId": "V4"
+      }
+    ]
+  }
+}

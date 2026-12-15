@@ -1,6 +1,9 @@
 # Preserve the upstream bytes used by the vehicle model checksum checks.
 docs/models/research-suv-source/* -text
 
+# SHA-256 in the four-VUT reports covers the on-disk JSON bytes, including CRLF.
+docs/verification/cloud-fleet-2026-12-15/**/*.json -text whitespace=cr-at-eol
+
 # Git must copy the runtime model and plugin binaries byte for byte.
 *.glb binary
 *.onnx binary

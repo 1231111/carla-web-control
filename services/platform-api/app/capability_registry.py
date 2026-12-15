@@ -2,8 +2,9 @@
 from copy import deepcopy
 import hashlib
 import json
+import os
 
-VERSION = "2026.12.15.3"
+VERSION = "2026.12.15.4"
 _STATUS = {"supported", "partial", "unsupported", "blocked"}
 
 
@@ -37,8 +38,8 @@ _ENTRIES = [
            "编辑、保存及标准文件校验", "场景版本、文件校验结果",
            "缺两种标准的逐元素执行及保真往返证据"),
     _entry("B1140", "/cloud-control", "blocked", "unverified",
-           "未开放多车任务写入", "无四车执行回执",
-           "自建云控与四辆真实 VUT 尚未完成隔离闭环验证"),
+           "自建云控与独占四车仿真网关", "未部署时禁止写入",
+           "须显式部署隔离云控与专用 CARLA 网关，单车会话禁止注入"),
     _entry("B1142", "/algorithms", "partial", "software",
            "版本化在线契约及受限制动插件", "注册版本、输入输出与超时",
            "未覆盖任意离线程序和在线开发环境"),
@@ -68,6 +69,11 @@ _ENTRIES = [
 def registry_snapshot():
     entries = deepcopy(_ENTRIES)
     by_id = {entry["id"]: entry for entry in entries}
+    if os.environ.get("AW_HIL_ENABLE_FLEET") == "1":
+        by_id["B1140"].update(status="partial", evidenceLevel="software",
+            engineApplication="四辆原生车辆通过本地签名 BSM 接入独立自建云控，按帧执行并确认调度",
+            readback="逐车原生身份、输入、下行指令、控制回读、确认、误差与清理证据",
+            limitations=["仅限隔离环境，须通过空世界预检。轨迹调整限车道内，缺目标台架长稳和生产验收"])
     modes = [
         {"id": "single-ai", "status": "partial", "reason": "软件在环，须通过原生场景和算法预检"},
         {"id": "multi-vut", "status": by_id["B1140"]["status"],

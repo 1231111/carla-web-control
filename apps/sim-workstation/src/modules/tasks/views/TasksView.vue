@@ -22,6 +22,7 @@ import type { TabItem, TableColumnItem } from '../../../shared/components'
 
 const props = defineProps<{ section?: 'plans' | 'tasks' }>()
 const store = useTasksStore()
+const fleet = computed(() => store.selectedTask?.executionConfig.mode === 'multi-vut')
 const activeTab = ref('tasks')
 const currentSection = computed(() => props.section || activeTab.value)
 const pageTitle = computed(() => props.section === 'plans' ? '测试计划' : props.section === 'tasks' ? '测试任务' : '测试计划/任务')
@@ -426,6 +427,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         <AwButton data-testid="tasks-refresh" :loading="refreshing" @click="refresh">刷新</AwButton>
         <AwButton v-if="currentSection === 'tasks'" class="new-record" variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
         <AwButton v-else class="new-record" variant="primary" data-testid="plans-new" @click="openPlanCreate">新建计划</AwButton>
+        <RouterLink v-if="router && currentSection === 'tasks'" :to="{ path: '/', query: { mode: 'multi-vut' } }">配置四车任务 →</RouterLink>
       </div>
       <p v-if="store.error" class="p16-error" role="alert" data-testid="tasks-error">{{ store.error }}</p>
       <template v-if="currentSection === 'tasks'">
@@ -453,11 +455,18 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           </template>
           <dl class="task-parameters">
             <div><dt>场景版本</dt><dd>{{ store.selectedTask.scenarioVersionId }}</dd></div>
-            <div><dt>算法版本</dt><dd>{{ store.selectedTask.algorithmVersionId ?? '未绑定' }}</dd></div>
+            <div v-if="fleet"><dt>运行模式</dt><dd>多车云控在环 · 隔离软件测试</dd></div>
+            <div v-else><dt>算法版本</dt><dd>{{ store.selectedTask.algorithmVersionId ?? '未绑定' }}</dd></div>
             <div data-testid="task-execution-target"><dt>执行目标</dt><dd>{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</dd></div>
             <div><dt>所属计划</dt><dd>{{ store.selectedTask.testPlanId ?? '未绑定' }}</dd></div>
           </dl>
-          <p v-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">
+          <p v-if="fleet" class="p16-hint">
+            四车任务须在工作台核对配置和绑定 Run，再从云控页显式启动。
+            <RouterLink v-if="router && store.selectedTask.status === 'draft'"
+              :to="{ path: '/', query: { mode: 'multi-vut', taskId: store.selectedTask.id } }" data-testid="task-open-workbench">在工作台核对任务</RouterLink>
+            <RouterLink v-if="router" :to="{ path: '/cloud-control', query: { runId: store.selectedTask.runIds?.[0] } }">查看四车运行与回放</RouterLink>
+          </p>
+          <p v-else-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">
             预检核对配置快照、版本摘要与网关会话。启动前须显式初始化同一任务的 Run。
             <RouterLink v-if="router && store.selectedTask.executionConfig.mode === 'single-ai'"
               :to="{ path: '/', query: { taskId: store.selectedTask.id } }" data-testid="task-open-workbench">在工作台核对任务</RouterLink>
@@ -477,16 +486,21 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             <ul>
               <li v-for="run in store.selectedTask.aggregation.runs" :key="run.runId">
                 {{ run.runId }} · {{ run.state }} · {{ run.dataStatus }} · {{ runResultLabel(run) }}
-                <template v-if="router && run.runId">
+                <template v-if="router && run.runId && fleet">
+                  <RouterLink :to="{ path: '/reports', query: { mode: 'multi-vut', runId: run.runId } }">四车报告</RouterLink>
+                  <RouterLink :to="{ path: '/cloud-control', query: { runId: run.runId } }">云控回放</RouterLink>
+                </template>
+                <template v-else-if="router && run.runId">
                   <RouterLink :to="{ path: '/reports', query: { runId: run.runId } }">测评报告</RouterLink>
                   <RouterLink :to="{ path: '/data-center', query: { runId: run.runId } }">原始数据</RouterLink>
                 </template>
               </li>
             </ul>
           </div>
-          <p v-else>暂无关联 Run（提交后才会创建 Run）</p>
+          <p v-else>{{ fleet ? '暂无关联 Run，请在工作台显式创建。' : '暂无关联 Run（提交后才会创建 Run）' }}</p>
           <div class="p16-actions">
             <AwButton data-testid="tasks-preflight" :loading="store.preflightLoading" :disabled="store.preflightLoading" @click="store.preflightSelectedTask">只读预检</AwButton>
+            <template v-if="!fleet">
             <AwButton
               variant="primary"
               data-testid="tasks-submit"
@@ -510,8 +524,13 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             >
               重试
             </AwButton>
+            </template>
           </div>
           <p v-if="store.preflightError" class="p16-error" role="alert" data-testid="task-preflight-error">{{ store.preflightError }}</p>
+          <section v-if="store.fleetSnapshot && store.fleetSnapshot.taskId === store.selectedTask.id" class="p16-preflight">
+            <h3>四车配置预检已核对 · 未启动</h3>
+            <p>世界 {{ store.fleetSnapshot.worldId }} · {{ store.fleetSnapshot.map.nativeName }} · 摘要 {{ store.fleetSnapshot.sha256 }}</p>
+          </section>
           <section v-if="taskPreflight" class="p16-preflight" data-testid="task-preflight-result">
             <h3>任务执行预检</h3>
             <p data-testid="task-preflight-verdict">未就绪 · 未创建或启动 Run。预检通过的单项不代表任务已运行。</p>

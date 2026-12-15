@@ -9,6 +9,7 @@ import { getPrecisionReport } from '../services/precision'
 
 vi.mock('../../../api', () => ({
   api: { getEngineStatus: vi.fn(), getRunState: vi.fn(), listScenarios: vi.fn(), getRun: vi.fn(),
+    fleetReadiness: vi.fn(), fleetRuns: vi.fn(), fleetAction: vi.fn(),
     createRun: vi.fn(), startRun: vi.fn(), pauseRun: vi.fn(), resumeRun: vi.fn(), stopRun: vi.fn(), retryRun: vi.fn() },
   getApiActor: vi.fn(() => null),
 }))
@@ -53,6 +54,8 @@ describe('多页闭环与云控独立视图', () => {
     expect(page.text()).not.toContain('后端步进平均计算耗时')
   })
   it('云控标明接入边界，不请求退役 BSM 或启动引擎', async () => {
+    vi.mocked(api.fleetReadiness).mockResolvedValue({ ready: false, reason: '未接入隔离云控服务' })
+    vi.mocked(api.fleetRuns).mockResolvedValue({ runs: [] })
     vi.useFakeTimers()
     const fetch = vi.fn()
     vi.stubGlobal('fetch', fetch)
@@ -64,6 +67,9 @@ describe('多页闭环与云控独立视图', () => {
       expect(page.text()).toContain('外部云控BSM注入')
       expect(page.text()).toContain('各VUT协同调度指令捕获')
       expect(page.text()).toContain('未接入')
+      expect(page.text()).toContain('注入默认关闭')
+      expect(api.fleetReadiness).toHaveBeenCalledOnce()
+      expect(api.fleetAction).not.toHaveBeenCalled()
       expect(page.get('a[href="/sim-workstation"]').text()).toContain('CARLA')
       expect(page.get('a[href="/data-center"]').text()).toContain('数据中心')
       expect(fetch).not.toHaveBeenCalled()

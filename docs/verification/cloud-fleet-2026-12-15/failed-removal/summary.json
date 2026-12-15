@@ -1,0 +1,111 @@
+{
+  "passed": false,
+  "productionAccepted": false,
+  "rendering": "NullRHI",
+  "cases": {
+    "normal": {
+      "passed": false,
+      "taskId": "71fb8996-040b-4c03-a858-91db6d6ef366",
+      "runId": "64d38fe4-17b9-46ed-8368-ac5bbb468d33",
+      "state": "FAILED",
+      "reason": "unconfirmed-cleanup",
+      "report": {
+        "steps": 18,
+        "commands": 72,
+        "acknowledged": 72,
+        "alerts": 0,
+        "restored": false,
+        "complete": false,
+        "injectionChanged": null,
+        "anomalyDetected": null,
+        "recovered": null,
+        "framesSha256": "f7f2623ff73810c3228daaa8dfcd83a7c82bcfa9185ad0c094e5e0b7b0cba109",
+        "vehicles": [
+          {
+            "vutId": "V1",
+            "actorId": 25,
+            "distanceM": 0.5289838303181897,
+            "speedRmseMps": 5.3977525044776895
+          },
+          {
+            "vutId": "V2",
+            "actorId": 26,
+            "distanceM": 0.20085610030203332,
+            "speedRmseMps": 5.767795452773591
+          },
+          {
+            "vutId": "V3",
+            "actorId": 27,
+            "distanceM": 0.5252452623687717,
+            "speedRmseMps": 5.4018227608749205
+          },
+          {
+            "vutId": "V4",
+            "actorId": 28,
+            "distanceM": 0.20103035813758768,
+            "speedRmseMps": 5.7677171638756475
+          }
+        ],
+        "productionAccepted": false
+      }
+    }
+  },
+  "stage": "normal",
+  "memoryPreflight": {
+    "physicalBytes": 13488926720,
+    "commitAvailableBytes": 17572077568,
+    "minPhysicalGiB": 8,
+    "minCommitGiB": 10
+  },
+  "ports": [
+    24940,
+    24941,
+    24942,
+    24943,
+    24944,
+    24945
+  ],
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 8277463040,
+    "observedLiveOwnersAtStart": [],
+    "samples": [
+      {
+        "elapsedSec": 0.079,
+        "availablePhysicalBytes": 13432434688,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 4.172,
+        "availablePhysicalBytes": 8277463040,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 8.922,
+        "availablePhysicalBytes": 9345912832,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 13.016,
+        "availablePhysicalBytes": 9373519872,
+        "liveOwners": []
+      }
+    ]
+  },
+  "engineVersion": "1.0",
+  "worldId": "234729314538115528",
+  "source": {
+    "ready": true,
+    "reason": "",
+    "mode": "isolated",
+    "worldId": "234729314538115528",
+    "gatewayId": "7a6b0840-f785-490e-b764-a93ea0e131a3",
+    "map": {
+      "nativeName": "Carla/Maps/Town10HD_Opt",
+      "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7"
+    },
+    "cloudVersion": "aw-hil.cloud-control/1",
+    "policyVersion": "aw-hil.cooperative/1",
+    "scenarioVersionId": "fleet-map-d3803addd0ff5eb4e66a970809ebeccdfa931fe5c5801f9da83238cec207b5b9"
+  },
+  "error": "incomplete four-vehicle Run"
+}

@@ -237,6 +237,8 @@ def verify_replay(record):
 def check_execution(snapshot, binding):
     """Called before lease acquisition/start, never by frame stepping or safety stop."""
     components = snapshot["components"]
+    if snapshot["mode"] == "multi-vut":
+        raise ValueError("单车网关禁止执行四车任务，需独立四车网关与已冻结的云控策略")
     mode = next(m for m in snapshot["capabilityRegistry"]["modes"] if m["id"] == snapshot["mode"])
     if mode["status"] not in ("supported", "partial"):
         raise ValueError(mode["reason"])

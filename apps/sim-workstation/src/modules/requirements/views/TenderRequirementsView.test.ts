@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { mount, type VueWrapper } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { api } from '../../../api'
 import ElementPlus from 'element-plus'
 import TenderRequirementsView from './TenderRequirementsView.vue'
 import { TENDER_SOURCE } from '../models/catalog'
@@ -15,7 +16,7 @@ function mountPage(): VueWrapper {
   wrappers.push(wrapper)
   return wrapper
 }
-afterEach(() => { wrappers.splice(0).forEach((wrapper) => wrapper.unmount()); vi.unstubAllGlobals() })
+afterEach(() => { wrappers.splice(0).forEach((wrapper) => wrapper.unmount()); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('technical requirement traceability page', () => {
   it('shows provenance and clear review scope without creating a request or claiming acceptance', () => {
@@ -54,5 +55,21 @@ describe('technical requirement traceability page', () => {
     await wrapper.get('.filters button.aw-button').trigger('click')
     expect(wrapper.findAll('tr[data-requirement]')).toHaveLength(100)
     expect(wrapper.get('[data-testid="requirements-visible-count"]').text()).toBe('显示 100 / 100 条原文记录')
+  })
+  it('保留历史审查，并列显示当前隔离云控的能力和未验收限制', async () => {
+    vi.spyOn(api, 'capabilityRegistry').mockResolvedValue({
+      version: 'fleet', productionAccepted: false, sha256: 'a'.repeat(64), modes: [],
+      capabilities: [{ id: 'B1140', clause: '2.4', status: 'partial', evidenceLevel: 'software',
+        version: 'v1', productPath: '/cloud-control', engineApplication: '四车协同运行', readback: '逐车指令',
+        limitations: ['仅限隔离环境'] }],
+    })
+    const wrapper = mountPage()
+    await wrapper.get('input[placeholder="搜索条款、原文、指标或来源编号"]').setValue('B1140')
+    await wrapper.get('button.detail-toggle').trigger('click')
+    await wrapper.get('[data-testid="read-capabilities"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="requirement-evidence"]').text()).toContain('尚未接入')
+    expect(wrapper.get('.requirement-detail').text()).toContain('当前服务 · fleet · 部分支持')
+    expect(wrapper.get('.requirement-detail').text()).toContain('仅限隔离环境')
   })
 })

@@ -7,6 +7,7 @@ import { routeLocationKey } from 'vue-router'
 import CapabilityEvidence from '../../requirements/views/CapabilityEvidence.vue'
 import MassEvidence from '../../resource-library/views/MassEvidence.vue'
 import SensorFaultEvidence from '../../live-engine/components/SensorFaultEvidence.vue'
+import FleetControl from '../../cloud-control/views/FleetControl.vue'
 import { angleText, centerOfMassNote } from '../../simulation/models/bodyVelocity'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
@@ -25,6 +26,7 @@ const props = defineProps<{ section?: 'results' | 'metrics' | 'rules'; reportMod
 const route = inject(routeLocationKey, null)
 const reportRunId = computed(() => props.reportMode && typeof route?.query.runId === 'string'
   ? route.query.runId.trim() : '')
+const fleetReport = computed(() => !!reportRunId.value && route?.query.mode === 'multi-vut')
 const store = useEvaluationStore()
 const velocity = computed(() => store.selectedEvaluation?.bodyVelocityAngle)
 const dataStore = useDataCenterStore()
@@ -333,7 +335,7 @@ async function saveRule(): Promise<void> {
   }
 }
 
-watch([() => props.section, () => props.reportMode, currentSection, reportRunId], async ([, , section]) => {
+watch([() => props.section, () => props.reportMode, currentSection, reportRunId, fleetReport], async ([, , section]) => {
   store.selectMetric(null)
   store.selectRule(null)
   store.selectEvaluation(null)
@@ -343,6 +345,7 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId]
   evaluateRunId.value = ''
   taskQueryId.value = ''
   exportNotice.value = ''
+  if (fleetReport.value) return
   try {
     if (section === 'results') await readResults()
     else if (section === 'metrics') await store.loadMetrics()
@@ -357,7 +360,8 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId]
   <AdminPageContainer :title="pageTitle" :subtitle="props.reportMode ? '选中测评记录，核对数据完整性与指标明细，按 Run 导出报告' : undefined" data-testid="evaluation-page">
     <AwTabs v-if="!props.section && !props.reportMode" v-model="activeTab" :tabs="tabs" />
     <div class="p17-tab-body" :class="{ 'report-body': props.reportMode }">
-      <template v-if="currentSection === 'results'">
+      <FleetControl v-if="fleetReport" :run-id="reportRunId" report-only />
+      <template v-else-if="currentSection === 'results'">
         <div v-if="!props.reportMode" class="p17-toolbar">
           <AwInput v-model="evaluateRunId" placeholder="输入终态 Run ID" data-testid="evaluation-run-id" />
           <AwButton variant="primary" data-testid="evaluation-evaluate" @click="doEvaluate">测评</AwButton>

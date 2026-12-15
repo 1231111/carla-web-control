@@ -8,6 +8,7 @@ import type {
 import type { ReplayPage, ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
 import type { BodyVelocityAngle, BodyVelocitySummary } from './modules/simulation/models/bodyVelocity'
 import type { SensorFaultCoverage, SensorFaultReceipt } from './modules/simulation/models/sensorFaultEvidence'
+import type { FleetPreflight, FleetReplay, FleetRun, Readiness } from './modules/cloud-control/models/fleet'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
 import type { MassReceipts } from './modules/resource-library/nativeMass'
 import { parseRegistry, type CapabilityRegistry } from './modules/requirements/models/capabilityRegistry'
@@ -515,6 +516,22 @@ async function boundedRequest<T>(path: string, init: RequestInit = {}, signal?: 
 }
 
 export const api = {
+  fleetReadiness: (signal?: AbortSignal) =>
+    boundedRequest<Readiness>('/api/v1/cloud-control/readiness', { cache: 'no-store' }, signal),
+  fleetPreflight: (taskId: string, signal?: AbortSignal) =>
+    boundedRequest<FleetPreflight>(`/api/v1/test-tasks/${encodeURIComponent(taskId)}/preflight`, { cache: 'no-store' }, signal),
+  createFleetRun: (taskId: string, expectedSimulationSnapshotHash: string, signal?: AbortSignal) =>
+    boundedRequest<FleetRun>('/api/v1/engine/run', { method: 'POST', body: JSON.stringify({ taskId, expectedSimulationSnapshotHash }) }, signal),
+  fleetRuns: (signal?: AbortSignal) =>
+    boundedRequest<{ runs: FleetRun[] }>('/api/v1/cloud-control/runs', { cache: 'no-store' }, signal),
+  fleetRun: (runId: string, signal?: AbortSignal) =>
+    boundedRequest<FleetRun>(`/api/v1/cloud-control/runs/${encodeURIComponent(runId)}`, { cache: 'no-store' }, signal),
+  fleetAction: (runId: string, action: 'start' | 'stop', signal?: AbortSignal) =>
+    boundedRequest<FleetRun>(`/api/v1/cloud-control/runs/${encodeURIComponent(runId)}/${action}`,
+      { method: 'POST', body: '{}' }, signal),
+  fleetReplay: (runId: string, offset: number, limit: number, signal?: AbortSignal) =>
+    boundedRequest<FleetReplay>(`/api/v1/cloud-control/runs/${encodeURIComponent(runId)}/replay?offset=${offset}&limit=${limit}`,
+      { cache: 'no-store' }, signal),
   capabilityRegistry: async (signal?: AbortSignal) =>
     parseRegistry(await boundedRequest<unknown>('/api/v1/capability-registry', { cache: 'no-store' }, signal)),
   getCarlaVersions: (signal?: AbortSignal) =>

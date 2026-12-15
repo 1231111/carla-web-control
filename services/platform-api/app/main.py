@@ -36,6 +36,7 @@ from fastapi.responses import JSONResponse, Response
 
 from . import checkpoint_timing, vehicle_physics
 from .capability_registry import registry_snapshot
+from .fleet_runs import FleetRuns, fleet_router, is_fleet
 from .models import (
     AlgorithmCreate, AlgorithmUpdate, ArchivePolicyCreate, CaptureExistingScenarioRequest, CleanupRequest,
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
@@ -846,6 +847,10 @@ def _audit(actor: dict, action: str, entity_type: str, entity_id: str,
         logger.warning("P16 audit: could not persist entry: %s", exc)
 
 
+fleet_runs = FleetRuns()
+app.include_router(fleet_router(fleet_runs, lambda: test_tasks, _require_perm, _audit, ok))
+
+
 # --- code uniqueness -------------------------------------------------------
 
 def _slug_code(name: str | None, fallback: str) -> str:
@@ -1211,6 +1216,8 @@ def _task_run_states(task: dict) -> list[dict]:
     A runId found nowhere is "unknown" with dataStatus incomplete —
     missing data is never treated as a pass (spec §9).
     """
+    if is_fleet(task):
+        return fleet_runs.task_states(task)
     out: list[dict] = []
     live = manager.run_record
     history = {h["runId"]: h for h in run_history}
@@ -1276,6 +1283,8 @@ def _task_derived_status(task: dict, runs=None) -> str:
         runs = _task_run_states(task)
     if not runs:
         return "submitted" if stored == "submitted" else stored
+    if is_fleet(task) and runs[0]["state"] == "CREATED":
+        return "submitted"
     states = [r["state"] for r in runs]
     if any(s == "RUNNING" for s in states):
         return "running"
@@ -3364,13 +3373,25 @@ async def run_create(request: Request, body: RunCreate):
     (scenarioId / version / snapshotId / snapshotHash) and, when the
     precheck fails, the full issue list in `precheck` (state CREATED).
     """
-    _require_perm(request, "write")
+    actor = _require_perm(request, "write")
+    task = test_tasks.get(body.taskId)
+    if is_fleet(task):
+        if set(await request.json()) != {"taskId", "expectedSimulationSnapshotHash"}:
+            raise HTTPException(409, "不得临时覆盖四车任务参数")
+        if (projects.get(task["projectId"]) or {}).get("status") in (None, "archived"):
+            raise HTTPException(409, "项目不可用")
+        result = await fleet_runs.create(task, body.expectedSimulationSnapshotHash, _mgmt_persist)
+        _audit(actor, "bind", "fleet-run", result["id"], body.taskId)
+        return ok(result)
     record = await manager.create_run(body.model_dump(exclude_unset=body.taskId is not None))
     return ok(record)
 
 
 async def run_detail(run_id: str):
     """P13: Run detail with binding, state history and precheck result."""
+    task = _task_for_run(run_id)
+    if is_fleet(task):
+        return ok(fleet_runs.view(await fleet_runs.refresh(task, run_id)))
     record = manager.run_record
     if not record or record["id"] != run_id:
         raise HTTPException(404, f"run {run_id} not found")
@@ -3576,6 +3597,8 @@ async def set_vehicle_control(body: VehicleControl):
 
 async def _submit_test_task(task: dict) -> dict:
     """Bind the task before allowing the existing explicit gateway Run flow."""
+    if is_fleet(task):
+        raise HTTPException(409, "请从算法与云控显式操作四车 Run，禁止隐式重发")
     record = manager.run_record
     if not record or record.get("taskId") != task["id"] or record["state"] != "READY":
         if "mode" in (task.get("executionConfig") or {}):
@@ -4084,6 +4107,24 @@ async def create_test_task(request: Request, body: TestTaskCreate):
         return err(400, "projectId: project is archived")
     if not body.scenarioVersionId:
         return err(400, "scenarioVersionId: required")
+    cfg = body.executionConfig or {}
+    if cfg.get("mode") == "multi-vut" and ("cloudControl" in cfg or "bsm" in cfg):
+        if body.algorithmVersionId or body.testPlanId or body.evaluationConfig:
+            return err(400, "四车任务使用固定协同策略和核验规则，不可混用单车算法或计划")
+        now = _now()
+        rec = {"id": str(uuid.uuid4()), "name": (body.name or "").strip() or "四车协同调度",
+               "projectId": body.projectId, "scenarioVersionId": body.scenarioVersionId,
+               "algorithmVersionId": None, "testPlanId": None, "executionConfig": cfg,
+               "evaluationConfig": {"id": "aw-hil.fleet-evaluation/1"},
+               "status": "draft", "runIds": [], "createdAt": now, "updatedAt": now}
+        rec["frozenInputs"] = {"fleetSnapshot": await fleet_runs.freeze(rec)}
+        rec["frozenInputsHash"] = content_hash(rec["frozenInputs"])
+        if projects.get(body.projectId, {}).get("status") in (None, "archived"):
+            return err(409, "项目状态已变化")
+        test_tasks[rec["id"]] = rec
+        _mgmt_persist("test-tasks", rec["id"], None)
+        _audit(actor, "create", "test-task", rec["id"], rec["name"])
+        return ok(_task_view(rec))
     try:
         _, scene_version = _resolve_scenario_version(body.scenarioVersionId)
     except HTTPException:
@@ -4146,6 +4187,8 @@ async def get_test_task(task_id: str):
 
 @app.get("/api/v1/test-tasks/{task_id}/preflight")
 async def test_task_execution_preflight(task_id: str):
+    if is_fleet(test_tasks.get(task_id)):
+        return ok(await fleet_runs.preflight(test_tasks[task_id]))
     return ok(await manager.execution_preflight({"taskId": task_id}))
 
 
@@ -4172,6 +4215,8 @@ async def cancel_test_task(request: Request, task_id: str):
     task = test_tasks.get(task_id)
     if not task:
         raise HTTPException(404, f"test task {task_id} not found")
+    if is_fleet(task):
+        raise HTTPException(409, "请在云控页停止四车 Run 并核对恢复回执")
     status = _task_derived_status(task)
     if status not in ("submitted", "running", "paused"):
         raise HTTPException(

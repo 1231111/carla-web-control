@@ -1,0 +1,187 @@
+{
+  "passed": true,
+  "productionAccepted": false,
+  "rendering": "NullRHI",
+  "cases": {
+    "normal": {
+      "passed": true,
+      "taskId": "e7987a4d-2f82-4bfd-8f2a-96521c63f788",
+      "runId": "a84d5900-67cd-4983-be8a-6ee50c99c2f7",
+      "state": "STOPPED",
+      "reason": "",
+      "report": {
+        "steps": 240,
+        "commands": 960,
+        "acknowledged": 960,
+        "alerts": 0,
+        "restored": true,
+        "complete": true,
+        "injectionChanged": null,
+        "anomalyDetected": null,
+        "recovered": null,
+        "framesSha256": "bc60f06ebe3a74c14de39d2e4ac28344aca7ee57ed9111f1a1e4a334b9361603",
+        "vehicles": [
+          {
+            "vutId": "V1",
+            "actorId": 25,
+            "distanceM": 51.82630217431592,
+            "speedRmseMps": 2.2093923390390446
+          },
+          {
+            "vutId": "V2",
+            "actorId": 26,
+            "distanceM": 38.81792781756297,
+            "speedRmseMps": 3.2686768852947954
+          },
+          {
+            "vutId": "V3",
+            "actorId": 27,
+            "distanceM": 44.900158495240866,
+            "speedRmseMps": 2.531229696600854
+          },
+          {
+            "vutId": "V4",
+            "actorId": 28,
+            "distanceM": 38.495941223002696,
+            "speedRmseMps": 3.281937761176075
+          }
+        ],
+        "productionAccepted": false
+      },
+      "auditHash": "649bcc4fbce5206fdbb77f7bb6dc6301c7acc8d02ba5e5a1016819088c0d6c3e",
+      "fileSha256": "6fdd6fd3883b28e010fa2aaa09ba4636957eb99db3a2a1ba0d03cc51836e0494",
+      "restartVerified": true
+    },
+    "conflict": {
+      "passed": true,
+      "taskId": "8f1f5a05-be8c-4137-b33c-e3270b233ee4",
+      "runId": "16602ce6-54f7-47a8-a6b8-6db3c98931d5",
+      "state": "STOPPED",
+      "reason": "",
+      "report": {
+        "steps": 240,
+        "commands": 960,
+        "acknowledged": 960,
+        "alerts": 3,
+        "restored": true,
+        "complete": true,
+        "injectionChanged": true,
+        "anomalyDetected": true,
+        "recovered": true,
+        "framesSha256": "32c82fa03f23b0eac2c68e2411b59ce4b3242af17484991f1baa7c2ddbecb509",
+        "vehicles": [
+          {
+            "vutId": "V1",
+            "actorId": 29,
+            "distanceM": 50.73412236474411,
+            "speedRmseMps": 2.301102681376386
+          },
+          {
+            "vutId": "V2",
+            "actorId": 30,
+            "distanceM": 37.498981291027185,
+            "speedRmseMps": 3.357680962718391
+          },
+          {
+            "vutId": "V3",
+            "actorId": 31,
+            "distanceM": 43.68520219657813,
+            "speedRmseMps": 2.6212216634945564
+          },
+          {
+            "vutId": "V4",
+            "actorId": 32,
+            "distanceM": 37.17760702162081,
+            "speedRmseMps": 3.3705393051939017
+          }
+        ],
+        "productionAccepted": false
+      },
+      "auditHash": "5b21ca56dec68be077c2b14f6d4ac85590fbd6e163346e2703b7c737f45db3af",
+      "fileSha256": "fa2f9353c6301b8cc09e6e3873a39b56b9232fc8f0bcc39b3e87a18dc81c91d2",
+      "restartVerified": true
+    }
+  },
+  "stage": "complete",
+  "memoryPreflight": {
+    "physicalBytes": 13751164928,
+    "commitAvailableBytes": 17452642304,
+    "minPhysicalGiB": 8,
+    "minCommitGiB": 10
+  },
+  "ports": [
+    24940,
+    24941,
+    24942,
+    24943,
+    24944,
+    24945
+  ],
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 9275883520,
+    "observedLiveOwnersAtStart": [],
+    "samples": [
+      {
+        "elapsedSec": 0.11,
+        "availablePhysicalBytes": 13683052544,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 4.188,
+        "availablePhysicalBytes": 9275883520,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 8.282,
+        "availablePhysicalBytes": 10035945472,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 12.375,
+        "availablePhysicalBytes": 9786785792,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 16.485,
+        "availablePhysicalBytes": 9661431808,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 20.578,
+        "availablePhysicalBytes": 9896681472,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 24.672,
+        "availablePhysicalBytes": 9945833472,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 28.782,
+        "availablePhysicalBytes": 10099118080,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 32.875,
+        "availablePhysicalBytes": 10066563072,
+        "liveOwners": []
+      }
+    ]
+  },
+  "engineVersion": "1.0",
+  "worldId": "1779124306644453173",
+  "source": {
+    "ready": true,
+    "reason": "",
+    "mode": "isolated",
+    "worldId": "1779124306644453173",
+    "gatewayId": "10d74aa9-3a43-451b-bb12-c843c14c1704",
+    "map": {
+      "nativeName": "Carla/Maps/Town10HD_Opt",
+      "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7"
+    },
+    "cloudVersion": "aw-hil.cloud-control/1",
+    "policyVersion": "aw-hil.cooperative/1",
+    "scenarioVersionId": "fleet-map-d3803addd0ff5eb4e66a970809ebeccdfa931fe5c5801f9da83238cec207b5b9"
+  }
+}

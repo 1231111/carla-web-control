@@ -7,6 +7,7 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { api } from '../../../api'
+import { checkPreflight, type FleetSnapshot } from '../../cloud-control/models/fleet'
 import type {
   TestPlan, TestPlanCreateInput, TestPlanUpdateInput,
   TestTask, TestTaskCreateInput, TestTaskRunEntry, TestTaskStatus, ExecutionPreflight,
@@ -98,10 +99,12 @@ export const useTasksStore = defineStore('tasks', () => {
   const selectedTaskId = ref<string | null>(null)
   const actingTaskId = ref<string | null>(null)
   const preflight = shallowRef<ExecutionPreflight | null>(null)
+  const fleetSnapshot = shallowRef<FleetSnapshot>()
   const preflightTaskId = ref<string | null>(null), preflightLoading = ref(false), preflightError = ref<string | null>(null)
   let preflightGeneration = 0, preflightController: AbortController | null = null, preflightPending: Promise<void> | null = null
 
   function clearPreflight(): void {
+    fleetSnapshot.value = undefined
     preflightGeneration++; preflightController?.abort()
     preflight.value = null; preflightTaskId.value = null; preflightError.value = null
   }
@@ -197,6 +200,16 @@ export const useTasksStore = defineStore('tasks', () => {
     const timer = setTimeout(() => { timedOut = true; owned.abort() }, 4000)
     const pending = Promise.resolve().then(async () => {
       try {
+        if (task.executionConfig.mode === 'multi-vut') {
+          const result = await api.fleetPreflight(task.id, owned.signal)
+          if (generation !== preflightGeneration || selectedTaskId.value !== task.id) return
+          if (timedOut) throw new Error('四车预检超时')
+          if (!owned.signal.aborted) {
+            fleetSnapshot.value = checkPreflight(result, task)
+            preflightTaskId.value = task.id
+          }
+          return
+        }
         const result = await api.getTestTaskPreflight(task.id, owned.signal)
         if (generation !== preflightGeneration || selectedTaskId.value !== task.id) return
         if (timedOut) throw new Error('任务预检超时')
@@ -256,7 +269,7 @@ export const useTasksStore = defineStore('tasks', () => {
 
   return {
     plans, tasks, loading, error, selectedPlanId, selectedTaskId, actingTaskId,
-    preflight, preflightTaskId, preflightLoading, preflightError, preflightSelectedTask, clearPreflight,
+    preflight, fleetSnapshot, preflightTaskId, preflightLoading, preflightError, preflightSelectedTask, clearPreflight,
     selectedPlan, selectedTask,
     loadPlans, loadTasks, loadAll, selectPlan, selectTask,
     createPlan, updatePlan, deletePlan, createTask, refreshTask,

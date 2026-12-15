@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { api } from '../../../api'
-import type { CapabilityRegistry } from '../models/capabilityRegistry'
+import { capabilityLabels, type CapabilityRegistry } from '../models/capabilityRegistry'
 import CapabilityEvidence from './CapabilityEvidence.vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { AwButton, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag } from '../../../shared/components'
@@ -33,6 +33,7 @@ const kind = ref<RequirementKind | '' | null>('')
 const status = ref<RequirementStatus | '' | null>('')
 const criticalOnly = ref(false)
 const expandedId = ref<string | null>(null)
+const liveEntry = computed(() => registry.value?.capabilities.find(row => 'T-' + row.id === expandedId.value))
 const groupOptions = Object.entries(REQUIREMENT_GROUP_LABELS).map(([value, label]) => ({ value, label }))
 const kindOptions = Object.entries(REQUIREMENT_KIND_LABELS).map(([value, label]) => ({ value, label }))
 const statusOptions = Object.entries(REQUIREMENT_STATUS_LABELS).map(([value, label]) => ({ value, label }))
@@ -122,6 +123,11 @@ function clearFilters(): void {
                       <p v-if="item.critical" class="critical-note">★ 来源 {{ item.criticalSourceBlock }}{{ item.criticalSourceBlock === item.sourceBlock ? '：原条款直接标注。' : '：继承所属章节的重要条款标记。' }}</p>
                       <p class="detail-label">{{ TENDER_SOURCE.reviewedAt }} 审查记录</p>
                       <p data-testid="requirement-evidence">{{ item.evidenceBoundary }}</p>
+                      <template v-if="liveEntry">
+                        <p class="detail-label">当前服务 · {{ registry?.version }} · {{ capabilityLabels[liveEntry.status] }}</p>
+                        <p>{{ liveEntry.engineApplication }} · {{ liveEntry.readback }}</p>
+                        <p>{{ liveEntry.limitations.join('、') }}</p>
+                      </template>
                       <RouterLink :to="item.pagePath" class="page-link">进入{{ item.pageLabel }} →</RouterLink>
                     </div>
                   </td>

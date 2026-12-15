@@ -5,6 +5,7 @@ import { api } from '../../../api'
 import { capabilityLabels, type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { testModes } from '../models/benchTask'
 import BenchTaskComposer from './BenchTaskComposer.vue'
+import FleetTaskComposer from '../../cloud-control/views/FleetTaskComposer.vue'
 import BenchIcon from '../../../app/layout/BenchIcon.vue'
 import { useAppStore } from '../../../app/stores/app'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
@@ -13,14 +14,17 @@ import { SENSOR_TITLES } from '../../live-engine/models/presentation/sensorCards
 const props = defineProps<{ vehicle: string; map: string; model: string }>()
 const app = useAppStore()
 const live = useLiveEngineStore()
-const mode = ref<ExecutionMode>('single-ai')
+const route = useRoute()
+const mode = ref<ExecutionMode>(route.query.mode === 'multi-vut' ? 'multi-vut' : 'single-ai')
 const registry = shallowRef<CapabilityRegistry>()
 const availability = computed(() => registry.value?.modes.find(row => row.id === mode.value))
-const composer = ref<InstanceType<typeof BenchTaskComposer>>()
-const route = useRoute()
-watch([() => route.query.taskId, registry], ([id, value]) => {
+const composer = ref<InstanceType<typeof BenchTaskComposer> | InstanceType<typeof FleetTaskComposer>>()
+watch(() => route.query.mode, value => {
+  if (!composer.value?.locked) mode.value = value === 'multi-vut' ? 'multi-vut' : 'single-ai'
+})
+watch([() => route.query.taskId, registry, () => route.query.mode], ([id, value]) => {
   if (typeof id !== 'string' || !id || !value || !composer.value || composer.value.locked) return
-  composer.value.restoreTask(id, value.sha256)
+  void composer.value.restoreTask(id, value.sha256)
 }, { flush: 'post' })
 const loading = ref(false)
 const controller = new AbortController()
@@ -37,6 +41,18 @@ const cards = computed(() => {
   const ego = live.status?.connected && live.status.ego
   const sensors = live.telemetry?.sensors
   const channels = ego && sensors ? SENSOR_TITLES.filter(([key]) => sensors[key]?.parent_id === ego.id && sensors[key].sensor_id != null) : null
+  if (mode.value === 'multi-vut') {
+    return [
+      { title: '车辆', icon: 'car', value: '4 辆 VUT', detail: '轿车与 SUV' },
+      { title: '场景', icon: 'scene', value: '隔离空世界', detail: '场景版本与地图摘要' },
+      { title: '算法模型', icon: 'cpu', value: '云端协同', detail: '调度策略版本' },
+      { title: '传感器', icon: 'activity', value: '车辆状态', detail: '原生 BSM 数据源' },
+      { title: '环境', icon: 'weather', value: 'CARLA', detail: '沿用世界设置' },
+      { title: '动力学', icon: 'bolt', value: '原生蓝图', detail: '未实车标定' },
+      { title: '评价目标', icon: 'shield', value: '协同回执', detail: '固定评价规则' },
+      { title: '云控', icon: 'data', value: '自建云控', detail: 'BSM · 调度与告警' },
+    ].map(row => ({ ...row, message: row.detail, to: 'cloud-control' }))
+  }
   return [
     { title: '车辆', icon: 'car', value: props.vehicle, detail: ego ? '自车 #' + ego.id : '车辆资源',
       message: '在车辆模型中管理车型和配置版本。编辑车辆资源不会替换当前自车。', to: 'vehicles' },
@@ -52,10 +68,6 @@ const cards = computed(() => {
       message: '在车辆资源中查看和登记物理档案。保存档案不会向当前车辆下发参数。', to: 'vehicles' },
     { title: '评价目标', icon: 'shield', value: '测评规则', detail: '指标 · 阈值',
       message: '选择测评规则版本，核对公式、阈值和数据来源。', to: 'evaluation-rules' },
-    ...(mode.value === 'multi-vut' ? [{
-      title: '云控', icon: 'data', value: '自建云控', detail: 'VUT · BSM · 协同调度',
-      message: '须绑定自建云控服务和调度策略版本，并核验至少四辆 VUT 的逐车执行回执。', to: 'cloud-control',
-    }] : []),
   ]
 })
 </script>
@@ -76,7 +88,8 @@ const cards = computed(() => {
       <span><BenchIcon :name="card.icon" width="13" height="13" />{{ card.title }}<BenchIcon name="settings" width="12" height="12" /></span>
       <strong>{{ card.value }}</strong><small>{{ card.detail }}</small>
     </button>
-    <BenchTaskComposer ref="composer" :mode="mode" :registry="registry" :cards="cards" />
+    <FleetTaskComposer v-if="mode === 'multi-vut'" ref="composer" :registry="registry" />
+    <BenchTaskComposer v-else ref="composer" :mode="mode" :registry="registry" :cards="cards" />
   </section>
 </template>
 

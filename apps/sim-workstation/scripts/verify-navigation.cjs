@@ -5,8 +5,20 @@ const path = require('node:path')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = 'https://navigation.test'
 const labels = ['仿真工作台', '测试任务', '场景与资产', '算法与云控', '测评报告']
+// Render a recorded four-VUT Run offline. No browser operation reaches a real gateway.
+const archive = require('../../../docs/verification/cloud-fleet-2026-12-15/extended/conflict.json')
+const fleetRoute = '/api/v1/cloud-control/runs/' + archive.runId
 
 function fixture(url) {
+  if (url.pathname === fleetRoute) {
+    const { runId, report, simulationSnapshot, total } = archive
+    return { id: runId, runId, simulationSnapshot, taskId: simulationSnapshot.taskId, report,
+      state: 'STOPPED', reason: '', completedSteps: total, productionAccepted: false }
+  }
+  if (url.pathname === fleetRoute + '/replay') {
+    const start = Number(url.searchParams.get('offset')), count = Number(url.searchParams.get('limit'))
+    return { ...archive, frames: archive.frames.slice(start, start + count) }
+  }
   const projectId = 'fixture-project'
   const runId = 'fixture-run'
   const project = { id: projectId, name: '隔离测试项目', code: 'fixture', status: 'active' }
@@ -108,6 +120,18 @@ async function main() {
       await page.locator('#account-menu a[href="/system"]').click()
       await page.waitForURL('**/system')
       assert.equal(await sidebar.locator('nav a[aria-current]').count(), 0)
+      await page.goto(origin + '/reports?mode=multi-vut&runId=' + archive.runId)
+      const report = page.getByTestId('fleet-report')
+      const steps = report.getByLabel('回放执行步')
+      await steps.selectOption('5')
+      await report.getByText(/本步告警.*V1\.V2\.conflict/).waitFor()
+      assert.equal(await report.locator('tbody tr').count(), 4)
+      assert.equal(await report.getByText('已确认', { exact: true }).count(), 4)
+      await report.getByText('确认 960', { exact: true }).waitFor()
+      await report.getByRole('button', { name: '下一页' }).click()
+      await steps.locator('option').first().filter({ hasText: /^26 · 帧/ }).waitFor({ state: 'attached' })
+      assert.equal(await page.getByTestId('fleet-start').count(), 0)
+      await layout(labels[4])
       await page.goto(origin + '/closed-loop?runId=fixture-run')
       await page.getByTestId('live-controls-drawer').waitFor()
       assert.equal(new URL(page.url()).pathname, '/sim-workstation')
