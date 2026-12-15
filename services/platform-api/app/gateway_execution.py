@@ -15,6 +15,7 @@ import uuid
 from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown, MAX_SAFE_INTEGER, encode_execution_body
 from .execution_preflight import content_hash, same_gateway
 from .simulation_snapshot import dynamics_resource
+from . import run_traffic
 from .sensor_rest_contract import is_sensor_rest, validate_fault_plan
 
 
@@ -130,9 +131,11 @@ class GatewayExecutionAdapter:
         scene, algorithm, gateway = (binding[key] for key in ("scene", "algorithm", "gateway"))
         resource = self._state(record).get("dynamicsResource")
         fault_hash = self._state(record).get("sensorFaultHash")
+        traffic_hash = self._state(record).get("trafficPlanHash")
         return {"runRecordId": record["id"], "runId": record["pendingRunId"],
             **({"dynamicsResourceHash": content_hash(resource)} if resource else {}),
             **({"sensorFaultHash": fault_hash} if fault_hash else {}),
+            **({"trafficPlanHash": traffic_hash} if traffic_hash else {}),
             "scenarioVersionId": scene["versionId"], "sceneSnapshotHash": scene["snapshotHash"],
             "algorithmVersionId": algorithm["reference"], "algorithmSnapshotHash": algorithm["snapshotHash"],
             "gatewayId": gateway["gatewayId"], "source": copy.deepcopy(gateway["source"]),
@@ -228,7 +231,34 @@ class GatewayExecutionAdapter:
             raise GatewayOutcomeUnknown()
         if not _number(result.get("frame"), integer=True) or not _number(result.get("simulationTime")):
             raise GatewayOutcomeUnknown()
-        previous = self._state(record).get("clock")
+        state = self._state(record)
+        previous = state.get("clock")
+        action = pending["action"]
+        fields = {"initialize": "trafficPreparation", "step": "trafficFrame", "advance": "trafficFrame",
+                  "stop": "trafficCleanup"}
+        traffic_keys = set(result).intersection(fields.values())
+        field = fields.get(action) if state.get("trafficPlanHash") else None
+        if traffic_keys != ({field} if field else set()):
+            raise GatewayOutcomeUnknown()
+        if field:
+            try:
+                plan = run_traffic.bound_traffic_plan(record["simulationSnapshot"])
+                if not plan or content_hash(plan) != state["trafficPlanHash"]:
+                    raise ValueError("Traffic plan changed")
+                if action == "initialize":
+                    own = self._flat(record)["source"]["egoId"]
+                    run_traffic.validate_preparation(plan, result[field], result["frame"], own)
+                elif action == "stop":
+                    if result["frame"] != previous["frame"] or result["simulationTime"] != previous["simulationTime"]:
+                        raise ValueError("Recovery ticks leaked into Run clock")
+                    run_traffic.validate_cleanup(plan, state["trafficPreparation"], result[field], previous["frame"])
+                else:
+                    if result["frame"] != previous["frame"] + 1:
+                        raise ValueError("Traffic clock gap")
+                    step = (state.get("trafficFrame") or {}).get("step", 0) + 1
+                    run_traffic.validate_frame(plan, state["trafficPreparation"], result[field], step, result["frame"])
+            except (ValueError, KeyError, TypeError, AttributeError) as error:
+                raise GatewayOutcomeUnknown() from error
         if resource and pending["action"] in ("initialize", "stop"):
             frames = result["dynamicsReceipt"]["preparationFrames"]
             if pending["action"] == "initialize":
@@ -290,6 +320,9 @@ class GatewayExecutionAdapter:
         if receipt["status"] == "rejected":
             state["pending"] = None
             _fail("gateway rejected command: " + str(receipt.get("code")))
+        for key in ("trafficPreparation", "trafficFrame", "trafficCleanup"):
+            if key in receipt["result"]:
+                state[key] = copy.deepcopy(receipt["result"][key])
         previous_clock = state["clock"]
         state["confirmedPhase"] = receipt["result"]["state"]
         state["clock"] = {"frame": receipt["result"]["frame"],
@@ -411,6 +444,17 @@ class GatewayExecutionAdapter:
                         payload["dynamicsPreparation"] = "owned-braked-frames/v1"
                     else:
                         state.pop("dynamicsResource", None)
+                    try:
+                        plan = run_traffic.bound_traffic_plan(record["simulationSnapshot"])
+                    except (KeyError, ValueError, TypeError, AttributeError) as exc:
+                        _fail("invalid traffic plan: " + str(exc))
+                    if plan is not None:
+                        if state["lease"] and state.get("trafficPlanHash") != content_hash(plan):
+                            _fail("traffic plan changed since lease acquisition")
+                        state["trafficPlanHash"] = content_hash(plan)
+                        payload["trafficPlan"] = copy.deepcopy(plan)
+                    elif state.get("trafficPlanHash"):
+                        _fail("traffic plan missing after lease acquisition")
                     fault = record["simulationSnapshot"]["components"]["faults"]
                     if fault["value"] is not None:
                         algorithm = binding["algorithm"]["snapshot"]

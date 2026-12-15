@@ -1,6 +1,6 @@
 fastapi==0.165.0
 uvicorn[standard]
-websockets
+websockets>=15
 pydantic
 # The CARLA client is deliberately absent from this file.
 # The client must match the server release, and PyPI publishes only the Unreal

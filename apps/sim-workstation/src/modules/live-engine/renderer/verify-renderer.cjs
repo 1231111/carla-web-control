@@ -42,6 +42,7 @@ function measuredPositions() {
 
 async function startFrontend() {
   const child = spawn(process.execPath, [path.join(appRoot, 'node_modules/vite/bin/vite.js'),
+    '--config', 'vite.platform.config.ts',
     '--host', '127.0.0.1', '--port', '5196', '--strictPort'],
   { cwd: appRoot, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
   let log = '';

@@ -97,9 +97,10 @@ async function startServices() {
   const gateway = `http://127.0.0.1:${unavailableGateway.address().port}`;
   const env = { ...process.env, ...storage, AW_HIL_ADAPTER: 'carla', AW_HIL_CARLA_GATEWAY_URL: gateway,
     AW_HIL_ENABLE_GATEWAY_EXECUTION: '0', AW_HIL_CARLA_EXECUTION_KEY: '',
-    PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', VITE_BACKEND_URL: back, VITE_ENGINE_BACKEND_URL: gateway };
+    PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', VITE_BACKEND_URL: back };
   launch(path.join(workspace, '.venv312/Scripts/python.exe'), ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18080'], path.join(workspace, 'services/platform-api'), env);
-  launch(process.execPath, [path.join(appRoot, 'node_modules/vite/bin/vite.js'), '--host', '127.0.0.1', '--port', '15173', '--strictPort'], appRoot, env);
+  launch(process.execPath, [path.join(appRoot, 'node_modules/vite/bin/vite.js'), '--config', 'vite.platform.config.ts',
+    '--host', '127.0.0.1', '--port', '15173', '--strictPort'], appRoot, env);
   await waitUntil(async () => (await fetch(back + '/health')).ok && (await fetch(front)).ok, 'Isolated services failed to start', 30000);
   const engine = await api('/api/v1/engine/status');
   assert.equal(engine.adapter, 'carla-gateway');

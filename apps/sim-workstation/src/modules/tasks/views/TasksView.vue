@@ -6,6 +6,7 @@ import { computed, inject, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import { sectionDestination } from '../../../app/layout/nav'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
   AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
@@ -460,6 +461,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             <div data-testid="task-execution-target"><dt>执行目标</dt><dd>{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</dd></div>
             <div><dt>所属计划</dt><dd>{{ store.selectedTask.testPlanId ?? '未绑定' }}</dd></div>
           </dl>
+          <TrafficEvidence :plan="store.selectedTask.executionConfig.trafficPlan" :fleet="fleet" />
           <p v-if="fleet" class="p16-hint">
             四车任务须在工作台核对配置和绑定 Run，再从云控页显式启动。
             <RouterLink v-if="router && store.selectedTask.status === 'draft'"

@@ -35,6 +35,7 @@ from .carla_raw_sensors import raw_sensor_samples
 from .carla_collision_evidence import native_collision_count
 from .carla_run_archive import ANGLE_REFERENCE, replay_velocity_angles
 from .sensor_fault_evidence import fault_coverage
+from .run_traffic import traffic_coverage
 
 GRAVITY = 9.81
 # Road-wheel steer angle at full lock (BicycleParams.max_steer_rad default).
@@ -992,6 +993,16 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
     history = sources.get("history")
     completeness = check_completeness(sources)
     faults = fault_coverage(replay) if sources.get("carlaNative") and replay else None
+    traffic = traffic_coverage(replay) if sources.get("carlaNative") and replay else None
+    if traffic:
+        if replay.get("runId") != sources.get("runId"):
+            raise ValueError("traffic report and replay have different Run identities")
+        completeness["traffic"] = {
+            "status": "complete" if traffic["status"] == "verified" else "incomplete",
+            "detail": (f"原生参与者 {traffic['actorCount']}，选中 {traffic['selectedCount']}，"
+                       f"回读 {traffic['observedFrames']}/{traffic['expectedFrames']} 帧，"
+                       f"行为激活 {traffic['activeFrames']} 帧"),
+        }
     if faults:
         if replay.get("runId") != sources.get("runId"):
             raise ValueError("sensor fault report and replay have different Run identities")
@@ -1034,6 +1045,16 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
         values["safety.near_misses"] = (None, "missing", "未按本次 CARLA Run 归档险情事件")
         for metric_id in ("safety.min_ttc", "safety.min_nearest_distance", "trajectory.participants_finished_ratio"):
             values[metric_id] = (None, "missing", "未归档本次 CARLA Run 的同帧交通参与者")
+        if traffic:
+            nearest = min((math.hypot(actor["x"] - frame["recordedFrame"]["ego"]["x"],
+                                      actor["y"] - frame["recordedFrame"]["ego"]["y"])
+                           for frame in frames for actor in frame["trafficFrame"]["actors"]), default=None)
+            values["safety.min_nearest_distance"] = (
+                round(nearest, 3) if nearest is not None else None,
+                "complete" if nearest is not None and traffic["status"] == "verified" else "incomplete",
+                "同帧自车与计划参与者的原生坐标原点水平距离，未扣除车身尺寸")
+            values["safety.min_ttc"] = (None, "missing", "缺参与者同帧原生速度矢量")
+            values["trajectory.participants_finished_ratio"] = (None, "missing", "行为窗口覆盖无法证明轨迹终点到达")
         for metric_id in values.keys():
             if metric_id.startswith(("sensor.", "perception.", "localization.")):
                 values[metric_id] = (None, "missing", "缺少同帧原始传感器、算法输出及测评真值的关联")
@@ -1129,6 +1150,7 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
         "events": events,
         "counts": counts,
         **({"sensorFaultCoverage": faults} if faults else {}),
+        **({"trafficCoverage": traffic} if traffic else {}),
         **({"bodyVelocityAngle": summarize_body_velocity(replay, sources.get("runId"))}
            if sources.get("carlaNative") else {}),
     }

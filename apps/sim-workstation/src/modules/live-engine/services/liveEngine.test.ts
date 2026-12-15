@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertSameLiveSource, hasPendingSpawn, liveEngineApi, liveSourceKey, reconcileEgoSpawn, type EgoBlueprint } from './liveEngine'
+import { assertSameLiveSource, hasPendingSpawn, liveEngineApi, liveRequest, liveSourceKey, reconcileEgoSpawn, type EgoBlueprint } from './liveEngine'
+import { setApiActor } from '../../../api'
 const status = { connected: true, connected_at: 90, ego: { id: 34 }, camera_geometry: { camera_id: 42 } }
 const response = (value: any, code = 200) => new Response(JSON.stringify(value), { status: code, headers: { 'Content-Type': 'application/json' } })
 afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers() })
@@ -19,7 +20,20 @@ function spawnFixture(blueprint: EgoBlueprint = 'vehicle.tesla.model3') {
   return { world, empty, fetch, committed }
 }
 
-describe('既有8001真实车辆控制服务', () => {
+describe('平台转发的真实车辆控制服务', () => {
+  it('写操作使用当前账号，拒绝伪造请求头覆盖 viewer 且不重试 403', async () => {
+    const send = vi.fn().mockResolvedValue(response({ message: '只读用户' }, 403))
+    vi.stubGlobal('fetch', send)
+    setApiActor('viewer')
+    try {
+      await expect(liveRequest('/control', { method: 'POST', headers: { 'x-aw-user': 'admin' } })).rejects.toThrow('只读用户')
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(new Headers(send.mock.calls[0][1].headers).get('X-AW-User')).toBe('viewer')
+      setApiActor(' ')
+      await expect(liveRequest('/stream', { method: 'POST' })).rejects.toThrow('身份无效')
+      expect(send).toHaveBeenCalledTimes(1)
+    } finally { setApiActor(null) }
+  })
   it('相机档提交检查当前来源，只接受所选档位的有界队列回执', async () => {
     const fetch = vi.fn().mockResolvedValueOnce(response(status)).mockResolvedValueOnce(response({
       ok: true, stream: { preset: '720p30' }, accepted: true, operation: { id: 'op-720p30' },

@@ -20,7 +20,7 @@ from fastapi import APIRouter, HTTPException, Request, Query
 
 from .capability_registry import registry_snapshot
 from .execution_preflight import content_hash
-from .fleet_evidence import evaluate, require, snapshot, validate_source, verify_snapshot
+from .fleet_evidence import evaluate, fleet_traffic_coverage, require, snapshot, validate_source, verify_snapshot
 from .management_store import default_management_dir
 
 logger = logging.getLogger(__name__)
@@ -51,7 +51,9 @@ def is_fleet(task):
 
 def request_engine(path, body=None):
     key = os.environ.get("AW_HIL_FLEET_KEY", "")
-    url = os.environ.get("AW_HIL_FLEET_GATEWAY_URL", "")
+    url = os.environ.get("AW_HIL_CARLA_GATEWAY_URL", "http://127.0.0.1:8001")
+    require(os.environ.get("AW_HIL_FLEET_GATEWAY_URL", url) == url,
+            "单车和四车必须使用同一仿真运行时")
     match = re.fullmatch(r"http://127\.0\.0\.1:([1-9][0-9]{0,4})", url)
     require(os.environ.get("AW_HIL_ENABLE_FLEET") == "1" and match and re.fullmatch("[!-~]{32,4096}", key),
             "未部署隔离四车网关")
@@ -105,7 +107,8 @@ def _now():
 
 
 class FleetRuns:
-    def __init__(self, *, directory=None, send=request_engine):
+    def __init__(self, *, directory=None, send=request_engine, repository=None):
+        self.repository = repository
         self.directory = Path(directory) if directory else default_management_dir() / "fleet-runs"
         self.send = send
         self.watchers = {}
@@ -237,6 +240,13 @@ class FleetRuns:
                 record.update(state="UNKNOWN", reason="执行或证据未确认，仅可查询原 Run")
             if before != (record["state"], record["reason"], record["completedSteps"]):
                 await asyncio.to_thread(_store, self.path(run_id), record)
+            if record["state"] in TERMINAL and self.repository is not None:
+                try:
+                    await asyncio.to_thread(self.repository.ingest_fleet, record, task)
+                except (ValueError, OSError, TypeError, KeyError):
+                    logger.exception("Run index publication failed for %s", run_id)
+                    record["repositoryError"] = "统一目录写入未确认，源归档保留，请按 Run 回填"
+                    await asyncio.to_thread(_store, self.path(run_id), record)
             return record
 
     async def _watch(self, task, run_id):
@@ -316,7 +326,9 @@ def fleet_router(service, get_tasks, require_perm, audit, ok):
         if record["state"] not in TERMINAL:
             raise HTTPException(409, "四车归档尚未封存")
         archive = record["archive"]
+        traffic = fleet_traffic_coverage(record["simulationSnapshot"], archive)
         return ok({"frames": archive["frames"][offset:offset+limit], "total": record["completedSteps"],
+                   **({"trafficCoverage": traffic} if traffic is not None else {}),
                    "report": record["report"], "simulationSnapshot": record["simulationSnapshot"],
                    "preparation": archive["preparation"], "cleanup": archive["cleanup"]})
 

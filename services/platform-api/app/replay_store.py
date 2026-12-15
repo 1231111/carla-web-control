@@ -21,6 +21,7 @@ from typing import Any, Protocol
 from . import checkpoint_timing, simulation_snapshot
 from .dynamics_evidence import validate_replay_dynamics
 from .sensor_fault_evidence import fault_coverage
+from .run_traffic import traffic_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +143,7 @@ class JsonFileReplayStore:
         simulation_snapshot.verify_replay(record)
         validate_replay_dynamics(record)
         fault_coverage(record)
+        traffic_coverage(record)
         payload = {
             "format": REPLAY_FILE_FORMAT,
             "formatVersion": REPLAY_FILE_FORMAT_VERSION,
@@ -166,6 +168,7 @@ class JsonFileReplayStore:
         simulation_snapshot.verify_replay(record)
         validate_replay_dynamics(record)
         fault_coverage(record)
+        traffic_coverage(record)
         return record
 
     def list(self) -> list[dict]:

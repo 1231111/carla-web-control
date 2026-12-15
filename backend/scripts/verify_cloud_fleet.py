@@ -1,4 +1,4 @@
-"""B1140: isolated real CARLA 1.0, deployed cloud, dedicated gateway and ordinary task API."""
+"""B1140: isolated real CARLA 1.0, deployed cloud, unified simulation runtime and ordinary task API."""
 import argparse
 from contextlib import ExitStack
 import hashlib
@@ -73,9 +73,12 @@ def exercise(args, result):
         service = start_cloud()
         result["stage"] = "gateway"
         key = secrets.token_hex(32)
-        runtime = spawn("gateway", [sys.executable, "-u", "fleet_gateway.py"], ROOT / "backend",
+        runtime = spawn("gateway", [sys.executable, "-m", "uvicorn", "main:app", "--host", "127.0.0.1",
+            "--port", str(gateway), "--no-access-log", "--no-proxy-headers"], ROOT / "backend",
             {**cloud_keys, "AW_CLOUD_MODE": "isolated", "AW_CLOUD_URL": f"http://127.0.0.1:{cloud}",
-             "AW_HIL_FLEET_KEY": key, "AW_HIL_FLEET_PORT": str(gateway), "AW_HIL_FLEET_RPC_PORT": str(rpc),
+             "AW_HIL_ENABLE_FLEET": "1", "AW_HIL_FLEET_KEY": key, "CARLA_PORT": str(rpc),
+             "CARLA_HOST": "127.0.0.1", "AISTAR_DATA_DIR": str(work / "runtime"),
+             "CARLA_ROOT": str(args.carla_root), "AISTAR_AUTO_CONNECT_CARLA": "0", "AISTAR_AUTO_START_CARLA": "0",
              "AW_HIL_FLEET_ARCHIVE_DIR": str(work / "gateway")})
         private = {f"AW_HIL_{k}_DIR": str(work / k) for k in (
             "SCENARIO", "REPLAY", "MANAGEMENT", "EVALUATION", "DATA_CENTER", "CARLA_VERSION_STATE")}
@@ -83,7 +86,6 @@ def exercise(args, result):
             proc = spawn("platform", [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1",
                 "--port", str(api), "--no-access-log", "--no-proxy-headers"], ROOT / "services/platform-api",
                 {**private, "AW_HIL_ENABLE_FLEET": "1", "AW_HIL_FLEET_KEY": key,
-                 "AW_HIL_FLEET_GATEWAY_URL": f"http://127.0.0.1:{gateway}",
                  "AW_HIL_CARLA_GATEWAY_URL": f"http://127.0.0.1:{gateway}"})
             wait_http(api, "/health", lambda: proc.poll() is None)
             return proc

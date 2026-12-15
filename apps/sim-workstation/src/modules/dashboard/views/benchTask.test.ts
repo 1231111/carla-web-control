@@ -10,6 +10,7 @@ import { candidate, type TaskSelection } from '../models/benchTask'
 import { readFault } from '../models/sensorFault'
 import { type ScenarioVersion } from '../../simulation/models/scene'
 import BenchDeck from './BenchDeck.vue'
+import { trafficTemplate, type TrafficDraw } from '../../simulation/models/trafficPlan'
 
 const hash = 'a'.repeat(64)
 const source = { worldId: '22', egoId: 12, cameraId: 21 }
@@ -228,6 +229,105 @@ describe('工作台草稿、任务和 Run 绑定', () => {
     expect(control('已校验版本').text()).toContain('v1')
     expect(control('已校验版本').text()).not.toContain('v0')
     expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+})
+
+describe('同场交通任务、预检和绑定', () => {
+  function setupTraffic() {
+    const plan = trafficTemplate('following')
+    const executionConfig = { ...task.executionConfig, trafficPlan: plan }
+    const saved = { ...task, executionConfig }
+    vi.mocked(api.createTestTask).mockResolvedValue(saved)
+    vi.mocked(api.getTestTask).mockResolvedValue(saved)
+    const result = report(), binding = result.binding!, parts = binding.simulationSnapshot!.components
+    parts.task.value = { ...(parts.task.value as object), executionConfig }
+    const draw: TrafficDraw = { id: 'npc-1', behavior: 'lead-brake', triggerStep: 10, durationSteps: 8, probabilityPct: 100,
+      draw: 76, selected: true }
+    parts.traffic = { ...parts.scene, kind: 'traffic', value: structuredClone(plan), sha256: 'c'.repeat(64) }
+    parts.behaviors = { ...parts.scene, kind: 'behaviors', value: [draw], sha256: 'd'.repeat(64) }
+    vi.mocked(api.getTestTaskPreflight).mockResolvedValue(result)
+    const run = fakeRunRecord({ id: 'run', taskId: saved.id, state: 'CREATED', executionTarget: 'carla-gateway',
+      scenarioId: 'scene', versionId: 'ver-1', algorithmVersionId: saved.algorithmVersionId,
+      simulationSnapshot: binding.simulationSnapshot, executionBinding: { ...binding, simulationSnapshotHash: hash } })
+    vi.mocked(api.createGatewayRun).mockResolvedValue(run)
+    vi.mocked(api.getGatewayRun).mockResolvedValue(run)
+    return { executionConfig, draw, parts, run }
+  }
+  it('离线、未绑定也能只读预览全部模板，未配置不带交通计划', async () => {
+    vi.mocked(api.capabilityRegistry).mockRejectedValueOnce(new Error('offline'))
+    const { wrapper, control, click } = await show()
+    await control('同场交通模板').trigger('click')
+    expect(control('启用同场交通').attributes('disabled')).toBeDefined()
+    for (const [name, blueprint] of [['逆行', 'vehicle.nissan.patrol'], ['行人横穿', 'walker.pedestrian.0015'],
+      ['混合交通', 'vehicle.tesla.model3'], ['跟车制动', 'vehicle.tesla.model3']]) {
+      await click(name)
+      expect(wrapper.get('legend').text()).toContain(blueprint)
+    }
+    expect(wrapper.get('[value="electric-two-wheeler"]').attributes('disabled')).toBeDefined()
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('更新参与者、间距、概率及互斥资源，绑定后始终区分抽样和实测', async () => {
+    const { executionConfig } = setupTraffic()
+    const { wrapper, prepare, control, click, button } = await show()
+    await prepare()
+    await click('同场交通')
+    await control('启用同场交通').setValue(true)
+    await click('添加参与者')
+    expect(wrapper.get('legend').text()).toContain('npc-2')
+    await control('初始距离').setValue('20')
+    expect(wrapper.text()).toContain('至少间隔 12')
+    expect(button('预览草稿').attributes('disabled')).toBeDefined()
+    await control('参与者类别').setValue('pedestrian')
+    expect((control('参与者行为').element as HTMLSelectElement).value).toBe('cross')
+    await click('移除所选')
+    for (const key of ['目标速度', '触发概率', '交通随机种子']) {
+      await control(key).setValue('')
+      expect(button('预览草稿').attributes('disabled')).toBeDefined()
+      await click('跟车制动')
+    }
+    await click('车辆')
+    await control('车辆来源').setValue('res-1')
+    expect(button('预览草稿').attributes('disabled')).toBeDefined()
+    await control('车辆来源').setValue('')
+    await click('预览草稿')
+    expect(wrapper.get('[data-testid=traffic-evidence]').text()).toContain('尚无执行回执')
+    await click('应用到新任务')
+    expect(vi.mocked(api.createTestTask).mock.calls[0][0].executionConfig).toEqual(executionConfig)
+    await click('只读预检')
+    expect(wrapper.text()).toContain('抽样 76')
+    expect(wrapper.text()).not.toContain('原生参与者已回读')
+    await click('创建绑定 Run')
+    expect(api.getGatewayRun).toHaveBeenCalledOnce()
+    expect(api.initializeGatewayRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('还原已绑定交通计划，抽样不符或独立交通哈希改变时禁止创建', async () => {
+    const { draw, parts } = setupTraffic()
+    const { wrapper, click } = await show('/?taskId=task-1')
+    expect(wrapper.text()).toContain('前车制动')
+    draw.selected = false
+    await click('只读预检')
+    expect(wrapper.text()).toContain('抽样结果与任务计划不一致')
+    draw.selected = true
+    await click('只读预检')
+    parts.traffic.sha256 = 'f'.repeat(64)
+    await click('创建绑定 Run')
+    expect(api.createGatewayRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('写入后回读行为哈希漂移，只读对账，不重复创建', async () => {
+    const { run } = setupTraffic()
+    const changed = structuredClone(run)
+    changed.simulationSnapshot!.components.behaviors.sha256 = 'e'.repeat(64)
+    vi.mocked(api.getGatewayRun).mockResolvedValueOnce(changed)
+    const { wrapper, click } = await show('/?taskId=task-1')
+    await click('只读预检')
+    await click('创建绑定 Run')
+    expect(wrapper.text()).toContain('Run 同场交通与预检结果不一致')
+    expect(api.createGatewayRun).toHaveBeenCalledOnce()
+    expect(api.initializeGatewayRun).not.toHaveBeenCalled()
     wrapper.unmount()
   })
 })

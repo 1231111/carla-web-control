@@ -21,6 +21,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(404 if content is None else 200)
         media = "text/html" if isinstance(content, str) else "application/json"
         self.send_header("Content-Type", media)
+        if self.path.startswith("/engine-api/"):
+            for route in self.server.proxy_headers:
+                self.send_header("X-AW-Workstation-Proxy", route)
         self.end_headers()
         self.wfile.write((content if isinstance(content, str) else json.dumps(content)).encode())
 
@@ -36,6 +39,7 @@ class PlatformStartupTests(unittest.TestCase):
         self.addCleanup(thread.join, 2)
         self.addCleanup(server.shutdown)
         self.server = server
+        self.server.proxy_headers = ["platform-api"]
         self.server.seen = []
         self.server.replies = {}
         self.origin = "http://127.0.0.1:%d" % server.server_port
@@ -75,7 +79,8 @@ class PlatformStartupTests(unittest.TestCase):
         args, cwd, env = services.frontend_spec(Path("root dir"), Path("node.exe"))
         self.assertIn("--strictPort", args)
         self.assertEqual(args[1], str(cwd / "node_modules/vite/bin/vite.js"))
-        self.assertEqual(env["VITE_BACKEND_URL"], services.MANAGEMENT)
+        self.assertEqual(args[args.index("--config") + 1], "vite.platform.config.ts")
+        self.assertEqual(env, {"VITE_BACKEND_URL": services.MANAGEMENT})
 
     def test_frontend_identity_accepts_current_entry_and_legacy_title_only_with_main_and_contract(self):
         directory = Path(__file__).resolve().parents[2] / "apps/sim-workstation"
@@ -111,7 +116,18 @@ class PlatformStartupTests(unittest.TestCase):
         self.server.replies["/api/v1/engine/preflight"]["data"]["checks"][1]["passed"] = False
         self.assertIn("gateway_connected", services.route_problem("carla", "gateway-A", self.origin))
 
-    def test_both_proxies_must_confirm_the_native_startup_world(self):
+    def test_rejects_an_old_direct_proxy_even_if_the_gateway_session_matches(self):
+        self.preflight()
+        for values in ([], ["gateway"], ["platform-api", "platform-api"]):
+            with self.subTest(headers=values):
+                self.server.proxy_headers = values
+                reason = services.route_problem("carla", "gateway-A", self.origin)
+                self.assertIn("5173 -> 8000 -> 8001", reason)
+                self.assertIn("platform-api proxy", reason)
+        self.server.proxy_headers = ["platform-api"]
+        self.assertTrue(services.verify_routes("carla", "gateway-A", self.origin))
+
+    def test_both_platform_routes_must_confirm_the_native_startup_world(self):
         self.preflight()
         self.assertIsNone(services.route_problem("carla", "gateway-A", self.origin, expected_world=self.source["worldId"]))
         self.assertIn("identities differ", services.route_problem("carla", "gateway-A", self.origin, expected_world="43"))
@@ -120,6 +136,7 @@ class PlatformStartupTests(unittest.TestCase):
         secret = "x" * 32
         command, _, overrides = services.management_spec(Path("repo"), Path("py"), "carla", secret)
         self.assertNotIn(secret, command)
+        self.assertIn("--no-proxy-headers", command)
         self.assertEqual(overrides["AW_HIL_CARLA_EXECUTION_KEY"], secret)
         self.assertEqual(overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"], "1")
         with self.assertRaises(ValueError):

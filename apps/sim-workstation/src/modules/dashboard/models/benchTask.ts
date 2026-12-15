@@ -3,6 +3,7 @@ import { sameGatewaySource, type GatewaySource } from '../../live-engine/service
 import { validatePreflight } from '../../tasks/stores/tasks'
 import { readMass } from '../../resource-library/nativeMass'
 import { faultChannel, readFault } from './sensorFault'
+import { checkTrafficDraws, readTrafficPlan, type TrafficDraw } from '../../simulation/models/trafficPlan'
 
 export const testModes = {
   'single-ai': '单车 AI 在环', 'multi-vut': '多车云控在环', hil: '硬件在环',
@@ -42,6 +43,13 @@ export function confirmTask(row: TestTask, id: string, selection: TaskSelection)
     throw new Error('任务版本、内容或状态与草稿不一致，请核对任务记录')
   }
   if ('faults' in row.executionConfig) readFault(row.executionConfig.faults)
+  if ('trafficPlan' in row.executionConfig) {
+    const cfg = row.executionConfig
+    readTrafficPlan(cfg.trafficPlan)
+    if (cfg.mode !== 'single-ai' || cfg.executionTarget !== 'carla-gateway' || 'faults' in cfg
+      || ('resourceIds' in cfg && !equal(cfg.resourceIds, []))
+      || !equal(cfg.resourceVersions, [])) throw new Error('同场交通不可与其他模式、附加资源或传感器故障混用')
+  }
   return row
 }
 
@@ -49,6 +57,27 @@ export interface Candidate {
   sha256: string
   gateway: NonNullable<NonNullable<ExecutionPreflight['binding']>['gateway']>
   faultHash?: string
+  trafficHash?: string
+  behaviorHash?: string
+  trafficDecisions?: TrafficDraw[]
+}
+
+function trafficBinding(task: TestTask, snapshot: RunSimulationSnapshot) {
+  const parts = snapshot.components
+  const expected = task.executionConfig.trafficPlan
+  const recorded = parts.traffic?.value
+  const saved = parts.task?.value as { executionConfig?: TestTask['executionConfig'] } | undefined
+  if (expected === undefined && saved?.executionConfig?.trafficPlan === undefined
+      && (recorded == null || Array.isArray(recorded))) return {}
+  const plan = readTrafficPlan(expected)
+  if (snapshot.mode !== 'single-ai' || !hash(parts.traffic?.sha256) || !hash(parts.behaviors?.sha256)
+    || parts.traffic.version !== parts.scene?.version || parts.behaviors.version !== parts.scene?.version
+    || !equal(recorded, plan) || !equal(saved?.executionConfig?.trafficPlan, plan)
+    || parts.faults?.value != null || !equal(parts.resources?.value, [])) {
+    throw new Error('同场交通快照与任务计划不一致')
+  }
+  return { trafficHash: parts.traffic.sha256, behaviorHash: parts.behaviors.sha256,
+    trafficDecisions: checkTrafficDraws(plan, parts.behaviors.value) }
 }
 
 function verifyFault(task: TestTask, snapshot: RunSimulationSnapshot, binding: NonNullable<ExecutionPreflight['binding']>) {
@@ -111,7 +140,7 @@ export function candidate(report: ExecutionPreflight, task: TestTask, selection:
   if (!gateway || !Array.isArray(gateway.sensors) || !source || !sameGatewaySource(source, gateway.source)) {
     throw new Error('当前驾驶视口的网关来源已变化或遥测过期，请核对会话后重新预检')
   }
-  return { sha256: snapshot.sha256, gateway, faultHash: verifyFault(task, snapshot, binding) }
+  return { sha256: snapshot.sha256, gateway, faultHash: verifyFault(task, snapshot, binding), ...trafficBinding(task, snapshot) }
 }
 
 export function confirmRun(row: RunRecord, task: TestTask, selection: TaskSelection, checked: Candidate) {
@@ -128,5 +157,8 @@ export function confirmRun(row: RunRecord, task: TestTask, selection: TaskSelect
       || (checked.faultHash && !equal(identity.sensors, checked.gateway.sensors))) {
     throw new Error('Run 传感器故障计划或设备与预检结果不一致')
   }
+  const binding = trafficBinding(task, row.simulationSnapshot)
+  if (binding.trafficHash !== checked.trafficHash || binding.behaviorHash !== checked.behaviorHash
+    || !equal(binding.trafficDecisions, checked.trafficDecisions)) throw new Error('Run 同场交通与预检结果不一致')
   return row
 }

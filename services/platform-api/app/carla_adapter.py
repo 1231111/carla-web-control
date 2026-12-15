@@ -1,51 +1,20 @@
-"""Real CARLA adapter (Phase 5) — talks to a CARLA 1.0 server via the
-`carla` Python client package.
+"""Offline coordinate and sensor codecs for historical CARLA recordings.
 
-The client package is imported lazily, so the backend still starts without
-it; :meth:`CARLAAdapter.connect` then reports a clear error instead of
-crashing. The client is deliberately NOT in ``requirements.txt``: it must match
-the server release, and only Unreal Engine 4 clients (up to 0.9.16) are on
-PyPI. ``deploy/windows/start_all.py`` installs the wheel shipped inside the
-CARLA package (``PythonAPI/carla/dist``) so the two always agree.
-
-Coordinate mapping (CARLA -> platform snapshot, same shape as
-``DemoSimulation.snapshot`` so the frontend, WebSocket and precision
-endpoints work unchanged):
-- CARLA world is left-handed: +X east, +Y south, Z up; yaw in degrees,
-  0 = +X, positive = clockwise seen from above.
-- Platform: x east, y north, yaw in degrees CCW from +X.
-  ``x = cx``; ``y = -cy``; ``yaw_deg = -cyaw`` (normalised to -180..180).
-
-Synchronous mode: the server runs with ``fixed_delta_seconds = 0.05``
-(the platform tick), and :meth:`CARLAAdapter.step` advances exactly one
-``world.tick()``. CARLA's TrafficManager drives the NPCs (autopilot).
-
-What this adapter does NOT do (honest scope):
-- No GPU work happens in this process; the CARLA *server* (Unreal) needs
-  its own machine with an NVIDIA GPU. This VM has no GPU and no CARLA
-  server, so end-to-end runs cannot be verified here — only the mapping
-  logic (unit tests) and the clean failure path (no server reachable).
-- No ROS bridge: the platform's own REST/WebSocket API is the interface;
-  a ROS 2 bridge is a later phase.
-- Friction is not exposed by CARLA as a global setting, so the adapter
-  reports ``friction: False`` in capabilities and keeps the Demo default
-  (0.8) in the snapshot environment for display only.
+The platform never imports a CARLA client. The compatibility adapter cannot
+open a connection or mutate a world. Dispatch real operations through the
+authenticated simulation-runtime gateway. CARLA +Y south and clockwise yaw
+map to platform +Y north and counter-clockwise yaw.
 """
 
 from __future__ import annotations
 
-import asyncio
 import math
 import os
 import struct
 import threading
-import time
-import uuid
 
 from .simulation import (
     CARLA_CAPABILITIES,
-    CARLA_UNAVAILABLE,
-    DT,
     SimulatorAdapter,
 )
 
@@ -161,10 +130,7 @@ class _DynamicsStub:
 
 
 class CarlaSimView:
-    """The ``adapter.sim`` surface the precision endpoints and the WebSocket
-    read (``bsm_records``, ``events``, ``environment``, step/latency stats).
-    Updated by the adapter on every tick; all values come from the real
-    CARLA run, never from the Demo simulation."""
+    """Historical snapshot format. Idle defaults provide no live measurement evidence."""
 
     def __init__(self):
         self.bsm_records: list = []
@@ -218,27 +184,17 @@ def _stats(values: list) -> dict:
 # ---------------------------------------------------------------------------
 
 class CARLAAdapter(SimulatorAdapter):
-    """Real CARLA adapter. Requires a reachable CARLA server + the ``carla``
-    client package. Without either, every operation reports the reason
-    instead of pretending to be connected."""
+    """Disconnected compatibility view for offline measurements."""
 
     def __init__(self):
         self.connected = False
         self.map_id = CARLA_DEFAULT_MAP
-        self._carla = None          # lazily imported carla module
-        self._client = None
-        self._world = None
-        self._tm = None
         try:
             self._tm_port = int(os.environ.get("CARLA_TM_PORT", str(CARLA_DEFAULT_TM_PORT)))
         except (TypeError, ValueError):
             raise ValueError("CARLA_TM_PORT must be an integer TCP port; platform ports 8000/8001 are reserved") from None
         if not 1 <= self._tm_port <= 65535 or self._tm_port in {8000, 8001}:
             raise ValueError("CARLA_TM_PORT must be a valid dedicated TCP port; platform ports 8000/8001 are reserved")
-        self._ego = None
-        self._sensors: list = []
-        self._npcs: list = []
-        self._spawned: list = []    # every actor we created, for cleanup
         self._lock = threading.Lock()
         self._state_callbacks: list = []
         self._sensor_callbacks: dict = {}
@@ -274,18 +230,6 @@ class CARLAAdapter(SimulatorAdapter):
         self._snapshot: dict = self._idle_snapshot()
 
     # -- helpers ---------------------------------------------------------
-    def _require_carla(self):
-        if self._carla is None:
-            try:
-                import carla  # type: ignore
-            except ImportError as exc:
-                raise RuntimeError(
-                    "carla client package is not installed; install the wheel from "
-                    "<CARLA_ROOT>\\PythonAPI\\carla\\dist (it must match the server release) "
-                    "on the platform machine") from exc
-            self._carla = carla
-        return self._carla
-
     def _idle_snapshot(self) -> dict:
         return {
             "runId": None, "status": "idle", "frameId": 0,
@@ -309,314 +253,44 @@ class CARLAAdapter(SimulatorAdapter):
 
     # -- connection ------------------------------------------------------
     async def get_status(self):
-        caps = dict(CARLA_CAPABILITIES)
-        if self.connected:
-            caps.update({"camera": True, "lidar": True, "radar": True,
-                         "sync": True, "step": True, "weather": True,
-                         "carla": True, "available": True})
-            caps.pop("reason", None)
-        return {"connected": self.connected, "adapter": "carla",
-                "engine": "CARLAAdapter", "status": self._status,
-                "capabilities": caps, "mapId": self.map_id,
-                "server": getattr(self, "_server_info", None)}
+        return {"connected": False, "adapter": "carla", "engine": "CARLAAdapter",
+                "status": "idle", "capabilities": await self.get_capabilities(),
+                "mapId": self.map_id, "server": None}
 
     async def connect(self, config=None):
         self._clear_lidar_source()
         self._clear_radar_source()
         cfg = config or {}
-        host = cfg.get("host") or "127.0.0.1"
-        port = int(cfg.get("port") or CARLA_DEFAULT_PORT)
-        map_id = cfg.get("mapId") or cfg.get("map") or CARLA_DEFAULT_MAP
-        timeout = float(cfg.get("timeout", 10.0))
-        try:
-            carla = self._require_carla()
-        except RuntimeError as exc:
-            return {"connected": False, "reason": str(exc)}
-        try:
-            client, world = await asyncio.to_thread(
-                self._connect_blocking, carla, host, port, map_id, timeout)
-        except Exception as exc:  # server unreachable / wrong version / timeout
-            return {"connected": False,
-                    "reason": f"cannot reach CARLA server at {host}:{port}: {exc}"}
-        self._client, self._world = client, world
-        self._server_info = {"host": host, "port": port, "map": map_id,
-                             "version": client.get_server_version()}
-        self.map_id = map_id
-        self.connected = True
-        self._status = "idle"
-        return {"connected": True, "adapter": "carla",
-                "engine": "CARLAAdapter", "server": self._server_info}
-
-    def _connect_blocking(self, carla, host, port, map_id, timeout):
-        # Fail fast when nothing listens: the CARLA client otherwise waits
-        # out its full timeout (10 s) before reporting the server missing.
-        import socket
-        probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        probe.settimeout(3.0)
-        try:
-            probe.connect((host, port))
-        except OSError as exc:
-            raise RuntimeError(
-                f"nothing is listening on {host}:{port} ({exc})") from exc
-        finally:
-            probe.close()
-        client = carla.Client(host, port)
-        client.set_timeout(timeout)
-        try:
-            world = client.load_world(map_id)
-        except Exception:
-            world = client.get_world()
-        tm = client.get_trafficmanager(self._tm_port)
-        tm.set_hybrid_physics_mode(False)
-        settings = world.get_settings()
-        settings.synchronous_mode = True
-        settings.fixed_delta_seconds = DT
-        world.apply_settings(settings)
-        tm.set_synchronous_mode(True)
-        self._tm = tm
-        return client, world
+        host, port = cfg.get("host") or "127.0.0.1", cfg.get("port") or CARLA_DEFAULT_PORT
+        return {"connected": False,
+                "reason": f"Direct CARLA access at {host}:{port} is disabled. Use simulation-runtime."}
 
     async def disconnect(self):
         self._clear_lidar_source()
         self._clear_radar_source()
-        if self._world is not None:
-            try:
-                await asyncio.to_thread(self._disconnect_blocking)
-            except Exception:
-                pass
-        self._client = self._world = self._tm = None
-        self._ego = None
-        self._sensors = []
-        self._npcs = []
-        self._spawned = []
-        with self._lock:
-            self._latest_lidar = []
-            self._latest_lidar_frame = -1
-            self._latest_lidar_raw = None
-            self._latest_lidar_packet = None
-            self._latest_lidar_raw_frame = -1
-        self.connected = False
-        self._status = "idle"
-        self.run_id = None
         return {"connected": False}
 
-    def _disconnect_blocking(self):
-        for actor in list(self._spawned):
-            try:
-                actor.destroy()
-            except Exception:
-                pass
-        self._spawned = []
-        try:
-            settings = self._world.get_settings()
-            settings.synchronous_mode = False
-            settings.fixed_delta_seconds = None
-            self._world.apply_settings(settings)
-        except Exception:
-            pass
-
     async def get_capabilities(self):
-        return (await self.get_status())["capabilities"]
+        return dict(CARLA_CAPABILITIES, reason="Native operations belong to simulation-runtime")
 
-    # -- maps / scenarios / actors ---------------------------------------
-    async def load_map(self, map_id):
-        if not self.connected:
-            raise RuntimeError(CARLA_UNAVAILABLE)
-        self._clear_lidar_source()
-        self._clear_radar_source()
-        def _load():
-            world = self._client.load_world(map_id)
-            settings = world.get_settings()
-            settings.synchronous_mode = True
-            settings.fixed_delta_seconds = DT
-            world.apply_settings(settings)
-            return world
-        self._world = await asyncio.to_thread(_load)
-        self.map_id = map_id
-        return {"mapId": map_id}
+    async def _runtime_only(self, *args, **kwargs):
+        raise RuntimeError("Native operations belong to simulation-runtime")
 
-    async def load_scenario(self, scenario):
-        return {"loaded": True, "scenarioId": (scenario or {}).get("id"),
-                "note": "CARLA runs use the live map + TrafficManager; "
-                        "scenario files are not interpreted yet"}
+    load_map = load_scenario = spawn_actor = destroy_actor = set_environment = _runtime_only
+    start_run = pause_run = resume_run = stop_run = step = apply_vehicle_control = _runtime_only
 
-    async def spawn_actor(self, config):
-        if not self.connected:
-            raise RuntimeError(CARLA_UNAVAILABLE)
-        cfg = config or {}
-        actor = await asyncio.to_thread(
-            self._spawn_vehicle_blocking,
-            cfg.get("blueprint", "vehicle.audi.a2"),
-            cfg.get("x"), cfg.get("y"), cfg.get("yawDeg"))
-        self._spawned.append(actor)
-        return {"spawned": True, "actorId": actor.id,
-                "blueprint": cfg.get("blueprint")}
-
-    def _spawn_vehicle_blocking(self, blueprint_id, x, y, yaw_deg):
-        carla = self._carla
-        lib = self._world.get_blueprint_library()
-        bp = lib.find(blueprint_id)
-        points = self._world.get_map().get_spawn_points()
-        if x is None or y is None:
-            import random
-            spawn = random.choice(points)
-        else:
-            spawn = carla.Transform(
-                carla.Location(x=x, y=-y, z=0.5),
-                carla.Rotation(yaw=sim_yaw_to_carla_deg(yaw_deg or 0.0)))
-        actor = self._world.spawn_actor(bp, spawn)
-        return actor
-
-    async def destroy_actor(self, actor_id):
-        for actor in list(self._spawned):
-            if actor.id == actor_id:
-                await asyncio.to_thread(actor.destroy)
-                self._spawned.remove(actor)
-                return {"destroyed": True, "actorId": actor_id}
-        return {"destroyed": False, "reason": f"actor {actor_id} not found"}
-
-    async def set_environment(self, config):
-        if not self.connected:
-            raise RuntimeError(CARLA_UNAVAILABLE)
-        cfg = config or {}
-        weather = str(cfg.get("weather", "clear")).lower()
-        preset = {"clear": "ClearNoon", "rain": "HardRainNoon",
-                  "fog": "FoggyNoon", "night": "ClearNight",
-                  "cloudy": "CloudyNoon"}.get(weather, "ClearNoon")
-        def _set():
-            carla = self._carla
-            self._world.set_weather(
-                getattr(carla.WeatherParameters, preset))
-            w = self._world.get_weather()
-            return {"precipitation": w.precipitation,
-                    "fogDensity": w.fog_density,
-                    "sunAltitude": w.sun_altitude_angle}
-        vals = await asyncio.to_thread(_set)
-        env = self.sim.environment
-        env["weather"] = weather
-        env["rain"] = float(vals["precipitation"]) / 100.0
-        env["fog"] = float(vals["fogDensity"]) / 100.0
-        env["timeOfDay"] = ("night" if vals["sunAltitude"] <= 0 else "day")
-        return dict(env)
-
-    # -- run lifecycle ---------------------------------------------------
-    async def start_run(self, config=None):
-        if not self.connected:
-            raise RuntimeError(CARLA_UNAVAILABLE)
-        cfg = config or {}
-        npc_count = int(cfg.get("npcCount", 8))
-        seed = int(cfg.get("seed", 42))
-        await asyncio.to_thread(self._start_run_blocking, npc_count, seed)
-        self.run_id = str(uuid.uuid4())
-        self._frame_id = 0
-        self._sim_time = 0.0
-        self._collisions = 0
-        self._near_misses = 0
-        self._status = "running"
-        self.sim.note_event("run_start",
-                            f"CARLA run started on {self.map_id} "
-                            f"with {npc_count} NPCs", 0.0)
-        return {"runId": self.run_id, "status": "running"}
-
-    def _start_run_blocking(self, npc_count, seed):
-        carla = self._carla
-        self._destroy_run_actors()
-        if self._tm is not None:
-            self._tm.set_random_device_seed(seed)
-        lib = self._world.get_blueprint_library()
-        points = self._world.get_map().get_spawn_points()
-        import random
-        rng = random.Random(seed)
-        ego_bp = lib.find(CARLA_EGO_BLUEPRINT)
-        ego_bp.set_attribute("role_name", "ego_vehicle")
-        self._ego = self._world.spawn_actor(
-            ego_bp, rng.choice(points))
-        self._spawned.append(self._ego)
-        self._attach_sensors()
-        # NPCs on autopilot via TrafficManager.
-        candidates = [b for b in lib.filter("vehicle.*")
-                      if b.id != CARLA_EGO_BLUEPRINT
-                      and int(b.get_attribute("number_of_wheels") or 4) == 4]
-        rng.shuffle(candidates)
-        self._npcs = []
-        for i in range(max(0, npc_count)):
-            bp = candidates[i % len(candidates)]
-            try:
-                npc = self._world.spawn_actor(
-                    bp, points[(i + 1) % len(points)])
-            except Exception:
-                continue
-            try:
-                npc.set_autopilot(True, self._tm_port)
-            except Exception:
-                pass
-            self._npcs.append(npc)
-            self._spawned.append(npc)
-
-    def _destroy_run_actors(self):
-        self._clear_lidar_source()
-        self._clear_radar_source()
-        for actor in list(self._spawned):
-            try:
-                actor.destroy()
-            except Exception:
-                pass
-        self._spawned = []
-        self._ego = None
-        self._npcs = []
-        self._sensors = []
+    def observe_clock(self, frame, snapshot):
+        """Only consume the confirmed clock of the matching native frame."""
         with self._lock:
-            self._latest_lidar = []
-            self._latest_lidar_frame = -1
-            self._latest_lidar_raw = None
-            self._latest_lidar_packet = None
-            self._latest_lidar_raw_frame = -1
-
-    def _attach_sensors(self):
-        carla = self._carla
-        lib = self._world.get_blueprint_library()
-        ego = self._ego
-        specs = [
-            ("sensor.lidar.ray_cast",
-             {"channels": "32", "range": "50",
-              "points_per_second": "500000", "rotation_frequency": "10",
-              "upper_fov": "10", "lower_fov": "-30"},
-             carla.Transform(carla.Location(x=0.0, z=2.4)),
-             self._on_lidar),
-            ("sensor.camera.rgb",
-             {"image_size_x": "800", "image_size_y": "600", "fov": "90"},
-             carla.Transform(carla.Location(x=1.8, z=1.4)),
-             self._on_camera),
-            (CARLA_RADAR_BLUEPRINT,
-             dict(CARLA_RADAR_ATTRIBUTES),
-             carla.Transform(carla.Location(x=CARLA_RADAR_MOUNT_X,
-                                            z=CARLA_RADAR_MOUNT_Z)),
-             self._on_radar),
-            ("sensor.other.gnss", {},
-             carla.Transform(carla.Location(z=1.5)), self._on_gnss),
-            ("sensor.other.collision", {},
-             carla.Transform(), self._on_collision),
-        ]
-        for bp_id, attrs, transform, cb in specs:
+            self._radar_world_clock = None
             try:
-                bp = lib.find(bp_id)
-                for k, v in attrs.items():
-                    bp.set_attribute(k, v)
-                sensor = self._world.spawn_actor(bp, transform, attach_to=ego)
-                if bp_id == "sensor.lidar.ray_cast":
-                    generation = self._lidar_epoch
-                    sensor.listen(lambda data, generation=generation: self._on_lidar(data, generation))
-                elif bp_id == CARLA_RADAR_BLUEPRINT:
-                    generation = self._radar_epoch
-                    sensor.listen(lambda data, generation=generation: self._on_radar(data, generation))
-                else:
-                    sensor.listen(cb)
-                self._sensors.append(sensor)
-                self._spawned.append(sensor)
-            except Exception:
-                continue
+                seconds = snapshot.timestamp.elapsed_seconds
+                if (type(frame) is int and frame >= 0 and type(snapshot.frame) is int and snapshot.frame == frame
+                        and type(seconds) in (int, float) and math.isfinite(seconds) and seconds >= 0):
+                    self._radar_world_clock = (frame, seconds)
+            except (AttributeError, RuntimeError, ValueError, OverflowError):
+                return
 
-    # -- sensor callbacks (CARLA threads; only store latest data) --------
     def _clear_lidar_source(self):
         """Invalidate any pending callbacks before destroying/replacing sensors."""
         with self._lock:
@@ -790,210 +464,7 @@ class CARLAAdapter(SimulatorAdapter):
             f"CARLA collision with {event.other_actor.type_id}",
             self._sim_time)
 
-    # -- stepping / control / state --------------------------------------
-    async def pause_run(self):
-        if self._status == "running":
-            self._status = "paused"
-        return {"runId": self.run_id, "status": self._status}
-
-    async def resume_run(self):
-        if self._status == "paused":
-            self._status = "running"
-        return {"runId": self.run_id, "status": self._status}
-
-    async def stop_run(self):
-        if self._status in ("running", "paused"):
-            await asyncio.to_thread(self._destroy_run_actors)
-            self._status = "stopped"
-        return {"runId": self.run_id, "status": self._status}
-
-    async def step(self):
-        if not self.connected or self._world is None:
-            raise RuntimeError(CARLA_UNAVAILABLE)
-        if self._status == "paused" or self._ego is None:
-            return self._snapshot
-        t0 = time.monotonic()
-        snap = await asyncio.to_thread(self._tick_blocking)
-        self.sim.note_step_ms((time.monotonic() - t0) * 1000.0)
-        if self._control_received_at is not None:
-            # Command latency: control arrival -> next executed tick.
-            self.sim.note_latency_ms(
-                (time.monotonic() - self._control_received_at) * 1000.0)
-            self._control_received_at = None
-        for cb in list(self._state_callbacks):
-            try:
-                cb(snap)
-            except Exception:
-                pass
-        return snap
-
-    def _tick_blocking(self) -> dict:
-        world = self._world
-        with self._lock:
-            radar_epoch = self._radar_epoch
-        frame = world.tick()
-        # get_snapshot returns CARLA's cached world state. Its elapsed time
-        # is in the sensor clock domain, unlike the local Run counter.
-        try:
-            native_snapshot = world.get_snapshot()
-            timestamp = float(native_snapshot.timestamp.elapsed_seconds)
-            radar_clock = ((frame, timestamp) if native_snapshot.frame == frame
-                           and math.isfinite(timestamp) and timestamp >= 0 else None)
-        except (AttributeError, RuntimeError, TypeError, ValueError):
-            radar_clock = None
-        self._frame_id = frame
-        self._sim_time = round(self._sim_time + DT, 3)
-        ego = self._ego
-        tr = ego.get_transform()
-        vel = ego.get_velocity()
-        speed = math.sqrt(vel.x ** 2 + vel.y ** 2 + vel.z ** 2)
-        accel = (speed - self._last_speed) / DT if DT else 0.0
-        self._last_speed = speed
-        # Forward speed (signed) via the heading direction.
-        yaw_rad = math.radians(carla_yaw_to_sim_deg(tr.rotation.yaw))
-        fwd_speed = vel.x * math.cos(yaw_rad) + (-vel.y) * math.sin(yaw_rad)
-        x, y = carla_to_sim_xy(tr.location.x, tr.location.y)
-        c = self._last_control
-        ego_state = {
-            "x": round(x, 3), "y": round(y, 3),
-            "yaw": round(carla_yaw_to_sim_deg(tr.rotation.yaw), 2),
-            "speed": round(abs(fwd_speed), 3),
-            "steer": round(c["steer"], 3),
-            "throttle": round(c["throttle"], 3),
-            "brake": round(c["brake"], 3),
-            "gear": "R" if c.get("reverse") else "D",
-            "accel": round(accel, 3),
-            "dynamicsModel": "carla",
-            "slipAngleDeg": 0.0, "lateralAccel": 0.0, "yawRateDeg": 0.0,
-        }
-        npcs = []
-        for actor in list(self._npcs):
-            try:
-                npcs.append(self._npc_state(actor))
-            except Exception:
-                continue
-        # Nearest NPC + simple TTC (same definition as the Demo sim).
-        nearest = None
-        ttc = None
-        for n in npcs:
-            dx, dy = n["x"] - x, n["y"] - y
-            dist = math.hypot(dx, dy)
-            if nearest is None or dist < nearest:
-                nearest = dist
-            ahead = dx * math.cos(yaw_rad) + dy * math.sin(yaw_rad)
-            if ahead > 0:
-                rel = (n["speed"] * math.cos(
-                    math.radians(n["yaw"] - ego_state["yaw"]))) - fwd_speed
-                closing = -rel
-                if closing > 0.1:
-                    cand = dist / closing
-                    ttc = cand if ttc is None else min(ttc, cand)
-        # Traffic light nearest the ego.
-        phase = self._nearest_traffic_light(x, y)
-        # BSM records for ego + first 4 NPCs (same record shape as Phase 4).
-        vuts = [("ego", ego_state)] + [
-            (n["id"], n) for n in npcs[:4]]
-        self.sim.bsm_vut_ids = [v[0] for v in vuts]
-        for vid, st in vuts:
-            self.sim.bsm_records.append({
-                "frameId": frame, "simTime": self._sim_time,
-                "vehicleId": vid, "x": st["x"], "y": st["y"],
-                "headingDeg": st["yaw"], "speed": st["speed"],
-                "accel": st.get("accel", 0.0)})
-        self.sim.bsm_records = self.sim.bsm_records[-50000:]
-        snap = {
-            "runId": self.run_id, "status": self._status,
-            "frameId": frame, "simulationTime": self._sim_time,
-            "timeScale": 1.0, "ego": ego_state, "npcs": npcs,
-            "trafficLight": {"phase": phase, "timeInPhase": 0.0},
-            "ttc": round(ttc, 2) if ttc is not None else None,
-            "nearestNpcDistance": (round(nearest, 2)
-                                  if nearest is not None else None),
-            "collisions": self._collisions,
-            "nearMisses": self._near_misses,
-            "events": self.sim.events[-20:],
-            "environment": dict(self.sim.environment),
-            "controlMode": "Autonomous", "velocityLimit": 15.0,
-            "emergency": False,
-            "bsmCount": len(self.sim.bsm_records),
-            "bsmVutCount": len(self.sim.bsm_vut_ids),
-            "algorithm": {"name": "CARLA",
-                          "status": "running"
-                          if self._status == "running" else "stopped"},
-            "sensors": {
-                "camera": ("ok" if self._latest_camera else "unavailable"),
-                "lidar": ("ok" if self._latest_lidar_frame >= 0
-                          else "unavailable"),
-                "lidarPoints": len(self._latest_lidar_raw or b"") // 16,
-            },
-        }
-        with self._lock:
-            if radar_epoch == self._radar_epoch and world is self._world:
-                self._radar_world_clock = radar_clock
-            snap["sensors"].update(radar=self._radar_status(), radarDetections=len(self._latest_radar))
-            self._snapshot = snap
-        return snap
-
-    def _npc_state(self, actor) -> dict:
-        tr = actor.get_transform()
-        vel = actor.get_velocity()
-        speed = math.sqrt(vel.x ** 2 + vel.y ** 2)
-        bb = actor.bounding_box
-        # CARLA extents are in the actor frame: x = forward (length),
-        # y = lateral (width). max/min guards against swapped axes.
-        length = round(bb.extent.x * 2, 2)
-        width = round(bb.extent.y * 2, 2)
-        length, width = max(length, width), min(length, width)
-        x, y = carla_to_sim_xy(tr.location.x, tr.location.y)
-        color = "#888888"
-        try:
-            color = actor.attributes.get("color") or color
-            if isinstance(color, str) and not color.startswith("#"):
-                color = "#" + color
-        except Exception:
-            pass
-        return {
-            "id": str(actor.id), "type": npc_type_from_blueprint(
-                actor.type_id, length),
-            "x": round(x, 3), "y": round(y, 3),
-            "yaw": round(carla_yaw_to_sim_deg(tr.rotation.yaw), 2),
-            "speed": round(speed, 3), "length": length, "width": width,
-            "color": color,
-        }
-
-    def _nearest_traffic_light(self, x: float, y: float) -> str:
-        try:
-            lights = self._world.get_actors().filter(
-                "traffic.traffic_light*")
-            best, best_d = None, 40.0
-            for light in lights:
-                loc = light.get_transform().location
-                lx, ly = carla_to_sim_xy(loc.x, loc.y)
-                d = math.hypot(lx - x, ly - y)
-                if d < best_d:
-                    best, best_d = light, d
-            if best is not None:
-                return traffic_light_phase(str(best.get_state()))
-        except Exception:
-            pass
-        return "green"
-
-    async def apply_vehicle_control(self, control):
-        if not control:
-            return dict(self._last_control)
-        self._control_received_at = time.monotonic()
-        mapped = control_to_carla(control)
-        self._last_control = mapped
-        if self.connected and self._ego is not None:
-            def _apply():
-                carla = self._carla
-                self._ego.apply_control(carla.VehicleControl(
-                    throttle=mapped["throttle"], steer=mapped["steer"],
-                    brake=mapped["brake"], reverse=mapped["reverse"],
-                    hand_brake=mapped["hand_brake"]))
-            await asyncio.to_thread(_apply)
-        return dict(self._last_control)
-
+    # -- historical observations ----------------------------------------
     async def subscribe_state(self, callback):
         self._state_callbacks.append(callback)
         return {"subscribed": True}

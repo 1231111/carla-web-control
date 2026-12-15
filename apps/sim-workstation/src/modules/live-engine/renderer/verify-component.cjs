@@ -13,7 +13,7 @@ const raw=fs.readFileSync(source,'utf8'),recorded=JSON.parse(raw),hash=createHas
 const road=JSON.parse(fs.readFileSync(path.join(repo,'docs/verification/pointcloud-presentation-2026-12-03/capture-road.json'),'utf8'));
 const status=JSON.parse(fs.readFileSync(path.join(repo,'docs/verification/pointcloud-presentation-2026-12-03/capture-status.json'),'utf8'));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-async function start(){const child=spawn(process.execPath,[path.join(appRoot,'node_modules/vite/bin/vite.js'),'--host','127.0.0.1','--port','5196','--strictPort'],{cwd:appRoot,stdio:['ignore','pipe','pipe'],windowsHide:true});let logs='';child.stdout.on('data',v=>logs+=v);child.stderr.on('data',v=>logs+=v);const until=Date.now()+15000;while(Date.now()<until&&child.exitCode===null){try{if((await fetch(base)).ok)return child;}catch{}await wait(50);}child.kill();throw Error(logs);}
+async function start(){const child=spawn(process.execPath,[path.join(appRoot,'node_modules/vite/bin/vite.js'),'--config','vite.platform.config.ts','--host','127.0.0.1','--port','5196','--strictPort'],{cwd:appRoot,stdio:['ignore','pipe','pipe'],windowsHide:true});let logs='';child.stdout.on('data',v=>logs+=v);child.stderr.on('data',v=>logs+=v);const until=Date.now()+15000;while(Date.now()<until&&child.exitCode===null){try{if((await fetch(base)).ok)return child;}catch{}await wait(50);}child.kill();throw Error(logs);}
 async function main(){fs.mkdirSync(output,{recursive:true});const server=await start();let browser;const errors=[],calls=[],unexpected=[],results=[];
 try{
  browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const page=await browser.newPage({viewport:{width:1920,height:1080}});

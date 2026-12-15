@@ -7,6 +7,8 @@ import { routeLocationKey } from 'vue-router'
 import CapabilityEvidence from '../../requirements/views/CapabilityEvidence.vue'
 import MassEvidence from '../../resource-library/views/MassEvidence.vue'
 import SensorFaultEvidence from '../../live-engine/components/SensorFaultEvidence.vue'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
+import RunTimeline from '../../simulation/components/RunTimeline.vue'
 import FleetControl from '../../cloud-control/views/FleetControl.vue'
 import { angleText, centerOfMassNote } from '../../simulation/models/bodyVelocity'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
@@ -124,7 +126,7 @@ const completenessRows = computed(() => {
   return Object.entries(c).map(([key, entry]) => ({
     key,
     label: ({ runRecord: 'Run 记录', frames: '回放帧', telemetry: '遥测',
-      sensorFault: '输入故障注入', sensorAlgorithm: '传感器算法',
+      sensorFault: '输入故障注入', sensorAlgorithm: '传感器算法', traffic: '同场交通',
       events: '事件', bsm: 'BSM', liveScan: '终态扫描' })[key] ?? key,
     status: dataStatusLabel(entry.status),
     detail: entry.detail || '—',
@@ -403,6 +405,8 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
           <p>Run：{{ store.selectedEvaluation.runId }} · 任务：{{ store.selectedEvaluation.taskId ?? '未关联' }} · 测评时间：{{ store.selectedEvaluation.createdAt }}</p>
           <MassEvidence v-if="store.selectedEvaluation.dynamicsReceipts" :evidence="store.selectedEvaluation.dynamicsReceipts" />
           <SensorFaultEvidence :coverage="store.selectedEvaluation.sensorFaultCoverage" />
+          <TrafficEvidence :coverage="store.selectedEvaluation.trafficCoverage" stopped />
+          <RunTimeline :run-id="store.selectedEvaluation.runId" mode="single-ai" />
           <details v-if="store.selectedEvaluation.capabilityEvidence" style="overflow-wrap:anywhere">
             <summary>Run 快照与能力证据 · {{ store.selectedEvaluation.capabilityEvidence.ruleSource === 'frozen' ? '冻结规则' : '指定重评配置' }}</summary>
             <p>快照 SHA-256 {{ store.selectedEvaluation.capabilityEvidence.simulationSnapshotHash }}</p>

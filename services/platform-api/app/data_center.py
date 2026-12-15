@@ -762,6 +762,16 @@ def build_export(scope: dict, fmt: str, ctx: dict,
                           f"Before: {applied['beforeMassKg']} | Target: {applied['targetMassKg']}",
                           f"Applied: {applied['readbackMassKg']} | Restored: {restored['readbackMassKg']}",
                           f"Drift: {restored['driftDetected']} | Calibration not established"])
+        traffic = latest.get("trafficCoverage")
+        if traffic:
+            lines.extend(["", f"Native traffic | {traffic['status']} | seed {traffic['plan']['seed']}",
+                          f"Observed {traffic['observedFrames']} / {traffic['expectedFrames']} frames",
+                          f"Selected {traffic['selectedCount']} / {traffic['actorCount']} | active frames {traffic['activeFrames']}",
+                          f"Cleanup restored {traffic['restored']} | productionAccepted=false",
+                          f"Plan SHA256 {traffic['planSha256']}", f"Evidence SHA256 {traffic['evidenceSha256']}"])
+            for actor in traffic["actors"]:
+                lines.extend([f"{actor['id']} | {actor['blueprint']} | actor {actor['actorId']} | {actor['behavior']}",
+                              f"Draw {actor['draw']} | selected {actor['selected']} | active {actor['activeSteps']} / {actor['expectedActiveSteps']}"])
         faults = latest.get("sensorFaultCoverage")
         if faults:
             plan = faults["plan"]

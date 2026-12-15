@@ -44,7 +44,7 @@ const cards = computed(() => {
   if (mode.value === 'multi-vut') {
     return [
       { title: '车辆', icon: 'car', value: '4 辆 VUT', detail: '轿车与 SUV' },
-      { title: '场景', icon: 'scene', value: '隔离空世界', detail: '场景版本与地图摘要' },
+      { title: '场景', icon: 'scene', value: '隔离空世界', detail: '同场交通 · 模板' },
       { title: '算法模型', icon: 'cpu', value: '云端协同', detail: '调度策略版本' },
       { title: '传感器', icon: 'activity', value: '车辆状态', detail: '原生 BSM 数据源' },
       { title: '环境', icon: 'weather', value: 'CARLA', detail: '沿用世界设置' },
@@ -56,7 +56,7 @@ const cards = computed(() => {
   return [
     { title: '车辆', icon: 'car', value: props.vehicle, detail: ego ? '自车 #' + ego.id : '车辆资源',
       message: '在车辆模型中管理车型和配置版本。编辑车辆资源不会替换当前自车。', to: 'vehicles' },
-    { title: '场景', icon: 'scene', value: props.map, detail: '场景库 · 版本管理',
+    { title: '场景', icon: 'scene', value: props.map, detail: '场景库 · 同场交通',
       message: '从场景库选择场景或编辑草稿。当前地图名称来自仿真引擎。', to: 'scenarios' },
     { title: '算法模型', icon: 'cpu', value: props.model, detail: '模型版本 · 输入输出',
       message: '在算法模型中管理版本，并在测试任务中绑定。注册模型不代表已接入引擎。', to: 'algorithms' },
@@ -81,6 +81,8 @@ const cards = computed(() => {
       <span v-if="availability" :title="availability.reason">{{ capabilityLabels[availability.status] }} · {{ availability.reason }}</span>
       <span v-else>{{ loading ? '正在读取能力注册表' : '能力注册表不可用，已禁止写入' }}</span>
       <button v-if="!availability && !loading" type="button" @click="refresh">重读能力</button>
+      <button v-if="mode !== 'hil'" type="button" class="traffic-link" aria-haspopup="dialog" aria-label="同场交通模板"
+        @click="composer?.open(cards.length)">同场交通 · 场景模板</button>
       <button type="button" aria-haspopup="dialog" @click="composer?.open()">{{ composer?.summary || '配置测试任务' }}</button>
     </div>
     <button v-for="(card, index) in cards" :key="card.title" type="button" aria-haspopup="dialog"
@@ -101,6 +103,7 @@ const cards = computed(() => {
 .mode select, .mode button { padding: 5px 9px; border: 1px solid var(--bench-edge); border-radius: 5px; font-size: 12px;
   background: var(--aw-color-panel); color: var(--aw-color-text-primary); min-height: 29px; }
 .mode button { color: var(--aw-color-primary); }
+.mode .traffic-link { color: var(--aw-color-info); border-color: var(--aw-color-info); }
 button { display: block; padding: 10px 12px; min-height: 85px; text-align: left; cursor: pointer; background: linear-gradient(#202324,#181b1c);
   border: 1px solid var(--bench-edge); border-radius: 9px; color: var(--aw-color-text-primary); }
 button:hover { border-color: var(--aw-color-primary); background: #202c26; }

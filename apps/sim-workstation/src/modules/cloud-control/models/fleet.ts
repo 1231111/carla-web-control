@@ -1,5 +1,7 @@
 import type { CapabilityRegistry } from '../../requirements/models/capabilityRegistry'
 import type { TestTask } from '../../../api'
+import { readTrafficPlan, sameTraffic, type TrafficPlan, type TrafficFrame, type TrafficCoverage,
+  type TrafficPreparation, type TrafficCleanup } from '../../simulation/models/trafficPlan'
 
 export const cloudVersion = 'aw-hil.cloud-control/1'
 export const policyVersion = 'aw-hil.cooperative/1'
@@ -25,6 +27,7 @@ export type FleetConfig = {
   executionTarget: 'carla-gateway'
   cloudControl: { cloudVersion: typeof cloudVersion; policyVersion: typeof policyVersion; steps: number; blueprints: Blueprint[] }
   bsm: Injection | null
+  trafficPlan?: TrafficPlan
 }
 interface World {
   worldId: string; gatewayId: string; scenarioVersionId: string; map: { nativeName: string; opendriveSha256: string }
@@ -65,6 +68,7 @@ export interface Bsm {
 }
 export const commands = { proceed: '通行', yield: '让行', stop: '停车', follow: '跟车' }
 export interface FleetFrame {
+  trafficFrame?: TrafficFrame
   step: number; frame: number; inputFrame: number; simulationTime: number; status: 'normal' | 'degraded'
   vehicles: {
     vutId: Vut; actorId: number; x: number; y: number; speedMps: number; speedErrorMps: number
@@ -76,6 +80,9 @@ export interface FleetFrame {
   injection: (Injection & { before: Bsm; after: Bsm | null }) | null
 }
 export interface FleetReplay {
+  trafficCoverage?: TrafficCoverage
+  preparation?: { trafficPreparation?: TrafficPreparation }
+  cleanup?: { trafficCleanup?: TrafficCleanup }
   frames: FleetFrame[]; total: number; report: FleetReport | null; simulationSnapshot: FleetSnapshot
 }
 
@@ -100,11 +107,12 @@ export function checkConfig(value: unknown): FleetConfig {
   const row = value as FleetConfig
   const c = row?.cloudControl
   if (row?.mode !== 'multi-vut' || row.executionTarget !== 'carla-gateway' || !c || c.cloudVersion !== cloudVersion
-    || c.policyVersion !== policyVersion || Object.keys(row).length !== 4 || Object.keys(c).length !== 4
+    || c.policyVersion !== policyVersion || Object.keys(row).length !== (owns(row, 'trafficPlan') ? 5 : 4) || Object.keys(c).length !== 4
     || !Array.isArray(c.blueprints) || c.blueprints.length !== vehicles.length || !c.blueprints.every(b => owns(models, b))) {
     throw new Error('需要绑定隔离云控、协同策略和四辆支持的车型')
   }
   if (!integer(c.steps, 12, 240)) throw new Error('闭环步数须为 12–240 的整数')
+  if (owns(row, 'trafficPlan')) readTrafficPlan(row.trafficPlan)
   const b = row.bsm
   if (b !== null) {
     if (!b || Object.keys(b).length !== 4 || !owns(conditions, b.kind) || !vehicles.includes(b.vutId)
@@ -135,6 +143,7 @@ export function checkTask(task: TestTask, taskId: string, expected?: {
 }
 function sameConfig(a: FleetConfig, b: FleetConfig) {
   return a.cloudControl.steps === b.cloudControl.steps && a.cloudControl.blueprints.every((v, i) => v === b.cloudControl.blueprints[i])
+    && sameTraffic(a.trafficPlan, b.trafficPlan)
     && a.bsm?.kind === b.bsm?.kind && a.bsm?.step === b.bsm?.step && a.bsm?.vutId === b.bsm?.vutId && a.bsm?.value === b.bsm?.value
 }
 function checkSnapshot(s: FleetSnapshot) {
@@ -199,6 +208,11 @@ export function checkPage(page: FleetReplay, run: FleetRun, offset: number, limi
         : page.report?.[key as keyof FleetReport] !== value))) throw new Error('回放范围或已归档报告不匹配')
   let previous: FleetFrame | undefined
   const planned = run.simulationSnapshot.executionConfig.bsm
+  const traffic = run.simulationSnapshot.executionConfig.trafficPlan
+  if (page.trafficCoverage && !sameTraffic(traffic, readTrafficPlan(page.trafficCoverage.plan))
+    || !traffic && (page.preparation?.trafficPreparation || page.cleanup?.trafficCleanup)) {
+    throw new Error('同场交通归档计划与四车任务不一致')
+  }
   const actors = new Map<Vut, number>()
   page.frames.forEach((row, i) => {
     if (row?.step !== offset + i + 1 || !integer(row.inputFrame) || row.frame !== row.inputFrame + 1
@@ -228,6 +242,12 @@ export function checkPage(page: FleetReplay, run: FleetRun, offset: number, limi
       actors.set(v.vutId, v.actorId)
     }
     if (new Set(actors.values()).size !== 4) throw new Error('四车原生 Actor 身份重复')
+    const obs = row.trafficFrame
+    if (obs && (!traffic || obs.frame !== row.frame || obs.step !== row.step || !Array.isArray(obs.actors)
+      || obs.actors.length !== traffic.actors.length || obs.actors.some((a, j) => a?.id !== traffic.actors[j].id
+        || a.blueprint !== traffic.actors[j].blueprint || [...actors.values()].includes(a.actorId)
+        || page.trafficCoverage && page.trafficCoverage.actors[j]?.actorId !== a.actorId))
+      || !obs && page.trafficCoverage?.status === 'verified') throw new Error('同场交通原生帧或参与者身份异常')
     const e = row.injection
     if (planned && planned.step === row.step) {
       const original = row.vehicles.find(v => v.vutId === planned.vutId)!.bsm

@@ -1,19 +1,13 @@
-"""Tests for the real CARLA adapter (Phase 5).
+"""Offline recording compatibility and platform/runtime isolation tests."""
 
-No CARLA server is needed: the mapping helpers are pure functions, and the
-connection test only asserts the *failure* path (nothing listens on the
-test port) is clean and structured. End-to-end runs against a real server
-are covered by deploy/carla/README.md, not here.
-Run:  cd services/platform-api && ../../.venv/bin/python -m unittest test_carla_adapter -v
-"""
-
+import ast
 import asyncio
 import math
 import sys
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -98,35 +92,32 @@ class TestTrafficManagerPortIsolation(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "CARLA_TM_PORT"):
                     CARLAAdapter()
 
-    def test_connection_and_npc_autopilot_use_the_same_explicit_dedicated_port(self):
-        with patch.dict("os.environ", {"CARLA_TM_PORT": "8110"}):
-            adapter = CARLAAdapter()
-        settings = SimpleNamespace(synchronous_mode=False, fixed_delta_seconds=None)
-        world = Mock()
-        world.get_settings.return_value = settings
-        client = Mock()
-        client.load_world.return_value = world
-        tm = client.get_trafficmanager.return_value
-        carla_api = SimpleNamespace(Client=Mock(return_value=client))
-        probe = Mock()
-        with patch("socket.socket", return_value=probe):
-            adapter._connect_blocking(carla_api, "fixture.invalid", 2000, "Town03", 1)
-        client.get_trafficmanager.assert_called_once_with(8110)
-        tm.set_hybrid_physics_mode.assert_called_once_with(False)
-        probe.close.assert_called_once()
-        self.assertTrue(settings.synchronous_mode)
-        ego, npc = Mock(), Mock()
-        world.spawn_actor.side_effect = [ego, npc]
-        world.get_map.return_value.get_spawn_points.return_value = [object(), object()]
-        blueprint = Mock()
-        blueprint.id = "vehicle.audi.a2"
-        blueprint.get_attribute.return_value = "4"
-        world.get_blueprint_library.return_value.filter.return_value = [blueprint]
-        adapter._carla, adapter._world, adapter._tm = carla_api, world, tm
-        with patch.object(adapter, "_destroy_run_actors"), patch.object(adapter, "_attach_sensors"):
-            adapter._start_run_blocking(1, 42)
-        npc.set_autopilot.assert_called_once_with(True, 8110)
-        tm.get_port.assert_not_called()
+    def test_management_cannot_contact_carla_or_enable_another_writer(self):
+        asyncio.run(self._exercise_disconnected())
+
+    async def _exercise_disconnected(self):
+        adapter = CARLAAdapter()
+        with patch("socket.socket") as socket:
+            result = await adapter.connect({"host": "fixture.invalid", "port": 2000})
+            self.assertFalse(result["connected"])
+            self.assertIn("simulation-runtime", result["reason"])
+            for action in ("load_map", "load_scenario", "spawn_actor", "destroy_actor", "set_environment",
+                           "start_run", "pause_run", "resume_run", "stop_run", "step", "apply_vehicle_control"):
+                with self.subTest(action=action), self.assertRaisesRegex(RuntimeError, "simulation-runtime"):
+                    await getattr(adapter, action)()
+            socket.assert_not_called()
+
+    def test_management_source_has_no_native_client_or_world_writer(self):
+        for path in (Path(__file__).parent / "app").rglob("*.py"):
+            tree = ast.parse(path.read_text(encoding="utf-8-sig"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    self.assertNotIn("carla", [m.name.split(".")[0] for m in node.names], path)
+                if isinstance(node, ast.ImportFrom):
+                    self.assertNotEqual((node.module or "").split(".")[0], "carla", path)
+                if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+                    self.assertNotIn(node.func.attr, {"tick", "apply_settings", "apply_batch_sync", "apply_control",
+                        "set_autopilot", "try_spawn_actor", "load_world"}, f"{path}:{node.lineno}")
 
 
 class _FakeRadarDetection:
@@ -268,21 +259,13 @@ class TestRadar(unittest.TestCase):
 
     def test_step_reads_only_timestamp_for_its_native_frame(self):
         adapter = self._adapter()
-        adapter._ego = Mock()
-        adapter._ego.get_transform.return_value = SimpleNamespace(
-            location=SimpleNamespace(x=0, y=0), rotation=SimpleNamespace(yaw=0))
-        adapter._ego.get_velocity.return_value = SimpleNamespace(x=0, y=0, z=0)
-        adapter._world = Mock()
-        adapter._world.tick.return_value = 8
-        adapter._world.get_snapshot.return_value = SimpleNamespace(
-            frame=8, timestamp=SimpleNamespace(elapsed_seconds=100.05))
+        native = SimpleNamespace(frame=8, timestamp=SimpleNamespace(elapsed_seconds=100.05))
         adapter._radar_world_clock = None
         self._feed(adapter, [], frame=8, timestamp=100.0)
         self.assertIsNone(adapter.latest_radar()["measurementAgeS"])
-        adapter._tick_blocking()
+        adapter.observe_clock(8, native)
         self.assertEqual(adapter.latest_radar()["measurementAgeS"], 0.05)
-        adapter._world.tick.return_value = 9
-        adapter._tick_blocking()
+        adapter.observe_clock(9, native)
         self.assertIsNone(adapter.latest_radar()["measurementAgeS"])
 
     def test_stale_data_cleared_on_destroy(self):
@@ -290,7 +273,7 @@ class TestRadar(unittest.TestCase):
         adapter = self._adapter()
         self._feed(adapter, [_FakeRadarDetection(20.0, 0.0, 0.0, 0.0)])
         self.assertEqual(adapter.latest_radar()["count"], 1)
-        adapter._destroy_run_actors()
+        asyncio.run(adapter.disconnect())
         self.assertEqual(adapter.latest_radar(),
                          {"frame": -1, "timestamp": 0.0,
                           "measurementAgeS": None, "count": 0,
@@ -361,8 +344,7 @@ class TestAdapterNoServer(unittest.TestCase):
         self.assertFalse(st["capabilities"]["available"])
 
     def test_connect_refused_is_structured(self):
-        # Nothing listens on this port: connect must fail cleanly and the
-        # adapter must stay disconnected (no exception, no false claim).
+        # Even a reachable server cannot enable management-side native access.
         a = CARLAAdapter()
         res = asyncio.run(a.connect(
             {"host": "127.0.0.1", "port": 29999, "timeout": 2.0}))

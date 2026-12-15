@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { api } from '../../../api'
 import { AwButton, AwPanel } from '../../../shared/components'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
+import RunTimeline from '../../simulation/components/RunTimeline.vue'
 import { checkPage, commands, injectionLabel, models, vehicles, type Bsm, type FleetReplay, type FleetRun } from '../models/fleet'
 
 const props = defineProps<{ run: FleetRun }>()
@@ -41,7 +43,8 @@ function exportReport() {
   const { sha256, map, evaluation, scenarioVersionId, worldId, gatewayId, executionConfig } = snapshot.value
   const payload = { runId: id, taskId, report, reason, state, completedSteps, scenarioVersionId, worldId, gatewayId,
     map: { nativeName: map.nativeName, opendriveSha256: map.opendriveSha256 }, snapshotSha256: sha256,
-    evaluationRule: evaluation.id, executionConfig, productionAccepted: false }
+    evaluationRule: evaluation.id, executionConfig, productionAccepted: false,
+    ...(page.value.trafficCoverage ? { trafficCoverage: page.value.trafficCoverage } : {}) }
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }))
   link.download = 'fleet-report-' + id + '.json'
@@ -78,6 +81,10 @@ function exportReport() {
       </div>
     </template>
     <p class="muted">隔离软件测试，记录完整性不代表协同策略验收或生产验收通过。</p>
+    <RunTimeline :run-id="run.id" mode="multi-vut" />
+    <TrafficEvidence :plan="config.trafficPlan" :coverage="page?.trafficCoverage" :measurement="frame?.trafficFrame"
+      :preparation="page?.preparation?.trafficPreparation" :cleanup="page?.cleanup?.trafficCleanup"
+      :clock-frame="frame?.frame" :pending="loading || !!error" fleet stopped />
     <div v-if="error" role="alert">{{ error }} <AwButton size="small" @click="load(start)">重读回放</AwButton></div>
     <p v-else-if="loading" role="status">正在核对逐车归档…</p>
     <p v-else-if="page?.total === 0">未记录有效的四车执行帧。</p>

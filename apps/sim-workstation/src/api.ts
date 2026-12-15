@@ -7,6 +7,7 @@ import type {
 } from './modules/simulation/models/scene'
 import type { ReplayPage, ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
 import type { BodyVelocityAngle, BodyVelocitySummary } from './modules/simulation/models/bodyVelocity'
+import type { TrafficCleanup, TrafficCoverage, TrafficFrame, TrafficPreparation } from './modules/simulation/models/trafficPlan'
 import type { SensorFaultCoverage, SensorFaultReceipt } from './modules/simulation/models/sensorFaultEvidence'
 import type { FleetPreflight, FleetReplay, FleetRun, Readiness } from './modules/cloud-control/models/fleet'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
@@ -37,6 +38,10 @@ export type RunStateName =
   | 'PAUSED' | 'COMPLETED' | 'STOPPING' | 'STOPPED' | 'FAILED'
 
 export interface RunStateTransition { state: RunStateName; reason: string; at: string }
+export interface RunTimelinePage {
+  runId: string; mode: 'single-ai' | 'multi-vut'; total: number; offset: number
+  frames: { frame: number; step: number; simulationTime: number; events: string[]; alerts: string[]; objectSha256: string }[]
+}
 
 export type AlgorithmArchiveMode = 'strict' | 'realtime-wal'
 export interface AlgorithmWalStatus {
@@ -46,6 +51,7 @@ export interface AlgorithmWalStatus {
 
 /** P13：Run 记录（绑定不可变快照；供 P14/P15 复用状态历史）。 */
 export interface RunRecord {
+  trafficCoverage?: TrafficCoverage
   bodyVelocityAngle?: BodyVelocityAngle
   sensorFaultCoverage?: SensorFaultCoverage
   id: string; runId: string | null; state: RunStateName; stateReason: string;
@@ -60,6 +66,9 @@ export interface RunRecord {
     inputFrame: number | null; outputFrame: number; reason?: string; requestId?: string; fault?: SensorFaultReceipt };
   collisionStopRequired?: boolean;
   gatewayExecution?: {
+    trafficPreparation?: TrafficPreparation
+    trafficFrame?: TrafficFrame
+    trafficCleanup?: TrafficCleanup
     dynamicsReceipts?: MassReceipts
     lease: { leaseId: string; phase: string; remainingMs?: number; [key: string]: unknown } | null;
     pending: Record<string, unknown> | null; confirmedPhase: string | null;
@@ -354,6 +363,7 @@ export interface EvaluationMetricResult {
 export interface Evaluation {
   dynamicsReceipts?: MassReceipts
   bodyVelocityAngle?: BodyVelocitySummary
+  trafficCoverage?: TrafficCoverage
   sensorFaultCoverage?: SensorFaultCoverage
   capabilityEvidence?: {
     simulationSnapshotHash: string
@@ -575,6 +585,11 @@ export const api = {
   createRun: (opts: RunCreateInput = {}) =>
     request<RunRecord>('/api/v1/engine/run', { method: 'POST', body: JSON.stringify(opts) }),
   /** P13：Run 详情（含绑定版本与状态历史）。 */
+  runTimeline: (runId: string, offset: number, limit: number, signal?: AbortSignal) =>
+    boundedRequest<RunTimelinePage>(`/api/v1/runs/${encodeURIComponent(runId)}/timeline?offset=${offset}&limit=${limit}`,
+      { cache: 'no-store' }, signal),
+  runFrame: (runId: string, frame: number, signal?: AbortSignal) =>
+    boundedRequest<unknown>(`/api/v1/runs/${encodeURIComponent(runId)}/frames/${frame}`, { cache: 'no-store' }, signal),
   getRun: (runId: string) => request<RunRecord>(`/api/v1/engine/run/${runId}`),
   /** P13：重试 FAILED 的 Run（FAILED → VALIDATING → … → READY）。 */
   retryRun: (runId: string) =>

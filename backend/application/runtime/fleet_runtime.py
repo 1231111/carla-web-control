@@ -14,6 +14,7 @@ import uuid
 from .carla_runtime_provider import _settings_equal
 from .cloud_fleet import CloudFleet, validate_config
 from .mutation_gate import MutationGate
+from .simulation_runtime import SimulationRuntime, compile_scene
 
 CLOUD = "aw-hil.cloud-control/1"
 POLICY = "aw-hil.cooperative/1"
@@ -69,14 +70,14 @@ def cloud_health():
 
 
 class FleetRuntime:
-    def __init__(self, client, carla, directory, *, key, fleet_factory=CloudFleet, health=cloud_health):
+    def __init__(self, client, carla, directory, *, key, fleet_factory=CloudFleet, health=cloud_health, gate=None, gateway_id=None):
         _require(re.fullmatch(r"[!-~]{32,4096}", key), "missing receipt authentication key")
         self._key = key.encode()
         self.client, self.carla = client, carla
         self.root = Path(directory)
         self.root.mkdir(parents=True, exist_ok=True)
-        self.gate = MutationGate(lambda: self.gateway_id)
-        self.gateway_id = str(uuid.uuid4())
+        self.gate = gate or MutationGate(lambda: self.gateway_id)
+        self.gateway_id = gateway_id or str(uuid.uuid4())
         self.lock = threading.RLock()
         self.factory, self.health = fleet_factory, health
         self.active = self.thread = None
@@ -115,7 +116,9 @@ class FleetRuntime:
 
     def ready(self):
         with self.lock:
-            _require(not self.blocked and self.active is None, "fleet busy or recovery required")
+            state = self.gate.snapshot()
+            _require(not self.blocked and self.active is None and not state["owned"]
+                     and not state["legacyInFlight"] and not state["safetyLatched"], "fleet busy or recovery required")
             return {"ready": True, "reason": "", **self._source()[1]}
 
     def start(self, run_id, snapshot):
@@ -128,23 +131,27 @@ class FleetRuntime:
                      and snapshot["mode"] == "multi-vut" and snapshot["productionAccepted"] is False,
                      "invalid fleet snapshot")
             cfg = snapshot["executionConfig"]
-            _require(set(cfg) == {"mode", "executionTarget", "cloudControl", "bsm"}
+            _require(set(cfg) - {"trafficPlan"} == {"mode", "executionTarget", "cloudControl", "bsm"}
                      and cfg["mode"] == "multi-vut" and cfg["executionTarget"] == "carla-gateway"
                      and "injection" not in cfg["cloudControl"], "invalid fleet configuration")
-            config = {**cfg["cloudControl"], "injection": cfg["bsm"]}
-            validate_config(config)
-            world, identity = self._source()
-            _require(all(snapshot.get(k) == identity[k] for k in ("gatewayId", "map", "worldId", "scenarioVersionId")),
-                     "native source differs from preflight")
+            config = validate_config({**cfg["cloudControl"], "injection": cfg["bsm"]})
+            traffic = cfg.get("trafficPlan")
+            _require("trafficPlan" not in cfg or isinstance(traffic, dict), "missing traffic plan")
+            scene = compile_scene("multi-vut", run_id, snapshot["map"], traffic,
+                                  snapshot.get("trafficPlanHash"), snapshot=snapshot)
             path = self.root / run_id
             _require(not path.exists(), "Run identity already reserved, query the original receipt")
             ticket = self.gate.claim(run_id)
             try:
+                # Re-read the empty world only after excluding legacy and single-AI writes.
+                world, identity = self._source()
+                scene.verify_world(identity)
+                self.gate.check(ticket)
                 path.mkdir()
                 _save(path / "binding.json", {"runId": run_id, "simulationSnapshot": snapshot})
                 self.active = run_id
                 self.cancel.clear()
-                self.thread = threading.Thread(target=self._execute, args=(path, world, config, ticket),
+                self.thread = threading.Thread(target=self._execute, args=(path, world, config, ticket, scene),
                                                name="carla-fleet-" + run_id, daemon=False)
                 self.thread.start()
             except BaseException:
@@ -161,7 +168,19 @@ class FleetRuntime:
                 raise ValueError("unknown fleet execution")
             return {"runId": run_id, "stopRequested": True}
 
-    def _execute(self, path, world, config, ticket):
+    def _execute(self, path, world, config, ticket, scene):
+        try:
+            self._run_owned(path, world, config, ticket, scene)
+        except BaseException:
+            # Admission can be revoked before this thread even enters execution().
+            # Keep the lease, retain the unsealed binding and never retry the step.
+            import logging
+            logging.getLogger(__name__).exception("Runtime stopped with unresolved ownership for %s", path.name)
+            with self.lock:
+                self.blocked = True
+                self.active = None
+
+    def _run_owned(self, path, world, config, ticket, scene):
         original = fleet = None
         reason, frames, restored, touched = "", [], False, False
         preparation, cleanup = None, None
@@ -170,6 +189,8 @@ class FleetRuntime:
             self.gate.check(ticket)
             _require(self.client.get_world().id == world.id, "world changed")
 
+        batch = self.client.apply_batch_sync if self.factory is CloudFleet else None
+        simulation = SimulationRuntime(scene, world, guard, carla=self.carla, apply_batch=batch)
         with self.gate.execution(ticket):
             try:
                 guard()
@@ -182,10 +203,10 @@ class FleetRuntime:
                       "beforeDelta": original.fixed_delta_seconds, "targetDelta": .05})
                 guard()
                 touched = True
-                world.apply_settings(candidate)
+                simulation.clock.configure(candidate)
                 guard()
                 _require(_settings_equal(world.get_settings(), candidate), "unconfirmed simulation clock")
-                options = {"apply_batch": self.client.apply_batch_sync} if self.factory is CloudFleet else {}
+                options = {"apply_batch": batch, "simulation": simulation} if self.factory is CloudFleet else {}
                 fleet = self.factory(world, self.carla, config, path.name, check_owner=guard, **options)
                 preparation = fleet.prepare()
                 _save(path / "prepare.json", preparation)
@@ -215,7 +236,7 @@ class FleetRuntime:
                 try:
                     guard()
                     if touched:
-                        world.apply_settings(original)
+                        simulation.clock.configure(original)
                         guard()
                     restored = clean and (not touched or _settings_equal(original, world.get_settings()))
                     if touched and any(a.type_id.startswith("vehicle.") for a in world.get_actors()):

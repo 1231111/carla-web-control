@@ -169,6 +169,25 @@ class FleetRuntimeTests(TestCase):
         self.assertEqual(self.calls, ["prepare", "close"])
         self.assertEqual(self.world.settings, self.initial)
 
+    def test_single_owner_rejects_cloud_before_any_new_binding(self):
+        ticket = self.engine.gate.claim("single-run")
+        try:
+            self.assertFalse(self.http("readiness")[1]["ready"])
+            self.assertEqual(self.http(self.run_id + "/start", {"simulationSnapshot": self.snapshot})[0], 409)
+            self.assertFalse(self.world.writes or list(self.root.iterdir()))
+        finally:
+            self.engine.gate.release(ticket)
+
+    def test_revoked_ticket_before_worker_admission_is_terminal(self):
+        with patch.object(self.engine.gate, "execution", side_effect=MutationDenied("expired", "revoked")):
+            with self.assertLogs(runtime.__name__, "ERROR"):
+                self.engine.start(self.run_id, self.snapshot)
+                self.finish()
+        self.assertIsNone(self.engine.active)
+        self.assertTrue(self.engine.blocked and self.engine.gate.snapshot()["owned"])
+        self.assertEqual(self.engine.read(self.run_id)["state"], "UNKNOWN")
+        self.assertFalse(self.world.writes)
+
     def test_mismatched_scene_world_and_hash_are_rejected_without_clock_mutations(self):
         for change in ({"worldId": "111"}, {"gatewayId": str(uuid4())}, {"map": {}},
                        {"productionAccepted": True}, {"mode": "single-ai"}):

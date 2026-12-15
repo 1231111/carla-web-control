@@ -9,6 +9,7 @@
 import type { EgoState, NpcState, ParticipantState, RunState } from '../../../api'
 import type { CurvePoint } from './types'
 import type { BodyVelocityAngle } from './bodyVelocity'
+import type { TrafficCleanup, TrafficCoverage, TrafficFrame, TrafficPreparation } from './trafficPlan'
 import type { SensorFaultCoverage, SensorFaultReceipt } from './sensorFaultEvidence'
 
 /** 回放缺失帧段：时间轴上标灰、“该段无记录”，绝不插值编造。 */
@@ -78,6 +79,10 @@ export interface ReplayRecord extends ReplaySummary {
 }
 
 export interface CarlaRunRecording {
+  trafficCoverage?: TrafficCoverage
+  trafficPreparation?: TrafficPreparation
+  trafficCleanup?: TrafficCleanup
+  trafficPlanHash?: string
   schemaVersion: 'aw-hil.carla-run-frame/1'
   source: 'carla-gateway'
   scenarioVersionId: string | null
@@ -145,7 +150,7 @@ interface CarlaSensorAlgorithmStep {
 export interface CarlaRunReplayPage extends Omit<ReplayRecord, 'frames' | 'recording'> {
   recording: CarlaRunRecording
   bodyVelocityAngles?: BodyVelocityAngle[]
-  frames: { frameId: number; simTime: number; recordedFrame: CarlaRecordedFrame; algorithmStep?: CarlaSensorAlgorithmStep }[]
+  frames: { frameId: number; simTime: number; recordedFrame: CarlaRecordedFrame; algorithmStep?: CarlaSensorAlgorithmStep; trafficFrame?: TrafficFrame }[]
 }
 
 export type ReplayPage = ReplayRecord | CarlaRunReplayPage

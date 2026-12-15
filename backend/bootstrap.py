@@ -31,6 +31,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 
+from fleet_gateway import RuntimeHost
 from application.ego_vehicle_control_service import EgoVehicleControlService
 from application.task_app_service import TaskAppService
 from application.runtime.engine_session import EngineSessionService
@@ -1732,6 +1733,7 @@ async def mutation_denied_response(request, exc):
 @app.on_event("startup")
 def startup_auto_start_carla():
     global _reconnect_thread
+    runtime_host.open()
     keyboard_control.start()
     manual_traffic_monitor.start()
     _camera_detector.start()
@@ -1766,6 +1768,7 @@ def shutdown_carla_reconnect_guard():
     _live_video_encoder.stop()
     if _reconnect_thread is not None:
         _reconnect_thread.join(timeout=0.2)
+    runtime_host.close()
 
 
 ego_vehicle_controller.configure_dependencies(EgoVehicleControllerDependencies(
@@ -1892,6 +1895,7 @@ carla_runtime_provider = CarlaRuntimeProvider(
     baseline_factory=lambda world, ego, snapshot: official_pid_factory(CARLA_ROOT)(world, ego, snapshot),
     settings_factory=lambda: carla.WorldSettings(),
     participants=participant_plans,
+    traffic_backend=lambda: (carla, state.client.apply_batch_sync),
     raw_sensor_archive=raw_sensor_archive,
     live_sensor_frames=live_sensor_frames,
     collision_evidence=collision_evidence,
@@ -1899,6 +1903,8 @@ carla_runtime_provider = CarlaRuntimeProvider(
 )
 engine_execution_service = ExecutionService(engine_session_service.snapshot, carla_runtime_provider,
     mutation_gate, enabled=_execution_enabled, command_capacity=2048, kernel_options={"receipt_capacity": 512})
+runtime_host = RuntimeHost(app, carla, mutation_gate, engine_session_service.gateway_id, CARLA_HOST, CARLA_PORT,
+                           AUTO_START_CARLA, AUTO_CONNECT_CARLA)
 opendrive_loads = OpenDriveLoads(engine_session_service.snapshot,
     lambda name, detail, job: submit_carla_operation(name, detail, job, require_idle=True),
     lambda expected, text, raw_sha, semantic_sha: generate_opendrive_operation(expected, text, raw_sha, semantic_sha))

@@ -2,9 +2,9 @@
 
 > 当前依据为根目录 `PRODUCT_SPEC.md`、原始招标需求及技术评分设计。按 CARLA、引擎网关、平台服务、算法插件分阶段交付。
 > 工作站是独立全屏窗口（`/sim-workstation`），不是管理端里的普通页面。
-> **工作站从 8001 读取 CARLA。引擎离线时显示未连接。**
+> **工作站只访问平台。平台转发实时请求并管理 Run。引擎离线时显示未连接。**
 
-两个端口是同一平台内的职责隔离：8000负责场景/算法版本、Task/Run编排、测评和数据；8001独占CARLA世界、传感器、时钟和车辆控制。这样仿真故障不必同时停止管理服务。用户只访问Vue5173；后端互调不要求打开两个平台页面。8000 通过网关读取会话与编排 Run。
+浏览器访问 Vue 工作站（开发默认 5173）。平台（默认 8000）负责场景和算法版本、任务编排、权限、测评、数据和工作站实时桥接。单车及四车共用仿真运行时（默认 8001），由其管理 CARLA 世界、传感器、时钟和车辆控制。单个世界只允许一个写入者。见[部署与历史回填](docs/run-deployment-migration.md)及[隔离四车流程](docs/cloud-fleet-deployment.md)。
 
 新建任务使用 CARLA 网关。Windows 启动器启用网关 Run 与同步步进。实际每次运行仍需绑定场景和算法版本并通过来源核验。
 
@@ -13,11 +13,11 @@
 - [仿真工作台](http://127.0.0.1:5173/) 是管理首页，侧栏另有测试任务、场景库、算法模型和测评报告。右上角头像可进入系统管理、资源监控和技术需求追踪。Windows 一键启动默认打开 `/sim-workstation`。
 - 工作台只读预览当前会话。点击视口下方的七个配置入口查看资源或进入管理页。项目和测试计划在测试任务下，车辆、传感器和环境在场景库下，测评结果、指标、规则和数据中心在测评报告下。运行监控中保留车辆运行与云控协同入口。按 / 搜索任务、场景和模型，按 ? 打开快捷键清单。
 - 真实工作站：`http://127.0.0.1:5173/sim-workstation`。原生Vue驾驶图/同帧检测、三维点云、SUV示意、驾驶HUD和六类传感器；无管理侧栏，不依赖旧React页面5174。首页、车辆运行页和工作站共享同一实时store。
-- 真实车辆控制：`/closed-loop`，显式手动控制/自动驾驶操作复用既有8001接口；进入或刷新页面只订阅当前会话，不连接/切图/生成车辆/启动Run。
+- 在 `/closed-loop` 发起显式手动控制或自动驾驶操作，平台先校验写权限。进入或刷新页面只订阅当前会话，不自动连接、切图、生成车辆或启动 Run。
 - 场景草稿编辑使用 `/scenario-editor`。已保存的原生场景可在 CARLA 工作站绑定 Run。
 - 原始招标条款与软件/硬件/交付边界：`/requirements`；来源和实施分解见 `docs/tender/2026-12-03/`。
-- 本地权限模式使用现有身份头，不是正式登录认证。ROS/TCP/UDP真实算法执行、云控注入与指令捕获、完整行业标准交换及硬件性能仍按条款登记为未接入/待实测。
-- 同源代理：`/api/*`到管理服务8000；`/engine-api/*`、`/engine-ws`到既有真实服务8001的`/api/*`、`/ws`。可用`VITE_BACKEND_URL`及`VITE_ENGINE_BACKEND_URL`设置目标，dev和preview都适用。真实世界由 8001 网关管理。
+- 本地身份头仅适用于可信环境。隔离四车支持云控注入与指令捕获，仍需在目标环境验收。ROS/TCP/UDP 真实算法执行、完整行业标准交换及硬件性能按各自证据核验。
+- 正式前端配置为 [vite.platform.config.ts](apps/sim-workstation/vite.platform.config.ts)。开发和预览都通过 `VITE_BACKEND_URL` 将 `/api/*`、`/engine-api/*`、`/engine-ws` 发往平台。仅在平台设置 `AW_HIL_CARLA_GATEWAY_URL`。服务凭据不得进入前端。
 
 ## 快速开始（本地运行）
 
@@ -35,8 +35,8 @@ cd services/platform-api
 ./run.sh
 # 或：../../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
-# 2) 保持既有真实引擎服务 8001 运行
-# 3) 前端开发服务器 — 端口 5173（管理代理8000，真实引擎代理8001）
+# 2) 保持与 CARLA 版本一致的仿真运行时可用
+# 3) 在仓库根目录另开终端，开发服务器 5173 仅代理到平台 8000
 cd apps/sim-workstation
 npm install        # 首次
 npm run dev        # 管理首页 http://localhost:5173/；独立工作站 /sim-workstation
@@ -107,7 +107,7 @@ docker compose -f deploy/docker-compose.yml up --build
 # 打开 http://localhost:4173/；独立工作站 /sim-workstation（后端 :8000）
 ```
 
-`vite preview`配置与dev相同的代理：管理目标由`VITE_BACKEND_URL`指定，真实服务目标由`VITE_ENGINE_BACKEND_URL`指定。容器必须把真实目标设置为可达的既有8001服务，容器内127.0.0.1不是Windows宿主。现有compose尚未验证完整真实链路，不能把本机Vue验证当成Docker部署通过。
+Compose 前端通过 `VITE_BACKEND_URL=http://platform-api:8000` 访问平台。平台通过 `AW_HIL_CARLA_GATEWAY_URL` 连接容器可达的运行时，默认 `http://host.docker.internal:8001`。容器里的回环地址指向容器本身。四车要求本机回环隔离部署。Compose 完整链路仍需目标环境验证。
 
 ## 打开工作站
 
@@ -115,10 +115,10 @@ docker compose -f deploy/docker-compose.yml up --build
 - 预览构建：`http://localhost:4173/sim-workstation`
 - 打开后仅GET现有状态并订阅WebSocket，不重建世界、车辆、相机或其它传感器。
 - 左侧真实驾驶图与同帧检测，右侧真实点云及真值辅助，底部六卡可折叠；详细点云设置、俯视/复位/相机标定入口可用。
-- 右屏两类叠加不是同一数据源：点云来自 `/api/lidar` 的实测回波；红/绿/黄轮廓是 `/api/status` 的世界真值 actor（`vehicle.*`/`walker.*`/`traffic.*`，按自车 95 m 裁剪），**地图关卡自带的静态车辆/摆件不是 actor，不会有轮廓**。要看车辆轮廓，需由场景编辑器或 TrafficManager 生成 `vehicle.*` actor。
+- 右屏两类叠加不是同一数据源：点云来自 `/engine-api/lidar` 的实测回波；红/绿/黄轮廓是 `/engine-api/status` 的世界真值 actor（`vehicle.*`/`walker.*`/`traffic.*`，按自车 95 m 裁剪），**地图关卡自带的静态车辆/摆件不是 actor，不会有轮廓**。要看车辆轮廓，需由场景编辑器或 TrafficManager 生成 `vehicle.*` actor。
 - 轮廓的两种画法都不是「感知结果」：点云里同一水平网格内高度跨度过 `CONTOUR_SPAN`（竖直面）的回波会被判为轮廓点，用更大更亮的点绘制（车辆、行人、路缘、护栏、灯杆、墙面）；actor 则沿真实包围盒棱边撒高亮点阵（`truth-outline-dots` / `truth-outline-corners`），点径按**屏幕像素**给（车辆 5.0、行人 3.6，`sizeAttenuation: false`），40 m 外仍然是清晰的描边而不是看不见的亚像素点。**本机实测这套引擎的 LiDAR 回波不含动态 actor**：把一辆车放到 14 m 外的合法车道，整圈 16000 点里该车周围 6.1 m 一个点都没有，所以车辆与行人的轮廓只能来自 Actor 真值包围盒，不能声称是雷达扫到的。
 
-- CARLA 1.0 按世界 tick 分片投递雷达（本机约 20~35 片/圈），后端先按测量时间戳归窗、再用 36×10° 方位覆盖位图确认**整圈真的扫完**才发布（覆盖不足就继续累积，最多多等一个窗口）：一次请求返回一条完整 360° 扫描，默认按片配额抽样到 16000 点（`LIDAR_WIRE_POINTS`，约 390 KB，每圈点数稳定在 15998~16000），`raw_count` 仍是真实回波总数。`/api/lidar` 的 `metadata.sweep` 给出 `{complete, slices, covered_bins, bins, windows, span_s}`；前端只在 `complete=true` 时用「整圈替换」语义（不再把 2~3 圈近似重复的点叠起来，那正是之前闪烁的来源）。解码 p95 超过分片间隔时 CARLA 会丢片，这是覆盖不足的根因。
+- CARLA 1.0 按世界 tick 分片投递雷达（本机约 20~35 片/圈），后端先按测量时间戳归窗、再用 36×10° 方位覆盖位图确认**整圈真的扫完**才发布（覆盖不足就继续累积，最多多等一个窗口）：一次请求返回一条完整 360° 扫描，默认按片配额抽样到 16000 点（`LIDAR_WIRE_POINTS`，约 390 KB，每圈点数稳定在 15998~16000），`raw_count` 仍是真实回波总数。`/engine-api/lidar` 的 `metadata.sweep` 给出 `{complete, slices, covered_bins, bins, windows, span_s}`；前端只在 `complete=true` 时用「整圈替换」语义（不再把 2~3 圈近似重复的点叠起来，那正是之前闪烁的来源）。解码 p95 超过分片间隔时 CARLA 会丢片，这是覆盖不足的根因。
 - 点击“车辆运行控制”可在工作站内绑定场景、选择算法并启动 Run。
 
 ## CARLA 工作站与功能基准（R02d 历史记录）
@@ -145,7 +145,7 @@ curl -s http://localhost:8000/api/v1/engine/gateway
 curl -s http://localhost:8000/api/v1/precision/report
 ```
 
-实时工作站通过 `/engine-ws` 订阅网关。正式 Run 可从工作站车辆运行面板选择已绑定的原生场景和算法，再执行预检、启动和停止。
+实时工作站通过平台 `/engine-ws` 订阅运行时状态。正式 Run 可从工作站车辆运行面板选择已绑定的原生场景和算法，再执行预检、启动和停止。
 
 完整验证记录见 `docs/progress.md`。
 

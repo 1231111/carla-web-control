@@ -4,6 +4,7 @@ import math
 import re
 
 from .execution_preflight import content_hash
+from . import run_traffic
 
 CLOUD = "aw-hil.cloud-control/1"
 POLICY = "aw-hil.cooperative/1"
@@ -28,8 +29,10 @@ def measured_speed(row):
 
 
 def validate_config(cfg):
-    require(type(cfg) is dict and set(cfg) == {"mode", "executionTarget", "cloudControl", "bsm"}
+    require(type(cfg) is dict and set(cfg) - {"trafficPlan"} == {"mode", "executionTarget", "cloudControl", "bsm"}
             and cfg["mode"] == "multi-vut" and cfg["executionTarget"] == "carla-gateway", "需要独立四车任务配置")
+    if "trafficPlan" in cfg:
+        run_traffic.validate_plan(cfg["trafficPlan"])
     cloud, plan = cfg["cloudControl"], cfg["bsm"]
     require(type(cloud) is dict and set(cloud) == {"cloudVersion", "policyVersion", "blueprints", "steps"}
             and cloud["cloudVersion"] == CLOUD and cloud["policyVersion"] == POLICY
@@ -71,6 +74,8 @@ def snapshot(task, source, registry):
             "worldId": source["worldId"], "gatewayId": source["gatewayId"], "map": source["map"],
             "executionConfig": task["executionConfig"], "evaluation": {"id": EVALUATION},
             "capabilityRegistry": registry, "productionAccepted": False}
+    if "trafficPlan" in task["executionConfig"]:
+        data["trafficPlanHash"] = content_hash(task["executionConfig"]["trafficPlan"])
     return deepcopy({**data, "sha256": content_hash(data)})
 
 
@@ -83,6 +88,8 @@ def verify_snapshot(snap, task):
             and content_hash(snap["executionConfig"]) == content_hash(task["executionConfig"]),
             "四车任务冻结快照已变化")
     validate_config(snap["executionConfig"])
+    traffic = snap["executionConfig"].get("trafficPlan")
+    require(snap.get("trafficPlanHash") == (content_hash(traffic) if traffic else None), "参与者摘要不一致")
 
 
 def _check_injection(plan, event, inputs, previous):
@@ -162,6 +169,34 @@ def _verify_cleanup_checks(cleanup, actors):
             "清理未连续两帧确认车辆移除")
 
 
+def fleet_traffic_coverage(snap, receipt):
+    plan = snap["executionConfig"].get("trafficPlan")
+    prep = receipt.get("preparation") or {}
+    end = receipt.get("cleanup") or {}
+    frames = receipt["frames"]
+    if not plan:
+        require("trafficPreparation" not in prep and "trafficCleanup" not in end
+                and all("trafficFrame" not in f for f in frames), "计划外交通参与者")
+        return None
+    require(snap["trafficPlanHash"] == content_hash(plan), "参与者配置漂移")
+    if not prep:
+        require(not frames and receipt["state"] == "FAILED", "缺少参与者生成证据")
+        return run_traffic.unavailable_traffic_coverage(plan)
+    initial = prep["trafficPreparation"]
+    run_traffic.validate_preparation(plan, initial, prep["frame"])
+    require(not {r["actorId"] for r in prep["vehicles"]}.intersection(
+        r["actorId"] for r in initial["actors"]), "参与者与受控车辆冲突")
+    for n, row in enumerate(frames, 1):
+        run_traffic.validate_frame(plan, initial, row["trafficFrame"], n, row["frame"])
+    if receipt["state"] == "FAILED" and not receipt["restored"]:
+        return run_traffic.unavailable_traffic_coverage(plan)
+    # An unacknowledged cloud step may still have advanced the physics clock.
+    pending = end.get("failedStep") or {}
+    extra = int(receipt["state"] == "FAILED" and pending.get("frame") == prep["frame"] + len(frames) + 1)
+    return run_traffic.build_coverage(plan, initial, [r["trafficFrame"] for r in frames], end["trafficCleanup"],
+        expected_frames=len(frames) + extra, partial=bool(receipt["reason"]))
+
+
 def evaluate(run_id, snap, receipt):
     """Recompute coverage on import and each sealed replay. Completeness is not a calibration verdict."""
     cfg = snap["executionConfig"]
@@ -173,6 +208,7 @@ def evaluate(run_id, snap, receipt):
             and receipt["framesSha256"] == content_hash(frames)
             and receipt["bindingSha256"] == content_hash({"runId": run_id, "simulationSnapshot": snap}),
             "运行、快照或归档摘要不一致")
+    traffic = fleet_traffic_coverage(snap, receipt)
     prep = receipt["preparation"] or {}
     actors = {}
     if frames:
@@ -264,6 +300,7 @@ def evaluate(run_id, snap, receipt):
         previous = inputs
         last_vehicles = {v["vutId"]: v for v in row["vehicles"]}
     complete = (restored and receipt["state"] == "STOPPED" and not receipt["reason"]
+                and (traffic is None or traffic["status"] == "verified")
                 and len(frames) == cloud["steps"] and (plan is None or changed))
     return {"steps": len(frames), "commands": len(frames)*4, "acknowledged": len(frames)*4,
             "alerts": alerts, "restored": restored, "complete": complete,

@@ -4,6 +4,9 @@ import { ElDialog } from 'element-plus'
 import { useCatalogue } from '../../../app/stores/catalogue'
 import type { CapabilityRegistry } from '../../requirements/models/capabilityRegistry'
 import { useFleetTask } from '../models/useFleetTask'
+import TrafficPlanEditor from '../../dashboard/views/TrafficPlanEditor.vue'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
+import type { TrafficPlan } from '../../simulation/models/trafficPlan'
 import {
   bounds, checkConfig, cloudVersion, conditions, evaluationId, injectionLabel, models, policyVersion, states, vehicles,
   type Blueprint, type Condition, type Vut,
@@ -16,6 +19,9 @@ const { task, taskId, snapshot, run, world, uncertain, active, busy, error, rese
 const availability = computed(() => props.registry?.modes.find(row => row.id === 'multi-vut'))
 const allowed = computed(() => ['supported', 'partial'].includes(availability.value?.status ?? ''))
 const visible = ref(false), preview = ref(false)
+const trafficOpen = ref(false), traffic = ref<TrafficPlan | null>(null)
+const trafficBlocked = computed(() => !allowed.value || !world.value?.ready || busy.value
+  ? '只读预览。编辑前需确认隔离云控服务与独占空世界。' : '')
 const blank = () => ({
   project: '', name: '', steps: 40, models: vehicles.map((): Blueprint => 'vehicle.tesla.model3'),
   condition: '' as Condition | '', target: 'V1' as Vut, step: 3, value: '' as number | '',
@@ -29,6 +35,7 @@ const planned = computed(() => {
       mode: 'multi-vut', executionTarget: 'carla-gateway',
       cloudControl: { cloudVersion, policyVersion, steps: draft.steps, blueprints: [...draft.models] },
       bsm: draft.condition ? { kind: draft.condition, vutId: draft.target, step: draft.step, value: limit.value ? draft.value : 0 } : null,
+      ...(traffic.value ? { trafficPlan: traffic.value } : {}),
     })
     return { config, issue: '' }
   } catch (cause) { return { issue: cause instanceof Error ? cause.message : String(cause) } }
@@ -36,10 +43,12 @@ const planned = computed(() => {
 const project = computed(() => catalogue.projects.items?.find(item => item.id === draft.project))
 const ready = computed(() => !!(world.value?.ready && allowed.value && !busy.value && planned.value.config
   && draft.name.trim() && project.value))
-function open(_index?: number, id?: string) {
+function open(index?: number, id?: string) {
   visible.value = true
   if (busy.value || active.value) return
   reset()
+  traffic.value = null
+  trafficOpen.value = index === 1 || index === 8
   Object.assign(draft, blank())
   preview.value = !!id
   if (allowed.value) void load(id)
@@ -65,6 +74,15 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
     <section class="fleet-composer" data-testid="fleet-task">
       <p v-if="!allowed" role="alert">{{ availability?.reason || '能力注册表不可用，已禁止写入' }}</p>
       <p v-else-if="!world?.ready">创建前须通过云控自检，并确认独占的 CARLA 空世界。</p>
+      <template v-if="!preview && !active">
+        <button type="button" :aria-expanded="trafficOpen" @click="trafficOpen = !trafficOpen">
+          同场交通模板 · {{ traffic ? traffic.actors.length + ' 个参与者' : '默认关闭' }} {{ trafficOpen ? '收起' : '展开' }}
+        </button>
+        <TrafficPlanEditor v-show="trafficOpen" v-model="traffic" :blocked="trafficBlocked" :scene-bound="!!world?.ready" fleet />
+        <p v-if="traffic && traffic.actors.some(a => a.triggerStep + a.durationSteps - 1 > draft.steps)" role="alert">
+          部分计划窗口超出闭环步数，本次运行无法覆盖相应窗口。
+        </p>
+      </template>
       <template v-if="world?.ready">
         <p>隔离环境 · {{ world.map.nativeName }} · 世界 {{ world.worldId }} · 原生场景 {{ world.scenarioVersionId }}</p>
         <details><summary>服务版本与地图摘要</summary>
@@ -111,6 +129,7 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
       <template v-else-if="preview && planned.config">
         <h3>{{ task?.name || draft.name }} · {{ task?.projectId || project?.name }}</h3>
         <p>{{ planned.config.cloudControl.steps }} 步 · {{ injectionLabel(planned.config.bsm) }}</p>
+        <TrafficEvidence :plan="planned.config.trafficPlan" fleet />
         <p v-for="(model, i) in planned.config.cloudControl.blueprints" :key="i">{{ vehicles[i] }} · {{ models[model] }} · {{ model }}</p>
         <p v-if="!active">保存仅新建任务，预检和 Run 绑定均需单独确认。</p>
       </template>

@@ -9,6 +9,7 @@ import CarlaReplayViewer from './CarlaReplayViewer.vue'
 import BodyVelocityReadout from './BodyVelocityReadout.vue'
 import SensorFaultEvidence from './SensorFaultEvidence.vue'
 import MassEvidence from '../../resource-library/views/MassEvidence.vue'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
   configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null }>()
@@ -313,6 +314,12 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
         质量档案会在初始化与停止时全制动，各使用 2–4 个独占物理帧进行写入和恢复核对。
       </p>
       <MassEvidence v-if="run?.gatewayExecution?.dynamicsReceipts" :evidence="run.gatewayExecution.dynamicsReceipts" />
+      <TrafficEvidence :plan="run?.simulationSnapshot?.components?.traffic?.value"
+        :plan-hash="run?.simulationSnapshot?.components?.traffic?.sha256"
+        :preparation="run?.gatewayExecution?.trafficPreparation" :measurement="run?.gatewayExecution?.trafficFrame"
+        :clock-frame="run?.gatewayExecution?.clock?.frame" :cleanup="run?.gatewayExecution?.trafficCleanup"
+        :coverage="run?.trafficCoverage" :pending="pending || !runSourceMatches"
+        :stopped="run?.state === 'STOPPED' || run?.state === 'FAILED'" />
       <SensorFaultEvidence :plan="run?.simulationSnapshot?.components?.faults?.value"
         :plan-hash="run?.simulationSnapshot?.components?.faults?.sha256" :input-frame="sensorDecision?.inputFrame"
         :stopped="run?.state === 'STOPPED' || run?.state === 'FAILED'"

@@ -1,6 +1,8 @@
 # B1140 四车云控隔离部署与复验
 
-本手册适用于 Windows 单机、CARLA 1.0 和本项目自建云控。四辆 VUT 是同一仿真世界中的原生车辆。网关持有世界写权限，负责采样、逐车签名、执行调度与回读。云控负责校验、调度、确认和审计。管理服务冻结任务与 Run，核验归档并生成报告。浏览器只通过管理 API 操作四车任务。
+本手册适用于 Windows 单机、CARLA 1.0 和本项目自建云控。单车与四车共用 `backend/main:app` 进程、世界写入门禁和时钟。四辆 VUT 在同一隔离世界中运行。运行时负责采样、逐车签名、执行调度与回读，云控负责校验、调度、确认和审计。平台冻结任务与 Run，核验归档并生成报告。浏览器只访问平台。旧配置迁移、统一时间线及历史回填见[部署与迁移说明](run-deployment-migration.md)。
+
+本次仅核对部署代码与离线测试路径，未按以下命令启动、迁移或写入现场服务。文中端口和目录均为隔离部署示例。旧独立网关的历史实测不能证明当前统一入口已通过现场验收。
 
 **仅在隔离测试机使用。** 禁止连接实车、生产云控或已有单车会话，禁止代理转发和对外映射云控、网关及管理端口。CARLA 端口也须在主机或网络边界阻止外部访问。管理端沿用本机单用户身份机制，缺省 `X-AW-User` 会使用内置管理员，不能作为公网身份认证。使用受控账户、本机浏览器和独占工作目录。
 
@@ -17,7 +19,7 @@
 | --- | --- | --- |
 | CARLA RPC、流、次级端口 | 24940、24941、24942 | `D:\AW-Fleet\engine` |
 | 自建云控 | 24943 | `D:\AW-Fleet\cloud` |
-| 四车网关 | 24944 | `D:\AW-Fleet\gateway` |
+| 单车与四车共用运行时 | 24944 | `D:\AW-Fleet\runtime` 与 `D:\AW-Fleet\gateway` |
 | 管理 API | 24945 | `D:\AW-Fleet\platform` 下分库 |
 | 工作台联调页面 | 24946 | 无服务密钥或原始证据 |
 
@@ -65,29 +67,33 @@ Set-Location -LiteralPath '.\services\cloud-control-service'
 
 另开控制台执行 `Invoke-RestMethod -Uri 'http://127.0.0.1:24943/health'`。核对 `status=ok`、`mode=isolated`、`cloudVersion=aw-hil.cloud-control/1`、`policyVersion=aw-hil.cooperative/1` 和 `productionAccepted=false`。确认超时按墙钟计算，允许 100–60000 ms。云控的 `production` 模式要求移除测试密钥并禁用注入，四车网关只允许 `isolated`。协议和审计恢复见[云控服务说明](../services/cloud-control-service/README.md)。
 
-### 3.3 四车网关
+### 3.3 共用仿真运行时
 
-在持有六项云控密钥和一项四车执行密钥的专用进程环境中执行。URL 使用数字回环地址，不加路径、尾斜杠、查询参数或凭据。
+在持有六项云控密钥和一项四车执行密钥的独立进程环境中执行。移除旧会话恢复变量 `AISTAR_RESUME_SESSION_FILE`，关闭自动启动和自动连接。引擎运行数据与四车归档使用不同的专属目录。URL 使用数字回环地址，不加路径、尾斜杠、查询参数或凭据。
 
 ```powershell
 $env:AW_CLOUD_MODE = 'isolated'
 $env:AW_CLOUD_URL = 'http://127.0.0.1:24943'
-$env:AW_HIL_FLEET_RPC_PORT = '24940'
-$env:AW_HIL_FLEET_PORT = '24944'
+$env:AW_HIL_ENABLE_FLEET = '1'
+$env:CARLA_ROOT = 'D:\CARLA_1.0'
+$env:CARLA_HOST = '127.0.0.1'
+$env:CARLA_PORT = '24940'
+$env:AISTAR_AUTO_START_CARLA = '0'
+$env:AISTAR_AUTO_CONNECT_CARLA = '0'
+$env:AISTAR_DATA_DIR = 'D:\AW-Fleet\runtime'
 $env:AW_HIL_FLEET_ARCHIVE_DIR = 'D:\AW-Fleet\gateway'
 Set-Location -LiteralPath '.\backend'
-& '..\.venv312\Scripts\python.exe' -u fleet_gateway.py
+& '..\.venv312\Scripts\python.exe' -m uvicorn main:app --host 127.0.0.1 --port 24944 --workers 1 --no-access-log --no-proxy-headers
 ```
 
-网关使用 `127.0.0.1` 直连并拒绝代理头。启动时扫描原归档目录，未封存、校验失败或恢复未确认的历史运行会阻塞新写入。重启会生成新网关身份，原任务不得静默换绑。
+四车执行接口只允许平台经 `127.0.0.1` 直连并拒绝代理头。启动时扫描原归档目录，未封存、校验失败或恢复未确认的历史运行会阻塞世界写入。重启会生成新网关身份，原任务不得静默换绑。旧 `fleet_gateway.py` 仅作启动参数兼容，不要与 `main:app` 并行启动。多车预检和执行期间禁止发起单车连接、生成自车或人工接管。
 
 ### 3.4 管理服务
 
-只为该进程注入 `AW_HIL_FLEET_KEY`。以下配置将通用单车探测也指向隔离端口，避免接触默认 8001。四车网关不提供单车工作站接口，单车遥测不可用不代表四车预检结果。
+只为该进程注入与运行时一致的 `AW_HIL_FLEET_KEY`。平台与运行时都需要 `AW_HIL_ENABLE_FLEET=1`。单车与四车共用 `AW_HIL_CARLA_GATEWAY_URL`。移除旧 `AW_HIL_FLEET_GATEWAY_URL`，两项地址不一致会被拒绝。示例关闭单车正式执行。此时单车未连接符合隔离配置，四车状态以独立预检为准。
 
 ```powershell
 $env:AW_HIL_ENABLE_FLEET = '1'
-$env:AW_HIL_FLEET_GATEWAY_URL = 'http://127.0.0.1:24944'
 $env:AW_HIL_CARLA_GATEWAY_URL = 'http://127.0.0.1:24944'
 $env:AW_HIL_ENABLE_GATEWAY_EXECUTION = '0'
 $env:AW_HIL_ENABLE_ISOLATED_SENSOR_FAULTS = '0'
@@ -96,6 +102,7 @@ $env:AW_HIL_REPLAY_DIR = 'D:\AW-Fleet\platform\replay'
 $env:AW_HIL_MANAGEMENT_DIR = 'D:\AW-Fleet\platform\management'
 $env:AW_HIL_EVALUATION_DIR = 'D:\AW-Fleet\platform\evaluation'
 $env:AW_HIL_DATA_CENTER_DIR = 'D:\AW-Fleet\platform\data-center'
+$env:AW_HIL_CARLA_VERSION_STATE_DIR = 'D:\AW-Fleet\platform\carla-version'
 Set-Location -LiteralPath '.\services\platform-api'
 & '..\..\.venv312\Scripts\python.exe' -m uvicorn app.main:app --host 127.0.0.1 --port 24945 --workers 1 --no-access-log --no-proxy-headers
 ```
@@ -116,19 +123,18 @@ $check.data
 
 ```powershell
 $env:VITE_BACKEND_URL = 'http://127.0.0.1:24945'
-$env:VITE_ENGINE_BACKEND_URL = 'http://127.0.0.1:24944'
 Set-Location -LiteralPath '.\apps\sim-workstation'
-& '.\node_modules\.bin\vite.cmd' --host 127.0.0.1 --port 24946 --strictPort
+& '.\node_modules\.bin\vite.cmd' --config vite.platform.config.ts --host 127.0.0.1 --port 24946 --strictPort
 ```
 
-访问 [四车工作台](http://127.0.0.1:24946/?mode=multi-vut)。开发服务仅供本机联调。不要通过浏览器直连云控或向前端代理添加执行密钥。
+访问 [四车工作台](http://127.0.0.1:24946/?mode=multi-vut)。开发服务仅供本机联调。`/api`、`/engine-api`、`/engine-ws` 一律经平台。禁止浏览器直连运行时、云控或携带执行密钥。操作员与管理员可以发起写操作，查看者只读。缺省身份机制仅适用于可信本机。
 
 ## 4. 从任务到回放
 
 1. 在“测试任务”中选择或创建有效项目。工作台切至“多车云控在环”，打开“配置云控”。四辆车分别选择 Model 3 或 Patrol，步数 12–240。默认正常工况，建议先跑一组无注入基线。
 2. 异常工况只选一个目标 V1–V4 和一个注入步，范围为第 3 步至总步数减 3。可覆盖 X 或 Y 坐标、速度、仿真时间戳，或选择延迟、重复、丢包、乱序、断连恢复、多车冲突。时间戳和延迟用整数毫秒。注入器经正式 `/v1/runs/{runId}/inject` 操作隔离云控，不直接改变车辆位置或速度。不要再向同一步手工发第二份计划。
 3. 预览后应用到新任务。管理端回读任务并冻结世界、车型、服务、策略、计划、能力和固定评价规则 `aw-hil.fleet-evaluation/1`。点击“只读预检”，随后“创建绑定 Run”。创建前再次核对快照。每任务绑定一个 Run，创建不会自动启动。
-4. 在“算法与云控 → 云控协同”核对 Run ID，再点击“启动四车闭环”。执行时网关独占同步时钟，固定步长 0.05 仿真秒。每步保留输入帧、四车 BSM、注入前后值、云控调度、控制回读、确认和下一物理帧。网页轮询只查状态，离开页面不会停车。
+4. 在“算法与云控 → 云控协同”核对 Run ID，再点击“启动四车闭环”。运行时独占同步时钟，固定步长 0.05 仿真秒。每个业务步将四车和已绑定交通参与者的动作合为一个不隐式推进的批次，再推进一次并回读。每步保存输入帧、四车 BSM、注入前后值、云控调度、控制回读、确认及下一物理帧。有参与者计划时还保存同帧的车辆和行人状态。准备与清理帧单列。网页轮询只查状态，离开页面不会停车。
 5. 终态从云控页或“测试任务 → 四车报告”核对步数、每步四条命令与四条确认、逐车原生 Actor、里程、速度 RMSE、告警、降级、后续恢复及世界恢复。回放每页 25 步，摘要可导出 JSON。保留原始归档，摘要不能替代逐帧证据。
 
 接口前缀为 `/api/v1`。平台任务使用 `POST /test-tasks`、`GET /test-tasks/{id}` 和 `GET /test-tasks/{id}/preflight`。绑定调用 `POST /engine/run`，请求体仅含 `taskId` 和 `expectedSimulationSnapshotHash`。启动与停止使用 `POST /cloud-control/runs/{runId}/start` 或 `/stop`，请求体为 `{}`。查询使用 `GET /cloud-control/runs`、`GET /cloud-control/runs/{runId}`、`GET /cloud-control/runs/{runId}/replay?offset=0&limit=25`。未封存时不能取终态回放。
@@ -143,17 +149,19 @@ Set-Location -LiteralPath '.\apps\sim-workstation'
 | `STOPPED` | 核对 `report.restored`、清理回执、异步世界和车辆清空。人工提前停止会留下不完整记录，不计为计划完成。 |
 | `FAILED`、缺 `seal.json`、`restored=false` 或摘要不一致 | 阻止继续写入。保存故障记录和现场，检查云控审计、原生车辆、同步设置、网关文件与平台快照。未核清前不得解除阻塞。 |
 
-网关收尾对所属车辆制动并回读，核对 Actor 移除和原世界设置恢复。未知物理推进不会被重放。若只中断管理端，恢复原目录、配置及密钥后，按原 ID 读取网关结果。若网关本身中断，缺失封存或恢复回执时没有通用自动解锁路径。由台架负责人隔离并核查原实例，保留未完成证据，确认写入者全部退出和世界安全后，按故障流程恢复独立试验环境并重新预检。禁止删除原目录、手填回执、伪造封存或换目录绕过锁。
+运行时正常收尾先制动，再回读控制与速度，核对参与者、VUT 移除和原世界设置恢复。物理推进结果未知时禁止追加推进或重放。混合批次异常时，运行时会尝试向仍归本次运行所有的参与者发送一次停车命令。核对 `cleanup.trafficCleanup.emergencyBrake`、`passiveObservation`、`cleanupErrors` 与仍存活的 Actor。提交成功或单次查不到 Actor 均不足以确认已恢复。
+
+若只中断管理端，恢复原目录、配置及密钥后，按原 ID 读取网关结果。若运行时本身中断，缺失封存或恢复回执时没有通用自动解锁路径。由台架负责人隔离并核查原实例，保留未完成证据，确认写入者全部退出和世界安全后，按故障流程恢复独立试验环境并重新预检。禁止删除原目录、手填回执、伪造封存或换目录绕过锁。
 
 正常下线先核清所有 Run，停止前端和管理服务，再正常退出网关、云控与隔离 CARLA。停写后按同一时间点备份以下目录和程序版本，密钥单独保管。
 
 - 云控 `AW_CLOUD_DATA_DIR/cloud-v1.jsonl` 保存签名审计链。另存各次运行的 `auditHash` 到独立受保护位置。
 - 网关 `AW_HIL_FLEET_ARCHIVE_DIR/{runId}` 保存 `binding.json`、时钟、准备、逐步文件和 `seal.json`。核对绑定与帧摘要，保留不完整临时文件。
-- 管理端保留整个 `AW_HIL_MANAGEMENT_DIR`，包括任务、审计和 `fleet-runs`。终态平台回放在原网关离线时仍应可验证。恢复后复核原 Run ID、快照 SHA-256、帧摘要、报告及云控审计摘要。
+- 管理端保留整个 `AW_HIL_MANAGEMENT_DIR`，包括任务、审计、`fleet-runs`、`run-repository` 内对象和 SQLite 索引。同时保留运行时 `AISTAR_DATA_DIR` 及平台各独立数据目录。恢复后复核原 Run ID、快照 SHA-256、帧摘要、时间线、报告及云控审计摘要。
 
 ## 6. 一次性隔离复验
 
-[复验脚本](../backend/scripts/verify_cloud_fleet.py) 需要 Windows、可同时导入三个服务依赖的已验证 Python 3.12 环境和版本为 `1.0` 的 CARLA wheel。脚本自行生成一次性凭据，使用临时目录，并启动 NullRHI、正式云控、专用网关及管理 API。无需启动工作台。确认原工作站 CARLA 端口 2000 未监听，连续六个端口空闲，可用物理内存至少 8 GiB、可提交内存至少 10 GiB。不得为腾出资源强行终止其他会话。
+[复验脚本](../backend/scripts/verify_cloud_fleet.py) 需要 Windows、可同时导入三个服务依赖的已验证 Python 3.12 环境和版本为 `1.0` 的 CARLA wheel。脚本自行生成一次性凭据，使用临时目录，并启动 NullRHI、隔离云控、共用仿真运行时及管理 API。无需启动工作台。确认原工作站 CARLA 端口 2000 未监听，连续六个端口空闲，可用物理内存至少 8 GiB、可提交内存至少 10 GiB。不得为腾出资源强行终止其他会话。
 
 从仓库根目录运行，输出路径必须尚不存在。
 

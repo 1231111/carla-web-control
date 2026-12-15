@@ -37,6 +37,10 @@ from fastapi.responses import JSONResponse, Response
 from . import checkpoint_timing, vehicle_physics
 from .capability_registry import registry_snapshot
 from .fleet_runs import FleetRuns, fleet_router, is_fleet
+from . import run_traffic
+from .workstation_bridge import workstation_router
+from .run_repository import RunRepository
+from .run_catalog import run_catalog_router
 from .models import (
     AlgorithmCreate, AlgorithmUpdate, ArchivePolicyCreate, CaptureExistingScenarioRequest, CleanupRequest,
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
@@ -847,8 +851,12 @@ def _audit(actor: dict, action: str, entity_type: str, entity_id: str,
         logger.warning("P16 audit: could not persist entry: %s", exc)
 
 
-fleet_runs = FleetRuns()
+run_repository = RunRepository()
+fleet_runs = FleetRuns(repository=run_repository)
+app.include_router(workstation_router(_require_perm))
 app.include_router(fleet_router(fleet_runs, lambda: test_tasks, _require_perm, _audit, ok))
+app.include_router(run_catalog_router(run_repository, lambda: replay_store, fleet_runs, lambda: test_tasks,
+                                      lambda: evaluations, _actor_from_request, _require_perm, _audit, ok))
 
 
 # --- code uniqueness -------------------------------------------------------
@@ -1343,6 +1351,15 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
         issues.append(f"executionConfig.{exc}")
     if "mode" in cfg and not any(m["id"] == cfg["mode"] for m in registry_snapshot()["modes"]):
         issues.append("executionConfig.mode: unknown simulation mode")
+    if "trafficPlan" in cfg:
+        if (cfg.get("mode") != "single-ai" or cfg.get("executionTarget") != "carla-gateway"
+                or cfg.get("resourceVersions") or cfg.get("resourceIds") or "faults" in cfg
+                or any(k in cfg for k in ("participants", "seed", "npcCount"))):
+            issues.append("executionConfig.trafficPlan: 需绑定原生任务，不可混用旧参与者、故障或额外资源")
+        try:
+            run_traffic.validate_plan(cfg["trafficPlan"])
+        except ValueError as exc:
+            issues.append(f"executionConfig.trafficPlan: {exc}")
     if "faults" in cfg:
         if cfg.get("mode") != "single-ai" or cfg.get("executionTarget") != "carla-gateway":
             issues.append("executionConfig.faults: 仅允许 CARLA 单车 AI 任务")
@@ -1749,6 +1766,9 @@ class EngineManager:
             if evidence.get("rawSensorArchiveError") in RAW_SENSOR_ERRORS:
                 record["rawSensorArchiveError"] = evidence["rawSensorArchiveError"]
             try:
+                preparation = record["gatewayExecution"].get("trafficPreparation")
+                if preparation is not None:
+                    evidence = {**evidence, "trafficPreparation": copy.deepcopy(preparation)}
                 self._gateway_archive = CarlaRunArchive(replay_store, record, evidence)
                 if "simulationSnapshot" in record:
                     await asyncio.to_thread(self._gateway_archive.prepare_snapshot)
@@ -1794,7 +1814,8 @@ class EngineManager:
                         raw_sensor_archive=evidence.get("rawSensorArchive"),
                         raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
                         collision_evidence=evidence.get("collisionEvidence"),
-                        dynamics_receipts=(record.get("gatewayExecution") or {}).get("dynamicsReceipts"))
+                        dynamics_receipts=(record.get("gatewayExecution") or {}).get("dynamicsReceipts"),
+                        **({"traffic_cleanup": evidence["trafficCleanup"]} if "trafficCleanup" in evidence else {}))
                 except (OSError, ValueError, KeyError, TypeError):
                     record["replayNote"] = "CARLA replay publication failed; durable checkpoints retained"
                     if archive.wal is not None:
@@ -1809,6 +1830,14 @@ class EngineManager:
                         self._wal_progress(record, archive, published=replay is not None)
                     if replay is not None:
                         recording = replay["recording"]
+                        if "trafficCoverage" in recording:
+                            record["trafficCoverage"] = copy.deepcopy(recording["trafficCoverage"])
+                        if "simulationSnapshot" in replay:
+                            try:
+                                await asyncio.to_thread(run_repository.ingest_single, replay, task=_task_for_run(replay["runId"]))
+                            except (KeyError, TypeError, ValueError, OSError):
+                                record["repositoryError"] = "统一证据索引写入失败，源归档保留，须按 Run 核验回填"
+                                logger.exception("Run index publication failed for %s", self.run_id)
                         if "sensorFaultCoverage" in recording:
                             record["sensorFaultCoverage"] = copy.deepcopy(recording["sensorFaultCoverage"])
                         raw_summary = recording.get("rawSensorArchive")
@@ -2709,6 +2738,10 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
                     "registry": copy.deepcopy(snapshot["capabilityRegistry"]),
                     "ruleSource": "frozen" if same_rule and not override else "explicit"}
     body = _evaluate_engine(definitions, dict(rule, required=required), sources)
+    participant_plan = run_traffic.bound_traffic_plan(snapshot)
+    if participant_plan and "trafficCoverage" not in body:
+        body["trafficCoverage"] = run_traffic.unavailable_traffic_coverage(participant_plan)
+        body["completeness"]["traffic"] = {"status": "missing", "detail": "缺少同场交通回放证据"}
     fault_plan = bound_fault_plan(snapshot)
     if fault_plan and "sensorFaultCoverage" not in body:
         body["sensorFaultCoverage"] = unavailable_fault_coverage(fault_plan)
@@ -2736,12 +2769,19 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
         "capabilityEvidence": evidence,
         **({"dynamicsReceipts": copy.deepcopy(dynamics)} if dynamics else {}),
         **({"bodyVelocityAngle": body["bodyVelocityAngle"]} if "bodyVelocityAngle" in body else {}),
+        **({"trafficCoverage": body["trafficCoverage"]} if "trafficCoverage" in body else {}),
         **({"sensorFaultCoverage": body["sensorFaultCoverage"]} if "sensorFaultCoverage" in body else {}),
         "createdAt": now,
         "createdBy": actor_id or "system",
     }
     evaluations[record["id"]] = record
     _eval_persist("evaluations", evaluations, record["id"], None)
+    replay = sources.get("replay")
+    if snapshot and task and replay and replay.get("simulationSnapshot") and snapshot["mode"] == "single-ai":
+        try:
+            await asyncio.to_thread(run_repository.ingest_single, replay, task=task, evaluation=record)
+        except (KeyError, TypeError, ValueError, OSError):
+            logger.exception("Metric indexing failed for Run %s, retain original evaluation for backfill", run_id)
     return record
 
 
@@ -4146,6 +4186,10 @@ async def create_test_task(request: Request, body: TestTaskCreate):
     issues = _validate_execution_config(exec_cfg)
     if issues:
         return err(400, "; ".join(issues))
+    if "trafficPlan" in exec_cfg:
+        scene = scene_version.get("snapshot") or {}
+        if (not algorithm_ref or not is_native(scene) or not scene["map"].get("opendriveSha256")):
+            return err(400, "executionConfig.trafficPlan: 需原生场景、地图摘要及算法版本")
     if "faults" in exec_cfg:
         if not algorithm_ref or not is_sensor_rest(algorithm):
             return err(400, "executionConfig.faults: 需要绑定原生传感器 REST 算法")

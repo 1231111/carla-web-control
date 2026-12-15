@@ -15,6 +15,8 @@ from pathlib import Path
 from . import checkpoint_timing, replay_store, simulation_snapshot
 from .dynamics_evidence import validate_receipts
 from .sensor_fault_evidence import bound_fault_plan, fault_coverage
+from .run_traffic import (bound_traffic_plan, participant_view, traffic_coverage, validate_cleanup,
+                          validate_frame, validate_preparation)
 from .carla_wal import FrameWal, read_wal
 from .carla_adapter import carla_to_sim_xy, carla_yaw_to_sim_deg
 from .carla_collision_evidence import native_collision_count, project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
@@ -67,7 +69,7 @@ def _read(path, limit=MAX_JSON_BYTES):
 def _read_simulation_snapshot(directory, header):
     path = directory / SNAPSHOT_FILE
     if "simulationSnapshotHash" not in header:
-        if path.exists() or "sensorFaultPlan" in header:
+        if path.exists() or {"sensorFaultPlan", "trafficPlanHash", "trafficPreparation"}.intersection(header):
             raise ValueError("unbound CARLA simulation snapshot")
         return None
     snapshot = _read(path, simulation_snapshot.MAX_BYTES)
@@ -76,7 +78,20 @@ def _read_simulation_snapshot(directory, header):
         header["algorithmSnapshotHash"], header["gateway"])
     if bound_fault_plan(snapshot) != header.get("sensorFaultPlan"):
         raise ValueError("sensor fault journal plan differs from the frozen snapshot")
+    _validate_traffic_header(snapshot, header)
     return snapshot
+
+
+def _validate_traffic_header(snapshot, header):
+    plan = bound_traffic_plan(snapshot)
+    if plan is not None:
+        if header.get("trafficPlanHash") != snapshot["components"]["traffic"]["sha256"]:
+            raise ValueError("traffic plan hash differs from the frozen snapshot")
+        validate_preparation(plan, header.get("trafficPreparation"), header["start"]["frame"],
+                             header["gateway"]["source"]["egoId"])
+    elif {"trafficPreparation", "trafficPlanHash"}.intersection(header):
+        raise ValueError("unbound native traffic preparation")
+    return plan
 
 
 def _read_frames(paths):
@@ -242,6 +257,9 @@ def _frame_view(row, start):
     }
     if "algorithmStep" in row:
         frame["algorithmStep"] = row["algorithmStep"]
+    if "trafficFrame" in row:
+        frame["trafficFrame"] = row["trafficFrame"]
+        frame["participants"] = participant_view(row["trafficFrame"])
     return frame
 
 
@@ -286,6 +304,11 @@ class CarlaRunArchive:
             plan = bound_fault_plan(self.snapshot)
             if plan:
                 self.header["sensorFaultPlan"] = copy.deepcopy(plan)
+            if bound_traffic_plan(self.snapshot):
+                self.header["trafficPlanHash"] = self.snapshot["components"]["traffic"]["sha256"]
+        if "trafficPreparation" in start_result:
+            self.header["trafficPreparation"] = copy.deepcopy(start_result["trafficPreparation"])
+        self.traffic_plan = _validate_traffic_header(self.snapshot, self.header)
         if is_sensor_rest(binding["algorithm"].get("snapshot")):
             self.header["sensorAlgorithmKinds"] = list(binding["algorithm"]["snapshot"]["params"]["sensors"])
         if valid_collision_sensor_id(start_result.get("collisionSensorId")):
@@ -379,6 +402,13 @@ class CarlaRunArchive:
         previous = self.last_step
         self.last_step = last_step
         value = result.get("recordedFrame")
+        if self.traffic_plan is not None:
+            if value is None:
+                raise ValueError("missing native ego frame for configured traffic")
+            validate_frame(self.traffic_plan, self.header["trafficPreparation"], result.get("trafficFrame"),
+                           last_step["frame"] - self.header["start"]["frame"], last_step["frame"])
+        elif "trafficFrame" in result:
+            raise ValueError("unbound native traffic frame")
         if value is None:
             return
         frame_id = last_step["frame"]
@@ -386,6 +416,8 @@ class CarlaRunArchive:
         if self.last_step["frame"] <= self.header["start"]["frame"]:
             raise ValueError("CARLA recording step did not advance beyond the start frame")
         row = {"commandId": _uuid(receipt["commandId"]), "recordedFrame": value}
+        if self.traffic_plan is not None:
+            row["trafficFrame"] = result["trafficFrame"]
         algorithm_step = result.get("algorithmStep") if include_algorithm_step else None
         configured_sensors = self.header.get("sensorAlgorithmKinds")
         if configured_sensors is not None and not _valid_sensor_step(algorithm_step, value, self.header, previous):
@@ -425,13 +457,13 @@ class CarlaRunArchive:
         checkpoint_timing.mark("appendComplete")
 
     def finish(self, terminal_reason, created_at, *, raw_sensor_archive=None, raw_sensor_archive_error=None,
-               collision_evidence=None, dynamics_receipts=None):
+               collision_evidence=None, dynamics_receipts=None, traffic_cleanup=None):
         checkpoint_timing.mark_stop("archiveDispatch")
         if self.setup_failed:
             raise OSError("CARLA WAL was never bound to this Run")
         try:
             result = self._record_stop(terminal_reason, created_at, raw_sensor_archive,
-                                       raw_sensor_archive_error, collision_evidence, dynamics_receipts)
+                                       raw_sensor_archive_error, collision_evidence, dynamics_receipts, traffic_cleanup)
         finally:
             # Record the confirmed stop independently, even if the last
             # background sync fails. Never publish ahead of the final sync.
@@ -442,7 +474,7 @@ class CarlaRunArchive:
         return result
 
     def _record_stop(self, terminal_reason, created_at, raw_sensor_archive, raw_sensor_archive_error,
-                     collision_evidence, dynamics_receipts):
+                     collision_evidence, dynamics_receipts, traffic_cleanup):
         manifest = self.directory / "manifest.json"
         manifest_exists = manifest.exists()
         if not manifest_exists and self._manifest_bound:
@@ -457,6 +489,12 @@ class CarlaRunArchive:
                         "terminalReason": terminal_reason, "createdAt": created_at}
             if validate_receipts(self.snapshot, dynamics_receipts, start=self.header["start"], end=self.last_step):
                 terminal["dynamicsReceipts"] = copy.deepcopy(dynamics_receipts)
+            if self.traffic_plan is not None:
+                validate_cleanup(self.traffic_plan, self.header["trafficPreparation"], traffic_cleanup,
+                                 self.last_step["frame"])
+                terminal["trafficCleanup"] = copy.deepcopy(traffic_cleanup)
+            elif traffic_cleanup is not None:
+                raise ValueError("unbound native traffic cleanup")
             if raw_sensor_archive_error in RAW_SENSOR_ERRORS:
                 terminal["rawSensorArchiveError"] = raw_sensor_archive_error
             if raw_sensor_archive is not None:
@@ -478,7 +516,7 @@ class CarlaRunArchive:
                 # successful sync. Both finish and recovery require sync and
                 # an independent readback before publication.
                 terminal["walSeal"] = self.wal.seal()
-            elif not self.frames_written and "sensorFaultPlan" not in self.header and not ({"dynamicsReceipts", "rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
+            elif not self.frames_written and "sensorFaultPlan" not in self.header and not ({"trafficCleanup", "dynamicsReceipts", "rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
                                                  "collisionEvidenceError"} & terminal.keys()):
                 if self._snapshot_saved and not manifest_exists:
                     (self.directory / SNAPSHOT_FILE).unlink()
@@ -529,6 +567,8 @@ def _verify_existing_archive(archive, header, end):
     if bound_fault_plan(archive.get("simulationSnapshot")) != header.get("sensorFaultPlan"):
         raise ValueError("sensor fault plan mismatch")
     fault_coverage(archive)
+    _validate_traffic_header(archive.get("simulationSnapshot"), header)
+    traffic_coverage(archive)
     recording = archive.get("recording")
     if not isinstance(recording, dict):
         raise ValueError("CARLA replay recording is invalid")
@@ -539,6 +579,8 @@ def _verify_existing_archive(archive, header, end):
             or any(recording.get(k) != header[k] for k in (
                 "gateway", "start", "scenarioVersionId", "algorithmVersionId", "algorithmSnapshotHash"))
             or recording.get("simulationSnapshotHash") != header.get("simulationSnapshotHash")
+            or recording.get("trafficPreparation") != header.get("trafficPreparation")
+            or recording.get("trafficPlanHash") != header.get("trafficPlanHash")
             or recording.get("end") != end or recording.get("archiveMode") != header.get("archiveMode")
             or collision is not None and (not isinstance(collision, dict)
                 or collision.get("sensorId") != header.get("collisionSensorId"))):
@@ -563,6 +605,8 @@ def _verify_existing_archive(archive, header, end):
                 or clock["frame"] == end["frame"] and clock != end):
             raise ValueError("CARLA replay has inconsistent native clocks")
         entry = {"recordedFrame": measurement, "commandId": _uuid(row["commandId"])}
+        if "trafficFrame" in row:
+            entry["trafficFrame"] = row["trafficFrame"]
         if "algorithmStep" in row:
             entry["algorithmStep"] = row["algorithmStep"]
             if "sensorAlgorithmKinds" in header:
@@ -603,6 +647,8 @@ def task_replay_summary(archive):
         header["sensorAlgorithmKinds"] = kinds
     if components["faults"]["value"] is not None:
         header["sensorFaultPlan"] = components["faults"]["value"]
+    if bound_traffic_plan(snapshot):
+        header.update(trafficPlanHash=recording["trafficPlanHash"], trafficPreparation=recording["trafficPreparation"])
     collision = recording.get("collisionEvidence") or {}
     collisions = native_collision_count(recording, archive.get("events"))
     if collision:
@@ -616,6 +662,7 @@ def task_replay_summary(archive):
     coverage = recording.get("sensorAlgorithmCoverage")
     complete = (expected > 0 and duration > 0 and duration == archive["durationSec"]
                 and ("sensorFaultCoverage" not in recording or recording["sensorFaultCoverage"]["status"] == "verified")
+                and ("trafficCoverage" not in recording or recording["trafficCoverage"]["status"] == "verified")
                 and not (recording.get("dynamicsReceipts") or {}).get("stop", {}).get("driftDetected")
                 and archive.get("truncated") is False and not archive["gaps"]
                 and archive["frameCount"] == recording["issuedControlFrames"] == expected
@@ -662,6 +709,11 @@ def _publish(store, directory: Path):
     terminal = _read(directory / "stop.json")
     start, end = _clock(header["start"]), _clock(terminal["end"])
     dynamics = validate_receipts(snapshot, terminal.get("dynamicsReceipts"), start=start, end=end)
+    traffic = _validate_traffic_header(snapshot, header)
+    if traffic:
+        validate_cleanup(traffic, header["trafficPreparation"], terminal.get("trafficCleanup"), end["frame"])
+    elif "trafficCleanup" in terminal:
+        raise ValueError("unbound native traffic cleanup")
     wal_rows = None
     if header.get("archiveMode") == WAL_MODE:
         seal = terminal.get("walSeal")
@@ -695,7 +747,7 @@ def _publish(store, directory: Path):
             logger.warning("Invalid recovered CARLA collision summary for run %s", run_id, exc_info=True)
             collision_error = "invalid_summary"
     has_summary = (raw_summary is not None or raw_error or collision_summary is not None or collision_error
-                   or dynamics is not None or "sensorFaultPlan" in header)
+                   or dynamics is not None or "sensorFaultPlan" in header or traffic is not None)
     if not (expected > 0 and duration > 0 or (has_summary or wal_rows is not None) and start == end):
         raise ValueError("CARLA archive requires an advancing owned step clock")
     try:
@@ -712,6 +764,7 @@ def _publish(store, directory: Path):
         if (any(archive.get(k) != terminal[k] for k in ("createdAt", "terminalReason", "truncated"))
                 or recording.get("walSeal") != terminal.get("walSeal")
                 or recording.get("dynamicsReceipts") != dynamics
+                or recording.get("trafficCleanup") != terminal.get("trafficCleanup")
                 or recording.get("rawSensorArchive") != raw_summary
                 or recording.get("rawSensorArchiveError") != raw_error
                 or recording.get("collisionEvidence") != collision or archive.get("events") != events
@@ -742,6 +795,11 @@ def _publish(store, directory: Path):
                 measurement = row["recordedFrame"]
                 clock = _clock(measurement)
                 validate_recorded_frame(measurement, clock, header["gateway"]["source"]["egoId"])
+                if traffic:
+                    validate_frame(traffic, header["trafficPreparation"], row.get("trafficFrame"),
+                                   clock["frame"] - start["frame"], clock["frame"])
+                elif "trafficFrame" in row:
+                    raise ValueError("traffic frame outside the frozen plan")
                 _uuid(row["commandId"])
                 if (clock["frame"] <= previous["frame"] or clock["frame"] > end["frame"]
                         or clock["simulationTime"] <= previous["simulationTime"]
@@ -802,6 +860,10 @@ def _publish(store, directory: Path):
             recording["sensorAlgorithmCoverage"] = sensor_algorithm
         if "sensorFaultPlan" in header:
             recording["sensorFaultCoverage"] = fault_coverage(archive, verify=False)
+        if traffic:
+            recording.update(trafficPlanHash=header["trafficPlanHash"], trafficPreparation=header["trafficPreparation"],
+                             trafficCleanup=terminal["trafficCleanup"], participants=bool(recording["observedFrames"]))
+            recording["trafficCoverage"] = traffic_coverage(archive, verify=False)
         if raw_summary is not None:
             recording["rawSensorArchive"] = raw_summary
             recording["rawSensors"] = raw_sensor_samples(recording) > 0

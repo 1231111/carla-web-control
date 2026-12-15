@@ -37,8 +37,10 @@ class ExecutionNotApplied(ExecutionError):
 
 class ExecutionRolledBack(ExecutionError):
     """An initialization write was compensated and the original state was read back."""
-    def __init__(self, receipt):
-        super().__init__("dynamics_apply_rolled_back", "Native mass and world settings restored after initialization failure")
+    def __init__(self, receipt, *, traffic=False):
+        self.key = "trafficCleanup" if traffic else "dynamicsReceipt"
+        super().__init__("traffic_apply_rolled_back" if traffic else "dynamics_apply_rolled_back",
+                         "Native configuration and world settings restored after initialization failure")
         self.receipt = receipt
 
 
@@ -128,12 +130,12 @@ def _identity(gateway_id, source, sensors, *, allow_missing_ego=False):
 
 def _binding(value):
     if (not isinstance(value, dict) or not BINDING_KEYS <= value.keys()
-            or set(value) - BINDING_KEYS - {"dynamicsResourceHash", "sensorFaultHash"}):
+            or set(value) - BINDING_KEYS - {"dynamicsResourceHash", "sensorFaultHash", "trafficPlanHash"}):
         _fail("invalid_binding", "Complete platform-owned Run/version/hash binding is required", 400)
     for key in ("runRecordId", "runId", "scenarioVersionId", "algorithmVersionId"):
         if not _text(value[key]):
             _fail("invalid_binding", key + " must reference an existing platform record", 400)
-    for key in {"sceneSnapshotHash", "algorithmSnapshotHash", "dynamicsResourceHash", "sensorFaultHash"} & value.keys():
+    for key in {"sceneSnapshotHash", "algorithmSnapshotHash", "dynamicsResourceHash", "sensorFaultHash", "trafficPlanHash"} & value.keys():
         if not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key]):
             _fail("invalid_binding", key + " must be a SHA256 string", 400)
     _canonical(value)
@@ -390,7 +392,7 @@ class ExecutionKernel:
                         if entered and action == "initialize" and isinstance(exc, ExecutionRolledBack):
                             try:
                                 _canonical(exc.receipt)
-                                entry["receipt"]["result"] = {"dynamicsReceipt": deepcopy(exc.receipt)}
+                                entry["receipt"]["result"] = {exc.key: deepcopy(exc.receipt)}
                                 uncertain = False
                             except ExecutionError:
                                 pass

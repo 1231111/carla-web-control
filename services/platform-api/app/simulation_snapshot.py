@@ -9,6 +9,7 @@ from .capability_registry import registry_snapshot
 from .execution_preflight import content_hash, same_gateway
 from .native_scene_models import is_native, validate_native
 from .sensor_rest_contract import is_sensor_rest, validate_fault_plan
+from .run_traffic import behaviors, bound_traffic_plan, validate_plan
 
 
 SCHEMA = "aw-hil.run-simulation-snapshot/1"
@@ -136,6 +137,11 @@ def build_snapshot(binding, cfg, task, resources, evaluation):
     dynamics = (vehicle or {}).get("physics" if native else "dynamics")
     road = data.get("map")
     actors = data.get("traffic")
+    if "trafficPlan" in cfg:
+        actors = validate_plan(cfg["trafficPlan"])
+        actions = behaviors(actors)
+    else:
+        actions = None if actors is None else [{"id": row.get("id"), "behavior": row.get("behavior")} for row in actors]
     sensors = ({"nativeSensors": data.get("nativeSensors"), "auxiliarySources": data.get("auxiliarySources")}
                if native else data.get("sensors"))
     version = scene.get("version")
@@ -152,8 +158,7 @@ def build_snapshot(binding, cfg, task, resources, evaluation):
         "vehicle": _component("vehicle", vehicle, (vehicle or {}).get("actorId" if native else "id"), version),
         "dynamics": _component("dynamics", dynamics, version=version),
         "traffic": _component("traffic", actors, version=version),
-        "behaviors": _component("behaviors", None if actors is None else [
-            {"id": row.get("id"), "behavior": row.get("behavior")} for row in actors], version=version),
+        "behaviors": _component("behaviors", actions, version=version),
         "environment": _component("environment", data.get("nativeWeather" if native else "environment"), version=version),
         "sensors": _component("sensors", sensors, version=version),
         "faults": _component("faults", cfg.get("faults"), version=version),
@@ -199,6 +204,7 @@ def verify_snapshot(snapshot):
             if (set(row) != {"kind", "id", "version", "value", "sha256"}
                     or content_hash(row["value"]) != row["sha256"]):
                 raise ValueError("invalid simulation component digest")
+        bound_traffic_plan(snapshot)
         evaluation = components["evaluation"]
         value = evaluation["value"]
         rule = value["rule"]
@@ -268,7 +274,7 @@ def check_execution(snapshot, binding):
             raise ValueError("原生场景缺少 OpenDRIVE 内容摘要，请更新网关并重新采集")
         if not binding.get("gateway") or not same_gateway(data["identity"], binding["gateway"]):
             raise ValueError("当前网关与场景采集身份不同，需重新采集")
-        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "expectedGateway", "faults"}
+        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "expectedGateway", "faults", "trafficPlan"}
         if set(task_config) - allowed:
             raise ValueError("当前原生场景不支持附加执行参数，禁止忽略未应用配置")
 

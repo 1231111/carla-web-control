@@ -5,6 +5,8 @@ import { AwButton } from '../../../shared/components'
 import { isCarlaRunReplay, type CarlaRunReplayPage } from '../../simulation/models/replay'
 import BodyVelocityReadout from './BodyVelocityReadout.vue'
 import SensorFaultEvidence from './SensorFaultEvidence.vue'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
+import RunTimeline from '../../simulation/components/RunTimeline.vue'
 
 const props = defineProps<{ runId: string }>()
 const emit = defineEmits<{ (event: 'close'): void }>()
@@ -86,6 +88,7 @@ function vector(x: number, y: number, z: number) {
       <span class="muted">只读归档</span>
       <AwButton size="small" @click="emit('close')">关闭遥测回放</AwButton>
     </div>
+    <RunTimeline :run-id="runId" mode="single-ai" />
     <p v-if="loading" role="status">正在读取归档帧…</p>
     <div v-if="error" class="error" role="alert">
       {{ error }}
@@ -102,6 +105,9 @@ function vector(x: number, y: number, z: number) {
             故障制动 {{ algorithmCoverage.safeStopFrames }} · 缺证 {{ algorithmCoverage.missingFrames }}</dd>
         </template>
       </dl>
+      <TrafficEvidence :coverage="page.recording.trafficCoverage" :preparation="page.recording.trafficPreparation"
+        :cleanup="page.recording.trafficCleanup" :plan-hash="page.recording.trafficPlanHash"
+        :measurement="page.frames[0]?.trafficFrame" :clock-frame="frame?.frame" :pending="loading || !!error" stopped />
       <SensorFaultEvidence :coverage="page.recording.sensorFaultCoverage" :receipt="algorithm?.fault"
         :input-frame="observation?.frame" stopped />
       <div v-if="rawArchive" data-testid="carla-raw-sensor-summary">
@@ -132,7 +138,7 @@ function vector(x: number, y: number, z: number) {
       <p v-else-if="page.recording.collisionEvidenceError === 'invalid_summary'" class="muted">碰撞证据校验失败。</p>
       <p v-else-if="page.recording.collisionEvidenceError === 'missing_summary'" class="muted">已挂载碰撞传感器，缺少停止时的碰撞证据。</p>
       <p v-else-if="!page.recording.collisionEvents" class="muted">未归档可验证的碰撞事件。</p>
-      <p v-if="!page.recording.participants" class="muted">未归档交通参与者状态。</p>
+      <p v-if="!page.recording.participants && !page.recording.trafficCoverage" class="muted">未归档交通参与者状态。</p>
       <p v-if="page.truncated || page.gapCount > 0" class="muted">
         {{ page.truncated ? '记录已截断。' : '' }}{{ page.gapCount > 0 ? `有 ${page.gapCount} 段缺帧。` : '' }}
       </p>

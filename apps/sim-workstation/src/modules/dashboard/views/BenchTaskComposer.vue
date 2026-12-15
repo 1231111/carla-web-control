@@ -12,6 +12,9 @@ import { testModes, type TaskSelection } from '../models/benchTask'
 import { parameters, sceneInfo } from '../models/benchParameters'
 import { blankFault, draftFault, describeFault, faultChannel, faultLabels, sensorLabels } from '../models/sensorFault'
 import { useBenchTransaction } from '../models/useBenchTransaction'
+import { readTrafficPlan, type TrafficPlan } from '../../simulation/models/trafficPlan'
+import TrafficPlanEditor from './TrafficPlanEditor.vue'
+import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{
   mode: ExecutionMode
@@ -23,6 +26,8 @@ const { task, taskId, run, active, checked, error, busy, uncertain, reset, persi
 const visible = ref(false)
 const restoring = ref(false)
 const tab = ref(0)
+const traffic = ref<TrafficPlan | null>(null)
+const trafficTab = computed(() => props.mode === 'single-ai' && tab.value === props.cards.length)
 const preview = ref(false)
 const current = computed(() => props.cards[tab.value] ?? props.cards[0])
 const status = computed(() => props.registry?.modes.find(item => item.id === props.mode))
@@ -83,6 +88,7 @@ function open(index = 1) {
     preview.value = false
     Object.assign(draft, blank())
     Object.assign(fault, blankFault())
+    traffic.value = null
     void refresh()
   }
 }
@@ -98,6 +104,7 @@ function close() {
   if (!active.value) {
     Object.assign(draft, blank())
     Object.assign(fault, blankFault())
+    traffic.value = null
   }
   visible.value = false
 }
@@ -131,6 +138,19 @@ const rule = computed(() => rules.value.find(row => row.id === draft.rule))
 const params = computed(() => parameters(version.value, current.value.to, asset.value))
 const extra = computed(() => resources.value.filter(row => draft[row.type] === row.id))
 const massProfile = computed(() => readMass(assetFor('vehicle')?.config))
+const trafficSceneBound = computed(() => info.value.native && typeof info.value.digest === 'string'
+  && /^[0-9a-f]{64}$/.test(info.value.digest))
+const trafficBlocked = computed(() => {
+  if (!allowed.value || props.mode !== 'single-ai') return '当前模式或能力不可执行同场交通。'
+  if (!trafficSceneBound.value) return '绑定带 OpenDRIVE 摘要的原生场景版本后可编辑。'
+  if (extra.value.length || fault.effect) return '同场交通暂不支持附加资源、质量档案或传感器故障，请取消冲突配置。'
+  return ''
+})
+const trafficError = computed(() => {
+  if (!traffic.value) return ''
+  if (trafficBlocked.value) return trafficBlocked.value
+  try { readTrafficPlan(traffic.value); return '' } catch (cause) { return cause instanceof Error ? cause.message : String(cause) }
+})
 const source = computed(() => asset.value ? '资源库 · ' + asset.value.name + ' v' + asset.value.version
   : version.value ? (info.value.native ? 'CARLA 原生采集' : '场景编辑器') + ' · ' + version.value.version : '尚未选择场景版本')
 const warning = computed(() => {
@@ -162,7 +182,7 @@ const restoredRows = computed(() => {
     ['传感器故障', describeFault(row.executionConfig.faults)],
   ]
 })
-const ready = computed(() => allowed.value && !plannedFault.value.error && draft.name.trim() && project.value && scenario.value && version.value
+const ready = computed(() => allowed.value && !trafficError.value && !plannedFault.value.error && draft.name.trim() && project.value && scenario.value && version.value
   && algorithm.value && rule.value && !loading.value && !reading.value && !loadError.value && !versionError.value
   && (['vehicle', 'sensor', 'environment'] as const).every(type => !draft[type] || !!assetFor(type)))
 async function apply() {
@@ -172,6 +192,7 @@ async function apply() {
     input: { name: draft.name.trim(), projectId: draft.project, scenarioVersionId: draft.version, algorithmVersionId: draft.algorithm,
       executionConfig: { executionTarget: 'carla-gateway', mode: props.mode,
         ...(plannedFault.value.plan ? { faults: plannedFault.value.plan } : {}),
+        ...(traffic.value ? { trafficPlan: readTrafficPlan(traffic.value) } : {}),
         resourceVersions: extra.value.map(({ id, version, type }) => ({ id, version, type })) },
       evaluationConfig: { ruleId: rule.value.id, ruleVersion: rule.value.version } },
   }
@@ -181,7 +202,7 @@ async function apply() {
 </script>
 
 <template>
-  <ElDialog :model-value="visible" :title="testModes[mode] + ' · ' + (active ? '任务核对' : preview ? '草稿预览' : current.title + '配置')"
+  <ElDialog :model-value="visible" :title="testModes[mode] + ' · ' + (active ? '任务核对' : preview ? '草稿预览' : trafficTab ? '同场交通' : current.title + '配置')"
     width="min(740px, 94vw)" top="7vh" append-to-body destroy-on-close :show-close="!busy"
     :close-on-click-modal="false" :close-on-press-escape="!busy" @update:model-value="!$event && close()">
     <div class="composer" data-testid="bench-task">
@@ -195,8 +216,13 @@ async function apply() {
             <option v-for="item in catalogue.projects.items" :key="item.id" :value="item.id">{{ item.name }} · {{ item.detail }}</option>
           </select></label>
         </div>
-        <nav><button v-for="(card, index) in cards" :key="card.title" type="button" :aria-pressed="index === tab" @click="tab = index">{{ card.title }}</button></nav>
-        <div class="editor">
+        <nav><button v-for="(card, index) in cards" :key="card.title" type="button" :aria-pressed="index === tab" @click="tab = index">{{ card.title }}</button>
+          <button v-if="mode === 'single-ai'" type="button" :aria-pressed="trafficTab" @click="tab = cards.length">同场交通{{ traffic ? ' · ' + traffic.actors.length : '' }}</button>
+        </nav>
+        <div v-show="trafficTab" v-if="mode === 'single-ai'" class="editor">
+          <TrafficPlanEditor v-model="traffic" :blocked="trafficBlocked" :scene-bound="trafficSceneBound" @scene="tab = 1" />
+        </div>
+        <div v-if="!trafficTab" class="editor">
           <div v-if="current.to === 'scenarios'" class="pair">
             <label>场景<select v-model="draft.scene" aria-label="场景"><option value="">选择场景</option>
               <option v-for="item in catalogue.scenarios.items" :key="item.id" :value="item.id">{{ item.name }} · {{ item.detail }}</option>
@@ -206,6 +232,9 @@ async function apply() {
               <option v-for="item in versions" :key="item.id" :value="item.id">{{ item.version }} · {{ item.mapId }}</option>
             </select></label>
           </div>
+          <button v-if="mode === 'single-ai' && current.to === 'scenarios'" type="button" class="confirm" @click="tab = cards.length">
+            同场交通 · 跟车制动、行人横穿、逆行与混合交通 →
+          </button>
           <template v-else-if="current.to === 'algorithms'">
             <label>注册版本<select v-model="draft.algorithm" aria-label="算法版本"><option value="">选择算法模型</option>
               <option v-for="item in catalogue.algorithms.items" :key="item.id" :value="item.id + '@' + item.detail">{{ item.name }} · {{ item.detail }}</option>
@@ -304,6 +333,8 @@ async function apply() {
           </dl>
           <p v-if="!active">应用将新建测试任务草稿，冻结所选版本。不会启动仿真或更改当前世界。</p>
         </template>
+        <TrafficEvidence :plan="task?.executionConfig.trafficPlan ?? (restoring ? null : traffic)"
+          :plan-hash="checked?.trafficHash" :decisions="checked?.trafficDecisions" />
         <p v-if="task">已回读任务 {{ task.id }} · 尚未向引擎写入</p>
         <p v-if="checked">配置快照 SHA-256 · {{ checked.sha256 }}</p>
         <p v-if="run">已回读 Run {{ run.id }} · 尚未初始化和启动</p>
@@ -315,6 +346,7 @@ async function apply() {
         </nav>
       </template>
       <p v-if="warning" role="alert">{{ warning }}</p>
+      <p v-if="!restoring && trafficError && (!trafficTab || !trafficBlocked)" role="alert">{{ trafficError }}</p>
       <p v-if="!restoring && plannedFault.error" role="alert">{{ plannedFault.error }}</p>
       <p v-if="preview && (task?.executionConfig.faults || (!restoring && plannedFault.plan))">
         隔离软件测试 · 合成注入，非传感器实测故障。当前仅配置计划，实际触发以 Run 逐帧回执为准。

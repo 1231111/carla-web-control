@@ -8,6 +8,7 @@ from __future__ import annotations
 from copy import deepcopy
 import math
 
+from .simulation_runtime import SimulationRuntime, compile_scene
 from .cloud_fleet_client import CloudClient, CLOUD, IDS, POLICY
 
 
@@ -178,9 +179,11 @@ def _control(road, carla, actor, state, command, others):
 
 
 class CloudFleet:
-    def __init__(self, world, carla, config, run_id, *, check_owner, client=None, apply_batch=None):
+    def __init__(self, world, carla, config, run_id, *, check_owner, client=None, apply_batch=None, simulation=None):
         self.world, self.carla, self.config = world, carla, validate_config(config)
         self._batch = apply_batch
+        self._simulation = simulation or SimulationRuntime(compile_scene("multi-vut", run_id, None), world,
+                                                          check_owner, carla=carla, apply_batch=apply_batch)
         self.run_id, self._guard = run_id, check_owner
         self._cloud = CloudClient(run_id) if client is None else client
         self._actors, self._roles, self._previous = {}, {}, {}
@@ -204,8 +207,8 @@ class CloudFleet:
         before, elapsed = _clock(self._snapshot())
         self._guard()
         self._unknown_tick = True
-        advanced = self.world.tick()
-        snapshot = self.world.get_snapshot()
+        snapshot = self._simulation.clock.advance(before, elapsed)
+        advanced = snapshot.frame
         frame, seconds = _clock(snapshot)
         if advanced != frame or frame != before + 1 or abs(seconds - elapsed - .05) > 1e-6:
             raise RuntimeError("CARLA did not confirm one fixed 50 ms step")
@@ -224,18 +227,7 @@ class CloudFleet:
 
     def _apply(self, actor, request):
         control = self.carla.VehicleControl(**request)
-        self._guard()
-        if self._batch is not None:
-            self._send([(actor, control)])
-        else:
-            actor.apply_control(control)
-
-    def _send(self, pairs):
-        commands = [self.carla.command.ApplyVehicleControl(a.id, c) for a, c in pairs]
-        self._guard()
-        results = self._batch(commands, False)
-        if len(results) != len(commands) or any(r.error for r in results):
-            raise RuntimeError("Incomplete native fleet control batch")
+        self._simulation.scheduler.dispatch([(actor, control)])
 
     def _read_control(self, vut, expected):
         actual = self._alive(vut).get_control()
@@ -290,13 +282,17 @@ class CloudFleet:
                     break
             else:
                 raise RuntimeError("The four braked VUTs did not settle on the road")
-            vehicles = [{"vutId": v, "actorId": a.id, "blueprint": a.type_id, **states[v],
-                         "control": self._read_control(v, _STOP)} for v, a in self._actors.items()]
             if {a.id for a in self.world.get_actors() if a.type_id.startswith("vehicle.")} != {
                     a.id for a in self._actors.values()}:
                 raise RuntimeError("Unexpected vehicle in the isolated world")
+            traffic = self._simulation.prepare_actors(list(self._actors.values()), self._tick)
+            if traffic:
+                snapshot = self._snapshot()
+                states = {v: _observe(snapshot, a.id) for v, a in self._actors.items()}
+            vehicles = [{"vutId": v, "actorId": a.id, "blueprint": a.type_id, **states[v],
+                         "control": self._read_control(v, _STOP)} for v, a in self._actors.items()]
             self._prepared = True
-            return {"vehicles": vehicles, "layout": layout, "frame": snapshot.frame,
+            return {**traffic, "vehicles": vehicles, "layout": layout, "frame": snapshot.frame,
                     "simulationTime": snapshot.timestamp.elapsed_seconds, "preparationTicks": snapshot.frame - start,
                     "coordinates": "CARLA world metres; +x forward, +y right at zero yaw; clockwise degrees",
                     "speed": "horizontal m/s", "productionAccepted": False}
@@ -342,10 +338,10 @@ class CloudFleet:
                     for v in IDS}
         self._snapshot()
         self._pending.update(stage="control", submitted=[])
-        if self._batch is not None:
+        if self._batch is not None or self._simulation.traffic:
             # All four controls must reach the server before the one owned tick.
             self._pending["batchRequested"] = {v: controls[v][0] for v in IDS}
-            self._send([(self._alive(v), self.carla.VehicleControl(**controls[v][0])) for v in IDS])
+            self._simulation.dispatch([(self._alive(v), self.carla.VehicleControl(**controls[v][0])) for v in IDS])
             self._pending["submitted"] = [{"vutId": v, "requestedControl": controls[v][0]} for v in IDS]
         else:
             for v in IDS:
@@ -355,6 +351,8 @@ class CloudFleet:
             self._pending.pop("vutId")
         self._pending["stage"] = "tick"
         current = self._tick()
+        self._pending["frame"] = current.frame
+        traffic = self._simulation.observe(current)
         vehicles, acks = [], []
         self._pending.update(stage="readback", frame=current.frame, vehicles=vehicles)
         for v, message in zip(IDS, bsm):
@@ -375,7 +373,7 @@ class CloudFleet:
         self._previous = {row["vutId"]: row for row in bsm}
         for vehicle in vehicles:
             vehicle["acknowledged"] = True
-        return {"step": self._step, "inputFrame": frame, "frame": current.frame,
+        return {**traffic, "step": self._step, "inputFrame": frame, "frame": current.frame,
                 "simulationTime": current.timestamp.elapsed_seconds, "vehicles": vehicles,
                 "status": response["status"], "alerts": response["alerts"], "injection": response["injection"]}
 
@@ -406,18 +404,32 @@ class CloudFleet:
         self._stopped = {"brakeConfirmed": not self._actors, "brakeTicks": 0, "vehicles": []}
         if not self._actors:
             return
+        traffic = self._simulation.traffic
         sent = []
         for v, actor in self._actors.items():
             try:
-                if self._prepared:
+                if self._prepared or traffic:
                     self._alive(v)
                 self._apply(actor, _STOP)
                 sent.append(v)
             except Exception:
                 continue
+        uncertain_group = self._pending and self._pending["stage"] in ("control", "tick")
+        if traffic and (self._unknown_tick or len(sent) != len(self._actors) or uncertain_group):
+            # A mixed batch may have reached the server before its receipt
+            # disappeared. Stop each still-owned NPC once. No further clock
+            # admission, even if every destroy call returns True.
+            self._stopped.update(self._simulation.cleanup(None))
+            return
         if not sent or self._unknown_tick:
             return
         try:
+            # Stop all VUTs before the shared scheduler drains its NPCs. Never
+            # advance the world for cleanup when a VUT brake write is uncertain.
+            if traffic:
+                self._stopped.update(self._simulation.cleanup(self._tick))
+                if not self._stopped["trafficCleanup"]["restored"]:
+                    return
             for _ in range(28):
                 snapshot = self._tick()
                 self._stopped["brakeTicks"] += 1
@@ -441,6 +453,8 @@ class CloudFleet:
         errors = result["cleanupErrors"]
         if self._unknown_spawn or self._unknown_tick:
             errors.append("unknown-native-write")
+        if self._simulation.traffic and not result.get("trafficCleanup", {}).get("restored"):
+            errors.append("traffic-restore-unconfirmed")
         try:
             self._cloud.close()
         except Exception as exc:

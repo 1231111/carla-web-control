@@ -1,0 +1,174 @@
+{
+  "observed": "2026-12-15T06:21:18.501831+00:00",
+  "world": "18278689600085446687",
+  "client": "1.0",
+  "server": "1.0",
+  "nativeMap": "Carla/Maps/Town10HD_Opt",
+  "opendriveSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+  "vehicles": {
+    "vehicle.dodge.charger": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.tesla.model3": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": "electric"
+    },
+    "vehicle.bh.crossbike": {
+      "role_name": "autopilot",
+      "base_type": "bicycle",
+      "special_type": ""
+    },
+    "vehicle.sprinter.mercedes": {
+      "role_name": "autopilot",
+      "base_type": "van",
+      "special_type": ""
+    },
+    "vehicle.ambulance.ford": {
+      "role_name": "autopilot",
+      "base_type": "truck",
+      "special_type": "emergency"
+    },
+    "vehicle.firetruck.actors": {
+      "role_name": "autopilot",
+      "base_type": "truck",
+      "special_type": "emergency"
+    },
+    "vehicle.harley-davidson.low_rider": {
+      "role_name": "autopilot",
+      "base_type": "motorcycle",
+      "special_type": ""
+    },
+    "vehicle.lincoln.mkz": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.dodgecop.charger": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": "emergency"
+    },
+    "vehicle.mini.cooper": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.nissan.patrol": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.fuso.mitsubishi": {
+      "role_name": "autopilot",
+      "base_type": "bus",
+      "special_type": ""
+    },
+    "vehicle.ue4.ford.mustang": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.ue4.ford.crown": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.ue4.audi.tt": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.ue4.mercedes.ccc": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.ue4.chevrolet.impala": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    },
+    "vehicle.carlacola.actors": {
+      "role_name": "autopilot",
+      "base_type": "truck",
+      "special_type": ""
+    },
+    "vehicle.taxi.ford": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": "taxi"
+    },
+    "vehicle.diamondback.century": {
+      "role_name": "autopilot",
+      "base_type": "bicycle",
+      "special_type": ""
+    },
+    "vehicle.gazelle.omafiets": {
+      "role_name": "autopilot",
+      "base_type": "bicycle",
+      "special_type": ""
+    },
+    "vehicle.kawasaki.ninja": {
+      "role_name": "autopilot",
+      "base_type": "motorcycle",
+      "special_type": ""
+    },
+    "vehicle.yamaha.yzf": {
+      "role_name": "autopilot",
+      "base_type": "motorcycle",
+      "special_type": ""
+    },
+    "vehicle.vespa.zx125": {
+      "role_name": "autopilot",
+      "base_type": "motorcycle",
+      "special_type": ""
+    },
+    "vehicle.kia.niro": {
+      "role_name": "autopilot",
+      "base_type": "car",
+      "special_type": ""
+    }
+  },
+  "walkers": [
+    "walker.pedestrian.0015",
+    "walker.pedestrian.0016",
+    "walker.pedestrian.0017",
+    "walker.pedestrian.0018",
+    "walker.pedestrian.0019",
+    "walker.pedestrian.0020",
+    "walker.pedestrian.0021",
+    "walker.pedestrian.0022",
+    "walker.pedestrian.0023",
+    "walker.pedestrian.0024",
+    "walker.pedestrian.0025",
+    "walker.pedestrian.0026",
+    "walker.pedestrian.0027",
+    "walker.pedestrian.0028",
+    "walker.pedestrian.0029",
+    "walker.pedestrian.0030",
+    "walker.pedestrian.0031",
+    "walker.pedestrian.0032",
+    "walker.pedestrian.0033",
+    "walker.pedestrian.0034",
+    "walker.pedestrian.0035",
+    "walker.pedestrian.0036",
+    "walker.pedestrian.0037",
+    "walker.pedestrian.0038",
+    "walker.pedestrian.0039",
+    "walker.pedestrian.0040",
+    "walker.pedestrian.0041",
+    "walker.pedestrian.0042",
+    "walker.pedestrian.0043",
+    "walker.pedestrian.0045",
+    "walker.pedestrian.0046",
+    "walker.pedestrian.0047",
+    "walker.pedestrian.0048",
+    "walker.pedestrian.0049",
+    "walker.pedestrian.0050",
+    "walker.pedestrian.0051",
+    "walker.pedestrian.0052"
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "date": "2026-12-15",
+  "base": "775d6b8",
+  "verification": "offline",
+  "productionAccepted": false,
+  "suites": {
+    "simulation-runtime": {
+      "passed": 866,
+      "localLogSha256": "b71ba0f663b81835767e51040eddff51fda17dbe75da0c8c9e839b022ff50535"
+    },
+    "platform-api": {
+      "passed": 678,
+      "localLogSha256": "3f4e0c4b7149b8f897377f89754eee4474a9d4f425548eadb1a98f597246f50c"
+    },
+    "windows-launcher": {
+      "passed": 47,
+      "localLogSha256": "4b21fa540cd74a103661ad52870a78a6c3c3b85c724df43c7f209fc8b8196c95"
+    },
+    "cloud-control-service": {
+      "passed": 9,
+      "localLogSha256": "f994c0b92747097677d7b5d785e043d0af3a04673ea468ef29d2377951668e8f"
+    },
+    "sim-workstation": {
+      "passed": 1031,
+      "testFiles": 89,
+      "localLogSha256": "31fae7f4196ff1cc7c78596dfaf67d52b3fbf6955eb4fcc1155218cb476ffa11"
+    },
+    "production-build": {
+      "typecheck": "passed",
+      "viteBuild": "passed",
+      "warning": "chunks over 500 kB",
+      "localLogSha256": "1a2666168be77539de61058ae8f7fb204f24efbb82fdb610786d849ddec9dfe4"
+    }
+  },
+  "testsPassed": 2631,
+  "chromeOfflineViewports": [
+    [
+      1920,
+      1080
+    ],
+    [
+      1366,
+      768
+    ]
+  ],
+  "nativeTrafficRun": false,
+  "liveServiceCutover": false,
+  "controllerHardwareTest": false,
+  "fastapi": "0.165.0",
+  "websockets": "16.0"
+}

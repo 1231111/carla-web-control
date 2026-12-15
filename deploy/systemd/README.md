@@ -7,11 +7,15 @@ services start on boot and restart if they crash.
 
 - `aw-hil-platform-api.service` — FastAPI backend on :8000, runs
   `services/platform-api/run.sh` (uvicorn, CARLA gateway client).
-- `aw-hil-sim-workstation.service` — vite preview on :4173, starts after
-  the backend, proxies `/api` and `/ws` to `http://localhost:8000`
-  (see `apps/sim-workstation/vite.config.ts`).
+- `aw-hil-sim-workstation.service` runs Vite preview on port 4173 after
+  the platform starts. [vite.platform.config.ts](../../apps/sim-workstation/vite.platform.config.ts)
+  forwards `/api`, `/engine-api` and `/engine-ws` to the platform through
+  `VITE_BACKEND_URL=http://localhost:8000`.
 
-Configure a reachable 8001 gateway using `AW_HIL_CARLA_GATEWAY_URL` and the workstation's `VITE_ENGINE_BACKEND_URL` in the respective service environment.
+Set `AW_HIL_CARLA_GATEWAY_URL` in the **platform service** environment.
+Keep execution keys out of Vite. The template does not start CARLA, the
+simulation runtime or cloud control. Review the [migration guide](../../docs/run-deployment-migration.md)
+before changing origin restrictions or moving existing archives.
 
 Install (once, as root): `sudo bash deploy/systemd/install.sh`
 

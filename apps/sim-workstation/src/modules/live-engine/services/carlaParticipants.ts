@@ -1,4 +1,5 @@
 import type { LiveObject } from '../models/merge'
+import { engineHeaders } from './engineHeaders'
 import { sameGatewaySource, type GatewaySource } from './engineGateway'
 
 export type ParticipantKind = 'traffic' | 'pedestrians'
@@ -95,7 +96,7 @@ async function request(path = '', init: RequestInit = {}, signal?: AbortSignal):
   const timer = setTimeout(abort, 8000)
   try {
     const result = await fetch(`/engine-api/scenario/participants${path}`, { ...init, signal: controller.signal, cache: 'no-store',
-      headers: { 'Content-Type': 'application/json' } })
+      headers: engineHeaders(init) })
     const raw = await result.text()
     let body: unknown
     try { body = JSON.parse(raw) } catch { body = null }

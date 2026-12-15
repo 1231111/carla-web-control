@@ -15,6 +15,7 @@ from app.execution_preflight import content_hash
 from app.fleet_evidence import CLOUD, POLICY, VEHICLES, VUTS, evaluate, validate_config
 from app.fleet_runs import FleetRuns
 from app.management_store import JsonFileManagementStore
+from app.run_repository import RunRepository
 
 
 STOP = {"throttle": 0., "brake": 1., "steer": 0.}
@@ -133,6 +134,7 @@ class FleetTests(unittest.IsolatedAsyncioTestCase):
                                          projects={"fixture": project}, audit_log_entries=[],
                                          _MGMT={**main._MGMT, "test-tasks": self.tasks}))
         self.enterContext(patch.multiple(self.service, directory=Path(directory) / "fleet-runs",
+                                         repository=RunRepository(Path(directory) / "repository"),
                                          locks={}, watchers={}, send=self.engine.send))
         self.enterContext(patch("http.client.HTTPConnection.connect", side_effect=AssertionError("no TCP")))
         self.single = self.enterContext(patch.object(main.manager, "create_run",

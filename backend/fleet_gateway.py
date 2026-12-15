@@ -1,8 +1,9 @@
-"""CARLA 1.0 dedicated four-VUT simulation-runtime, local isolated deployments only."""
+"""Cloud controller routes for the sole simulation-runtime host."""
 from contextlib import asynccontextmanager
 import hmac
 import json
 import os
+from pathlib import Path
 import socket
 import uuid
 
@@ -11,9 +12,11 @@ from fastapi.concurrency import run_in_threadpool
 
 if __package__:
     from .application.runtime.fleet_runtime import FleetRuntime
+    from .application.runtime.mutation_gate import MutationDenied
     from .interfaces.http.engine_execution_controller import valid_execution_key
 else:
     from application.runtime.fleet_runtime import FleetRuntime
+    from application.runtime.mutation_gate import MutationDenied
     from interfaces.http.engine_execution_controller import valid_execution_key
 
 
@@ -75,32 +78,79 @@ def create_app(runtime, key):
                 return await run_in_threadpool(runtime.stop, str(run_id))
             if action == "start" and type(body) is dict and set(body) == {"simulationSnapshot"}:
                 return await run_in_threadpool(runtime.start, str(run_id), body["simulationSnapshot"])
-        except (ValueError, KeyError, TypeError, RecursionError) as exc:
+        except (ValueError, KeyError, TypeError, RecursionError, MutationDenied) as exc:
             raise HTTPException(409, "fleet command rejected; query by Run ID") from exc
         raise HTTPException(400, "invalid fleet command")
     return api
 
 
+class RuntimeHost:
+    """Lifetime ownership acquired before any auto-connect or native write."""
+
+    def __init__(self, app, carla, gate, gateway_id, host, rpc, auto_start, auto_connect, *, env=None):
+        config = os.environ if env is None else env
+        self.rpc, self.owner, self.fleet = rpc, None, None
+        self.carla = carla
+        if config.get("AW_HIL_ENABLE_FLEET") != "1":
+            return
+        key = config.get("AW_HIL_FLEET_KEY", "")
+        directory = config.get("AW_HIL_FLEET_ARCHIVE_DIR", "")
+        data = config.get("AISTAR_DATA_DIR", "")
+        if (host != "127.0.0.1" or not 24000 <= rpc <= 47996
+                or config.get("AW_CLOUD_MODE") != "isolated"
+                or auto_start or auto_connect or config.get("AISTAR_RESUME_SESSION_FILE")
+                or not directory or not data or Path(directory).resolve() == Path(data).resolve()
+                or not valid_execution_key(key) or key == config.get("AW_HIL_CARLA_EXECUTION_KEY")
+                or key in [config.get("AW_CLOUD_" + role + "_KEY") for role in ("ADMIN", "TEST", "V1", "V2", "V3", "V4")]):
+            raise ValueError("Fleet requires distinct credentials, isolated storage and an isolated empty local RPC")
+        # No CARLA client exists until the host has exclusive admission. Both
+        # route groups refer to the same gate and engine session identity.
+        self.fleet = FleetRuntime(None, carla, directory, key=key, gate=gate, gateway_id=gateway_id)
+        if self.fleet.blocked:
+            gate.claim("fleet-reconciliation-required")
+        app.include_router(create_app(self.fleet, key).router)
+
+    def open(self):
+        if self.owner is not None:
+            raise RuntimeError("Simulation runtime is already active")
+        owner = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                owner.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            owner.bind(("127.0.0.1", self.rpc))
+            if self.fleet is not None:
+                client = self.carla.Client("127.0.0.1", self.rpc, 2)
+                client.set_timeout(5.)
+                self.fleet.client = client
+            self.owner = owner
+        except BaseException:
+            owner.close()
+            raise
+
+    def close(self):
+        if self.fleet is not None:
+            self.fleet.cancel.set()
+            if self.fleet.thread is not None:
+                self.fleet.thread.join()
+            self.fleet.client = None
+        if self.owner is not None:
+            self.owner.close()
+            self.owner = None
+
+
 def main():
-    import carla
+    """Translate the legacy CLI. Never launch a second fleet-only writer."""
     import uvicorn
 
     rpc = int(os.environ["AW_HIL_FLEET_RPC_PORT"])
     port = int(os.environ["AW_HIL_FLEET_PORT"])
-    if (os.environ.get("AW_CLOUD_MODE") != "isolated" or not 24000 <= rpc <= 47996
-            or not 1024 <= port <= 65535 or port in (2000, 8000, 8001, 5173)):
-        raise ValueError("use dedicated isolated ports, never the workstation RPC")
-    # One local simulation owner per isolated RPC port, even across different archive paths.
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as owner:
-        if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-            owner.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
-        owner.bind(("127.0.0.1", rpc))
-        client = carla.Client("127.0.0.1", rpc, 2)
-        client.set_timeout(5.)
-        engine = FleetRuntime(client, carla, os.environ["AW_HIL_FLEET_ARCHIVE_DIR"],
-                              key=os.environ["AW_HIL_FLEET_KEY"])
-        app = create_app(engine, os.environ["AW_HIL_FLEET_KEY"])
-        uvicorn.run(app, host="127.0.0.1", port=port, proxy_headers=False, access_log=False)
+    if not 1024 <= port <= 65535 or port in (2000, 8000, 8001, 5173):
+        raise ValueError("use an isolated runtime port")
+    os.environ.update(AW_HIL_ENABLE_FLEET="1", CARLA_HOST="127.0.0.1", CARLA_PORT=str(rpc),
+                      AISTAR_AUTO_START_CARLA="0", AISTAR_AUTO_CONNECT_CARLA="0")
+    path = Path(os.environ["AW_HIL_FLEET_ARCHIVE_DIR"]).resolve()
+    os.environ.setdefault("AISTAR_DATA_DIR", str(path.with_name(path.name + "-runtime")))
+    uvicorn.run("main:app", host="127.0.0.1", port=port, proxy_headers=False, access_log=False)
 
 
 if __name__ == "__main__":

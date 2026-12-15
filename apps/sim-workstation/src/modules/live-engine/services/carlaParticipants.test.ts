@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { setApiActor } from '../../../api'
 import { carlaParticipantsApi, parseParticipantObservation, ParticipantNotSubmitted, validateParticipantPlan,
   type ParticipantPlan } from './carlaParticipants'
 const gatewayId = 'b3ee9f33-e440-454c-9e4a-630d2c04c15b', requestId = '7db8a3ce-af09-4569-bc77-9259d1635290'
@@ -12,6 +13,16 @@ const response = (value: unknown, status = 200) => new Response(JSON.stringify(v
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('真实交通与行人协议', () => {
+  it('参与者应用使用 viewer 身份，禁止 403 后降级重试', async () => {
+    const send = vi.fn().mockResolvedValueOnce(response(snapshot())).mockResolvedValueOnce(response({ message: '拒绝' }, 403))
+    vi.stubGlobal('fetch', send)
+    setApiActor('viewer')
+    try {
+      await expect(carlaParticipantsApi.apply(requestId, gateway, plan)).rejects.toThrow()
+      expect(new Headers(send.mock.calls[1][1].headers).get('X-AW-User')).toBe('viewer')
+      expect(send).toHaveBeenCalledTimes(2)
+    } finally { setApiActor(null) }
+  })
   it('世界ID严格保留十进制字符串，拒绝JS已失真的数字和虚假创建计数', () => {
     expect(parseParticipantObservation(snapshot()).source.worldId).toBe(source.worldId)
     expect(() => parseParticipantObservation({ ...snapshot(), source: { ...source, worldId: Number(source.worldId) } })).toThrow('来源')

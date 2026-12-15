@@ -1,4 +1,5 @@
 import type { LiveObject } from '../models/merge'
+import { engineHeaders } from './engineHeaders'
 
 export interface ManualControl { throttle: number; steer: number; brake: number; reverse?: boolean; hand_brake?: boolean }
 export interface KeyboardSource { world_id: string; ego_id: number; connected_at: number }
@@ -101,7 +102,7 @@ export async function liveRequest(path: string, init: RequestInit = {}, timeoutM
   const timeout = setTimeout(abort, timeoutMs)
   try {
     const response = await fetch(`/engine-api${path}`, { ...init, signal: controller.signal,
-      headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) } })
+      headers: engineHeaders(init) })
     let value: any
     try { value = await response.json() } catch { throw new Error(`真实引擎接口返回非JSON（HTTP ${response.status}）`) }
     if (!response.ok) {

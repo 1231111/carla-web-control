@@ -10,6 +10,7 @@ import { useTasksStore } from '../../tasks/stores/tasks'
 import BenchDeck from '../../dashboard/views/BenchDeck.vue'
 import EvaluationView from '../../evaluation/views/EvaluationView.vue'
 import FleetControl from './FleetControl.vue'
+import { trafficTemplate } from '../../simulation/models/trafficPlan'
 import {
   checkConfig, checkPage, checkPreflight, checkReadiness, checkRun, cloudVersion, conditions, evaluationId, policyVersion, vehicles,
   type FleetConfig, type FleetFrame, type FleetReplay, type FleetRun, type FleetSnapshot, type Readiness,
@@ -111,6 +112,57 @@ async function panel() {
   return w
 }
 describe('B1140 工作台任务和四车运行回执', () => {
+  it('隔离云控断开时仍可从四车模式只读预览共用交通模板', async () => {
+    vi.mocked(api.fleetReadiness).mockRejectedValueOnce(new Error('服务不可达'))
+    const { w, field, click } = await deck()
+    await field('同场交通模板').trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('以 V1 为基准')
+    expect(field('启用同场交通').attributes('disabled')).toBeDefined()
+    await click('行人横穿')
+    expect(w.text()).toContain('walker.pedestrian.0015')
+    expect(api.createTestTask).not.toHaveBeenCalled()
+  })
+  it('同场交通按独立字段随 BSM 一起保存，四辆 VUT 保持不变，拒绝交通版本漂移', async () => {
+    const trafficPlan = trafficTemplate('crossing')
+    const executionConfig = { ...config, trafficPlan }
+    const saved = { ...task, executionConfig }
+    vi.mocked(api.createTestTask).mockResolvedValue(saved)
+    vi.mocked(api.getTestTask).mockResolvedValue(saved)
+    const { w, field, click } = await deck()
+    await field('同场交通模板').trigger('click')
+    await flushPromises()
+    await click('行人横穿')
+    await field('启用同场交通').setValue(true)
+    await field('任务名称').setValue(selection.name)
+    await field('所属项目').setValue('project')
+    await field('闭环步数').setValue('12')
+    await field('V2 车型').setValue('vehicle.nissan.patrol')
+    await field('BSM 测试工况').setValue('positionY')
+    await field('目标车辆').setValue('V2')
+    await field('注入值').setValue('89.75')
+    await click('预览草稿')
+    expect(w.get('[data-testid=traffic-evidence]').text()).toContain('尚无执行回执')
+    await click('应用到新任务')
+    expect(api.createTestTask).toHaveBeenCalledWith({ ...selection, executionConfig }, expect.any(AbortSignal))
+    await click('只读预检')
+    expect(w.text()).toContain('预检快照与任务')
+    expect(api.createFleetRun).not.toHaveBeenCalled()
+    const changed = { ...snapshot, executionConfig }
+    vi.mocked(api.fleetPreflight).mockResolvedValue({ ...preflight, binding: { simulationSnapshot: changed } })
+    vi.mocked(api.createFleetRun).mockResolvedValue({ ...created, simulationSnapshot: changed })
+    vi.mocked(api.fleetRun).mockResolvedValue({ ...created, simulationSnapshot: changed })
+    await click('只读预检')
+    await click('创建绑定 Run')
+    expect(w.text()).toContain('已回读 Run run')
+    expect(api.fleetAction).not.toHaveBeenCalled()
+    expect(() => checkConfig({ ...config, trafficPlan: null })).toThrow()
+    expect(() => checkConfig({ ...executionConfig, resourceVersions: [] })).toThrow()
+    expect(() => checkConfig({ ...executionConfig, mode: 'single-ai' })).toThrow()
+    const bad = replay()
+    bad.frames[0].trafficFrame = { frame: 52, step: 1, actors: [] }
+    expect(() => checkPage(bad, stopped, 0, 12)).toThrow('同场交通')
+  })
   it('云控自检失败时禁止创建任务', async () => {
     vi.mocked(api.fleetReadiness).mockResolvedValue({ ready: false, reason: '独占世界不可用' })
     const { w, field } = await deck()

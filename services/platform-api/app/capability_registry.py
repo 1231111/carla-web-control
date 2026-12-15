@@ -4,7 +4,7 @@ import hashlib
 import json
 import os
 
-VERSION = "2026.12.15.4"
+VERSION = "2026.12.15.5"
 _STATUS = {"supported", "partial", "unsupported", "blocked"}
 
 
@@ -20,9 +20,9 @@ _ENTRIES = [
     _entry("B1134", "/scenario-editor", "partial", "native-observation",
            "绑定现有 CARLA 地图", "地图名、世界 ID",
            "四类道路及损坏、施工、积水尚未逐项验证物理或观测影响"),
-    _entry("B1135", "/scenario-editor", "partial", "configuration",
-           "参与者草稿与现有世界分开", "当前自车身份，不足以确认其他参与者",
-           "缺七类模型、数量、随机种子和违规行为的逐车执行证据"),
+    _entry("B1135", "/scenario-editor", "partial", "software",
+           "单车和四车共享六类参与者计划与行为调度", "种子、身份、触发、逐帧动作及清理回执",
+           "同场执行仅离线验证。缺电动两轮车、原生违规组合及实车运动标定"),
     _entry("B1136", "/environments", "partial", "native-observation",
            "绑定原生天气", "天气字段和来源帧",
            "缺雪、动态路面附着和逐轮接触证据", "轮胎倍率不能证明路面 μ 的六点响应"),
@@ -38,8 +38,8 @@ _ENTRIES = [
            "编辑、保存及标准文件校验", "场景版本、文件校验结果",
            "缺两种标准的逐元素执行及保真往返证据"),
     _entry("B1140", "/cloud-control", "blocked", "unverified",
-           "自建云控与独占四车仿真网关", "未部署时禁止写入",
-           "须显式部署隔离云控与专用 CARLA 网关，单车会话禁止注入"),
+           "自建云控与统一仿真运行时", "未部署时禁止写入",
+           "须显式启用隔离云控及空世界运行时，单车会话禁止注入"),
     _entry("B1142", "/algorithms", "partial", "software",
            "版本化在线契约及受限制动插件", "注册版本、输入输出与超时",
            "未覆盖任意离线程序和在线开发环境"),

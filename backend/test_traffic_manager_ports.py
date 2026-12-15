@@ -37,6 +37,23 @@ class TrafficManagerPortTests(unittest.TestCase):
         client.get_trafficmanager.assert_called_once_with(8002)
         manager.set_hybrid_physics_mode.assert_called_once_with(False)
 
+    def test_connection_and_npc_autopilot_use_the_same_explicit_dedicated_port(self):
+        # This check belongs to the runtime now that management has no native client.
+        from backend.test_participant_plans import World, Ego, carla, CarlaParticipantAdapter
+        adapter = CarlaTrafficManagerAdapter(NS(host="127.0.0.1", traffic_manager_port=8110))
+        adapter._is_port_open = Mock(return_value=False)
+        manager = Mock()
+        client = NS(get_trafficmanager=Mock(return_value=manager))
+        handle = adapter.get_or_create(client)
+        driver = CarlaParticipantAdapter(carla, lambda: handle.manager, lambda: handle.port)
+        plan = NS(blueprint="vehicle.audi.a2", kind="traffic", count=1, distanceM=10., spacingM=5., speedKmh=20.)
+        batch = NS(command=NS(plan=plan), world=World(), ego=Ego(), actors=[], spawned=0)
+        driver.spawn(batch, lambda: None)
+        client.get_trafficmanager.assert_called_once_with(8110)
+        manager.set_hybrid_physics_mode.assert_called_once_with(False)
+        self.assertEqual(batch.actors[0].autopilot, [(True, 8110)])
+        manager.get_port.assert_not_called()
+
     def test_manager_with_unconfirmed_physics_policy_is_not_published(self):
         adapter = CarlaTrafficManagerAdapter(NS(host="127.0.0.1", traffic_manager_port=8100))
         adapter._is_port_open = Mock(return_value=False)

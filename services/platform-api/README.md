@@ -1,10 +1,16 @@
 # AW-HIL Platform API
 
-管理服务负责场景、算法、任务、Run 编排、数据归档和测评。CARLA 网关负责引擎连接与控制。
+平台服务负责场景、算法、任务、Run 编排、工作站实时桥接、数据归档和测评。单车和四车共用 CARLA 仿真运行时，由其负责引擎连接与控制。
 
 ## 启动
 
 Windows 使用仓库根目录的 `start_all.bat`。独立启动管理服务可使用 `services/platform-api/run.sh`，默认端口 8000。通过 `AW_HIL_CARLA_GATEWAY_URL` 配置可访问的 8001 网关。启用 Run 执行时设置 `AW_HIL_ENABLE_GATEWAY_EXECUTION=1`，并从部署环境提供与网关一致的执行凭证。
+
+工作站的 `VITE_BACKEND_URL` 只指向平台。开发与预览使用 `vite.platform.config.ts`，工作站实时 HTTP 与 WebSocket 都由平台转发。前端不得携带运行时凭据。四车隔离开关、专属目录及共用运行时启动命令见[隔离部署手册](../../docs/cloud-fleet-deployment.md)。
+
+## 归档与历史迁移
+
+`/api/v1/runs` 提供统一目录、摘要、时间线与原生帧详情。管理员或操作员可用 `POST /api/v1/runs/backfill` 分批回填已核验的历史档案。对象与 SQLite 关系索引位于 `AW_HIL_MANAGEMENT_DIR/run-repository`，备份时连同源档和审计一起保留。详见[部署与迁移说明](../../docs/run-deployment-migration.md)。
 
 ## 验证
 

@@ -21,7 +21,8 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
         raise ValueError("Unsupported management mode")
     if not (32 <= len(key) <= 4096 and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key)):
         raise ValueError("CARLA startup requires a valid local execution key")
-    return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000"],
+    return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000",
+             "--no-proxy-headers"],
             root / "services/platform-api", {
                 "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
                 "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
@@ -32,8 +33,9 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
 def frontend_spec(root: Path, node: Path):
     directory = root / "apps/sim-workstation"
     return ([str(node), str(directory / "node_modules/vite/bin/vite.js"),
+             "--config", "vite.platform.config.ts",
              "--host", "127.0.0.1", "--port", "5173", "--strictPort"], directory,
-            {"VITE_BACKEND_URL": MANAGEMENT, "VITE_ENGINE_BACKEND_URL": GATEWAY})
+            {"VITE_BACKEND_URL": MANAGEMENT})
 
 
 def prepare_frontend(root: Path, node: Path):
@@ -104,7 +106,7 @@ def prepare_management(root: Path, python: Path):
     pip_install(python, "-r", str(requirements), quiet=True)
 
 
-def _request(origin: str, path: str, *, body=None, html=False):
+def _request(origin: str, path: str, *, body=None, html=False, require_platform_proxy=False):
     # Direct loopback HTTP: never follow redirects, use HTTP proxies, or send deployment credentials.
     url = urlsplit(origin)
     if url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1"):
@@ -117,6 +119,8 @@ def _request(origin: str, path: str, *, body=None, html=False):
                      headers={"Content-Type": "application/json"} if body is not None else {})
         response = conn.getresponse()
         if response.status != 200:
+            return None
+        if require_platform_proxy and response.headers.get_all("X-AW-Workstation-Proxy") != ["platform-api"]:
             return None
         expected = "text/html" if html else "application/json"
         if response.headers.get_content_type() != expected:
@@ -205,13 +209,13 @@ def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WOR
         observed = reply.get("session") if reply.get("status") == "available" else None
     if not gateway_id or not isinstance(observed, dict) or observed.get("gatewayId") != gateway_id:
         return "5173 -> 8000 -> 8001: gateway identity differs from the local gateway"
-    session = _request(ui_origin, "/engine-api/engine/session") or {}
+    session = _request(ui_origin, "/engine-api/engine/session", require_platform_proxy=True) or {}
     caps = session.get("capabilities")
     if (session.get("schemaVersion") != "1.0" or session.get("engine") != "carla"
             or type(session.get("connected")) is not bool or (require_ego and not session["connected"])
             or not isinstance(caps, dict)
             or caps.get("runLifecycle") is not True or caps.get("synchronousStep") is not True):
-        return "5173 -> 8001: connected CARLA execution gateway was not confirmed"
+        return "5173 -> 8000 -> 8001: platform-api proxy or connected CARLA execution gateway was not confirmed"
     source = session.get("source")
     if (session.get("gatewayId") != gateway_id or not isinstance(source, dict)
             or set(source) != {"worldId", "egoId", "cameraId"}
@@ -219,7 +223,7 @@ def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WOR
             or (require_ego and (not source.get("worldId") or not source.get("egoId")))
             or (not session["connected"] and source.get("egoId") is not None)
             or observed.get("source") != source):
-        return "5173 -> 8001: gateway/world/ego/camera identities differ from the management route"
+        return "5173 -> 8000 -> 8001: gateway/world/ego/camera identities differ from the management route"
     return None
 
 
