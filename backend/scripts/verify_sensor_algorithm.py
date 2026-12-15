@@ -62,9 +62,15 @@ def require(condition, message):
 def arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--carla-root", required=True, type=Path)
+    parser.add_argument("--vehicle", choices=("vehicle.tesla.model3", "vehicle.nissan.patrol"),
+                        default="vehicle.tesla.model3")
+    parser.add_argument("--mass-probe", action="store_true",
+                        help="Request a synthetic +1 percent native mass perturbation and verify restoration")
     parser.add_argument("--port", type=isolated_port, default=24840)
     parser.add_argument("--request-count", type=int, choices=range(8, 59), metavar="[8-58]", default=15)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--fault-suite", action="store_true",
+                      help="Run eight isolated native sensor input fault tests")
     mode.add_argument("--continuous", action="store_true", help="run an automatic bounded healthy loop and a stale-frame recovery loop")
     mode.add_argument("--pause-resume", action="store_true", help="pause an active automatic loop and resume through a fresh bounded batch")
     parser.add_argument("--continuous-steps", type=int, choices=range(31, 241), metavar="[31-240]", default=35)
@@ -94,6 +100,8 @@ def arguments():
                         help="optionally raise only the verifier's new CARLA child to Windows Above Normal")
     parser.add_argument("--startup-timeout", type=int, choices=range(15, 181), metavar="[15-180]", default=75)
     result = parser.parse_args()
+    if result.mass_probe and (not result.continuous or result.compare_confirmation):
+        parser.error("--mass-probe requires --continuous without confirmation comparisons")
     if result.archive_mode == WAL_MODE:
         if not (result.continuous or result.pause_resume):
             parser.error("--archive-mode realtime-wal requires --continuous or --pause-resume")
@@ -142,6 +150,8 @@ class TestAlgorithm:
     def reset(self, normal_requests):
         self.normal_requests = normal_requests
         self.requests, self.errors = [], []
+        self.filter_probe = None
+        self.filtered_samples = {}
         self.connection_ids.clear()
 
     def respond(self, packet):
@@ -163,8 +173,18 @@ class TestAlgorithm:
             key = (sensor["kind"], frame)
             with self.lock:
                 callback = self.witness.get(key)
-            require(callback is not None and (size, digest) == callback,
-                    f"Input is not equal to native {sensor['kind']} callback for frame {frame}")
+            if (self.filter_probe and self.filter_probe["kind"] == sensor["kind"]
+                    and 1 <= len(self.requests) <= self.filter_probe["length"]):
+                # Deliberately filtered inputs are checked independently against
+                # the original byte stream once the raw archive is sealed.
+                require(callback, "Missing native callback for injected sensor")
+                if self.filter_probe["effect"] in ("range", "occlusion"):
+                    require(size < callback[0] and digest != callback[1],
+                            "Scheduled sensor filter did not remove native points")
+                self.filtered_samples[frame] = payload
+            else:
+                require(callback is not None and (size, digest) == callback,
+                        f"Input is not equal to native {sensor['kind']} callback for frame {frame}")
             require(digest == sensor["sha256"] and sensor["frame"] == frame
                     and abs(sensor["timestamp"] - header["simulationTime"]) <= 1e-6,
                     "Algorithm metadata does not match the source callback")
@@ -266,7 +286,8 @@ class GatewayTrace:
         return traced
 
 
-def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, speed_limited, stack):
+def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, speed_limited, stack,
+                 vehicle="vehicle.tesla.model3"):
     from fastapi import FastAPI
     from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
     from application.runtime.execution_service import ExecutionService
@@ -282,7 +303,7 @@ def make_gateway(carla, world, raw, live, key, witness, witness_lock, trace, spe
     for index, waypoint in enumerate((start, distant_lead if speed_limited else lead)):
         transform = waypoint.transform
         transform.location.z += .45
-        actor = world.spawn_actor(library.find("vehicle.tesla.model3"), transform)
+        actor = world.spawn_actor(library.find(vehicle if index == 0 else "vehicle.tesla.model3"), transform)
         actor.apply_control(carla.VehicleControl(hand_brake=index == 1, brake=1.0))
         if not index:
             ego = actor
@@ -390,7 +411,7 @@ def verify_authenticated_archive(gateway_port, key, run_id, requests, completed_
                     and len(payload) == descriptor["bytes"], "Binary GET did not return the exact input sensor bytes")
 
 
-def open_run(gateway_port, platform_port, endpoint, label):
+def open_run(gateway_port, platform_port, endpoint, label, *, mass_probe=None, fault_plan=None):
     from app.sensor_rest_contract import sensor_rest_contract
 
     session = http(gateway_port, "/api/engine/session")
@@ -407,10 +428,21 @@ def open_run(gateway_port, platform_port, endpoint, label):
     reference = f"{registration['id']}@v{registration['version']}"
     project = http(platform_port, "/api/v1/projects", {"name": "Isolated sensor validation / " + registration["id"]})
     rule = http(platform_port, "/api/v1/evaluation-rules")["evaluationRules"][0]
+    resources = []
+    if mass_probe is not None:
+        vehicle = mass_probe["blueprintId"]
+        model = {"vehicle.tesla.model3": "tesla-model3", "vehicle.nissan.patrol": "nissan-patrol"}[vehicle]
+        asset = http(platform_port, "/api/v1/resources", {
+            "name": "Synthetic mass response probe", "type": "vehicle",
+            "config": {"model": model, "nativePhysics": {"schemaVersion": "aw-hil.native-mass/1",
+                "blueprintId": vehicle, "massKg": mass_probe["massKg"],
+                "source": "Synthetic 1% perturbation of native CARLA readback. Not a calibrated load."}}})
+        resources.append({k: asset[k] for k in ("id", "version", "type")})
     task = http(platform_port, "/api/v1/test-tasks", {
         "name": label, "projectId": project["id"], "scenarioVersionId": scenario["currentVersionId"],
         "algorithmVersionId": reference, "evaluationConfig": {"ruleId": rule["id"], "ruleVersion": rule["version"]},
-        "executionConfig": {"executionTarget": "carla-gateway", "mode": "single-ai", "resourceVersions": []}})
+        "executionConfig": {"executionTarget": "carla-gateway", "mode": "single-ai", "resourceVersions": resources,
+                            **({"faults": fault_plan} if fault_plan else {})}})
     preflight = http(platform_port, f"/api/v1/test-tasks/{task['id']}/preflight")
     require(any(row["name"] == "simulation_snapshot" and row["passed"] for row in preflight["checks"]),
             f"Task configuration was not admitted: {preflight['checks']}")
@@ -422,7 +454,12 @@ def open_run(gateway_port, platform_port, endpoint, label):
     record_id = record["id"]
     prefix = "/api/v1/engine/run"
     base = f"{prefix}/{record_id}"
-    require(http(platform_port, base + "/initialize", {})["state"] == "READY", "Run did not initialize")
+    initialized = http(platform_port, base + "/initialize", {})
+    require(initialized["state"] == "READY", "Run did not initialize")
+    if mass_probe:
+        receipt = initialized["gatewayExecution"]["dynamicsReceipts"]["initialize"]
+        require(receipt["state"] == "applied" and math.isclose(receipt["readbackMassKg"], mass_probe["massKg"],
+                                                               rel_tol=1e-6), "Mass readback missing")
     run = http(platform_port, prefix + "/start", {})
     require(run["state"] == "RUNNING", "Run did not start")
     require(run["runId"] in http(platform_port, f"/api/v1/test-tasks/{task['id']}")["runIds"],
@@ -449,14 +486,123 @@ def verify_task_evidence(port, run_id, replay, expected_stops):
             and recovered["dataStatus"] == ("incomplete" if expected_stops else "complete"),
             f"Task did not recover a confirmed stop: {recovered}")
     evidence = results[0]["capabilityEvidence"]
+    receipts = replay["recording"].get("dynamicsReceipts")
+    if parts["faults"]["value"] is not None:
+        coverage = replay["recording"]["sensorFaultCoverage"]
+        require(coverage == results[0]["sensorFaultCoverage"] and coverage["status"] == "verified"
+                and coverage["plan"] == parts["faults"]["value"], "Fault evidence lost on restart")
+    if parts["resources"]["value"]:
+        require(receipts and receipts == results[0].get("dynamicsReceipts")
+                and receipts["stop"]["state"] == "restored" and not receipts["stop"]["driftDetected"],
+                "Incomplete native dynamics report")
     require(evidence["simulationSnapshotHash"] == replay["recording"]["simulationSnapshotHash"] == snapshot["sha256"]
             and evidence["registry"] == snapshot["capabilityRegistry"] and evidence["ruleSource"] == "frozen"
             and evidence["registry"]["productionAccepted"] is False, "Report and replay evidence differ")
     return {"taskId": task_id, "recoveredRun": recovered,
+            "sensorFaultCoverage": results[0].get("sensorFaultCoverage"),
+            "vehicle": parts["vehicle"]["value"]["typeId"], "dynamicsReceipts": receipts,
+            "bodyVelocityAngle": results[0].get("bodyVelocityAngle"),
             "evaluationId": results[0]["id"], "ruleVersion": results[0]["ruleVersion"],
             "mode": snapshot["mode"], "simulationSnapshotHash": snapshot["sha256"],
             "mapSha256": parts["map"]["value"]["openDriveSha256"], "registrySha256": evidence["registry"]["sha256"],
             "productionAccepted": False}
+
+
+def verify_sensor_faults(world, ego, raw, algorithm, gateway, platform, endpoint, key, report):
+    # Fixed experiment plan, isolated launch and local endpoint only. No existing gateway is targeted.
+    cases = [
+        ("lidar", "failure", {}), ("radar", "drop", {}),
+        ("lidar", "range", {"maxRangeM": 5.0}), ("radar", "occlusion", {"halfAngleDeg": 30.0}),
+        ("lidar", "freeze", {"length": 2}), ("radar", "delay", {"delayMs": 8}),
+        ("lidar", "soiling", {"transmission": .5}), ("radar", "distortion", {"rangeScale": 1.25}),
+    ]
+    for kind, effect, settings in cases:
+        plan = {"schemaVersion": "aw-hil.sensor-fault/1", "kind": kind, "effect": effect,
+                "startStep": 2, "length": 1, **settings}
+        case = report[effect] = {"plan": plan, "passed": False}
+        intercepted = effect in ("failure", "drop")
+        algorithm.reset(None)
+        if not intercepted:
+            algorithm.filter_probe = plan
+        run_id, record_id, _, _ = open_run(gateway, platform, endpoint, effect, fault_plan=plan)
+        case.update(runId=run_id, recordId=record_id)
+        base = "/api/v1/engine/run/" + record_id
+        count = 3 if intercepted else 3 + plan["length"]
+        for _ in range(count):
+            step = http(platform, base + "/advance", {})
+            require(step["state"] == "RUNNING", "Unexpected early Run transition")
+        if intercepted:
+            require(ego.get_control().brake == 1 and len(algorithm.requests) == 1,
+                    "Injected failure did not suppress algorithm dispatch and apply full brake")
+            clock = world.get_snapshot().frame
+            http(platform, base + "/advance", {}, expected_status=409)
+            require(world.get_snapshot().frame == clock, "Rejected advance moved the world")
+        require(http(platform, "/api/v1/engine/run/stop", {})["state"] == "STOPPED", "Stop not confirmed")
+        http(platform, base + "/release", {})
+        replay = read_replay(platform, run_id, count)
+        frames = replay["frames"]
+        decision = frames[2]["algorithmStep"]["observation"]["sensorAlgorithm"]
+        event = decision["fault"]
+        require(event["kind"] == kind and event["effect"] == effect and event["step"] == 2
+                and not algorithm.errors, "Injected event not bound to configured step")
+        for row in frames:
+            frame = row["recordedFrame"]["frame"]
+            for channel in KINDS:
+                _, payload = raw.read_sample(run_id, channel, frame)
+                with algorithm.lock:
+                    original = algorithm.witness.get((channel, frame))
+                require(original == (len(payload), hashlib.sha256(payload).hexdigest()), "Raw callback changed")
+        original_frame = frames[1]["recordedFrame"]["frame"]
+        info, original = raw.read_sample(run_id, kind, original_frame)
+        require(info["sha256"] == event["original"]["sha256"], "Original event data not in archive")
+        if intercepted:
+            require(decision["state"] == "safe-stop" and decision["reason"] == "injected-" + effect
+                    and event["injected"] is None, "Missing fault-specific safety evidence")
+        else:
+            require(len(algorithm.requests) == count - 1 and decision["state"] == "applied"
+                    and set(algorithm.filtered_samples) == set(range(original_frame, original_frame + plan["length"])),
+                    "Filtered input did not reach the algorithm at the expected clock")
+        if effect in ("range", "occlusion"):
+            expected = bytearray()
+            for pos in range(0, len(original), 16):
+                x, y, z, _ = struct.unpack_from("<ffff", original, pos)
+                keep = (math.hypot(x, y, z) <= plan["maxRangeM"] if effect == "range"
+                        else abs(math.degrees(y)) > plan["halfAngleDeg"])
+                if keep:
+                    expected.extend(original[pos:pos+16])
+            require(expected == algorithm.filtered_samples[original_frame] and len(expected) < len(original)
+                    and hashlib.sha256(expected).hexdigest() == event["injected"]["sha256"],
+                    "Independent byte-for-byte filter check failed")
+        elif effect == "freeze":
+            source, held = raw.read_sample(run_id, kind, original_frame - 1)
+            case["heldEvents"] = []
+            for index, (frame, received) in enumerate(algorithm.filtered_samples.items(), start=2):
+                held_event = frames[index]["algorithmStep"]["observation"]["sensorAlgorithm"]["fault"]
+                require(received == held and received != raw.read_sample(run_id, kind, frame)[1]
+                        and held_event["source"]["sha256"] == source["sha256"] == held_event["injected"]["sha256"]
+                        and held_event["source"]["frame"] == original_frame - 1
+                        and held_event["original"]["frame"] == held_event["injected"]["frame"] == frame,
+                        "Frozen measurement does not match the archived pre-fault frame")
+                case["heldEvents"].append(held_event)
+        elif effect == "delay":
+            stage_ms = frames[2]["algorithmStep"]["timing"]["requestBuildMs"]
+            require(algorithm.filtered_samples[original_frame] == original
+                    and plan["delayMs"] <= event["actualDelayMs"] <= stage_ms,
+                    "Injected delay not measured within the normal deadline")
+            case["requestBuildMs"] = stage_ms
+        elif effect in ("soiling", "distortion"):
+            # Radar depth and LiDAR intensity are both the fourth float in their wire formats.
+            factor = settings["transmission"] if effect == "soiling" else settings["rangeScale"]
+            expected = b"".join(struct.pack("<ffff", a, b, c, d * factor)
+                                for a, b, c, d in struct.iter_unpack("<ffff", original))
+            require(expected != original and expected == algorithm.filtered_samples[original_frame]
+                    and hashlib.sha256(expected).hexdigest() == event["injected"]["sha256"],
+                    "Independent synthetic transformation check failed")
+        verify_authenticated_archive(gateway, key, run_id, algorithm.requests, count)
+        case.update(frames=[row["recordedFrame"]["frame"] for row in frames], event=event,
+                    sensorAlgorithmCoverage=replay["recording"]["sensorAlgorithmCoverage"],
+                    replayFramesSha256=replay_digest(replay), expectedStops=int(intercepted),
+                    independentRawCheck=True, httpInputs=len(algorithm.requests), passed=True)
 
 
 def verify_run(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, execution_key, report):
@@ -713,14 +859,17 @@ def wal_batch_evidence(loop, expected_steps, *, previous=None, paused=False):
 
 
 def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace, max_steps, fail_after,
-                      report, *, archive_mode="strict"):
+                      report, *, archive_mode="strict", mass_probe=None):
     report["realTime20Hz"] = False
     report["archiveMode"] = archive_mode
     label = "healthy automated loop" if fail_after is None else "deliberate stale-frame fault"
     sidecar.reset(fail_after)
     with sidecar.lock:
         sidecar.witness.clear()
-    run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, label)
+    run_id, record_id, reference, binding = open_run(gateway_port, platform_port, endpoint, label, mass_probe=mass_probe)
+    if mass_probe:
+        require(math.isclose(ego.get_physics_control().mass, mass_probe["massKg"], rel_tol=1e-6),
+                "Independent getter did not observe applied mass")
     report.update(scenario=label, runId=run_id, recordId=record_id, algorithmVersionId=reference, expectedMaxSteps=max_steps)
     base = f"/api/v1/engine/run/{record_id}"
     event_index, proof_index = len(trace.events), len(trace.advance_proofs)
@@ -760,6 +909,9 @@ def verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, end
         require(not loop.get("lastError") and record["lastSensorAlgorithmDecision"]["state"] == "applied",
                 f"Healthy loop did not stop cleanly at the configured bound: {loop}")
     require(not world.get_settings().synchronous_mode, "Stopping did not restore the isolated engine settings")
+    if mass_probe:
+        require(math.isclose(ego.get_physics_control().mass, mass_probe["beforeMassKg"], rel_tol=1e-6),
+                "Independent getter did not observe restored mass")
     http(platform_port, base + "/advance", {}, expected_status=409)
     require(http(platform_port, base + "/release", {})["gatewayExecution"]["lease"] is None,
             "Terminal automated Run did not release its execution lease")
@@ -994,6 +1146,8 @@ def verify(args, report):
     rpc, streaming, secondary, algorithm_port, gateway_port, platform_port = ports
     endpoint = f"http://127.0.0.1:{algorithm_port}/sense"
     os.environ["AW_HIL_SENSOR_ALGORITHM_ENDPOINTS"] = endpoint
+    if args.fault_suite:
+        os.environ["AW_HIL_ENABLE_ISOLATED_SENSOR_FAULTS"] = "1"
     with TemporaryDirectory(prefix="aistar-sensor-rest-qa-", ignore_cleanup_errors=True) as temp, ExitStack() as stack:
         directory = Path(temp)
         engine_log, platform_log = directory / "engine.log", directory / "platform.log"
@@ -1048,7 +1202,13 @@ def verify(args, report):
                 profile = AdvanceProfile()
             trace = GatewayTrace(profile)
             gateway, ego, sensors = make_gateway(carla, world, raw, live, key, witness, witness_lock,
-                                                 trace, sidecar.speed_limited, stack)
+                                                 trace, sidecar.speed_limited, stack, args.vehicle)
+            require(ego.type_id == args.vehicle, "Unrequested ego blueprint")
+            report["vehicle"] = ego.type_id
+            probe = None
+            if args.mass_probe:
+                mass = ego.get_physics_control().mass
+                probe = report["syntheticMassProbe"] = {"blueprintId": ego.type_id, "beforeMassKg": mass, "massKg": mass * 1.01}
             report.update(egoControlFixture="smooth low speed" if sidecar.smooth else
                           "speed-gated low speed" if sidecar.speed_limited else "constant throttle",
                           leadDistanceM=30 if sidecar.speed_limited else 16,
@@ -1086,7 +1246,12 @@ def verify(args, report):
             require(listener_pids((platform_port,)) == {platform_port: {platform.pid}},
                     "Management API bind did not belong to the verifier child")
             report["stage"] = "sensor-algorithm-run"
-            if args.pause_resume:
+            if args.fault_suite:
+                report["faultRuns"] = {}
+                verify_sensor_faults(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key,
+                                     report["faultRuns"])
+                runs = tuple(report["faultRuns"].values())
+            elif args.pause_resume:
                 verify_pause_resume(world, raw, sidecar, gateway_port, platform_port, endpoint, key, report,
                                     archive_mode=args.archive_mode)
                 runs = (report,)
@@ -1105,9 +1270,9 @@ def verify(args, report):
                                       COMPARISON_STEPS, None, embedded, archive_mode=args.archive_mode)
                     comparisons.extend((legacy, embedded))
                 verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
-                                  args.continuous_steps, None, healthy, archive_mode=args.archive_mode)
+                                  args.continuous_steps, None, healthy, archive_mode=args.archive_mode, mass_probe=probe)
                 verify_continuous(world, ego, raw, sidecar, gateway_port, platform_port, endpoint, key, trace,
-                                  12, 5, fault, archive_mode=args.archive_mode)
+                                  12, 5, fault, archive_mode=args.archive_mode, mass_probe=probe)
                 runs = (*comparisons, healthy, fault)
                 require(len({run["runId"] for run in runs}) == len({run["recordId"] for run in runs}) == len(runs),
                         "Continuous cases reused a Run identity")
@@ -1129,7 +1294,8 @@ def verify(args, report):
                     "Restarted management API bind did not belong to the verifier child")
             for run in runs:
                 replay = read_replay(platform_port, run["runId"], len(run["frames"]))
-                expected_stops = int(not args.pause_resume and (not args.continuous or run is fault))
+                expected_stops = (run["expectedStops"] if args.fault_suite
+                                  else int(not args.pause_resume and (not args.continuous or run is fault)))
                 run["taskEvidence"] = verify_task_evidence(platform_port, run["runId"], replay, expected_stops)
                 require(check_replay_mode(replay, args.archive_mode, len(run["frames"])) == run.get("walSeal"),
                         "WAL seal changed after management restart")

@@ -1,6 +1,8 @@
-import type { ExecutionPreflight, RunRecord, TestTask, TestTaskCreateInput } from '../../../api'
+import type { ExecutionPreflight, RunRecord, RunSimulationSnapshot, TestTask, TestTaskCreateInput } from '../../../api'
 import { sameGatewaySource, type GatewaySource } from '../../live-engine/services/engineGateway'
 import { validatePreflight } from '../../tasks/stores/tasks'
+import { readMass } from '../../resource-library/nativeMass'
+import { faultChannel, readFault } from './sensorFault'
 
 export const testModes = {
   'single-ai': '单车 AI 在环', 'multi-vut': '多车云控在环', hil: '硬件在环',
@@ -13,6 +15,16 @@ export interface TaskSelection {
 }
 
 const hash = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
+export function matchedResources(rows: unknown, refs: unknown, vehicle: unknown) {
+  if (!Array.isArray(rows) || !Array.isArray(refs) || rows.length !== refs.length || rows.length > 1) return false
+  if (!rows.length) return true
+  const row = rows[0]
+  const profile = readMass(row?.value)
+  return !!profile && typeof vehicle === 'object' && vehicle !== null && 'typeId' in vehicle
+    && profile.blueprintId === vehicle.typeId && row.kind === 'vehicle' && typeof row.id === 'string'
+    && !!row.id && Number.isSafeInteger(row.version) && row.version > 0 && hash(row.sha256)
+    && equal(refs, [{ type: 'vehicle', id: row.id, version: row.version }])
+}
 function equal(a: unknown, b: unknown): boolean {
   if (a === b) return true
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
@@ -29,12 +41,36 @@ export function confirmTask(row: TestTask, id: string, selection: TaskSelection)
       || !equal(row.executionConfig, input.executionConfig) || !equal(row.evaluationConfig, input.evaluationConfig)) {
     throw new Error('任务版本、内容或状态与草稿不一致，请核对任务记录')
   }
+  if ('faults' in row.executionConfig) readFault(row.executionConfig.faults)
   return row
 }
 
 export interface Candidate {
   sha256: string
   gateway: NonNullable<NonNullable<ExecutionPreflight['binding']>['gateway']>
+  faultHash?: string
+}
+
+function verifyFault(task: TestTask, snapshot: RunSimulationSnapshot, binding: NonNullable<ExecutionPreflight['binding']>) {
+  const parts = snapshot.components
+  const expected = task.executionConfig.faults
+  const recorded = parts.faults?.value
+  const saved = parts.task?.value as { executionConfig?: TestTask['executionConfig'] } | undefined
+  if (expected === undefined && recorded == null && saved?.executionConfig?.faults === undefined) return
+  const plan = readFault(expected)
+  const params = binding.algorithm?.snapshot?.params as Record<string, unknown> | undefined
+  const kinds = params?.sensors
+  const channels = parts.sensors?.value as { nativeSensors?: unknown } | undefined
+  const execution = parts.execution?.value as { sensorAlgorithmKinds?: unknown } | undefined
+  const parent = binding.gateway?.source.egoId
+  const identity = faultChannel(binding.gateway?.sensors, plan.kind, parent)
+  if (!hash(parts.faults?.sha256) || !equal(recorded, plan) || !equal(saved?.executionConfig?.faults, plan)
+      || snapshot.mode !== 'single-ai' || params?.runtime !== 'carla-sensor-rest/v1'
+      || !Array.isArray(kinds) || !kinds.includes(plan.kind) || !equal(kinds, execution?.sensorAlgorithmKinds)
+      || !identity || !equal(identity, faultChannel(channels?.nativeSensors, plan.kind, parent))) {
+    throw new Error('传感器故障计划、算法输入与原生传感器身份不一致')
+  }
+  return parts.faults.sha256
 }
 
 // Preflight is read-only. It intentionally has executionReady=false and cannot prove runtime execution.
@@ -66,7 +102,7 @@ export function candidate(report: ExecutionPreflight, task: TestTask, selection:
       }) || parts.evaluation?.id !== input.evaluationConfig?.ruleId
       || parts.evaluation?.version !== input.evaluationConfig?.ruleVersion
       || !equal(parts.algorithm?.value, { reference: input.algorithmVersionId, snapshotHash: binding.algorithm.snapshotHash })
-      || !equal(parts.resources?.value, []) || !equal(input.executionConfig?.resourceVersions, [])) {
+      || !matchedResources(parts.resources?.value, input.executionConfig?.resourceVersions, parts.vehicle?.value)) {
     throw new Error('预检快照与所选任务、场景、算法、资源、测评版本或能力注册表不一致')
   }
   const map = parts.map?.value as Record<string, unknown> | undefined
@@ -75,7 +111,7 @@ export function candidate(report: ExecutionPreflight, task: TestTask, selection:
   if (!gateway || !Array.isArray(gateway.sensors) || !source || !sameGatewaySource(source, gateway.source)) {
     throw new Error('当前驾驶视口的网关来源已变化或遥测过期，请核对会话后重新预检')
   }
-  return { sha256: snapshot.sha256, gateway }
+  return { sha256: snapshot.sha256, gateway, faultHash: verifyFault(task, snapshot, binding) }
 }
 
 export function confirmRun(row: RunRecord, task: TestTask, selection: TaskSelection, checked: Candidate) {
@@ -87,6 +123,10 @@ export function confirmRun(row: RunRecord, task: TestTask, selection: TaskSelect
       || row.gatewayOutcomeUnknown || row.gatewayExecution?.lease || row.gatewayExecution?.pending
       || identity.gatewayId !== checked.gateway.gatewayId || !sameGatewaySource(identity.source, checked.gateway.source)) {
     throw new Error('Run 状态或绑定与预检不一致')
+  }
+  if (verifyFault(task, row.simulationSnapshot, row.executionBinding) !== checked.faultHash
+      || (checked.faultHash && !equal(identity.sensors, checked.gateway.sensors))) {
+    throw new Error('Run 传感器故障计划或设备与预检结果不一致')
   }
   return row
 }

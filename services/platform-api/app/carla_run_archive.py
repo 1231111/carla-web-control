@@ -13,6 +13,8 @@ from itertools import chain
 from pathlib import Path
 
 from . import checkpoint_timing, replay_store, simulation_snapshot
+from .dynamics_evidence import validate_receipts
+from .sensor_fault_evidence import bound_fault_plan, fault_coverage
 from .carla_wal import FrameWal, read_wal
 from .carla_adapter import carla_to_sim_xy, carla_yaw_to_sim_deg
 from .carla_collision_evidence import native_collision_count, project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
@@ -65,13 +67,15 @@ def _read(path, limit=MAX_JSON_BYTES):
 def _read_simulation_snapshot(directory, header):
     path = directory / SNAPSHOT_FILE
     if "simulationSnapshotHash" not in header:
-        if path.exists():
+        if path.exists() or "sensorFaultPlan" in header:
             raise ValueError("unbound CARLA simulation snapshot")
         return None
     snapshot = _read(path, simulation_snapshot.MAX_BYTES)
     simulation_snapshot.verify_link(snapshot, header["simulationSnapshotHash"], header["scenarioId"],
         header["scenarioVersionId"], header["snapshotHash"], header["algorithmVersionId"],
         header["algorithmSnapshotHash"], header["gateway"])
+    if bound_fault_plan(snapshot) != header.get("sensorFaultPlan"):
+        raise ValueError("sensor fault journal plan differs from the frozen snapshot")
     return snapshot
 
 
@@ -125,6 +129,92 @@ def validate_recorded_frame(value, clock, actor_id):
             or any(not _number(control[k]) or not low <= control[k] <= 1
                    for k, low in (("throttle", 0), ("brake", 0), ("steer", -1)))):
         raise ValueError("CARLA frame evidence has invalid issued control")
+
+
+# Same low-speed exclusion as the isolated dynamics bench. This is a numeric
+# conditioning threshold, never a customer acceptance limit.
+ANGLE_REFERENCE = {
+    "referencePoint": "carla-actor-origin-estimate",
+    "minimumAbsLongitudinalMps": 1.0,
+    "centerOfMassSideslipDeg": None,
+    "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+}
+
+
+def body_velocity_angle(measurement, clock, actor_id):
+    """Project the ActorSnapshot velocity into the CARLA body plane, right positive.
+
+    The velocity reference point has not been verified against the vehicle's
+    physical centre of mass. No COM offset or angular correction is inferred.
+    """
+    result = {**ANGLE_REFERENCE, "frame": None, "simulationTime": None, "status": "missing",
+              "angleDeg": None, "longitudinalMps": None, "lateralMps": None}
+    try:
+        expected = _clock(clock)
+        result.update(expected)
+        if measurement is None:
+            return result
+        if type(actor_id) is not int or actor_id < 0:
+            raise ValueError("missing native ego identity")
+        validate_recorded_frame(measurement, expected, actor_id)
+    except (KeyError, TypeError, ValueError):
+        result["status"] = "invalid"
+        return result
+    ego = measurement["ego"]
+    if ego is None:
+        return result
+    # Columns X and Y of CARLA Rotation::GetMatrix. Include pitch and roll,
+    # including the negative z component of the positive-right unit vector.
+    pitch, yaw, roll = (math.radians(ego[key]) for key in ("pitch", "yaw", "roll"))
+    cp, sp, cy, sy, cr, sr = (math.cos(pitch), math.sin(pitch), math.cos(yaw),
+                              math.sin(yaw), math.cos(roll), math.sin(roll))
+    vx, vy, vz = ego["vx"], ego["vy"], ego["vz"]
+    longitudinal = vx * cp * cy + vy * cp * sy + vz * sp
+    lateral = vx * (cy * sp * sr - sy * cr) + vy * (sy * sp * sr + cy * cr) - vz * cp * sr
+    # Suppress floating-point sign noise on axial travel, especially atan2(±0,-x).
+    if abs(lateral) < 1e-12:
+        lateral = 0.0
+    result.update(longitudinalMps=longitudinal, lateralMps=lateral)
+    if math.hypot(vx, vy, vz) <= 1e-6:
+        result["status"] = "stationary"
+    elif abs(longitudinal) < result["minimumAbsLongitudinalMps"]:
+        result["status"] = "low-longitudinal"
+    else:
+        result["status"] = "forward" if longitudinal > 0 else "reverse"
+        result["angleDeg"] = math.degrees(math.atan2(lateral, longitudinal))
+    return result
+
+
+def replay_velocity_angles(replay, rows):
+    """Side-by-side page values, leaving archived frame bytes and their digests unchanged."""
+    recording = replay.get("recording") or {}
+    try:
+        if recording.get("source") != "carla-gateway" or recording.get("schemaVersion") != FRAME_SCHEMA:
+            raise ValueError("not a native replay")
+        start, end = _clock(recording["start"]), _clock(recording["end"])
+        actor_id = recording["gateway"]["source"]["egoId"]
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return [body_velocity_angle(None, None, None) for _ in rows]
+    angles = []
+    for row in rows:
+        try:
+            measurement = row.get("recordedFrame")
+            frame = row["frameId"]
+            if (type(frame) is not int or not start["frame"] < frame <= end["frame"]
+                    or not _number(row["simTime"])):
+                raise ValueError("unbound frame")
+            if measurement is None:
+                # No native timestamp can be reconstructed from the rounded display time.
+                angles.append({**body_velocity_angle(None, None, None), "status": "missing", "frame": frame})
+                continue
+            stamp = measurement["simulationTime"]
+            if (not _number(stamp) or not start["simulationTime"] < stamp <= end["simulationTime"]
+                    or round(stamp - start["simulationTime"], 9) != row["simTime"]):
+                raise ValueError("replay clock differs from native clock")
+            angles.append(body_velocity_angle(measurement, {"frame": frame, "simulationTime": stamp}, actor_id))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            angles.append(body_velocity_angle(None, None, None))
+    return angles
 
 
 def _frame_view(row, start):
@@ -193,6 +283,9 @@ class CarlaRunArchive:
             simulation_snapshot.verify_run(record)
             self.snapshot = copy.deepcopy(record["simulationSnapshot"])
             self.header["simulationSnapshotHash"] = binding["simulationSnapshotHash"]
+            plan = bound_fault_plan(self.snapshot)
+            if plan:
+                self.header["sensorFaultPlan"] = copy.deepcopy(plan)
         if is_sensor_rest(binding["algorithm"].get("snapshot")):
             self.header["sensorAlgorithmKinds"] = list(binding["algorithm"]["snapshot"]["params"]["sensors"])
         if valid_collision_sensor_id(start_result.get("collisionSensorId")):
@@ -332,13 +425,13 @@ class CarlaRunArchive:
         checkpoint_timing.mark("appendComplete")
 
     def finish(self, terminal_reason, created_at, *, raw_sensor_archive=None, raw_sensor_archive_error=None,
-               collision_evidence=None):
+               collision_evidence=None, dynamics_receipts=None):
         checkpoint_timing.mark_stop("archiveDispatch")
         if self.setup_failed:
             raise OSError("CARLA WAL was never bound to this Run")
         try:
             result = self._record_stop(terminal_reason, created_at, raw_sensor_archive,
-                                       raw_sensor_archive_error, collision_evidence)
+                                       raw_sensor_archive_error, collision_evidence, dynamics_receipts)
         finally:
             # Record the confirmed stop independently, even if the last
             # background sync fails. Never publish ahead of the final sync.
@@ -349,7 +442,7 @@ class CarlaRunArchive:
         return result
 
     def _record_stop(self, terminal_reason, created_at, raw_sensor_archive, raw_sensor_archive_error,
-                     collision_evidence):
+                     collision_evidence, dynamics_receipts):
         manifest = self.directory / "manifest.json"
         manifest_exists = manifest.exists()
         if not manifest_exists and self._manifest_bound:
@@ -362,6 +455,8 @@ class CarlaRunArchive:
         if not marker.exists():
             terminal = {"end": self.last_step, "truncated": self.truncated,
                         "terminalReason": terminal_reason, "createdAt": created_at}
+            if validate_receipts(self.snapshot, dynamics_receipts, start=self.header["start"], end=self.last_step):
+                terminal["dynamicsReceipts"] = copy.deepcopy(dynamics_receipts)
             if raw_sensor_archive_error in RAW_SENSOR_ERRORS:
                 terminal["rawSensorArchiveError"] = raw_sensor_archive_error
             if raw_sensor_archive is not None:
@@ -383,7 +478,7 @@ class CarlaRunArchive:
                 # successful sync. Both finish and recovery require sync and
                 # an independent readback before publication.
                 terminal["walSeal"] = self.wal.seal()
-            elif not self.frames_written and not ({"rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
+            elif not self.frames_written and "sensorFaultPlan" not in self.header and not ({"dynamicsReceipts", "rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
                                                  "collisionEvidenceError"} & terminal.keys()):
                 if self._snapshot_saved and not manifest_exists:
                     (self.directory / SNAPSHOT_FILE).unlink()
@@ -423,13 +518,17 @@ def _valid_sensor_step(step, measurement, header, previous):
         first_frame = measurement["frame"] == header["start"]["frame"] + 1
         input_clock = header["start"] if first_frame else previous if previous["frame"] + 1 == measurement["frame"] else None
         return validate_sensor_rest_step(step, measurement, sensors,
-            first_frame=first_frame, input_clock=input_clock)
+            first_frame=first_frame, input_clock=input_clock, fault_plan=header.get("sensorFaultPlan"),
+            input_step=measurement["frame"] - header["start"]["frame"] - 1)
     except (ValueError, TypeError, KeyError):
         return None
 
 
 def _verify_existing_archive(archive, header, end):
     simulation_snapshot.verify_replay(archive)
+    if bound_fault_plan(archive.get("simulationSnapshot")) != header.get("sensorFaultPlan"):
+        raise ValueError("sensor fault plan mismatch")
+    fault_coverage(archive)
     recording = archive.get("recording")
     if not isinstance(recording, dict):
         raise ValueError("CARLA replay recording is invalid")
@@ -502,6 +601,8 @@ def task_replay_summary(archive):
     kinds = components["execution"]["value"].get("sensorAlgorithmKinds")
     if kinds:
         header["sensorAlgorithmKinds"] = kinds
+    if components["faults"]["value"] is not None:
+        header["sensorFaultPlan"] = components["faults"]["value"]
     collision = recording.get("collisionEvidence") or {}
     collisions = native_collision_count(recording, archive.get("events"))
     if collision:
@@ -514,6 +615,8 @@ def task_replay_summary(archive):
         _validated_raw_summary(raw, header, end)
     coverage = recording.get("sensorAlgorithmCoverage")
     complete = (expected > 0 and duration > 0 and duration == archive["durationSec"]
+                and ("sensorFaultCoverage" not in recording or recording["sensorFaultCoverage"]["status"] == "verified")
+                and not (recording.get("dynamicsReceipts") or {}).get("stop", {}).get("driftDetected")
                 and archive.get("truncated") is False and not archive["gaps"]
                 and archive["frameCount"] == recording["issuedControlFrames"] == expected
                 and not recording.get("rawSensorArchiveError") and not recording.get("collisionEvidenceError")
@@ -558,6 +661,7 @@ def _publish(store, directory: Path):
         raise ValueError("CARLA journal directory does not match its execution ID")
     terminal = _read(directory / "stop.json")
     start, end = _clock(header["start"]), _clock(terminal["end"])
+    dynamics = validate_receipts(snapshot, terminal.get("dynamicsReceipts"), start=start, end=end)
     wal_rows = None
     if header.get("archiveMode") == WAL_MODE:
         seal = terminal.get("walSeal")
@@ -590,7 +694,8 @@ def _publish(store, directory: Path):
         except (ValueError, TypeError, KeyError):
             logger.warning("Invalid recovered CARLA collision summary for run %s", run_id, exc_info=True)
             collision_error = "invalid_summary"
-    has_summary = raw_summary is not None or raw_error or collision_summary is not None or collision_error
+    has_summary = (raw_summary is not None or raw_error or collision_summary is not None or collision_error
+                   or dynamics is not None or "sensorFaultPlan" in header)
     if not (expected > 0 and duration > 0 or (has_summary or wal_rows is not None) and start == end):
         raise ValueError("CARLA archive requires an advancing owned step clock")
     try:
@@ -606,6 +711,7 @@ def _publish(store, directory: Path):
             collision, events = project_collision_evidence(collision_summary, clocks, start)
         if (any(archive.get(k) != terminal[k] for k in ("createdAt", "terminalReason", "truncated"))
                 or recording.get("walSeal") != terminal.get("walSeal")
+                or recording.get("dynamicsReceipts") != dynamics
                 or recording.get("rawSensorArchive") != raw_summary
                 or recording.get("rawSensorArchiveError") != raw_error
                 or recording.get("collisionEvidence") != collision or archive.get("events") != events
@@ -683,6 +789,8 @@ def _publish(store, directory: Path):
         if snapshot is not None:
             archive["simulationSnapshot"] = snapshot
             recording["simulationSnapshotHash"] = header["simulationSnapshotHash"]
+            if dynamics:
+                recording["dynamicsReceipts"] = dynamics
         if collision_summary is not None:
             collision, events = project_collision_evidence(collision_summary, clocks, start)
             recording["collisionEvidence"] = collision
@@ -692,6 +800,8 @@ def _publish(store, directory: Path):
             recording["collisionEvidenceError"] = collision_error
         if sensor_algorithm is not None:
             recording["sensorAlgorithmCoverage"] = sensor_algorithm
+        if "sensorFaultPlan" in header:
+            recording["sensorFaultCoverage"] = fault_coverage(archive, verify=False)
         if raw_summary is not None:
             recording["rawSensorArchive"] = raw_summary
             recording["rawSensors"] = raw_sensor_samples(recording) > 0

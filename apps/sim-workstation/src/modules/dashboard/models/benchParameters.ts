@@ -1,4 +1,5 @@
 import type { ManagedResource } from '../../../api'
+import { readMass } from '../../resource-library/nativeMass'
 import { DYNAMICS_DEFAULTS, DYNAMICS_RANGES, ENVIRONMENT_DRAFT_DEFAULTS, SENSOR_TYPES, createDraftSensor,
   sensorSceneParams, type ScenarioVersion, type SensorEntity } from '../../simulation/models/scene'
 
@@ -23,6 +24,12 @@ export function parameters(version: ScenarioVersion | undefined, slot: string, a
     result.push({ label, value: typeof value === 'number' || typeof value === 'string' ? value : '未提供', unit, range, fallback })
   }
   if (slot === 'vehicles') {
+    const mass = readMass(asset?.config)
+    if (mass) {
+      add('试验质量', mass.massKg, 'kg', '(0, 10000]', String(fields(ego.physics).massKg ?? '沿用车辆回读'))
+      add('参数来源', mass.source, '—')
+      return result
+    }
     const physics = fields(asset ? asset.config.physicsProfile : native ? ego.physics : ego.dynamics)
     if (native && !asset) {
       add('原生质量', physics.massKg, 'kg')

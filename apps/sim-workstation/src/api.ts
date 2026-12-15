@@ -6,7 +6,10 @@ import type {
   ParticipantEntity, SceneSnapshot, ScenarioVersion,
 } from './modules/simulation/models/scene'
 import type { ReplayPage, ReplayRecord, ReplaySummary } from './modules/simulation/models/replay'
+import type { BodyVelocityAngle, BodyVelocitySummary } from './modules/simulation/models/bodyVelocity'
+import type { SensorFaultCoverage, SensorFaultReceipt } from './modules/simulation/models/sensorFaultEvidence'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
+import type { MassReceipts } from './modules/resource-library/nativeMass'
 import { parseRegistry, type CapabilityRegistry } from './modules/requirements/models/capabilityRegistry'
 
 export type { ReplayRecord, ReplaySummary }
@@ -42,6 +45,8 @@ export interface AlgorithmWalStatus {
 
 /** P13：Run 记录（绑定不可变快照；供 P14/P15 复用状态历史）。 */
 export interface RunRecord {
+  bodyVelocityAngle?: BodyVelocityAngle
+  sensorFaultCoverage?: SensorFaultCoverage
   id: string; runId: string | null; state: RunStateName; stateReason: string;
   executionTarget?: ExecutionTarget | null; targetOrigin?: 'explicit' | 'legacy';
   algorithmVersionId?: string | null; executionBinding?: ExecutionPreflight['binding'];
@@ -51,9 +56,10 @@ export interface RunRecord {
   lastBrakeDecision?: { frame: number; policy: { state: string; reason: string; consecutiveTimeouts: number };
     requested: { brake: number; reason: string } | null; local: { brake: number } | null; applied: { brake: number } };
   lastSensorAlgorithmDecision?: { state: 'priming' | 'applied' | 'safe-stop' | 'invalid-evidence';
-    inputFrame: number | null; outputFrame: number; reason?: string; requestId?: string };
+    inputFrame: number | null; outputFrame: number; reason?: string; requestId?: string; fault?: SensorFaultReceipt };
   collisionStopRequired?: boolean;
   gatewayExecution?: {
+    dynamicsReceipts?: MassReceipts
     lease: { leaseId: string; phase: string; remainingMs?: number; [key: string]: unknown } | null;
     pending: Record<string, unknown> | null; confirmedPhase: string | null;
     lastReceipt: { status: string; code?: string | null; result?: Record<string, unknown> | null } | null;
@@ -345,6 +351,9 @@ export interface EvaluationMetricResult {
 }
 /** P17 测评：测评记录（append-only；重评新建记录，不覆盖旧记录）。 */
 export interface Evaluation {
+  dynamicsReceipts?: MassReceipts
+  bodyVelocityAngle?: BodyVelocitySummary
+  sensorFaultCoverage?: SensorFaultCoverage
   capabilityEvidence?: {
     simulationSnapshotHash: string
     registry: CapabilityRegistry

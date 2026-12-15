@@ -24,6 +24,46 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('测评独立页面', () => {
+  it('未改变激光雷达输入的脏污故障不能被报告为已生效', async () => {
+    const item = fakeEvaluation({ sensorFaultCoverage: {
+      plan: { schemaVersion: 'aw-hil.sensor-fault/1', kind: 'lidar', effect: 'soiling',
+        transmission: 0.65, startStep: 5, length: 1 },
+      planSha256: '1'.repeat(64), evidenceSha256: '2'.repeat(64),
+      status: 'no-effect', scheduledSteps: 1, reachedSteps: 1, observedSteps: 1, missingSteps: 0, changedSteps: 0,
+      unchangedSteps: 1, interceptedSteps: 0, deliveredSteps: 1, safeStopSteps: 0,
+    } })
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [item] })
+    const wrapper = mount(EvaluationView, { props: { section: 'results' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation(item.id)
+    await flushPromises()
+    const text = wrapper.get('[data-testid="sensor-fault-evidence"]').text()
+    expect(text).toContain('未观察到预期变化')
+    expect(text).toContain('全视场反射强度 × 0.65')
+    expect(text).toContain('未改变 1')
+    expect(text).not.toContain('注入执行已核验')
+    wrapper.unmount()
+  })
+  it('分开显示前进帧夹角统计、低速缺测和质心证据限制', async () => {
+    const item = fakeEvaluation({ bodyVelocityAngle: {
+      referencePoint: 'carla-actor-origin-estimate', minimumAbsLongitudinalMps: 1,
+      centerOfMassSideslipDeg: null, centerOfMassMissingReason: 'actor-velocity-reference-unverified',
+      status: 'partial', expectedFrames: 10, forwardFrames: 6, reverseFrames: 1, lowLongitudinalFrames: 1,
+      stationaryFrames: 1, missingFrames: 1, invalidFrames: 0, peakAbsDeg: 5.2, peakFrame: 987, rmsDeg: 3.282,
+    } })
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [item] })
+    const wrapper = mount(EvaluationView, { props: { section: 'results' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation(item.id)
+    await flushPromises()
+    const text = wrapper.get('[data-testid="body-velocity-summary"]').text()
+    expect(text).toContain('记录不完整')
+    expect(text).toContain('5.200°（原生帧 987）')
+    expect(text).toContain('3.282°')
+    expect(text).toContain('逆向 1 帧')
+    expect(text).toContain('质心侧偏角缺测')
+    wrapper.unmount()
+  })
   it('从任务进入时按 Run 查询并展示历史冻结证据，不取代为当前服务版本', async () => {
     const item = fakeEvaluation({ capabilityEvidence: {
       simulationSnapshotHash: 'e'.repeat(64), ruleSource: 'frozen',

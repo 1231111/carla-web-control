@@ -6,9 +6,11 @@ import { getNavItem } from '../../../app/layout/nav'
 import { useCatalogue } from '../../../app/stores/catalogue'
 import { type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { resourceCapabilitySummary } from '../../resource-library/stores/resourceLibrary'
+import { readMass } from '../../resource-library/nativeMass'
 import type { ScenarioVersion } from '../../simulation/models/scene'
 import { testModes, type TaskSelection } from '../models/benchTask'
 import { parameters, sceneInfo } from '../models/benchParameters'
+import { blankFault, draftFault, describeFault, faultChannel, faultLabels, sensorLabels } from '../models/sensorFault'
 import { useBenchTransaction } from '../models/useBenchTransaction'
 
 const props = defineProps<{
@@ -27,6 +29,11 @@ const status = computed(() => props.registry?.modes.find(item => item.id === pro
 const allowed = computed(() => props.mode === 'single-ai' && ['partial', 'supported'].includes(status.value?.status ?? ''))
 const blank = () => ({ name: '', project: '', scene: '', version: '', algorithm: '', rule: '', vehicle: '', sensor: '', environment: '' })
 const draft = reactive(blank())
+const fault = reactive(blankFault())
+const firstFaultStep = computed(() => fault.effect === 'freeze' ? 2 : 1)
+const stopFault = computed(() => fault.effect === 'failure' || fault.effect === 'drop')
+watch(stopFault, stop => { if (stop) fault.length = 1 }, { flush: 'sync' })
+watch(firstFaultStep, first => { if (fault.startStep === 1 && first === 2) fault.startStep = 2 }, { flush: 'sync' })
 const versions = shallowRef<ScenarioVersion[]>([])
 const rules = shallowRef<EvaluationRule[]>([])
 const resources = shallowRef<ManagedResource[]>([])
@@ -75,6 +82,7 @@ function open(index = 1) {
     restoring.value = false
     preview.value = false
     Object.assign(draft, blank())
+    Object.assign(fault, blankFault())
     void refresh()
   }
 }
@@ -87,7 +95,10 @@ async function restoreTask(id: string, hash: string) {
 function close() {
   if (busy.value) return
   release()
-  if (!active.value) Object.assign(draft, blank())
+  if (!active.value) {
+    Object.assign(draft, blank())
+    Object.assign(fault, blankFault())
+  }
   visible.value = false
 }
 const summary = computed(() => uncertain.value ? '待核对写入结果' : run.value ? '查看 Run' : task.value ? '任务预检' : '')
@@ -101,17 +112,33 @@ const project = computed(() => catalogue.projects.items?.find(row => row.id === 
 const scenario = computed(() => catalogue.scenarios.items?.find(row => row.id === draft.scene))
 const version = computed(() => versions.value.find(row => row.id === draft.version))
 const info = computed(() => sceneInfo(version.value))
+const plannedFault = computed(() => {
+  try {
+    const plan = draftFault(fault)
+    if (plan) {
+      if (props.mode !== 'single-ai' || !info.value.native || draft.sensor) {
+        throw new Error('传感器故障仅允许单车 AI 使用原生场景快照的传感器。')
+      }
+      if (!faultChannel(info.value.scene.nativeSensors, plan.kind, info.value.ego.actorId)) {
+        throw new Error('当前原生场景未绑定所选传感器，请核对自车和传感器后重新采集。')
+      }
+    }
+    return { plan, error: '' }
+  } catch (e) { return { error: e instanceof Error ? e.message : String(e) } }
+})
 const algorithm = computed(() => catalogue.algorithms.items?.find(row => row.id + '@' + row.detail === draft.algorithm))
 const rule = computed(() => rules.value.find(row => row.id === draft.rule))
 const params = computed(() => parameters(version.value, current.value.to, asset.value))
 const extra = computed(() => resources.value.filter(row => draft[row.type] === row.id))
+const massProfile = computed(() => readMass(assetFor('vehicle')?.config))
 const source = computed(() => asset.value ? '资源库 · ' + asset.value.name + ' v' + asset.value.version
   : version.value ? (info.value.native ? 'CARLA 原生采集' : '场景编辑器') + ' · ' + version.value.version : '尚未选择场景版本')
 const warning = computed(() => {
   if (!version.value) return ''
   if (!info.value.native) return '当前仅可执行已采集的 CARLA 原生场景版本，编辑场景仅可保存为测试计划。'
   if (!info.value.digest) return '当前原生场景缺少 OpenDRIVE 摘要，请更新网关并重新采集。'
-  if (extra.value.length) return '外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
+  if (massProfile.value && massProfile.value.blueprintId !== info.value.ego.typeId) return '质量档案与原生场景的车辆蓝图不一致，禁止创建 Run。'
+  if (extra.value.length > (massProfile.value ? 1 : 0)) return '外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
   return ''
 })
 const rows = computed(() => props.cards.map(card => {
@@ -132,9 +159,10 @@ const restoredRows = computed(() => {
     ['项目', row.projectId], ['场景版本', row.scenarioVersionId], ['算法版本', row.algorithmVersionId],
     ['评价目标', String(row.evaluationConfig.ruleId) + ' · ' + row.evaluationConfig.ruleVersion],
     ['附加资源', refs.map(item => item.type + ' · ' + item.id + ' v' + item.version).join('、') || '沿用场景快照'],
+    ['传感器故障', describeFault(row.executionConfig.faults)],
   ]
 })
-const ready = computed(() => allowed.value && draft.name.trim() && project.value && scenario.value && version.value
+const ready = computed(() => allowed.value && !plannedFault.value.error && draft.name.trim() && project.value && scenario.value && version.value
   && algorithm.value && rule.value && !loading.value && !reading.value && !loadError.value && !versionError.value
   && (['vehicle', 'sensor', 'environment'] as const).every(type => !draft[type] || !!assetFor(type)))
 async function apply() {
@@ -143,6 +171,7 @@ async function apply() {
     scenarioId: draft.scene, registryHash: props.registry.sha256,
     input: { name: draft.name.trim(), projectId: draft.project, scenarioVersionId: draft.version, algorithmVersionId: draft.algorithm,
       executionConfig: { executionTarget: 'carla-gateway', mode: props.mode,
+        ...(plannedFault.value.plan ? { faults: plannedFault.value.plan } : {}),
         resourceVersions: extra.value.map(({ id, version, type }) => ({ id, version, type })) },
       evaluationConfig: { ruleId: rule.value.id, ruleVersion: rule.value.version } },
   }
@@ -192,7 +221,7 @@ async function apply() {
             <label>{{ current.title }}来源<select v-model="draft[kind]" :aria-label="current.title + '来源'">
               <option value="">默认沿用场景快照</option>
               <option v-for="item in resources.filter(row => row.type === kind)" :key="item.id" :value="item.id">
-                {{ item.name }} · v{{ item.version }} · 仅计划
+                {{ item.name }} · v{{ item.version }} · {{ readMass(item.config) ? '质量档案' : '仅计划' }}
               </option>
             </select></label>
             <p>{{ source }} · 未写入引擎<span v-if="kind === 'vehicle'"> · 车辆和动力学共用资源版本，未标定</span></p>
@@ -204,6 +233,49 @@ async function apply() {
                 <td>{{ row.unit }}</td><td>{{ row.range }}</td><td>{{ row.fallback }}</td></tr></tbody>
             </table>
             <p v-if="kind === 'environment'" class="muted">路面附着设定尚未取得物理回读。</p>
+            <fieldset v-if="kind === 'sensor' && mode === 'single-ai'">
+              <legend>算法输入故障 · 隔离软件测试</legend>
+              <div class="pair">
+                <label>故障类型<select v-model="fault.effect" aria-label="故障类型">
+                  <option value="">未启用（默认）</option>
+                  <option v-for="(title, key) in faultLabels" :key="key" :value="key">{{ title }}</option>
+                </select></label>
+                <template v-if="fault.effect">
+                  <label>目标通道<select v-model="fault.kind" aria-label="故障通道">
+                    <option value="">选择原生传感器</option>
+                    <option v-for="(title, key) in sensorLabels" :key="key" :value="key"
+                      :disabled="fault.effect === 'soiling' && key !== 'lidar'">{{ title }}</option>
+                  </select></label>
+                  <label>起始步（{{ firstFaultStep }}–239，默认 {{ firstFaultStep }}）
+                    <input v-model.number="fault.startStep" aria-label="起始步" type="number" :min="firstFaultStep" max="239" step="1" />
+                  </label>
+                  <label>持续步数（默认 1，末步 ≤239）
+                    <input v-model.number="fault.length" aria-label="持续步数" type="number" min="1" step="1"
+                      :max="stopFault ? 1 : 240 - Number(fault.startStep)" :disabled="stopFault" />
+                  </label>
+                  <label v-if="fault.effect === 'range'">量程上限 (0, 1000] m
+                    <input v-model.number="fault.maxRangeM" type="number" aria-label="量程上限" min="0" max="1000" step="any" placeholder="必填，单位 m" />
+                  </label>
+                  <label v-if="fault.effect === 'occlusion'">前向遮挡半角 (0, 180]°
+                    <input v-model.number="fault.halfAngleDeg" type="number" aria-label="遮挡半角" min="0" max="180" step="any" placeholder="必填，单位 °" />
+                  </label>
+                  <label v-if="fault.effect === 'delay'">交付延迟（1–40 ms，整数）
+                    <input v-model.number="fault.delayMs" type="number" aria-label="交付延迟" min="1" max="40" step="1" placeholder="必填，单位 ms" />
+                  </label>
+                  <label v-if="fault.effect === 'distortion'">径向距离倍率 [0.5, 1.5]，不含 1
+                    <input v-model.number="fault.rangeScale" type="number" aria-label="径向距离倍率" min="0.5" max="1.5" step="any" placeholder="必填，无量纲" />
+                  </label>
+                  <label v-if="fault.effect === 'soiling'">反射强度保留比例 [0, 1)
+                    <input v-model.number="fault.transmission" type="number" aria-label="反射强度保留比例" min="0" max="1" step="any" placeholder="必填，无量纲" />
+                  </label>
+                </template>
+              </div>
+              <p v-if="stopFault" role="alert">失灵或丢帧触发全制动并锁停，持续步数固定为 1。</p>
+              <p v-else-if="fault.effect === 'delay'" role="alert">整组输入延后交付，算法截止时间不变。超时可能触发制动。</p>
+              <p v-else-if="fault.effect === 'freeze'">保持冻结开始前一步的测量内容，观测时钟仍为当前步。</p>
+              <p v-else-if="fault.effect === 'soiling'">仅对激光雷达全视场反射强度施加统一衰减。</p>
+              <p v-if="fault.effect">合成软件注入，非传感器实测故障。第 0 步用于准备。保留原始数据，修改传感器 REST 算法的输入。平台预检和网关初始化分别核验隔离开关。</p>
+            </fieldset>
           </template>
           <p class="muted">{{ current.value }} · {{ current.message }}</p>
           <nav>
@@ -227,7 +299,9 @@ async function apply() {
         </template>
         <template v-else>
           <strong>{{ project?.name || draft.project }} / {{ draft.name }}</strong>
-          <dl><template v-for="row in rows" :key="row.title"><dt>{{ row.title }}</dt><dd>{{ row.label }}</dd></template></dl>
+          <dl><template v-for="row in rows" :key="row.title"><dt>{{ row.title }}</dt><dd>{{ row.label }}</dd></template>
+            <dt>传感器故障</dt><dd>{{ describeFault(plannedFault.plan) }}</dd>
+          </dl>
           <p v-if="!active">应用将新建测试任务草稿，冻结所选版本。不会启动仿真或更改当前世界。</p>
         </template>
         <p v-if="task">已回读任务 {{ task.id }} · 尚未向引擎写入</p>
@@ -241,6 +315,11 @@ async function apply() {
         </nav>
       </template>
       <p v-if="warning" role="alert">{{ warning }}</p>
+      <p v-if="!restoring && plannedFault.error" role="alert">{{ plannedFault.error }}</p>
+      <p v-if="preview && (task?.executionConfig.faults || (!restoring && plannedFault.plan))">
+        隔离软件测试 · 合成注入，非传感器实测故障。当前仅配置计划，实际触发以 Run 逐帧回执为准。
+      </p>
+      <p v-if="massProfile">质量目标 {{ massProfile.massKg }} kg · {{ massProfile.source }}。初始化与停止时会独占并全制动，各使用 2–4 个物理帧核对写入与恢复，准备帧单独记录。</p>
       <p v-if="error" role="alert">{{ error }}</p>
     </div>
     <template #footer>
@@ -266,6 +345,7 @@ async function apply() {
 .composer { max-height: 62vh; overflow: auto; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: var(--aw-color-text-primary); }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
 .editor, dl { padding: 14px; border: 1px solid var(--aw-color-border); background: var(--aw-color-panel); border-radius: 7px; }
+fieldset { margin: 12px 0 0; padding: 12px; min-width: 0; border: 1px solid var(--aw-color-border); border-radius: 5px; }
 label { display: grid; gap: 4px; min-width: 0; }
 input, select, button { padding: 7px 10px; border: 1px solid var(--aw-color-border); border-radius: 5px; font: inherit;
   color: var(--aw-color-text-primary); background: var(--aw-color-panel-secondary); min-width: 0; }

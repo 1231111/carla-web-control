@@ -1,8 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { assertSameLiveSource, liveEngineApi, liveSourceKey } from './liveEngine'
+import { assertSameLiveSource, hasPendingSpawn, liveEngineApi, liveSourceKey, reconcileEgoSpawn, type EgoBlueprint } from './liveEngine'
 const status = { connected: true, connected_at: 90, ego: { id: 34 }, camera_geometry: { camera_id: 42 } }
 const response = (value: any, code = 200) => new Response(JSON.stringify(value), { status: code, headers: { 'Content-Type': 'application/json' } })
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
+afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+function spawnFixture(blueprint: EgoBlueprint = 'vehicle.tesla.model3') {
+  const world = '10810360700293057947'
+  const empty = { ...status, ego: null }
+  const sensors = { camera: 'sensor.camera.rgb', collision: 'sensor.other.collision', imu: 'sensor.other.imu' }
+  const preview = { ok: true, worldId: world, connectedAt: 90, blueprint, sensors, spawnPoints: 2 }
+  const committed = (operationId: string) => ({ ...preview, operationId, state: 'committed',
+    actorId: 42, ego: { id: 42, type: blueprint }, sensors: Object.fromEntries(
+      Object.entries(sensors).map(([k, type], i) => [k, { type, id: i + 43, parentId: 42 }])) })
+  const fetch = vi.fn().mockResolvedValueOnce(response(empty))
+    .mockResolvedValueOnce(response({ engine: 'carla', source: { egoId: null, worldId: world } }))
+    .mockResolvedValueOnce(response(preview))
+  vi.stubGlobal('fetch', fetch)
+  return { world, empty, fetch, committed }
+}
 
 describe('既有8001真实车辆控制服务', () => {
   it('相机档提交检查当前来源，只接受所选档位的有界队列回执', async () => {
@@ -15,15 +30,75 @@ describe('既有8001真实车辆控制服务', () => {
     expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ preset: '720p30' })
     await expect(liveEngineApi.setCameraPreset('720p30', status)).rejects.toThrow('未确认相机重挂请求')
   })
-  it('仅为空世界显式创建自车，保留原生世界编号精度', async () => {
-    const empty = { ...status, ego: null }, world = '10810360700293057947'
-    const fetch = vi.fn().mockResolvedValueOnce(response(empty))
-      .mockResolvedValueOnce(response({ engine: 'carla', source: { egoId: null, worldId: world } }))
-      .mockResolvedValueOnce(response({ ok: true, ego: { id: 42 } }))
-    vi.stubGlobal('fetch', fetch)
-    await expect(liveEngineApi.createEgoIfEmpty(empty, world)).resolves.toBe(42)
-    expect(fetch.mock.calls.map(call => call[0])).toEqual(['/engine-api/status', '/engine-api/engine/session', '/engine-api/spawn/if-empty'])
-    expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ expected_world_id: world })
+  it.each(['vehicle.tesla.model3', 'vehicle.nissan.patrol'] as const)('仅为空世界显式创建 %s，保留原生世界编号精度', async blueprint => {
+    const { world, empty, fetch, committed } = spawnFixture(blueprint)
+    fetch.mockImplementationOnce((_url, init) => response(committed(JSON.parse(init.body).operation_id)))
+    await expect(liveEngineApi.createEgoIfEmpty(empty, world, undefined, blueprint)).resolves.toBe(42)
+    expect(fetch.mock.calls.map(call => call[0])).toEqual(['/engine-api/status', '/engine-api/engine/session',
+      `/engine-api/spawn/if-empty/check?expected_world_id=${world}&expected_connected_at=90&blueprint_filter=${blueprint}`,
+      '/engine-api/spawn/if-empty/verified'])
+    expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ expected_world_id: world, expected_connected_at: 90,
+      blueprint_filter: blueprint, operation_id: expect.stringMatching(/^[0-9a-f-]{36}$/) })
+    expect(hasPendingSpawn(world)).toBe(false)
+  })
+  it('旧网关不能确认目标蓝图时禁止写入', async () => {
+    const { world, empty, fetch } = spawnFixture()
+    await expect(liveEngineApi.createEgoIfEmpty(empty, world, undefined, 'vehicle.nissan.patrol')).rejects.toThrow('预检不一致')
+    expect(fetch).toHaveBeenCalledTimes(3)
+    expect(hasPendingSpawn(world)).toBe(false)
+  })
+  it('挂载回执不匹配时只允许按原操作号核对，不重发', async () => {
+    const { world, empty, fetch, committed } = spawnFixture()
+    fetch.mockImplementationOnce((_url, init) => {
+      const bad = committed(JSON.parse(init.body).operation_id)
+      bad.sensors.camera.parentId = 88
+      return response(bad)
+    })
+    await expect(liveEngineApi.createEgoIfEmpty(empty, world)).rejects.toThrow('传感器挂载')
+    expect(hasPendingSpawn(world)).toBe(true)
+    await expect(liveEngineApi.createEgoIfEmpty(empty, world)).rejects.toThrow('对账')
+    const id = JSON.parse(fetch.mock.calls[3][1].body).operation_id
+    const source = { worldId: world, egoId: 42, cameraId: 43 }
+    fetch.mockResolvedValueOnce(response(committed(id))).mockResolvedValueOnce(response({ engine: 'demo', source }))
+    await expect(reconcileEgoSpawn(world)).rejects.toThrow('会话')
+    expect(hasPendingSpawn(world)).toBe(true)
+    const current = { ...empty, world_id: world, ego: { id: 42, type: 'vehicle.tesla.model3' } }
+    const session = { engine: 'carla', connected: true, source }
+    fetch.mockResolvedValueOnce(response(committed(id))).mockResolvedValueOnce(response({ ...session, connected: false }))
+    await expect(reconcileEgoSpawn(world)).rejects.toThrow('会话')
+    fetch.mockResolvedValueOnce(response(committed(id))).mockResolvedValueOnce(response(session))
+      .mockResolvedValueOnce(response({ ...current, connected_at: 91 }))
+    await expect(reconcileEgoSpawn(world)).rejects.toThrow('连接')
+    expect(hasPendingSpawn(world)).toBe(true)
+    fetch.mockResolvedValueOnce(response(committed(id))).mockResolvedValueOnce(response(session)).mockResolvedValueOnce(response(current))
+    await expect(reconcileEgoSpawn(world)).resolves.toBe(42)
+    expect(fetch.mock.calls[4][0]).toBe('/engine-api/spawn/if-empty/operations/' + id)
+    expect(fetch.mock.calls.filter(call => call[1].method === 'POST')).toHaveLength(1)
+    expect(hasPendingSpawn(world)).toBe(false)
+  })
+  it('篡改挂载预检或存储不可用时保留待核对状态且不发送创建', async () => {
+    const { world, empty, fetch } = spawnFixture()
+    sessionStorage.setItem('aw-hil:ego-spawn:' + world, JSON.stringify({ operationId: crypto.randomUUID(),
+      worldId: world, connectedAt: 90, blueprint: 'vehicle.nissan.patrol', sensors: {} }))
+    await expect(reconcileEgoSpawn(world)).rejects.toThrow('缺少原始操作号')
+    const suspended = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('storage denied') })
+    try {
+      expect(hasPendingSpawn(world)).toBe(true)
+      await expect(liveEngineApi.createEgoIfEmpty(empty, world)).rejects.toThrow('只读对账')
+      await expect(reconcileEgoSpawn(world)).rejects.toThrow('浏览器')
+      expect(fetch).not.toHaveBeenCalled()
+    } finally { suspended.mockRestore() }
+  })
+  it('已确认回滚解除待核对标记，响应中断保持锁定', async () => {
+    const first = spawnFixture()
+    first.fetch.mockImplementationOnce((_url, init) => response({ ...first.committed(JSON.parse(init.body).operation_id),
+      state: 'rolledBack', ok: false, error: '挂载失败' }))
+    await expect(liveEngineApi.createEgoIfEmpty(first.empty, first.world)).rejects.toThrow('已回滚')
+    expect(hasPendingSpawn(first.world)).toBe(false)
+    const second = spawnFixture()
+    second.fetch.mockRejectedValueOnce(new Error('network disconnected'))
+    await expect(liveEngineApi.createEgoIfEmpty(second.empty, second.world)).rejects.toThrow()
+    expect(hasPendingSpawn(second.world)).toBe(true)
   })
   it('读取会话期间世界变化时拒绝创建', async () => {
     const empty = { ...status, ego: null }

@@ -3,6 +3,7 @@
   能力由后端从真实配置派生，前端只展示。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { nativeBlueprint, nativeMassSettings } from '../nativeMass'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwTable, AwTabs,
@@ -56,6 +57,13 @@ const saving = ref(false)
 const formType = ref<ResourceType>('vehicle')
 const formName = ref('')
 const formModel = ref('ferrari-488')
+const mass = ref('')
+const massSource = ref('')
+const nativeMassMode = ref(false)
+watch(formModel, () => {
+  nativeMassMode.value = false
+  mass.value = massSource.value = ''
+}, { flush: 'sync' })
 const formRole = ref<string | null>(null)
 const formSensorType = ref('camera')
 const formWeather = ref('clear')
@@ -115,6 +123,11 @@ function parseJson(text: string, label: string): Record<string, unknown> | null 
 /** 创建用结构化字段拼 config（基础必填校验；详细规则以后端为准并透传错误）。 */
 function buildCreateConfig(): Record<string, unknown> | null {
   if (formType.value === 'vehicle') {
+    if (nativeMassMode.value) {
+      const profile = nativeMassSettings(formModel.value, mass.value, massSource.value)
+      if (!profile) toast.error('请提供质量 (0, 10000] kg 及单行来源，来源最长 160 字')
+      return profile
+    }
     const config: Record<string, unknown> = { model: formModel.value }
     if (formRole.value) config.role = formRole.value
     return config
@@ -128,6 +141,8 @@ function buildCreateConfig(): Record<string, unknown> | null {
 }
 
 function openCreate(): void {
+  nativeMassMode.value = false
+  mass.value = massSource.value = ''
   formType.value = (currentType.value || 'vehicle') as ResourceType
   formName.value = ''
   formModel.value = 'ferrari-488'
@@ -155,7 +170,7 @@ function openEdit(): void {
   const r = selected.value
   if (!r) return
   // Pin the version used to populate the form, even if the list refreshes while it is open.
-  editBase = { id: r.id, version: r.version, hasProfile: 'physicsProfile' in r.config }
+  editBase = { id: r.id, version: r.version, hasProfile: 'physicsProfile' in r.config || 'nativePhysics' in r.config }
   formName.value = r.name
   formConfigJson.value = JSON.stringify(r.config, null, 2)
   editOpen.value = true
@@ -165,7 +180,7 @@ async function saveEdit(): Promise<void> {
   if (!r || !editOpen.value || saving.value || r.id !== editBase?.id) return
   const config = parseJson(formConfigJson.value, '配置')
   if (!config) return
-  const needsVersion = r.type === 'vehicle' && (editBase.hasProfile || 'physicsProfile' in config)
+  const needsVersion = r.type === 'vehicle' && (editBase.hasProfile || 'physicsProfile' in config || 'nativePhysics' in config)
   saving.value = true
   try {
     await store.update(r.id, {
@@ -322,11 +337,21 @@ watch([() => props.resourceType, currentType], () => {
         <label>名称</label>
         <AwInput v-model="formName" placeholder="资源名称" />
         <template v-if="formType === 'vehicle'">
-          <label>车辆模型（P08 车辆模型目录）</label>
+          <label>车辆模型</label>
           <AwSelect
             v-model="formModel"
-            :options="VEHICLE_MODEL_CATALOG.map((m) => ({ label: `${m.label}（${m.engine === 'carla' ? 'CARLA 蓝图' : '仅编辑预览'}）`, value: m.id }))"
+            :options="[...VEHICLE_MODEL_CATALOG.map((m) => ({ label: `${m.label}（${m.engine === 'carla' ? 'CARLA 蓝图' : '仅编辑预览'}）`, value: m.id })),
+              { label: 'Nissan Patrol（SUV 自车 · CARLA 蓝图）', value: 'nissan-patrol' }]"
           />
+          <label v-if="nativeBlueprint(formModel)"><input v-model="nativeMassMode" type="checkbox" /> 单车 Run 质量档案</label>
+          <template v-if="nativeMassMode">
+            <label>质量 kg · 大于 0 且不超过 10000</label>
+            <AwInput v-model="mass" type="number" placeholder="无预设值，请输入试验质量" />
+            <label>来源及试验工况</label>
+            <AwInput v-model="massSource" placeholder="填写实测记录编号或注明合成试验与依据" />
+            <p>保存后仍未应用。仅匹配 {{ nativeBlueprint(formModel) }} 的单车任务可在初始化时写入，停止时恢复原值。</p>
+          </template>
+          <template v-else>
           <label>角色（可选，须与模型角色一致）</label>
           <AwSelect
             v-model="formRole"
@@ -337,6 +362,7 @@ watch([() => props.resourceType, currentType], () => {
             ]"
             placeholder="不指定"
           />
+          </template>
         </template>
         <template v-if="formType === 'sensor'">
           <label>传感器类型（P11 能力表）</label>

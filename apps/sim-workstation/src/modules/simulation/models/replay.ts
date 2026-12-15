@@ -8,6 +8,8 @@
  */
 import type { EgoState, NpcState, ParticipantState, RunState } from '../../../api'
 import type { CurvePoint } from './types'
+import type { BodyVelocityAngle } from './bodyVelocity'
+import type { SensorFaultCoverage, SensorFaultReceipt } from './sensorFaultEvidence'
 
 /** 回放缺失帧段：时间轴上标灰、“该段无记录”，绝不插值编造。 */
 export interface ReplayGap {
@@ -95,6 +97,7 @@ export interface CarlaRunRecording {
   sensorAlgorithmCoverage?: {
     primingFrames: number; appliedFrames: number; safeStopFrames: number; missingFrames: number
   }
+  sensorFaultCoverage?: SensorFaultCoverage
   collisionEvents: boolean
   collisionEvidence?: {
     schemaVersion: 'aw-hil.carla-collision-evidence/1'
@@ -129,6 +132,7 @@ interface CarlaSensorAlgorithmStep {
     frame: number
     simulationTime: number
     sensorAlgorithm?: {
+      fault?: SensorFaultReceipt
       state: 'priming' | 'applied' | 'safe-stop'
       reason?: string
       requestId?: string
@@ -140,6 +144,7 @@ interface CarlaSensorAlgorithmStep {
 
 export interface CarlaRunReplayPage extends Omit<ReplayRecord, 'frames' | 'recording'> {
   recording: CarlaRunRecording
+  bodyVelocityAngles?: BodyVelocityAngle[]
   frames: { frameId: number; simTime: number; recordedFrame: CarlaRecordedFrame; algorithmStep?: CarlaSensorAlgorithmStep }[]
 }
 

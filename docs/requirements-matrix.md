@@ -374,3 +374,5 @@
 | §75 / 管理工作台 | 五项主导航、头像菜单、七项配置、真实只读预览、移除前端无用接口 | 前端 949 项及构建通过 | [回归记录](verification/workbench-2026-12-14.md)。实机只读与离线状态均已核对，未执行车控和 Run。 |
 | §74.5 / P1-1 公开实测 | 车辆身份、空挡阻力标定、装载复验、信号来源与单位 | 9 次探测及 9 次复验完成，缺同车独立真值 | [空挡对照](verification/public-dynamics-2026-12-15/README.md) · [两车公开标量](verification/public-vehicle-specs-2026-12-15/README.md) · [路面](verification/public-friction-2026-12-15/README.md) · [实车信号](verification/public-signals-2026-12-15/README.md) · [试验台力通道](verification/public-tire-2026-12-15/README.md)。道路速度窗耗时最大绝对偏差 78.75% → 6.03%，不计作独立验证。 |
 | §76.1 / A | 五入口与兼容层、能力注册表、任务预检及 Run 快照，关联回放与自动评估 | 单车结构回归通过，其他模式阻塞 | [对照与原始记录](verification/structure-a-2026-12-15/README.md) |
+| §76.2 / B1137 | 单车原生传感器绑定、八种隔离输入故障、逐帧回执及恢复后测评 | 部分，8 项输入工况通过 | [故障证据](verification/single-b-2026-12-15/fault-eight-strict.json)。缺六类套件完整写入、实物精度和相机故障。 |
+| §76.2 / B1136、B1138 | 精确车型、独占质量写入与恢复、速度夹角诊断、真实附着 | 部分，量产精度阻塞 | [车型、实测数值与限制](verification/single-b-2026-12-15/README.md)。未获得逐轮子步、六点附着和独立实车标定。 |

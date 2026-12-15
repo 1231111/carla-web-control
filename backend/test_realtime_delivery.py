@@ -151,8 +151,13 @@ class WriterTests(unittest.IsolatedAsyncioTestCase):
         writer.offer_latest(self.message("state", 1))
         run = self.task(writer.run()); await socket.entered.wait()
         waiting = [self.task(writer.send_reliable(self.message("control_ack", index))) for index in (1, 2)]
+        # Both coroutines enqueue before their first await. Yield to those ready
+        # tasks directly so a Windows timer tick cannot hide the full queue
+        # behind the independent 30 ms slow-client timeout.
+        await asyncio.sleep(0)
         await until(lambda: len(writer._reliable) == 2)
-        with self.assertRaises(DeliveryClosed):
+        self.assertTrue(all(not task.done() for task in waiting))
+        with self.assertRaisesRegex(DeliveryClosed, "queue capacity exceeded"):
             await writer.send_reliable(self.message("pong", 3))
         failures = await asyncio.gather(*waiting, return_exceptions=True)
         self.assertTrue(all(isinstance(error, DeliveryClosed) for error in failures))

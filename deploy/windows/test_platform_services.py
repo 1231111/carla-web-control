@@ -77,6 +77,25 @@ class PlatformStartupTests(unittest.TestCase):
         self.assertEqual(args[1], str(cwd / "node_modules/vite/bin/vite.js"))
         self.assertEqual(env["VITE_BACKEND_URL"], services.MANAGEMENT)
 
+    def test_frontend_identity_accepts_current_entry_and_legacy_title_only_with_main_and_contract(self):
+        directory = Path(__file__).resolve().parents[2] / "apps/sim-workstation"
+        page = (directory / "index.html").read_text(encoding="utf-8")
+        contract = "/contracts/aw-hil-braking-1.0.schema.json"
+        self.server.replies[contract] = {"$id": "urn:aw-hil:braking:1.0"}
+        self.server.replies["/sim-workstation"] = page
+        self.assertTrue(services.frontend_ready(self.origin))
+        title = "自动驾驶人工智能在环测试平台"
+        self.assertIn(f"<title>{title}</title>", page)
+        self.server.replies["/sim-workstation"] = page.replace(title, "AW-HIL Sim Workstation — DEMO")
+        self.assertTrue(services.frontend_ready(self.origin))
+        for wrong in (page.replace(title, "其他工作站"), page.replace(title, title + "副本"),
+                      page.replace("/src/main.ts", "/src/other.ts")):
+            self.server.replies["/sim-workstation"] = wrong
+            self.assertFalse(services.frontend_ready(self.origin))
+        self.server.replies["/sim-workstation"] = page
+        self.server.replies[contract] = {"$id": "urn:other:braking:1.0"}
+        self.assertFalse(services.frontend_ready(self.origin))
+
     def test_crosschecks_same_origin_routes_against_actual_gateway_and_its_world(self):
         self.preflight()
         self.assertTrue(services.verify_routes("carla", "gateway-A", self.origin))

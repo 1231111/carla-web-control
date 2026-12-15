@@ -14,6 +14,8 @@ import uuid
 
 from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown, MAX_SAFE_INTEGER, encode_execution_body
 from .execution_preflight import content_hash, same_gateway
+from .simulation_snapshot import dynamics_resource
+from .sensor_rest_contract import is_sensor_rest, validate_fault_plan
 
 
 PREFIX = "/api/engine/execution"
@@ -126,7 +128,11 @@ class GatewayExecutionAdapter:
     def _flat(self, record):
         binding = record["executionBinding"]
         scene, algorithm, gateway = (binding[key] for key in ("scene", "algorithm", "gateway"))
+        resource = self._state(record).get("dynamicsResource")
+        fault_hash = self._state(record).get("sensorFaultHash")
         return {"runRecordId": record["id"], "runId": record["pendingRunId"],
+            **({"dynamicsResourceHash": content_hash(resource)} if resource else {}),
+            **({"sensorFaultHash": fault_hash} if fault_hash else {}),
             "scenarioVersionId": scene["versionId"], "sceneSnapshotHash": scene["snapshotHash"],
             "algorithmVersionId": algorithm["reference"], "algorithmSnapshotHash": algorithm["snapshotHash"],
             "gatewayId": gateway["gatewayId"], "source": copy.deepcopy(gateway["source"]),
@@ -207,6 +213,14 @@ class GatewayExecutionAdapter:
                 or value.get("runRecordId") != record["id"] or value.get("runId") != record["pendingRunId"]
                 or value.get("status") not in {"pending", "succeeded", "unknown", "rejected"}):
             raise GatewayOutcomeUnknown()
+        resource = self._state(record).get("dynamicsResource")
+        if resource and pending["action"] in ("initialize", "stop"):
+            rollback = pending["action"] == "initialize" and value["status"] == "rejected" and value.get("code") == "dynamics_apply_rolled_back"
+            if rollback or value["status"] == "succeeded":
+                data = value.get("result")
+                receipt = data.get("dynamicsReceipt") if isinstance(data, dict) else None
+                phase = "rolled-back" if rollback else "applied" if pending["action"] == "initialize" else "restored"
+                self._verify_mass_receipt(record, resource, receipt, phase)
         if value["status"] != "succeeded":
             return copy.deepcopy(value)
         result = value.get("result")
@@ -215,16 +229,64 @@ class GatewayExecutionAdapter:
         if not _number(result.get("frame"), integer=True) or not _number(result.get("simulationTime")):
             raise GatewayOutcomeUnknown()
         previous = self._state(record).get("clock")
+        if resource and pending["action"] in ("initialize", "stop"):
+            frames = result["dynamicsReceipt"]["preparationFrames"]
+            if pending["action"] == "initialize":
+                boundary, delta = frames[-1], 0
+            else:
+                boundary, delta = frames[0], 1
+                if (not previous or result["frame"] != previous["frame"]
+                        or abs(result["simulationTime"] - previous["simulationTime"]) > 1e-6):
+                    raise GatewayOutcomeUnknown()
+            if (boundary["frame"] != result["frame"] + delta
+                    or abs(boundary["simulationTime"] - result["simulationTime"] - delta * .05) > 1e-6):
+                raise GatewayOutcomeUnknown()
         if previous and (result["frame"] < previous["frame"] or result["simulationTime"] < previous["simulationTime"]
                 or pending["action"] in {"step", "advance"} and (result["frame"] <= previous["frame"] or result["simulationTime"] <= previous["simulationTime"])):
             raise GatewayOutcomeUnknown()
         return copy.deepcopy(value)
+
+    @staticmethod
+    def _verify_mass_receipt(record, resource, receipt, phase):
+        settings = resource["value"]["nativePhysics"]
+        before = record["executionBinding"]["scene"]["snapshot"]["ego"]["physics"]["massKg"]
+        expected = {"resourceId": resource["id"], "resourceVersion": resource["version"],
+                    "resourceSha256": resource["sha256"], "blueprintId": settings["blueprintId"], "state": phase}
+        if (not isinstance(receipt, dict) or set(receipt) != {*expected, "beforeMassKg", "targetMassKg",
+                "readbackMassKg", "driftDetected", "preparationFrames"}
+                or any(receipt.get(key) != value for key, value in expected.items())
+                or type(receipt.get("resourceVersion")) is not int or type(receipt.get("driftDetected")) is not bool
+                or phase == "applied" and receipt["driftDetected"]):
+            raise GatewayOutcomeUnknown()
+        for key, mass in (("beforeMassKg", before), ("targetMassKg", settings["massKg"]),
+                          ("readbackMassKg", settings["massKg"] if phase == "applied" else before)):
+            if not _number(receipt.get(key)) or not math.isclose(receipt[key], mass, rel_tol=1e-6):
+                raise GatewayOutcomeUnknown()
+        frames = receipt["preparationFrames"]
+        if not isinstance(frames, list):
+            raise GatewayOutcomeUnknown()
+        if phase == "rolled-back" and not frames:
+            return  # the world was restored before the first mass write
+        if not 2 <= len(frames) <= (8 if phase == "rolled-back" else 4):
+            raise GatewayOutcomeUnknown()
+        for index, row in enumerate(frames):
+            if (not isinstance(row, dict) or set(row) != {"frame", "simulationTime", "readbackMassKg"}
+                    or not _number(row["frame"], integer=True) or not _number(row["simulationTime"])
+                    or not _number(row["readbackMassKg"]) or row["readbackMassKg"] <= 0
+                    or index and (row["frame"] != frames[index - 1]["frame"] + 1
+                                  or abs(row["simulationTime"] - frames[index - 1]["simulationTime"] - .05) > 1e-6)
+                    or index >= len(frames) - 2 and not math.isclose(row["readbackMassKg"], receipt["readbackMassKg"], rel_tol=1e-6)):
+                raise GatewayOutcomeUnknown()
 
     def _confirm(self, record, receipt, pending):
         state = self._state(record)
         state["lastReceipt"] = receipt
         if receipt["status"] in {"pending", "unknown"}:
             raise GatewayOutcomeUnknown()
+        if (state.get("dynamicsResource") and pending["action"] in {"initialize", "stop"}
+                and (receipt["status"] == "succeeded" or pending["action"] == "initialize"
+                     and receipt.get("code") == "dynamics_apply_rolled_back")):
+            state.setdefault("dynamicsReceipts", {})[pending["action"]] = copy.deepcopy(receipt["result"]["dynamicsReceipt"])
         if receipt["status"] == "rejected":
             state["pending"] = None
             _fail("gateway rejected command: " + str(receipt.get("code")))
@@ -337,6 +399,33 @@ class GatewayExecutionAdapter:
                 payload = {"mode": "bind-existing", "snapshot": binding["scene"]["snapshot"],
                     "snapshotHash": binding["scene"]["snapshotHash"],
                     "algorithmSnapshot": binding["algorithm"]["snapshot"], "controlPolicy": "external-step"}
+                if "simulationSnapshot" in record:
+                    try:
+                        resource = dynamics_resource(record["simulationSnapshot"])
+                    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                        _fail("invalid frozen dynamics binding: " + str(exc))
+                    if state["lease"] and resource != state.get("dynamicsResource"):
+                        _fail("mass resource changed since lease acquisition")
+                    if resource:
+                        payload["dynamicsResource"] = state["dynamicsResource"] = copy.deepcopy(resource)
+                        payload["dynamicsPreparation"] = "owned-braked-frames/v1"
+                    else:
+                        state.pop("dynamicsResource", None)
+                    fault = record["simulationSnapshot"]["components"]["faults"]
+                    if fault["value"] is not None:
+                        algorithm = binding["algorithm"]["snapshot"]
+                        if (os.environ.get("AW_HIL_ENABLE_ISOLATED_SENSOR_FAULTS") != "1" or not is_sensor_rest(algorithm)
+                                or content_hash(fault["value"]) != fault["sha256"]
+                                or state["lease"] and state.get("sensorFaultHash") != fault["sha256"]):
+                            _fail("fault injection requires a matching isolated sensor REST Run")
+                        try:
+                            validate_fault_plan(fault["value"], algorithm["params"]["sensors"])
+                        except (KeyError, ValueError, TypeError) as exc:
+                            _fail("invalid sensor fault: " + str(exc))
+                        state["sensorFaultHash"] = fault["sha256"]
+                        payload["sensorFault"] = copy.deepcopy(fault["value"])
+                    elif state.get("sensorFaultHash"):
+                        _fail("sensor fault plan changed since lease acquisition")
                 if state["lease"] is None:
                     record.setdefault("pendingRunId", str(uuid.uuid4()))
                     # The immutable scene and embedded module travel together. Reserve

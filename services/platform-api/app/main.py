@@ -55,8 +55,8 @@ from .standard_scene_files import create_standard_scene_router
 from .replay_store import (
     JsonFileReplayStore, replay_summary,
 )
-from .carla_run_archive import (WAL_MODE, CarlaRunArchive, pending_journals, recover_carla_archives,
-                                task_replay_summary, validate_recorded_frame)
+from .carla_run_archive import (WAL_MODE, CarlaRunArchive, body_velocity_angle, pending_journals,
+                                recover_carla_archives, replay_velocity_angles, task_replay_summary, validate_recorded_frame)
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage
 from .management_store import JsonFileManagementStore
 from .evaluation import (
@@ -81,7 +81,10 @@ from .execution_preflight import (
 )
 from . import simulation_snapshot
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
-from .sensor_rest_contract import is_sensor_rest, sensor_rest_sensors, validate_sensor_rest_registration, validate_sensor_rest_step
+from .sensor_rest_contract import (
+    is_sensor_rest, sensor_rest_sensors, validate_fault_plan, validate_sensor_rest_registration, validate_sensor_rest_step,
+)
+from .sensor_fault_evidence import bound_fault_plan, unavailable_fault_coverage
 
 from .simulation import TIMES_OF_DAY, WEATHERS
 
@@ -465,9 +468,11 @@ _load_persisted_scenarios()
 # types the P11 SENSOR_CAPABILITY rows, weathers the P10 WEATHERS list.
 VEHICLE_MODEL_IDS = (
     "ferrari-488", "tesla-model3", "sedan", "suv", "van", "bus",
-    "carla-vehicle",
+    "carla-vehicle", "nissan-patrol",
 )
 VEHICLE_MODEL_INFO: dict[str, dict] = {
+    "nissan-patrol": {"label": "Nissan Patrol（自车 SUV）", "role": "ego",
+                      "engine": "carla", "lengthM": None, "widthM": None, "realModel": True},
     "ferrari-488": {"label": "Ferrari 488（自车）", "role": "ego",
                     "engine": None, "lengthM": 4.62, "widthM": 2.3,
                     "realModel": True, "note": "仅用于场景编辑预览"},
@@ -498,7 +503,7 @@ SENSOR_CAPABILITY_MAP: dict[str, dict] = {
 }
 RESOURCE_TYPES = ("vehicle", "sensor", "environment")
 RESOURCE_CONFIG_KEYS: dict[str, set[str]] = {
-    "vehicle": {"model", "role", "dynamics", "notes", "physicsProfile"},
+    "vehicle": {"model", "role", "dynamics", "notes", "physicsProfile", "nativePhysics"},
     "sensor": {"sensorType", "params", "mount"},
     "environment": {"weather", "friction", "rain", "fog", "snow",
                     "roadState", "clockTime", "lighting", "timeOfDay"},
@@ -944,6 +949,11 @@ def _validate_resource_config(res_type: str, config: dict) -> list[str]:
                                 "'kinematic' or 'bicycle'")
                     elif type(val) not in (int, float) or not -2**53 < val < 2**53 or not math.isfinite(val):
                         issues.append(f"config.dynamics.{key}: finite number required")
+        if "nativePhysics" in config:
+            try:
+                simulation_snapshot.validate_native_mass(config)
+            except ValueError as exc:
+                issues.append(f"config.nativePhysics: {exc}")
         if "physicsProfile" in config:
             try:
                 vehicle_physics.validate_profile(config)
@@ -1001,6 +1011,9 @@ def _resource_capabilities(res_type: str, config: dict) -> dict:
                 "realModel": info.get("realModel")}
         if info.get("note"):
             caps["note"] = info["note"]
+        if "nativePhysics" in config:
+            caps["nativePhysics"] = {"blueprintId": config["nativePhysics"]["blueprintId"],
+                "sha256": content_hash(config), "applied": False, "calibrationStatus": "not-verified"}
         if "physicsProfile" in config:
             profile = config["physicsProfile"]
             caps["physicsProfile"] = {"sourceKind": profile["source"]["kind"],
@@ -1018,6 +1031,17 @@ def _resource_capabilities(res_type: str, config: dict) -> dict:
 def _verify_stored_vehicle(rec):
     config = rec.get("config") or {}
     history = rec.get("history") or []
+    if ("nativePhysics" in config or "nativePhysics" in (rec.get("capabilities") or {})
+            or any("nativePhysics" in item.get("config", {}) for item in history)):
+        latest = simulation_snapshot.validate_native_mass(config)
+        if type(rec["version"]) is not int or rec["version"] < 1 or len(history) != min(rec["version"] - 1, RESOURCE_HISTORY_LIMIT):
+            raise ValueError("invalid native mass history")
+        for offset, item in enumerate(history, 1):
+            old = simulation_snapshot.validate_native_mass(item["config"])
+            if (type(item["version"]) is not int or item["version"] != rec["version"] - offset
+                    or old["blueprintId"] != latest["blueprintId"]):
+                raise ValueError("invalid native mass version or blueprint history")
+        rec["capabilities"] = _resource_capabilities("vehicle", config)
     if ("physicsProfile" in config or "physicsProfile" in (rec.get("capabilities") or {})
             or any("physicsProfile" in item.get("config", {}) for item in history)):
         if (type(rec.get("version")) is not int or rec["version"] < 1 or
@@ -1310,6 +1334,13 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
         issues.append(f"executionConfig.{exc}")
     if "mode" in cfg and not any(m["id"] == cfg["mode"] for m in registry_snapshot()["modes"]):
         issues.append("executionConfig.mode: unknown simulation mode")
+    if "faults" in cfg:
+        if cfg.get("mode") != "single-ai" or cfg.get("executionTarget") != "carla-gateway":
+            issues.append("executionConfig.faults: 仅允许 CARLA 单车 AI 任务")
+        try:
+            validate_fault_plan(cfg["faults"])
+        except ValueError as exc:
+            issues.append(f"executionConfig.faults: {exc}")
     npc = cfg.get("npcCount")
     if npc is not None and (not isinstance(npc, int) or isinstance(npc, bool)
                             or not 0 <= npc <= 16):
@@ -1622,10 +1653,14 @@ class EngineManager:
         receipt = result.get("receipt") or {}
         evidence = receipt.get("result") or {}
         if action in {"step", "advance"}:
+            source = (((record.get("executionBinding") or {}).get("gateway") or {}).get("source") or {})
+            record["bodyVelocityAngle"] = body_velocity_angle(
+                evidence.get("recordedFrame"), evidence, source.get("egoId"))
             if evidence.get("collisionStopRequired") is True:
                 record["collisionStopRequired"] = True
             algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot")
             sensor_rest = is_sensor_rest(algorithm)
+            archive = self._gateway_archive
             decision = None
             if sensor_rest:
                 step = evidence.get("algorithmStep")
@@ -1640,18 +1675,24 @@ class EngineManager:
                         raise ValueError("sensor REST: receipt clock or binding is incomplete")
                     validate_recorded_frame(measurement, {"frame": clock, "simulationTime": evidence["simulationTime"]},
                         gateway["source"]["egoId"])
+                    fault = ((record.get("simulationSnapshot") or {}).get("components") or {}).get("faults") or {}
+                    bound_hash = record["gatewayExecution"].get("sensorFaultHash")
+                    archived_plan = archive.header.get("sensorFaultPlan") if archive is not None else None
+                    if (archived_plan != fault.get("value") or bound_hash != (
+                            fault["sha256"] if fault.get("value") is not None else None)):
+                        raise ValueError("sensor fault plan differs from confirmed start")
                     decision = validate_sensor_rest_step(step, measurement, sensors,
-                        first_frame=previous is None, input_clock=previous_clock)
+                        first_frame=previous is None, input_clock=previous_clock, fault_plan=fault.get("value"),
+                        input_step=previous_clock["frame"] - archive.header["start"]["frame"] if fault.get("value") else None)
                 except (ValueError, TypeError, KeyError):
                     logger.warning("Invalid sensor REST step evidence for run %s", record.get("runId"), exc_info=True)
                 if decision is None:
                     record["lastSensorAlgorithmDecision"] = {"state": "invalid-evidence", "inputFrame": None,
                         "outputFrame": clock, "reason": "sensor REST evidence missing or inconsistent; stop the Run"}
                 else:
-                    record["lastSensorAlgorithmDecision"] = {key: decision[key] for key in ("state", "reason", "requestId") if key in decision}
+                    record["lastSensorAlgorithmDecision"] = {key: decision[key] for key in ("state", "reason", "requestId", "fault") if key in decision}
                     record["lastSensorAlgorithmDecision"].update(inputFrame=step["observation"]["frame"], outputFrame=clock)
                 record["gatewayExecution"]["algorithmRuntimeConnected"] = bool(decision and decision["state"] == "applied")
-            archive = self._gateway_archive
             continuous = result.get("continuousSensorLoop") is True
             wal = archive.wal if archive is not None else None
             before_checkpoints = archive.frames_written if archive is not None else 0
@@ -1743,7 +1784,8 @@ class EngineManager:
                     replay = await asyncio.to_thread(archive.finish, record["stateReason"], _now(),
                         raw_sensor_archive=evidence.get("rawSensorArchive"),
                         raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
-                        collision_evidence=evidence.get("collisionEvidence"))
+                        collision_evidence=evidence.get("collisionEvidence"),
+                        dynamics_receipts=(record.get("gatewayExecution") or {}).get("dynamicsReceipts"))
                 except (OSError, ValueError, KeyError, TypeError):
                     record["replayNote"] = "CARLA replay publication failed; durable checkpoints retained"
                     if archive.wal is not None:
@@ -1758,6 +1800,8 @@ class EngineManager:
                         self._wal_progress(record, archive, published=replay is not None)
                     if replay is not None:
                         recording = replay["recording"]
+                        if "sensorFaultCoverage" in recording:
+                            record["sensorFaultCoverage"] = copy.deepcopy(recording["sensorFaultCoverage"])
                         raw_summary = recording.get("rawSensorArchive")
                         if recording.get("rawSensorArchiveError"):
                             record["rawSensorArchiveError"] = recording["rawSensorArchiveError"]
@@ -2656,6 +2700,14 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
                     "registry": copy.deepcopy(snapshot["capabilityRegistry"]),
                     "ruleSource": "frozen" if same_rule and not override else "explicit"}
     body = _evaluate_engine(definitions, dict(rule, required=required), sources)
+    fault_plan = bound_fault_plan(snapshot)
+    if fault_plan and "sensorFaultCoverage" not in body:
+        body["sensorFaultCoverage"] = unavailable_fault_coverage(fault_plan)
+        body["completeness"]["sensorFault"] = {"status": "missing", "detail": "缺少故障注入回放证据"}
+    dynamics = ((sources.get("replay") or {}).get("recording") or {}).get("dynamicsReceipts")
+    if dynamics and dynamics["stop"]["driftDetected"]:
+        notes.append("车辆质量漂移，动力学证据不可用于标定或验收")
+        body["verdict"] = "failed"
     now = _now()
     record = {
         "id": str(uuid.uuid4()),
@@ -2673,6 +2725,9 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
         "configNotes": notes,
         "required": list(required),
         "capabilityEvidence": evidence,
+        **({"dynamicsReceipts": copy.deepcopy(dynamics)} if dynamics else {}),
+        **({"bodyVelocityAngle": body["bodyVelocityAngle"]} if "bodyVelocityAngle" in body else {}),
+        **({"sensorFaultCoverage": body["sensorFaultCoverage"]} if "sensorFaultCoverage" in body else {}),
         "createdAt": now,
         "createdBy": actor_id or "system",
     }
@@ -3475,7 +3530,7 @@ async def get_replay(
         summary["simulationSnapshot"] = record["simulationSnapshot"]
     if not total and fromFrame == 0 and (record.get("recording") or {}).get("source") == "carla-gateway":
         return ok({**summary, "events": record.get("events") or [], "gaps": record.get("gaps") or [],
-                   "frames": [], "fromFrame": 0, "toFrame": -1, "totalFrames": 0})
+                   "frames": [], "bodyVelocityAngles": [], "fromFrame": 0, "toFrame": -1, "totalFrames": 0})
     if fromFrame >= total:
         raise HTTPException(
             400, f"fromFrame {fromFrame} out of range (total frames: {total})")
@@ -3486,11 +3541,14 @@ async def get_replay(
         raise HTTPException(
             400, f"page too large: at most {REPLAY_PAGE_SIZE} frames per call")
     end = min(toFrame, total - 1)
+    page = frames[fromFrame:end + 1]
+    if (record.get("recording") or {}).get("source") == "carla-gateway":
+        summary["bodyVelocityAngles"] = replay_velocity_angles(record, page)
     return ok({**summary,
                "sampleRateHz": record.get("sampleRateHz"),
                "events": record.get("events") or [],
                "gaps": record.get("gaps") or [],
-               "frames": frames[fromFrame:end + 1],
+               "frames": page,
                "fromFrame": fromFrame, "toFrame": end, "totalFrames": total})
 
 
@@ -3746,6 +3804,12 @@ async def update_resource(request: Request, resource_id: str, body: ResourceUpda
             return err(400, "; ".join(issues))
         if rec["type"] == "vehicle":
             try:
+                if "nativePhysics" in rec["config"] or "nativePhysics" in body.config:
+                    if rec["version"] != body.expectedVersion:
+                        raise ValueError("expectedVersion must match the current native mass revision")
+                    if (rec["config"].get("nativePhysics", {}).get("blueprintId") !=
+                            body.config.get("nativePhysics", {}).get("blueprintId")):
+                        raise ValueError("create a separate resource to change the native mass blueprint or model type")
                 vehicle_physics.check_profile_update(rec["config"], body.config, rec["version"], body.expectedVersion)
             except ValueError as exc:
                 return err(409, str(exc), status=409)
@@ -4041,6 +4105,13 @@ async def create_test_task(request: Request, body: TestTaskCreate):
     issues = _validate_execution_config(exec_cfg)
     if issues:
         return err(400, "; ".join(issues))
+    if "faults" in exec_cfg:
+        if not algorithm_ref or not is_sensor_rest(algorithm):
+            return err(400, "executionConfig.faults: 需要绑定原生传感器 REST 算法")
+        try:
+            validate_fault_plan(exec_cfg["faults"], algorithm["params"]["sensors"])
+        except (ValueError, KeyError, TypeError) as exc:
+            return err(400, f"executionConfig.faults: {exc}")
     if body.evaluationConfig is not None and not isinstance(body.evaluationConfig, dict):
         return err(400, "evaluationConfig: must be an object")
     now = _now()

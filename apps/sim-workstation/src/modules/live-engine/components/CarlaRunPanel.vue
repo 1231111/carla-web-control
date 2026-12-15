@@ -6,6 +6,9 @@ import type { LiveObject } from '../models/merge'
 import { algorithmLoopTiming } from '../models/algorithmLoopTiming'
 import { currentGatewaySource, fetchEngineGateway, gatewaySourceIdentity, sameGatewaySource, type EngineGatewaySession } from '../services/engineGateway'
 import CarlaReplayViewer from './CarlaReplayViewer.vue'
+import BodyVelocityReadout from './BodyVelocityReadout.vue'
+import SensorFaultEvidence from './SensorFaultEvidence.vue'
+import MassEvidence from '../../resource-library/views/MassEvidence.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
   configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null }>()
@@ -306,6 +309,18 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       <dl v-if="run?.lastBrakeDecision"><dt>制动输入帧</dt><dd>{{ run.lastBrakeDecision.frame }}</dd>
         <dt>插件返回 / 实际施加</dt><dd>{{ run.lastBrakeDecision.requested?.brake ?? '无外部输出' }} / {{ run.lastBrakeDecision.applied.brake }}</dd>
         <dt>控制策略</dt><dd>{{ run.lastBrakeDecision.policy.state }} · {{ run.lastBrakeDecision.policy.reason }}</dd></dl>
+      <p v-if="Array.isArray(run?.simulationSnapshot?.components?.resources?.value) && run.simulationSnapshot.components.resources.value.length">
+        质量档案会在初始化与停止时全制动，各使用 2–4 个独占物理帧进行写入和恢复核对。
+      </p>
+      <MassEvidence v-if="run?.gatewayExecution?.dynamicsReceipts" :evidence="run.gatewayExecution.dynamicsReceipts" />
+      <SensorFaultEvidence :plan="run?.simulationSnapshot?.components?.faults?.value"
+        :plan-hash="run?.simulationSnapshot?.components?.faults?.sha256" :input-frame="sensorDecision?.inputFrame"
+        :stopped="run?.state === 'STOPPED' || run?.state === 'FAILED'"
+        :coverage="run?.sensorFaultCoverage" :receipt="sensorDecision?.fault" />
+      <dl v-if="run?.bodyVelocityAngle">
+        <BodyVelocityReadout :sample="run.bodyVelocityAngle"
+          :clock="pending || !runSourceMatches ? null : run.gatewayExecution?.clock" />
+      </dl>
       <dl v-if="sensorDecision" data-testid="carla-sensor-algorithm-decision">
         <dt>外部传感器算法</dt><dd>{{ sensorDecisionLabels[sensorDecision.state] }}<template v-if="sensorDecision.reason"> · {{ sensorDecision.reason }}</template></dd>
         <dt>输入帧 → 确认帧</dt><dd>{{ sensorDecision.inputFrame ?? '—' }} → {{ sensorDecision.outputFrame }}</dd>

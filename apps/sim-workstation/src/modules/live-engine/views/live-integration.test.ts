@@ -93,8 +93,23 @@ describe('Vue统一真实工作站与车辆运行', () => {
     expect(signal?.aborted).toBe(false)
     finish(67)
     await flushPromises()
-    expect(liveEngineApi.createEgoIfEmpty).toHaveBeenCalledWith(empty, '123', expect.any(AbortSignal))
+    expect(liveEngineApi.createEgoIfEmpty).toHaveBeenCalledWith(empty, '123', expect.any(AbortSignal), 'vehicle.tesla.model3')
     expect(wrapper.text()).toContain('已创建自车 #67')
+    wrapper.unmount()
+  })
+  it('独立工作站显式选择 Patrol，不以选择值替代原生蓝图回读', async () => {
+    const { wrapper, live } = setup(LiveWorkstationView)
+    live.status = { ...session(), world_id: '123', ego: null }
+    await wrapper.get('[data-testid="live-controls-toggle"]').trigger('click')
+    await wrapper.get('[data-testid="live-ego-blueprint"]').setValue('vehicle.nissan.patrol')
+    expect(liveEngineApi.createEgoIfEmpty).not.toHaveBeenCalled()
+    expect(wrapper.find('[data-testid="live-ego-readback"]').exists()).toBe(false)
+    vi.mocked(liveEngineApi.createEgoIfEmpty).mockResolvedValueOnce(67)
+    await wrapper.get('[data-testid="live-create-ego"]').trigger('click')
+    expect(liveEngineApi.createEgoIfEmpty).toHaveBeenCalledWith(live.status, '123', expect.any(AbortSignal), 'vehicle.nissan.patrol')
+    live.status = { ...live.status, ego: { id: 67, type: 'vehicle.nissan.patrol' } }
+    await flushPromises()
+    expect(wrapper.get('[data-testid="live-ego-readback"]').text()).toContain('vehicle.nissan.patrol')
     wrapper.unmount()
   })
   it('真实控制页显示相同map/actor，只有点击才发送真实接口指令', async () => {
@@ -107,6 +122,22 @@ describe('Vue统一真实工作站与车辆运行', () => {
     await wrapper.get('[data-testid="live-brake"]').trigger('click'); await flushPromises()
     expect(liveEngineApi.manualControl).toHaveBeenCalledWith({ throttle: 0, steer: 0, brake: 1, reverse: false, hand_brake: false }, live.status, expect.any(AbortSignal))
     wrapper.unmount()
+  })
+  it('创建记录待核实且已观察到车辆时只开放对账和制动', async () => {
+    sessionStorage.setItem('aw-hil:ego-spawn:1001', '{}')
+    const { wrapper } = setup(LiveControlView)
+    try {
+      expect(wrapper.get('[data-testid="live-autopilot-start"]').attributes('disabled')).toBeDefined()
+      expect(wrapper.get('[data-testid="run-panel"]').attributes('inert')).toBeDefined()
+      await wrapper.get('[data-testid="live-reconcile-ego"]').trigger('click')
+      await flushPromises()
+      expect(wrapper.text()).toContain('缺少原始操作号')
+      await wrapper.get('[data-testid="live-brake"]').trigger('click')
+      await flushPromises()
+      expect(liveEngineApi.manualControl).toHaveBeenCalledExactlyOnceWith(
+        { throttle: 0, steer: 0, brake: 1, reverse: false, hand_brake: false }, expect.anything(), expect.any(AbortSignal))
+      expect(liveEngineApi.createEgoIfEmpty).not.toHaveBeenCalled()
+    } finally { wrapper.unmount(); sessionStorage.removeItem('aw-hil:ego-spawn:1001') }
   })
   it('工作站本页展开相同控制，无路由跳转/新订阅；收起保留控制组件和运行所有权', async () => {
     const { wrapper, live, release } = setup(LiveWorkstationView)

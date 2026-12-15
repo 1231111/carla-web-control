@@ -19,6 +19,8 @@ from tempfile import NamedTemporaryFile
 from typing import Any, Protocol
 
 from . import checkpoint_timing, simulation_snapshot
+from .dynamics_evidence import validate_replay_dynamics
+from .sensor_fault_evidence import fault_coverage
 
 logger = logging.getLogger(__name__)
 
@@ -138,6 +140,8 @@ class JsonFileReplayStore:
 
     def save(self, record: dict) -> None:
         simulation_snapshot.verify_replay(record)
+        validate_replay_dynamics(record)
+        fault_coverage(record)
         payload = {
             "format": REPLAY_FILE_FORMAT,
             "formatVersion": REPLAY_FILE_FORMAT_VERSION,
@@ -160,6 +164,8 @@ class JsonFileReplayStore:
         if not isinstance(record, dict) or record.get("runId") != run_id:
             raise ValueError(f"replay record is corrupt: {run_id}")
         simulation_snapshot.verify_replay(record)
+        validate_replay_dynamics(record)
+        fault_coverage(record)
         return record
 
     def list(self) -> list[dict]:

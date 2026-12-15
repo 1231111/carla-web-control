@@ -188,13 +188,12 @@ class LegacySetWeatherRequest(BaseModel):
     preset: str = "ClearNoon"
 
 
-class LegacySpawnEgoVehicleRequest(BaseModel):
-    blueprint_filter: str = "vehicle.tesla.model3"
-    autopilot: bool = False
+class LegacySpawnEgoVehicleRequest(task_controller.SpawnEgoVehicleRequest):
+    pass
 
 
 class LegacyCreateRoadTestScenarioRequest(BaseModel):
-    ego_filter: str = "vehicle.tesla.model3"
+    ego_filter: task_controller.EgoBlueprint = "vehicle.tesla.model3"
     autopilot: bool = False
     pedestrians: bool = True
     obstacles: bool = True
@@ -278,7 +277,7 @@ class ParameterizedScenarioRequest(BaseModel):
     map_name: str = ""
     weather: str = "ClearNoon"
     friction: float = Field(0.8, ge=0.1, le=0.9)
-    ego_filter: str = "vehicle.tesla.model3"
+    ego_filter: task_controller.EgoBlueprint = "vehicle.tesla.model3"
     autopilot: bool = False
     entities: list[ScenarioEntityPlacementRequest] = Field(default_factory=list)
 
@@ -1780,6 +1779,59 @@ ego_vehicle_controller.configure_dependencies(EgoVehicleControllerDependencies(
     submit_keyboard=keyboard_control.submit,
 ))
 app.include_router(ego_vehicle_controller.router)
+
+
+def read_ego_spawn_state():
+    return {
+        "world": state.world, "connectedAt": state.connected_at,
+        "controlled": bool(state.autopilot_enabled or state.ai_loop.get("enabled")),
+        "camera": state.camera, "anchor": state.camera_anchor, "collision": state.collision_sensor,
+        "actorIds": frozenset(actor.id for actor in state.actors),
+        "sensors": dict(state.sensor_actors),
+        "enabled": {kind: sensor_blueprint_id(kind) for kind, config in state.sensors.items()
+                    if kind != "camera" and config.get("enabled", True)},
+    }
+
+
+def rollback_ego_spawn(ego, before):
+    """Remove only this creation's native actors and listeners, then verify absence."""
+    world = before["world"]
+    if (state.world is not world or state.connected_at != before["connectedAt"]
+            or (state.ego is not None and state.ego is not ego)):
+        raise RuntimeError("车辆来源已变化，无法安全回滚")
+    owned = {ego.id}
+    for actor in [state.camera, state.collision_sensor, *state.sensor_actors.values()]:
+        if actor is None or actor is before["camera"]:
+            continue
+        if not actor.parent or actor.parent.id != ego.id:
+            raise RuntimeError("检测到非本次事务的设备，拒绝删除")
+        owned.add(actor.id)
+    # A failed native listener may already have dropped its registry entry.
+    owned.update(actor.id for actor in state.actors if actor.id not in before["actorIds"])
+    for actor in world.get_actors().filter("sensor.*"):
+        if actor.parent and actor.parent.id == ego.id and actor.id not in owned:
+            raise RuntimeError("自车上存在归属不明的传感器，拒绝跨事务清理")
+    if state.camera is not None and state.camera is not before["camera"]:
+        cleanup_camera()
+    cleanup_sensor_actors()
+    cleanup_actor(state.collision_sensor)
+    state.collision_sensor = state.collision_generation = None
+    cleanup_actor(ego)
+    state.actors[:] = [item for item in state.actors if item.id not in owned]
+    set_ego_vehicle(None)
+    if any(world.get_actor(actor_id) is not None for actor_id in owned):
+        raise RuntimeError("原生自车或传感器清理未确认")
+    if before["camera"] is not None and state.camera is None:
+        if not spawn_camera(attached=False):
+            raise RuntimeError("观察相机恢复失败")
+    if before["camera"] is not None:
+        camera = world.get_actor(state.camera.id)
+        if (camera is None or not camera.is_alive or not state.camera.is_listening
+                or not camera.parent or camera.parent.id != state.camera_anchor.id):
+            raise RuntimeError("观察相机恢复回读失败")
+    checkpoint_session()
+
+
 task_controller.configure_dependencies(TaskControllerDependencies(
     task_service=task_app_service,
     ensure_world=lambda: ensure_world(),
@@ -1787,6 +1839,8 @@ task_controller.configure_dependencies(TaskControllerDependencies(
     get_carla_module=lambda: carla,
     get_ego_vehicle=get_ego_vehicle,
     set_ego_vehicle=set_ego_vehicle,
+    read_spawn_state=read_ego_spawn_state,
+    rollback_spawn=rollback_ego_spawn,
     append_actor=append_runtime_actor,
     cleanup_actor=lambda actor: cleanup_actor(actor),
     cleanup_scenario_actors=lambda: cleanup_scenario_actors(),
@@ -3151,6 +3205,7 @@ def run_parameterized_scenario(command: ParameterizedScenarioRequest):
     world = ensure_world()
     if not world or carla is None:
         return {"ok": False, "error": state.last_error or "CARLA 世界未连接"}
+    task_controller.require_settled_spawn(world)
     try:
         if command.map_name and command.map_name != state.last_map:
             load_result = load_map_sync(LegacyLoadMapRequest(town=command.map_name))
@@ -3159,8 +3214,6 @@ def run_parameterized_scenario(command: ParameterizedScenarioRequest):
             world = ensure_world()
         set_weather_value(command.weather)
         cleanup_scenario_actors()
-        cleanup_actor(state.ego)
-        state.ego = None
         ego_result = spawn_vehicle(LegacySpawnEgoVehicleRequest(blueprint_filter=command.ego_filter, autopilot=command.autopilot))
         if not ego_result.get("ok"):
             return ego_result
@@ -4531,27 +4584,24 @@ def _pick_best_spawn_point(world, spawn_points):
 
 
 @app.post("/api/legacy/spawn")
-@mutation_gate.protect(allow_safety=True)
+@mutation_gate.protect
 def spawn_vehicle(command: LegacySpawnEgoVehicleRequest):
     world = ensure_world()
     if not world or carla is None:
         return {"ok": False, "error": state.last_error}
+    task_controller.require_settled_spawn(world)
     try:
-        cleanup_actor(state.ego)
-        state.ego = None
-        state.emergency_stop_active = False
-        state.emergency_stop_reason = ""
-        state.emergency_stop_actor = None
-        state.collision_release_actor = None
-        state.collision_release_until = 0.0
-        mutation_gate.clear_safety()
         blueprints = world.get_blueprint_library().filter(command.blueprint_filter)
-        if not blueprints:
-            blueprints = world.get_blueprint_library().filter("vehicle.*")
+        if len(blueprints) != 1 or blueprints[0].id != command.blueprint_filter:
+            return {"ok": False, "error": "指定车辆蓝图不可用，禁止自动替换车型"}
         blueprint = blueprints[0]
         if blueprint.has_attribute("role_name"):
             blueprint.set_attribute("role_name", "hero")
         spawn_points = world.get_map().get_spawn_points()
+        if not spawn_points:
+            return {"ok": False, "error": "没有可用的车辆生成点"}
+        cleanup_actor(state.ego)
+        state.ego = None
         ego = None
         # 优先选择「前方道路笔直 + 有斑马线 + 有红绿灯」的 spawn point，
         # 让右侧点云视图能清晰还原 CARLA 世界的道路结构（而非随机停在弯道/无标线处）。
@@ -4591,11 +4641,12 @@ def spawn_vehicle(command: LegacySpawnEgoVehicleRequest):
 
 
 @app.post("/api/legacy/scenario/standard-road")
-@mutation_gate.protect(allow_safety=True)
+@mutation_gate.protect
 def create_legacy_standard_road_scenario(command: LegacyCreateRoadTestScenarioRequest):
     world = ensure_world()
     if not world or carla is None:
         return {"ok": False, "error": state.last_error}
+    task_controller.require_settled_spawn(world)
     try:
         scenario_spec = task_app_service.build_standard_road_test_spec(
             ego_filter=command.ego_filter,

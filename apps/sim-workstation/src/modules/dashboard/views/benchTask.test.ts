@@ -7,6 +7,7 @@ import { fakeEvaluationRule, fakeManagedResource, fakeRunRecord, fakeTestTask } 
 import { useCatalogue } from '../../../app/stores/catalogue'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import { candidate, type TaskSelection } from '../models/benchTask'
+import { readFault } from '../models/sensorFault'
 import { type ScenarioVersion } from '../../simulation/models/scene'
 import BenchDeck from './BenchDeck.vue'
 
@@ -228,5 +229,194 @@ describe('工作台草稿、任务和 Run 绑定', () => {
     expect(control('已校验版本').text()).not.toContain('v0')
     expect(api.createTestTask).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+})
+
+describe('工作台单车传感器故障', () => {
+  const sensor = { kind: 'radar', sensorId: 37, parentId: source.egoId, generation: 2 }
+  const plan = { schemaVersion: 'aw-hil.sensor-fault/1', kind: 'radar', effect: 'range',
+    maxRangeM: 32.5, startStep: 7, length: 3 }
+  function setupFault(requested: Record<string, unknown> & { kind: string } = plan) {
+    const executionConfig = { ...task.executionConfig, faults: requested }
+    const selected = { ...task, executionConfig }
+    const channel = { ...sensor, kind: requested.kind }
+    const native = { ...version, snapshot: { ...version.snapshot, ego: { actorId: source.egoId }, nativeSensors: [channel] } }
+    vi.mocked(api.listScenarioVersions).mockResolvedValue({ versions: [native as unknown as ScenarioVersion] })
+    vi.mocked(api.createTestTask).mockResolvedValue(selected)
+    vi.mocked(api.getTestTask).mockResolvedValue(selected)
+    const result = report()
+    const binding = result.binding!
+    binding.algorithm!.snapshot = { params: { runtime: 'carla-sensor-rest/v1', sensors: [requested.kind] } }
+    binding.gateway = { ...gateway, sensors: [channel] }
+    result.checks.push({ name: 'gateway_algorithm_sensors', passed: true, detail: 'ok' })
+    const parts = binding.simulationSnapshot!.components
+    parts.task.value = { ...(parts.task.value as object), executionConfig }
+    parts.faults = { ...parts.task, kind: 'faults', sha256: hash, value: requested }
+    parts.execution = { ...parts.task, value: { sensorAlgorithmKinds: [requested.kind] } }
+    parts.sensors = { ...parts.task, value: { nativeSensors: [channel] } }
+    vi.mocked(api.getTestTaskPreflight).mockResolvedValue(result)
+    const run = fakeRunRecord({ id: 'run', taskId: selected.id, state: 'CREATED', executionTarget: 'carla-gateway',
+      scenarioId: 'scene', versionId: 'ver-1', algorithmVersionId: selected.algorithmVersionId,
+      simulationSnapshot: binding.simulationSnapshot, executionBinding: { ...binding, simulationSnapshotHash: hash } })
+    vi.mocked(api.createGatewayRun).mockResolvedValue(run)
+    vi.mocked(api.getGatewayRun).mockResolvedValue(run)
+    return { parts, result, binding, run, executionConfig }
+  }
+  it('原生通道与步数合规才可保存，确认任务和 Run 均保留同一故障计划', async () => {
+    const { executionConfig } = setupFault()
+    const { wrapper, prepare, control, click, button } = await show()
+    await prepare()
+    await click('传感器')
+    await control('故障类型').setValue('range')
+    await control('故障通道').setValue('lidar')
+    await control('量程上限').setValue('32.5')
+    expect(wrapper.text()).toContain('未绑定所选传感器')
+    expect(button('预览草稿').attributes('disabled')).toBeDefined()
+    await control('故障通道').setValue('radar')
+    await control('起始步').setValue('239')
+    await control('持续步数').setValue('3')
+    expect(wrapper.text()).toContain('末步不可超过')
+    await control('起始步').setValue('7')
+    await click('预览草稿')
+    expect(wrapper.text()).toContain('毫米波雷达 · 量程衰减 · 第 7 步起，持续 3 步 · 上限 32.5 m')
+    await click('应用到新任务')
+    expect(vi.mocked(api.createTestTask).mock.calls[0][0].executionConfig).toEqual(executionConfig)
+    await click('只读预检')
+    await click('创建绑定 Run')
+    expect(api.getTestTaskPreflight).toHaveBeenCalledTimes(2)
+    expect(api.getGatewayRun).toHaveBeenCalledOnce()
+    expect(wrapper.text()).toContain('已回读 Run')
+    expect(api.initializeGatewayRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it.each([
+    ['delay', 'radar', '交付延迟', 'delayMs', '40', '整组输入延后 40 ms，截止时间不变'],
+    ['freeze', 'lidar', '', '', '', '使用当前步观测时钟'],
+    ['distortion', 'radar', '径向距离倍率', 'rangeScale', '0.5', '径向距离 × 0.5'],
+    ['soiling', 'lidar', '反射强度保留比例', 'transmission', '0', '全视场反射强度 × 0'],
+  ])('隔离注入 %s 从工作台编辑到任务和 Run 回读，不带入上一种故障参数', async (effect, kind, field, key, value, expected) => {
+    const { executionConfig } = setupFault({ schemaVersion: plan.schemaVersion, kind, effect, startStep: 2,
+      length: 8, ...(key ? { [key]: Number(value) } : {}) })
+    const { wrapper, prepare, control, click, button } = await show()
+    await prepare()
+    await click('传感器')
+    await control('故障类型').setValue('range')
+    await control('量程上限').setValue('10')
+    await control('故障类型').setValue(effect)
+    await control('故障通道').setValue(kind)
+    if (effect === 'soiling') {
+      expect(control('故障通道').get('option[value="radar"]').attributes('disabled')).toBeDefined()
+    }
+    if (effect === 'freeze') {
+      expect((control('起始步').element as HTMLInputElement).value).toBe('2')
+      await control('起始步').setValue('1')
+    }
+    expect(button('预览草稿').attributes('disabled')).toBeDefined()
+    if (field) await control(field).setValue(value)
+    await control('起始步').setValue('2')
+    await control('持续步数').setValue('8')
+    await click('预览草稿')
+    expect(wrapper.text()).toContain('非传感器实测故障')
+    expect(wrapper.text()).toContain(expected)
+    await click('应用到新任务')
+    expect(vi.mocked(api.createTestTask).mock.calls[0][0].executionConfig).toEqual(executionConfig)
+    await click('只读预检')
+    await click('创建绑定 Run')
+    expect(wrapper.text()).toContain('已回读 Run')
+    expect(api.getGatewayRun).toHaveBeenCalledOnce()
+    expect(api.initializeGatewayRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('严格限制整组延迟、冻结起始步、畸变倍率和脏污适用通道', () => {
+    const base = { schemaVersion: plan.schemaVersion, kind: 'lidar', startStep: 2, length: 2 }
+    for (const changes of [
+      ...[0, 41, 1.1, '1', null, NaN].map(delayMs => ({ effect: 'delay', delayMs })),
+      ...[0.4999, 1, 1.51, '0.6', Infinity, NaN].map(rangeScale => ({ effect: 'distortion', rangeScale })),
+      ...[-0.01, 1, '0', Infinity, NaN].map(transmission => ({ effect: 'soiling', transmission })),
+      { effect: 'soiling', kind: 'radar', transmission: 0.3 }, { effect: 'freeze', startStep: 1 },
+      { effect: 'freeze', maxRangeM: 10 }, { effect: 'delay', halfAngleDeg: 18 },
+    ]) expect(() => readFault({ ...base, ...changes })).toThrow()
+    expect(readFault({ ...base, effect: 'delay', delayMs: 1 }).effect).toBe('delay')
+    expect(readFault({ ...base, effect: 'distortion', rangeScale: 1.5 }).effect).toBe('distortion')
+    expect(readFault({ ...base, effect: 'soiling', transmission: 0.999 }).effect).toBe('soiling')
+  })
+  it('还原任务显示真实计划，隔离开关未开、注入配置或设备身份漂移阻断预检', async () => {
+    const { parts, result, binding } = setupFault()
+    const { wrapper, click } = await show('/?taskId=task-1')
+    expect(wrapper.text()).toContain('量程衰减 · 第 7 步起')
+    result.checks[1] = { name: 'simulation_snapshot', passed: false, detail: '仅允许在显式启用的隔离测试环境中执行' }
+    await click('只读预检')
+    expect(wrapper.text()).toContain('仅允许在显式启用')
+    result.checks[1].passed = true
+    parts.faults.value = { ...plan, startStep: 2 }
+    await click('只读预检')
+    expect(wrapper.text()).toContain('传感器故障计划、算法输入与原生传感器身份不一致')
+    parts.faults.value = plan
+    binding.gateway!.sensors = [{ ...sensor, generation: 3 }]
+    await click('只读预检')
+    expect(wrapper.text()).toContain('传感器故障计划、算法输入与原生传感器身份不一致')
+    expect(api.createGatewayRun).not.toHaveBeenCalled()
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('写入后故障计划摘要变化，保留只读对账并禁止重发', async () => {
+    const { run } = setupFault()
+    const changed = structuredClone(run)
+    changed.simulationSnapshot!.components.faults.sha256 = 'c'.repeat(64)
+    vi.mocked(api.getGatewayRun).mockResolvedValueOnce(changed)
+    const { wrapper, click } = await show('/?taskId=task-1')
+    await click('只读预检')
+    await click('创建绑定 Run')
+    expect(wrapper.text()).toContain('Run 传感器故障计划或设备与预检结果不一致')
+    await click('只读核对')
+    expect(wrapper.text()).toContain('已回读 Run')
+    expect(api.createGatewayRun).toHaveBeenCalledOnce()
+    wrapper.unmount()
+  })
+  it('复检发现独立故障摘要变化，即使总摘要未更新也不发送创建请求', async () => {
+    const { parts } = setupFault()
+    const { wrapper, click } = await show('/?taskId=task-1')
+    await click('只读预检')
+    parts.faults.sha256 = 'd'.repeat(64)
+    await click('创建绑定 Run')
+    expect(wrapper.text()).toContain('预检后配置发生变化')
+    expect(api.createGatewayRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('失灵和丢帧锁定单步，遮挡角度必填，取消后不继续携带故障', async () => {
+    setupFault()
+    const { wrapper, prepare, control, click, button } = await show()
+    await prepare()
+    await click('传感器')
+    await control('故障类型').setValue('occlusion')
+    await control('故障通道').setValue('radar')
+    expect(button('预览草稿').attributes('disabled')).toBeDefined()
+    await control('遮挡半角').setValue('30')
+    await control('持续步数').setValue('10')
+    await click('预览草稿')
+    expect(wrapper.text()).toContain('前方 ±30°')
+    await click('返回编辑')
+    for (const effect of ['failure', 'drop']) {
+      await control('故障类型').setValue(effect)
+      expect(control('持续步数').attributes('disabled')).toBeDefined()
+      expect((control('持续步数').element as HTMLInputElement).value).toBe('1')
+      expect(wrapper.text()).toContain('全制动并锁停')
+    }
+    await click('取消')
+    await control('配置传感器').trigger('click')
+    expect((control('故障类型').element as HTMLSelectElement).value).toBe('')
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+  it('严格拒绝单位或结构无效、未知故障、不适用参数与非法步数', () => {
+    for (const changes of [{ effect: 'other' }, { effect: 'failure', length: 1 }, { kind: 'camera' },
+      { maxRangeM: '3' }, { maxRangeM: NaN }, { maxRangeM: 1001 }, { maxRangeM: 0 },
+      { startStep: 0 }, { startStep: 1.2 }, { length: 0 }, { startStep: 239, length: 2 }, { extra: 1 }]) {
+      expect(() => readFault({ ...plan, ...changes })).toThrow()
+    }
+    const { maxRangeM: _, ...base } = plan
+    expect(() => readFault({ ...base, effect: 'occlusion', halfAngleDeg: 181 })).toThrow()
+    expect(() => readFault({ ...base, effect: 'drop' })).toThrow()
+    expect(readFault({ ...base, effect: 'failure', startStep: 239, length: 1 }).length).toBe(1)
   })
 })

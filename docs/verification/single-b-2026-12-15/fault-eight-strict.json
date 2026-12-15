@@ -1,0 +1,1324 @@
+{
+  "schemaVersion": "1.0",
+  "rendering": "NullRHI",
+  "simulationStepSeconds": 0.05,
+  "scope": "Isolated real LiDAR and radar, with a deterministic external test service",
+  "archiveMode": "strict",
+  "passed": true,
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 5988151296,
+    "observedLiveOwnersAtStart": [],
+    "samples": [
+      {
+        "elapsedSec": 0.094,
+        "availablePhysicalBytes": 11751563264,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 4.172,
+        "availablePhysicalBytes": 6607327232,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 9.172,
+        "availablePhysicalBytes": 6751166464,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 13.281,
+        "availablePhysicalBytes": 7049506816,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 17.406,
+        "availablePhysicalBytes": 6343245824,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 21.515,
+        "availablePhysicalBytes": 5988151296,
+        "liveOwners": []
+      }
+    ]
+  },
+  "stage": "complete",
+  "clientWorkersRequested": 2,
+  "isolatedPriority": {
+    "requested": "default",
+    "before": 32,
+    "atStart": 32,
+    "atStop": 32
+  },
+  "engineVersion": "1.0",
+  "enginePid": 12984,
+  "worldId": "7643069279993583995",
+  "ports": [
+    24840,
+    24841,
+    24842,
+    24843,
+    24844,
+    24845
+  ],
+  "algorithmHttp": "keep-alive",
+  "vehicle": "vehicle.tesla.model3",
+  "egoControlFixture": "constant throttle",
+  "leadDistanceM": 16,
+  "gatewayCapacity": {
+    "commandLedger": 2048,
+    "kernelReceipts": 512
+  },
+  "faultRuns": {
+    "failure": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "lidar",
+        "effect": "failure",
+        "startStep": 2,
+        "length": 1
+      },
+      "passed": true,
+      "runId": "69b21cbe-b6dc-4e53-b803-b6c3e94ccade",
+      "recordId": "0aedf66e-3dd0-4477-8922-bf65dfb29d00",
+      "frames": [
+        3037,
+        3038,
+        3039
+      ],
+      "event": {
+        "planSha256": "c2d44c418158f9032ea0443d7f28841e2200b151087332ae8e9f46b52516f7bf",
+        "kind": "lidar",
+        "effect": "failure",
+        "step": 2,
+        "original": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 3038,
+          "timestamp": 4.483555197715759,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.22711355984210968,
+              "roll": -0.621286928653717,
+              "x": -27.84446144104004,
+              "y": -57.80556106567383,
+              "yaw": 0.596123456954956,
+              "z": 2.3399603366851807
+            }
+          },
+          "bytes": 11584,
+          "sha256": "b0bacd809c79f3f1f222529bd87da7bec7c50b5cfd6b2aa69dc2f9e7ea0e5001"
+        },
+        "injected": null
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 1,
+        "safeStopFrames": 1,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "3ef80e0432ca537658ae55179e22ac96694a685cf322d993bcafd5c306fea499",
+      "expectedStops": 1,
+      "independentRawCheck": true,
+      "httpInputs": 1,
+      "taskEvidence": {
+        "taskId": "90e90332-6a43-46bf-9b6a-b8fe31aecc74",
+        "recoveredRun": {
+          "simulationSnapshotHash": "2151fff59a30c5cb34f3fe556d15d73622bb360e42deded43958c1a09d223345",
+          "runId": "69b21cbe-b6dc-4e53-b803-b6c3e94ccade",
+          "state": "STOPPED",
+          "scenarioId": "34864194-9f8c-42f2-af1a-805a15f98960",
+          "dataStatus": "incomplete",
+          "frames": 3,
+          "simulationTime": 0.150000002,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "lidar",
+            "effect": "failure",
+            "startStep": 2,
+            "length": 1
+          },
+          "planSha256": "c2d44c418158f9032ea0443d7f28841e2200b151087332ae8e9f46b52516f7bf",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 0,
+          "unchangedSteps": 0,
+          "interceptedSteps": 1,
+          "deliveredSteps": 0,
+          "safeStopSteps": 1,
+          "evidenceSha256": "e2749f010ff0d3558ea2929d8a294def3e424a6aab4a7282096a27397f998697"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 3,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 3,
+          "lowLongitudinalFrames": 0,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "09f748cc-05e4-4a21-92c0-3e418a2fb3a4",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "2151fff59a30c5cb34f3fe556d15d73622bb360e42deded43958c1a09d223345",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "drop": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "radar",
+        "effect": "drop",
+        "startStep": 2,
+        "length": 1
+      },
+      "passed": true,
+      "runId": "fa864c71-a3ba-457d-8528-961e766d03f7",
+      "recordId": "fb6feb2d-35e8-49f9-a30b-51189d6bf084",
+      "frames": [
+        3314,
+        3315,
+        3316
+      ],
+      "event": {
+        "planSha256": "6a42a06391b5b7e9b301894b4203ba6bc92bc415778a0643ed4e6b8519e6b1a0",
+        "kind": "radar",
+        "effect": "drop",
+        "step": 2,
+        "original": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 3315,
+          "timestamp": 5.183029800653458,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.2272610366344452,
+              "roll": -0.6218454241752625,
+              "x": -25.840351104736328,
+              "y": -57.772789001464844,
+              "yaw": 0.5961161851882935,
+              "z": 1.2467013597488403
+            }
+          },
+          "bytes": 1264,
+          "sha256": "e0348d263574b0bb0b3392051f8dc70040c444c494af4766dd4ae60664690999"
+        },
+        "injected": null
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 1,
+        "safeStopFrames": 1,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "0e5191da75188fd828094ed74ea3dc4ec61122f0388fa51a1568c4cd74dd4da8",
+      "expectedStops": 1,
+      "independentRawCheck": true,
+      "httpInputs": 1,
+      "taskEvidence": {
+        "taskId": "8c447540-3049-4b36-9a5d-88d2ae0c1b92",
+        "recoveredRun": {
+          "simulationSnapshotHash": "19a8d592223f382df4c165b0366966910151e5917b6144d99dd2580ae4516699",
+          "runId": "fa864c71-a3ba-457d-8528-961e766d03f7",
+          "state": "STOPPED",
+          "scenarioId": "7a071b20-bd75-4aac-9eb5-629bf5bdf148",
+          "dataStatus": "incomplete",
+          "frames": 3,
+          "simulationTime": 0.150000002,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "radar",
+            "effect": "drop",
+            "startStep": 2,
+            "length": 1
+          },
+          "planSha256": "6a42a06391b5b7e9b301894b4203ba6bc92bc415778a0643ed4e6b8519e6b1a0",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 0,
+          "unchangedSteps": 0,
+          "interceptedSteps": 1,
+          "deliveredSteps": 0,
+          "safeStopSteps": 1,
+          "evidenceSha256": "ef7f61577ea21f04d8f2744daed56720ff3704e8d1b1a83674a53a7228dce7b9"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 3,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 3,
+          "lowLongitudinalFrames": 0,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "10083f48-5f80-4bfe-95f1-35e769bc86ab",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "19a8d592223f382df4c165b0366966910151e5917b6144d99dd2580ae4516699",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "range": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "lidar",
+        "effect": "range",
+        "startStep": 2,
+        "length": 1,
+        "maxRangeM": 5.0
+      },
+      "passed": true,
+      "runId": "73745e10-0d2c-4fd1-aede-3d6f020e39ef",
+      "recordId": "3015ac94-dae3-41ec-9a58-e304e8362dc7",
+      "frames": [
+        3712,
+        3713,
+        3714,
+        3715
+      ],
+      "event": {
+        "planSha256": "dd4fb77fe9015ff1a8853190cd797941eb7adfc920b47f6cbeade2459d5ded66",
+        "kind": "lidar",
+        "effect": "range",
+        "step": 2,
+        "original": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 3713,
+          "timestamp": 6.012174606323242,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.22732752561569214,
+              "roll": -0.6222102046012878,
+              "x": -27.844465255737305,
+              "y": -57.80559539794922,
+              "yaw": 0.596110999584198,
+              "z": 2.338083505630493
+            }
+          },
+          "bytes": 11616,
+          "sha256": "5dabcfe43d1634f6dc0c2775f42afc6ebae57dfbf1b0ceb96d38f55169fd13f9"
+        },
+        "injected": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 3713,
+          "timestamp": 6.012174606323242,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.22732752561569214,
+              "roll": -0.6222102046012878,
+              "x": -27.844465255737305,
+              "y": -57.80559539794922,
+              "yaw": 0.596110999584198,
+              "z": 2.338083505630493
+            }
+          },
+          "bytes": 64,
+          "sha256": "155391cfc1298b61691f7baec4e23c0a3e93d28fc96ea803532fbb5fe2919c24"
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 3,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "c184058260e750ca54b27bf4948426f07b1c847696de55cdfce9664d8d0216ed",
+      "expectedStops": 0,
+      "independentRawCheck": true,
+      "httpInputs": 3,
+      "taskEvidence": {
+        "taskId": "60722af0-c11d-466c-89c3-4b8cbdb04379",
+        "recoveredRun": {
+          "simulationSnapshotHash": "610e6fd5fab01227cba268b8d5b13a604edefe60abc2905dad7c2c9b63218bd5",
+          "runId": "73745e10-0d2c-4fd1-aede-3d6f020e39ef",
+          "state": "STOPPED",
+          "scenarioId": "e338d520-d790-41c1-a792-56cd659c9a8f",
+          "dataStatus": "complete",
+          "frames": 4,
+          "simulationTime": 0.200000003,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "lidar",
+            "effect": "range",
+            "startStep": 2,
+            "length": 1,
+            "maxRangeM": 5.0
+          },
+          "planSha256": "dd4fb77fe9015ff1a8853190cd797941eb7adfc920b47f6cbeade2459d5ded66",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 1,
+          "unchangedSteps": 0,
+          "interceptedSteps": 0,
+          "deliveredSteps": 1,
+          "safeStopSteps": 0,
+          "evidenceSha256": "906e836e749d2637e5962be43ba7272a1ddab45491fb768b6171c79f20ad55d4"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 4,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 2,
+          "lowLongitudinalFrames": 2,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "f63f2a28-ca81-48ff-ae22-f51423af2b9a",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "610e6fd5fab01227cba268b8d5b13a604edefe60abc2905dad7c2c9b63218bd5",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "occlusion": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "radar",
+        "effect": "occlusion",
+        "startStep": 2,
+        "length": 1,
+        "halfAngleDeg": 30.0
+      },
+      "passed": true,
+      "runId": "e9b31563-ddea-4721-9f21-5f5dc1e81278",
+      "recordId": "d38f6b48-af4c-4cac-86f8-de5ed9173512",
+      "frames": [
+        4268,
+        4269,
+        4270,
+        4271
+      ],
+      "event": {
+        "planSha256": "5961201884018acfc0f3b2ab75e9e244af69a2f21abf60852cf169ee154959c3",
+        "kind": "radar",
+        "effect": "occlusion",
+        "step": 2,
+        "original": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 4269,
+          "timestamp": 6.970644615590572,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.21252793073654175,
+              "roll": -0.6237660050392151,
+              "x": -25.812118530273438,
+              "y": -57.772560119628906,
+              "yaw": 0.5951378345489502,
+              "z": 1.245313286781311
+            }
+          },
+          "bytes": 1360,
+          "sha256": "c931fff2d356ce867d1ef6676fcc712c0c0eb679a2c707046ebf0af828591b40"
+        },
+        "injected": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 4269,
+          "timestamp": 6.970644615590572,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.21252793073654175,
+              "roll": -0.6237660050392151,
+              "x": -25.812118530273438,
+              "y": -57.772560119628906,
+              "yaw": 0.5951378345489502,
+              "z": 1.245313286781311
+            }
+          },
+          "bytes": 0,
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 3,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "33e34e6fa4d64f9d5a52d2477309a206de5c448c78394f26b38813132a1462d8",
+      "expectedStops": 0,
+      "independentRawCheck": true,
+      "httpInputs": 3,
+      "taskEvidence": {
+        "taskId": "ec3984e8-8306-4bb0-9910-81609ea08ed2",
+        "recoveredRun": {
+          "simulationSnapshotHash": "21d7a50b682cfb8b0c7a0e4e3f4b7641cfaec391503e251ed420cba209e7953f",
+          "runId": "e9b31563-ddea-4721-9f21-5f5dc1e81278",
+          "state": "STOPPED",
+          "scenarioId": "fddaf30b-0d02-4d1b-a629-334fa0d0bbc7",
+          "dataStatus": "complete",
+          "frames": 4,
+          "simulationTime": 0.200000003,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "radar",
+            "effect": "occlusion",
+            "startStep": 2,
+            "length": 1,
+            "halfAngleDeg": 30.0
+          },
+          "planSha256": "5961201884018acfc0f3b2ab75e9e244af69a2f21abf60852cf169ee154959c3",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 1,
+          "unchangedSteps": 0,
+          "interceptedSteps": 0,
+          "deliveredSteps": 1,
+          "safeStopSteps": 0,
+          "evidenceSha256": "37ce2f5a3783060ec28363ab49fe4b4444482e30296c09353e1f6b53fb637878"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 4,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 2,
+          "lowLongitudinalFrames": 2,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "ae68b8b4-6e67-4d41-97e2-4fc2ea95c985",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "21d7a50b682cfb8b0c7a0e4e3f4b7641cfaec391503e251ed420cba209e7953f",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "freeze": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "lidar",
+        "effect": "freeze",
+        "startStep": 2,
+        "length": 2
+      },
+      "passed": true,
+      "runId": "7cbf09ca-9d83-4480-8fd6-f9ab0e2e0a1a",
+      "recordId": "47427b39-c3d4-4373-8b90-4814f1004a96",
+      "heldEvents": [
+        {
+          "planSha256": "c4b3d643e346e08214fbae4e0c1b7d1338cb8c0ecd6851b8ebac766990d7e575",
+          "kind": "lidar",
+          "effect": "freeze",
+          "step": 2,
+          "original": {
+            "kind": "lidar",
+            "sensorId": 27,
+            "parentId": 25,
+            "generation": 1,
+            "frame": 4587,
+            "timestamp": 7.852745920419693,
+            "metadata": {
+              "channels": 16,
+              "format": "carla-lidar-xyzi-f32le",
+              "transform": {
+                "pitch": 0.208669051527977,
+                "roll": -0.6250001192092896,
+                "x": -27.78783416748047,
+                "y": -57.80510330200195,
+                "yaw": 0.5939763784408569,
+                "z": 2.337904930114746
+              }
+            },
+            "bytes": 11056,
+            "sha256": "aec39b13a1d0469943d93c825bfb659cb4f5ed0f8549d1eb35614a8d28066166"
+          },
+          "injected": {
+            "kind": "lidar",
+            "sensorId": 27,
+            "parentId": 25,
+            "generation": 1,
+            "frame": 4587,
+            "timestamp": 7.852745920419693,
+            "metadata": {
+              "channels": 16,
+              "format": "carla-lidar-xyzi-f32le",
+              "transform": {
+                "pitch": 0.208669051527977,
+                "roll": -0.6250001192092896,
+                "x": -27.78783416748047,
+                "y": -57.80510330200195,
+                "yaw": 0.5939763784408569,
+                "z": 2.337904930114746
+              }
+            },
+            "bytes": 11728,
+            "sha256": "e6609b2e6327c0d5866a8a3a3afe786358476e0394dfd8e4df4ced813cbd3430"
+          },
+          "source": {
+            "kind": "lidar",
+            "sensorId": 27,
+            "parentId": 25,
+            "generation": 1,
+            "frame": 4586,
+            "timestamp": 7.802745919674635,
+            "metadata": {
+              "channels": 16,
+              "format": "carla-lidar-xyzi-f32le",
+              "transform": {
+                "pitch": 0.208669051527977,
+                "roll": -0.6250001192092896,
+                "x": -27.78783416748047,
+                "y": -57.80510330200195,
+                "yaw": 0.5939763784408569,
+                "z": 2.337904930114746
+              }
+            },
+            "bytes": 11728,
+            "sha256": "e6609b2e6327c0d5866a8a3a3afe786358476e0394dfd8e4df4ced813cbd3430"
+          }
+        },
+        {
+          "planSha256": "c4b3d643e346e08214fbae4e0c1b7d1338cb8c0ecd6851b8ebac766990d7e575",
+          "kind": "lidar",
+          "effect": "freeze",
+          "step": 3,
+          "original": {
+            "kind": "lidar",
+            "sensorId": 27,
+            "parentId": 25,
+            "generation": 1,
+            "frame": 4588,
+            "timestamp": 7.902745921164751,
+            "metadata": {
+              "channels": 16,
+              "format": "carla-lidar-xyzi-f32le",
+              "transform": {
+                "pitch": 0.2457873374223709,
+                "roll": -0.6254284977912903,
+                "x": -27.785404205322266,
+                "y": -57.80509567260742,
+                "yaw": 0.5936539769172668,
+                "z": 2.3379478454589844
+              }
+            },
+            "bytes": 11776,
+            "sha256": "c937cb2de82ff71f00f77f8a63c5357d214600919646374b54d104d460a69983"
+          },
+          "injected": {
+            "kind": "lidar",
+            "sensorId": 27,
+            "parentId": 25,
+            "generation": 1,
+            "frame": 4588,
+            "timestamp": 7.902745921164751,
+            "metadata": {
+              "channels": 16,
+              "format": "carla-lidar-xyzi-f32le",
+              "transform": {
+                "pitch": 0.208669051527977,
+                "roll": -0.6250001192092896,
+                "x": -27.78783416748047,
+                "y": -57.80510330200195,
+                "yaw": 0.5939763784408569,
+                "z": 2.337904930114746
+              }
+            },
+            "bytes": 11728,
+            "sha256": "e6609b2e6327c0d5866a8a3a3afe786358476e0394dfd8e4df4ced813cbd3430"
+          },
+          "source": {
+            "kind": "lidar",
+            "sensorId": 27,
+            "parentId": 25,
+            "generation": 1,
+            "frame": 4586,
+            "timestamp": 7.802745919674635,
+            "metadata": {
+              "channels": 16,
+              "format": "carla-lidar-xyzi-f32le",
+              "transform": {
+                "pitch": 0.208669051527977,
+                "roll": -0.6250001192092896,
+                "x": -27.78783416748047,
+                "y": -57.80510330200195,
+                "yaw": 0.5939763784408569,
+                "z": 2.337904930114746
+              }
+            },
+            "bytes": 11728,
+            "sha256": "e6609b2e6327c0d5866a8a3a3afe786358476e0394dfd8e4df4ced813cbd3430"
+          }
+        }
+      ],
+      "frames": [
+        4586,
+        4587,
+        4588,
+        4589,
+        4590
+      ],
+      "event": {
+        "planSha256": "c4b3d643e346e08214fbae4e0c1b7d1338cb8c0ecd6851b8ebac766990d7e575",
+        "kind": "lidar",
+        "effect": "freeze",
+        "step": 2,
+        "original": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 4587,
+          "timestamp": 7.852745920419693,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.208669051527977,
+              "roll": -0.6250001192092896,
+              "x": -27.78783416748047,
+              "y": -57.80510330200195,
+              "yaw": 0.5939763784408569,
+              "z": 2.337904930114746
+            }
+          },
+          "bytes": 11056,
+          "sha256": "aec39b13a1d0469943d93c825bfb659cb4f5ed0f8549d1eb35614a8d28066166"
+        },
+        "injected": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 4587,
+          "timestamp": 7.852745920419693,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.208669051527977,
+              "roll": -0.6250001192092896,
+              "x": -27.78783416748047,
+              "y": -57.80510330200195,
+              "yaw": 0.5939763784408569,
+              "z": 2.337904930114746
+            }
+          },
+          "bytes": 11728,
+          "sha256": "e6609b2e6327c0d5866a8a3a3afe786358476e0394dfd8e4df4ced813cbd3430"
+        },
+        "source": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 4586,
+          "timestamp": 7.802745919674635,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.208669051527977,
+              "roll": -0.6250001192092896,
+              "x": -27.78783416748047,
+              "y": -57.80510330200195,
+              "yaw": 0.5939763784408569,
+              "z": 2.337904930114746
+            }
+          },
+          "bytes": 11728,
+          "sha256": "e6609b2e6327c0d5866a8a3a3afe786358476e0394dfd8e4df4ced813cbd3430"
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 4,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "26bf661f26eee205d1fbfb563139e94e1c6b41f5e1f6b1681a3af2c4d2f96013",
+      "expectedStops": 0,
+      "independentRawCheck": true,
+      "httpInputs": 4,
+      "taskEvidence": {
+        "taskId": "44afa8a5-7b0f-4dac-8579-bda9f6515698",
+        "recoveredRun": {
+          "simulationSnapshotHash": "943f10b65bcaccb479460c287df87e37673fc9231ff911dc2fa9eb8b10720212",
+          "runId": "7cbf09ca-9d83-4480-8fd6-f9ab0e2e0a1a",
+          "state": "STOPPED",
+          "scenarioId": "679fb310-adc8-4436-ae94-9d92bbc55a1e",
+          "dataStatus": "complete",
+          "frames": 5,
+          "simulationTime": 0.250000004,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "lidar",
+            "effect": "freeze",
+            "startStep": 2,
+            "length": 2
+          },
+          "planSha256": "c4b3d643e346e08214fbae4e0c1b7d1338cb8c0ecd6851b8ebac766990d7e575",
+          "status": "verified",
+          "scheduledSteps": 2,
+          "reachedSteps": 2,
+          "observedSteps": 2,
+          "missingSteps": 0,
+          "changedSteps": 2,
+          "unchangedSteps": 0,
+          "interceptedSteps": 0,
+          "deliveredSteps": 2,
+          "safeStopSteps": 0,
+          "evidenceSha256": "4f74ea176f2db493a9a8e58a8024cce5275d2a9e4ea1df437145bff398187c14"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 5,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 2,
+          "lowLongitudinalFrames": 3,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "e7c9dc04-f9c6-4d35-a3c6-d26cca0b3f1d",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "943f10b65bcaccb479460c287df87e37673fc9231ff911dc2fa9eb8b10720212",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "delay": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "radar",
+        "effect": "delay",
+        "startStep": 2,
+        "length": 1,
+        "delayMs": 8
+      },
+      "passed": true,
+      "runId": "fcc5aca1-4ead-4b7d-af05-99bfbe7730eb",
+      "recordId": "8cb564da-87ac-4127-94ae-8c9c1e8afd3e",
+      "requestBuildMs": 9.06449998728931,
+      "frames": [
+        5186,
+        5187,
+        5188,
+        5189
+      ],
+      "event": {
+        "planSha256": "5e398170f359e2f0995e6727c85d20d01258df5f7df4337486ce1ce7a23f80c7",
+        "kind": "radar",
+        "effect": "delay",
+        "step": 2,
+        "original": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 5187,
+          "timestamp": 8.839562628418207,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.1843307465314865,
+              "roll": -0.6285247206687927,
+              "x": -25.720102310180664,
+              "y": -57.77180099487305,
+              "yaw": 0.5920291543006897,
+              "z": 1.2446539402008057
+            }
+          },
+          "bytes": 1072,
+          "sha256": "b5ab02ec719d41eeedd6b4818acae8e34e0839cb7de9a393155c0eb736a55bd4"
+        },
+        "injected": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 5187,
+          "timestamp": 8.839562628418207,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.1843307465314865,
+              "roll": -0.6285247206687927,
+              "x": -25.720102310180664,
+              "y": -57.77180099487305,
+              "yaw": 0.5920291543006897,
+              "z": 1.2446539402008057
+            }
+          },
+          "bytes": 1072,
+          "sha256": "b5ab02ec719d41eeedd6b4818acae8e34e0839cb7de9a393155c0eb736a55bd4"
+        },
+        "actualDelayMs": 8.865199983119965
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 3,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "28c6b65840c0c50182c01bd4ffdde93304a2fc913a0c91eb1053077096fe2a5f",
+      "expectedStops": 0,
+      "independentRawCheck": true,
+      "httpInputs": 3,
+      "taskEvidence": {
+        "taskId": "951b2ca3-0b45-4d0a-9784-7a626d9e2889",
+        "recoveredRun": {
+          "simulationSnapshotHash": "6c7c39f34ee7c0d771b8bc9a36e383b279f785b06974fb7cde430e292f497e38",
+          "runId": "fcc5aca1-4ead-4b7d-af05-99bfbe7730eb",
+          "state": "STOPPED",
+          "scenarioId": "ddac4959-29c3-4fe5-bbb5-b897c88e498b",
+          "dataStatus": "complete",
+          "frames": 4,
+          "simulationTime": 0.200000003,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "radar",
+            "effect": "delay",
+            "startStep": 2,
+            "length": 1,
+            "delayMs": 8
+          },
+          "planSha256": "5e398170f359e2f0995e6727c85d20d01258df5f7df4337486ce1ce7a23f80c7",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 1,
+          "unchangedSteps": 0,
+          "interceptedSteps": 0,
+          "deliveredSteps": 1,
+          "safeStopSteps": 0,
+          "evidenceSha256": "3c32f7111d8ff83e51754253bf3c97341ee0521b79ebbec5af803aba10450271"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 4,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 2,
+          "lowLongitudinalFrames": 2,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "11a683a3-a162-4507-9f5e-d078153217e5",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "6c7c39f34ee7c0d771b8bc9a36e383b279f785b06974fb7cde430e292f497e38",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "soiling": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "lidar",
+        "effect": "soiling",
+        "startStep": 2,
+        "length": 1,
+        "transmission": 0.5
+      },
+      "passed": true,
+      "runId": "76118754-f83d-4ecd-861b-4ff05cb5fbd0",
+      "recordId": "bc0001cf-9092-4d5d-a8d0-5293d0199a09",
+      "frames": [
+        5720,
+        5721,
+        5722,
+        5723
+      ],
+      "event": {
+        "planSha256": "856efb9695dc8f399596555a56ab84fdae491a24793b7b2a92308247ec1b2ba5",
+        "kind": "lidar",
+        "effect": "soiling",
+        "step": 2,
+        "original": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 5721,
+          "timestamp": 9.767396833747625,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.19068720936775208,
+              "roll": -0.6304105520248413,
+              "x": -27.695648193359375,
+              "y": -57.804351806640625,
+              "yaw": 0.590715229511261,
+              "z": 2.3382740020751953
+            }
+          },
+          "bytes": 11904,
+          "sha256": "e25ab371bbc5bd3bce32a0cb3909785d4d49dc2953c19e3f6b79c60e2aa4fd56"
+        },
+        "injected": {
+          "kind": "lidar",
+          "sensorId": 27,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 5721,
+          "timestamp": 9.767396833747625,
+          "metadata": {
+            "channels": 16,
+            "format": "carla-lidar-xyzi-f32le",
+            "transform": {
+              "pitch": 0.19068720936775208,
+              "roll": -0.6304105520248413,
+              "x": -27.695648193359375,
+              "y": -57.804351806640625,
+              "yaw": 0.590715229511261,
+              "z": 2.3382740020751953
+            }
+          },
+          "bytes": 11904,
+          "sha256": "2085eae928f01676096099fbeaa8cde3ea97f8e301a42c6f2d34f1edb9ba3b46"
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 3,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "e4c534604398009a63ef903e934ea64aa56a6111e63ac79fb64c612ba42da5d2",
+      "expectedStops": 0,
+      "independentRawCheck": true,
+      "httpInputs": 3,
+      "taskEvidence": {
+        "taskId": "0a723bbd-3789-47b3-b2e0-b6b4f36c3e50",
+        "recoveredRun": {
+          "simulationSnapshotHash": "74d332bb88c3ffd948c54521752644143fd921d5e193d743ca1fef30087bf556",
+          "runId": "76118754-f83d-4ecd-861b-4ff05cb5fbd0",
+          "state": "STOPPED",
+          "scenarioId": "5b7fe6eb-317f-4859-a3ae-8cdf0818a28d",
+          "dataStatus": "complete",
+          "frames": 4,
+          "simulationTime": 0.200000003,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "lidar",
+            "effect": "soiling",
+            "startStep": 2,
+            "length": 1,
+            "transmission": 0.5
+          },
+          "planSha256": "856efb9695dc8f399596555a56ab84fdae491a24793b7b2a92308247ec1b2ba5",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 1,
+          "unchangedSteps": 0,
+          "interceptedSteps": 0,
+          "deliveredSteps": 1,
+          "safeStopSteps": 0,
+          "evidenceSha256": "4e8afc026858e6a88d0e61355297878cd6b2a3dc2d3ab089f7542705fdc86c98"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 4,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 2,
+          "lowLongitudinalFrames": 2,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "99794bc5-3b48-48b7-97c4-20221f37c775",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "74d332bb88c3ffd948c54521752644143fd921d5e193d743ca1fef30087bf556",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    },
+    "distortion": {
+      "plan": {
+        "schemaVersion": "aw-hil.sensor-fault/1",
+        "kind": "radar",
+        "effect": "distortion",
+        "startStep": 2,
+        "length": 1,
+        "rangeScale": 1.25
+      },
+      "passed": true,
+      "runId": "834a4ca1-b952-42a9-8cf0-518160246758",
+      "recordId": "48be52a7-1bbf-4ef0-87c8-5f705180a672",
+      "frames": [
+        6194,
+        6195,
+        6196,
+        6197
+      ],
+      "event": {
+        "planSha256": "9a6dc2a198f72ef652872060f0b3e76badc78ec84536a39bdfb2a277b685ef4b",
+        "kind": "radar",
+        "effect": "distortion",
+        "step": 2,
+        "original": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 6195,
+          "timestamp": 10.604605041444302,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.18516431748867035,
+              "roll": -0.6315593719482422,
+              "x": -25.66415786743164,
+              "y": -57.77135467529297,
+              "yaw": 0.5896208882331848,
+              "z": 1.244935154914856
+            }
+          },
+          "bytes": 1264,
+          "sha256": "9b0c2b329a2466de1d55c273d67dff031e7763f528d916c64e87cb8ae7c82e8c"
+        },
+        "injected": {
+          "kind": "radar",
+          "sensorId": 28,
+          "parentId": 25,
+          "generation": 1,
+          "frame": 6195,
+          "timestamp": 10.604605041444302,
+          "metadata": {
+            "format": "carla-radar-velocity-azimuth-altitude-depth-f32le",
+            "transform": {
+              "pitch": 0.18516431748867035,
+              "roll": -0.6315593719482422,
+              "x": -25.66415786743164,
+              "y": -57.77135467529297,
+              "yaw": 0.5896208882331848,
+              "z": 1.244935154914856
+            }
+          },
+          "bytes": 1264,
+          "sha256": "2c6938af417ecd23f65050c1a7319fc8749b8e9ccf3ead6af7ef86d0d8c9ee4b"
+        }
+      },
+      "sensorAlgorithmCoverage": {
+        "primingFrames": 1,
+        "appliedFrames": 3,
+        "safeStopFrames": 0,
+        "missingFrames": 0
+      },
+      "replayFramesSha256": "949720bb0fb144fa201107f9ca4f1bbe13c82cfa2bcb1cf52429dfad4dcf8541",
+      "expectedStops": 0,
+      "independentRawCheck": true,
+      "httpInputs": 3,
+      "taskEvidence": {
+        "taskId": "ecde9e1c-1248-4338-8485-b1918b0b94fa",
+        "recoveredRun": {
+          "simulationSnapshotHash": "60e1a9ffbdb3145b41aa3621e9ef98d033f4ae3cfd296bc72b72e35acfb267d7",
+          "runId": "834a4ca1-b952-42a9-8cf0-518160246758",
+          "state": "STOPPED",
+          "scenarioId": "9e5dc614-5422-4214-af68-306db3d17821",
+          "dataStatus": "complete",
+          "frames": 4,
+          "simulationTime": 0.200000003,
+          "collisions": null,
+          "nearMisses": null
+        },
+        "sensorFaultCoverage": {
+          "plan": {
+            "schemaVersion": "aw-hil.sensor-fault/1",
+            "kind": "radar",
+            "effect": "distortion",
+            "startStep": 2,
+            "length": 1,
+            "rangeScale": 1.25
+          },
+          "planSha256": "9a6dc2a198f72ef652872060f0b3e76badc78ec84536a39bdfb2a277b685ef4b",
+          "status": "verified",
+          "scheduledSteps": 1,
+          "reachedSteps": 1,
+          "observedSteps": 1,
+          "missingSteps": 0,
+          "changedSteps": 1,
+          "unchangedSteps": 0,
+          "interceptedSteps": 0,
+          "deliveredSteps": 1,
+          "safeStopSteps": 0,
+          "evidenceSha256": "59a8ba0d7edfb5316c89342ff4bad6f7dea7eb42e01e6db498665181962fed6c"
+        },
+        "vehicle": "vehicle.tesla.model3",
+        "dynamicsReceipts": null,
+        "bodyVelocityAngle": {
+          "referencePoint": "carla-actor-origin-estimate",
+          "minimumAbsLongitudinalMps": 1.0,
+          "centerOfMassSideslipDeg": null,
+          "centerOfMassMissingReason": "actor-velocity-reference-unverified",
+          "status": "unavailable",
+          "expectedFrames": 4,
+          "forwardFrames": 0,
+          "reverseFrames": 0,
+          "stationaryFrames": 2,
+          "lowLongitudinalFrames": 2,
+          "missingFrames": 0,
+          "invalidFrames": 0,
+          "peakAbsDeg": null,
+          "peakFrame": null,
+          "rmsDeg": null
+        },
+        "evaluationId": "9d2a52b8-5c85-4b5c-85e8-e023b452bc9f",
+        "ruleVersion": "v1",
+        "mode": "single-ai",
+        "simulationSnapshotHash": "60e1a9ffbdb3145b41aa3621e9ef98d033f4ae3cfd296bc72b72e35acfb267d7",
+        "mapSha256": "5d883b799f634030af92be1e9d79d107845540ba04338e8c60e095be1aef7be7",
+        "registrySha256": "4ec08dcaf704a1af130c15eec3ddf78dee44f7bd14ec39ec2ecc45ce078e0179",
+        "productionAccepted": false
+      },
+      "replaySurvivesManagementRestart": true
+    }
+  },
+  "replaySurvivesManagementRestart": true
+}

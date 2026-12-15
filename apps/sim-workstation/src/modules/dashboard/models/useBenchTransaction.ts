@@ -116,7 +116,9 @@ export function useBenchTransaction() {
       checked.value = undefined
       const latest = await inspect(saved)
       if (signal.aborted) return
-      if (latest.sha256 !== previous.sha256) throw new Error('预检后配置发生变化，请核对后重新预检')
+      if (latest.sha256 !== previous.sha256 || latest.faultHash !== previous.faultHash) {
+        throw new Error('预检后配置发生变化，请核对后重新预检')
+      }
       checked.value = latest
       uncertain.value = 'run'
       try {

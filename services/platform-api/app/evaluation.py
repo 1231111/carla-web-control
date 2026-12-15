@@ -33,6 +33,8 @@ import math
 
 from .carla_raw_sensors import raw_sensor_samples
 from .carla_collision_evidence import native_collision_count
+from .carla_run_archive import ANGLE_REFERENCE, replay_velocity_angles
+from .sensor_fault_evidence import fault_coverage
 
 GRAVITY = 9.81
 # Road-wheel steer angle at full lock (BicycleParams.max_steer_rad default).
@@ -928,6 +930,53 @@ def check_completeness(sources: dict) -> dict:
     return out
 
 
+def summarize_body_velocity(replay, run_id):
+    """Forward samples only. This diagnostic has no threshold and cannot change a verdict."""
+    summary = {**ANGLE_REFERENCE, "status": "unavailable", "expectedFrames": None,
+               "forwardFrames": 0, "reverseFrames": 0, "stationaryFrames": 0,
+               "lowLongitudinalFrames": 0, "missingFrames": None, "invalidFrames": 0,
+               "peakAbsDeg": None, "peakFrame": None, "rmsDeg": None}
+    recording = replay.get("recording") or {}
+    expected = recording.get("expectedFrames")
+    rows = replay.get("frames") or []
+    start, end = recording.get("start") or {}, recording.get("end") or {}
+    if (not run_id or replay.get("runId") != run_id or recording.get("source") != "carla-gateway"
+            or type(expected) is not int or expected < len(rows)
+            or type(start.get("frame")) is not int or type(end.get("frame")) is not int
+            or end["frame"] - start["frame"] != expected):
+        return summary
+    summary.update(expectedFrames=expected, missingFrames=expected - len(rows))
+    by_state = {"forward": "forwardFrames", "reverse": "reverseFrames", "stationary": "stationaryFrames",
+                "low-longitudinal": "lowLongitudinalFrames", "missing": "missingFrames", "invalid": "invalidFrames"}
+    previous, previous_time = start["frame"], start.get("simulationTime")
+    squares = []
+    for sample in replay_velocity_angles(replay, rows):
+        if sample["status"] == "invalid":
+            summary["invalidFrames"] += 1
+            continue
+        if sample["frame"] <= previous or (sample["simulationTime"] is not None and sample["simulationTime"] <= previous_time):
+            # Ambiguous ordering or duplicates invalidate the aggregate, including earlier values.
+            summary["invalidFrames"] = len(rows)
+            for key in ("forwardFrames", "reverseFrames", "stationaryFrames", "lowLongitudinalFrames"):
+                summary[key] = 0
+            summary.update(peakAbsDeg=None, peakFrame=None, missingFrames=expected - len(rows))
+            return summary
+        previous = sample["frame"]
+        if sample["simulationTime"] is not None:
+            previous_time = sample["simulationTime"]
+        summary[by_state[sample["status"]]] += 1
+        if sample["status"] == "forward":
+            angle = abs(sample["angleDeg"])
+            squares.append(angle * angle)
+            if summary["peakAbsDeg"] is None or angle > summary["peakAbsDeg"]:
+                summary.update(peakAbsDeg=angle, peakFrame=sample["frame"])
+    if squares:
+        summary["rmsDeg"] = math.sqrt(math.fsum(squares) / len(squares))
+        summary["status"] = ("partial" if replay.get("truncated") or replay.get("gaps")
+                             or summary["missingFrames"] or summary["invalidFrames"] else "available")
+    return summary
+
+
 def evaluate(metric_defs: dict[str, dict], rule: dict,
              sources: dict) -> dict:
     """Run the judgement engine for one run.
@@ -942,6 +991,17 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
     frames = replay.get("frames") or []
     history = sources.get("history")
     completeness = check_completeness(sources)
+    faults = fault_coverage(replay) if sources.get("carlaNative") and replay else None
+    if faults:
+        if replay.get("runId") != sources.get("runId"):
+            raise ValueError("sensor fault report and replay have different Run identities")
+        detail = {"verified": "注入回执与计划一致", "not-reached": "停止前未到注入步",
+                  "partial": "仅部分步骤有生效证据", "no-effect": "未观察到预期变化",
+                  "unverified": "未取得有效注入回执"}[faults["status"]]
+        completeness["sensorFault"] = {
+            "status": "complete" if faults["status"] == "verified" else "incomplete",
+            "detail": f"{detail}，计划 {faults['scheduledSteps']} 步，已核验 {faults['observedSteps']} 份回执",
+        }
     # Replay is partial (truncated / gaps) -> replay-derived values are
     # lower bounds, not full evidence; they stay inconclusive unless
     # they already failed.
@@ -1068,4 +1128,7 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
         "completeness": completeness,
         "events": events,
         "counts": counts,
+        **({"sensorFaultCoverage": faults} if faults else {}),
+        **({"bodyVelocityAngle": summarize_body_velocity(replay, sources.get("runId"))}
+           if sources.get("carlaNative") else {}),
     }

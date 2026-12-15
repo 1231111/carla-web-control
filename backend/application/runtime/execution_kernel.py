@@ -35,6 +35,13 @@ class ExecutionNotApplied(ExecutionError):
     """Trusted provider proved it rejected the operation before any write."""
 
 
+class ExecutionRolledBack(ExecutionError):
+    """An initialization write was compensated and the original state was read back."""
+    def __init__(self, receipt):
+        super().__init__("dynamics_apply_rolled_back", "Native mass and world settings restored after initialization failure")
+        self.receipt = receipt
+
+
 class RuntimeProvider(Protocol):
     def capabilities(self) -> dict: ...
     def execute(self, *, binding: dict, action: str, payload: dict, guard: Callable[[], None]) -> dict: ...
@@ -120,12 +127,13 @@ def _identity(gateway_id, source, sensors, *, allow_missing_ego=False):
 
 
 def _binding(value):
-    if not isinstance(value, dict) or set(value) != BINDING_KEYS:
+    if (not isinstance(value, dict) or not BINDING_KEYS <= value.keys()
+            or set(value) - BINDING_KEYS - {"dynamicsResourceHash", "sensorFaultHash"}):
         _fail("invalid_binding", "Complete platform-owned Run/version/hash binding is required", 400)
     for key in ("runRecordId", "runId", "scenarioVersionId", "algorithmVersionId"):
         if not _text(value[key]):
             _fail("invalid_binding", key + " must reference an existing platform record", 400)
-    for key in ("sceneSnapshotHash", "algorithmSnapshotHash"):
+    for key in {"sceneSnapshotHash", "algorithmSnapshotHash", "dynamicsResourceHash", "sensorFaultHash"} & value.keys():
         if not isinstance(value[key], str) or not re.fullmatch(r"[0-9a-f]{64}", value[key]):
             _fail("invalid_binding", key + " must be a SHA256 string", 400)
     _canonical(value)
@@ -379,6 +387,13 @@ class ExecutionKernel:
                     # neither proves that the world stayed unchanged.
                     with self._lock:
                         uncertain = entered and not isinstance(exc, ExecutionNotApplied)
+                        if entered and action == "initialize" and isinstance(exc, ExecutionRolledBack):
+                            try:
+                                _canonical(exc.receipt)
+                                entry["receipt"]["result"] = {"dynamicsReceipt": deepcopy(exc.receipt)}
+                                uncertain = False
+                            except ExecutionError:
+                                pass
                         entry["receipt"].pop("leaseConfirmation", None)
                         entry["receipt"].update(status="unknown" if uncertain else "rejected",
                             code=exc.code if isinstance(exc, ExecutionError) else "provider_failed")

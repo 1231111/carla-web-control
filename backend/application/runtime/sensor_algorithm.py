@@ -278,6 +278,7 @@ class SensorAlgorithm:
             raise ExecutionNotApplied("sensor_algorithm_endpoint_not_allowed",
                                       "The exact endpoint is absent from the deployment allowlist")
         self._live = live
+        self.fault = None
         # A connection belongs only to this frozen Run and endpoint. The HTTP
         # worker may finish after the caller's deadline, even during teardown.
         self._transport_lock = threading.Lock()
@@ -413,6 +414,7 @@ class SensorAlgorithm:
         observation = {"frame": frame, "simulationTime": simulation_time}
         timing = {"acquisitionMs": 0., "requestBuildMs": 0., "transportMs": 0., "validationMs": 0.}
         stage, stage_started = "acquisitionMs", started
+        fault = None
         with self._transport_lock:
             generation = self._generation
         try:
@@ -422,6 +424,16 @@ class SensorAlgorithm:
                 raise SensorAlgorithmFault("ego-state-missing")
             packets = self._live.collect(frame, simulation_time, deadline, run_id=self._identity["runId"])
             stage, stage_started = self._record_stage(timing, stage, stage_started, "requestBuildMs")
+            if self.fault is not None:
+                try:
+                    packets, fault = self.fault.inject(frame, packets, deadline=deadline)
+                except (ValueError, TypeError, ArithmeticError) as exc:
+                    raise SensorAlgorithmFault("sensor-fault-invalid") from exc
+                if fault and fault["injected"] is None:
+                    raise SensorAlgorithmFault("injected-" + fault["effect"])
+                self._remaining(deadline)
+                if os.environ.get("AW_HIL_ENABLE_ISOLATED_SENSOR_FAULTS") != "1":
+                    raise SensorAlgorithmFault("sensor-fault-invalid")
             descriptors = [packet.descriptor() for packet in packets]
             request = {"schemaVersion": SENSOR_ALGORITHM_SCHEMA, "requestId": str(uuid.uuid4()),
                        **self._identity, "frame": frame, "simulationTime": simulation_time,
@@ -456,6 +468,8 @@ class SensorAlgorithm:
         timing[stage] = (finished - stage_started) * 1000
         timing["totalMs"] = (finished - started) * 1000
         timing["decisionMs"] = max(0., timing["totalMs"] - timing["acquisitionMs"])
+        if fault is not None:
+            evidence["fault"] = fault
         observation["sensorAlgorithm"] = evidence
         return {"control": control, "observation": observation, "timing": timing}
 

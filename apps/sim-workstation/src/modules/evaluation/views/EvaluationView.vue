@@ -5,6 +5,9 @@
 import { computed, inject, ref, watch } from 'vue'
 import { routeLocationKey } from 'vue-router'
 import CapabilityEvidence from '../../requirements/views/CapabilityEvidence.vue'
+import MassEvidence from '../../resource-library/views/MassEvidence.vue'
+import SensorFaultEvidence from '../../live-engine/components/SensorFaultEvidence.vue'
+import { angleText, centerOfMassNote } from '../../simulation/models/bodyVelocity'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
@@ -23,6 +26,7 @@ const route = inject(routeLocationKey, null)
 const reportRunId = computed(() => props.reportMode && typeof route?.query.runId === 'string'
   ? route.query.runId.trim() : '')
 const store = useEvaluationStore()
+const velocity = computed(() => store.selectedEvaluation?.bodyVelocityAngle)
 const dataStore = useDataCenterStore()
 const activeTab = ref('results')
 const currentSection = computed(() => props.section || activeTab.value)
@@ -118,6 +122,7 @@ const completenessRows = computed(() => {
   return Object.entries(c).map(([key, entry]) => ({
     key,
     label: ({ runRecord: 'Run 记录', frames: '回放帧', telemetry: '遥测',
+      sensorFault: '输入故障注入', sensorAlgorithm: '传感器算法',
       events: '事件', bsm: 'BSM', liveScan: '终态扫描' })[key] ?? key,
     status: dataStatusLabel(entry.status),
     detail: entry.detail || '—',
@@ -392,12 +397,27 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId]
             <span class="p17-hint">（规则版本 {{ store.selectedEvaluation.ruleVersion }}；通过 {{ store.selectedEvaluation.counts.passed }} · 不通过 {{ store.selectedEvaluation.counts.failed }} · 无法判定 {{ store.selectedEvaluation.counts.inconclusive }}）</span>
           </p>
           <p>Run：{{ store.selectedEvaluation.runId }} · 任务：{{ store.selectedEvaluation.taskId ?? '未关联' }} · 测评时间：{{ store.selectedEvaluation.createdAt }}</p>
+          <MassEvidence v-if="store.selectedEvaluation.dynamicsReceipts" :evidence="store.selectedEvaluation.dynamicsReceipts" />
+          <SensorFaultEvidence :coverage="store.selectedEvaluation.sensorFaultCoverage" />
           <details v-if="store.selectedEvaluation.capabilityEvidence" style="overflow-wrap:anywhere">
             <summary>Run 快照与能力证据 · {{ store.selectedEvaluation.capabilityEvidence.ruleSource === 'frozen' ? '冻结规则' : '指定重评配置' }}</summary>
             <p>快照 SHA-256 {{ store.selectedEvaluation.capabilityEvidence.simulationSnapshotHash }}</p>
             <CapabilityEvidence frozen :registry="store.selectedEvaluation.capabilityEvidence.registry" />
           </details>
           <p v-else class="p17-hint">本记录缺少运行时能力快照，无法追溯当时的能力版本。</p>
+          <section v-if="velocity?.referencePoint === 'carla-actor-origin-estimate'" data-testid="body-velocity-summary">
+            <h4>车体原点速度夹角估计</h4>
+            <p v-if="velocity.status === 'unavailable' || !velocity.forwardFrames">缺少有效前进帧，无法统计。</p>
+            <p v-else>
+              <span v-if="velocity.status === 'partial'" class="p17-warn">记录不完整，仅统计已核验帧。</span>
+              绝对峰值 {{ angleText(velocity.peakAbsDeg) }}（原生帧 {{ velocity.peakFrame ?? '—' }}） ·
+              均方根 {{ angleText(velocity.rmsDeg) }}
+            </p>
+            <p>前进 {{ velocity.forwardFrames }} 帧 · 逆向 {{ velocity.reverseFrames }} 帧 ·
+              静止 {{ velocity.stationaryFrames }} 帧 · 低纵向速度 {{ velocity.lowLongitudinalFrames }} 帧 ·
+              缺测 {{ velocity.missingFrames ?? '—' }} 帧 · 无效 {{ velocity.invalidFrames }} 帧</p>
+            <p class="p17-hint">仅统计纵向速度 ≥ {{ velocity.minimumAbsLongitudinalMps }} m/s 的前进帧，不参与通过判定。{{ centerOfMassNote }}</p>
+          </section>
           <p v-if="store.selectedEvaluation.configNotes.length > 0" class="p17-warn">
             配置说明：{{ store.selectedEvaluation.configNotes.join('；') }}
           </p>

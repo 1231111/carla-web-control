@@ -3,8 +3,9 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { api } from '../../../api'
 import { fetchEngineGateway } from '../services/engineGateway'
 import CarlaRunPanel from './CarlaRunPanel.vue'
+import CarlaReplayViewer from './CarlaReplayViewer.vue'
 
-vi.mock('../../../api', () => ({ api: { nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
+vi.mock('../../../api', () => ({ api: { getReplay: vi.fn(), nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
   reconcileGatewayRun: vi.fn(), advanceGatewayRun: vi.fn(), releaseGatewayRun: vi.fn(), gatewayRunAction: vi.fn(),
   runBaselineLoop: vi.fn(), runSensorAlgorithmLoop: vi.fn(), getGatewayRun: vi.fn(), getGatewayEngineStatus: vi.fn(),
   listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn() } }))
@@ -53,6 +54,84 @@ beforeEach(() => {
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers() })
 
 describe('统一CARLA Run真实确认工作流', () => {
+  const faultPlan = { schemaVersion: 'aw-hil.sensor-fault/1', kind: 'lidar', effect: 'freeze', startStep: 2, length: 1 }
+  const coverage = { plan: faultPlan, planSha256: '1'.repeat(64), evidenceSha256: '2'.repeat(64),
+    status: 'verified', scheduledSteps: 1, reachedSteps: 1, observedSteps: 1, missingSteps: 0, changedSteps: 1,
+    unchangedSteps: 0, interceptedSteps: 0, deliveredSteps: 1, safeStopSteps: 0 }
+  const native = { frame: 122, sensorId: 34, bytes: 256, sha256: 'a'.repeat(64) }
+  const receipt = { step: 2, kind: 'lidar', effect: 'freeze', planSha256: coverage.planSha256, original: native,
+    source: { ...native, frame: 121, sha256: 'b'.repeat(64) }, injected: { ...native, sha256: 'b'.repeat(64) } }
+  it('区分已配置、实际冻结来源和停止后汇总，不接受冲突的回执', async () => {
+    const before = await setup({ ...record('RUNNING', true),
+      simulationSnapshot: { components: { faults: { value: faultPlan, sha256: coverage.planSha256 } } } })
+    expect(before.text()).toContain('完整覆盖情况待停止后核验')
+    expect(before.text()).not.toContain('注入执行已核验')
+    const batch = finishedBatch()
+    const confirmed = { ...batch, sensorFaultCoverage: coverage,
+      lastSensorAlgorithmDecision: { ...batch.lastSensorAlgorithmDecision, fault: receipt } }
+    const panel = await setup(confirmed)
+    const evidence = panel.get('[data-testid="sensor-fault-evidence"]').text()
+    expect(evidence).toContain('冻结测量来源帧 121')
+    expect(evidence).toContain('输入帧 122')
+    expect(evidence).toContain('注入执行已核验')
+    expect(evidence).toContain(receipt.source.sha256)
+    const stale = await setup({ ...confirmed, sensorFaultCoverage: { ...coverage, missingSteps: 1 } })
+    expect(stale.text()).toContain('统计不一致')
+    expect(stale.text()).not.toContain('注入执行已核验')
+  })
+  it('回放延迟交付时单独展示实测时间和原始样本字节数', async () => {
+    const schemaVersion = 'aw-hil.carla-run-frame/1'
+    const plan = { ...faultPlan, effect: 'delay', delayMs: 5 }
+    const fault = { ...receipt, effect: 'delay', actualDelayMs: 5.125, injected: native, source: undefined }
+    vi.mocked(api.getReplay).mockResolvedValueOnce({
+      runId: 'run', fromFrame: 0, totalFrames: 1,
+      recording: { schemaVersion, source: 'carla-gateway', sensorFaultCoverage: { ...coverage, plan } },
+      frames: [{ frameId: 123, recordedFrame: { schemaVersion, frame: 123, simulationTime: 50.75, ego: { actorId: 34 } },
+        algorithmStep: { observation: { frame: 122, sensorAlgorithm: { state: 'applied', fault } } } }],
+    } as any)
+    const w = mount(CarlaReplayViewer, { props: { runId: 'run' }, global: { stubs } })
+    wrappers.push(w)
+    await flushPromises()
+    const text = w.get('[data-testid="sensor-fault-evidence"]').text()
+    expect(text).toContain('交付延迟生效 1')
+    expect(text).toContain('实际延后 5.125 ms')
+    expect(text).toContain('256 B → 256 B')
+    expect(text).not.toContain('输入改变')
+  })
+  const bodyVelocityAngle = { frame: 123, simulationTime: 50.75, status: 'forward', angleDeg: -1.25,
+    longitudinalMps: 10, lateralMps: -.2182, minimumAbsLongitudinalMps: 1, referencePoint: 'carla-actor-origin-estimate',
+    centerOfMassSideslipDeg: null, centerOfMassMissingReason: 'actor-velocity-reference-unverified' }
+  it('展示同一确认帧的车体夹角，时间不一致时不复用观测值', async () => {
+    const w = await setup({ ...record('RUNNING', true), bodyVelocityAngle })
+    const text = w.get('[data-testid="body-velocity-angle"]').text()
+    expect(text).toContain('-1.250°')
+    expect(text).toContain('10.000 / 横向 -0.218 m/s')
+    expect(text).toContain('质心侧偏角缺测')
+    const stale = await setup({ ...record('PAUSED', true), bodyVelocityAngle: { ...bodyVelocityAngle, simulationTime: 49 } })
+    expect(stale.text()).toContain('帧或来源未核实')
+    expect(stale.text()).not.toContain('-1.250°')
+  })
+  it('按页展示原生帧派生夹角，静止时无角度，逆向单独标记', async () => {
+    const page = (index: number, status: string, angleDeg: number | null) => {
+      const schemaVersion = 'aw-hil.carla-run-frame/1'
+      const clock = { frame: 123 + index, simulationTime: 50.75 + index * .05 }
+      return { runId: 'run', fromFrame: index, totalFrames: 2, recording: { schemaVersion, source: 'carla-gateway' },
+        frames: [{ frameId: clock.frame, recordedFrame: { schemaVersion, ...clock, ego: { actorId: 34 } } }],
+        bodyVelocityAngles: [{ ...bodyVelocityAngle, ...clock, status, angleDeg, longitudinalMps: index ? -10 : 0,
+          lateralMps: 0 }] }
+    }
+    vi.mocked(api.getReplay).mockResolvedValueOnce(page(0, 'stationary', null) as any)
+      .mockResolvedValueOnce(page(1, 'reverse', 180) as any)
+    const w = mount(CarlaReplayViewer, { props: { runId: 'run' }, global: { stubs } })
+    wrappers.push(w)
+    await flushPromises()
+    expect(w.text()).toContain('静止，夹角无定义')
+    await w.findAll('button').find(b => b.text() === '下一帧')!.trigger('click')
+    await flushPromises()
+    expect(w.text()).toContain('逆向 · 180.000°')
+    expect(w.text()).toContain('质心侧偏角缺测')
+    expect(w.text()).not.toContain('静止，夹角无定义')
+  })
   it('绑定历史制动版本和已导入同源场景，换源时禁止选入', async () => {
     const w = await setup()
     const identity = {gatewayId: observation().session.gatewayId, source, sensors: []}

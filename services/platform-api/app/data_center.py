@@ -745,6 +745,45 @@ def build_export(scope: dict, fmt: str, ctx: dict,
         for key, entry in comp.items():
             lines.append(f"{key}: {entry.get('status')} - "
                          f"{entry.get('detail') or ''}")
+        angle = latest.get("bodyVelocityAngle")
+        if angle:
+            lines.extend(["", "Body velocity angle (CARLA actor-origin estimate, right positive)",
+                          f"Forward only, longitudinal >= {angle['minimumAbsLongitudinalMps']} m/s. Diagnostic: {angle['status']}",
+                          f"Forward frames: {angle['forwardFrames']} | reverse: {angle['reverseFrames']}",
+                          f"Stationary: {angle['stationaryFrames']} | low longitudinal: {angle['lowLongitudinalFrames']}",
+                          f"Missing: {angle['missingFrames']} | invalid: {angle['invalidFrames']}"])
+            if angle["peakAbsDeg"] is not None:
+                lines.append(f"Peak abs: {angle['peakAbsDeg']:.4f} deg at frame {angle['peakFrame']} | RMS: {angle['rmsDeg']:.4f} deg")
+            lines.append("CG sideslip unavailable: actor velocity reference point unverified.")
+        dynamics = latest.get("dynamicsReceipts")
+        if dynamics:
+            applied, restored = dynamics["initialize"], dynamics["stop"]
+            lines.extend(["", f"Native mass (kg) | {applied['blueprintId']} | v{applied['resourceVersion']}",
+                          f"Before: {applied['beforeMassKg']} | Target: {applied['targetMassKg']}",
+                          f"Applied: {applied['readbackMassKg']} | Restored: {restored['readbackMassKg']}",
+                          f"Drift: {restored['driftDetected']} | Calibration not established"])
+        faults = latest.get("sensorFaultCoverage")
+        if faults:
+            plan = faults["plan"]
+            lines.extend(["", f"Sensor input fault: {plan['kind']} | {plan['effect']} | {faults['status']}",
+                          f"Start step: {plan['startStep']} | scheduled: {faults['scheduledSteps']} | reached: {faults['reachedSteps']}",
+                          f"Observed: {faults['observedSteps']} | missing: {faults['missingSteps']}",
+                          f"Input or timing changed: {faults['changedSteps']} | unchanged: {faults['unchangedSteps']}",
+                          f"Intercepted: {faults['interceptedSteps']} | delivered: {faults['deliveredSteps']} | safety stop: {faults['safeStopSteps']}",
+                          f"Plan SHA256: {faults['planSha256']}", f"Evidence SHA256: {faults['evidenceSha256']}"])
+            if "maxRangeM" in plan:
+                lines.append(f"Range limit: {plan['maxRangeM']} m")
+            if "halfAngleDeg" in plan:
+                lines.append(f"Front occlusion half-angle: {plan['halfAngleDeg']} deg")
+            if "delayMs" in plan:
+                lines.append(f"Requested delivery delay: {plan['delayMs']} ms. Original deadline retained.")
+            if plan["effect"] == "freeze":
+                lines.append("Frozen measurement source: previous input before onset, with current clock.")
+            if "rangeScale" in plan:
+                lines.append(f"Range scale: {plan['rangeScale']}")
+            if "transmission" in plan:
+                lines.append(f"Synthetic LiDAR intensity transmission: {plan['transmission']}")
+            lines.append("Isolated algorithm input test only. No sensor calibration or production acceptance.")
         evidence = latest.get("capabilityEvidence")
         if evidence:
             registry = evidence["registry"]

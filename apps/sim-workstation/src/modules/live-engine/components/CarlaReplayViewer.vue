@@ -3,6 +3,8 @@ import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { api } from '../../../api'
 import { AwButton } from '../../../shared/components'
 import { isCarlaRunReplay, type CarlaRunReplayPage } from '../../simulation/models/replay'
+import BodyVelocityReadout from './BodyVelocityReadout.vue'
+import SensorFaultEvidence from './SensorFaultEvidence.vue'
 
 const props = defineProps<{ runId: string }>()
 const emit = defineEmits<{ (event: 'close'): void }>()
@@ -100,6 +102,8 @@ function vector(x: number, y: number, z: number) {
             故障制动 {{ algorithmCoverage.safeStopFrames }} · 缺证 {{ algorithmCoverage.missingFrames }}</dd>
         </template>
       </dl>
+      <SensorFaultEvidence :coverage="page.recording.sensorFaultCoverage" :receipt="algorithm?.fault"
+        :input-frame="observation?.frame" stopped />
       <div v-if="rawArchive" data-testid="carla-raw-sensor-summary">
         <p class="muted">原始传感器归档 · {{ rawCoverage ? archiveLabels[rawCoverage] : '待核查' }}</p>
         <ul>
@@ -152,6 +156,7 @@ function vector(x: number, y: number, z: number) {
             <dt>角速度 X / Y / Z</dt><dd>{{ vector(frame.ego.wx, frame.ego.wy, frame.ego.wz) }}（CARLA 接口原值）</dd>
           </template>
           <template v-else><dt>自车状态</dt><dd>缺测</dd></template>
+          <BodyVelocityReadout v-if="page.bodyVelocityAngles?.[0]" :sample="page.bodyVelocityAngles[0]" :clock="frame" />
           <dt>本帧推进指令</dt>
           <dd v-if="frame.control">{{ frame.control.source === 'algorithm' ? '算法' : '外部指令' }}
             · 油门 {{ display(frame.control.throttle) }} · 转向 {{ display(frame.control.steer) }} · 制动 {{ display(frame.control.brake) }}

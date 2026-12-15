@@ -189,21 +189,30 @@ class SpawnEntryWiringTests(unittest.TestCase):
 
         entered, release = threading.Event(), threading.Event()
         actors = []
-        current = SimpleNamespace(ego=None)
+        current = SimpleNamespace(ego=None, autopilot=None)
         world = SimpleNamespace(id=123, get_actors=lambda: SimpleNamespace(filter=lambda _: actors))
-        deps = SimpleNamespace(current_world=lambda: world, get_ego_vehicle=lambda: current.ego)
-        def spawn(command):
+        deps = SimpleNamespace(current_world=lambda: world, get_ego_vehicle=lambda: current.ego,
+            set_ego_vehicle=lambda ego: setattr(current, "ego", ego),
+            set_autopilot_enabled=lambda enabled: setattr(current, "autopilot", enabled),
+            append_actor=actors.append, attach_ego_collision_sensor=lambda: True, reattach_runtime_sensors=lambda: None,
+            spawn_camera=lambda attached: attached, set_last_error=lambda _: None, record_event=lambda *_: None)
+        blueprint = SimpleNamespace(id="vehicle.tesla.model3", set_attribute=lambda *_: None)
+        def spawn(bp, point):
             entered.set()
             if not release.wait(3):
                 raise TimeoutError("test did not release native operation")
-            current.ego = SimpleNamespace(id=42)
-            return {"ok": True, "ego": {"id": 42}, "autopilot": command.autopilot}
+            return SimpleNamespace(id=42, type_id=bp.id)
+        world.try_spawn_actor = spawn
         ns = {"router": SimpleNamespace(post=lambda _: lambda fn: fn), "SpawnInEmptyWorldRequest": SimpleNamespace,
               "SpawnEgoVehicleRequest": SimpleNamespace, "HTTPException": HTTPException,
-              "require_task_controller_dependencies": lambda: deps, "spawn_ego_vehicle": spawn}
-        load_functions(Path(__file__).parent / "interfaces/http/task_controller.py", {"spawn_in_empty_world"}, ns)
+              "require_task_controller_dependencies": lambda: deps,
+              "_receipt_lock": threading.Lock(), "_receipts": {}, "_publish": lambda _: None,
+              "_empty_world": lambda *_: ({"connectedAt": 100}, blueprint, [1]),
+              "_read_spawn": lambda deps, world, before, ego, model: ({"id": ego.id}, {})}
+        load_functions(Path(__file__).parent / "interfaces/http/task_controller.py",
+                       {"spawn_in_empty_world", "_spawn_transaction"}, ns)
         create = ns["spawn_in_empty_world"]
-        request = SimpleNamespace(expected_world_id="123")
+        request = SimpleNamespace(expected_world_id="123", operation_id="op")
         with self.assertRaises(HTTPException):
             create(SimpleNamespace(expected_world_id="456"))
         actors.append(SimpleNamespace(attributes={"role_name": "hero"}))
@@ -211,7 +220,10 @@ class SpawnEntryWiringTests(unittest.TestCase):
             create(request)
         actors.clear()
         result = []
-        worker = threading.Thread(target=lambda: result.append(create(request)))
+        def begin():
+            receipt = create(request)
+            result.append({"ok": receipt["ok"], "ego": receipt["ego"], "autopilot": current.autopilot})
+        worker = threading.Thread(target=begin)
         worker.start()
         try:
             self.assertTrue(entered.wait(2))
@@ -230,7 +242,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
         events = []
         ego = SimpleNamespace(id=700)
         current = SimpleNamespace(ego=None)
-        blueprint = SimpleNamespace(has_attribute=lambda _key: False)
+        blueprint = SimpleNamespace(id="vehicle.tesla.model3", has_attribute=lambda _key: False)
         world = SimpleNamespace(
             get_blueprint_library=lambda: SimpleNamespace(filter=lambda _value: [blueprint]),
             get_map=lambda: SimpleNamespace(get_spawn_points=lambda: [object()]),
@@ -257,9 +269,10 @@ class SpawnEntryWiringTests(unittest.TestCase):
             "router": SimpleNamespace(post=lambda _path: lambda function: function),
             "SpawnEgoVehicleRequest": SimpleNamespace,
             "require_task_controller_dependencies": lambda: deps, "time": time,
+            "require_settled_spawn": lambda _world: None,
         }
         load_functions(Path(__file__).parent / "interfaces/http/task_controller.py", {"spawn_ego_vehicle"}, ns)
-        result = ns["spawn_ego_vehicle"](SimpleNamespace(blueprint_filter="vehicle.*", autopilot=False))
+        result = ns["spawn_ego_vehicle"](SimpleNamespace(blueprint_filter="vehicle.tesla.model3", autopilot=False))
         self.assertTrue(result["ok"])
         self.assertEqual(events, ["clear", "ego", "collision", "sensors", "camera"])
 
@@ -267,7 +280,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
         events = []
         ego = SimpleNamespace(id=701)
         state = SimpleNamespace(ego=None, actors=[], last_error=None)
-        blueprint = SimpleNamespace(has_attribute=lambda _key: False)
+        blueprint = SimpleNamespace(id="vehicle.tesla.model3", has_attribute=lambda _key: False)
         world = SimpleNamespace(
             get_blueprint_library=lambda: SimpleNamespace(filter=lambda _value: [blueprint]),
             get_map=lambda: SimpleNamespace(get_spawn_points=lambda: [object()]),
@@ -281,6 +294,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
         ns = {
             "app": SimpleNamespace(post=lambda _path: lambda function: function),
             "LegacySpawnEgoVehicleRequest": SimpleNamespace, "state": state, "carla": object(),
+            "task_controller": SimpleNamespace(require_settled_spawn=lambda _world: None),
             "ensure_world": lambda: world, "cleanup_actor": lambda _actor: None,
             "_pick_best_spawn_point": lambda _world, _poses: object(),
             "attach_ego_collision_sensor": lambda: events.append("collision"),
@@ -289,7 +303,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
             "actor_snapshot": lambda actor: {"id": actor.id},
         }
         load_functions(Path(__file__).with_name("bootstrap.py"), {"spawn_vehicle"}, ns)
-        result = ns["spawn_vehicle"](SimpleNamespace(blueprint_filter="vehicle.*", autopilot=False))
+        result = ns["spawn_vehicle"](SimpleNamespace(blueprint_filter="vehicle.tesla.model3", autopilot=False))
         self.assertTrue(result["ok"])
         self.assertEqual(events, ["collision", "sensors", "camera"])
 

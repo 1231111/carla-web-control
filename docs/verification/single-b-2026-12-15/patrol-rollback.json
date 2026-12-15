@@ -1,0 +1,76 @@
+{
+  "schemaVersion": "1.0",
+  "rendering": "NullRHI",
+  "simulationStepSeconds": 0.05,
+  "scope": "Isolated real LiDAR and radar, with a deterministic external test service",
+  "archiveMode": "realtime-wal",
+  "passed": false,
+  "stage": "sensor-algorithm-run",
+  "memoryPreflight": {
+    "physicalBytes": 11741765632,
+    "commitAvailableBytes": 18006495232,
+    "minPhysicalGiB": 8,
+    "minCommitGiB": 10
+  },
+  "resourceGuard": {
+    "minimumAvailablePhysicalBytes": 6598815744,
+    "observedLiveOwnersAtStart": [],
+    "samples": [
+      {
+        "elapsedSec": 0.094,
+        "availablePhysicalBytes": 11712704512,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 4.172,
+        "availablePhysicalBytes": 6598815744,
+        "liveOwners": []
+      },
+      {
+        "elapsedSec": 9.0,
+        "availablePhysicalBytes": 7652392960,
+        "liveOwners": []
+      }
+    ]
+  },
+  "clientWorkersRequested": 2,
+  "isolatedPriority": {
+    "requested": "default",
+    "before": 32,
+    "atStart": 32
+  },
+  "engineVersion": "1.0",
+  "enginePid": 3788,
+  "worldId": "10240580989657265301",
+  "ports": [
+    24840,
+    24841,
+    24842,
+    24843,
+    24844,
+    24845
+  ],
+  "algorithmHttp": "keep-alive",
+  "vehicle": "vehicle.nissan.patrol",
+  "syntheticMassProbe": {
+    "blueprintId": "vehicle.nissan.patrol",
+    "beforeMassKg": 2355.0,
+    "massKg": 2378.55
+  },
+  "egoControlFixture": "constant throttle",
+  "leadDistanceM": 16,
+  "gatewayCapacity": {
+    "commandLedger": 2048,
+    "kernelReceipts": 512
+  },
+  "runs": {
+    "healthy": {
+      "realTime20Hz": false,
+      "archiveMode": "realtime-wal"
+    },
+    "staleFrame": {}
+  },
+  "engineLogTail": "",
+  "platformLogTail": "",
+  "error": "RuntimeError: /api/v1/engine/run/1061fbdc-3d5d-42bd-96c0-eba33e8f2695/initialize returned HTTP 409: {'code': 409, 'message': 'gateway_execution_rejected: gateway rejected command: dynamics_apply_rolled_back', 'data': {}, 'traceId': '42fbc1ba-0b85-42d0-aeb2-ac34754df7ee'}"
+}
