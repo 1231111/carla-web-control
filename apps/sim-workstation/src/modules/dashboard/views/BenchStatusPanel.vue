@@ -73,7 +73,7 @@ const runState = computed(() => app.runState === 'idle' ? '无活动 Run'
       <header>车辆几何系数</header>
       <dl>
         <div><dt>车型</dt><dd>{{ vehicle }}</dd></div>
-        <div><dt>蓝图</dt><dd>{{ ego?.type || '未接入' }}</dd></div>
+        <div><dt>车辆类别</dt><dd :title="ego?.type || undefined">{{ ego?.type === 'vehicle.nissan.patrol' ? '越野型多用途车' : ego?.type ? '纯电轿车' : '未接入' }}</dd></div>
         <div><dt>车长 × 车宽 × 车高</dt><dd>{{ dim(lengthM) }} × {{ dim(widthM) }} × {{ dim(heightM) }}</dd></div>
         <div><dt>轴距 / 轮距</dt><dd>{{ wheelbaseTrack }}</dd></div>
         <div><dt>质心高度</dt><dd>{{ cgHeight }}</dd></div>

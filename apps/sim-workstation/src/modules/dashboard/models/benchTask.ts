@@ -112,10 +112,21 @@ export function candidate(report: ExecutionPreflight, task: TestTask, selection:
     'platform_execution_transport']
   if (runtime === 'carla-sensor-rest/v1') required.push('gateway_algorithm_sensors')
   for (const key of required) {
-    if (checks.filter(row => row.name === key).length !== 1) throw new Error('预检缺项或重复 · ' + key)
+    if (checks.filter(row => row.name === key).length !== 1) throw new Error('预检缺项或重复，请重新预检。')
   }
   const blocked = checks.filter(row => !row.passed && row.name !== 'algorithm_runtime')
-  if (blocked.length) throw new Error(blocked.map(row => row.name + ' · ' + row.detail).join(' / '))
+  if (blocked.length) {
+    const labels: Record<string, string> = {
+      execution_target: '执行目标', simulation_snapshot: '运行快照', scene_binding: '场景绑定',
+      algorithm_binding: '算法绑定', algorithm_contract: '算法契约', gateway_available: '网关接口',
+      gateway_connected: '引擎连接', gateway_identity: '世界与传感器来源', gateway_clock: '真实时钟新鲜度',
+      gateway_run_lifecycle: '运行控制能力', platform_execution_transport: '平台执行链路',
+      gateway_algorithm_sensors: '算法传感器输入', algorithm_runtime: '算法运行环境',
+    }
+    const detail = blocked.map(row => row.detail).find(text => /[\u4e00-\u9fff]/.test(text || '') && !/CARLA|OpenDRIVE|_/.test(text || ''))
+    throw new Error('预检未通过：' + blocked.map(row => labels[row.name] || '预检项目').join('、')
+      + (detail ? '。' + detail : '。请确认仿真引擎与网关已连接后重试。'))
+  }
   const snapshot = binding?.simulationSnapshot
   const parts = snapshot?.components
   const { input } = selection

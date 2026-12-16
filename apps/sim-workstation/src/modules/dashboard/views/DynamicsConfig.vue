@@ -48,8 +48,8 @@ function syncAdvanced(name: string, event: Event) {
     : advancedOpen.value.filter(item => item !== name)
 }
 const models = [
-  { id: 'tesla-model3', label: 'Tesla Model 3（轿车）' },
-  { id: 'nissan-patrol', label: 'Nissan Patrol（SUV）' },
+  { id: 'tesla-model3', label: '纯电轿车' },
+  { id: 'nissan-patrol', label: '越野型多用途车' },
 ]
 const sourceKinds = ['用户填写', '官方规格', '经验估计'] as const
 const EFFECT_RUNTIME = '运行时直接生效 · 保存档案版本后 Run 初始化写入回读'
@@ -481,7 +481,7 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
       <div v-if="!hidePreview" class="preview-col">
         <VehiclePreview3D :model="draft.model" :highlight="activeMeta.highlight"
           :label="activeMeta.label()" :values="previewValues" />
-        <p class="note">点击/聚焦右侧任一参数或拖动滑杆，模型对应部位实时高亮/形变；配置滑杆保存进动力学档案，只读行滑杆只改预览。</p>
+        <p class="note">点击/聚焦右侧任一参数或拖动滑杆，模型对应部位实时高亮/形变；动力参数聚焦时前引擎盖自动打开展示动力舱，切走自动合上；配置滑杆保存进动力学档案，只读行滑杆只改预览。</p>
       </div>
       <div class="editor-col">
 

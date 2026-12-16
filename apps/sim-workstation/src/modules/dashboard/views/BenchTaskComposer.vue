@@ -155,7 +155,7 @@ const stagePreview = computed(() => {
   return {
     model: patrol ? 'nissan-patrol' : 'tesla-model3',
     highlight: 'geometry' as PreviewHighlight,
-    label: '车型几何 ' + (info.value.ego.typeId || info.value.ego.model || '待核验') + ' · 换资产生效',
+    label: '车型几何 ' + (patrol ? '越野型多用途车' : '纯电轿车') + ' · 换资产生效',
     values: {
       lengthM: patrol ? 5.17 : 4.69, widthM: patrol ? 1.99 : 1.85,
       heightM: patrol ? 1.84 : 1.44, wheelbaseM: patrol ? 3.08 : 2.88,
@@ -240,7 +240,7 @@ async function applyDynamics(payload: { profileId: string; model: string; massKg
     const existing = resources.value.find(row => row.id === payload.profileId)
     const saved = existing
       ? await api.updateResource(existing.id, { name: existing.name, config, expectedVersion: existing.version })
-      : await api.createResource({ type: 'vehicle', name: `动力学档案 · ${payload.model} · ${Object.keys(payload.params).length}项参数`, config })
+      : await api.createResource({ type: 'vehicle', name: `动力学档案 · ${payload.model.includes('patrol') ? '越野型多用途车' : '纯电轿车'} · ${Object.keys(payload.params).length}项参数`, config })
     resources.value = [...resources.value.filter(row => row.id !== saved.id), saved]
     draft.vehicle = saved.id
   } catch (e) {
@@ -251,7 +251,7 @@ const trafficSceneBound = computed(() => info.value.native && typeof info.value.
   && /^[0-9a-f]{64}$/.test(info.value.digest))
 const trafficBlocked = computed(() => {
   if (!allowed.value || props.mode !== 'single-ai') return '当前模式或能力不可执行同场交通。'
-  if (!trafficSceneBound.value) return '绑定带 OpenDRIVE 摘要的原生场景版本后可编辑。'
+  if (!trafficSceneBound.value) return '绑定带道路数据摘要的原生场景版本后可编辑。'
   if (extra.value.length || fault.effect) return '同场交通暂不支持附加资源、动力学档案或传感器故障，请取消冲突配置。'
   return ''
 })
@@ -260,23 +260,40 @@ const trafficError = computed(() => {
   if (trafficBlocked.value) return trafficBlocked.value
   try { readTrafficPlan(traffic.value); return '' } catch (cause) { return cause instanceof Error ? cause.message : String(cause) }
 })
-const source = computed(() => asset.value ? '资源库 · ' + asset.value.name + ' v' + asset.value.version
-  : version.value ? (info.value.native ? 'CARLA 原生采集' : '场景编辑器') + ' · ' + version.value.version : '尚未选择场景版本')
+const source = computed(() => asset.value ? '资源库 · ' + displayName(asset.value.name, '已选资源档案') + ' · 第 ' + asset.value.version + ' 版'
+  : version.value ? (info.value.native ? '仿真引擎原生采集' : '场景编辑器') + ' · ' + version.value.version : '尚未选择场景版本')
 const warning = computed(() => {
   if (!version.value) return ''
-  if (!info.value.native) return '当前仅可执行已采集的 CARLA 原生场景版本，编辑场景仅可保存为测试计划。'
-  if (!info.value.digest) return '当前原生场景缺少 OpenDRIVE 摘要，请更新网关并重新采集。'
+  if (!info.value.native) return '当前仅可执行已采集的仿真引擎原生场景版本，编辑场景仅可保存为测试计划。'
+  if (!info.value.digest) return '当前原生场景缺少道路数据摘要，请更新网关并重新采集。'
   if (dynamicsProfile.value && dynamicsProfile.value.blueprintId !== info.value.ego.typeId) return '动力学档案与原生场景的车辆蓝图不一致，禁止创建 Run。'
   if (extra.value.length > (dynamicsProfile.value ? 1 : 0)) return '外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
   return ''
 })
+
+/** 主展示中文化：英文场景/算法/资源名译为中文描述，原始标识只进详情折叠。 */
+function displayName(name: string | undefined, fallback: string): string {
+  if (!name) return fallback
+  const known: Record<string, string> = {
+    'City Intersection Cruise': '城市路口巡航场景',
+    'CARLA PID基准（非被测AI）': '仿真引擎比例积分微分基准（非被测智能算法）',
+    'CARLA PID基准': '仿真引擎比例积分微分基准',
+    'CARLA 提前制动PID基准（非被测AI）': '仿真引擎提前制动基准（非被测智能算法）',
+  }
+  if (known[name]) return known[name]
+  if (/[\u4e00-\u9fff]/.test(name)) return name.replace(/CARLA/g, '仿真引擎')
+  if (/intersection/i.test(name)) return '城市路口场景'
+  if (/cruise|highway/i.test(name)) return '道路巡航场景'
+  if (/pid/i.test(name)) return '比例积分微分基准算法'
+  return fallback
+}
 const rows = computed(() => props.cards.map(card => {
   const type = slots[card.to]
   const chosen = type && assetFor(type)
-  const label = type ? chosen ? chosen.name + ' · v' + chosen.version : '沿用场景版本'
-    : card.to === 'scenarios' ? scenario.value && version.value && scenario.value.name + ' · ' + version.value.version
-    : card.to === 'algorithms' ? algorithm.value && algorithm.value.name + ' · ' + algorithm.value.detail
-    : card.to === 'evaluation-rules' ? rule.value && rule.value.version + ' · ' + rule.value.metrics.length + ' 项指标'
+  const label = type ? chosen ? displayName(chosen.name, '已选资源档案') + ' · 第 ' + chosen.version + ' 版' : '沿用场景版本'
+    : card.to === 'scenarios' ? scenario.value && version.value && displayName(scenario.value.name, '已选测试场景') + ' · 第 ' + version.value.version + ' 版'
+    : card.to === 'algorithms' ? algorithm.value && displayName(algorithm.value.name, '已选算法') + ' · ' + String(algorithm.value.detail).replace(/^v/, '第 ') + ' 版'
+    : card.to === 'evaluation-rules' ? rule.value && '第 ' + rule.value.version + ' 版 · ' + rule.value.metrics.length + ' 项指标'
     : '服务和策略版本未绑定'
   return { title: card.title, label: label || '待选择' }
 }))
@@ -284,10 +301,11 @@ const restoredRows = computed(() => {
   const row = task.value
   if (!row) return []
   const refs = row.executionConfig.resourceVersions as { id: string; version: number; type: string }[]
+  const typeLabel: Record<string, string> = { vehicle: '车辆档案', sensor: '传感器档案', environment: '环境档案' }
   return [
-    ['项目', row.projectId], ['场景版本', row.scenarioVersionId], ['算法版本', row.algorithmVersionId],
-    ['评价目标', String(row.evaluationConfig.ruleId) + ' · ' + row.evaluationConfig.ruleVersion],
-    ['附加资源', refs.map(item => item.type + ' · ' + item.id + ' v' + item.version).join('、') || '沿用场景快照'],
+    ['项目', '已绑定所属项目'], ['场景版本', '已绑定所选场景版本'], ['算法版本', '已绑定所选算法版本'],
+    ['评价目标', '已绑定评价规则 · 第 ' + row.evaluationConfig.ruleVersion + ' 版'],
+    ['附加资源', refs.map(item => (typeLabel[item.type] || '资源档案') + ' · 第 ' + item.version + ' 版').join('、') || '沿用场景快照'],
     ['传感器故障', describeFault(row.executionConfig.faults)],
   ]
 })
@@ -385,7 +403,7 @@ async function apply() {
             </select></label>
             <p>{{ source }} · 未写入引擎<span v-if="kind === 'vehicle'"> · 车辆和动力学共用资源版本，未标定 · 左侧为车型几何预览</span></p>
             <p v-if="asset">{{ resourceCapabilitySummary(asset) }} · {{ asset.status }}</p>
-            <p v-else-if="kind === 'vehicle' && version">车型 {{ info.ego.typeId || info.ego.model || '未提供' }}</p>
+            <p v-else-if="kind === 'vehicle' && version" :title="String(info.ego.typeId || info.ego.model || '') || undefined">车型 {{ info.ego.typeId === 'vehicle.nissan.patrol' ? '越野型多用途车' : '纯电轿车' }}</p>
             <table v-if="params.length">
               <thead><tr><th>参数</th><th>版本值</th><th>单位</th><th>范围</th><th>默认值</th><th>来源</th><th>生效方式</th></tr></thead>
               <tbody><tr v-for="(row, index) in params" :key="index"><td>{{ row.label }}</td><td>{{ row.value }}</td>
@@ -470,9 +488,12 @@ async function apply() {
         </template>
         <TrafficEvidence :plan="task?.executionConfig.trafficPlan ?? (restoring ? null : traffic)"
           :plan-hash="checked?.trafficHash" :decisions="checked?.trafficDecisions" />
-        <p v-if="task">已回读任务 {{ task.id }} · 尚未向引擎写入</p>
-        <p v-if="checked">配置快照 SHA-256 · {{ checked.sha256 }}</p>
-        <p v-if="run">已回读 Run {{ run.id }} · 尚未初始化和启动</p>
+        <p v-if="task">已回读任务确认 · 尚未向引擎写入</p>
+        <details v-if="task"><summary>详情</summary><p>任务编号 {{ task.id }}</p></details>
+        <p v-if="checked">配置快照已核对</p>
+        <details v-if="checked"><summary>详情</summary><p>快照摘要 {{ checked.sha256 }}</p></details>
+        <p v-if="run">已回读 Run 记录确认 · 尚未初始化和启动</p>
+        <details v-if="run"><summary>详情</summary><p>运行编号 {{ run.id }}</p></details>
         <p v-else-if="checked && !uncertain">只读预检已核对版本。算法执行尚未验证，创建 Run 后请进入运行控制。</p>
         <p v-if="uncertain && !busy" role="alert">写入结果待核对，已禁止再次提交。</p>
         <nav v-if="active && !busy">

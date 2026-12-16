@@ -227,7 +227,7 @@
 
           <!-- 自车属性（P08 车辆编辑：模型/位姿/动力学/行为/路线） -->
           <template v-else-if="selection.kind === 'ego' && sim.state">
-            <div class="section-title">自车 · {{ sim.isCarla ? 'Tesla Model 3' : 'Ferrari 488' }}</div>
+            <div class="section-title">自车 · {{ sim.isCarla ? '纯电轿车' : '仿真跑车' }}</div>
             <div class="prop-row"><span>速度</span><b>{{ (sim.state.ego.speed * 3.6).toFixed(0) }} km/h</b></div>
             <div class="prop-row"><span>转向</span><b>{{ sim.state.ego.steer.toFixed(2) }}</b></div>
             <div class="prop-row"><span>油门 / 刹车</span><b>{{ sim.state.ego.throttle.toFixed(2) }} / {{ sim.state.ego.brake.toFixed(2) }}</b></div>

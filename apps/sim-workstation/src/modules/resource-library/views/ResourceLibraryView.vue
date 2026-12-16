@@ -351,7 +351,7 @@ watch([() => props.resourceType, currentType, activeTab], () => {
           <AwSelect
             v-model="formModel"
             :options="[...VEHICLE_MODEL_CATALOG.map((m) => ({ label: `${m.label}（${m.engine === 'carla' ? 'CARLA 蓝图' : '仅编辑预览'}）`, value: m.id })),
-              { label: 'Nissan Patrol（SUV 自车 · CARLA 蓝图）', value: 'nissan-patrol' }]"
+              { label: '越野型多用途车（自车）', value: 'nissan-patrol' }]"
           />
           <label v-if="nativeBlueprint(formModel)"><input v-model="nativeMassMode" type="checkbox" /> 单车 Run 质量档案</label>
           <template v-if="nativeMassMode">

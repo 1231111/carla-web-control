@@ -153,7 +153,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     vi.mocked(api.fleetRun).mockResolvedValue({ ...created, simulationSnapshot: changed })
     await click('只读预检')
     await click('创建绑定 Run')
-    expect(w.text()).toContain('已回读 Run run')
+    expect(w.text()).toContain('已回读 Run 记录确认')
     expect(api.fleetAction).not.toHaveBeenCalled()
     expect(() => checkConfig({ ...config, trafficPlan: null })).toThrow()
     expect(() => checkConfig({ ...executionConfig, resourceVersions: [] })).toThrow()
@@ -195,7 +195,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     expect(api.createFleetRun).toHaveBeenCalledWith(task.id, digest, expect.any(AbortSignal))
     expect(api.fleetRun).toHaveBeenCalledOnce()
     expect(api.fleetAction).not.toHaveBeenCalled()
-    expect(w.text()).toContain('已回读 Run run')
+    expect(w.text()).toContain('已回读 Run 记录确认')
   })
   it('从任务还原后拒绝快照漂移', async () => {
     const { w, click } = await deck('/?mode=multi-vut&taskId=' + task.id)
@@ -214,7 +214,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     await click('只读核对')
     expect(api.createFleetRun).toHaveBeenCalledOnce()
     expect(api.fleetRuns).toHaveBeenCalledOnce()
-    expect(w.text()).toContain('已回读 Run run')
+    expect(w.text()).toContain('已回读 Run 记录确认')
   })
   it('云控启动后读取原 Run，只有终态加载回放和报告', async () => {
     vi.mocked(api.fleetRun).mockResolvedValueOnce(created).mockResolvedValueOnce(stopped)

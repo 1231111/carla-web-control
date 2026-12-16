@@ -193,7 +193,7 @@ describe('ObjectTreePanel', () => {
     const wrapper = mount(ObjectTreePanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
     expect(wrapper.text()).toContain('npc-1')
-    expect(wrapper.text()).toContain('Ego · Ferrari 488')
+    expect(wrapper.text()).toContain('自车 · 仿真跑车')
     const node = wrapper
       .findAll('.el-tree-node__content')
       .find((n) => n.text().includes('npc-1'))
@@ -431,7 +431,7 @@ describe('PropertiesPanel', () => {
     await flushPromises()
     const text = wrapper.text()
     expect(text).toContain('模型')
-    expect(text).toContain('Ferrari 488')
+    expect(text).toContain('仿真跑车')
     expect(text).toContain('位置 / 姿态')
     expect(text).toContain('动力学参数')
     expect(text).toContain('质量（kg）')

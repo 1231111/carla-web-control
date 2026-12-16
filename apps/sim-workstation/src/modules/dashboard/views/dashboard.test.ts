@@ -37,7 +37,8 @@ describe('真实业务概览', () => {
     expect(wrapper.find('[data-testid="overview-algorithms"] strong').text()).toBe('0')
     expect(wrapper.find('[data-testid="overview-tasks"] strong').text()).toBe('1')
     expect(wrapper.text()).toContain('真实引擎会话')
-    expect(wrapper.text()).toContain('Town10HD_Opt')
+    expect(wrapper.text()).toContain('城镇道路场景')
+    expect(wrapper.text()).not.toContain('Town10HD_Opt')
     expect(api.getEngineStatus).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain('管理首页占位')
     expect(api.listProjects).toHaveBeenCalledTimes(1)
@@ -79,7 +80,7 @@ describe('真实业务概览', () => {
     expect(wrapper.get('[aria-label="配置算法模型"]').text()).not.toContain('当前模型')
     app.run.algorithmVersion = 2
     await flushPromises()
-    expect(wrapper.get('[aria-label="配置算法模型"]').text()).toContain('当前模型 · v2')
+    expect(wrapper.get('[aria-label="配置算法模型"]').text()).toContain('当前模型 · 第 2 版')
     wrapper.unmount()
   })
   it('离开页面时取消未完成的请求', async () => {

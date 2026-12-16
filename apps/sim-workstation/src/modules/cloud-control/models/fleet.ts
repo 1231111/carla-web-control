@@ -7,7 +7,7 @@ export const cloudVersion = 'aw-hil.cloud-control/1'
 export const policyVersion = 'aw-hil.cooperative/1'
 export const evaluationId = 'aw-hil.fleet-evaluation/1'
 export const vehicles = ['V1', 'V2', 'V3', 'V4'] as const
-export const models = { 'vehicle.tesla.model3': 'Tesla Model 3', 'vehicle.nissan.patrol': 'Nissan Patrol' }
+export const models = { 'vehicle.tesla.model3': '纯电轿车', 'vehicle.nissan.patrol': '越野型多用途车' }
 export const conditions = {
   position: '伪造 X 坐标', positionY: '伪造 Y 坐标', speed: '伪造速度', timestamp: '时间戳跳变',
   duplicate: '重复报文', delay: '延迟', drop: '丢包', reorder: '乱序', disconnect: '断连恢复', conflict: '多车位置冲突',

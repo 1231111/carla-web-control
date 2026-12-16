@@ -38,11 +38,11 @@ const error = computed(() => {
 })
 const run = computed(() => app.runState === 'idle' ? '无活动 Run' : app.runState ? runStateLabels[app.runState] : '运行状态待核验')
 const task = computed(() => catalogue.tasks.items?.find(item => app.run && item.runIds?.some(id => id === app.run?.id || id === app.run?.runId)))
-const map = computed(() => String(live.status?.connected && live.status.current_map || '').split('/').pop() || '地图待核验')
+const map = computed(() => { const raw = String(live.status?.connected && live.status.current_map || '').split('/').pop() || ''; return !raw ? '地图待核验' : /town/i.test(raw) ? '城镇道路场景' : '仿真道路场景' })
 const vehicle = computed(() => {
   const type = live.status?.connected && live.status.ego?.type
   if (!type) return '车型待核验'
-  return type === 'vehicle.tesla.model3' ? 'Tesla Model 3' : String(type).replace(/^vehicle\./, '')
+  return type === 'vehicle.tesla.model3' ? '纯电轿车' : type === 'vehicle.nissan.patrol' ? '越野型多用途车' : '仿真车辆'
 })
 const model = computed(() => {
   if (!app.run) return '暂无运行绑定'
@@ -50,7 +50,7 @@ const model = computed(() => {
   if (!id) return '未绑定'
   // Only name a registered version if it matches the immutable Run snapshot.
   const match = catalogue.algorithms.items?.find(row => row.id === id && row.detail === 'v' + version)
-  return match ? match.name + ' · ' + match.detail : id
+  return match ? (/pid/i.test(match.name) ? '比例积分微分基准算法' : /[\u4e00-\u9fff]/.test(match.name) ? match.name.replace(/CARLA/g, '仿真引擎') : '已选算法') + ' · ' + String(match.detail).replace(/^v/, '第 ') + ' 版' : '已绑定算法版本'
 })
 const counts = ['projects', ...searchKeys] as const
 function onShortcut(event: KeyboardEvent) {

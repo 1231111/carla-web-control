@@ -42,7 +42,7 @@ describe('buildObjectTree', () => {
     expect(npc?.children).toHaveLength(2)
     expect(npc?.children?.[0].label).toContain('sedan npc-1')
     const ego = tree.find((n) => n.id === 'ego')
-    expect(ego?.label).toContain('Ferrari 488')
+    expect(ego?.label).toContain('仿真跑车')
     const sensor = tree.find((n) => n.id === 'cat-sensor')
     expect(sensor?.children?.map((c) => c.label).join(' ')).toContain('LiDAR · ok')
     const events = tree.find((n) => n.id === 'cat-event')
@@ -52,9 +52,9 @@ describe('buildObjectTree', () => {
     expect(map?.children?.[0].label).toContain('交通灯 1')
   })
 
-  it('CARLA 模式自车显示 Tesla Model 3', () => {
+  it('CARLA 模式自车显示中文车型', () => {
     const tree = buildObjectTree(fakeRunState(), ui, { isCarla: true })
-    expect(tree.find((n) => n.id === 'ego')?.label).toContain('Tesla Model 3')
+    expect(tree.find((n) => n.id === 'ego')?.label).toContain('纯电轿车')
   })
 
   it('隐藏/锁定以后缀标示', () => {

@@ -137,7 +137,7 @@ export function buildObjectTree(
     id: 'ego',
     kind: 'ego',
     entityId: 'ego',
-    label: `${displayName('ego', `Ego · ${opts.isCarla ? 'Tesla Model 3' : 'Ferrari 488'}`)} · ${egoSpeed}`,
+    label: `${displayName('ego', `自车 · ${opts.isCarla ? '纯电轿车' : '仿真跑车'}`)} · ${egoSpeed}`,
     draggable: false,
     // 自车是传感器换挂的目标（inner），不是拖拽源。
     allowedDropTargets: ['inner'],

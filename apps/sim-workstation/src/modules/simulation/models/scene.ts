@@ -1256,9 +1256,9 @@ export const VEHICLE_MODEL_CATALOG: readonly VehicleModelInfo[] = [
     source: 'three.js 官方示例 GLB（已去 Draco、重漆平台蓝）',
   },
   {
-    id: 'tesla-model3', label: 'Tesla Model 3（自车）', engine: 'carla', role: 'ego',
+    id: 'tesla-model3', label: '纯电轿车（自车）', engine: 'carla', role: 'ego',
     lengthM: 4.69, widthM: 1.85, heightM: 1.44, seats: 5, powertrain: '纯电动',
-    source: 'CARLA 内置蓝图 vehicle.tesla.model3',
+    source: '仿真引擎内置纯电轿车资产',
   },
   {
     id: 'sedan', label: '轿车', engine: null, role: 'traffic',
@@ -1284,7 +1284,7 @@ export const VEHICLE_MODEL_CATALOG: readonly VehicleModelInfo[] = [
   {
     id: 'carla-vehicle', label: 'CARLA 车辆库', engine: 'carla', role: 'traffic',
     lengthM: null, widthM: null, heightM: null, seats: null, powertrain: null,
-    source: 'CARLA 内置车辆蓝图 vehicle.*（TrafficManager 自动驾驶）',
+    source: '仿真引擎内置车辆资产（交通管理器自动驾驶）',
     notes: '尺寸、座位、动力因所选蓝图而异，运行中由 CARLA 决定。',
   },
 ]

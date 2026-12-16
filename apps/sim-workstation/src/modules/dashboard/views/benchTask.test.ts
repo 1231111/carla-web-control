@@ -204,7 +204,7 @@ describe('工作台草稿、任务和 Run 绑定', () => {
     expect(() => candidate(result, task, selection, source)).toThrow('不一致')
     result.checks[1].passed = false
     result.checks[1].detail = 'OpenDRIVE 摘要缺失'
-    expect(() => candidate(result, task, selection, source)).toThrow('OpenDRIVE 摘要缺失')
+    expect(() => candidate(result, task, selection, source)).toThrow('预检未通过：运行快照')
     result.checks.splice(1, 1)
     expect(() => candidate(result, task, selection, source)).toThrow('缺项')
   })

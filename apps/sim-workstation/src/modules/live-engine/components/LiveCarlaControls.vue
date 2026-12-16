@@ -142,8 +142,8 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
         <span class="hint">当前地图没有自车。创建后可查看车载相机和已启用的传感器。</span>
         <label>自车蓝图
           <select v-model="blueprint" data-testid="live-ego-blueprint" :disabled="busy || runOwnsWorld || switchingVersion || loadingMap || emergency">
-            <option value="vehicle.tesla.model3">轿车 · Tesla Model 3</option>
-            <option value="vehicle.nissan.patrol">SUV · Nissan Patrol</option>
+            <option value="vehicle.tesla.model3">纯电轿车</option>
+            <option value="vehicle.nissan.patrol">越野型多用途车</option>
           </select>
         </label>
         <AwButton variant="primary" :disabled="busy || runOwnsWorld || switchingVersion || loadingMap || emergency || !worldId" data-testid="live-create-ego" @click="createEgo">创建自车并挂载传感器</AwButton>

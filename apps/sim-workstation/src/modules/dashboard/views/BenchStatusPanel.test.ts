@@ -11,7 +11,7 @@ describe('大屏常驻仪表区', () => {
     const live = useLiveEngineStore()
     live.status = { connected: true, frame_id: 42, ego: { id: 7, type: 'vehicle.tesla.model3', speed_kmh: 36 } }
     const wrapper = mount(BenchStatusPanel, {
-      props: { mode: 'single-ai', vehicle: 'Tesla Model 3' },
+      props: { mode: 'single-ai', vehicle: '纯电轿车' },
       global: { plugins: [pinia] },
     })
     const text = wrapper.text()
@@ -45,7 +45,7 @@ describe('大屏常驻仪表区', () => {
       },
     }
     const wrapper = mount(BenchStatusPanel, {
-      props: { mode: 'single-ai', vehicle: 'Tesla Model 3' },
+      props: { mode: 'single-ai', vehicle: '纯电轿车' },
       global: { plugins: [pinia] },
     })
     const text = wrapper.text()

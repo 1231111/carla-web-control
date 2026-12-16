@@ -86,7 +86,7 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
     @update:model-value="!$event && close()">
     <section class="fleet-composer" data-testid="fleet-task">
       <p v-if="!allowed" role="alert">{{ availability?.reason || '能力注册表不可用，已禁止写入' }}</p>
-      <p v-else-if="!world?.ready">创建前须通过云控自检，并确认独占的 CARLA 空世界。</p>
+      <p v-else-if="!world?.ready">创建前须通过云控自检，并确认独占的仿真引擎空世界。</p>
       <template v-if="!preview && !active">
         <button type="button" :aria-expanded="trafficOpen" @click="trafficOpen = !trafficOpen">
           同场交通模板 · {{ traffic ? traffic.actors.length + ' 个参与者' : '默认关闭' }} {{ trafficOpen ? '收起' : '展开' }}
@@ -143,12 +143,15 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
         <h3>{{ task?.name || draft.name }} · {{ task?.projectId || project?.name }}</h3>
         <p>{{ planned.config.cloudControl.steps }} 步 · {{ injectionLabel(planned.config.bsm) }}</p>
         <TrafficEvidence :plan="planned.config.trafficPlan" fleet />
-        <p v-for="(model, i) in planned.config.cloudControl.blueprints" :key="i">{{ vehicles[i] }} · {{ models[model] }} · {{ model }}</p>
+        <p v-for="(model, i) in planned.config.cloudControl.blueprints" :key="i">{{ vehicles[i] }} · {{ models[model] }}</p>
         <p v-if="!active">保存仅新建任务并自动只读预检，Run 绑定需单独确认。</p>
       </template>
-      <p v-if="task">已回读任务 {{ task.id }}</p>
-      <p v-if="snapshot">预检快照 SHA-256 {{ snapshot.sha256 }}</p>
-      <p v-if="run">已回读 Run {{ run.id }} · {{ states[run.state] }}</p>
+      <p v-if="task">已回读任务确认</p>
+      <details v-if="task"><summary>详情</summary><p>任务编号 {{ task.id }}</p></details>
+      <p v-if="snapshot">预检快照已核对</p>
+      <details v-if="snapshot"><summary>详情</summary><p>快照摘要 {{ snapshot.sha256 }}</p></details>
+      <p v-if="run">已回读 Run 记录确认 · {{ states[run.state] }}</p>
+      <details v-if="run"><summary>详情</summary><p>运行编号 {{ run.id }}</p></details>
       <p v-if="busy" role="status">正在核对服务响应…</p>
       <p v-if="error" role="alert">{{ error }}</p>
       <p v-if="uncertain && !busy" role="alert">写入结果未知，禁止重复提交。请只读核对。</p>
