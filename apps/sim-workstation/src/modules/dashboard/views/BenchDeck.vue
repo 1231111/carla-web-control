@@ -89,8 +89,7 @@ const cards = computed(() => {
     </div>
     <button v-for="(card, index) in cards" :key="card.title" type="button" aria-haspopup="dialog"
       :aria-label="'配置' + card.title" :title="card.value + ' · ' + card.detail" @click="composer?.open(index)">
-      <span><BenchIcon :name="card.icon" width="13" height="13" />{{ card.title }}<BenchIcon name="settings" width="12" height="12" /></span>
-      <strong>{{ card.value }}</strong><small>{{ card.detail }}</small>
+      <BenchIcon :name="card.icon" width="14" height="14" /><span class="slot-title">{{ card.title }}</span><strong>{{ card.value }}</strong>
     </button>
     <FleetTaskComposer v-if="mode === 'multi-vut'" ref="composer" :registry="registry" />
     <BenchTaskComposer v-else ref="composer" :mode="mode" :registry="registry" :cards="cards" />
@@ -98,30 +97,24 @@ const cards = computed(() => {
 </template>
 
 <style scoped>
-.deck { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; }
-.deck.multi { grid-template-columns: repeat(8, minmax(0,1fr)); }
-.mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0;
-  color: var(--bench-muted); font-size: 12px; padding: 2px 2px 0; }
-.mode span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mode select, .mode button { padding: 5px 9px; border: 1px solid var(--bench-edge); border-radius: 4px; font-size: 12px;
-  background: var(--bench-inset); color: var(--aw-color-text-primary); min-height: 28px; }
-.mode button { color: var(--aw-color-primary); }
-.mode .traffic-link { color: var(--aw-color-info); border-color: rgb(83 199 192 / 50%); }
-button { position: relative; display: block; padding: 7px 11px 6px; min-height: 62px; text-align: left; cursor: pointer;
-  background: linear-gradient(180deg, #1e2326, #171b1d); border: 1px solid var(--bench-edge);
-  border-radius: 4px; color: var(--aw-color-text-primary); overflow: hidden;
-  transition: border-color .12s, background .12s; }
-button::before { content: ''; position: absolute; inset: 0 auto auto 0; width: 100%; height: 2px;
-  background: linear-gradient(90deg, var(--aw-color-primary), transparent 68%); opacity: .55; }
-button:hover { border-color: rgb(53 208 127 / 60%); background: #1d2823; }
-button:hover::before { opacity: 1; }
-button span { display: flex; align-items: center; gap: 6px; font: 11px var(--bench-mono);
-  letter-spacing: .08em; color: var(--bench-muted); }
-button svg:first-child { color: var(--aw-color-primary); }
-button svg:last-child { margin-left: auto; color: var(--bench-faint); }
-button strong, button small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-button strong { font-size: 13.5px; line-height: 1.5; margin: 5px 0 2px; }
-small { font-size: 11px; color: var(--bench-muted); }
-@container (max-width: 980px) { .deck, .deck.multi { grid-template-columns: repeat(4, minmax(0,1fr)); } }
-@container (max-width: 560px) { .deck, .deck.multi { grid-template-columns: repeat(2, minmax(0,1fr)); } .mode { flex-wrap: wrap; } }
+/* 配置槽位：一行文字/图标入口，无卡片框，与画布一体 */
+.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 14px 2px 2px; }
+.mode { display: contents; }
+.mode select { order: -2; }
+.mode span { order: 99; flex-basis: 100%; color: var(--bench-muted); font-size: 11.5px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mode select, .mode button { padding: 2px 0; border: 0; background: transparent; font-size: 12.5px;
+  color: var(--aw-color-text-primary); cursor: pointer; }
+.mode select { font-weight: 650; }
+.mode select option { color: #111; }
+.mode button { color: var(--aw-color-primary); font-weight: 600; }
+.mode .traffic-link { color: var(--aw-color-info); }
+.mode button:hover { text-decoration: underline; text-underline-offset: 4px; }
+.deck > button { display: inline-flex; align-items: baseline; gap: 7px; padding: 2px 0; cursor: pointer;
+  background: transparent; border: 0; color: var(--aw-color-text-secondary); font-size: 12.5px; }
+.deck > button svg { align-self: center; color: var(--aw-color-primary); opacity: .85; }
+.deck > button .slot-title { color: var(--bench-muted); font-size: 11.5px; letter-spacing: .06em; }
+.deck > button strong { color: var(--aw-color-text-primary); font-size: 13px; font-weight: 650;
+  white-space: nowrap; }
+.deck > button:hover strong, .deck > button:hover .slot-title { color: var(--aw-color-primary); }
 </style>

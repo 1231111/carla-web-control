@@ -32,7 +32,7 @@ const fleetReport = computed(() => !!reportRunId.value && route?.query.mode === 
 const store = useEvaluationStore()
 const velocity = computed(() => store.selectedEvaluation?.bodyVelocityAngle)
 const dataStore = useDataCenterStore()
-const activeTab = ref('results')
+const activeTab = ref(['metrics','rules'].includes(String(route?.query.tab)) ? String(route?.query.tab) : 'results')
 const currentSection = computed(() => props.section || activeTab.value)
 const pageTitle = computed(() => props.reportMode ? '测评报告' : props.section === 'metrics'
   ? '测评指标' : props.section === 'rules' ? '测评规则' : props.section === 'results' ? '测评结果' : '测评')

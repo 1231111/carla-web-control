@@ -22,18 +22,17 @@ const events = computed(() => normalizeEvents(live.status?.platform?.events, 12)
   </section>
 </template>
 <style scoped>
-section { background: #14181a; border: 1px solid var(--bench-edge); border-radius: 4px; font-size: 12px; overflow: hidden; }
-header, p { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 9px 13px; }
-header { border-bottom: 1px solid var(--bench-line); background: #15181a; }
+section { font-size: 12px; }
+header, p { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0; }
 header strong { letter-spacing: .08em; }
 header span { margin-right: auto; color: var(--bench-muted); }
 header a, b { color: var(--aw-color-primary); }
 .events { max-height: 156px; overflow-y: auto; }
-p { border-top: 1px solid var(--bench-line); margin: 0; color: var(--aw-color-text-secondary); overflow-wrap: anywhere; }
+p { margin: 0; color: var(--aw-color-text-secondary); overflow-wrap: anywhere; }
 time { font-family: var(--bench-mono); color: var(--bench-muted); font-size: 11px; }
-.live-sensor-panel { background: var(--bench-line); border-block: 1px solid var(--bench-line);
+.live-sensor-panel { background: transparent;
   grid-template-columns: repeat(3, minmax(0,1fr)); }
-.live-sensor-panel :deep(.live-sensor-card) { background: #171c1e; }
+.live-sensor-panel :deep(.live-sensor-card) { background: transparent; }
 .live-sensor-panel :deep(.sensor-body) { height: 138px; }
 @media (max-width: 800px) { .live-sensor-panel { grid-template-columns: minmax(0,1fr); } }
 </style>

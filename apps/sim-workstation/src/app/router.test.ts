@@ -39,7 +39,11 @@ describe('导航定义（nav.ts）', () => {
     expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['虚拟仿真平台', '闭环控制', '虚拟世界编辑', '基础系统'])
     const children = PLATFORM_MODULES.flatMap(m => m.children)
     expect(new Set(children).size).toBe(children.length)
-    for (const item of ADMIN_NAV_ITEMS) expect(moduleOf(item.module).children).toContain(item.name)
+    const mergedLegacy = ['vehicles', 'sensors', 'environments', 'test-plans', 'metrics', 'evaluation-rules']
+    for (const item of ADMIN_NAV_ITEMS) {
+      if (!mergedLegacy.includes(item.name)) expect(moduleOf(item.module).children).toContain(item.name)
+    }
+    expect(children.length).toBe(16)
     expect(moduleOf('dashboard').id).toBe('simulation')
     expect(moduleOf('algorithms').id).toBe('closed-loop')
     expect(moduleOf('cloud-control').id).toBe('closed-loop')
@@ -48,9 +52,10 @@ describe('导航定义（nav.ts）', () => {
     expect(moduleOf('tasks').id).toBe('foundation')
     expect(moduleOf('reports').id).toBe('foundation')
     expect(moduleOf('system').id).toBe('foundation')
-    expect(sectionLinks('cloud-control').map(i => i.name)).toEqual(['algorithms', 'cloud-control', 'closed-loop'])
+    expect(sectionLinks('cloud-control').map(i => i.name)).toEqual(['closed-loop', 'cloud-control', 'algorithms'])
     expect(sectionLinks('scenarios').map(i => i.name)).toEqual(['scenarios', 'scenario-editor'])
     expect(sectionLinks('tasks').map(i => i.name)).toContain('projects')
+    expect(sectionLinks('vehicles').map(i => i.name)).toEqual(['dashboard', 'simulation', 'resource-library'])
   })
 
   it('实时视口与车辆运行控制各落自己的页面，不借道独立工作站', async () => {
@@ -61,6 +66,12 @@ describe('导航定义（nav.ts）', () => {
     expect(history.currentRoute.value.hash).toBe('#controls')
     await history.push('/simulation?view=lidar#frame')
     expect(history.currentRoute.value.fullPath).toBe('/simulation?view=lidar#frame')
+    await history.push('/vehicles')
+    expect(history.currentRoute.value.fullPath).toBe('/resource-library?tab=vehicle')
+    await history.push('/test-plans')
+    expect(history.currentRoute.value.fullPath).toBe('/tasks?tab=plans')
+    await history.push('/metrics')
+    expect(history.currentRoute.value.fullPath).toBe('/evaluation?tab=metrics')
   })
 
   it('工作台定义存在', () => {
@@ -78,8 +89,10 @@ describe('路由表', () => {
   })
 
   it('既有模块路由均可达，且挂管理布局', () => {
+    const mergedLegacy = ['vehicles', 'sensors', 'environments', 'test-plans', 'metrics', 'evaluation-rules']
     for (const item of ADMIN_NAV_ITEMS) {
       const route = router.resolve(item.path)
+      if (mergedLegacy.includes(item.name)) continue // legacy URLs redirect to merged parent tab
       expect(route.name).toBe(item.name)
       expect(route.meta.title).toBe(item.title)
       expect(route.meta.module).toBe(item.module)

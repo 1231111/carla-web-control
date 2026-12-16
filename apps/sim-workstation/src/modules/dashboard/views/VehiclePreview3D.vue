@@ -1,8 +1,11 @@
 <script setup lang="ts">
-/** 车辆 3D 预览：真实车辆 GLB 模型（轿车 Khronos CarConcept CC-BY 4.0，
- * 已去除车牌/轮胎侧壁 logo 贴图并隐藏方向盘徽标节点；
+/** 车辆 3D 预览：真实车辆 GLB 模型（轿车为 vinish.dev “Electric Fastback”，
+ * CC BY 4.0、无品牌设计，运行时改石墨银车漆并清空虚构车牌；
  * SUV Autoware Lexus Apache-2.0，贴图无品牌字样，见 public/models 下 SOURCE.md）。
- * 渲染按赛车游戏展厅规格：清漆车漆、影棚环境反射、反射展台、轮廓光。
+ * 车辆停在三维工厂场景里：真实汽车车间 360° 全景照片（Poly Haven “Autoshop 01”，
+ * Oliksiy Yakovlyev，CC0，见 public/backgrounds/SOURCE.md）经 GroundedSkybox 投影成
+ * 三维地面与厂房空间，拖动旋转时厂房随相机环绕一起转，地面为照片混凝土地面；
+ * 同一张全景作环境反射，车漆/玻璃反射厂房光线。路面 μ 面与接触阴影叠在地面上。
  * 参数编辑时对应部位高亮/形变，数值标签浮在部位旁。
  * 仅为配置预览可视化，不冒充真实 CARLA 渲染或已生效参数；
  * 模型加载失败时明确降级提示，不退回程序化造型。 */
@@ -10,6 +13,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { loadGlbScene } from '../../../shared/glbLoader'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js'
 
 export type PreviewHighlight =
   | 'mass' | 'tire' | 'brake' | 'steer' | 'power' | 'geometry' | 'cg' | 'road' | 'suspension' | 'body'
@@ -32,9 +36,44 @@ const loadPct = ref(0)
 const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const isSuv = computed(() => props.model.includes('patrol'))
-const credit = computed(() => isSuv.value
+const credit = computed(() => (isSuv.value
   ? '模型：Autoware SUV（Apache-2.0，无品牌字样）'
-  : '模型：概念轿车（CC-BY 4.0，已去 logo）')
+  : '模型：Electric Fastback by vinish.dev（CC BY 4.0，已改石墨银/空车牌）')
+  + ' · 三维工厂：Autoshop 01 by Oliksiy Yakovlyev / Poly Haven（CC0 全景）')
+let panoObjectUrl = ''
+/** 三维工厂全景：直载 jpg，失败时回退同名 .jpg.b64 解码（远程缺图片本体时仍可显示）。
+ *  全景投影为三维地面+厂房（GroundedSkybox），旋转时背景随相机一起转；
+ *  同时作环境贴图，车辆反射厂房光线。加载失败保留影棚环境与深色底，不退回积木场景。 */
+function applyPanorama(tex: THREE.Texture) {
+  if (!scene || !renderer) { tex.dispose(); return }
+  tex.mapping = THREE.EquirectangularReflectionMapping
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  const pmrem = new THREE.PMREMGenerator(renderer)
+  const env = pmrem.fromEquirectangular(tex).texture
+  pmrem.dispose()
+  scene.environment?.dispose()
+  scene.environment = env
+  scene.environmentIntensity = 0.78
+  const sky = new GroundedSkybox(tex, 2.4, 36)
+  sky.position.y = 0.01
+  sky.rotation.y = 0.6
+  ;(sky.material as THREE.MeshBasicMaterial).color.setScalar(0.94)
+  scene.add(sky)
+}
+function loadFactoryPanorama() {
+  const direct = '/backgrounds/factory-panorama.jpg'
+  new THREE.TextureLoader().load(direct, applyPanorama, undefined, () => {
+    fetch(direct + '.b64').then(r => (r.ok ? r.text() : Promise.reject(new Error('pano'))))
+      .then(text => {
+        const bin = atob(text.trim())
+        const bytes = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+        panoObjectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))
+        new THREE.TextureLoader().load(panoObjectUrl, applyPanorama, undefined, () => {})
+      }).catch(() => { /* 全景缺失时保留影棚环境与深色渐变底 */ })
+  })
+}
 
 let renderer: THREE.WebGLRenderer | undefined
 let scene: THREE.Scene | undefined
@@ -61,8 +100,8 @@ let labelSprite: THREE.Sprite | undefined
 let labelCanvas: HTMLCanvasElement | undefined
 let labelTexture: THREE.CanvasTexture | undefined
 let theta = Math.PI / 4.2
-let phi = 1.06
-let radius = 7.8
+let phi = 1.24
+let radius = 8.4
 let dragging = false
 let lastX = 0, lastY = 0
 let baseWheelbase = 2.8
@@ -143,7 +182,7 @@ function setupModel(modelScene: THREE.Group) {
   // 识别车轮根节点并克隆材质按类别登记（高亮不污染共享材质）
   const wheelRoots: THREE.Object3D[] = []
   modelScene.traverse(obj => {
-    if (/^Wheel(Front|Rear)[LR]$/.test(obj.name) || /^wheel-rim-/.test(obj.name)) wheelRoots.push(obj)
+    if (/^Wheel(Front|Rear)[LR]$/.test(obj.name) || /^Wheel_[FR][LR]$/.test(obj.name) || /^wheel-rim-/.test(obj.name)) wheelRoots.push(obj)
   })
   const wheelSet = new Set<THREE.Object3D>()
   wheelRoots.forEach(root => root.traverse(o => wheelSet.add(o)))
@@ -157,27 +196,47 @@ function setupModel(modelScene: THREE.Group) {
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
     const cloned = mats.map(m => {
       const c = m.clone() as THREE.MeshStandardMaterial
-      // 展厅级车漆：物理清漆层 + 环境反射，赛车游戏展厅质感
-      if (/Paint/.test(`${obj.name} ${m.name || ''}`) || obj.name === 'licensed-suv-body-mesh') {
+      const materialName = m.name || ''
+      // 车牌只保留空白牌面，不显示上游虚构号码，也不引入任何品牌标识。
+      if (materialName === 'Plate') {
+        c.map = null
+        c.color.setHex(0xe8ecef)
+        c.roughness = 0.45
+        c.metalness = 0
+        c.needsUpdate = true
+        return c
+      }
+      // 展厅级车漆：物理清漆层 + 环境反射，赛车游戏展厅质感。
+      // 轿车默认石墨银；必须移除原色贴图，避免颜色相乘后仍残留原车漆色。
+      if (/Paint/.test(`${obj.name} ${materialName}`) || obj.name === 'licensed-suv-body-mesh') {
         const phys = new THREE.MeshPhysicalMaterial({
-          color: c.color?.clone(), map: c.map ?? null,
+          color: suv ? c.color?.clone() : new THREE.Color(0x7e8894),
+          map: suv ? c.map ?? null : null,
           normalMap: c.normalMap ?? null, roughnessMap: c.roughnessMap ?? null,
           metalnessMap: c.metalnessMap ?? null, emissiveMap: c.emissiveMap ?? null,
           emissive: c.emissive?.clone(), emissiveIntensity: c.emissiveIntensity,
           transparent: c.transparent, opacity: c.opacity, side: c.side,
         })
         phys.clearcoat = 1
-        phys.clearcoatRoughness = 0.06
-        phys.metalness = Math.min(c.metalness ?? 0.2, 0.35)
-        phys.roughness = 0.32
-        phys.envMapIntensity = 1.25
+        phys.clearcoatRoughness = 0.035
+        phys.metalness = suv ? Math.min(c.metalness ?? 0.2, 0.35) : 0.48
+        phys.roughness = suv ? 0.32 : 0.24
+        phys.envMapIntensity = 1.55
+        phys.specularIntensity = 1.1
         return phys
       }
-      if ('envMapIntensity' in c) c.envMapIntensity = 1.15
-      if (/Glass|Window/.test(`${obj.name} ${m.name || ''}`)) { c.roughness = 0.05; c.envMapIntensity = 1.8 }
-      if (/Headlight|Taillight|Brakelight|Signallight/.test(`${obj.name} ${m.name || ''}`)) {
-        c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 1.6)
+      if ('envMapIntensity' in c) c.envMapIntensity = 1.2
+      if (c.map && renderer) c.map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+      if (/Glass|Window/.test(`${obj.name} ${materialName}`)) {
+        c.roughness = 0.035
+        c.metalness = Math.max(c.metalness ?? 0, 0.08)
+        c.envMapIntensity = 2.0
       }
+      if (/Headlight|Taillight|Brakelight|Signallight|LED|Projector|Lamp_Amber/.test(`${obj.name} ${materialName}`)) {
+        c.emissiveIntensity = Math.max(c.emissiveIntensity ?? 1, 1.7)
+        c.envMapIntensity = Math.max(c.envMapIntensity ?? 1, 1.6)
+      }
+      if (/Chrome|Alloy|Mirror|Steel/.test(materialName)) c.envMapIntensity = Math.max(c.envMapIntensity ?? 1, 1.65)
       return c
     })
     mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0]
@@ -186,10 +245,10 @@ function setupModel(modelScene: THREE.Group) {
       const entry = matEntry(m)
       if (!entry) return
       const name = `${obj.name} ${m.name || ''}`
-      if (/Brake(Disc|Pad)/.test(name)) brakeMats.push(entry)
+      if (/(Brake|Disc|Pad|Caliper)/.test(name)) brakeMats.push(entry)
       else if (inWheel) tireMats.push(entry)
       else if (obj.name === 'Engine') engineMats.push(entry)
-      else if (/Paint/.test(name) || obj.name === 'licensed-suv-body-mesh') { if (/Paint/.test(name)) entry.mat.color.setHex(0x7e8a94); bodyMats.push(entry) }
+      else if (/Paint/.test(name) || obj.name === 'licensed-suv-body-mesh') bodyMats.push(entry)
     })
   })
 
@@ -370,6 +429,7 @@ function applyState(t: number) {
     roadMat.roughness = 0.18 + (mu - 0.1) * 0.75
     roadMat.clearcoat = 1 - (mu - 0.1) * 0.8
     roadMat.emissiveIntensity = hl === 'road' ? 0.35 * pulse : 0
+    roadMat.opacity = hl === 'road' ? 0.8 : 0.42
   }
   if (labelSprite) {
     labelSprite.visible = !!props.label
@@ -398,111 +458,6 @@ function frame(t: number) {
 }
 
 
-/**
- * 车辆加工厂 / 整车装配车间背景：真实 3D 程序化场景元素（非贴图），
- * 相机旋转时有空间感。低饱和深石墨色调，不抢车辆主体；无动画，
- * 减动效下同样静止。车辆槽位与动力学弹层共用同一背景。
- */
-function buildFactoryBackground(target: THREE.Scene) {
-  const g = new THREE.Group()
-  const steel = new THREE.MeshStandardMaterial({ color: 0x2b343a, roughness: 0.55, metalness: 0.65 })
-  const steelDark = new THREE.MeshStandardMaterial({ color: 0x1c2329, roughness: 0.7, metalness: 0.5 })
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0x141b20, roughness: 0.95, metalness: 0.05 })
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x11161a, roughness: 0.9, metalness: 0.08 })
-  const safetyMat = new THREE.MeshBasicMaterial({ color: 0x8a6d1f })
-  const lightMat = new THREE.MeshBasicMaterial({ color: 0xd9e6ea })
-  const windowMat = new THREE.MeshBasicMaterial({ color: 0x2e424c })
-  const accentMat = new THREE.MeshStandardMaterial({ color: 0x6e4a26, roughness: 0.6, metalness: 0.4 })
-  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, ry = 0) => {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
-    m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m
-  }
-  // 车间地面（混凝土）+ 装配线传送带与安全标线
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 30), floorMat)
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.09; floor.receiveShadow = true; g.add(floor)
-  box(30, 0.06, 3.4, steelDark, 0, -0.05, 0) // 传送带基座
-  for (let i = -7; i <= 7; i++) box(0.18, 0.03, 3.2, steel, i * 1.9, -0.005, 0) // 传送带滚筒分隔
-  for (const z of [-2.6, 2.6]) box(30, 0.012, 0.14, safetyMat, 0, -0.015, z) // 安全黄线
-  for (let i = -6; i <= 6; i++) for (const z of [-3.4, 3.4]) box(0.9, 0.012, 0.12, safetyMat, i * 2.2, -0.015, z)
-  // 厂房钢结构立柱（两侧）+ 横梁
-  for (let i = -3; i <= 3; i++) {
-    for (const z of [-10, 10]) {
-      box(0.42, 9, 0.42, steel, i * 6.5, 4.5, z)
-      box(0.7, 0.25, 0.7, steelDark, i * 6.5, 0.12, z)
-    }
-    box(0.3, 0.5, 20.4, steel, i * 6.5, 8.7, 0) // 屋顶横梁
-  }
-  for (const z of [-10, 10]) box(40, 0.45, 0.3, steel, 0, 8.45, z) // 纵梁
-  // 屋顶桁架斜撑
-  for (let i = -3; i < 3; i++) {
-    for (const z of [-5, 0, 5]) {
-      const brace = box(6.6, 0.14, 0.14, steelDark, i * 6.5 + 3.25, 8.15, z)
-      brace.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.1
-    }
-  }
-  // 采光窗带（后墙高窗 + 两侧高窗）与墙面
-  box(42, 9, 0.25, wallMat, 0, 4.5, -11.2)
-  for (let i = -4; i <= 4; i++) box(3.4, 1.7, 0.06, windowMat, i * 4.4, 6.9, -11.05)
-  for (const z of [-10.15, 10.15]) for (let i = -3; i <= 3; i++) box(4.6, 1.5, 0.06, windowMat, i * 6.5, 7.0, z)
-  // 顶部工业灯带（吊杆 + 灯管）
-  for (const z of [-5.5, 0, 5.5]) {
-    for (let i = -3; i <= 3; i++) {
-      box(0.05, 1.1, 0.05, steelDark, i * 5.6, 7.9, z)
-      box(3.6, 0.09, 0.34, lightMat, i * 5.6, 7.32, z)
-      box(3.8, 0.06, 0.5, steelDark, i * 5.6, 7.42, z)
-    }
-  }
-  // 装配机械臂（两台，静止姿态）
-  const robotArm = (x: number, z: number, ry: number) => {
-    const arm = new THREE.Group(); arm.position.set(x, 0, z); arm.rotation.y = ry
-    const baseM = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.9, 20), accentMat)
-    baseM.position.y = 0.45; arm.add(baseM)
-    const seg = (w: number, h: number, px: number, py: number, rz: number) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.42), accentMat)
-      m.position.set(px, py, 0); m.rotation.z = rz; arm.add(m)
-    }
-    seg(0.5, 2.4, 0.35, 1.9, -0.35)
-    seg(0.42, 2.1, 1.35, 3.15, 0.85)
-    seg(0.3, 1.1, 2.15, 2.45, 0.25)
-    for (const [jx, jy] of [[0, 0.95], [0.78, 2.95], [1.95, 3.55]] as const) {
-      const joint = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), steel)
-      joint.position.set(jx, jy, 0); arm.add(joint)
-    }
-    g.add(arm)
-  }
-  robotArm(-6.2, -4.6, 0.5)
-  robotArm(6.4, -4.8, Math.PI - 0.5)
-  // 举升机立柱（车辆两侧后方）
-  for (const x of [-3.4, 3.4]) {
-    box(0.34, 3.6, 0.34, steel, x, 1.8, -3.6)
-    box(1.5, 0.16, 0.3, steelDark, x * 0.82, 0.35, -3.6)
-  }
-  // 工具柜与货架（后墙一排）
-  for (let i = -3; i <= 3; i++) {
-    if (i === 0) continue
-    const x = i * 4.6
-    box(2.6, 2.1, 0.7, steelDark, x, 1.05, -9.6)
-    for (let r = 0; r < 4; r++) box(2.3, 0.07, 0.06, steel, x, 0.45 + r * 0.45, -9.22)
-    box(1.8, 0.5, 0.5, accentMat, x, 2.4, -9.6)
-  }
-  // 远景其它车辆剪影（装配线远端两台，低饱和）
-  const silhouette = (x: number, z: number, ry: number, color: number) => {
-    const car = new THREE.Group(); car.position.set(x, 0, z); car.rotation.y = ry
-    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.5 })
-    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.72, 1.85), mat); body.position.y = 0.62; car.add(body)
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.62, 1.65), steelDark); cabin.position.set(-0.25, 1.24, 0); car.add(cabin)
-    for (const wx of [-1.55, 1.55]) for (const wz of [-0.85, 0.85]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 20), steelDark)
-      wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.36, wz); car.add(wheel)
-    }
-    g.add(car)
-  }
-  silhouette(-11.5, -6.4, 0.12, 0x27313a)
-  silhouette(11.8, -6.8, -0.1, 0x2c2f33)
-  silhouette(-13.5, 5.8, Math.PI + 0.08, 0x232b31)
-  target.add(g)
-}
-
 onMounted(() => {
   if (!host.value) return
   if (typeof WebGLRenderingContext === 'undefined') { failed.value = true; loading.value = false; return }
@@ -516,7 +471,7 @@ onMounted(() => {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   renderer.toneMapping = THREE.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 1.02
+  renderer.toneMappingExposure = 1.08
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
   host.value.appendChild(renderer.domElement)
   renderer.domElement.style.display = 'block'
@@ -528,18 +483,17 @@ onMounted(() => {
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
-  scene.fog = new THREE.Fog(0x0d1114, 20, 52)
-  scene.environmentIntensity = 0.62
+  scene.environmentIntensity = 0.72
   camera = new THREE.PerspectiveCamera(34, 1.6, 0.1, 80)
-  scene.add(new THREE.HemisphereLight(0xdfeaf2, 0x1a2018, 1.5))
-  const sun = new THREE.DirectionalLight(0xffffff, 2.6)
+  scene.add(new THREE.HemisphereLight(0xdfeaf2, 0x3a3f38, 0.95))
+  const sun = new THREE.DirectionalLight(0xffffff, 2.25)
   sun.position.set(6, 9, 4)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
   sun.shadow.camera.left = -6; sun.shadow.camera.right = 6
   sun.shadow.camera.top = 6; sun.shadow.camera.bottom = -6
   scene.add(sun)
-  const rim = new THREE.DirectionalLight(0x53c7c0, 1.1)
+  const rim = new THREE.DirectionalLight(0x53c7c0, 1.25)
   rim.position.set(-7, 3, -6)
   scene.add(rim)
   const rimWarm = new THREE.DirectionalLight(0xffd9a8, 0.55)
@@ -561,46 +515,50 @@ onMounted(() => {
     box.visible = false
     scene.add(box)
   }
-  // 地面：路面板（μ 联动）+ 网格 + 车道线
+  // 地面衔接三维工厂：半透明路面板（μ 联动变色，透出全景混凝土地面）+ 接触阴影
   roadMat = new THREE.MeshPhysicalMaterial({
     color: 0x23272c, roughness: 0.85, metalness: 0.05,
     clearcoat: 0.7, clearcoatRoughness: 0.25, envMapIntensity: 1.1,
     emissive: 0x35d07f, emissiveIntensity: 0,
+    transparent: true, opacity: 0.38, depthWrite: false,
   })
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 3.8), roadMat)
+  // 路面板边缘羽化，与照片地面融为一体（μ 变色仍可见，无硬边矩形）
+  const fadeCanvas = document.createElement('canvas')
+  fadeCanvas.width = 256; fadeCanvas.height = 128
+  const fctx = fadeCanvas.getContext('2d')
+  if (fctx) {
+    const fg = fctx.createRadialGradient(128, 64, 20, 128, 64, 128)
+    fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.72, '#9a9a9a'); fg.addColorStop(1, '#000000')
+    fctx.fillStyle = fg
+    fctx.save(); fctx.translate(128, 64); fctx.scale(1, 0.5); fctx.translate(-128, -64)
+    fctx.beginPath(); fctx.arc(128, 64, 128, 0, Math.PI * 2); fctx.fill(); fctx.restore()
+  }
+  roadMat.alphaMap = new THREE.CanvasTexture(fadeCanvas)
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.1), roadMat)
   road.rotation.x = -Math.PI / 2
   road.position.y = 0.001
   road.receiveShadow = true
   scene.add(road)
-  const lineMat = new THREE.MeshBasicMaterial({ color: 0xd8dee2 })
-  for (let i = -3; i <= 3; i++) {
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.09), lineMat)
-    dash.rotation.x = -Math.PI / 2
-    dash.position.set(i * 1.25, 0.004, 0)
-    scene.add(dash)
+  // 椭圆接触阴影：车辆与工厂地面落点衔接，避免悬浮贴图感
+  const shadowCanvas = document.createElement('canvas')
+  shadowCanvas.width = 256; shadowCanvas.height = 128
+  const sctx = shadowCanvas.getContext('2d')
+  if (sctx) {
+    const grad = sctx.createRadialGradient(128, 64, 8, 128, 64, 126)
+    grad.addColorStop(0, 'rgba(0,0,0,0.78)')
+    grad.addColorStop(0.62, 'rgba(0,0,0,0.46)')
+    grad.addColorStop(1, 'rgba(0,0,0,0)')
+    sctx.fillStyle = grad
+    sctx.save(); sctx.translate(128, 64); sctx.scale(1, 0.5); sctx.translate(-128, -64)
+    sctx.beginPath(); sctx.arc(128, 64, 126, 0, Math.PI * 2); sctx.fill(); sctx.restore()
   }
-  // 展厅展台：高光反射圆台 + 发光环，车身倒影感
-  const platform = new THREE.Mesh(
-    new THREE.CylinderGeometry(4.6, 4.75, 0.09, 72),
-    new THREE.MeshPhysicalMaterial({
-      color: 0x0d1013, roughness: 0.16, metalness: 0.1,
-      clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.0,
-    }),
+  const contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.6, 3.3),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }),
   )
-  platform.position.y = -0.048
-  platform.receiveShadow = true
-  scene.add(platform)
-  const ringGlow = new THREE.Mesh(
-    new THREE.TorusGeometry(4.62, 0.018, 10, 96),
-    new THREE.MeshBasicMaterial({ color: 0x35d07f }),
-  )
-  ringGlow.rotation.x = Math.PI / 2
-  ringGlow.position.y = -0.005
-  scene.add(ringGlow)
-  const grid = new THREE.GridHelper(18, 36, 0x232d31, 0x161d20)
-  grid.position.y = -0.002
-  scene.add(grid)
-  buildFactoryBackground(scene) // 车辆加工厂背景
+  contactShadow.rotation.x = -Math.PI / 2
+  contactShadow.position.y = 0.004
+  scene.add(contactShadow)
   const shadowCatcher = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.38 }),
   )
@@ -613,9 +571,10 @@ onMounted(() => {
   labelCanvas.width = 640; labelCanvas.height = 160
   labelTexture = new THREE.CanvasTexture(labelCanvas)
   labelSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: labelTexture, transparent: true, depthTest: false }))
-  labelSprite.scale.set(2.5, 0.625, 1)
+  labelSprite.scale.set(1.9, 0.475, 1)
   scene.add(labelSprite)
   drawLabel(props.label)
+  loadFactoryPanorama() // 三维工厂全景（地面投影+厂房空间，旋转跟随）
   loadModel()
   const resize = () => {
     if (!host.value || !renderer || !camera) return
@@ -623,6 +582,8 @@ onMounted(() => {
     const h = host.value.clientHeight || 300
     renderer.setSize(w, h, false)
     camera.aspect = w / h
+    // 预览区放大后接近方形：按宽高比放宽垂直视角，保证整车与工厂背景完整入画不裁切
+    camera.fov = camera.aspect >= 1.4 ? 34 : camera.aspect >= 1.1 ? 43 : 52
     camera.updateProjectionMatrix()
   }
   resize()
@@ -657,6 +618,7 @@ onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   if (scene) disposeObject(scene)
   labelTexture?.dispose()
+  if (panoObjectUrl) URL.revokeObjectURL(panoObjectUrl)
   renderer?.dispose()
   renderer?.domElement.remove()
   renderer = undefined; scene = undefined; camera = undefined; carGroup = undefined
@@ -674,11 +636,11 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.preview3d { position: relative; border: 1px solid var(--bench-line); border-radius: 4px; overflow: hidden;
+.preview3d { position: relative; border-radius: 14px; overflow: hidden;
   background: radial-gradient(120% 130% at 50% 0%, #1c262b 0%, #10161a 55%, #0b0f12 100%); }
-.stage { height: 320px; }
-.hint { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 11px; color: var(--bench-muted);
-  pointer-events: none; }
+.stage { position: relative; height: 320px; }
+.hint { position: absolute; left: 10px; bottom: 8px; margin: 0; font-size: 11px; color: #c7d2d6;
+  text-shadow: 0 1px 6px rgba(0,0,0,0.85); pointer-events: none; }
 .fallback { position: absolute; inset: 0; display: grid; place-items: center; margin: 0;
   color: var(--bench-muted); font-size: 12.5px; padding: 16px; text-align: center; pointer-events: none; }
 @media (max-width: 900px) { .stage { height: 260px; } }

@@ -73,27 +73,22 @@ const steps = ['状态', '决策', '安全校验', '控制', '证据']
 </template>
 
 <style scoped>
-.chain-panel { border: 1px solid var(--bench-line); background: #14181a; border-radius: 4px; padding: 9px 12px; }
+/* 责任链：纯文字行，无面板块 */
+.chain-panel { padding: 0; }
 header { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-header strong { font-size: 12.5px; letter-spacing: .06em; }
+header strong { font-size: 12.5px; letter-spacing: .08em; }
 header span, .empty, footer small { color: var(--bench-muted); font-size: 11.5px; }
 header b { margin-left: auto; font: 600 11.5px var(--bench-mono); color: var(--aw-color-primary); }
-.chains { display: grid; gap: 5px; margin-top: 9px; max-height: 216px; overflow: auto; }
-.chain { display: grid; grid-template-columns: minmax(180px, 260px) 1fr; gap: 12px; align-items: center;
-  padding: 6px 10px; border: 1px solid var(--bench-line); border-radius: 4px; background: #171c1e; }
-.who strong { display: block; font-size: 12.5px; }
+.chains { display: grid; gap: 10px; margin-top: 12px; max-height: 216px; overflow: auto; }
+.chain { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; gap: 16px; align-items: baseline; }
+.who strong { font-size: 12.5px; margin-right: 10px; }
 .who small { color: var(--bench-muted); font-size: 11px; overflow-wrap: anywhere; }
-ol { display: flex; gap: 0; margin: 0; padding: 0; list-style: none; }
-li { flex: 1; text-align: center; font-size: 11.5px; padding: 5px 2px; color: var(--aw-color-text-secondary);
-  border: 1px solid var(--bench-line); background: #121617; position: relative; overflow: hidden; }
-li::after { content: ''; position: absolute; inset: auto 0 0; height: 2px;
-  background: repeating-linear-gradient(90deg, rgb(53 208 127 / 55%) 0 10px, transparent 10px 28px);
-  animation: bench-flow 1.8s linear infinite; }
-li + li { border-left: 0; }
+ol { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; flex-wrap: wrap; }
+li { font-size: 11.5px; color: var(--aw-color-text-secondary); }
+li + li::before { content: '→'; margin-right: 6px; color: var(--aw-color-primary); opacity: .75; }
 .empty { margin: 10px 0 0; }
-.friction { display: flex; gap: 8px 22px; flex-wrap: wrap; margin-top: 9px; padding-top: 8px;
-  border-top: 1px solid var(--bench-line); font-size: 11.5px; color: var(--aw-color-text-secondary);
-  font-variant-numeric: tabular-nums; }
+.friction { display: flex; gap: 8px 26px; flex-wrap: wrap; margin-top: 14px; font-size: 11.5px;
+  color: var(--aw-color-text-secondary); font-variant-numeric: tabular-nums; }
 .friction b { color: var(--aw-color-text-primary); font-weight: 600; font-family: var(--bench-mono); font-size: 11.5px; }
 @media (max-width: 760px) { .chain { grid-template-columns: 1fr; } }
 </style>

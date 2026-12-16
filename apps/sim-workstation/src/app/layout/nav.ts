@@ -23,58 +23,68 @@ export interface PlatformModuleDef {
 export const PLATFORM_MODULES: PlatformModuleDef[] = [
   { id: 'simulation', index: '01', title: '虚拟仿真平台', icon: 'grid',
     description: '统一 simulation-runtime · 唯一世界时钟 · CARLA 世界',
-    children: ['dashboard', 'simulation', 'vehicles', 'sensors', 'environments'] },
+    children: ['dashboard', 'simulation', 'resource-library'] },
   { id: 'closed-loop', index: '02', title: '闭环控制', icon: 'cpu',
     description: 'AI 接入 · 传感器分发 · 控制回写 · 云控 · HIL',
-    children: ['algorithms', 'cloud-control', 'closed-loop'] },
+    children: ['closed-loop', 'cloud-control', 'algorithms'] },
   { id: 'editor', index: '03', title: '虚拟世界编辑', icon: 'scene',
     description: '场景编辑器 · 场景库 · 模板 · 标准格式导入导出',
     children: ['scenarios', 'scenario-editor'] },
   { id: 'foundation', index: '04', title: '基础系统', icon: 'task',
     description: '项目 · 任务 · 权限 · 资源 · 数据 · 报告 · 审计',
-    children: ['projects', 'test-plans', 'tasks', 'reports', 'evaluation', 'metrics',
-      'evaluation-rules', 'data-center', 'resources', 'system', 'requirements'] },
+    children: ['tasks', 'reports', 'evaluation', 'projects', 'data-center', 'resources', 'system', 'requirements'] },
 ]
 const owner = new Map(PLATFORM_MODULES.flatMap(m => m.children.map(name => [name, m.id] as const)))
+// Merged legacy pages keep their module for breadcrumbs; menu shows only the parent entry.
+for (const n of ['vehicles', 'sensors', 'environments']) owner.set(n, 'simulation')
+for (const n of ['test-plans', 'metrics', 'evaluation-rules']) owner.set(n, 'foundation')
 export const DASHBOARD_NAV: AdminNavItem = {
   path: '/', name: 'dashboard', title: '仿真工作站', module: 'dashboard',
-  platformModule: 'simulation', icon: 'dashboard',
+  platformModule: 'simulation', icon: 'monitor',
   description: '统一运行时视口 · 参与者责任链 · 闭环测试五步流程',
   stageNote: '虚拟仿真平台主工作站与当前 CARLA 会话',
 }
+const ICONS: Record<string, string> = {
+  projects: 'grid', scenarios: 'scene', vehicles: 'car', sensors: 'activity',
+  environments: 'weather', algorithms: 'cpu', 'test-plans': 'task', tasks: 'task',
+  simulation: 'monitor', 'closed-loop': 'refresh', 'cloud-control': 'bolt',
+  evaluation: 'activity', metrics: 'activity', 'evaluation-rules': 'shield',
+  reports: 'report', 'data-center': 'data', resources: 'monitor',
+  system: 'shield', requirements: 'task',
+}
 const item = (path: string, title: string, description: string, stageNote: string): AdminNavItem => ({
-  path: `/${path}`, name: path, module: path, icon: path, title, description, stageNote,
+  path: `/${path}`, name: path, module: path, icon: ICONS[path] ?? 'grid', title, description, stageNote,
   platformModule: owner.get(path) ?? 'foundation',
 })
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = [
   item('projects', '项目', '管理项目、成员和关联的场景与任务。', 'P16 项目管理已实现'),
   item('scenarios', '场景库', '检索场景、管理版本和模板，导入导出标准格式。', 'P12/P16 场景管理已实现；行业标准格式按能力核验'),
-  item('vehicles', '车辆档案（只读）', '车辆资产与动力学档案只读核对；参数配置在仿真工作站弹层内完成。', '动力学配置入口在仿真工作站；本页只读档案与版本'),
+  item('vehicles', '车辆档案', '车辆资产与动力学档案只读核对；参数配置在仿真工作站弹层内完成。', '动力学配置入口在仿真工作站；本页只读档案与版本'),
   item('sensors', '传感器', '传感器套件、安装位姿、参数与能力声明。', 'P11/P16 传感器资源已实现；真实能力按引擎核验'),
-  item('environments', '道路与环境', '道路区域、天气、光照与路面摩擦配置。', 'P10/P16 环境资源已实现；异常路况按引擎能力标识'),
-  item('algorithms', 'AI 算法接入', '注册算法版本、协议、参数和输入输出契约，用户自选感知/决策模型。', 'P16 配置已实现；契约校验不等于算法已接入'),
+  item('environments', '道路环境', '道路区域、天气、光照与路面摩擦配置。', 'P10/P16 环境资源已实现；异常路况按引擎能力标识'),
+  item('algorithms', '算法接入', '注册算法版本、协议、参数和输入输出契约，用户自选感知/决策模型。', 'P16 配置已实现；契约校验不等于算法已接入'),
   item('test-plans', '测试计划', '组织测试场景与任务，管理计划版本和状态。', 'P16 计划管理已实现'),
   item('tasks', '测试任务', '绑定场景与算法版本，提交、监控、重试和归档。', 'P16 任务管理已实现；定时和并发调度待接入'),
-  item('simulation', '实时仿真视口', '进入当前真实会话的驾驶画面、点云与传感器工作站。', '复用现有真实引擎服务；不自动重建世界'),
-  item('closed-loop', '车辆运行控制', '同一真实车辆会话的手动控制与引擎自动驾驶。', '真实车辆控制已接入；外部AI闭环独立验证'),
+  item('simulation', '实时视口', '进入当前真实会话的驾驶画面、点云与传感器工作站。', '复用现有真实引擎服务；不自动重建世界'),
+  item('closed-loop', '运行控制', '同一真实车辆会话的手动控制与引擎自动驾驶。', '真实车辆控制已接入；外部AI闭环独立验证'),
   item('cloud-control', '云控调度', '自建云控服务、VUT、BSM 注入和协同调度。', '按服务版本和真实四车闭环证据核验'),
-  item('evaluation', '测评结果', '对已结束的 Run 执行测评，查看缺失数据及结论。', 'P17 测评已实现；缺失证据不判通过'),
+  item('evaluation', '测评', '对已结束的 Run 执行测评，查看缺失数据及结论。', 'P17 测评已实现；缺失证据不判通过'),
   item('metrics', '指标定义', '管理指标公式、阈值、版本和数据来源。', 'P17 指标定义已实现'),
   item('evaluation-rules', '测评规则', '配置不可覆盖的测评规则版本。', 'P17 规则版本已实现'),
   item('reports', '测评报告', '浏览测评报告，按真实记录生成下载文件。', 'P17 测评已实现；报告导出复用 P18 数据中心'),
   item('data-center', '数据中心', '独立编目、关联链、批量导出、归档和清理。', 'P18 数据管理已实现'),
   item('resources', '资源监控', '查看当前节点、进程、GPU 和资源告警。', 'P16 本机监控已实现；招标集群性能待实测'),
-  item('system', '权限与审计', '管理角色、资源权限与操作审计。', 'P16 权限模型已实现；正式认证与加密部署待接入'),
-  item('requirements', '能力注册表', '技术需求追踪与报告证据映射。', '原始文档逐条追踪；页面入口不等于验收通过'),
+  item('system', '权限审计', '管理角色、资源权限与操作审计。', 'P16 权限模型已实现；正式认证与加密部署待接入'),
+  item('requirements', '能力注册', '技术需求追踪与报告证据映射。', '原始文档逐条追踪；页面入口不等于验收通过'),
 ]
 const EDITOR_NAV: AdminNavItem = {
-  path: '/scenario-editor', name: 'scenario-editor', title: '场景编辑器', module: 'scenario-editor',
+  path: '/scenario-editor', name: 'scenario-editor', title: '场景编辑', module: 'scenario-editor',
   platformModule: 'editor', icon: 'scene',
   description: '拖拽编辑道路、参与者与环境，保存场景版本。', stageNote: '独立编辑工作站',
 }
 const LEGACY_RESOURCE: AdminNavItem = {
-  path: '/resource-library', name: 'resource-library', title: '资源库（兼容入口）', module: 'resource-library',
-  platformModule: 'simulation', icon: 'resource-library',
+  path: '/resource-library', name: 'resource-library', title: '资源库', module: 'resource-library',
+  platformModule: 'simulation', icon: 'grid',
   description: '车辆、传感器、环境的兼容总览入口。', stageNote: 'P16 资源管理已实现',
 }
 export function getNavItem(module: string): AdminNavItem {
@@ -90,9 +100,15 @@ export function moduleOf(module: string): PlatformModuleDef {
   return PLATFORM_MODULES.find(m => m.id === id)!
 }
 /** Sibling pages inside the same platform module (one function, one entry). */
+const MERGED_PARENT: Record<string, string> = {
+  vehicles: 'resource-library', sensors: 'resource-library', environments: 'resource-library',
+  'test-plans': 'tasks', metrics: 'evaluation', 'evaluation-rules': 'evaluation',
+}
+export function menuParent(module: string): string { return MERGED_PARENT[module] ?? module }
 export function sectionLinks(module: string): AdminNavItem[] {
   if (!module) return []
   if (module === 'sim-workstation') module = 'simulation'
+  module = menuParent(module)
   const def = moduleOf(module)
   return def.children.map(getNavItem)
 }

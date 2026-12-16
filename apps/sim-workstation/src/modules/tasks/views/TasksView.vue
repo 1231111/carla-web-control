@@ -24,9 +24,9 @@ import type { TabItem, TableColumnItem } from '../../../shared/components'
 const props = defineProps<{ section?: 'plans' | 'tasks' }>()
 const store = useTasksStore()
 const fleet = computed(() => store.selectedTask?.executionConfig.mode === 'multi-vut')
-const activeTab = ref('tasks')
+const activeTab = ref(new URLSearchParams(location.search).get('tab') === 'plans' ? 'plans' : 'tasks')
 const currentSection = computed(() => props.section || activeTab.value)
-const pageTitle = computed(() => props.section === 'plans' ? '测试计划' : props.section === 'tasks' ? '测试任务' : '测试计划/任务')
+const pageTitle = computed(() => currentSection.value === 'plans' ? '测试计划' : '测试任务')
 const tabs: TabItem[] = [
   { name: 'tasks', label: '测试任务' },
   { name: 'plans', label: '测试计划' },

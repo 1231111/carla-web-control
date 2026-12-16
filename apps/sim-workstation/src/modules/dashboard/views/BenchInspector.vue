@@ -164,22 +164,21 @@ const speed = computed(() => isEgo.value ? metrics.value.speedKmh : finiteNumber
 <style scoped>
 .bench-inspector {
   --muted: var(--bench-muted, var(--aw-color-text-secondary));
-  min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain;
-  border-left: 1px solid var(--bench-line); background: #14181a;
+  min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; background: transparent;
   color: var(--aw-color-text-primary); font-size: 12px; line-height: 1.5; padding: 0 13px;
   overflow-wrap: anywhere; font-variant-numeric: tabular-nums;
 }
 header, .identity, nav, .control > div { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-header { position: sticky; top: 0; z-index: 2; min-height: 44px; background: inherit; border-bottom: 1px solid var(--bench-line); }
+header { position: sticky; top: 0; z-index: 2; min-height: 44px; background: inherit; }
 header strong { letter-spacing: .08em; font-size: 12.5px; }
 header span { margin-right: auto; color: var(--muted); }
 header .aw-button { font-size: 11px; }
-section { padding: 12px 0 14px; border-bottom: 1px solid var(--bench-line); }
+section { padding: 12px 0 14px; }
 h3 { color: var(--muted); font: 700 10.5px/16px var(--bench-mono); letter-spacing: .14em; margin: 0 0 10px; }
 .aw-select { width: 100%; }
 .aw-select :deep(.el-select__wrapper) { min-height: 34px; background: var(--bench-inset); }
 .identity { margin: 11px 0; font-size: 14px; font-weight: 600; }
-.identity span { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 3px; border: 1px solid currentColor; }
+.identity span { flex: none; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgb(255 255 255 / 7%); }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: baseline; margin: 0; }
 dt { color: var(--muted); }
 dd { text-align: right; margin: 0; font-weight: 600; font-family: var(--bench-mono); font-size: 11.5px; }

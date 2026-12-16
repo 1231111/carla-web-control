@@ -23,7 +23,18 @@ const emit = defineEmits<{
 }>()
 
 const groups = ['车身/载荷', '轮胎', '制动/转向', '动力', '悬架/气动', '道路/环境'] as const
-const group = ref<(typeof groups)[number]>('车身/载荷')
+/** 单页纵向排列：常用参数置顶，高级分组默认折叠，一键展开；不再有二级页签切换。 */
+const advancedOpen = ref<string[]>([])
+const allAdvancedOpen = computed(() => advancedOpen.value.length === groups.length)
+function toggleAllAdvanced() {
+  advancedOpen.value = allAdvancedOpen.value ? [] : [...groups]
+}
+function syncAdvanced(name: string, event: Event) {
+  const open = (event.target as HTMLDetailsElement).open
+  advancedOpen.value = open
+    ? [...new Set([...advancedOpen.value, name])]
+    : advancedOpen.value.filter(item => item !== name)
+}
 const models = [
   { id: 'tesla-model3', label: 'Tesla Model 3（轿车）' },
   { id: 'nissan-patrol', label: 'Nissan Patrol（SUV）' },
@@ -82,14 +93,6 @@ function apply() {
 /** 3D 预览联动：选中参数行/拖动滑杆时模型对应部位高亮形变。
  * 未接入参数的滑杆只改预览值，不保存、不写入引擎，界面如实标注。 */
 const selected = ref('mass')
-const groupHighlight: Record<string, string> = {
-  '车身/载荷': 'mass', '轮胎': 'tireFriction', '制动/转向': 'brakeForce',
-  '动力': 'engineForce', '悬架/气动': 'suspension', '道路/环境': 'roadMu',
-}
-function pickGroup(name: (typeof groups)[number]) {
-  group.value = name
-  selected.value = groupHighlight[name]
-}
 const preview = reactive({
   tireFriction: 1, brakeForce: DYNAMICS_DEFAULTS.maxBrakeForceN, steerDeg: 32,
   engineForce: DYNAMICS_DEFAULTS.maxEngineForceN, topSpeed: DYNAMICS_DEFAULTS.topSpeedMps,
@@ -209,24 +212,30 @@ const readonlyRows = computed<Record<string, Row[]>>(() => ({
       source: '未标注', effect: '模型层生效 · 未接入，不显示推算值', previewKey: 'effectiveFriction' },
   ],
 }))
+/** 常用参数置顶：轮胎摩擦、路面 μ、制动、转向（试验质量在上方编辑区）。 */
+const commonKeys = ['tireFriction', 'roadMu', 'brakeForce', 'steerDeg']
+const commonRows = computed<Row[]>(() => commonKeys
+  .map(key => Object.values(readonlyRows.value).flat().find(item => item.previewKey === key))
+  .filter((item): item is Row => !!item))
+const commonLabels = new Set(commonRows.value.map(item => item.label))
+const advancedSections = computed(() => groups.map(name => ({
+  name,
+  rows: readonlyRows.value[name].filter(item => !commonLabels.has(item.label)),
+})).filter(section => section.rows.length))
 </script>
 
 <template>
   <section class="dynamics" aria-label="动力学参数配置" data-testid="dynamics-config">
-    <nav class="groups" aria-label="动力学参数分组">
-      <button v-for="name in groups" :key="name" type="button" :aria-pressed="group === name"
-        @click="pickGroup(name)">{{ name }}</button>
-    </nav>
-
     <div class="layout">
       <div class="preview-col">
         <VehiclePreview3D :model="draft.model" :highlight="activeMeta.highlight"
           :label="activeMeta.label()" :values="previewValues" />
-        <p class="note">选中参数行或拖动滑杆，模型对应部位实时高亮/形变；未接入参数的滑杆只改预览，不保存、不写入引擎。</p>
+        <p class="note">点击/聚焦右侧任一参数或拖动滑杆，模型对应部位实时高亮/形变；未接入参数的滑杆只改预览，不保存、不写入引擎。</p>
       </div>
       <div class="editor-col">
 
-    <div v-if="group === '车身/载荷'" class="editor">
+    <h3 class="section-title">常用参数 <small>试验质量 · 轮胎摩擦 · 路面 μ · 制动 · 转向，全部在本页直接调</small></h3>
+    <div class="editor">
       <div class="pair">
         <label>质量档案
           <select :value="draft.profileId" aria-label="质量档案" @change="loadProfile(($event.target as HTMLSelectElement).value)">
@@ -276,7 +285,7 @@ const readonlyRows = computed<Record<string, Row[]>>(() => ({
     <table class="rows">
       <thead><tr><th>参数</th><th>当前值</th><th>预览调节（不保存）</th><th>来源</th><th>生效方式</th></tr></thead>
       <tbody>
-        <tr v-for="item in readonlyRows[group]" :key="item.label"
+        <tr v-for="item in commonRows" :key="item.label"
           :class="{ active: selected === item.previewKey }" tabindex="0"
           @click="selected = item.previewKey" @focus="selected = item.previewKey">
           <td>{{ item.label }}<small>{{ item.unit }} · 范围 {{ item.range }} · 默认 {{ item.fallback }}</small></td>
@@ -296,6 +305,39 @@ const readonlyRows = computed<Record<string, Row[]>>(() => ({
         </tr>
       </tbody>
     </table>
+    <div class="advanced-head">
+      <h3 class="section-title">高级参数 <small>几何 · 侧偏刚度 · 动力 · 悬架气动等，默认收起</small></h3>
+      <button type="button" class="toggle-all" @click="toggleAllAdvanced">
+        {{ allAdvancedOpen ? '收起全部高级参数' : '一键展开全部高级参数' }}
+      </button>
+    </div>
+    <details v-for="section in advancedSections" :key="section.name" class="group-section"
+      :open="advancedOpen.includes(section.name)" @toggle="syncAdvanced(section.name, $event)">
+      <summary>{{ section.name }}<small>{{ section.rows.length }} 项 · 点击展开/收起，参数仍在本页</small></summary>
+    <table class="rows">
+      <thead><tr><th>参数</th><th>当前值</th><th>预览调节（不保存）</th><th>来源</th><th>生效方式</th></tr></thead>
+      <tbody>
+        <tr v-for="item in section.rows" :key="item.label"
+          :class="{ active: selected === item.previewKey }" tabindex="0"
+          @click="selected = item.previewKey" @focus="selected = item.previewKey">
+          <td>{{ item.label }}<small>{{ item.unit }} · 范围 {{ item.range }} · 默认 {{ item.fallback }}</small></td>
+          <td>{{ item.value }}</td>
+          <td class="slider-cell">
+            <template v-if="item.slider">
+              <input type="range" :aria-label="item.label + '预览滑杆'"
+                :min="item.slider.min" :max="item.slider.max" :step="item.slider.step"
+                :value="item.slider.get()"
+                @focus="selected = item.previewKey"
+                @input="selected = item.previewKey; item.slider.set(Number(($event.target as HTMLInputElement).value))" />
+              <span class="slider-value">{{ item.slider.format(item.slider.get()) }}</span>
+            </template>
+            <span v-else>—</span>
+          </td>
+          <td>{{ item.source }}</td><td>{{ item.effect }}</td>
+        </tr>
+      </tbody>
+    </table>
+    </details>
     <p class="note">未接入参数仅供核对与 3D 预览，不会写入引擎；后端打通后在此处开放正式编辑，不需要跳到其他页面。</p>
       </div>
     </div>
@@ -312,14 +354,25 @@ const readonlyRows = computed<Record<string, Row[]>>(() => ({
 
 <style scoped>
 .dynamics { display: grid; gap: 10px; font-variant-numeric: tabular-nums; }
-.layout { display: grid; grid-template-columns: minmax(340px, 5fr) minmax(0, 7fr); gap: 12px; align-items: start; }
-.preview-col { display: grid; gap: 8px; position: sticky; top: 0; }
-.editor-col { display: grid; gap: 10px; min-width: 0; }
-@media (max-width: 860px) { .layout { grid-template-columns: 1fr; } .preview-col { position: static; } }
-.groups { display: flex; gap: 0; flex-wrap: wrap; border: 1px solid var(--bench-line);
-  border-radius: 4px; background: var(--bench-surface); padding: 3px; }
-.groups button { border-color: transparent; background: transparent; padding: 5px 12px; font-size: 12.5px; }
-.groups button[aria-pressed=true] { background: var(--aw-color-primary); color: #0b1710; font-weight: 700; }
+.layout { display: grid; grid-template-columns: minmax(420px, 6fr) minmax(0, 7fr); gap: 12px;
+  height: clamp(500px, 60vh, 660px); align-items: stretch; }
+.preview-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.preview-col :deep(.preview3d) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.preview-col :deep(.stage) { flex: 1; height: auto; min-height: 0; }
+.editor-col { display: grid; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto;
+  align-content: start; padding-right: 6px; scrollbar-width: thin; }
+.section-title { margin: 0; font-size: 13px; letter-spacing: .04em; color: var(--aw-color-text-primary); }
+.section-title small { color: var(--bench-muted); font-weight: 400; margin-left: 6px; }
+.advanced-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.toggle-all { padding: 4px 10px; font-size: 12px; }
+.group-section { border: 1px solid var(--bench-line); border-radius: 4px; background: #12171a; }
+.group-section summary { cursor: pointer; padding: 8px 11px; font-size: 12.5px; font-weight: 700;
+  color: var(--aw-color-text-primary); list-style-position: inside; }
+.group-section summary small { color: var(--bench-muted); font-weight: 400; margin-left: 8px; }
+.group-section .rows { width: calc(100% - 14px); margin: 0 7px 7px; }
+@media (max-width: 980px) { .layout { grid-template-columns: 1fr; height: auto; }
+  .preview-col :deep(.stage) { height: 360px; flex: none; }
+  .editor-col { overflow: visible; } }
 .editor { display: grid; gap: 10px; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
 label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--aw-color-text-secondary); }

@@ -25,16 +25,18 @@ const siblings = computed(() => sectionLinks(route?.meta.module ?? ''))
 </template>
 <style scoped>
 .admin-page-container { flex: 1; min-height: 0; min-width: 0; padding: 12px 16px 26px; overflow: auto;
-  background: var(--aw-color-background); color: var(--aw-color-text-primary); }
+  background: transparent; color: var(--aw-color-text-primary); }
 .page-head, .page-actions, nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .page-head { margin-bottom: 10px; }
 .page-title { margin: 0; font-size: 15px; letter-spacing: .03em; }
 .admin-layout .page-title { position: absolute; height: 1px; width: 1px; overflow: hidden; clip-path: inset(50%); }
 .page-subtitle { color: var(--bench-muted); font-size: 11.5px; line-height: 1.6; margin: 0; }
 .page-actions { margin-left: auto; }
-nav { margin-bottom: 12px; gap: 0; border: 1px solid var(--bench-line); border-radius: 4px;
-  background: var(--bench-surface); padding: 3px; width: fit-content; max-width: 100%; }
-nav a { padding: 5px 12px; border-radius: 3px; font-size: 12.5px; color: var(--aw-color-text-secondary);
+nav { margin-bottom: 14px; gap: 4px; border-radius: 14px;
+  background: var(--glass-bg); -webkit-backdrop-filter: var(--glass-blur-soft); backdrop-filter: var(--glass-blur-soft);
+  box-shadow: var(--glass-highlight), 0 12px 32px rgb(0 0 0 / 34%);
+  padding: 4px; width: fit-content; max-width: 100%; }
+nav a { padding: 5px 12px; border-radius: 10px; font-size: 12.5px; color: var(--aw-color-text-secondary);
   white-space: nowrap; transition: background .12s, color .12s; }
 nav a:hover { color: var(--aw-color-text-primary); background: #1e2426; }
 nav a.router-link-active { color: #0b1710; background: var(--aw-color-primary); font-weight: 700; }

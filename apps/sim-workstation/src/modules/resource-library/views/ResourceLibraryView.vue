@@ -19,7 +19,7 @@ import VehiclePhysicsDetail from './VehiclePhysicsDetail.vue'
 
 const props = defineProps<{ resourceType?: ResourceType }>()
 const store = useResourceLibraryStore()
-const activeTab = ref('')
+const activeTab = ref(['vehicle','sensor','environment'].includes(new URLSearchParams(location.search).get('tab') ?? '') ? new URLSearchParams(location.search).get('tab')! : '')
 const currentType = computed(() => props.resourceType || activeTab.value || undefined)
 const vehicleReadOnly = computed(() => currentType.value === 'vehicle')
 const pageTitle = computed(() => props.resourceType === 'vehicle' ? '车辆档案（只读）'

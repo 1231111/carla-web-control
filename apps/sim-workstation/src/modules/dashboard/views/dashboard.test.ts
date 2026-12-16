@@ -4,7 +4,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
 import Dashboard from './DashboardView.vue'
-vi.mock('./BenchViewport.vue', () => ({ default: { props: ['sensors'], template: '<div><slot /><div v-if="sensors" data-testid="bench-sensors" /></div>' } }))
+vi.mock('./BenchViewport.vue', () => ({ default: { props: ['sensors'], template: '<div><slot name="hud" /><slot /><div v-if="sensors" data-testid="bench-sensors" /></div>' } }))
 import { useAppStore } from '../../../app/stores/app'
 import { api } from '../../../api'
 import { fakeProject, fakeScenario, fakeAlgorithm, fakeTestTask, fakeEngineStatus } from '../../../test-helpers'
@@ -49,7 +49,7 @@ describe('真实业务概览', () => {
     expect(wrapper.find('[data-testid=bench-inspector]').exists()).toBe(false)
     await wrapper.get('[data-testid=toggle-sensors]').trigger('click')
     expect(wrapper.find('[data-testid=bench-sensors]').exists()).toBe(true)
-    await wrapper.get('.actions button').trigger('click')
+    await wrapper.get('.hud-actions button').trigger('click')
     expect(wrapper.find('[data-testid=bench-inspector]').exists()).toBe(true)
     await wrapper.get('[data-testid=bench-inspector-collapse]').trigger('click')
     expect(wrapper.find('[data-testid=bench-inspector]').exists()).toBe(false)

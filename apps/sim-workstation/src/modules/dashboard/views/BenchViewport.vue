@@ -43,6 +43,7 @@ defineExpose({ fullscreen })
       <p class="hint">连接后此处显示真实相机画面与目标检测；配置可先在下方槽位完成，不必等连接。</p>
       <button type="button" @click="live.refresh()">立即重连</button>
     </div>
+    <div class="hud-overlay"><slot name="hud" /></div>
     <slot />
     <section v-if="sensors" ref="strip" class="sensor-strip" data-testid="bench-sensors" aria-label="传感器小窗">
       <div class="point-cloud" data-sensor="lidar">
@@ -60,15 +61,16 @@ defineExpose({ fullscreen })
 </template>
 <style scoped>
 .viewport { position: relative; display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: clamp(340px, 44vh, 540px); gap: 6px; min-width: 0; container-type: inline-size; }
+  grid-template-rows: clamp(340px, 44vh, 540px); gap: 8px; min-width: 0; container-type: inline-size; }
 .viewport:fullscreen { grid-template-rows: minmax(240px, 1fr); width: 100%; height: 100%; overflow: auto; background: #0e1011; }
 .viewport:fullscreen :deep(.deck) { display: none; }
 .viewport .live-driving, .point-cloud, .sensor-strip :deep(.live-sensor-card) {
-  min-width: 0; min-height: 0; border: 1px solid var(--bench-edge); border-radius: 4px; overflow: hidden; }
-.viewport .live-driving { box-shadow: inset 0 0 0 1px rgb(0 0 0 / 45%); }
+  min-width: 0; min-height: 0; overflow: hidden; }
+.hud-overlay { position: absolute; top: 14px; left: 16px; z-index: 5; max-width: calc(100% - 220px); }
+.viewport .live-driving { }
 .sensor-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; grid-auto-rows: minmax(172px, auto); }
 .sensor-strip .live-sensor-panel { display: contents; }
-.sensor-strip :deep(.live-sensor-card) { background: var(--bench-surface-2); color: var(--aw-color-text-primary); }
+.sensor-strip :deep(.live-sensor-card) { background: transparent; color: var(--aw-color-text-primary); }
 .sensor-strip :deep(.sensor-icon) { color: var(--aw-color-primary); }
 .sensor-strip :deep(:is(.sensor-name .sensor-subtitle, .update-delay, .sensor-readings dt, .sensor-empty, .sensor-note)) {
   color: var(--aw-color-text-secondary); }
@@ -87,21 +89,21 @@ defineExpose({ fullscreen })
 .point-cloud :deep(.lidar-empty) { inset: 49px 8px 32px; overflow: auto; justify-content: safe center; gap: 4px; }
 .point-cloud :deep(.lidar-empty strong) { font-size: 12px; overflow-wrap: anywhere; }
 .point-cloud :deep(.lidar-notice) { top: 50px; left: 9px; right: 9px; }
-.viewport :deep(.camera-modes) { background: rgb(16 20 22 / 88%); border-color: var(--bench-edge); border-radius: 4px; }
+.viewport :deep(.camera-modes) { background: transparent; border: 0; padding: 0; gap: 12px; text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
 .viewport :deep(.camera-modes button) { color: #e6ece8; }
-.viewport :deep(.camera-modes button[aria-pressed=true]) { background: #1f4d36; color: #b8f6d4; }
+.viewport :deep(.camera-modes button[aria-pressed=true]) { background: transparent; color: var(--aw-color-primary); font-weight: 700; }
 .viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 8px; }
-.viewport :deep(.live-driving) { background: radial-gradient(ellipse at center, #1c2622, #0f1314 82%); }
+.viewport :deep(.live-driving) { background: radial-gradient(ellipse at center, rgb(38 54 47 / 55%), rgb(13 17 18 / 30%) 82%); }
 .viewport :deep(.camera-symbol) { color: var(--aw-color-primary); }
 .viewport :deep(.camera-empty) { color: var(--aw-color-text-secondary); }
-.map, .hud { pointer-events: none; position: absolute; left: 10px; background: rgb(13 17 19 / 86%);
-  padding: 8px 12px; border-radius: 4px; border: 1px solid rgb(255 255 255 / 14%);
-  border-left: 2px solid var(--aw-color-primary); font-size: 11px; color: #bec9c3;
-  backdrop-filter: blur(3px); }
+/* 未连接等待层已给出状态文案，内层空态不再重复透出 */
+.viewport:has(.waiting) :deep(.camera-empty) { visibility: hidden; }
+.map, .hud { pointer-events: none; position: absolute; left: 16px; padding: 0; font-size: 11px; color: #d5ded8;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 85%), 0 0 22px rgb(0 0 0 / 55%); }
 .map { top: 10px; max-width: min(280px, calc(100% - 165px)); }
 .map strong, .map span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map strong { font-size: 13px; color: #fff; margin: 2px 0; }
-.hud { bottom: 10px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
+.hud { bottom: 12px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
   align-items: center; font-variant-numeric: tabular-nums; }
 .hud b { font: 600 22px var(--bench-mono); color: #fff; line-height: 1.18; }
 .hud span { color: #ffce8a; }
@@ -109,17 +111,15 @@ small { display: block; color: #9fb0a6; font: 10px/1.5 var(--bench-mono); letter
 .viewport :deep(.live-driving:has(.retained-image) .hud) { bottom: 42px; }
 .waiting { position: absolute; inset: 0 auto auto 0; width: 100%; height: clamp(340px, 44vh, 540px);
   display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px;
-  background: repeating-linear-gradient(0deg, rgb(255 255 255 / 2%) 0 1px, transparent 1px 44px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 2%) 0 1px, transparent 1px 44px),
-    radial-gradient(ellipse at center, #1d2823, #101314 78%); }
+  background: radial-gradient(ellipse at center, rgb(53 208 127 / 10%), transparent 62%); }
 .waiting strong { font-size: 17px; letter-spacing: .04em; }
 .waiting p { position: static; background: none; padding: 0; color: var(--bench-muted); font-size: 12px; }
 .waiting dl { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 4px 0; }
-.waiting dl div { border: 1px solid var(--bench-edge); border-radius: 4px; padding: 6px 14px; background: rgb(13 17 19 / 72%); }
+.waiting dl div { border-radius: 12px; padding: 7px 16px; background: rgb(255 255 255 / 7%); box-shadow: var(--glass-highlight); }
 .waiting dt { font: 10px var(--bench-mono); letter-spacing: .12em; color: var(--bench-faint); }
 .waiting dd { margin: 2px 0 0; font-size: 13px; font-weight: 600; }
-.waiting button { justify-self: center; padding: 6px 18px; border-radius: 4px; cursor: pointer;
-  border: 1px solid rgb(53 208 127 / 55%); background: var(--bench-accent-dim); color: #8fe6b6; font-size: 12.5px; }
+.waiting button { justify-self: center; padding: 4px 2px; border: 0; cursor: pointer; background: transparent; color: var(--aw-color-primary); font-size: 12.5px; font-weight: 650; }
+.waiting button:hover { text-decoration: underline; text-underline-offset: 4px; }
 p { position: absolute; top: 45px; right: 10px; background: #101314; padding: 8px; color: #ffce8a; }
 @media (max-width: 850px) { .viewport { grid-template-rows: clamp(240px, 52vw, 440px); } }
 @container (max-width: 960px) { .sensor-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

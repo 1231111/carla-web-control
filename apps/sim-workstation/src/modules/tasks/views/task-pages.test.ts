@@ -45,7 +45,6 @@ describe('测试计划与任务独立页面', () => {
     const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
     await flushPromises()
     expect(api.listTestTasks).toHaveBeenCalledWith({ projectId: 'proj-1' })
-    expect(wrapper.get('a[href="/test-plans?projectId=proj-1"]').text()).toBe('测试计划')
     expect(wrapper.get('a[href="/projects?projectId=proj-1"]').text()).toBe('管理项目')
     useTasksStore().selectTask('task-1')
     await flushPromises()

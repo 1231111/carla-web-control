@@ -136,7 +136,9 @@ describe('DashboardView（管理首页）', () => {
     expect(wrapper.findAll('[data-testid=bench-deck] > button').map(button => button.attributes('aria-label')))
       .toEqual(['配置车辆', '配置场景', '配置算法模型', '配置传感器', '配置环境', '配置动力学', '配置评价目标'])
     expect(wrapper.get('a[href="/scenario-editor?panel=replay"]').text()).toContain('回放分析')
-    expect(wrapper.find('.steps a[href="/tasks?create=1"]').exists()).toBe(true)
+    // 一体化画布：顶部横条（会话带/五步流程）已删除，入口在菜单与槽位行
+    expect(wrapper.find('.steps').exists()).toBe(false)
+    expect(wrapper.find('.console-bar').exists()).toBe(false)
     await settle()
     expect(wrapper.text()).toContain('读取失败')
     expect(wrapper.find('[data-testid="dashboard-open-workstation"]').exists()).toBe(false) // 入口已去重删除

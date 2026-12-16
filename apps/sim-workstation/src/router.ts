@@ -35,20 +35,28 @@ const views = {
   simulation: workstationView,
   'closed-loop': () => import('./modules/closed-loop/views/ClosedLoopView.vue'),
 }
-const pageProps: Record<string, Record<string, string>> = {
-  vehicles: { resourceType: 'vehicle' }, sensors: { resourceType: 'sensor' }, environments: { resourceType: 'environment' },
-  'test-plans': { section: 'plans' }, tasks: { section: 'tasks' },
-  evaluation: { section: 'results' }, metrics: { section: 'metrics' }, 'evaluation-rules': { section: 'rules' },
+const pageProps: Record<string, Record<string, string>> = {}
+/** Merged menu entries: legacy URLs redirect to the parent page's tab. */
+const mergedRedirects: Record<string, { path: string; query: Record<string, string> }> = {
+  vehicles: { path: '/resource-library', query: { tab: 'vehicle' } },
+  sensors: { path: '/resource-library', query: { tab: 'sensor' } },
+  environments: { path: '/resource-library', query: { tab: 'environment' } },
+  'test-plans': { path: '/tasks', query: { tab: 'plans' } },
+  metrics: { path: '/evaluation', query: { tab: 'metrics' } },
+  'evaluation-rules': { path: '/evaluation', query: { tab: 'rules' } },
 }
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
     meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
   // 每个菜单落到自己的页面：实时仿真视口与车辆运行控制不再借道独立工作站。
-  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => ({
-    path: item.path.slice(1), name: item.name,
-    component: views[item.module as keyof typeof views], props: pageProps[item.module] ?? {},
-    meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },
-  })),
+  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => mergedRedirects[item.module]
+    ? { path: item.path.slice(1), name: item.name,
+        redirect: to => ({ ...mergedRedirects[item.module], query: { ...mergedRedirects[item.module].query, ...to.query } }) }
+    : {
+        path: item.path.slice(1), name: item.name,
+        component: views[item.module as keyof typeof views], props: pageProps[item.module] ?? {},
+        meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },
+      }),
   // Preserve existing bookmarks without adding a second resource data model.
   { path: 'resource-library', name: 'resource-library', component: resourceView,
     meta: { title: '资源库', module: 'resource-library', requiresAuth: false } },

@@ -75,7 +75,8 @@ describe('AdminHeader', () => {
     await router.push('/')
     const wrapper = mountWithPlugins(AdminHeader)
     expect(wrapper.find('input[type=search]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid="header-context"] h1').text()).toContain('仿真工作站')
+    // 一体化画布：首页无标题横条，顶栏只留悬浮小字控件
+    expect(wrapper.find('[data-testid="header-context"] h1').exists()).toBe(false)
     expect(wrapper.find('[data-testid="live-engine-connection"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="open-workstation"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="user-area"]').attributes('aria-expanded')).toBe('false')

@@ -9,7 +9,6 @@ import LiveConnectionBadge from '../../modules/live-engine/components/LiveConnec
 import AdminBreadcrumb from './AdminBreadcrumb.vue'
 import RecordPicker from './RecordPicker.vue'
 import BenchIcon from './BenchIcon.vue'
-import { DASHBOARD_NAV } from './nav'
 
 const route = useRoute()
 const app = useAppStore()
@@ -111,11 +110,7 @@ onBeforeUnmount(() => {
       <BenchIcon name="toggle" />
     </button>
     <div class="context" data-testid="header-context">
-      <template v-if="home">
-        <h1>{{ DASHBOARD_NAV.title }}</h1>
-        <p>{{ DASHBOARD_NAV.description }}</p>
-      </template>
-      <AdminBreadcrumb v-else />
+      <AdminBreadcrumb v-if="!home" />
     </div>
     <LiveConnectionBadge :status="live.status" :sensor-feed="live.sensorFeed"
       :received-at-ms="live.statusReceivedAtMs" :channel-connected="live.wsState === 'open'" />
@@ -149,38 +144,42 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.admin-header { display: flex; align-items: center; gap: 12px; position: relative; z-index: 20;
-  padding: 0 16px; flex: none; height: 52px; background: #121516; border-bottom: 1px solid var(--bench-edge); }
+/* 无横条：顶栏只是画布右上角的悬浮小字控件，与菜单/视口同一画布 */
+.admin-header { display: flex; align-items: center; gap: 14px; position: relative; z-index: 20;
+  padding: 10px 18px 2px 2px; flex: none; background: transparent; }
 .context { min-width: 0; margin-right: auto; }
 h1 { margin: 0; font-size: 15px; line-height: 1.3; letter-spacing: .03em; }
 p { margin: 1px 0 0; color: var(--bench-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { display: flex; align-items: center; gap: 8px; position: relative; }
-button, .account a { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 4px;
+button, .account a { display: flex; align-items: center; gap: 9px; background: transparent; border-radius: 4px;
   height: 32px; padding: 0 10px; cursor: pointer; font-size: 12.5px; color: var(--aw-color-text-secondary);
   transition: background .12s, color .12s; }
 .toggle { padding: 0 2px; }
 .toggle:hover, .search-toggle:is(:hover,[aria-expanded=true]) { color: var(--aw-color-primary); }
-.sound-toggle { border: 1px solid var(--bench-line); font: 11px var(--bench-mono); letter-spacing: .05em; height: 28px; }
-.sound-toggle[aria-pressed=true] { color: #8fe6b6; border-color: rgb(53 208 127 / 45%); background: var(--bench-accent-dim); }
+.sound-toggle { background: transparent; font: 11px var(--bench-mono); letter-spacing: .05em; height: 28px; padding: 0 2px; }
+.sound-toggle[aria-pressed=true] { color: var(--aw-color-primary); }
 .avatar { justify-content: center; width: 32px; padding: 0; color: #0d1511; background: #cfe3d6;
-  border-radius: 4px; font-weight: 700; }
+  border-radius: 10px; font-weight: 700; }
 .avatar:is(:hover,[aria-expanded=true]) { background: var(--aw-color-primary); }
 .account, .lookup { position: absolute; right: 0; top: calc(100% + 8px); width: min(230px, 88vw); }
-.lookup { width: min(330px, 72vw); box-shadow: 0 14px 34px rgb(0 0 0 / 55%); }
+.lookup { width: min(330px, 72vw); border-radius: 16px; background: var(--glass-bg-strong);
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-highlight), 0 24px 56px rgb(0 0 0 / 62%); }
 .lookup :deep(input) { min-width: 0; flex: 1; }
-.account { background: #1a1e20; border: 1px solid var(--bench-edge); border-radius: 6px; padding: 6px;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 60%); max-height: calc(100dvh - 64px); overflow: auto; }
-.identity { padding: 8px 10px 10px; border-bottom: 1px solid var(--bench-line); margin-bottom: 6px; overflow-wrap: anywhere; }
+.account { background: var(--glass-bg-strong); border-radius: 16px; padding: 6px;
+  -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-highlight), 0 24px 56px rgb(0 0 0 / 62%); max-height: calc(100dvh - 64px); overflow: auto; }
+.identity { padding: 8px 10px 10px; margin-bottom: 6px; overflow-wrap: anywhere; }
 .account-note { margin: 0; padding: 4px 10px 8px; font-size: 11.5px; color: var(--bench-muted); }
 small { display: block; font-size: 11.5px; color: var(--bench-muted); margin-top: 3px; }
 .account button { width: 100%; }
 .account :is(a,button):hover, .account button[aria-expanded=true] { background: #242a2c; color: var(--aw-color-text-primary); }
-section { margin-top: 6px; border-top: 1px solid var(--bench-line); padding: 8px 10px; }
+section { margin-top: 6px; padding: 8px 10px; }
 section div { display: flex; align-items: center; font-size: 12px; line-height: 28px; }
 kbd { margin-left: auto; min-width: 22px; text-align: center; padding: 1px 4px; font: 11px/16px var(--bench-mono);
-  color: var(--aw-color-text-secondary); border-radius: 3px; border: 1px solid var(--bench-edge); background: var(--bench-inset); }
-:deep(.live-connection) { border-radius: 4px; font-size: 11.5px; padding: 5px 11px; font-variant-numeric: tabular-nums; }
-:deep(.live-connection.online) { background: #16241c; color: #a6edc8; border-color: #246642; }
+  color: var(--aw-color-text-secondary); border-radius: 3px; background: var(--bench-inset); }
+:deep(.live-connection) { border: 0; background: transparent; font-size: 11.5px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+:deep(.live-connection.online) { color: var(--aw-color-primary); }
 @media (max-width: 900px) { .admin-header { gap: 8px; padding: 0 10px; } p, :deep(.live-connection) { display: none; } }
 @media (max-width: 560px) { .sound-toggle { display: none; } }
 </style>

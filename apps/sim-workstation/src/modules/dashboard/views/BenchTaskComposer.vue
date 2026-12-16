@@ -284,20 +284,20 @@ async function apply() {
 
 <template>
   <ElDialog :model-value="visible" :title="testModes[mode] + ' · ' + (active ? '任务核对' : preview ? '草稿预览' : trafficTab ? '同场交通' : current.title + '配置')"
-    :width="current.slot === 'dynamics' || kind === 'vehicle' ? 'min(1120px, 96vw)' : 'min(740px, 94vw)'" top="7vh" append-to-body destroy-on-close :show-close="!busy"
+    :width="current.slot === 'dynamics' || kind === 'vehicle' ? 'min(1340px, 97vw)' : 'min(740px, 94vw)'"
+    :top="current.slot === 'dynamics' || kind === 'vehicle' ? '3vh' : '7vh'" append-to-body destroy-on-close :show-close="!busy"
     :close-on-click-modal="false" :close-on-press-escape="!busy" @update:model-value="!$event && close()">
-    <div class="composer" data-testid="bench-task">
+    <div class="composer" :class="{ wide: current.slot === 'dynamics' || kind === 'vehicle' }" data-testid="bench-task">
       <p v-if="!allowed" role="alert">{{ status?.reason || '能力注册表不可用，无法保存或执行。' }}
         <template v-if="mode === 'hil'">硬件未接入，只能标记软件在环。</template></p>
-      <p v-else class="muted">{{ status?.reason }} · {{ registry?.version }}</p>
+      <p v-else class="muted head-line">{{ status?.reason }} · {{ registry?.version }}<template v-if="autoFilled && !preview && !active"> · 已按常用默认自动填入，可直接应用，也可逐项修改</template></p>
       <template v-if="!preview && !active">
-        <div class="pair">
-          <label>任务名称<input v-model="draft.name" aria-label="任务名称" placeholder="输入本次测试名称" /></label>
-          <label>所属项目<select v-model="draft.project" aria-label="所属项目"><option value="">选择项目</option>
+        <div class="task-head">
+          <label><span>任务名称</span><input v-model="draft.name" aria-label="任务名称" placeholder="输入本次测试名称" /></label>
+          <label><span>所属项目</span><select v-model="draft.project" aria-label="所属项目"><option value="">选择项目</option>
             <option v-for="item in catalogue.projects.items" :key="item.id" :value="item.id">{{ item.name }} · {{ item.detail }}</option>
           </select></label>
         </div>
-        <p v-if="autoFilled" class="muted">已按常用默认自动填入（名称、项目、场景版本、算法、测评规则），可直接应用，也可逐项修改。</p>
         <nav><button v-for="(card, index) in cards" :key="card.title" type="button" :aria-pressed="index === tab" @click="tab = index">{{ card.title }}</button>
           <button v-if="mode === 'single-ai'" type="button" :aria-pressed="trafficTab" @click="tab = cards.length">同场交通{{ traffic ? ' · ' + traffic.actors.length : '' }}</button>
         </nav>
@@ -417,8 +417,7 @@ async function apply() {
               <p v-if="fault.effect">合成软件注入，非传感器实测故障。第 0 步用于准备。保留原始数据，修改传感器 REST 算法的输入。平台预检和网关初始化分别核验隔离开关。</p>
             </fieldset>
           </template>
-          <p class="muted">{{ current.value }} · {{ current.message }}</p>
-          <p class="muted">全部配置在本仿真大屏弹层内完成；独立页面仅保留档案与版本管理。</p>
+          <p class="muted">{{ current.value }} · {{ current.message }} · 全部配置在本仿真大屏弹层内完成，独立页面仅保留档案与版本管理。</p>
         </div>
         <p v-if="loading" role="status">正在读取资源和评价规则…</p>
         <p v-if="loadError || versionError || catalogue.projects.error || catalogue.scenarios.error || catalogue.algorithms.error" role="alert">
@@ -483,8 +482,15 @@ async function apply() {
 <style scoped>
 .composer { max-height: 64vh; overflow: auto; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6;
   color: var(--aw-color-text-primary); font-variant-numeric: tabular-nums; }
+.composer.wide { max-height: 82vh; }
+.head-line { margin: 0 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.task-head { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+.task-head label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
+.task-head label span { white-space: nowrap; }
+.vehicle-preview :deep(.stage) { height: min(52vh, 560px); }
+@media (max-width: 760px) { .task-head { grid-template-columns: 1fr; } }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
-.editor, dl { padding: 13px 14px; border: 1px solid var(--bench-line); background: #14181a; border-radius: 4px; }
+.editor, dl { padding: 10px 12px; border: 1px solid var(--bench-line); background: #14181a; border-radius: 4px; }
 fieldset { margin: 11px 0 0; padding: 11px 12px; min-width: 0; border: 1px solid var(--bench-line); border-radius: 4px; }
 label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--aw-color-text-secondary); }
 input, select, button { padding: 7px 10px; border: 1px solid var(--bench-edge); border-radius: 4px; font: inherit;
@@ -493,7 +499,7 @@ input[type=range] { accent-color: var(--aw-color-primary); }
 button { cursor: pointer; transition: border-color .12s, color .12s, background .12s; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 nav, .actions { display: flex; gap: 5px; flex-wrap: wrap; }
-nav { margin: 11px 0; border: 1px solid var(--bench-line); border-radius: 4px; background: var(--bench-surface); padding: 3px; }
+nav { margin: 8px 0; border: 1px solid var(--bench-line); border-radius: 4px; background: var(--bench-surface); padding: 3px; }
 nav button { border-color: transparent; background: transparent; padding: 5px 12px; font-size: 12.5px; }
 .actions { justify-content: flex-end; font-size: 13px; margin-top: 12px; }
 button[aria-pressed=true] { background: var(--aw-color-primary); color: #0b1710; font-weight: 700; border-color: var(--aw-color-primary); }

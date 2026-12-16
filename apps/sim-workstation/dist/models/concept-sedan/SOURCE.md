@@ -1,45 +1,52 @@
-# 概念轿车预览模型（已去 logo）
+# 电动快背轿车预览模型（无品牌）
 
-`concept-sedan.glb` 来自 Khronos glTF Sample Assets 的 **Car Concept** 模型：
-模型与贴图由 Eric Chadwick（Darmstadt Graphics Group GmbH）于 2024 年制作，
-基于 Unity Fan 的公共领域（CC0）原始模型优化转换。模型为无品牌概念车，
-高面数（约 21 万三角面）、PBR 材质、含内饰/发动机/制动盘/灯组细节。
+`concept-sedan.glb` 是平台轿车模型的既有文件槽位；自 2026-12-16 起，
+槽位内模型已由 Khronos Car Concept 替换为 vinish.dev 的
+**Electric Fastback**。保留旧路径和文件名是为了兼容现有前端加载地址、
+base64 回退机制与已部署链接，不表示模型仍为旧概念车。
 
-- 上游：https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
-- 原始文件：`Models/CarConcept/glTF-Binary/CarConcept.glb`（11,778,688 字节）
+- 模型页：https://vinish.dev/free-3d-models/realistic-cars
+- 原始文件：https://models.vinish.dev/realistic-cars/electric-fastback.glb
+- 作者：vinish.dev
 - 授权：Creative Commons Attribution 4.0 International（CC BY 4.0）
   https://creativecommons.org/licenses/by/4.0/
+- 必需署名：`"Electric Fastback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0`
+- 本地文件：3,637,804 字节
+- SHA-256：`d7dae8863d0b6fc4fd42a6201b19f86cb67f3e3497fbe385d602396941939929`
+- 规格：无品牌原创电动快背轿车，车长约 4.60 m、车高约 1.40 m；
+  含完整内饰、玻璃、灯组、制动盘/卡钳与轮胎纹理，渲染约 129,600 三角面。
+- 节点：`Body`、`Wheel_FL`、`Wheel_FR`、`Wheel_RL`、`Wheel_RR`、
+  `Steering_Wheel`；车头朝 +Z，四轮为独立节点，可分别转向、移动和高亮。
+- 材质：PBR，车漆带 `KHR_materials_clearcoat` 清漆层；玻璃、灯组、
+  合金轮毂、制动盘和卡钳均为独立命名材质。
 
-## 本目录副本的修改（按 CC BY 4.0 注明）
+## 本平台的修改（按 CC BY 4.0 注明）
 
-- **去除 logo**：车牌贴图替换为空白无字车牌；轮胎侧壁贴图中的
-  Khronos / 3D Commerce 标志已涂除；方向盘徽标节点在界面运行时隐藏。
-  修改后模型不含任何品牌 logo、车标或商标贴图。
-- 保留上游原始贴图分辨率（最高 2048px），未做降采样；
-  仅做 meshopt 几何压缩，文件 5,928,280 字节，节点命名与结构未改动。
-- 界面运行时车漆提亮并加清漆层以适配深色工作站展厅渲染。
+GLB 本体保持上游原始字节不变。界面运行时做以下修改：
 
-用途：车辆动力学/几何参数配置弹层的 3D 预览可视化（部位高亮、形变示意）。
-它不是 Tesla Model 3 或任何在售车型的官方资产，不代表引擎内实际 Actor 外观，
-其几何不得用作真实测量、感知或动力学结果。
+- 车漆由上游青色改为石墨银，并增强清漆、金属感和环境反射；
+- 上游虚构车牌贴图被移除，只保留空白牌面；
+- 参数配置时对四轮、制动盘/卡钳、车身和动力舱部位做高亮或形变示意；
+- 仿真视口中自车使用石墨银，NPC 轿车按其配置颜色改车漆，车牌同样清空。
+
+模型不含真实汽车品牌、车标或商标设计。它不是 Tesla Model 3 或任何在售
+车型的官方资产，不代表引擎内实际 Actor 外观，其几何不得用作真实测量、
+感知或动力学结果。用途仅为车辆配置预览和仿真视口的车辆外观可视化。
 
 ## base64 文本编码副本（分片）
 
-`concept-sedan.glb.b64.part1`（4,004,154 字节）与
-`concept-sedan.glb.b64.part2`（4,004,227 字节）是 `concept-sedan.glb`
+`concept-sedan.glb.b64.part1`（2,457,147 字节）与
+`concept-sedan.glb.b64.part2`（2,457,083 字节）是 `concept-sedan.glb`
 的 base64 文本编码（76 字符换行）按行拆分的两片，顺序拼接后与
-.glb 本体逐字节一致。
+.glb 本体逐字节一致；每片均低于 4 MB。
 
 存在原因：本仓库部分推送走 GitHub 连接器快照，只支持文本文件，
-二进制 .glb 无法随代码推送到远程，远程部署因此缺模型本体、
-车辆预览显示“真实车辆模型加载失败”。文本编码副本可正常推送；
-整文件编码 8,008,381 字节超过连接器单文件上限 6,084,883 字节，
-故拆为每片约 4MB 的两片。
+二进制 .glb 无法随代码推送到远程。文本编码副本可正常推送，
+避免远程部署缺模型本体时车辆预览加载失败。
 
 加载方式：前端公共工具 `src/shared/glbLoader.ts` 先尝试直接加载
 `.glb`；失败时依次 fetch `.glb.b64.part1`、`.glb.b64.part2` 拼接，
 base64 解码为 ArrayBuffer（校验 GLB 魔数）后用 GLTFLoader.parse
-加载；任一片请求失败明确报错。远程缺 .glb 本体时车辆仍可显示；
-本地有 .glb 时走直载。
+加载；任一片请求失败明确报错。
 
 手动解码：`cat concept-sedan.glb.b64.part1 concept-sedan.glb.b64.part2 | base64 -d > concept-sedan.glb`

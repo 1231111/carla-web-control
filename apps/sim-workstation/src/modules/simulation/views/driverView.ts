@@ -1,10 +1,10 @@
 // Driver / camera viewport — Three.js scene: city intersection, real GLB car models + procedural fallback.
 // Sim coords: x east, y north (metres), intersection at (0,0). Three.js: (x, 0, -y).
 // Models (vendored under public/models/, free/open sample assets, loaded at runtime):
-//   ego: concept-sedan GLB (Khronos CarConcept, CC BY 4.0, meshopt; see public/models/concept-sedan/SOURCE.md),
-//        real scale in metres, forward = -Z, wheels = wheel_fl/fr/rl/rr nodes)
-//        — repainted platform blue. No runtime Draco decoder is needed.
-//   NPC cars: ToyCar GLB (Khronos glTF-Sample-Models, forward = +Z after its node rotation).
+//   ego/NPC sedan: concept-sedan GLB slot containing vinish.dev “Electric Fastback”
+//        (CC BY 4.0, no brand design; see public/models/concept-sedan/SOURCE.md),
+//        real scale in metres, forward = +Z, wheels = Wheel_FL/FR/RL/RR nodes.
+//        Ego is repainted graphite silver and the fictional plate is blanked at runtime.
 //   NPC van/bus: CesiumMilkTruck GLB (Khronos, forward = +Z, cab at +Z end).
 import * as THREE from 'three'
 import { loadGlbScene } from '../../../shared/glbLoader'
@@ -91,23 +91,25 @@ function prepareCarModel(scene: THREE.Group, targetLength: number, frontAxis: '+
   const box2 = new THREE.Box3().setFromObject(inner)
   const c2 = new THREE.Vector3(); box2.getCenter(c2)
   inner.position.set(-c2.x, -box2.min.y, -c2.z)
-  // repaint only the named body-paint materials (cloned, so per-vehicle colours
-  // don't leak into other clones sharing the source GLB). Glass/tyres untouched.
-  if (paint) {
-    scene.traverse((o) => {
-      const mesh = o as THREE.Mesh
-      if (!mesh.isMesh) return
-      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
-      const next = mats.map((m) => {
-        const mm = m as THREE.MeshStandardMaterial
-        if (mm && paint.materials.includes(mm.name) && 'color' in mm) {
-          const c = mm.clone(); c.color.setHex(paint.color); return c
-        }
-        return m
-      })
-      mesh.material = Array.isArray(mesh.material) ? next : next[0]
+  // Repaint only the named body-paint materials (cloned, so per-vehicle colours
+  // don't leak into other clones sharing the source GLB). The fictional plate
+  // texture is always blanked; glass/tyres are otherwise untouched.
+  scene.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh) return
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material]
+    const next = mats.map((m) => {
+      const mm = m as THREE.MeshStandardMaterial
+      if (mm?.name === 'Plate' && 'color' in mm) {
+        const c = mm.clone(); c.map = null; c.color.setHex(0xe8ecef); c.needsUpdate = true; return c
+      }
+      if (paint && mm && paint.materials.includes(mm.name) && 'color' in mm) {
+        const c = mm.clone(); c.map = null; c.color.setHex(paint.color); c.needsUpdate = true; return c
+      }
+      return m
     })
-  }
+    mesh.material = Array.isArray(mesh.material) ? next : next[0]
+  })
   // wheel spin/steer wrappers: a steer group (Y, front wheels) around a spin
   // group (X = axle) at each wheel centre, so rolling/steering stay correct.
   const spin: THREE.Group[] = []; const steer: THREE.Group[] = []
@@ -126,7 +128,7 @@ function prepareCarModel(scene: THREE.Group, targetLength: number, frontAxis: '+
       w.position.set(0, 0, 0)
       spinG.add(w)
       spin.push(spinG)
-      if (/^wheel_f/.test(w.name)) steer.push(steerG)
+      if (/^(wheel_f|Wheel_F)/.test(w.name)) steer.push(steerG)
     }
   }
   const group = new THREE.Group()
@@ -263,7 +265,7 @@ function npcGroupFor(npc: NpcState, cache: Map<string, THREE.Group>): THREE.Grou
   } else if (npc.type !== 'bus') {
     const src = cache.get('car')
     if (src) {
-      const g = prepareCarModel(src.clone(), len, '+z').group
+      const g = prepareCarModel(src.clone(), len, '+z', { color, materials: ['Paint_Teal'] }).group
       g.userData.sharedGlb = true
       return g
     }
@@ -339,7 +341,7 @@ export class DriverView {
   private container: HTMLElement
   private raf = 0
   private disposed = false
-  // Ego rig: starts as the procedural fallback, swapped for the real Ferrari
+  // Ego rig: starts as the procedural fallback, swapped for the real sedan
   // GLB as soon as it loads (async). `egoGroup` is positioned/rotated per state.
   private egoGroup = new THREE.Group()
   private egoFallback = makeEgo()
@@ -449,12 +451,12 @@ export class DriverView {
     this.entityMap.register('ego', this.egoGroup)
     this.egoGroup.add(this.egoFallback.group)
     this.scene.add(this.egoGroup)
-    // Real ego model: Ferrari 488 GLB (Draco). On load, replace the fallback
+    // Real ego model: Electric Fastback GLB. On load, replace the fallback
     // and keep a LiDAR puck on the roof; on failure the fallback stays.
     loadGlb('/models/concept-sedan/concept-sedan.glb').then((scene) => {
       if (this.disposed || !scene) return
       scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true } })
-      const rig = prepareCarModel(scene, 4.62, '+z', undefined, ['WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR'])
+      const rig = prepareCarModel(scene, 4.62, '+z', { color: 0x7e8894, materials: ['Paint_Teal'] }, ['Wheel_FL', 'Wheel_FR', 'Wheel_RL', 'Wheel_RR'])
       this.egoGroup.remove(this.egoFallback.group)
       disposeObject3D(this.egoFallback.group) // 过程兜底模型不再使用，释放其独占几何体/材质
       this.egoGroup.add(rig.group)
@@ -463,9 +465,9 @@ export class DriverView {
       this.egoGlb = rig
     })
     // Real NPC models, loaded once and cloned per vehicle.
-    Promise.all([loadGlb('/models/concept-sedan/concept-sedan.glb'), loadGlb('/models/research-suv/ego-research-suv.glb')]).then(([toy, truck]) => {
+    Promise.all([loadGlb('/models/concept-sedan/concept-sedan.glb'), loadGlb('/models/research-suv/ego-research-suv.glb')]).then(([sedan, truck]) => {
       if (this.disposed) return
-      if (toy) this.npcGlb.set('car', toy)
+      if (sedan) this.npcGlb.set('car', sedan)
       if (truck) this.npcGlb.set('truck', truck)
       this.npcGlbVersion++
     })
