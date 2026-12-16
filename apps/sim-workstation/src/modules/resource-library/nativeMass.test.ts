@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { nativeMassSettings, readMass } from './nativeMass'
+import { nativeDynamicsSettings, nativeMassSettings, readDynamics, readMass } from './nativeMass'
 import { matchedResources } from '../dashboard/models/benchTask'
 import MassEvidence from './views/MassEvidence.vue'
 
@@ -39,5 +39,44 @@ describe('质量档案与独占回读', () => {
     expect(page.text()).toContain('帧 11 2000 kg')
     expect(page.text()).toContain('检出漂移')
     expect(page.text()).not.toContain('通过')
+  })
+})
+
+describe('动力学档案 v2', () => {
+  it('生成稀疏 params 并可回读，旧 v1 转 params', () => {
+    const config = nativeDynamicsSettings('tesla-model3', {
+      massKg: 1900, centerOfMassM: { z: 0.2 }, dragCoefficient: 0.28,
+      torqueCurve: [[0, 100], [6000, 500]], forwardGearRatios: [3.1, 2.0],
+      reverseGearRatios: [-3.1], useAutomaticGears: true,
+      wheels: [{ position: 'FL', frictionMultiplier: 1.1, absEnabled: false }],
+    }, '用户填写 · 合成工况')
+    expect(config?.nativePhysics.schemaVersion).toBe('aw-hil.native-dynamics/2')
+    expect(readDynamics(config)?.params.wheels?.[0].frictionMultiplier).toBe(1.1)
+    expect(readMass(config)).toMatchObject({ blueprintId: 'vehicle.tesla.model3', massKg: 1900 })
+    const v1 = nativeMassSettings('nissan-patrol', 2100, '合成工况')
+    expect(readDynamics(v1)?.params).toEqual({ massKg: 2100 })
+    const noMass = nativeDynamicsSettings('tesla-model3', { maxTorqueNm: 600 }, '合成工况')
+    expect(readMass(noMass)?.massKg).toBeUndefined()
+    expect(readMass(noMass)?.blueprintId).toBe('vehicle.tesla.model3')
+  })
+  it('拒绝未知键、越界、重复车轮与曲线/齿比长度违规', () => {
+    const bad: unknown[] = [
+      { unknown: 1 }, { massKg: 10001 }, { dragCoefficient: 3 }, { centerOfMassM: {} },
+      { torqueCurve: [[0, 100]] },
+      { torqueCurve: Array.from({ length: 33 }, (_, i) => [i * 100, 100]) },
+      { torqueCurve: [[100, 1], [100, 2]] },
+      { forwardGearRatios: Array(13).fill(2) }, { forwardGearRatios: [-2] },
+      { reverseGearRatios: [3.1] }, { useAutomaticGears: 'yes' },
+      { wheels: [{ position: 'FL' }] },
+      { wheels: [{ position: 'FL', radiusM: 0.35 }, { position: 'FL', radiusM: 0.36 }] },
+      { wheels: [{ position: 'XX', radiusM: 0.35 }] },
+      { wheels: [{ position: 'FL', frictionMultiplier: 4 }] },
+    ]
+    for (const params of bad) {
+      expect(nativeDynamicsSettings('tesla-model3', params, '合成工况')).toBeNull()
+    }
+    expect(nativeDynamicsSettings('tesla-model3', {}, '合成工况')).not.toBeNull()
+    expect(nativeDynamicsSettings('suv', { massKg: 1 }, '合成工况')).toBeNull()
+    expect(nativeDynamicsSettings('tesla-model3', { massKg: 1900 }, ' ')).toBeNull()
   })
 })

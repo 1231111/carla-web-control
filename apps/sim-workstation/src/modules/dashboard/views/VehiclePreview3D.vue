@@ -33,8 +33,6 @@ const host = ref<HTMLElement | null>(null)
 const failed = ref(false)
 const loading = ref(true)
 const loadPct = ref(0)
-const reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function'
-  && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const isSuv = computed(() => props.model.includes('patrol'))
 const credit = computed(() => (isSuv.value
   ? '模型：Autoware SUV（Apache-2.0，无品牌字样）'
@@ -312,7 +310,7 @@ function setupModel(modelScene: THREE.Group) {
   cgMarker.add(ring)
   cgMarker.visible = false
   carGroup.add(cgMarker)
-  applyState(1)
+  applyState()
 }
 
 function loadModel() {
@@ -383,9 +381,10 @@ function setEmissive(entries: MatEntry[], active: boolean, color: number, intens
   }
 }
 
-function applyState(t: number) {
+function applyState() {
   const strength = 0.45 + 0.75 * Math.min(1, Math.max(0, props.values.highlightStrength ?? 0.6))
-  const pulse = (reduced ? 0.85 : 0.65 + 0.35 * Math.sin(t * 0.006)) * strength
+  // 高亮强度固定，不做呼吸/脉冲动画，避免车辆与标签看起来持续漂浮。
+  const pulse = 0.85 * strength
   const hl = props.highlight
   setEmissive(tireMats, hl === 'tire', 0x35d07f, 1.5 * pulse + 0.4)
   setEmissive(brakeMats, hl === 'brake', 0xff7a1a, 1.2 * pulse + 0.3)
@@ -396,14 +395,14 @@ function applyState(t: number) {
   if (cgMarker) {
     cgMarker.visible = hl === 'cg' || hl === 'geometry'
     cgMarker.position.set(0, current.cg, 0)
-    cgMarker.scale.setScalar(reduced ? 1 : 1 + 0.12 * Math.sin(t * 0.006))
+    cgMarker.scale.setScalar(1)
   }
   const b = base()
   const compressionRatio = THREE.MathUtils.clamp((current.mass - 1100) / 2600, 0, 1)
   if (bodyGroup) {
     bodyGroup.scale.set(current.length / b.length, current.height / b.height, current.width / b.width)
-    const bounce = !reduced && (hl === 'suspension' || hl === 'mass') ? Math.sin(t * 0.008) * 0.008 : 0
-    bodyGroup.position.y = -compressionRatio * 0.085 + bounce
+    // 质量下沉只由当前参数决定并固定到位，不叠加上下浮动/弹跳。
+    bodyGroup.position.y = -compressionRatio * 0.085
   }
   wheelPivots.forEach((w, i) => {
     w.pivot.position.set(
@@ -439,14 +438,14 @@ function applyState(t: number) {
   }
 }
 
-function frame(t: number) {
+function frame() {
   raf = requestAnimationFrame(frame)
   const goal = targets()
-  const k = reduced ? 1 : 0.14
+  // 参数直接到位，不做逐帧追赶；相机也不自动旋转。
+  // 只有用户拖动时 theta/phi 才变化，松手后停在原地，无惯性与自动回正。
   for (const key of Object.keys(current) as (keyof typeof current)[]) {
-    current[key] += (goal[key] - current[key]) * k
+    current[key] = goal[key]
   }
-  if (!reduced && !dragging) theta += 0.0007
   if (camera) {
     camera.position.set(
       radius * Math.sin(phi) * Math.cos(theta),
@@ -455,7 +454,7 @@ function frame(t: number) {
     )
     camera.lookAt(0, 0.5, 0)
   }
-  applyState(t)
+  applyState()
   if (renderer && scene && camera) renderer.render(scene, camera)
 }
 

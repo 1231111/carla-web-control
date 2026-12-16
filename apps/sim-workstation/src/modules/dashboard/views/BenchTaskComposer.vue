@@ -5,7 +5,8 @@ import { api, type EvaluationRule, type ManagedResource, type ResourceType } fro
 import { useCatalogue } from '../../../app/stores/catalogue'
 import { type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { resourceCapabilitySummary } from '../../resource-library/stores/resourceLibrary'
-import { nativeMassSettings, readMass } from '../../resource-library/nativeMass'
+import { nativeDynamicsSettings, readDynamics, type DynamicsReadback, type NativeDynamicsParams } from '../../resource-library/nativeMass'
+import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import type { ScenarioVersion } from '../../simulation/models/scene'
 import { testModes, type TaskSelection } from '../models/benchTask'
 import { parameters, sceneInfo } from '../models/benchParameters'
@@ -23,6 +24,7 @@ const props = defineProps<{
   cards: { title: string; message: string; value: string; to: string; slot?: string }[]
 }>()
 const catalogue = useCatalogue()
+const live = useLiveEngineStore()
 const { task, taskId, run, active, checked, error, busy, uncertain, reset, persist, restore, preflight, create, reconcile } = useBenchTransaction()
 const visible = ref(false)
 const restoring = ref(false)
@@ -178,7 +180,21 @@ const algorithm = computed(() => catalogue.algorithms.items?.find(row => row.id 
 const rule = computed(() => rules.value.find(row => row.id === draft.rule))
 const params = computed(() => parameters(version.value, current.value.to, asset.value))
 const extra = computed(() => resources.value.filter(row => draft[row.type] === row.id))
-const massProfile = computed(() => readMass(assetFor('vehicle')?.config))
+const dynamicsProfile = computed(() => readDynamics(assetFor('vehicle')?.config))
+const dynamicsSummary = computed(() => dynamicsProfile.value
+  ? `${Object.keys(dynamicsProfile.value.params).length} 项参数`
+    + (dynamicsProfile.value.params.massKg != null ? ` · 质量 ${dynamicsProfile.value.params.massKg} kg` : '')
+  : '')
+/** 引擎回读动力学真数（status.ego.geometry.dynamics），缺失时 DynamicsConfig 退回档案值/工程默认值。 */
+const dynamicsReadback = computed<DynamicsReadback | undefined>(() => {
+  const geometry = live.status?.connected ? live.status.ego?.geometry : undefined
+  const value = geometry?.dynamics
+  if (!value || typeof value !== 'object') return undefined
+  // 质心绝对值换算需要几何回读 cg 高度，与 dynamics 一并下发。
+  const cgHeight = geometry?.cg_height_m
+  return { ...(value as DynamicsReadback),
+    ...(typeof cgHeight === 'number' ? { cg_height_m: cgHeight } : {}) }
+})
 const envWeather = ref('clear')
 const envFriction = ref(0.8)
 const envBusy = ref(false)
@@ -215,8 +231,8 @@ const sceneFriction = computed(() => {
   const value = asset ? asset.config.friction : info.value.environment.roadFriction
   return typeof value === 'number' ? value : undefined
 })
-async function applyDynamics(payload: { profileId: string; model: string; massKg: number; source: string }) {
-  const config = nativeMassSettings(payload.model, payload.massKg, payload.source)
+async function applyDynamics(payload: { profileId: string; model: string; massKg: number; params: NativeDynamicsParams; source: string }) {
+  const config = nativeDynamicsSettings(payload.model, payload.params, payload.source)
   if (!config || dynamicsBusy.value) return
   dynamicsBusy.value = true
   dynamicsError.value = ''
@@ -224,7 +240,7 @@ async function applyDynamics(payload: { profileId: string; model: string; massKg
     const existing = resources.value.find(row => row.id === payload.profileId)
     const saved = existing
       ? await api.updateResource(existing.id, { name: existing.name, config, expectedVersion: existing.version })
-      : await api.createResource({ type: 'vehicle', name: `动力学档案 · ${payload.model} · ${payload.massKg}kg`, config })
+      : await api.createResource({ type: 'vehicle', name: `动力学档案 · ${payload.model} · ${Object.keys(payload.params).length}项参数`, config })
     resources.value = [...resources.value.filter(row => row.id !== saved.id), saved]
     draft.vehicle = saved.id
   } catch (e) {
@@ -236,7 +252,7 @@ const trafficSceneBound = computed(() => info.value.native && typeof info.value.
 const trafficBlocked = computed(() => {
   if (!allowed.value || props.mode !== 'single-ai') return '当前模式或能力不可执行同场交通。'
   if (!trafficSceneBound.value) return '绑定带 OpenDRIVE 摘要的原生场景版本后可编辑。'
-  if (extra.value.length || fault.effect) return '同场交通暂不支持附加资源、质量档案或传感器故障，请取消冲突配置。'
+  if (extra.value.length || fault.effect) return '同场交通暂不支持附加资源、动力学档案或传感器故障，请取消冲突配置。'
   return ''
 })
 const trafficError = computed(() => {
@@ -250,8 +266,8 @@ const warning = computed(() => {
   if (!version.value) return ''
   if (!info.value.native) return '当前仅可执行已采集的 CARLA 原生场景版本，编辑场景仅可保存为测试计划。'
   if (!info.value.digest) return '当前原生场景缺少 OpenDRIVE 摘要，请更新网关并重新采集。'
-  if (massProfile.value && massProfile.value.blueprintId !== info.value.ego.typeId) return '质量档案与原生场景的车辆蓝图不一致，禁止创建 Run。'
-  if (extra.value.length > (massProfile.value ? 1 : 0)) return '外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
+  if (dynamicsProfile.value && dynamicsProfile.value.blueprintId !== info.value.ego.typeId) return '动力学档案与原生场景的车辆蓝图不一致，禁止创建 Run。'
+  if (extra.value.length > (dynamicsProfile.value ? 1 : 0)) return '外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
   return ''
 })
 const rows = computed(() => props.cards.map(card => {
@@ -301,8 +317,8 @@ async function apply() {
 
 <template>
   <ElDialog :model-value="visible" :title="testModes[mode] + ' · ' + (active ? '任务核对' : preview ? '草稿预览' : trafficTab ? '同场交通' : current.title + '配置')"
-    fullscreen class="composer-dialog" append-to-body destroy-on-close :show-close="!busy"
-    :close-on-click-modal="false" :close-on-press-escape="!busy" @update:model-value="!$event && close()">
+    width="88vw" top="6vh" class="composer-dialog" modal-class="composer-overlay" append-to-body destroy-on-close :show-close="!busy"
+    :close-on-click-modal="!busy" :close-on-press-escape="!busy" @update:model-value="!$event && close()">
     <div class="composer split" data-testid="bench-task">
       <section class="stage-col" aria-label="三维车辆预览">
         <VehiclePreview3D class="stage-preview" :model="stagePreview.model"
@@ -354,16 +370,17 @@ async function apply() {
             <DynamicsConfig :resources="resources" :selected-id="draft.vehicle" hide-preview
               :ego-type-id="typeof info.ego.typeId === 'string' ? info.ego.typeId : undefined"
               :native="info.native" :scene-mass-kg="sceneMassKg" :friction="sceneFriction"
+              :readback="dynamicsReadback"
               :busy="dynamicsBusy" @apply="applyDynamics" @clear="draft.vehicle = ''"
               @preview-change="dynamicsPreview = $event" />
             <p v-if="dynamicsError" role="alert">动力学档案保存失败：{{ dynamicsError }}</p>
-            <p v-else-if="massProfile">已绑定质量档案 {{ massProfile.massKg }} kg · {{ massProfile.source }}，随任务草稿冻结。</p>
+            <p v-else-if="dynamicsProfile">已绑定动力学档案 {{ dynamicsSummary }} · {{ dynamicsProfile.source }}，随任务草稿冻结。</p>
           </template>
           <template v-else-if="kind">
             <label>{{ current.title }}来源<select v-model="draft[kind]" :aria-label="current.title + '来源'">
               <option value="">默认沿用场景快照</option>
               <option v-for="item in resources.filter(row => row.type === kind)" :key="item.id" :value="item.id">
-                {{ item.name }} · v{{ item.version }} · {{ readMass(item.config) ? '质量档案' : '仅计划' }}
+                {{ item.name }} · v{{ item.version }} · {{ readDynamics(item.config) ? '动力学档案' : '仅计划' }}
               </option>
             </select></label>
             <p>{{ source }} · 未写入引擎<span v-if="kind === 'vehicle'"> · 车辆和动力学共用资源版本，未标定 · 左侧为车型几何预览</span></p>
@@ -469,7 +486,7 @@ async function apply() {
       <p v-if="preview && (task?.executionConfig.faults || (!restoring && plannedFault.plan))">
         隔离软件测试 · 合成注入，非传感器实测故障。当前仅配置计划，实际触发以 Run 逐帧回执为准。
       </p>
-      <p v-if="massProfile">质量目标 {{ massProfile.massKg }} kg · {{ massProfile.source }}。初始化与停止时会独占并全制动，各使用 2–4 个物理帧核对写入与恢复，准备帧单独记录。</p>
+      <p v-if="dynamicsProfile">动力学目标 {{ dynamicsSummary }} · {{ dynamicsProfile.source }}。Run 初始化时写入引擎并回读核对，停止时恢复原值；未改参数沿用蓝图。</p>
       <p v-if="error" role="alert">{{ error }}</p>
       </aside>
     </div>
@@ -496,14 +513,25 @@ async function apply() {
 </template>
 
 <style scoped>
-/* 全屏左右分屏：左侧三维车辆大画面常驻，右侧磨砂配置面板纵向滚动。
+/* 居中弹窗左右分屏：弹窗约占屏宽/屏高 88%，四周露出背后工作站；
+   左侧三维车辆大画面常驻，右侧磨砂配置面板纵向滚动。
    标题/任务名/项目/页签全部压缩进右侧面板顶部小字区，不再占整排高度。 */
-:global(html:has(.admin-layout) .composer-dialog) { position: fixed; inset: 0; margin: 0; padding: 0;
-  width: 100vw; max-width: none;
-  height: 100dvh; display: flex; flex-direction: column; border-radius: 0;
-  background: radial-gradient(120% 130% at 30% 0%, #1a242a 0%, #0d1216 60%, #090d10 100%); }
-:global(html:has(.admin-layout) .composer-dialog .el-dialog__header) { position: absolute; top: 0; right: 6px; z-index: 6;
-  padding: 10px 12px; }
+:global(.composer-overlay) { background: rgb(4 8 10 / 62%);
+  backdrop-filter: blur(6px) saturate(1.15); }
+:global(html:has(.admin-layout) .composer-dialog) { position: relative; margin: 6vh auto; padding: 0;
+  width: 88vw; max-width: 88vw;
+  height: 88dvh; display: flex; flex-direction: column; border-radius: 20px; overflow: hidden;
+  box-shadow: 0 28px 80px rgb(0 0 0 / 55%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  backdrop-filter: blur(18px) saturate(1.35);
+  background: radial-gradient(120% 130% at 30% 0%, rgb(26 36 42 / 92%) 0%, rgb(13 18 22 / 94%) 60%, rgb(9 13 16 / 96%) 100%); }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__header) { position: absolute; top: 0; right: 0; z-index: 6;
+  padding: 12px; }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__headerbtn) { position: static;
+  width: 40px; height: 40px; border-radius: 999px; display: grid; place-items: center;
+  color: #eef6f1; background: rgb(10 16 19 / 72%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 14%); }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__headerbtn:hover) { color: #fff;
+  background: rgb(24 36 40 / 88%); }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__close) { font-size: 20px; }
 :global(.composer-dialog .el-dialog__title) { display: none; }
 :global(html:has(.admin-layout) .composer-dialog .el-dialog__body) { flex: 1; min-height: 0; padding: 0; }
 :global(html:has(.admin-layout) .composer-dialog .el-dialog__footer) { position: absolute; right: 0; bottom: 0; z-index: 6;
@@ -529,7 +557,7 @@ async function apply() {
   :global(.composer-dialog .el-dialog__footer) { width: 46%; }
 }
 @media (max-width: 760px) {
-  .composer.split { grid-template-columns: 1fr; grid-template-rows: 42dvh minmax(0, 1fr); }
+  .composer.split { grid-template-columns: 1fr; grid-template-rows: minmax(220px, 42%) minmax(0, 1fr); }
   :global(.composer-dialog .el-dialog__footer) { width: 100%; }
 }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }

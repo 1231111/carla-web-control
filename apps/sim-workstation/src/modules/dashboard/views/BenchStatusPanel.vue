@@ -15,8 +15,45 @@ const live = useLiveEngineStore()
 
 const ego = computed(() => live.status?.connected ? live.status.ego : undefined)
 const modelId = computed(() => ego.value?.type === 'vehicle.tesla.model3' ? 'tesla-model3' : undefined)
-const geometry = computed(() => modelId.value ? vehicleModelInfo(modelId.value) : undefined)
+const catalog = computed(() => modelId.value ? vehicleModelInfo(modelId.value) : undefined)
+/** 引擎回读几何（后端读物理控制/包围盒，2 秒缓存）；无活动车辆时为 undefined。 */
+const readback = computed(() => {
+  const value = ego.value?.geometry
+  return value && typeof value === 'object' ? value : undefined
+})
+const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
 const dim = (value: number | null | undefined) => value != null ? value.toFixed(2) + ' m' : '未接入'
+const lengthM = computed(() => num(readback.value?.length_m) ?? catalog.value?.lengthM)
+const widthM = computed(() => num(readback.value?.width_m) ?? catalog.value?.widthM)
+const heightM = computed(() => num(readback.value?.height_m) ?? catalog.value?.heightM)
+const wheelbaseTrack = computed(() => {
+  const wheelbase = num(readback.value?.wheelbase_m)
+  const front = num(readback.value?.front_track_m)
+  const rear = num(readback.value?.rear_track_m)
+  return wheelbase != null && front != null && rear != null
+    ? `${wheelbase.toFixed(2)} / 前 ${front.toFixed(2)} · 后 ${rear.toFixed(2)} m`
+    : '未接入（换资产生效）'
+})
+const cgHeight = computed(() => dim(num(readback.value?.cg_height_m)))
+const mass = computed(() => {
+  const value = num(readback.value?.mass_kg)
+  return value != null ? value.toFixed(0) + ' kg（引擎回读）' : '见动力学槽位配置'
+})
+const tireBrake = computed(() => {
+  const friction = num(readback.value?.tire_friction_multiplier)
+  const brake = num(readback.value?.max_brake_torque_nm)
+  const steer = num(readback.value?.max_steer_angle_deg)
+  if (friction == null && brake == null && steer == null) return '未接入（只读核验）'
+  const parts = [
+    friction != null ? `轮胎因子 ${friction.toFixed(2)}` : null,
+    brake != null ? `制动 ${brake.toFixed(0)} N·m` : null,
+    steer != null ? `转向 ±${steer.toFixed(0)}°` : null,
+  ].filter(Boolean)
+  return parts.join(' · ') + '（只读核验）'
+})
+const geometrySource = computed(() => readback.value
+  ? `几何来源：引擎回读${readback.value.frame_id != null ? ' · 帧 #' + readback.value.frame_id : ''} · 轴距轮距由四轮轮心计算`
+  : catalog.value ? '尺寸来源：' + catalog.value.source : '几何参数随车辆资产登记，当前车型未登记尺寸')
 const speed = computed(() => {
   const value = ego.value?.speed_kmh
   return typeof value === 'number' ? value.toFixed(1) + ' km/h' : '未接入'
@@ -37,19 +74,19 @@ const runState = computed(() => app.runState === 'idle' ? '无活动 Run'
       <dl>
         <div><dt>车型</dt><dd>{{ vehicle }}</dd></div>
         <div><dt>蓝图</dt><dd>{{ ego?.type || '未接入' }}</dd></div>
-        <div><dt>车长 × 车宽 × 车高</dt><dd>{{ dim(geometry?.lengthM) }} × {{ dim(geometry?.widthM) }} × {{ dim(geometry?.heightM) }}</dd></div>
-        <div><dt>轴距 / 轮距</dt><dd>未接入（换资产生效）</dd></div>
-        <div><dt>质心高度</dt><dd>未接入</dd></div>
-        <div><dt>动力类型</dt><dd>{{ geometry?.powertrain || '未接入' }}</dd></div>
+        <div><dt>车长 × 车宽 × 车高</dt><dd>{{ dim(lengthM) }} × {{ dim(widthM) }} × {{ dim(heightM) }}</dd></div>
+        <div><dt>轴距 / 轮距</dt><dd>{{ wheelbaseTrack }}</dd></div>
+        <div><dt>质心高度</dt><dd>{{ cgHeight }}</dd></div>
+        <div><dt>动力类型</dt><dd>{{ catalog?.powertrain || '未接入' }}</dd></div>
       </dl>
-      <small>{{ geometry ? '尺寸来源：' + geometry.source : '几何参数随车辆资产登记，当前车型未登记尺寸' }}</small>
+      <small>{{ geometrySource }}</small>
     </article>
     <article>
       <header>动力档案</header>
       <dl>
         <div><dt>当前档案</dt><dd>{{ app.run?.dynamicsModel || '沿用车辆蓝图（未绑定质量档案）' }}</dd></div>
-        <div><dt>试验质量</dt><dd>见动力学槽位配置</dd></div>
-        <div><dt>轮胎因子 / 制动 / 动力</dt><dd>未接入（只读核验）</dd></div>
+        <div><dt>试验质量</dt><dd>{{ mass }}</dd></div>
+        <div><dt>轮胎因子 / 制动 / 转向</dt><dd>{{ tireBrake }}</dd></div>
         <div><dt>路面摩擦 μ</dt><dd>模型层 · 逐轮回读未接入</dd></div>
         <div><dt>生效方式</dt><dd>质量运行时直接生效 · 几何换资产生效</dd></div>
       </dl>

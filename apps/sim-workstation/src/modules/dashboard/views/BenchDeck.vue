@@ -80,15 +80,17 @@ const cards = computed(() => {
       <select v-model="mode" aria-label="测试模式" :disabled="composer?.locked">
         <option v-for="(label, id) in testModes" :key="id" :value="id">{{ label }}</option>
       </select>
-      <span v-if="availability" :title="availability.reason">{{ capabilityLabels[availability.status] }} · {{ availability.reason }}</span>
-      <span v-else>{{ loading ? '正在读取能力注册表' : '能力注册表不可用，已禁止写入' }}</span>
-      <button v-if="!availability && !loading" type="button" @click="refresh">重读能力</button>
+      <span v-if="availability" class="capability" :title="capabilityLabels[availability.status] + ' · ' + availability.reason">{{ capabilityLabels[availability.status] }}</span>
+      <span v-else class="capability" :title="loading ? '正在读取能力注册表' : '能力注册表不可用，已禁止写入'">{{ loading ? '读取能力…' : '能力不可用' }}</span>
+      <button v-if="!availability && !loading" type="button" class="refresh-link" @click="refresh">重读</button>
       <button v-if="mode !== 'hil'" type="button" class="traffic-link" aria-haspopup="dialog" aria-label="同场交通模板"
-        @click="composer?.open(cards.length)">同场交通 · 场景模板</button>
-      <button type="button" aria-haspopup="dialog" @click="composer?.open()">{{ composer?.summary || '配置测试任务' }}</button>
+        title="同场交通 · 场景模板" @click="composer?.open(cards.length)">同场交通</button>
+      <button type="button" class="config-link" aria-haspopup="dialog" @click="composer?.open()">{{ composer?.summary || '配置测试任务' }}</button>
     </div>
+    <span class="divider" aria-hidden="true" />
     <button v-for="(card, index) in cards" :key="card.title" type="button" aria-haspopup="dialog"
-      :aria-label="'配置' + card.title" :title="card.value + ' · ' + card.detail" @click="composer?.open(index)">
+      :class="{ muted: /未接入|暂无|待核验|未绑定/.test(card.value) }"
+      :aria-label="'配置' + card.title" :title="card.title + '：' + card.value + ' · ' + card.detail" @click="composer?.open(index)">
       <BenchIcon :name="card.icon" width="14" height="14" /><span class="slot-title">{{ card.title }}</span><strong>{{ card.value }}</strong>
     </button>
     <FleetTaskComposer v-if="mode === 'multi-vut'" ref="composer" :registry="registry" />
@@ -97,32 +99,41 @@ const cards = computed(() => {
 </template>
 
 <style scoped>
-/* 配置槽位：悬浮在视口底部内侧的磨砂玻璃条，无边框，不占视口外纵向空间。
-   模式选择/同场交通/配置测试任务一并收进此条。 */
+/* 配置槽位：一行悬浮磨砂条（52px），左侧动作区、右侧七槽位，无边框；
+   能力状态只留小字，完整说明在悬停提示。窄屏横向滚动，不换行压视口。 */
 .deck { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 6;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 7px 22px; padding: 11px 18px;
-  border-radius: 16px; background: rgb(13 18 19 / 52%);
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; height: 52px; padding: 0 16px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+  border-radius: 14px; background: rgb(13 18 19 / 52%);
   backdrop-filter: blur(16px) saturate(1.45);
   box-shadow: var(--glass-highlight), 0 18px 44px rgb(0 0 0 / 48%); }
+.deck::-webkit-scrollbar { display: none; }
 @supports not (backdrop-filter: blur(1px)) {
   .deck { background: rgb(13 18 19 / 92%); }
 }
 .mode { display: contents; }
-.mode select { order: -2; }
-.mode span { order: 99; flex: 1 1 200px; min-width: 0; color: #a9bab0; font-size: 11.5px;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mode select, .mode button { padding: 2px 0; border: 0; background: transparent; font-size: 12.5px;
-  color: var(--aw-color-text-primary); cursor: pointer; }
+.mode select { order: -5; flex: none; }
+.mode .capability { order: -4; flex: none; color: #8fa398; font-size: 11px; white-space: nowrap; }
+.mode .refresh-link { order: -3; }
+.mode .traffic-link { order: -2; }
+.mode .config-link { order: -1; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.divider { order: 0; flex: none; width: 1px; height: 22px; background: rgb(255 255 255 / 14%); }
+.mode select, .mode button { flex: none; padding: 2px 0; border: 0; background: transparent; font-size: 12.5px;
+  color: var(--aw-color-text-primary); cursor: pointer; white-space: nowrap; }
 .mode select { font-weight: 650; }
 .mode select option { color: #111; }
 .mode button { color: var(--aw-color-primary); font-weight: 600; }
-.mode .traffic-link { color: var(--aw-color-info); }
+.mode .traffic-link { color: var(--aw-color-info); font-size: 11.5px; font-weight: 550; }
+.mode .refresh-link { font-size: 11.5px; }
 .mode button:hover { text-decoration: underline; text-underline-offset: 4px; }
-.deck > button { display: inline-flex; align-items: baseline; gap: 7px; padding: 2px 0; cursor: pointer;
+.deck > button { order: 1; flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 0; cursor: pointer;
   background: transparent; border: 0; color: #c3d2c8; font-size: 12.5px; }
 .deck > button svg { align-self: center; color: var(--aw-color-primary); opacity: .85; }
-.deck > button .slot-title { color: #a9bab0; font-size: 11.5px; letter-spacing: .06em; }
+.deck > button .slot-title { color: #8fa398; font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
 .deck > button strong { color: var(--aw-color-text-primary); font-size: 13px; font-weight: 650;
   white-space: nowrap; }
+.deck > button.muted strong { color: #8fa398; font-weight: 550; }
+.deck > button.muted svg { color: #8fa398; }
 .deck > button:hover strong, .deck > button:hover .slot-title { color: var(--aw-color-primary); }
+@media (prefers-reduced-motion: reduce) { .deck { scroll-behavior: auto; } }
 </style>

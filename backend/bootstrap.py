@@ -46,6 +46,7 @@ from application.runtime.sensor_algorithm import LiveSensorFrames
 from application.runtime.execution_service import ExecutionService
 from application.runtime.pid_baseline import official_pid_factory
 from application.runtime.participant_plans import ParticipantPlans
+from application.runtime.vehicle_geometry import GeometryReadbackCache
 from infrastructure.carla.participant_adapter import CarlaParticipantAdapter
 from interfaces.http.participant_controller import participant_router
 from domain.simulation_entity.models import ManualEgoVehicleControlCommand
@@ -84,7 +85,7 @@ from interfaces.http import result_controller
 from interfaces.http.result_controller import ResultControllerDependencies
 from interfaces.websocket import realtime_gateway
 from interfaces.websocket.realtime_gateway import RealtimeGatewayDependencies
-from shared.config import load_carla_settings, require_carla_version
+from shared.config import load_carla_settings
 from shared.errors import TrafficManagerBindError
 
 
@@ -102,8 +103,7 @@ CARLA_PORT = int(os.environ.get("CARLA_PORT", "2000"))
 CARLA_TM_PORT = int(os.environ.get("CARLA_TM_PORT", "8100"))
 AUTO_START_CARLA = os.environ.get("AISTAR_AUTO_START_CARLA", "0").lower() in {"1", "true", "yes", "on"}
 AUTO_CONNECT_CARLA = os.environ.get("AISTAR_AUTO_CONNECT_CARLA", "1").lower() in {"1", "true", "yes", "on"}
-_launcher_checkpoint = SessionCheckpoint(os.environ.get("AISTAR_SESSION_CHECKPOINT_FILE"),
-                                         can_publish=task_controller.spawn_is_settled)
+_launcher_checkpoint = SessionCheckpoint(os.environ.get("AISTAR_SESSION_CHECKPOINT_FILE"))
 # 单次解码（即单个分片）的点数上限，与前端上线预算对齐。解码跑在 CARLA 的
 # 传感器回调线程里，耗时随点数线性增长：实测 11k 点 ≈1.6 ms、56k 点 ≈8.2 ms，
 # 而窗口只有 ~20 ms。上限放到 60000 时，一个积压帧就能解出 5 万个点，回调超时
@@ -1845,7 +1845,6 @@ task_controller.configure_dependencies(TaskControllerDependencies(
     set_ego_vehicle=set_ego_vehicle,
     read_spawn_state=read_ego_spawn_state,
     rollback_spawn=rollback_ego_spawn,
-    checkpoint_session=lambda: checkpoint_session(),
     append_actor=append_runtime_actor,
     cleanup_actor=lambda actor: cleanup_actor(actor),
     cleanup_scenario_actors=lambda: cleanup_scenario_actors(),
@@ -2609,7 +2608,6 @@ def connect(timeout: float = 8.0):
             state.session_world_id = previous_world_id
         if state.client is not None and state.world is not None:
             try:
-                require_carla_version(state.client)
                 current_world = state.client.get_world()
                 existing_world_id = getattr(state.world, "id", None)
                 same_world = (existing_world_id is not None
@@ -2639,7 +2637,6 @@ def connect(timeout: float = 8.0):
             set_phase("正在连接世界", f"连接 {CARLA_HOST}:{CARLA_PORT}")
             client = carla.Client(CARLA_HOST, CARLA_PORT)
             client.set_timeout(timeout)
-            require_carla_version(client)
             state.client = client
             new_world = client.get_world()
             new_world_id = getattr(new_world, "id", None)
@@ -2703,8 +2700,7 @@ def _carla_connection_healthy() -> bool:
             monitor.observe_rpc(False, error="CARLA session is absent")
         return False
     try:
-        # A replacement server may speak another CARLA protocol.
-        require_carla_version(state.client)
+        # 一次便宜的 RPC 调用，失败即认为连接断开。
         state.world.get_settings()
         if monitor is not None:
             monitor.observe_rpc(True, world_id=getattr(state.world, "id", None))
@@ -3028,7 +3024,6 @@ def resume_existing_session(manifest_path):
                 raise RuntimeError("CARLA Python API is unavailable")
             client = carla.Client(CARLA_HOST, CARLA_PORT)
             client.set_timeout(5.0)
-            require_carla_version(client)
             world = client.get_world()
             resolved = resolve_existing_session(world, manifest,
                 sensor_configs=state.sensors, stream_config=state.stream_config)
@@ -3351,7 +3346,11 @@ def remove_scenario_actor_by_id(actor_id: int):
         return {"ok": False, "actor_id": actor_id, "error": str(exc)}
 
 
-def actor_snapshot(actor: Any | None, transform: Any = None, velocity: Any = None):
+_geometry_readback = GeometryReadbackCache(ttl_seconds=2.0)
+
+
+def actor_snapshot(actor: Any | None, transform: Any = None, velocity: Any = None,
+                   frame_id: int | None = None):
     """构造 actor 快照。
 
     `transform` / `velocity` 可由调用方传入：右屏检测框一次要取上百个 actor，
@@ -3404,6 +3403,10 @@ def actor_snapshot(actor: Any | None, transform: Any = None, velocity: Any = Non
                 # An unavailable control observation cannot erase the valid
                 # ego pose or be replaced by a fabricated straight-ahead zero.
                 pass
+            # 车辆几何/物理参数引擎回读（轴距/轮距/质心/轮胎/制动/质量），
+            # 2 秒缓存避免逐帧 RPC；读不到时为 None，前端显示未接入。
+            result["geometry"] = _geometry_readback.get(
+                actor, transform=transform, frame_id=frame_id)
         return result
     except Exception as exc:
         log_backend_exception("actor_snapshot", exc)
@@ -3442,7 +3445,8 @@ def truth_actor_snapshot(actor, frame_snapshot):
         if frame is None:
             return None, None
         transform = frame.get_transform()
-        snapshot = actor_snapshot(actor, transform=transform, velocity=frame.get_velocity())
+        snapshot = actor_snapshot(actor, transform=transform, velocity=frame.get_velocity(),
+                                  frame_id=getattr(frame_snapshot, "frame", None))
     except Exception:
         return None, None
     if snapshot is not None:

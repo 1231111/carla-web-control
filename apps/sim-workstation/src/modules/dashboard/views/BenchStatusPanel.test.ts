@@ -25,4 +25,37 @@ describe('大屏常驻仪表区', () => {
     expect(text).toContain('#42')
     expect(text).toContain('36.0 km/h')
   })
+
+  it('有引擎回读时三区显示真数并标来源帧号', () => {
+    const pinia = createPinia()
+    setActivePinia(pinia)
+    const live = useLiveEngineStore()
+    live.status = {
+      connected: true, frame_id: 100,
+      ego: {
+        id: 7, type: 'vehicle.tesla.model3', speed_kmh: 0,
+        geometry: {
+          source: 'carla_physics_control', source_label: '引擎回读', frame_id: 98,
+          length_m: 4.69, width_m: 1.85, height_m: 1.44,
+          wheelbase_m: 2.87, front_track_m: 1.58, rear_track_m: 1.60,
+          cg_height_m: 0.5, tire_radius_m: 0.35, max_steer_angle_deg: 40,
+          max_brake_torque_nm: 1500, tire_friction_multiplier: 1.0,
+          tire_friction_per_wheel: [1, 1, 1, 1], mass_kg: 1611,
+        },
+      },
+    }
+    const wrapper = mount(BenchStatusPanel, {
+      props: { mode: 'single-ai', vehicle: 'Tesla Model 3' },
+      global: { plugins: [pinia] },
+    })
+    const text = wrapper.text()
+    expect(text).toContain('2.87 / 前 1.58 · 后 1.60 m')
+    expect(text).toContain('0.50 m')
+    expect(text).toContain('1611 kg（引擎回读）')
+    expect(text).toContain('轮胎因子 1.00')
+    expect(text).toContain('制动 1500 N·m')
+    expect(text).toContain('几何来源：引擎回读 · 帧 #98')
+    expect(text).toContain('路面摩擦 μ')
+    expect(text).toContain('逐轮回读未接入')
+  })
 })

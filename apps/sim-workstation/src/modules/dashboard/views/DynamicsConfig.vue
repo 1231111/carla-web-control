@@ -1,11 +1,18 @@
 <script setup lang="ts">
 /** 动力学配置弹层内容：在仿真工作站内完成，不跳页。
- * 只有质量档案有后端写入与 Run 应用链路（nativeMass 资源）；
- * 其余参数无后端支撑，如实标注未接入/只读核验，不造假接口。 */
+ * A 类参数（质量/轮胎/制动/转向/动力/质心等）为真配置：滑杆改动存入稀疏
+ * params，保存为动力学档案新版本，Run 初始化时写入引擎并回读核对。
+ * 当前值优先引擎回读真数；无回读时用档案值/工程默认值并如实标注来源。
+ * 几何（轴距/轮距/尺寸）换资产生效只读；侧偏刚度/悬架为蓝图值只读回读；
+ * 路面 μ 模型层未接入。只改过的参数进 params（与回读/档案基线对比），
+ * 档案中本页未开放编辑的字段（扭矩曲线/齿比等）保存时原样保留。 */
 import { computed, reactive, ref, watch } from 'vue'
 import type { ManagedResource } from '../../../api'
-import { nativeBlueprint, nativeMassSettings, readMass } from '../../resource-library/nativeMass'
-import { DYNAMICS_DEFAULTS, DYNAMICS_RANGES } from '../../simulation/models/scene'
+import {
+  nativeBlueprint, nativeDynamicsSettings, readDynamics,
+  type DynamicsReadback, type NativeDynamicsParams, type NativeWheelParams, type WheelPosition,
+} from '../../resource-library/nativeMass'
+import { DYNAMICS_DEFAULTS } from '../../simulation/models/scene'
 import VehiclePreview3D, { type PreviewHighlight, type PreviewValues } from './VehiclePreview3D.vue'
 
 const props = defineProps<{
@@ -16,11 +23,13 @@ const props = defineProps<{
   sceneMassKg?: number
   friction?: number
   busy?: boolean
+  /** 引擎回读 status.ego.geometry.dynamics；缺失时当前值退回档案值/工程默认值。 */
+  readback?: DynamicsReadback | null
   /** 左右分屏时左侧车辆由外层常驻渲染，本组件只出参数列并上抛联动状态。 */
   hidePreview?: boolean
 }>()
 const emit = defineEmits<{
-  apply: [payload: { profileId: string; model: string; massKg: number; source: string }]
+  apply: [payload: { profileId: string; model: string; massKg: number; params: NativeDynamicsParams; source: string }]
   clear: []
   'preview-change': [state: { model: string; highlight: PreviewHighlight; label: string; values: PreviewValues }]
 }>()
@@ -43,106 +52,270 @@ const models = [
   { id: 'nissan-patrol', label: 'Nissan Patrol（SUV）' },
 ]
 const sourceKinds = ['用户填写', '官方规格', '经验估计'] as const
+const EFFECT_RUNTIME = '运行时直接生效 · 保存档案版本后 Run 初始化写入回读'
+const EFFECT_ASSET = '换资产生效 · 只读回读'
+const EFFECT_BLUEPRINT = '只读回读 · 蓝图值不可运行时改'
 
-const massProfiles = computed(() => props.resources.filter(row => row.type === 'vehicle' && readMass(row.config)))
+const profiles = computed(() => props.resources.filter(row => row.type === 'vehicle' && readDynamics(row.config)))
 const selectedAsset = computed(() => props.resources.find(row => row.id === props.selectedId))
+const profileSummary = (item: ManagedResource) => {
+  const profile = readDynamics(item.config)
+  if (!profile) return ''
+  const count = Object.keys(profile.params).length
+  const mass = profile.params.massKg != null ? `${profile.params.massKg} kg · ` : ''
+  return `${mass}${count} 项参数`
+}
 
-interface Draft { profileId: string; model: string; massKg: number; sourceKind: string; sourceText: string }
-function initialDraft(): Draft {
-  const asset = selectedAsset.value
-  const mass = readMass(asset?.config)
+interface Values {
+  massKg: number; tireFriction: number; brakeFrontNm: number; brakeRearNm: number
+  steerDeg: number; cgHeightM: number; tireRadiusM: number; maxTorqueNm: number
+  maxRpm: number; finalRatio: number; dragCoefficient: number; handbrakeNm: number
+  absEnabled: boolean; tractionControlEnabled: boolean
+}
+type ValueKey = keyof Values
+const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
+const bool = (value: unknown) => typeof value === 'boolean' ? value : undefined
+const defaultCgHeight = (model: string) => model === 'nissan-patrol' ? 0.72 : DYNAMICS_DEFAULTS.cgHeightM
+
+interface InitialState {
+  profileId: string; model: string; sourceKind: string; sourceText: string
+  values: Values; sources: Record<ValueKey, string>; archiveParams: NativeDynamicsParams
+}
+function initialState(asset?: ManagedResource): InitialState {
+  const profile = readDynamics(asset?.config)
+  const archive = profile?.params ?? {}
   const model = asset && typeof asset.config.model === 'string' && nativeBlueprint(asset.config.model)
     ? asset.config.model
     : props.egoTypeId === 'vehicle.nissan.patrol' ? 'nissan-patrol' : 'tesla-model3'
-  const rawSource = mass?.source ?? ''
+  const rb = props.readback ?? undefined
+  const rbWheel = (pos: WheelPosition) => rb?.wheels?.find(wheel => wheel.position === pos)
+  const arcWheel = (pos: WheelPosition) => archive.wheels?.find(wheel => wheel.position === pos)
+  const sources = {} as Record<ValueKey, string>
+  /** 当前值优先级：引擎回读真数 > 档案值 > 工程默认值，来源如实标注。 */
+  function pick<T>(key: ValueKey, readback: T | undefined, archived: T | undefined, fallback: T): T {
+    if (readback !== undefined) { sources[key] = '引擎回读'; return readback }
+    if (archived !== undefined) { sources[key] = '档案值'; return archived }
+    sources[key] = '工程默认值（经验估计）'; return fallback
+  }
+  const values: Values = {
+    massKg: pick('massKg', num(rb?.mass_kg), archive.massKg, props.sceneMassKg ?? DYNAMICS_DEFAULTS.massKg),
+    tireFriction: pick('tireFriction', num(rbWheel('FL')?.friction_multiplier),
+      arcWheel('FL')?.frictionMultiplier, 1),
+    brakeFrontNm: pick('brakeFrontNm', num(rbWheel('FL')?.max_brake_torque_nm),
+      arcWheel('FL')?.maxBrakeTorqueNm, 3000),
+    brakeRearNm: pick('brakeRearNm', num(rbWheel('RL')?.max_brake_torque_nm),
+      arcWheel('RL')?.maxBrakeTorqueNm, 2000),
+    steerDeg: pick('steerDeg', num(rbWheel('FL')?.max_steer_angle_deg),
+      arcWheel('FL')?.maxSteerAngleDeg, 32),
+    cgHeightM: defaultCgHeight(model),
+    tireRadiusM: pick('tireRadiusM', num(rbWheel('FL')?.radius_m), arcWheel('FL')?.radiusM, 0.35),
+    maxTorqueNm: pick('maxTorqueNm', num(rb?.max_torque_nm), archive.maxTorqueNm, 500),
+    maxRpm: pick('maxRpm', num(rb?.max_rpm), archive.maxRpm, 6000),
+    finalRatio: pick('finalRatio', num(rb?.final_ratio), archive.finalRatio, 3.5),
+    dragCoefficient: pick('dragCoefficient', num(rb?.drag_coefficient), archive.dragCoefficient, 0.3),
+    handbrakeNm: pick('handbrakeNm', num(rbWheel('RL')?.max_handbrake_torque_nm),
+      arcWheel('RL')?.maxHandbrakeTorqueNm, 3000),
+    absEnabled: pick('absEnabled', bool(rbWheel('FL')?.abs_enabled), arcWheel('FL')?.absEnabled, true),
+    tractionControlEnabled: pick('tractionControlEnabled',
+      bool(rbWheel('FL')?.traction_control_enabled), arcWheel('FL')?.tractionControlEnabled, true),
+  }
+  if (sources.massKg === '工程默认值（经验估计）' && props.sceneMassKg != null) sources.massKg = '场景快照'
+  // 质心高度：centerOfMassM 为绝对值语义。保存 z = 回读 z + (目标高度 - 回读 cg 高度)。
+  // 无回读（缺 z 或 cg 高度）时滑杆只预览、不发送 centerOfMassM，界面标注需回读后可配。
+  const rbZ = num(rb?.center_of_mass_m?.z)
+  const rbCg = num(rb?.cg_height_m)
+  const arcZ = archive.centerOfMassM?.z
+  if (arcZ !== undefined && rbZ !== undefined && rbCg !== undefined) {
+    values.cgHeightM = rbCg + (arcZ - rbZ)
+    sources.cgHeightM = '档案值'
+  } else if (rbCg !== undefined) {
+    values.cgHeightM = rbCg
+    sources.cgHeightM = '引擎回读'
+  } else if (arcZ !== undefined) {
+    sources.cgHeightM = `档案值 z=${arcZ.toFixed(3)} · 需引擎回读后可配`
+  } else {
+    sources.cgHeightM = '工程默认值（经验估计）'
+  }
+  const rawSource = profile?.source ?? ''
   const kind = sourceKinds.find(k => rawSource.startsWith(k + ' · '))
   return {
-    profileId: mass && asset ? asset.id : '',
+    profileId: profile && asset ? asset.id : '',
     model,
-    massKg: mass?.massKg ?? props.sceneMassKg ?? DYNAMICS_DEFAULTS.massKg,
     sourceKind: kind ?? '用户填写',
     sourceText: kind ? rawSource.slice(kind.length + 3) : rawSource,
+    values, sources, archiveParams: archive,
   }
 }
-const draft = reactive<Draft>(initialDraft())
-const baseline = ref<Draft>(initialDraft())
-watch(() => [props.selectedId, props.resources], () => {
-  Object.assign(draft, initialDraft())
-  baseline.value = initialDraft()
-})
-const dirty = computed(() => JSON.stringify(draft) !== JSON.stringify(baseline.value))
-function cancel() { Object.assign(draft, baseline.value) }
-function resetMass() { draft.massKg = props.sceneMassKg ?? DYNAMICS_DEFAULTS.massKg }
+
+const draft = reactive({ profileId: '', model: 'tesla-model3', sourceKind: '用户填写', sourceText: '' })
+const values = reactive<Values>(initialState(selectedAsset.value).values)
+const baseline = ref<InitialState>(initialState(selectedAsset.value))
+const sources = ref<Record<ValueKey, string>>(baseline.value.sources)
+const archiveParams = ref<NativeDynamicsParams>(baseline.value.archiveParams)
+function resetTo(state: InitialState) {
+  Object.assign(draft, {
+    profileId: state.profileId, model: state.model,
+    sourceKind: state.sourceKind, sourceText: state.sourceText,
+  })
+  Object.assign(values, state.values)
+  baseline.value = state
+  sources.value = state.sources
+  archiveParams.value = state.archiveParams
+}
+resetTo(initialState(selectedAsset.value))
+const dirty = computed(() => JSON.stringify({ ...draft, values })
+  !== JSON.stringify({
+    profileId: baseline.value.profileId, model: baseline.value.model,
+    sourceKind: baseline.value.sourceKind, sourceText: baseline.value.sourceText,
+    values: baseline.value.values,
+  }))
+watch(() => [props.selectedId, props.resources], () => resetTo(initialState(selectedAsset.value)))
+/** 回读刷新时未编辑则同步新基线；编辑中不打断，基线保持打开弹层时的回读。 */
+watch(() => props.readback, () => { if (!dirty.value) resetTo(initialState(selectedAsset.value)) })
+function cancel() { resetTo(baseline.value) }
+function resetMass() { values.massKg = baseline.value.values.massKg }
 function loadProfile(id: string) {
-  draft.profileId = id
-  const asset = props.resources.find(row => row.id === id)
-  const mass = readMass(asset?.config)
-  if (!asset || !mass) return
-  draft.model = String(asset.config.model)
-  draft.massKg = mass.massKg
-  const kind = sourceKinds.find(k => mass.source.startsWith(k + ' · '))
-  draft.sourceKind = kind ?? '用户填写'
-  draft.sourceText = kind ? mass.source.slice(kind.length + 3) : mass.source
+  resetTo(initialState(props.resources.find(row => row.id === id)))
 }
 const blueprint = computed(() => nativeBlueprint(draft.model))
 const mismatch = computed(() => props.native && props.egoTypeId && blueprint.value !== props.egoTypeId)
 const source = computed(() => draft.sourceText.trim() ? `${draft.sourceKind} · ${draft.sourceText.trim()}` : '')
-const valid = computed(() => !mismatch.value && !!nativeMassSettings(draft.model, draft.massKg, source.value))
+
+const changed = (value: number, base: number) => Math.abs(value - base) > 1e-9
+const round = (value: number, digits: number) => Number(value.toFixed(digits))
+/** 只改过的参数进 params；未改但档案已有的项保留（此前已相对蓝图改过），
+ * 本页未开放编辑的档案字段原样保留，避免保存新版本时丢失。 */
+const params = computed<NativeDynamicsParams>(() => {
+  const archive = archiveParams.value
+  const base = baseline.value.values
+  const result: NativeDynamicsParams = {}
+  for (const key of ['torqueCurve', 'forwardGearRatios', 'reverseGearRatios', 'useAutomaticGears',
+    'gearChangeTimeS', 'revUpMoi', 'steeringCurve'] as const) {
+    if (archive[key] !== undefined) result[key] = JSON.parse(JSON.stringify(archive[key]))
+  }
+  const scalar = (key: 'massKg' | 'dragCoefficient' | 'maxTorqueNm' | 'maxRpm' | 'finalRatio',
+    value: number, baseValue: number, digits: number) => {
+    if (changed(value, baseValue)) result[key] = round(value, digits)
+    else if (archive[key] !== undefined) result[key] = archive[key]
+  }
+  scalar('massKg', values.massKg, base.massKg, 3)
+  scalar('dragCoefficient', values.dragCoefficient, base.dragCoefficient, 3)
+  scalar('maxTorqueNm', values.maxTorqueNm, base.maxTorqueNm, 1)
+  scalar('maxRpm', values.maxRpm, base.maxRpm, 0)
+  scalar('finalRatio', values.finalRatio, base.finalRatio, 3)
+  const rbZ = num(props.readback?.center_of_mass_m?.z)
+  const rbCg = num(props.readback?.cg_height_m)
+  if (changed(values.cgHeightM, base.cgHeightM) && rbZ !== undefined && rbCg !== undefined) {
+    // 绝对值语义：z = 回读 z + (目标高度 - 回读 cg 高度)；无回读不发送 centerOfMassM。
+    const z = rbZ + (values.cgHeightM - rbCg)
+    const { x, y } = archive.centerOfMassM ?? {}
+    result.centerOfMassM = {
+      ...(x !== undefined ? { x } : {}), ...(y !== undefined ? { y } : {}), z: round(z, 3),
+    }
+  } else if (archive.centerOfMassM) {
+    result.centerOfMassM = { ...archive.centerOfMassM }
+  }
+  const wheelMap = new Map<WheelPosition, NativeWheelParams>()
+  const wheelFor = (pos: WheelPosition) => {
+    let wheel = wheelMap.get(pos)
+    if (!wheel) {
+      const archived = archive.wheels?.find(item => item.position === pos)
+      wheel = { position: pos }
+      for (const key of ['steeringEnabled', 'brakeEnabled', 'handbrakeEnabled', 'engineEnabled'] as const) {
+        if (archived?.[key] !== undefined) wheel[key] = archived[key]
+      }
+      wheelMap.set(pos, wheel)
+    }
+    return wheel
+  }
+  const wheelField = <K extends 'frictionMultiplier' | 'radiusM' | 'maxSteerAngleDeg'
+    | 'maxBrakeTorqueNm' | 'maxHandbrakeTorqueNm' | 'absEnabled' | 'tractionControlEnabled'>(
+    positions: WheelPosition[], key: K, value: number | boolean, baseValue: number | boolean, digits = 3) => {
+    const isChanged = typeof value === 'number' && typeof baseValue === 'number'
+      ? changed(value, baseValue) : value !== baseValue
+    for (const pos of positions) {
+      if (isChanged) {
+        wheelFor(pos)[key] = (typeof value === 'number' ? round(value, digits) : value) as never
+      } else {
+        const archived = archive.wheels?.find(item => item.position === pos)?.[key]
+        if (archived !== undefined) wheelFor(pos)[key] = archived as never
+      }
+    }
+  }
+  const ALL: WheelPosition[] = ['FL', 'FR', 'RL', 'RR']
+  wheelField(ALL, 'frictionMultiplier', values.tireFriction, base.tireFriction)
+  wheelField(ALL, 'radiusM', values.tireRadiusM, base.tireRadiusM)
+  wheelField(['FL', 'FR'], 'maxSteerAngleDeg', values.steerDeg, base.steerDeg, 1)
+  wheelField(['FL', 'FR'], 'maxBrakeTorqueNm', values.brakeFrontNm, base.brakeFrontNm, 0)
+  wheelField(['RL', 'RR'], 'maxBrakeTorqueNm', values.brakeRearNm, base.brakeRearNm, 0)
+  wheelField(['RL', 'RR'], 'maxHandbrakeTorqueNm', values.handbrakeNm, base.handbrakeNm, 0)
+  wheelField(ALL, 'absEnabled', values.absEnabled, base.absEnabled)
+  wheelField(ALL, 'tractionControlEnabled', values.tractionControlEnabled, base.tractionControlEnabled)
+  const wheels = ALL.map(pos => wheelMap.get(pos))
+    .filter((wheel): wheel is NativeWheelParams => !!wheel && Object.keys(wheel).length > 1)
+  if (wheels.length) result.wheels = wheels
+  return result
+})
+const paramCount = computed(() => Object.keys(params.value).length)
+const valid = computed(() => !mismatch.value && paramCount.value > 0
+  && !!nativeDynamicsSettings(draft.model, params.value, source.value))
 function apply() {
   if (!valid.value || props.busy) return
-  emit('apply', { profileId: draft.profileId, model: draft.model, massKg: draft.massKg, source: source.value })
+  emit('apply', {
+    profileId: draft.profileId, model: draft.model, massKg: values.massKg,
+    params: params.value, source: source.value,
+  })
 }
 
-/** 3D 预览联动：选中参数行/拖动滑杆时模型对应部位高亮形变。
- * 未接入参数的滑杆只改预览值，不保存、不写入引擎，界面如实标注。 */
+/** 3D 预览联动：选中参数行/拖动滑杆时模型对应部位高亮形变，滑杆值同步预览。 */
 const selected = ref('mass')
 const preview = reactive({
-  tireFriction: 1, brakeForce: DYNAMICS_DEFAULTS.maxBrakeForceN, steerDeg: 32,
-  engineForce: DYNAMICS_DEFAULTS.maxEngineForceN, topSpeed: DYNAMICS_DEFAULTS.topSpeedMps,
   wheelbase: DYNAMICS_DEFAULTS.wheelbaseM, track: 1.58, length: 4.7, width: 1.85, height: 1.45,
-  cgHeight: DYNAMICS_DEFAULTS.cgHeightM, suspension: 28000, cd: 0.23,
   corneringFront: DYNAMICS_DEFAULTS.corneringStiffnessFrontNPerRad,
   corneringRear: DYNAMICS_DEFAULTS.corneringStiffnessRearNPerRad,
-  roadMu: props.friction ?? 0.8,
+  suspension: 28000, roadMu: props.friction ?? 0.8,
 })
 watch(() => props.friction, value => { if (value != null) preview.roadMu = value })
 watch(() => draft.model, model => {
   // 车型决定几何预览基线（换资产生效，预览仅可视化）
-  if (model === 'nissan-patrol') Object.assign(preview, { length: 5.17, width: 1.99, height: 1.84, wheelbase: 3.08, track: 1.70, cgHeight: 0.72 })
-  else Object.assign(preview, { length: 4.69, width: 1.85, height: 1.44, wheelbase: 2.88, track: 1.58, cgHeight: 0.55 })
-})
+  if (model === 'nissan-patrol') Object.assign(preview, { length: 5.17, width: 1.99, height: 1.84, wheelbase: 3.08, track: 1.70 })
+  else Object.assign(preview, { length: 4.69, width: 1.85, height: 1.44, wheelbase: 2.88, track: 1.58 })
+}, { immediate: true })
 interface PreviewMeta { highlight: PreviewHighlight; label: () => string; strength: () => number }
 const norm = (v: number, min: number, max: number) => Math.min(1, Math.max(0, (v - min) / (max - min)))
 const previewMeta: Record<string, PreviewMeta> = {
-  mass: { highlight: 'mass', label: () => `试验质量 ${draft.massKg} kg`, strength: () => norm(draft.massKg, 500, 4000) },
+  mass: { highlight: 'mass', label: () => `试验质量 ${values.massKg} kg`, strength: () => norm(values.massKg, 500, 4000) },
   model: { highlight: 'geometry', label: () => `车型几何 ${preview.length.toFixed(2)}×${preview.width.toFixed(2)}×${preview.height.toFixed(2)} m`, strength: () => 0.6 },
   wheelbase: { highlight: 'geometry', label: () => `轴距 ${preview.wheelbase.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.wheelbase, 2.2, 3.6) },
-  lf: { highlight: 'geometry', label: () => `前轴距 ${DYNAMICS_DEFAULTS.lfM} m · 换资产生效`, strength: () => 0.5 },
-  lr: { highlight: 'geometry', label: () => `后轴距 ${DYNAMICS_DEFAULTS.lrM} m · 换资产生效`, strength: () => 0.5 },
   track: { highlight: 'geometry', label: () => `轮距 ${preview.track.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.track, 1.3, 1.9) },
   length: { highlight: 'geometry', label: () => `车长 ${preview.length.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.length, 4, 5.6) },
-  width: { highlight: 'geometry', label: () => `车宽 ${preview.width.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.width, 1.6, 2.2) },
-  height: { highlight: 'geometry', label: () => `车高 ${preview.height.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.height, 1.3, 2) },
-  cgHeight: { highlight: 'cg', label: () => `质心高度 ${preview.cgHeight.toFixed(2)} m`, strength: () => norm(preview.cgHeight, 0.3, 1) },
-  tireFriction: { highlight: 'tire', label: () => `轮胎摩擦系数 ${preview.tireFriction.toFixed(2)}`, strength: () => norm(preview.tireFriction, 0.4, 1.6) },
-  corneringFront: { highlight: 'tire', label: () => `前轮胎侧偏刚度 ${Math.round(preview.corneringFront)} N/rad`, strength: () => norm(preview.corneringFront, 20000, 160000) },
-  corneringRear: { highlight: 'tire', label: () => `后轮胎侧偏刚度 ${Math.round(preview.corneringRear)} N/rad`, strength: () => norm(preview.corneringRear, 20000, 160000) },
-  brakeForce: { highlight: 'brake', label: () => `最大制动力 ${Math.round(preview.brakeForce)} N`, strength: () => norm(preview.brakeForce, 4000, 24000) },
-  steerDeg: { highlight: 'steer', label: () => `最大转向角 ${preview.steerDeg.toFixed(0)}°`, strength: () => norm(Math.abs(preview.steerDeg), 0, 40) },
-  engineForce: { highlight: 'power', label: () => `最大驱动力 ${Math.round(preview.engineForce)} N`, strength: () => norm(preview.engineForce, 3000, 16000) },
-  topSpeed: { highlight: 'power', label: () => `最高车速 ${(preview.topSpeed * 3.6).toFixed(0)} km/h`, strength: () => norm(preview.topSpeed, 10, 60) },
-  suspension: { highlight: 'suspension', label: () => `悬架刚度 ${Math.round(preview.suspension)} N/m`, strength: () => norm(preview.suspension, 12000, 50000) },
-  cd: { highlight: 'body', label: () => `风阻系数 Cd ${preview.cd.toFixed(2)}`, strength: () => norm(preview.cd, 0.15, 0.45) },
-  roadMu: { highlight: 'road', label: () => `路面摩擦 μ ${preview.roadMu.toFixed(2)}`, strength: () => norm(preview.roadMu, 0.1, 0.9) },
+  cgHeight: { highlight: 'cg', label: () => `质心高度 ${values.cgHeightM.toFixed(2)} m`, strength: () => norm(values.cgHeightM, 0.2, 1.2) },
+  tireFriction: { highlight: 'tire', label: () => `轮胎摩擦系数 ${values.tireFriction.toFixed(2)}（四轮同值）`, strength: () => norm(values.tireFriction, 0.4, 1.6) },
+  tireRadius: { highlight: 'tire', label: () => `轮胎半径 ${values.tireRadiusM.toFixed(3)} m（四轮同值）`, strength: () => norm(values.tireRadiusM, 0.2, 0.5) },
+  corneringFront: { highlight: 'tire', label: () => `前轮胎侧偏刚度 ${Math.round(preview.corneringFront)} · 只读回读`, strength: () => norm(preview.corneringFront, 20000, 160000) },
+  corneringRear: { highlight: 'tire', label: () => `后轮胎侧偏刚度 ${Math.round(preview.corneringRear)} · 只读回读`, strength: () => norm(preview.corneringRear, 20000, 160000) },
+  brakeFront: { highlight: 'brake', label: () => `前轮制动扭矩 ${Math.round(values.brakeFrontNm)} N·m`, strength: () => norm(values.brakeFrontNm, 0, 8000) },
+  brakeRear: { highlight: 'brake', label: () => `后轮制动扭矩 ${Math.round(values.brakeRearNm)} N·m`, strength: () => norm(values.brakeRearNm, 0, 8000) },
+  handbrake: { highlight: 'brake', label: () => `手刹扭矩 ${Math.round(values.handbrakeNm)} N·m（后轮）`, strength: () => norm(values.handbrakeNm, 0, 8000) },
+  abs: { highlight: 'brake', label: () => `ABS ${values.absEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.absEnabled ? 0.8 : 0.2 },
+  tcs: { highlight: 'tire', label: () => `牵引力控制 TCS ${values.tractionControlEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.tractionControlEnabled ? 0.8 : 0.2 },
+  steerDeg: { highlight: 'steer', label: () => `最大转向角 ${values.steerDeg.toFixed(0)}°（前轮）`, strength: () => norm(Math.abs(values.steerDeg), 0, 50) },
+  maxTorque: { highlight: 'power', label: () => `最大扭矩 ${Math.round(values.maxTorqueNm)} N·m`, strength: () => norm(values.maxTorqueNm, 0, 1500) },
+  maxRpm: { highlight: 'power', label: () => `最大转速 ${Math.round(values.maxRpm)} rpm`, strength: () => norm(values.maxRpm, 1000, 12000) },
+  finalRatio: { highlight: 'power', label: () => `主减速比 ${values.finalRatio.toFixed(2)}`, strength: () => norm(values.finalRatio, 1, 8) },
+  drag: { highlight: 'body', label: () => `风阻系数 ${values.dragCoefficient.toFixed(2)}`, strength: () => norm(values.dragCoefficient, 0, 1) },
+  suspension: { highlight: 'suspension', label: () => `悬架刚度 ${Math.round(preview.suspension)} · 只读回读`, strength: () => norm(preview.suspension, 12000, 50000) },
+  roadMu: { highlight: 'road', label: () => `路面摩擦 μ ${preview.roadMu.toFixed(2)} · 模型层未接入`, strength: () => norm(preview.roadMu, 0.1, 0.9) },
   effectiveFriction: { highlight: 'tire', label: () => `有效摩擦 μ×轮胎因子（未接入，不显示推算值）`, strength: () => 0.4 },
 }
 const activeMeta = computed(() => previewMeta[selected.value] ?? previewMeta.mass)
 const previewValues = computed<PreviewValues>(() => ({
-  massKg: draft.massKg, tireFriction: preview.tireFriction, brakeForceN: preview.brakeForce,
-  steerDeg: selected.value === 'steerDeg' ? preview.steerDeg : 0,
-  engineForceN: preview.engineForce, wheelbaseM: preview.wheelbase, trackM: preview.track,
+  massKg: values.massKg, tireFriction: values.tireFriction,
+  brakeForceN: values.brakeFrontNm + values.brakeRearNm,
+  steerDeg: selected.value === 'steerDeg' ? values.steerDeg : 0,
+  engineForceN: values.maxTorqueNm * 16, wheelbaseM: preview.wheelbase, trackM: preview.track,
   lengthM: preview.length, widthM: preview.width, heightM: preview.height,
-  cgHeightM: preview.cgHeight, roadMu: preview.roadMu,
+  cgHeightM: values.cgHeightM, roadMu: preview.roadMu,
   highlightStrength: activeMeta.value.strength(),
 }))
 /** 左右分屏：联动状态上抛外层左侧常驻车辆，参数调节实时高亮同一模型。 */
@@ -153,85 +326,153 @@ watch([() => draft.model, activeMeta, previewValues], () => {
   })
 }, { immediate: true })
 
-/** 只读参数行：值来自已选档案/场景快照，无值时显示工程默认值并标注来源。 */
-const profileValues = computed<Record<string, unknown>>(() => {
-  const config = selectedAsset.value?.config ?? {}
-  const profile = (config.physicsProfile ?? config.dynamics ?? {}) as Record<string, unknown>
-  return profile
-})
 interface Row {
   label: string; value: string; unit: string; range: string; fallback: string; source: string; effect: string
-  previewKey: string
-  slider?: { get: () => number; set: (v: number) => void; min: number; max: number; step: number; format: (v: number) => string }
+  previewKey: string; changed?: boolean
+  slider?: { get: () => number; set: (v: number) => void; min: number; max: number; step: number; format: (v: number) => string; config: boolean }
+  toggle?: { get: () => boolean; set: (v: boolean) => void }
 }
-function row(key: keyof typeof DYNAMICS_RANGES, effect: string, previewKey: string,
-  slider?: Row['slider']): Row {
-  const rule = DYNAMICS_RANGES[key]
-  const raw = profileValues.value[key]
-  const has = typeof raw === 'number'
+const fixed = (digits: number) => (v: number) => v.toFixed(digits)
+const integer = (v: number) => String(Math.round(v))
+/** 配置行：当前值=基线真数（回读/档案/默认），滑杆=保存进档案的配置值。 */
+function configRow(key: ValueKey, label: string, unit: string, range: string, fallback: string,
+  previewKey: string, min: number, max: number, step: number, format: (v: number) => string): Row {
+  const base = baseline.value.values[key] as number
   return {
-    label: rule.label, value: has ? String(raw) : String(DYNAMICS_DEFAULTS[key]), unit: rule.unit,
-    range: `(${rule.min}, ${rule.max}]`, fallback: String(DYNAMICS_DEFAULTS[key]),
-    source: has ? '用户填写' : '经验估计（工程默认值）', effect, previewKey, slider,
+    label, value: format(base), unit, range, fallback,
+    source: sources.value[key], effect: EFFECT_RUNTIME, previewKey,
+    changed: changed(values[key] as number, base),
+    slider: {
+      get: () => values[key] as number,
+      set: v => { (values as Record<string, unknown>)[key] = v },
+      min, max, step, format, config: true,
+    },
   }
 }
-const bind = (key: keyof typeof preview, min: number, max: number, step: number,
-  format: (v: number) => string): Row['slider'] => ({
-  get: () => preview[key], set: v => { preview[key] = v }, min, max, step, format,
+function toggleRow(key: 'absEnabled' | 'tractionControlEnabled', label: string, previewKey: string): Row {
+  const base = baseline.value.values[key]
+  return {
+    label, value: base ? '开启' : '关闭', unit: '开关', range: '开/关', fallback: '开启',
+    source: sources.value[key], effect: EFFECT_RUNTIME, previewKey,
+    changed: values[key] !== base,
+    toggle: { get: () => values[key], set: v => { values[key] = v } },
+  }
+}
+const previewBind = (key: 'wheelbase' | 'track' | 'length' | 'roadMu', min: number, max: number,
+  step: number, format: (v: number) => string): Row['slider'] => ({
+  get: () => preview[key], set: v => { preview[key] = v }, min, max, step, format, config: false,
 })
-const fixed = (digits: number) => (v: number) => v.toFixed(digits)
-const readonlyRows = computed<Record<string, Row[]>>(() => ({
-  '车身/载荷': [
-    row('wheelbaseM', '换资产生效 · 未接入', 'wheelbase', bind('wheelbase', 2.2, 3.6, 0.01, fixed(2))),
-    { label: '轮距', value: '未提供', unit: 'm', range: '—', fallback: '沿用蓝图', source: '未标注', effect: '换资产生效 · 未接入',
-      previewKey: 'track', slider: bind('track', 1.3, 1.9, 0.01, fixed(2)) },
-    { label: '车长 × 车宽 × 车高', value: '未提供', unit: 'm', range: '—', fallback: '沿用蓝图', source: '未标注', effect: '换资产生效 · 未接入',
-      previewKey: 'length', slider: bind('length', 4.0, 5.6, 0.01, fixed(2)) },
-    row('lfM', '换资产生效 · 未接入', 'lf'),
-    row('lrM', '换资产生效 · 未接入', 'lr'),
-    row('cgHeightM', '只读核验 · 未接入', 'cgHeight', bind('cgHeight', 0.3, 1.0, 0.01, fixed(2))),
-  ],
-  '轮胎': [
-    { label: '轮胎摩擦系数', value: '未提供', unit: '无量纲', range: '[0.4, 1.6]', fallback: '沿用蓝图', source: '经验估计（工程默认值）', effect: '只读核验 · 未接入',
-      previewKey: 'tireFriction', slider: bind('tireFriction', 0.4, 1.6, 0.01, fixed(2)) },
-    row('corneringStiffnessFrontNPerRad', '只读核验 · 未接入', 'corneringFront', bind('corneringFront', 20000, 160000, 1000, v => String(Math.round(v)))),
-    row('corneringStiffnessRearNPerRad', '只读核验 · 未接入', 'corneringRear', bind('corneringRear', 20000, 160000, 1000, v => String(Math.round(v)))),
-  ],
-  '制动/转向': [
-    row('maxBrakeForceN', '只读核验 · 未接入', 'brakeForce', bind('brakeForce', 4000, 24000, 100, v => String(Math.round(v)))),
-    { label: '最大转向角', value: '未提供', unit: '°', range: '[-40, 40]', fallback: '沿用蓝图', source: '经验估计（工程默认值）', effect: '只读核验 · 未接入',
-      previewKey: 'steerDeg', slider: bind('steerDeg', -40, 40, 1, fixed(0)) },
-    { label: '制动扭矩/制动力分配', value: '未提供', unit: 'N·m', range: '—', fallback: '沿用蓝图', source: '未标注', effect: '只读核验 · 未接入', previewKey: 'brakeForce' },
-  ],
-  '动力': [
-    row('maxEngineForceN', '只读核验 · 未接入', 'engineForce', bind('engineForce', 3000, 16000, 100, v => String(Math.round(v)))),
-    row('topSpeedMps', '只读核验 · 未接入', 'topSpeed', bind('topSpeed', 10, 60, 0.5, fixed(1))),
-    { label: '发动机扭矩曲线/变速箱齿比', value: '未提供', unit: '—', range: '—', fallback: '沿用蓝图', source: '未标注', effect: '只读核验 · 未接入', previewKey: 'engineForce' },
-  ],
-  '悬架/气动': [
-    { label: '悬架刚度/阻尼', value: '未提供', unit: 'N/m · N·s/m', range: '—', fallback: '沿用蓝图', source: '经验估计（工程默认值）', effect: '只读核验 · 未接入',
-      previewKey: 'suspension', slider: bind('suspension', 12000, 50000, 500, v => String(Math.round(v))) },
-    { label: '风阻系数 Cd', value: '未提供', unit: '无量纲', range: '[0.15, 0.45]', fallback: '沿用蓝图', source: '经验估计（工程默认值）', effect: '只读核验 · 未接入',
-      previewKey: 'cd', slider: bind('cd', 0.15, 0.45, 0.01, fixed(2)) },
-  ],
-  '道路/环境': [
-    { label: '路面摩擦 μ', value: props.friction != null ? String(props.friction) : '未提供', unit: '无量纲',
-      range: '[0.1, 0.9]', fallback: '0.8', source: props.friction != null ? '用户填写' : '未标注',
-      effect: '模型层生效 · 逐轮回读未接入', previewKey: 'roadMu', slider: bind('roadMu', 0.1, 0.9, 0.01, fixed(2)) },
-    { label: '有效摩擦（地面 μ × 轮胎因子）', value: '未提供', unit: '无量纲', range: '—', fallback: '—',
-      source: '未标注', effect: '模型层生效 · 未接入，不显示推算值', previewKey: 'effectiveFriction' },
-  ],
-}))
-/** 常用参数置顶：轮胎摩擦、路面 μ、制动、转向（试验质量在上方编辑区）。 */
-const commonKeys = ['tireFriction', 'roadMu', 'brakeForce', 'steerDeg']
-const commonRows = computed<Row[]>(() => commonKeys
-  .map(key => Object.values(readonlyRows.value).flat().find(item => item.previewKey === key))
-  .filter((item): item is Row => !!item))
-const commonLabels = new Set(commonRows.value.map(item => item.label))
-const advancedSections = computed(() => groups.map(name => ({
-  name,
-  rows: readonlyRows.value[name].filter(item => !commonLabels.has(item.label)),
-})).filter(section => section.rows.length))
+const rbWheel = (pos: WheelPosition) => props.readback?.wheels?.find(wheel => wheel.position === pos)
+/** 只读回读行：有回读显示真数，无回读如实标注未取得，不用默认值冒充。 */
+function readonlyRow(label: string, unit: string, readbackValue: number | undefined,
+  format: (v: number) => string, effect: string, previewKey: string,
+  slider?: Row['slider']): Row {
+  return {
+    label, value: readbackValue !== undefined ? format(readbackValue) : '未取得回读',
+    unit, range: '—', fallback: '沿用蓝图',
+    source: readbackValue !== undefined ? '引擎回读' : '未标注', effect, previewKey, slider,
+  }
+}
+const curveSummary = computed(() => {
+  const rb = props.readback
+  const archive = archiveParams.value
+  const torque = rb?.torque_curve?.length ?? archive.torqueCurve?.length
+  const gears = rb?.forward_gear_ratios?.length ?? archive.forwardGearRatios?.length
+  const steering = rb?.steering_curve?.length ?? archive.steeringCurve?.length
+  if (!torque && !gears && !steering) return null
+  return {
+    text: [torque ? `扭矩曲线 ${torque} 点` : null, gears ? `前进档 ${gears} 档` : null,
+      steering ? `转向曲线 ${steering} 点` : null].filter(Boolean).join(' · '),
+    source: rb?.torque_curve?.length || rb?.forward_gear_ratios?.length ? '引擎回读' : '档案值',
+  }
+})
+const commonRows = computed<Row[]>(() => [
+  configRow('tireFriction', '轮胎摩擦系数（四轮同值）', '无量纲', '[0.4, 1.6]', '1.00', 'tireFriction', 0.4, 1.6, 0.01, fixed(2)),
+  configRow('brakeFrontNm', '前轮制动扭矩', 'N·m', '[0, 8000]', '3000', 'brakeFront', 0, 8000, 50, integer),
+  configRow('brakeRearNm', '后轮制动扭矩', 'N·m', '[0, 8000]', '2000', 'brakeRear', 0, 8000, 50, integer),
+  configRow('steerDeg', '最大转向角（前轮）', '°', '[0, 50]', '32', 'steerDeg', 0, 50, 1, fixed(0)),
+])
+function cgRow(): Row {
+  const row = configRow('cgHeightM', '质心高度', 'm', '[0.2, 1.2]',
+    fixed(2)(defaultCgHeight(draft.model)), 'cgHeight', 0.2, 1.2, 0.01, fixed(2))
+  const enabled = num(props.readback?.center_of_mass_m?.z) !== undefined
+    && num(props.readback?.cg_height_m) !== undefined
+  if (enabled) return { ...row, label: '质心高度（换算 centerOfMassM.z 绝对值）' }
+  return {
+    ...row, label: '质心高度（需引擎回读后可配）', changed: false,
+    effect: '需引擎回读后可配 · 当前仅预览，不保存',
+    slider: row.slider ? { ...row.slider, config: false } : row.slider,
+  }
+}
+const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
+  {
+    name: '车身/载荷',
+    rows: [
+      cgRow(),
+      readonlyRow('轴距', 'm', undefined, fixed(2), EFFECT_ASSET, 'wheelbase',
+        previewBind('wheelbase', 2.2, 3.6, 0.01, fixed(2))),
+      readonlyRow('轮距', 'm', undefined, fixed(2), EFFECT_ASSET, 'track',
+        previewBind('track', 1.3, 1.9, 0.01, fixed(2))),
+      readonlyRow('车长 × 车宽 × 车高', 'm', undefined, fixed(2), EFFECT_ASSET, 'length',
+        previewBind('length', 4.0, 5.6, 0.01, fixed(2))),
+    ],
+  },
+  {
+    name: '轮胎',
+    rows: [
+      configRow('tireRadiusM', '轮胎半径（四轮同值）', 'm', '[0.2, 0.5]', '0.350', 'tireRadius', 0.2, 0.5, 0.005, fixed(3)),
+      readonlyRow('前轮胎侧偏刚度', 'N/rad', num(rbWheel('FL')?.cornering_stiffness), integer, EFFECT_BLUEPRINT, 'corneringFront'),
+      readonlyRow('后轮胎侧偏刚度', 'N/rad', num(rbWheel('RL')?.cornering_stiffness), integer, EFFECT_BLUEPRINT, 'corneringRear'),
+      readonlyRow('轮胎宽度', 'm', num(rbWheel('FL')?.wheel_width_m), fixed(3), EFFECT_BLUEPRINT, 'tireRadius'),
+    ],
+  },
+  {
+    name: '制动/转向',
+    rows: [
+      configRow('handbrakeNm', '手刹扭矩（后轮）', 'N·m', '[0, 8000]', '3000', 'handbrake', 0, 8000, 50, integer),
+      toggleRow('absEnabled', 'ABS 防抱死（四轮）', 'abs'),
+      toggleRow('tractionControlEnabled', '牵引力控制 TCS（四轮）', 'tcs'),
+    ],
+  },
+  {
+    name: '动力',
+    rows: [
+      configRow('maxTorqueNm', '最大扭矩', 'N·m', '[0, 1500]', '500', 'maxTorque', 0, 1500, 10, integer),
+      configRow('maxRpm', '最大转速', 'rpm', '[1000, 12000]', '6000', 'maxRpm', 1000, 12000, 100, integer),
+      configRow('finalRatio', '主减速比', '无量纲', '[1, 8]', '3.50', 'finalRatio', 1, 8, 0.05, fixed(2)),
+      {
+        label: '扭矩曲线 / 变速箱齿比 / 转向曲线',
+        value: curveSummary.value?.text ?? '未取得回读', unit: '—', range: '—', fallback: '沿用蓝图',
+        source: curveSummary.value?.source ?? '未标注',
+        effect: '运行时直接生效 · 本页未开放编辑，档案已有值保存时保留', previewKey: 'maxTorque',
+      },
+    ],
+  },
+  {
+    name: '悬架/气动',
+    rows: [
+      readonlyRow('悬架刚度（前轮）', 'N/m', num(rbWheel('FL')?.spring_rate), integer, EFFECT_BLUEPRINT, 'suspension'),
+      readonlyRow('悬架阻尼比（前轮）', '无量纲', num(rbWheel('FL')?.suspension_damping_ratio), fixed(2), EFFECT_BLUEPRINT, 'suspension'),
+      configRow('dragCoefficient', '风阻系数', '无量纲', '[0, 1]', '0.30', 'drag', 0, 1, 0.01, fixed(2)),
+    ],
+  },
+  {
+    name: '道路/环境',
+    rows: [
+      {
+        label: '路面摩擦 μ', value: props.friction != null ? String(props.friction) : '未提供',
+        unit: '无量纲', range: '[0.1, 0.9]', fallback: '0.8',
+        source: props.friction != null ? '用户填写' : '未标注',
+        effect: '模型层未接入 · 逐轮回读未接入', previewKey: 'roadMu',
+        slider: previewBind('roadMu', 0.1, 0.9, 0.01, fixed(2)),
+      },
+      {
+        label: '有效摩擦（地面 μ × 轮胎因子）', value: '未提供', unit: '无量纲', range: '—', fallback: '—',
+        source: '未标注', effect: '模型层未接入，不显示推算值', previewKey: 'effectiveFriction',
+      },
+    ],
+  },
+])
 </script>
 
 <template>
@@ -240,18 +481,18 @@ const advancedSections = computed(() => groups.map(name => ({
       <div v-if="!hidePreview" class="preview-col">
         <VehiclePreview3D :model="draft.model" :highlight="activeMeta.highlight"
           :label="activeMeta.label()" :values="previewValues" />
-        <p class="note">点击/聚焦右侧任一参数或拖动滑杆，模型对应部位实时高亮/形变；未接入参数的滑杆只改预览，不保存、不写入引擎。</p>
+        <p class="note">点击/聚焦右侧任一参数或拖动滑杆，模型对应部位实时高亮/形变；配置滑杆保存进动力学档案，只读行滑杆只改预览。</p>
       </div>
       <div class="editor-col">
 
-    <h3 class="section-title">常用参数 <small>试验质量 · 轮胎摩擦 · 路面 μ · 制动 · 转向，全部在本页直接调</small></h3>
+    <h3 class="section-title">常用参数 <small>试验质量 · 轮胎摩擦 · 前/后制动扭矩 · 最大转向角，全部在本页直接调</small></h3>
     <div class="editor">
       <div class="pair">
-        <label>质量档案
-          <select :value="draft.profileId" aria-label="质量档案" @change="loadProfile(($event.target as HTMLSelectElement).value)">
+        <label>动力学档案
+          <select :value="draft.profileId" aria-label="动力学档案" @change="loadProfile(($event.target as HTMLSelectElement).value)">
             <option value="">新建档案（应用时保存为新版本）</option>
-            <option v-for="item in massProfiles" :key="item.id" :value="item.id">
-              {{ item.name }} · v{{ item.version }} · {{ readMass(item.config)?.massKg }} kg
+            <option v-for="item in profiles" :key="item.id" :value="item.id">
+              {{ item.name }} · v{{ item.version }} · {{ profileSummary(item) }}
             </option>
           </select>
         </label>
@@ -264,19 +505,19 @@ const advancedSections = computed(() => groups.map(name => ({
       <div class="param">
         <div class="param-head">
           <strong>试验质量</strong>
-          <span>kg · 范围 (0, 10000] · 默认 {{ sceneMassKg ?? DYNAMICS_DEFAULTS.massKg }}（{{ sceneMassKg ? '引擎回读' : '工程默认值' }}）</span>
+          <span>kg · 范围 (0, 10000] · 当前 {{ baseline.values.massKg }}（{{ sources.massKg }}）</span>
           <span class="tag">来源：{{ draft.sourceKind }}</span>
-          <span class="tag ok">运行时直接生效</span>
+          <span class="tag ok">{{ EFFECT_RUNTIME }}</span>
           <button type="button" class="reset" @click="resetMass">重置</button>
         </div>
         <div class="param-body">
-          <input v-model.number="draft.massKg" type="range" aria-label="试验质量滑杆"
+          <input v-model.number="values.massKg" type="range" aria-label="试验质量滑杆"
             min="500" max="4000" step="10" @focus="selected = 'mass'" @input="selected = 'mass'" />
-          <input v-model.number="draft.massKg" type="number" aria-label="试验质量"
+          <input v-model.number="values.massKg" type="number" aria-label="试验质量"
             min="0" max="10000" step="any" @focus="selected = 'mass'" />
           <span>kg</span>
         </div>
-        <p class="note">质量在单车 Run 初始化时写入引擎并回读核对，停止时恢复原值；应用后保存为车辆资源新版本并绑定当前任务草稿。</p>
+        <p class="note">当前值优先引擎回读真数；改过的参数保存为动力学档案新版本并绑定当前任务草稿，Run 初始化时写入引擎并回读核对，停止时恢复原值。未改参数不进档案（沿用蓝图/回读基线）。</p>
       </div>
       <div class="pair">
         <label>参数来源
@@ -289,11 +530,14 @@ const advancedSections = computed(() => groups.map(name => ({
         </label>
       </div>
       <p v-if="mismatch" role="alert">所选模型蓝图 {{ blueprint }} 与原生场景自车 {{ egoTypeId }} 不一致，禁止应用。</p>
-      <p v-else-if="!valid" role="alert">请填写 (0, 10000] kg 质量和来源说明后再应用。</p>
+      <p v-else-if="!source" role="alert">请填写来源说明后再应用（来源为必填）。</p>
+      <p v-else-if="!paramCount" role="alert">尚未调整任何参数：拖动滑杆改动后保存为动力学档案，只保存改过的参数。</p>
+      <p v-else-if="!valid" role="alert">参数超出允许范围，请核对后再应用。</p>
+      <p v-else class="note">本次将保存 {{ paramCount }} 项参数进动力学档案（稀疏 params，只含改动项与档案已有项）。</p>
     </div>
 
     <table class="rows">
-      <thead><tr><th>参数</th><th>当前值</th><th>预览调节（不保存）</th><th>来源</th><th>生效方式</th></tr></thead>
+      <thead><tr><th>参数</th><th>当前值</th><th>配置值（保存进档案）</th><th>来源</th><th>生效方式</th></tr></thead>
       <tbody>
         <tr v-for="item in commonRows" :key="item.label"
           :class="{ active: selected === item.previewKey }" tabindex="0"
@@ -302,13 +546,19 @@ const advancedSections = computed(() => groups.map(name => ({
           <td>{{ item.value }}</td>
           <td class="slider-cell">
             <template v-if="item.slider">
-              <input type="range" :aria-label="item.label + '预览滑杆'"
+              <input type="range" :aria-label="item.label + (item.slider.config ? '配置滑杆' : '预览滑杆')"
                 :min="item.slider.min" :max="item.slider.max" :step="item.slider.step"
                 :value="item.slider.get()"
                 @focus="selected = item.previewKey"
                 @input="selected = item.previewKey; item.slider.set(Number(($event.target as HTMLInputElement).value))" />
-              <span class="slider-value">{{ item.slider.format(item.slider.get()) }}</span>
+              <span class="slider-value">{{ item.slider.format(item.slider.get()) }}<em v-if="item.changed">已改</em></span>
             </template>
+            <label v-else-if="item.toggle" class="toggle">
+              <input type="checkbox" :aria-label="item.label" :checked="item.toggle.get()"
+                @focus="selected = item.previewKey"
+                @change="selected = item.previewKey; item.toggle.set(($event.target as HTMLInputElement).checked)" />
+              <span>{{ item.toggle.get() ? '开启' : '关闭' }}<em v-if="item.changed">已改</em></span>
+            </label>
             <span v-else>—</span>
           </td>
           <td>{{ item.source }}</td><td>{{ item.effect }}</td>
@@ -316,7 +566,7 @@ const advancedSections = computed(() => groups.map(name => ({
       </tbody>
     </table>
     <div class="advanced-head">
-      <h3 class="section-title">高级参数 <small>几何 · 侧偏刚度 · 动力 · 悬架气动等，默认收起</small></h3>
+      <h3 class="section-title">高级参数 <small>质心 · 轮胎半径 · 动力 · 手刹/ABS/TCS · 几何与蓝图只读项，默认收起</small></h3>
       <button type="button" class="toggle-all" @click="toggleAllAdvanced">
         {{ allAdvancedOpen ? '收起全部高级参数' : '一键展开全部高级参数' }}
       </button>
@@ -325,7 +575,7 @@ const advancedSections = computed(() => groups.map(name => ({
       :open="advancedOpen.includes(section.name)" @toggle="syncAdvanced(section.name, $event)">
       <summary>{{ section.name }}<small>{{ section.rows.length }} 项 · 点击展开/收起，参数仍在本页</small></summary>
     <table class="rows">
-      <thead><tr><th>参数</th><th>当前值</th><th>预览调节（不保存）</th><th>来源</th><th>生效方式</th></tr></thead>
+      <thead><tr><th>参数</th><th>当前值</th><th>配置值（保存进档案）</th><th>来源</th><th>生效方式</th></tr></thead>
       <tbody>
         <tr v-for="item in section.rows" :key="item.label"
           :class="{ active: selected === item.previewKey }" tabindex="0"
@@ -334,13 +584,19 @@ const advancedSections = computed(() => groups.map(name => ({
           <td>{{ item.value }}</td>
           <td class="slider-cell">
             <template v-if="item.slider">
-              <input type="range" :aria-label="item.label + '预览滑杆'"
+              <input type="range" :aria-label="item.label + (item.slider.config ? '配置滑杆' : '预览滑杆')"
                 :min="item.slider.min" :max="item.slider.max" :step="item.slider.step"
                 :value="item.slider.get()"
                 @focus="selected = item.previewKey"
                 @input="selected = item.previewKey; item.slider.set(Number(($event.target as HTMLInputElement).value))" />
-              <span class="slider-value">{{ item.slider.format(item.slider.get()) }}</span>
+              <span class="slider-value">{{ item.slider.format(item.slider.get()) }}<em v-if="item.changed">已改</em></span>
             </template>
+            <label v-else-if="item.toggle" class="toggle">
+              <input type="checkbox" :aria-label="item.label" :checked="item.toggle.get()"
+                @focus="selected = item.previewKey"
+                @change="selected = item.previewKey; item.toggle.set(($event.target as HTMLInputElement).checked)" />
+              <span>{{ item.toggle.get() ? '开启' : '关闭' }}<em v-if="item.changed">已改</em></span>
+            </label>
             <span v-else>—</span>
           </td>
           <td>{{ item.source }}</td><td>{{ item.effect }}</td>
@@ -348,7 +604,7 @@ const advancedSections = computed(() => groups.map(name => ({
       </tbody>
     </table>
     </details>
-    <p class="note">未接入参数仅供核对与 3D 预览，不会写入引擎；后端打通后在此处开放正式编辑，不需要跳到其他页面。</p>
+    <p class="note">几何参数换资产生效、侧偏刚度与悬架为蓝图值只读回读、路面 μ 模型层未接入，均不在此写入；其余配置保存进动力学档案，后端打通曲线/齿比编辑后仍在此处开放，不需要跳到其他页面。</p>
       </div>
     </div>
 
@@ -414,6 +670,9 @@ p[role=alert] { margin: 0; color: var(--aw-color-warning); font-size: 12px; }
 .slider-cell { min-width: 150px; }
 .slider-cell input[type=range] { width: 104px; accent-color: var(--aw-color-primary); padding: 0; vertical-align: middle; }
 .slider-value { font-family: var(--bench-mono); margin-left: 7px; color: #8fe6b6; }
+.slider-value em, .toggle em { font-style: normal; margin-left: 5px; font-size: 10.5px; color: var(--aw-color-warning); }
+.toggle { display: inline-flex; gap: 7px; align-items: center; cursor: pointer; }
+.toggle input { accent-color: var(--aw-color-primary); }
 .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .confirm { border-color: rgb(53 208 127 / 60%); color: #8fe6b6; }
 @media (max-width: 700px) { .rows th:nth-child(4), .rows td:nth-child(4) { display: none; } }

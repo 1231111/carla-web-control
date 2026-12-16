@@ -2,7 +2,7 @@
 
 No CARLA import, connection or map load lives here. Bound traffic is scheduled by the shared runtime.
 The runtime owner injects existing handles and a shared MutationGate ticket.
-Step/advance issues one world.tick. An opted-in mass transaction additionally
+Step/advance issues one world.tick. An opted-in dynamics transaction additionally
 uses bounded, braked preparation frames outside the Run. No background loop.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ import threading
 import time
 
 from .execution_kernel import ExecutionError, ExecutionNotApplied, ExecutionRolledBack
-from .native_mass import prepare_mass
+from .native_dynamics import prepare_dynamics
 from .simulation_runtime import SimulationRuntime, compile_scene
 from .sensor_fault import prepare_fault
 from .native_scene import capture_native_scene, NativeSceneError, WEATHER_FIELDS, WEATHER_REQUIRED
@@ -514,7 +514,7 @@ class CarlaRuntimeProvider:
                     if plan and (not callable(batch) or carla is None):
                         raise ExecutionNotApplied("unsupported_traffic", "Native batch control unavailable")
                     simulation = SimulationRuntime(scene, world, current_owner, carla=carla, apply_batch=batch)
-                    mass = prepare_mass(binding, payload, ego)
+                    mass = prepare_dynamics(binding, payload, ego)
                     algorithm = payload["algorithmSnapshot"]
                     params = algorithm.get("params") if isinstance(algorithm.get("params"), dict) else {}
                     baseline = None
@@ -554,7 +554,7 @@ class CarlaRuntimeProvider:
                         receipt_size = len(json.dumps(provisional, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8"))
                     except (TypeError, ValueError, OverflowError, RecursionError) as error:
                         raise ExecutionNotApplied("invalid_preparation_result", "Preparation result is not finite JSON") from error
-                    if receipt_size + (2048 if mass else 0) + (8192 if plan else 0) > 65536:
+                    if receipt_size + (16384 if mass else 0) + (8192 if plan else 0) > 65536:
                         raise ExecutionNotApplied("preparation_result_too_large", "Prepared native result exceeds the bounded receipt size")
                     configured = self._copy_settings(before)
                     configured.synchronous_mode, configured.fixed_delta_seconds = True, DT

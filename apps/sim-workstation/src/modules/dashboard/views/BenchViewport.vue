@@ -59,8 +59,8 @@ defineExpose({ fullscreen })
   </div>
 </template>
 <style scoped>
-/* 视口是绝对主角：占满内容区宽度，高度约 71vh；槽位与传感器悬浮其内，不占纵向空间 */
-.viewport { position: relative; height: clamp(500px, 71vh, 880px); min-width: 0; container-type: inline-size; }
+/* 视口是绝对主角：占满内容区宽度，高度约 74vh（槽位条压成一行后相应增高）；槽位与传感器悬浮其内，不占纵向空间 */
+.viewport { position: relative; height: clamp(500px, 74vh, 920px); min-width: 0; container-type: inline-size; }
 .viewport:fullscreen { width: 100%; height: 100%; background: #0e1011; }
 .viewport :deep(.live-driving) { height: 100%; }
 .viewport .live-driving, .point-cloud, .sensor-strip :deep(.live-sensor-card) {
@@ -68,8 +68,8 @@ defineExpose({ fullscreen })
 .hud-overlay { position: absolute; top: 14px; left: 16px; z-index: 5; max-width: calc(100% - 220px); }
 .viewport .live-driving { }
 /* 传感器默认收起；展开为视口右下悬浮磨砂面板，覆盖一角，不在视口下方占整排 */
-.sensor-strip { position: absolute; right: 14px; bottom: 96px; z-index: 7;
-  width: min(920px, calc(100% - 28px)); max-height: calc(100% - 190px); overflow: auto;
+.sensor-strip { position: absolute; right: 14px; bottom: 72px; z-index: 7;
+  width: min(920px, calc(100% - 28px)); max-height: calc(100% - 150px); overflow: auto;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 18px;
   grid-auto-rows: minmax(172px, auto); padding: 30px 18px 14px; border-radius: 18px;
   background: rgb(13 18 19 / 58%); backdrop-filter: blur(18px) saturate(1.45);
@@ -103,7 +103,7 @@ defineExpose({ fullscreen })
 .viewport :deep(.camera-modes) { background: transparent; border: 0; padding: 0; gap: 12px; text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
 .viewport :deep(.camera-modes button) { color: #e6ece8; }
 .viewport :deep(.camera-modes button[aria-pressed=true]) { background: transparent; color: var(--aw-color-primary); font-weight: 700; }
-.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 150px; }
+.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 118px; }
 .viewport :deep(.live-driving) { background: radial-gradient(ellipse at center, rgb(38 54 47 / 55%), rgb(13 17 18 / 30%) 82%); }
 .viewport :deep(.camera-symbol) { color: var(--aw-color-primary); }
 .viewport :deep(.camera-empty) { color: var(--aw-color-text-secondary); }
@@ -114,14 +114,14 @@ defineExpose({ fullscreen })
 .map { top: 10px; max-width: min(280px, calc(100% - 165px)); }
 .map strong, .map span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map strong { font-size: 13px; color: #fff; margin: 2px 0; }
-.hud { bottom: 104px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
+.hud { bottom: 74px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
   align-items: center; font-variant-numeric: tabular-nums; }
 .hud b { font: 600 22px var(--bench-mono); color: #fff; line-height: 1.18; }
 .hud span { color: #ffce8a; }
 small { display: block; color: #9fb0a6; font: 10px/1.5 var(--bench-mono); letter-spacing: .14em; }
-.viewport :deep(.live-driving:has(.retained-image) .hud) { bottom: 140px; }
+.viewport :deep(.live-driving:has(.retained-image) .hud) { bottom: 108px; }
 .waiting { position: absolute; inset: 0;
-  display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px 20px 120px;
+  display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px 20px 88px;
   background: radial-gradient(ellipse at center, rgb(53 208 127 / 10%), transparent 62%); }
 .waiting strong { font-size: 17px; letter-spacing: .04em; }
 .waiting p { position: static; background: none; padding: 0; color: var(--bench-muted); font-size: 12px; }
