@@ -121,11 +121,6 @@ const MERGED_PARENT: Record<string, string> = {
   'test-plans': 'tasks', evaluation: 'reports', metrics: 'reports', 'evaluation-rules': 'reports',
 }
 export function menuParent(module: string): string { return MERGED_PARENT[module] ?? module }
-export function sectionLinks(module: string): AdminNavItem[] {
-  if (!module) return []
-  module = menuParent(module)
-  return moduleOf(module).children.map(getNavItem)
-}
 /** Where a page name actually lands today, preserving record selection. */
 export function sectionDestination(name: string, projectId: unknown, runId?: unknown) {
   const query: Record<string, string> = {}
