@@ -2,7 +2,7 @@
    对标 aiMotive aiSim / 腾讯 TAD Sim / 51Sim / Applied Intuition 的共同结构：
    视口主导、工具轨、检查器、传感器子视图、底部时间轴与遥测、全局平台壳。
    本文件只做视觉：细边框、低对比面、等宽数字、克制强调色、状态色语义一致。 */
-html.dark:has(.admin-layout), .admin-layout {
+html.dark:has(.admin-layout), .admin-layout, .ws {
   --aw-color-background: #0e1011;
   --aw-color-panel: #16191b;
   --aw-color-panel-secondary: #1d2124;
@@ -68,15 +68,15 @@ html.dark:has(.admin-layout), .admin-layout {
   --el-font-size-base: 13px;
   color-scheme: dark;
 }
-.admin-layout *, .admin-layout *::before, .admin-layout *::after { box-sizing: border-box; }
-.admin-layout * { scrollbar-color: #394147 transparent; scrollbar-width: thin; }
-.admin-layout ::-webkit-scrollbar { width: 9px; height: 9px; }
-.admin-layout ::-webkit-scrollbar-thumb { background: #333b40; border: 2px solid var(--aw-color-background); border-radius: 6px; }
-.admin-layout ::-webkit-scrollbar-track { background: transparent; }
-.admin-layout :is(button, input, select, textarea) { font-family: inherit; }
-.admin-layout a { text-decoration: none; }
-.admin-layout ::selection { background: rgb(53 208 127 / 28%); }
-.admin-layout :is(a,button,input,select,textarea):focus-visible { outline: 1.5px solid #7ee2ae; outline-offset: -1.5px; }
+.admin-layout *, .admin-layout *::before, .admin-layout *::after, .ws *, .ws *::before, .ws *::after { box-sizing: border-box; }
+.admin-layout * { scrollbar-color, .ws * { scrollbar-color: #394147 transparent; scrollbar-width: thin; }
+.admin-layout ::-webkit-scrollbar {, .ws ::-webkit-scrollbar { width: 9px; height: 9px; }
+.admin-layout ::-webkit-scrollbar-thumb, .ws ::-webkit-scrollbar-thumb { background: #333b40; border: 2px solid var(--aw-color-background); border-radius: 6px; }
+.admin-layout ::-webkit-scrollbar-track, .ws ::-webkit-scrollbar-track { background: transparent; }
+.admin-layout :is(button, input, select, textarea) { font-family, .ws :is(button, input, select, textarea) { font-family: inherit; }
+.admin-layout a { text-decoration, .ws a { text-decoration: none; }
+.admin-layout ::selection, .ws ::selection { background: rgb(53 208 127 / 28%); }
+.admin-layout :is(a,button,input,select,textarea):focus-visible, .ws :is(a,button,input,select,textarea):focus-visible { outline: 1.5px solid #7ee2ae; outline-offset: -1.5px; }
 
 /* 数字一律等宽对齐：遥测、表格、指标 */
 .admin-layout :is(.aw-table, .el-table, dl, .p16-hint) { font-variant-numeric: tabular-nums; }
@@ -149,7 +149,7 @@ html:has(.admin-layout) .el-dialog__footer { padding: 11px 18px; border-top: 1px
 
 /* 全部动画覆盖 reduced-motion */
 @media (prefers-reduced-motion: reduce) {
-  .admin-layout *, .admin-layout *::before, .admin-layout *::after,
+  .admin-layout *, .admin-layout *::before, .admin-layout *::after, .ws *, .ws *::before, .ws *::after,
   html:has(.admin-layout) :is(.el-dialog, .el-drawer, .el-overlay) {
     animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;

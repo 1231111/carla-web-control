@@ -109,11 +109,13 @@ onUnmounted(() => {
   min-height: 0;
   position: relative;
 }
-.viewport { width: 100%; height: 100%; }
+.viewport { width: 100%; height: 100%; position: relative; overflow: hidden; }
 .viewport canvas {
   width: 100% !important;
   height: 100% !important;
   display: block;
+  position: absolute;
+  inset: 0;
 }
 .lidar-bar {
   display: flex;

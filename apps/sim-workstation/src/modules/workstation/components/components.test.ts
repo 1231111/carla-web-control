@@ -54,6 +54,8 @@ const router = createRouter({
   routes: [
     { path: '/', component: { template: '<div>home</div>' } },
     { path: '/sim-workstation', component: { template: '<div>ws</div>' } },
+    { path: '/simulation', component: { template: '<div>sim</div>' } },
+    { path: '/closed-loop', component: { template: '<div>cl</div>' } },
   ],
 })
 
@@ -99,28 +101,29 @@ describe('WorkstationTopBar', () => {
 })
 
 describe('WorkstationToolbar', () => {
-  it('未实现的功能按钮禁用（新建/打开/另存/校验）；P07 已启用移动/旋转/测量，撤销/重做空栈时禁用；保存/选择/视角/运行状态可用；网格/坐标轴已由 P04 启用为开关', () => {
+  it('文件入口只在顶栏一处，工具栏不再重复新建/打开/保存/另存；撤销/重做空栈时禁用；工具按钮可用', () => {
     const wrapper = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
     const byLabel = (label: string) =>
       wrapper.findAll('button').find((b) => b.text().trim() === label)
-    for (const label of ['新建', '打开', '另存', '校验']) {
-      expect(byLabel(label)?.attributes('disabled'), label).toBeDefined()
+    for (const label of ['新建', '打开', '保存', '另存']) {
+      expect(byLabel(label), label).toBeUndefined()
     }
+    expect(byLabel('校验')?.attributes('disabled')).toBeDefined()
     // 撤销/重做：空栈时禁用（有命令后启用，见 P07 用例）。
     for (const label of ['撤销', '重做']) {
       expect(byLabel(label)?.attributes('disabled'), label).toBeDefined()
     }
-    for (const label of ['保存', '选择', '移动', '旋转', '测量', '视角', '运行状态', '网格', '坐标轴']) {
+    for (const label of ['选择', '移动', '旋转', '测量', '视角', '运行状态', '网格', '坐标轴']) {
       expect(byLabel(label)?.attributes('disabled'), label).toBeUndefined()
     }
     wrapper.unmount()
   })
 
-  it('保存按钮调用 saveScene；成功后 dirty 清除', async () => {
+  it('顶栏保存按钮调用 saveScene；成功后 dirty 清除', async () => {
     vi.mocked(api.createScenario).mockResolvedValue(fakeScenarioDetail({ id: 'sc-1', version: 1 }))
     const ws = useWorkstationStore()
     ws.markDirty()
-    const wrapper = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
+    const wrapper = mount(WorkstationTopBar, { global: { plugins: [pinia, router] } })
     const save = wrapper.findAll('button').find((b) => b.text().trim() === '保存')
     await save?.trigger('click')
     await flushPromises()
@@ -793,7 +796,7 @@ describe('BottomPanel', () => {
     const wrapper = mount(BottomPanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
     expect(wrapper.get('[data-testid="sensor-status"]').text()).toContain('场景草稿')
-    expect(wrapper.get('a[href="/sim-workstation"]').text()).toContain('CARLA')
+    expect(wrapper.get('a[href="/simulation"]').text()).toContain('CARLA')
     expect(wrapper.find('[data-testid="reconnect-banner"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sensor-scan"]').exists()).toBe(false)
     sim.replayActive = true
@@ -802,7 +805,7 @@ describe('BottomPanel', () => {
     wrapper.unmount()
   })
 
-  it('P14 Run 页签：COMPLETED 显示完成原因，运行操作在 CARLA 工作站', async () => {
+  it('P14 Run 页签：COMPLETED 显示完成原因，运行操作在车辆运行控制页', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.runRecord = fakeRunRecord({
@@ -813,7 +816,7 @@ describe('BottomPanel', () => {
     ws.bottomTab = 'run'
     await flushPromises()
     expect(wrapper.text()).toContain('planned duration 60s reached')
-    expect(wrapper.get('a[href="/sim-workstation"]').text()).toContain('CARLA 仿真工作站')
+    expect(wrapper.get('a[href="/closed-loop"]').text()).toContain('车辆运行控制')
     wrapper.unmount()
   })
 
@@ -1100,7 +1103,7 @@ describe('PropertiesPanel P11 传感器', () => {
     expect(wrapper.text()).toContain('场景草稿配置')
     expect(wrapper.text()).not.toContain('故障注入')
     expect(wrapper.text()).not.toContain('最近一帧点数')
-    expect(wrapper.get('a[href="/sim-workstation"]').text()).toContain('CARLA')
+    expect(wrapper.get('a[href="/simulation"]').text()).toContain('CARLA')
     wrapper.unmount()
   })
 
@@ -1258,17 +1261,17 @@ describe('P13 Run 控制', () => {
     running.unmount()
   })
 
-  it('草稿运行区提供 CARLA 工作站链接和只读 Run 状态', async () => {
+  it('草稿运行区提供实时视口/运行控制链接和只读 Run 状态', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     ws.bottomTab = 'run'
     sim.runRecord = fakeRunRecord({ engine: 'carla-gateway', state: 'FAILED', stateReason: 'engine disconnected' })
     const toolbar = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
-    expect(toolbar.get('a[href="/sim-workstation"]').text()).toContain('CARLA 仿真工作站')
+    expect(toolbar.get('a[href="/simulation"]').text()).toContain('实时仿真视口')
     expect(byLabel(toolbar, '运行')).toBeUndefined()
     toolbar.unmount()
     const panel = mount(BottomPanel, { global: { plugins: [pinia, router] } })
-    expect(panel.get('a[href="/sim-workstation"]').text()).toContain('在 CARLA 仿真工作站运行')
+    expect(panel.get('a[href="/closed-loop"]').text()).toContain('在车辆运行控制运行')
     expect(panel.get('[data-testid="run-status"]').text()).toContain('engine disconnected')
     expect(byLabel(panel, '重试')).toBeUndefined()
     panel.unmount()

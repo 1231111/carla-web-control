@@ -1,19 +1,5 @@
 <template>
   <div class="toolbar" data-testid="workstation-toolbar">
-    <div class="group" role="group" aria-label="文件">
-      <AwTooltip content="新建场景（待 P12 场景保存实现）">
-        <AwButton size="small" disabled>新建</AwButton>
-      </AwTooltip>
-      <AwTooltip content="打开场景（待 P12 场景保存实现）">
-        <AwButton size="small" disabled>打开</AwButton>
-      </AwTooltip>
-      <AwTooltip content="保存当前场景到后端">
-        <AwButton size="small" variant="primary" :loading="ws.saving" @click="onSave">保存</AwButton>
-      </AwTooltip>
-      <AwTooltip content="另存为（待 P12 场景保存实现）">
-        <AwButton size="small" disabled>另存</AwButton>
-      </AwTooltip>
-    </div>
     <div class="group" role="group" aria-label="编辑">
       <AwTooltip content="撤销（Ctrl+Z）">
         <AwButton size="small" :disabled="!ws.canUndo" @click="ws.undo()">撤销</AwButton>
@@ -67,7 +53,7 @@
     </div>
     <div class="group" role="group" aria-label="运行">
       <AwButton size="small" @click="openRunConfig">运行状态</AwButton>
-      <RouterLink class="workstation-link" to="/sim-workstation">CARLA 仿真工作站</RouterLink>
+      <RouterLink class="workstation-link" to="/simulation">实时仿真视口</RouterLink>
       <AwTooltip content="校验场景（待 P12 场景保存实现）">
         <AwButton size="small" disabled>校验</AwButton>
       </AwTooltip>
@@ -79,7 +65,7 @@
 </template>
 
 <script setup lang="ts">
-import { AwButton, AwTooltip, toast } from '../../../shared/components'
+import { AwButton, AwTooltip } from '../../../shared/components'
 import type { CameraMode } from '../../simulation/views/driverView'
 import { useSimulationStore } from '../../simulation/stores/simulation'
 import { useWorkstationStore } from '../stores/workstation'
@@ -98,29 +84,24 @@ function openRunConfig() {
   ws.bottomTab = 'run'
 }
 
-async function onSave() {
-  const ok = await ws.saveScene()
-  if (ok) toast.show({ message: `场景已保存（${ws.sceneVersion}）`, type: 'success' })
-  else toast.show({ message: `保存失败：${ws.saveError}，编辑内容已保留`, type: 'error' })
-}
 </script>
 
 <style scoped>
-.workstation-link { color: var(--aw-color-primary); padding: 4px 8px; }
+.workstation-link { color: var(--aw-color-info); padding: 4px 8px; text-decoration: none; font-size: var(--aw-font-size-sm); }
 .toolbar {
   display: flex;
   align-items: center;
-  gap: 18px;
-  padding: 6px 12px;
-  background: var(--aw-color-panel);
-  border-bottom: 1px solid var(--aw-color-border);
-  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 10px;
+  flex-shrink: 0;
+  flex-wrap: nowrap;
+  white-space: nowrap;
 }
 .group {
   display: flex;
   gap: 4px;
   align-items: center;
-  padding-right: 18px;
+  padding-right: 10px;
   border-right: 1px solid var(--aw-color-border);
 }
 .group:last-of-type {

@@ -977,7 +977,7 @@
               <div v-if="currentSensor.id.startsWith('draft-sensor-')" class="prop-actions">
                 <AwButton size="small" variant="danger" @click="onDeleteDraftSensor">删除草稿传感器</AwButton>
               </div>
-              <p class="note">编辑仅影响场景草稿。<RouterLink to="/sim-workstation">查看 CARLA 实时传感器</RouterLink></p>
+              <p class="note">编辑仅影响场景草稿。<RouterLink to="/simulation">查看 CARLA 实时传感器</RouterLink></p>
             </template>
             <template v-else>
               <div class="section-title">传感器</div>
@@ -1002,7 +1002,7 @@
         </div>
       </template>
       <template #control>
-        <p>请在 <RouterLink to="/sim-workstation">CARLA 仿真工作站</RouterLink> 操作车辆。</p>
+        <p>请在 <RouterLink to="/closed-loop">车辆运行控制</RouterLink> 操作车辆。</p>
       </template>
     </AwTabs>
   </AwPanel>

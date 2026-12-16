@@ -32,6 +32,8 @@ const views = {
   resources: () => import('./modules/resources/views/ResourcesView.vue'),
   system: () => import('./modules/system/views/SystemView.vue'),
   requirements: () => import('./modules/requirements/views/TenderRequirementsView.vue'),
+  simulation: workstationView,
+  'closed-loop': () => import('./modules/closed-loop/views/ClosedLoopView.vue'),
 }
 const pageProps: Record<string, Record<string, string>> = {
   vehicles: { resourceType: 'vehicle' }, sensors: { resourceType: 'sensor' }, environments: { resourceType: 'environment' },
@@ -41,14 +43,8 @@ const pageProps: Record<string, Record<string, string>> = {
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
     meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
-  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => ['simulation', 'closed-loop'].includes(item.module) ? {
-    path: item.path.slice(1), name: item.name,
-    redirect: to => ({
-      path: '/sim-workstation', hash: to.hash,
-      query: item.module === 'closed-loop' ? { ...to.query, panel: 'control' } : to.query,
-    }),
-    meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },
-  } : ({
+  // 每个菜单落到自己的页面：实时仿真视口与车辆运行控制不再借道独立工作站。
+  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => ({
     path: item.path.slice(1), name: item.name,
     component: views[item.module as keyof typeof views], props: pageProps[item.module] ?? {},
     meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },

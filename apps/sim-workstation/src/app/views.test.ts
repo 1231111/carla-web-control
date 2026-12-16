@@ -139,7 +139,7 @@ describe('DashboardView（管理首页）', () => {
     expect(wrapper.find('.steps a[href="/tasks?create=1"]').exists()).toBe(true)
     await settle()
     expect(wrapper.text()).toContain('读取失败')
-    expect(wrapper.find('[data-testid="dashboard-open-workstation"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="dashboard-open-workstation"]').exists()).toBe(false) // 入口已去重删除
     // 不得出现任何业务计数类假数据。
     expect(wrapper.text()).not.toMatch(/\d+\s*(个项目|个场景|个任务|次运行)/)
     wrapper.unmount()
@@ -209,7 +209,7 @@ describe('P16 管理业务真实页', () => {
     await settle()
     expect(wrapper.text()).toContain('编辑场景草稿')
     expect(wrapper.get('[data-testid="scenarios-open-workstation"]').attributes('href')).toBe('/scenario-editor')
-    expect(wrapper.findAll('a').some((link) => link.attributes('href') === '/sim-workstation' && link.text() === '观察真实仿真会话')).toBe(true)
+    expect(wrapper.findAll('a').some((link) => link.attributes('href') === '/simulation' && link.text() === '观察真实仿真会话')).toBe(true)
     wrapper.unmount()
   })
 

@@ -53,14 +53,14 @@ describe('导航定义（nav.ts）', () => {
     expect(sectionLinks('tasks').map(i => i.name)).toContain('projects')
   })
 
-  it('旧控制入口进入同一工作站，并保留书签上下文', async () => {
+  it('实时视口与车辆运行控制各落自己的页面，不借道独立工作站', async () => {
     const history = createRouter({ history: createMemoryHistory(), routes: router.options.routes })
     await history.push('/closed-loop?runId=original#controls')
-    expect(history.currentRoute.value.path).toBe('/sim-workstation')
-    expect(history.currentRoute.value.query).toEqual({ runId: 'original', panel: 'control' })
+    expect(history.currentRoute.value.path).toBe('/closed-loop')
+    expect(history.currentRoute.value.query).toEqual({ runId: 'original' })
     expect(history.currentRoute.value.hash).toBe('#controls')
     await history.push('/simulation?view=lidar#frame')
-    expect(history.currentRoute.value.fullPath).toBe('/sim-workstation?view=lidar#frame')
+    expect(history.currentRoute.value.fullPath).toBe('/simulation?view=lidar#frame')
   })
 
   it('工作台定义存在', () => {

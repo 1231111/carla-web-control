@@ -194,7 +194,7 @@ onMounted(refresh)
       <div class="p16-actions">
         <a v-if="!nativeSelected" href="/scenario-editor" target="_blank" rel="noopener" data-testid="scenarios-open-workstation">编辑场景草稿</a>
         <span v-else class="p16-hint" data-testid="native-scene-readonly">原生场景记录真实世界约束，仅供 Run 准备与执行，不进入草稿编辑器。</span>
-        <RouterLink to="/sim-workstation">观察真实仿真会话</RouterLink>
+        <RouterLink to="/simulation">观察真实仿真会话</RouterLink>
       </div>
     </AwPanel>
 

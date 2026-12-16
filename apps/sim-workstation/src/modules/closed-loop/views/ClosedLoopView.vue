@@ -40,8 +40,7 @@ onUnmounted(() => monitor.dispose())
         <AwStatusTag status="info" :label="sourceLabel" />
         <span>{{ engine?.connected ? '引擎已连接' : '引擎未连接' }} · 上次读取 {{ observedAt ?? '—' }}</span>
         <AwButton :loading="loading" data-testid="closed-loop-refresh" @click="monitor.refresh">刷新</AwButton>
-        <RouterLink to="/sim-workstation">打开独立仿真工作站</RouterLink>
-      </div>
+        </div>
       <div v-if="error" class="error" role="alert" data-testid="closed-loop-error">{{ error }} <AwButton size="small" text @click="monitor.dismissError">关闭提示</AwButton></div>
       <p class="scope-note">本页不会自动连接或启动引擎。引擎内置驾驶与外部 AI 接入是不同能力；外部算法尚需在算法页面完成真实接入。</p>
 

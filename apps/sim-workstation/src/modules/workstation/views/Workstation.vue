@@ -18,8 +18,7 @@
       <span class="err">{{ sim.webglError }}</span>
     </div>
 
-    <WorkstationTopBar />
-    <WorkstationToolbar />
+    <div class="ws-header"><WorkstationTopBar /><WorkstationToolbar /></div>
 
     <!-- 主行：对象树 | 视口区 | 属性面板 -->
     <main class="ws-main">
@@ -145,6 +144,7 @@ import PropertiesPanel from '../components/PropertiesPanel.vue'
 import BottomPanel from '../components/BottomPanel.vue'
 import WorkstationStatusBar from '../components/WorkstationStatusBar.vue'
 import WsDivider from '../components/WsDivider.vue'
+import '../../../app/layout/admin-theme.css'
 
 const sim = useSimulationStore()
 const ws = useWorkstationStore()
@@ -229,8 +229,9 @@ onUnmounted(() => {
   display: flex;
   gap: 12px;
   align-items: center;
-  background: #7f1d1d;
-  color: #fff;
+  background: rgb(232 163 61 / 14%);
+  color: var(--aw-color-text-primary);
+  border-bottom: 1px solid var(--aw-color-warning);
   padding: 8px 14px;
   font-size: 13px;
   flex-wrap: wrap;
@@ -238,10 +239,18 @@ onUnmounted(() => {
 .banner .err {
   opacity: 0.85;
 }
+.ws-header {
+  display: flex; align-items: stretch; flex-shrink: 0; min-width: 0;
+  background: var(--aw-color-panel); border-bottom: 1px solid var(--aw-color-border);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+}
+.ws-header::-webkit-scrollbar { display: none; }
 .ws-main {
   display: flex;
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   gap: 2px;
   background: #05070a;
 }
@@ -255,6 +264,8 @@ onUnmounted(() => {
 .ws-side-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
 }
@@ -298,6 +309,9 @@ onUnmounted(() => {
 .vp-body {
   flex: 1;
   min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
   display: flex;
   flex-direction: column;
 }

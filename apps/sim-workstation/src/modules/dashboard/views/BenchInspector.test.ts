@@ -39,7 +39,7 @@ describe('工作台检查器', () => {
     expect(wrapper.text()).toContain('-15.40 / 0.00 / 0.50')
     expect(wrapper.findAll('.control b').map(row => row.text())).toEqual(['0%', '100%', '-30%'])
     expect(wrapper.text()).toContain('碰撞停车')
-    expect(wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual(['/vehicles', '/sensors', '/sim-workstation'])
+    expect(wrapper.findAllComponents(RouterLinkStub).map(link => link.props('to'))).toEqual([])
     await wrapper.get('[data-testid="bench-inspector-collapse"]').trigger('click')
     expect(wrapper.emitted('collapse')).toHaveLength(1)
     wrapper.unmount()

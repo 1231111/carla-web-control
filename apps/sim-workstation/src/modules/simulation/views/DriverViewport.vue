@@ -120,11 +120,14 @@ onUnmounted(() => {
   flex: 1;
   min-height: 0;
   position: relative;
+  overflow: hidden;
 }
 .viewport canvas {
   width: 100% !important;
   height: 100% !important;
   display: block;
+  position: absolute;
+  inset: 0;
 }
 .vp-controls {
   position: absolute;

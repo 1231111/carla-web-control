@@ -29,7 +29,7 @@ afterEach(() => { document.body.innerHTML = '' })
 function taskRouter() {
   return createRouter({
     history: createMemoryHistory(),
-    routes: ['', 'tasks', 'test-plans', 'projects', 'reports', 'data-center', 'sim-workstation'].map(module => ({
+    routes: ['', 'tasks', 'test-plans', 'projects', 'reports', 'data-center', 'closed-loop'].map(module => ({
       path: '/' + module, component: TasksView, meta: { module },
     })),
   })
@@ -50,7 +50,7 @@ describe('测试计划与任务独立页面', () => {
     useTasksStore().selectTask('task-1')
     await flushPromises()
     expect(wrapper.get('[data-testid="task-open-workbench"]').attributes('href')).toBe('/?taskId=task-1')
-    expect(wrapper.get('a[href="/sim-workstation?panel=control"]').text()).toContain('初始化状态')
+    expect(wrapper.get('a[href="/closed-loop"]').text()).toContain('初始化状态')
     expect(wrapper.get('a[href="/reports?runId=run-A"]').text()).toBe('测评报告')
     expect(wrapper.get('a[href="/data-center?runId=run-A"]').text()).toBe('原始数据')
     await router.push('/tasks?projectId=proj-2')

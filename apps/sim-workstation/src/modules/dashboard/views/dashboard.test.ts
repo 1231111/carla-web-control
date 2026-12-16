@@ -76,10 +76,10 @@ describe('真实业务概览', () => {
     const app = useAppStore()
     app.run = { id: 'r1', runId: null, engine: 'carla-gateway', dynamicsModel: 'carla', algorithmVersionId: 'a1', algorithmVersion: 1 }
     await flushPromises()
-    expect(wrapper.get('.summary').text()).not.toContain('当前模型')
+    expect(wrapper.get('[aria-label="配置算法模型"]').text()).not.toContain('当前模型')
     app.run.algorithmVersion = 2
     await flushPromises()
-    expect(wrapper.get('.summary').text()).toContain('当前模型 · v2')
+    expect(wrapper.get('[aria-label="配置算法模型"]').text()).toContain('当前模型 · v2')
     wrapper.unmount()
   })
   it('离开页面时取消未完成的请求', async () => {

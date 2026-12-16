@@ -446,7 +446,7 @@ async function apply() {
         <p v-if="uncertain && !busy" role="alert">写入结果待核对，已禁止再次提交。</p>
         <nav v-if="active && !busy">
           <RouterLink :to="{ path: '/tasks', query: { select: taskId || undefined } }" @click="close">查看测试任务 →</RouterLink>
-          <RouterLink v-if="run || warning || uncertain === 'run'" to="/sim-workstation?panel=control" @click="close">打开运行控制 →</RouterLink>
+          <RouterLink v-if="run || warning || uncertain === 'run'" to="/closed-loop" @click="close">打开运行控制 →</RouterLink>
         </nav>
       </template>
       <p v-if="warning" role="alert">{{ warning }}</p>

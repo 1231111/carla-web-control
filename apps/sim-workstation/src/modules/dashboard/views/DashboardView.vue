@@ -51,7 +51,7 @@ const model = computed(() => {
 })
 const steps = [
   ['创建测试任务', '/tasks?create=1'], ['选择场景与模型', '/scenarios'], ['平台调度执行', '/tasks'],
-  ['加载数据闭环执行', '/sim-workstation'], ['输出测评报告', '/reports'],
+  ['加载数据闭环执行', '/closed-loop'], ['输出测评报告', '/reports'],
 ]
 const counts = ['projects', ...searchKeys] as const
 function onShortcut(event: KeyboardEvent) {
@@ -91,21 +91,16 @@ onBeforeUnmount(() => {
           <strong>{{ task?.name || (app.run ? '平台运行记录' : '当前仿真会话') }}</strong>
           <small>{{ app.run?.engine || source }}</small>
         </RouterLink>
-        <div class="summary">
-          <span>场景 <b>{{ map }}</b></span>
-          <span>车辆 <b>{{ vehicle }}</b></span>
-          <span :title="model">模型 <b>{{ model }}</b></span>
-          <span>天气 <b>底部槽位配置</b></span>
-        </div>
+        <!-- 场景/车辆/模型/天气当前值只在底部槽位卡显示；此处只留运行状态。 -->
         <div class="observations">
           <RouterLink class="run" :class="{ active: app.runState === 'RUNNING' }" :to="monitoring ? '/' : '/?panel=monitor'">{{ run }}</RouterLink>
+          <span>{{ live.connected ? '引擎已连接' : '引擎未连接' }}</span>
           <span>帧 #{{ live.status?.connected ? live.status.frame_id ?? '—' : '—' }}</span>
         </div>
         <div class="actions">
           <button class="tool" :aria-expanded="inspector" @click="inspector = !inspector">检查器</button>
           <button class="tool" :aria-expanded="sensors" data-testid="toggle-sensors" @click="sensors = !sensors">传感器小窗</button>
           <button class="tool" aria-label="全屏视口" title="全屏视口 (F)" @click="viewport?.fullscreen()"><BenchIcon name="fullscreen" /></button>
-          <RouterLink class="tool primary" to="/sim-workstation" data-testid="dashboard-open-workstation"><BenchIcon name="monitor" />进入工作站</RouterLink>
         </div>
       </div>
       <nav class="steps" aria-label="闭环测试任务生命周期">
@@ -116,7 +111,7 @@ onBeforeUnmount(() => {
       </nav>
       <p v-if="error" class="error" role="status">{{ error }}</p>
       <div class="console-grid" :class="{ inspect: inspector }">
-        <BenchViewport ref="viewport" :sensors="sensors" :vehicle="vehicle" :map="map" :model="model">
+        <BenchViewport ref="viewport" :sensors="sensors">
           <BenchDeck :vehicle="vehicle" :map="map" :model="model" @mode-change="mode = $event" />
         </BenchViewport>
         <BenchInspector v-if="inspector" @collapse="inspector = false" />
@@ -151,15 +146,10 @@ onBeforeUnmount(() => {
 .console-bar { padding: 8px 12px; gap: 8px 14px; background: #15181a; border-bottom: 1px solid var(--bench-line); }
 .session { color: inherit; min-height: 28px; max-width: 100%; }
 .session strong { font-size: 13.5px; letter-spacing: .02em; }
-.session strong, .summary b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 190px; }
+.session strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 190px; }
 .session small, .observations span { font: 11px var(--bench-mono); color: var(--bench-muted); }
 .session i { height: 8px; width: 8px; margin: 0 3px 0 1px; background: var(--bench-faint); border-radius: 50%; }
 .session i.online { background: var(--aw-color-primary); box-shadow: 0 0 0 3px rgb(53 208 127 / 22%); }
-.summary { gap: 0; border: 1px solid var(--bench-line); border-radius: 4px; overflow: hidden; }
-.summary span { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--bench-muted);
-  background: var(--bench-inset); padding: 4px 10px; }
-.summary span + span { border-left: 1px solid var(--bench-line); }
-.summary b { color: var(--aw-color-text-primary); max-width: 130px; font-size: 11.5px; }
 .observations { margin-left: auto; gap: 12px; }
 .observations span { color: var(--aw-color-text-secondary); min-width: 76px; text-align: right; }
 .run { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--aw-color-text-secondary);
@@ -206,6 +196,5 @@ p.error { padding: 9px 14px 0; }
   .dashboard { padding: 8px; }
   .steps a { flex-direction: column; text-align: center; gap: 4px; padding: 6px 2px; }
   .session-info a:last-child { margin-left: 0; }
-  .summary { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
 }
 </style>

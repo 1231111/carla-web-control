@@ -158,11 +158,6 @@ const speed = computed(() => isEgo.value ? metrics.value.speedKmh : finiteNumber
       </dl>
       <p v-if="safety?.emergency_stop && safety.reason" class="fault">{{ displayEngineText(safety.reason) }}</p>
     </section>
-    <nav aria-label="检查器相关功能">
-      <RouterLink to="/vehicles">车辆资源</RouterLink>
-      <RouterLink to="/sensors">传感器资源</RouterLink>
-      <RouterLink to="/sim-workstation" target="_blank" rel="noopener">仿真工作站 ↗</RouterLink>
-    </nav>
   </aside>
 </template>
 

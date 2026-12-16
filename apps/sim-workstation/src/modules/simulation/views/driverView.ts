@@ -1,13 +1,14 @@
 // Driver / camera viewport — Three.js scene: city intersection, real GLB car models + procedural fallback.
 // Sim coords: x east, y north (metres), intersection at (0,0). Three.js: (x, 0, -y).
 // Models (vendored under public/models/, free/open sample assets, loaded at runtime):
-//   ego: Ferrari 488 GLB (three.js example model, Draco decoded + quantized offline,
+//   ego: concept-sedan GLB (Khronos CarConcept, CC BY 4.0, meshopt; see public/models/concept-sedan/SOURCE.md),
 //        real scale in metres, forward = -Z, wheels = wheel_fl/fr/rl/rr nodes)
 //        — repainted platform blue. No runtime Draco decoder is needed.
 //   NPC cars: ToyCar GLB (Khronos glTF-Sample-Models, forward = +Z after its node rotation).
 //   NPC van/bus: CesiumMilkTruck GLB (Khronos, forward = +Z, cab at +Z end).
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import type { RunState, NpcState, ParticipantState } from '../../../api'
 import { EntityMap, tagEntity } from '../models/entityMap'
 import { createSelectionGizmo, rayToGround, simFromThree, yawDegFromPointer } from './gizmo'
@@ -42,6 +43,7 @@ export interface SensorMountSpec {
 }
 
 const gltfLoader = new GLTFLoader()
+gltfLoader.setMeshoptDecoder(MeshoptDecoder)
 
 /** Load a GLB once; resolves null on failure so callers can fall back to procedural models. */
 function loadGlb(url: string): Promise<THREE.Group | null> {
@@ -157,9 +159,9 @@ function roadTexture(): THREE.CanvasTexture {
 function buildingTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = 128; c.height = 256
   const g = c.getContext('2d')!
-  g.fillStyle = '#3a4150'; g.fillRect(0, 0, 128, 256)
+  g.fillStyle = '#4a4f55'; g.fillRect(0, 0, 128, 256)
   for (let y = 12; y < 244; y += 28) for (let x = 10; x < 118; x += 26) {
-    g.fillStyle = Math.random() > 0.35 ? '#ffd98a' : '#1c2433'; g.fillRect(x, y, 16, 18)
+    g.fillStyle = Math.random() > 0.35 ? '#8fa3b0' : '#2b3138'; g.fillRect(x, y, 16, 18)
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t
 }
@@ -184,7 +186,7 @@ function makeWheel(): THREE.Group {
 /** Detailed procedural ego vehicle: extruded curved body, glass cabin, steering/rolling wheels, lights. */
 function makeEgo(): { group: THREE.Group; wheels: THREE.Group[]; frontWheels: THREE.Group[]; brakeLights: THREE.Mesh[]; headlights: THREE.Mesh[] } {
   const group = new THREE.Group()
-  const paint = new THREE.MeshStandardMaterial({ color: 0x2f6fd0, metalness: 0.6, roughness: 0.35 })
+  const paint = new THREE.MeshStandardMaterial({ color: 0x5b6670, metalness: 0.6, roughness: 0.35 })
   // curved body via extruded side profile
   const s = new THREE.Shape()
   s.moveTo(-2.2, 0.25); s.lineTo(-2.2, 0.75); s.quadraticCurveTo(-2.1, 0.95, -1.7, 1.0)
@@ -257,14 +259,14 @@ function npcGroupFor(npc: NpcState, cache: Map<string, THREE.Group>): THREE.Grou
   if (npc.type === 'van') {
     const src = cache.get('truck')
     if (src) {
-      const g = prepareCarModel(src.clone(), len, '+z', { color, materials: ['truck'] }).group
+      const g = prepareCarModel(src.clone(), len, '-z').group
       g.userData.sharedGlb = true // 克隆与缓存源共享几何体/材质，dispose 时跳过子树（见 dispose.ts）
       return g
     }
   } else if (npc.type !== 'bus') {
     const src = cache.get('car')
     if (src) {
-      const g = prepareCarModel(src.clone(), len, '+z', { color, materials: ['ToyCar'] }, undefined, ['Fabric']).group
+      const g = prepareCarModel(src.clone(), len, '+z').group
       g.userData.sharedGlb = true
       return g
     }
@@ -424,8 +426,8 @@ export class DriverView {
     this.renderer.autoClear = false
     container.appendChild(this.renderer.domElement)
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 500)
-    this.scene.background = new THREE.Color(0x87a8c8)
-    this.scene.fog = new THREE.Fog(0x87a8c8, 80, 220)
+    this.scene.background = new THREE.Color(0x9db3c4)
+    this.scene.fog = new THREE.Fog(0x9db3c4, 70, 210)
     this.sun = new THREE.DirectionalLight(0xfff2d8, 2.2); this.sun.position.set(40, 60, 20)
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.camera.left = -70; this.sun.shadow.camera.right = 70; this.sun.shadow.camera.top = 70; this.sun.shadow.camera.bottom = -70
@@ -452,10 +454,10 @@ export class DriverView {
     this.scene.add(this.egoGroup)
     // Real ego model: Ferrari 488 GLB (Draco). On load, replace the fallback
     // and keep a LiDAR puck on the roof; on failure the fallback stays.
-    loadGlb('/models/ferrari.glb').then((scene) => {
+    loadGlb('/models/concept-sedan/concept-sedan.glb').then((scene) => {
       if (this.disposed || !scene) return
       scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.castShadow = true } })
-      const rig = prepareCarModel(scene, 4.62, '-z', { color: 0x2f6fd0, materials: ['Body_Color'] }, ['wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'])
+      const rig = prepareCarModel(scene, 4.62, '+z', undefined, ['WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR'])
       this.egoGroup.remove(this.egoFallback.group)
       disposeObject3D(this.egoFallback.group) // 过程兜底模型不再使用，释放其独占几何体/材质
       this.egoGroup.add(rig.group)
@@ -464,7 +466,7 @@ export class DriverView {
       this.egoGlb = rig
     })
     // Real NPC models, loaded once and cloned per vehicle.
-    Promise.all([loadGlb('/models/toycar.glb'), loadGlb('/models/milktruck.glb')]).then(([toy, truck]) => {
+    Promise.all([loadGlb('/models/concept-sedan/concept-sedan.glb'), loadGlb('/models/research-suv/ego-research-suv.glb')]).then(([toy, truck]) => {
       if (this.disposed) return
       if (toy) this.npcGlb.set('car', toy)
       if (truck) this.npcGlb.set('truck', truck)
@@ -544,7 +546,7 @@ export class DriverView {
 
   private buildCity() {
     const tex = roadTexture()
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: 0x2e4a2f, roughness: 1 }))
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(240, 240), new THREE.MeshStandardMaterial({ color: 0x46543f, roughness: 1 }))
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.05; ground.receiveShadow = true; this.scene.add(ground)
     // roads along x and y, width 14 (4 lanes x 3.5)
     const roadMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 })
@@ -571,10 +573,11 @@ export class DriverView {
     }
     // trees
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3d24, roughness: 1 })
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f7a35, roughness: 1 })
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x3d5c3a, roughness: 1, flatShading: true })
     for (const [x, z] of [[14, 14], [-14, 14], [14, -14], [-14, -14], [30, 10], [-30, -10], [10, 30], [-10, -30]] as const) {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.6, 8), trunkMat); trunk.position.set(x, 0.8, z)
-      const leaves = new THREE.Mesh(new THREE.SphereGeometry(1.4, 12, 10), leafMat); leaves.position.set(x, 2.6, z); leaves.castShadow = true
+      const leaves = new THREE.Mesh(new THREE.IcosahedronGeometry(1.45, 1), leafMat); leaves.position.set(x, 2.7, z); leaves.scale.y = 1.25; leaves.castShadow = true
+      const leaves2 = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1), leafMat); leaves2.position.set(x + 0.7, 3.5, z + 0.3); leaves2.castShadow = true; this.scene.add(leaves2)
       this.scene.add(trunk, leaves)
     }
     // traffic-light poles at 4 corners

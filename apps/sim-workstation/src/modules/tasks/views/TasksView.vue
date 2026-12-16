@@ -472,7 +472,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             预检核对配置快照、版本摘要与网关会话。启动前须显式初始化同一任务的 Run。
             <RouterLink v-if="router && store.selectedTask.executionConfig.mode === 'single-ai'"
               :to="{ path: '/', query: { taskId: store.selectedTask.id } }" data-testid="task-open-workbench">在工作台核对任务</RouterLink>
-            <RouterLink v-if="router" to="/sim-workstation?panel=control">查看当前 Run 与初始化状态</RouterLink>
+            <RouterLink v-if="router" to="/closed-loop">查看当前 Run 与初始化状态</RouterLink>
           </p>
           <p>
             聚合结果：{{ taskStatusLabel(store.selectedTask.aggregation.outcome) }} ·

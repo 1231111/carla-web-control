@@ -319,7 +319,7 @@ export const useSimulationStore = defineStore('simulation', () => {
   })
   const brandTag = computed(() => replayActive.value ? '历史回放' : '场景草稿')
   const driverBadge = computed(() => replayActive.value ? '历史回放' : '三维预览')
-  const driverCaption = computed(() => replayActive.value ? '归档记录回放' : '场景编辑预览 · 实时画面请前往 CARLA 仿真工作站')
+  const driverCaption = computed(() => replayActive.value ? '归档记录回放' : '场景草稿示意，非真实渲染 · 实时画面请前往 CARLA 仿真工作站')
   const motion = computed(() => (state.value?.ego.speed ?? 0) > 0.1 ? 'Running' : 'Stopped')
 
   // ---- 视图实例（组件注册） ----

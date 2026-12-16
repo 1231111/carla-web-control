@@ -324,13 +324,14 @@ async function onImportFile(event: Event) {
 .topbar {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 8px 12px;
-  background: var(--aw-color-panel);
-  border-bottom: 1px solid var(--aw-color-border);
-  flex-wrap: wrap;
+  gap: 10px;
+  padding: 6px 10px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  flex-shrink: 0;
   color: var(--aw-color-text-primary);
 }
+@media (max-width: 1500px) { .engine, .run-chip { display: none; } }
 .brand {
   font-weight: 800;
   font-size: 16px;
@@ -356,7 +357,7 @@ async function onImportFile(event: Event) {
   color: var(--aw-color-text-secondary);
 }
 .clock {
-  margin-left: auto;
+  font-family: var(--bench-mono, monospace);
   font-size: var(--aw-font-size-sm);
   color: var(--aw-color-text-secondary);
   font-variant-numeric: tabular-nums;

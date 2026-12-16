@@ -5,12 +5,8 @@ import LiveDrivingViewport from '../../live-engine/components/LiveDrivingViewpor
 import LiveSensorPanel from '../../live-engine/components/LiveSensorPanel.vue'
 import { formatDrivingValue } from '../../live-engine/models/presentation/drivingMetrics.mjs'
 const LiveLidarViewport = defineAsyncComponent(() => import('../../live-engine/components/LiveLidarViewport.vue'))
-const props = withDefaults(defineProps<{ sensors?: boolean; vehicle?: string; map?: string; model?: string }>(), { sensors: false })
+const props = withDefaults(defineProps<{ sensors?: boolean }>(), { sensors: false })
 const live = useLiveEngineStore()
-const mapName = computed(() => {
-  const path = live.status?.current_map
-  return typeof path === 'string' && path.split('/').pop() || '地图待核验'
-})
 const viewport = ref<HTMLElement>()
 const strip = ref<HTMLElement>()
 watch(() => props.sensors, (shown) => {
@@ -33,10 +29,6 @@ defineExpose({ fullscreen })
       :sensor-feed="live.sensorFeed" :connected="live.connected" :status-received-at-ms="live.vehicleReceivedAtMs || live.statusReceivedAtMs"
       :telemetry-received-at-ms="live.telemetryReceivedAtMs">
       <template #preview="{ metrics, spectator }">
-        <div v-if="!spectator" class="map" :title="live.status?.current_map">
-          <small>SCENE / 场景</small><strong>{{ mapName }}</strong>
-          <span v-if="live.status?.ego">自车 #{{ live.status.ego.id }} · {{ live.status.ego.type || '车型待核验' }}</span>
-        </div>
         <div v-if="!spectator" class="hud">
           <div><small>EGO SPEED</small><b>{{ formatDrivingValue(metrics.speedKmh) }}</b> km/h</div>
           <div><small>STEER</small><b>{{ formatDrivingValue(metrics.steeringInput, 2) }}</b></div>
@@ -48,11 +40,6 @@ defineExpose({ fullscreen })
     <div v-if="!live.connected" class="waiting" data-testid="viewport-waiting">
       <strong>等待仿真引擎连接</strong>
       <p>通道状态：{{ live.wsState || '待核验' }}<span v-if="live.lastError"> · {{ live.lastError }}</span></p>
-      <dl>
-        <div><dt>场景</dt><dd>{{ map || '地图待核验' }}</dd></div>
-        <div><dt>车辆</dt><dd>{{ vehicle || '车型待核验' }}</dd></div>
-        <div><dt>模型</dt><dd>{{ model || '暂无运行绑定' }}</dd></div>
-      </dl>
       <p class="hint">连接后此处显示真实相机画面与目标检测；配置可先在下方槽位完成，不必等连接。</p>
       <button type="button" @click="live.refresh()">立即重连</button>
     </div>
