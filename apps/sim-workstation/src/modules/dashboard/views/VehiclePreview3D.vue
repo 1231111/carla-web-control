@@ -100,8 +100,10 @@ let labelSprite: THREE.Sprite | undefined
 let labelCanvas: HTMLCanvasElement | undefined
 let labelTexture: THREE.CanvasTexture | undefined
 let theta = Math.PI / 4.2
-let phi = 1.24
-let radius = 8.4
+/** 相机贴近人眼高度的低角度 3/4 视角：phi 1.36 时机位高约 1.45m，
+ *  车占画面主体、轮胎落点与全景地面透视对齐，不再高空俯瞰显悬浮。 */
+let phi = 1.36
+let radius = 7.0
 let dragging = false
 let lastX = 0, lastY = 0
 let baseWheelbase = 2.8
@@ -429,7 +431,7 @@ function applyState(t: number) {
     roadMat.roughness = 0.18 + (mu - 0.1) * 0.75
     roadMat.clearcoat = 1 - (mu - 0.1) * 0.8
     roadMat.emissiveIntensity = hl === 'road' ? 0.35 * pulse : 0
-    roadMat.opacity = hl === 'road' ? 0.8 : 0.42
+    roadMat.opacity = hl === 'road' ? 0.8 : 0.26
   }
   if (labelSprite) {
     labelSprite.visible = !!props.label
@@ -448,10 +450,10 @@ function frame(t: number) {
   if (camera) {
     camera.position.set(
       radius * Math.sin(phi) * Math.cos(theta),
-      radius * Math.cos(phi) + 0.4,
+      radius * Math.cos(phi),
       radius * Math.sin(phi) * Math.sin(theta),
     )
-    camera.lookAt(0, 0.55, 0)
+    camera.lookAt(0, 0.5, 0)
   }
   applyState(t)
   if (renderer && scene && camera) renderer.render(scene, camera)
@@ -545,22 +547,22 @@ onMounted(() => {
   const sctx = shadowCanvas.getContext('2d')
   if (sctx) {
     const grad = sctx.createRadialGradient(128, 64, 8, 128, 64, 126)
-    grad.addColorStop(0, 'rgba(0,0,0,0.78)')
-    grad.addColorStop(0.62, 'rgba(0,0,0,0.46)')
+    grad.addColorStop(0, 'rgba(0,0,0,0.9)')
+    grad.addColorStop(0.62, 'rgba(0,0,0,0.6)')
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     sctx.fillStyle = grad
     sctx.save(); sctx.translate(128, 64); sctx.scale(1, 0.5); sctx.translate(-128, -64)
     sctx.beginPath(); sctx.arc(128, 64, 126, 0, Math.PI * 2); sctx.fill(); sctx.restore()
   }
   const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.6, 3.3),
+    new THREE.PlaneGeometry(6.1, 2.95),
     new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }),
   )
   contactShadow.rotation.x = -Math.PI / 2
   contactShadow.position.y = 0.004
   scene.add(contactShadow)
   const shadowCatcher = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.38 }),
+    new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.52 }),
   )
   shadowCatcher.rotation.x = -Math.PI / 2
   shadowCatcher.position.y = 0.006
@@ -596,7 +598,8 @@ onMounted(() => {
   el.addEventListener('pointermove', e => {
     if (!dragging) return
     theta -= (e.clientX - lastX) * 0.008
-    phi = THREE.MathUtils.clamp(phi - (e.clientY - lastY) * 0.006, 0.35, 1.45)
+    // 俯角限制：最高约 34° 俯瞰、最低贴近地面，避免飞到天上看或钻到地面下
+    phi = THREE.MathUtils.clamp(phi - (e.clientY - lastY) * 0.006, 0.98, 1.52)
     lastX = e.clientX; lastY = e.clientY
   })
   const endDrag = () => { dragging = false }
@@ -604,7 +607,7 @@ onMounted(() => {
   el.addEventListener('pointercancel', endDrag)
   el.addEventListener('wheel', e => {
     e.preventDefault()
-    radius = THREE.MathUtils.clamp(radius + Math.sign(e.deltaY) * 0.7, 5.2, 13)
+    radius = THREE.MathUtils.clamp(radius + Math.sign(e.deltaY) * 0.7, 4.8, 10.5)
   }, { passive: false })
   raf = requestAnimationFrame(frame)
 })

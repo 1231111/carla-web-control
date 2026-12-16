@@ -16,10 +16,13 @@ const props = defineProps<{
   sceneMassKg?: number
   friction?: number
   busy?: boolean
+  /** 左右分屏时左侧车辆由外层常驻渲染，本组件只出参数列并上抛联动状态。 */
+  hidePreview?: boolean
 }>()
 const emit = defineEmits<{
   apply: [payload: { profileId: string; model: string; massKg: number; source: string }]
   clear: []
+  'preview-change': [state: { model: string; highlight: PreviewHighlight; label: string; values: PreviewValues }]
 }>()
 
 const groups = ['车身/载荷', '轮胎', '制动/转向', '动力', '悬架/气动', '道路/环境'] as const
@@ -142,6 +145,13 @@ const previewValues = computed<PreviewValues>(() => ({
   cgHeightM: preview.cgHeight, roadMu: preview.roadMu,
   highlightStrength: activeMeta.value.strength(),
 }))
+/** 左右分屏：联动状态上抛外层左侧常驻车辆，参数调节实时高亮同一模型。 */
+watch([() => draft.model, activeMeta, previewValues], () => {
+  emit('preview-change', {
+    model: draft.model, highlight: activeMeta.value.highlight,
+    label: activeMeta.value.label(), values: previewValues.value,
+  })
+}, { immediate: true })
 
 /** 只读参数行：值来自已选档案/场景快照，无值时显示工程默认值并标注来源。 */
 const profileValues = computed<Record<string, unknown>>(() => {
@@ -226,8 +236,8 @@ const advancedSections = computed(() => groups.map(name => ({
 
 <template>
   <section class="dynamics" aria-label="动力学参数配置" data-testid="dynamics-config">
-    <div class="layout">
-      <div class="preview-col">
+    <div class="layout" :class="{ single: hidePreview }">
+      <div v-if="!hidePreview" class="preview-col">
         <VehiclePreview3D :model="draft.model" :highlight="activeMeta.highlight"
           :label="activeMeta.label()" :values="previewValues" />
         <p class="note">点击/聚焦右侧任一参数或拖动滑杆，模型对应部位实时高亮/形变；未接入参数的滑杆只改预览，不保存、不写入引擎。</p>
@@ -356,6 +366,8 @@ const advancedSections = computed(() => groups.map(name => ({
 .dynamics { display: grid; gap: 10px; font-variant-numeric: tabular-nums; }
 .layout { display: grid; grid-template-columns: minmax(420px, 6fr) minmax(0, 7fr); gap: 12px;
   height: clamp(500px, 60vh, 660px); align-items: stretch; }
+.layout.single { grid-template-columns: minmax(0, 1fr); height: auto; }
+.layout.single .editor-col { overflow: visible; padding-right: 0; }
 .preview-col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .preview-col :deep(.preview3d) { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .preview-col :deep(.stage) { flex: 1; height: auto; min-height: 0; }

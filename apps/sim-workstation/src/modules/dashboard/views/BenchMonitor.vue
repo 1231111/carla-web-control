@@ -10,7 +10,7 @@ const events = computed(() => normalizeEvents(live.status?.platform?.events, 12)
 <template>
   <section data-testid="bench-monitor" aria-label="运行监控">
     <header><strong>运行监控</strong><span>传感器读数与网关最近事件</span>
-      <RouterLink to="/closed-loop">车辆运行 ↗</RouterLink><RouterLink to="/resources">资源监控 ↗</RouterLink><RouterLink to="/cloud-control">云控协同 ↗</RouterLink>
+      <RouterLink to="/?panel=control">运行控制 ↗</RouterLink><RouterLink to="/resources">资源监控 ↗</RouterLink><RouterLink to="/cloud-control">云控协同 ↗</RouterLink>
       <RouterLink to="/">收起监控 ×</RouterLink>
     </header>
     <LiveSensorPanel :status="live.status" :telemetry="live.telemetry" :sensor-feed="live.sensorFeed" :connected="live.connected"

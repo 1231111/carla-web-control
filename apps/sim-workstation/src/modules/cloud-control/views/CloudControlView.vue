@@ -13,7 +13,7 @@ const selected = computed(() => typeof route?.query.runId === 'string' ? route.q
     <div class="cloud-control" data-testid="cloud-control-view">
       <FleetControl :run-id="selected" />
       <p class="muted">旧版合成报文服务已停用，外部云控BSM注入入口已关闭。各VUT协同调度指令捕获以当前 Run 的逐帧记录为准。
-        可从 <RouterLink to="/simulation">CARLA 仿真工作站</RouterLink> 查看单车，或在
+        可从 <RouterLink to="/">CARLA 仿真工作站</RouterLink> 查看单车，或在
         <RouterLink to="/data-center">数据中心</RouterLink>查找历史运行记录。
         旧记录无法证明四车协同测试已通过。
       </p>

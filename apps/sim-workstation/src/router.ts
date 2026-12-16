@@ -1,8 +1,9 @@
-/** Tender-aligned Vue multi-page application; workstation remains standalone. */
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+/** Workflow navigation: one simulation workstation owns viewing, configuring
+ * and running; legacy URLs redirect to the merged entry that replaced them. */
+import { createRouter, createWebHistory, type RouteLocationRaw, type RouteRecordRaw, type RouteRecordSingleView } from 'vue-router'
 import AdminLayout from './app/layout/AdminLayout.vue'
 import NotFoundView from './app/views/NotFoundView.vue'
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV } from './app/layout/nav'
+import { DASHBOARD_NAV } from './app/layout/nav'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -15,61 +16,58 @@ declare module 'vue-router' {
 }
 const DashboardView = () => import('./modules/dashboard/views/DashboardView.vue')
 const resourceView = () => import('./modules/resource-library/views/ResourceLibraryView.vue')
-const evaluationView = () => import('./modules/evaluation/views/EvaluationView.vue')
 const tasksView = () => import('./modules/tasks/views/TasksView.vue')
-const workstationView = () => import('./modules/live-engine/views/LiveWorkstationView.vue')
 const sceneEditorView = () => import('./modules/workstation/views/Workstation.vue')
-const views = {
-  projects: () => import('./modules/projects/views/ProjectsView.vue'),
-  scenarios: () => import('./modules/scenarios/views/ScenariosView.vue'),
-  vehicles: resourceView, sensors: resourceView, environments: resourceView,
-  algorithms: () => import('./modules/algorithms/views/AlgorithmsView.vue'),
-  'test-plans': tasksView, tasks: tasksView,
-  'cloud-control': () => import('./modules/cloud-control/views/CloudControlView.vue'),
-  evaluation: evaluationView, metrics: evaluationView, 'evaluation-rules': evaluationView,
-  reports: () => import('./modules/reports/views/ReportsView.vue'),
-  'data-center': () => import('./modules/data-center/views/DataCenterPage.vue'),
-  resources: () => import('./modules/resources/views/ResourcesView.vue'),
-  system: () => import('./modules/system/views/SystemView.vue'),
-  requirements: () => import('./modules/requirements/views/TenderRequirementsView.vue'),
-  simulation: workstationView,
-  'closed-loop': () => import('./modules/closed-loop/views/ClosedLoopView.vue'),
-}
-const pageProps: Record<string, Record<string, string>> = {}
-/** Merged menu entries: legacy URLs redirect to the parent page's tab. */
-const mergedRedirects: Record<string, { path: string; query: Record<string, string> }> = {
-  vehicles: { path: '/resource-library', query: { tab: 'vehicle' } },
-  sensors: { path: '/resource-library', query: { tab: 'sensor' } },
-  environments: { path: '/resource-library', query: { tab: 'environment' } },
-  'test-plans': { path: '/tasks', query: { tab: 'plans' } },
-  metrics: { path: '/evaluation', query: { tab: 'metrics' } },
-  'evaluation-rules': { path: '/evaluation', query: { tab: 'rules' } },
-}
+type PageLoader = () => Promise<{ default: unknown }>
+const page = (path: string, title: string, component: PageLoader): RouteRecordRaw => ({
+  path, name: path, component: component as RouteRecordSingleView['component'],
+  meta: { title, module: path, requiresAuth: false },
+})
+/** Legacy URL -> merged destination. Query and hash survive the redirect so
+ * record selection, run ids and deep links keep working. */
+const legacyRedirect = (path: string, query: Record<string, string> = {}) =>
+  (to: { query: Record<string, unknown>; hash: string }): RouteLocationRaw => ({
+    path, query: { ...to.query, ...query } as Record<string, string>, hash: to.hash,
+  })
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
     meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
-  // 每个菜单落到自己的页面：实时仿真视口与车辆运行控制不再借道独立工作站。
-  ...ADMIN_NAV_ITEMS.map((item): RouteRecordRaw => mergedRedirects[item.module]
-    ? { path: item.path.slice(1), name: item.name,
-        redirect: to => ({ ...mergedRedirects[item.module], query: { ...mergedRedirects[item.module].query, ...to.query } }) }
-    : {
-        path: item.path.slice(1), name: item.name,
-        component: views[item.module as keyof typeof views], props: pageProps[item.module] ?? {},
-        meta: { title: item.title, module: item.module, icon: item.icon, requiresAuth: false },
-      }),
-  // Preserve existing bookmarks without adding a second resource data model.
-  { path: 'resource-library', name: 'resource-library', component: resourceView,
-    meta: { title: '资源库', module: 'resource-library', requiresAuth: false } },
+  page('cloud-control', '云控调度', () => import('./modules/cloud-control/views/CloudControlView.vue')),
+  page('scenarios', '场景库', () => import('./modules/scenarios/views/ScenariosView.vue')),
+  page('tasks', '测试任务', tasksView),
+  page('reports', '测评报告', () => import('./modules/reports/views/ReportsView.vue')),
+  page('resource-library', '资源库', resourceView),
+  page('projects', '项目', () => import('./modules/projects/views/ProjectsView.vue')),
+  page('data-center', '数据中心', () => import('./modules/data-center/views/DataCenterPage.vue')),
+  page('resources', '资源监控', () => import('./modules/resources/views/ResourcesView.vue')),
+  page('system', '权限审计', () => import('./modules/system/views/SystemView.vue')),
+  page('requirements', '能力注册', () => import('./modules/requirements/views/TenderRequirementsView.vue')),
+  // Merged simulation windows: the workstation viewport and its run-control
+  // panel replace the old live viewport / run-control pages.
+  { path: 'simulation', name: 'simulation', redirect: to => legacyRedirect('/',
+      ['lidar', 'sensor', 'sensors'].includes(String(to.query.view)) ? { panel: 'monitor' } : {})(to) },
+  { path: 'closed-loop', name: 'closed-loop', redirect: legacyRedirect('/', { panel: 'control' }) },
+  // Merged archive pages land on their parent page's tab.
+  { path: 'vehicles', name: 'vehicles', redirect: legacyRedirect('/resource-library', { tab: 'vehicle' }) },
+  { path: 'sensors', name: 'sensors', redirect: legacyRedirect('/resource-library', { tab: 'sensor' }) },
+  { path: 'environments', name: 'environments', redirect: legacyRedirect('/resource-library', { tab: 'environment' }) },
+  { path: 'algorithms', name: 'algorithms', redirect: legacyRedirect('/resource-library', { tab: 'algorithm' }) },
+  { path: 'test-plans', name: 'test-plans', redirect: legacyRedirect('/tasks', { tab: 'plans' }) },
+  { path: 'evaluation', name: 'evaluation', redirect: legacyRedirect('/reports', { tab: 'results' }) },
+  { path: 'metrics', name: 'metrics', redirect: legacyRedirect('/reports', { tab: 'metrics' }) },
+  { path: 'evaluation-rules', name: 'evaluation-rules', redirect: legacyRedirect('/reports', { tab: 'rules' }) },
 ]
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: AdminLayout, children: adminChildren },
-    { path: '/sim-workstation', name: 'sim-workstation', component: workstationView,
-      props: route => ({ showControls: route.query.panel === 'control' }),
-      meta: { title: '仿真工作站', standalone: true, requiresAuth: false } },
+    // The old standalone workstation is the same simulation window; send it
+    // to the one workstation instead of keeping a second copy.
+    { path: '/sim-workstation', name: 'sim-workstation',
+      redirect: to => legacyRedirect('/',
+        to.query.panel === 'control' ? { panel: 'control' } : {})(to) },
     { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorView,
-      meta: { title: '场景草稿编辑', standalone: true, requiresAuth: false } },
+      meta: { title: '场景编辑', standalone: true, requiresAuth: false } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView,
       meta: { title: '页面不存在', standalone: true, requiresAuth: false } },
   ],

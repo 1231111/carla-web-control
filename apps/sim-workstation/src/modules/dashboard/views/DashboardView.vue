@@ -12,6 +12,8 @@ import BenchDeck from './BenchDeck.vue'
 import BenchMonitor from './BenchMonitor.vue'
 import ParticipantChain from './ParticipantChain.vue'
 import BenchStatusPanel from './BenchStatusPanel.vue'
+import ClosedLoopView from '../../closed-loop/views/ClosedLoopView.vue'
+import { sectionDestination } from '../../../app/layout/nav'
 import type { ExecutionMode } from '../../requirements/models/capabilityRegistry'
 
 const catalogue = useCatalogue()
@@ -25,6 +27,7 @@ const sensors = ref(false)
 const monitor = ref<HTMLElement>()
 const dashboard = ref<HTMLElement>()
 const monitoring = computed(() => route.query.panel === 'monitor')
+const controlling = computed(() => route.query.panel === 'control')
 const mode = ref<ExecutionMode>(route.query.mode === 'multi-vut' ? 'multi-vut' : 'single-ai')
 const source = computed(() => !live.status ? '等待真实会话状态' : live.status.connected ? '真实引擎会话' : '真实引擎未连接')
 const error = computed(() => {
@@ -57,7 +60,7 @@ function onShortcut(event: KeyboardEvent) {
   else if (event.key.toLowerCase() === 'r') void router.push('/reports')
   else if (event.key === 'Escape' && !document.fullscreenElement) {
     if (inspector.value) inspector.value = false
-    else if (monitoring.value) void router.push('/')
+    else if (monitoring.value || controlling.value) void router.push('/')
     else sensors.value = false
   }
 }
@@ -66,10 +69,10 @@ async function showMonitor(open: boolean) {
   if (open) monitor.value?.scrollIntoView?.({ block: 'nearest' })
   else dashboard.value?.scrollTo?.({ top: 0 })
 }
-watch(monitoring, showMonitor)
+watch([monitoring, controlling], ([monitorOpen, controlOpen]) => showMonitor(monitorOpen || controlOpen))
 onMounted(() => {
   catalogue.refresh()
-  if (monitoring.value) void showMonitor(true)
+  if (monitoring.value || controlling.value) void showMonitor(true)
   window.addEventListener('keydown', onShortcut)
 })
 onBeforeUnmount(() => {
@@ -111,15 +114,17 @@ onBeforeUnmount(() => {
       <div class="chain-wrap"><ParticipantChain :mode="mode" /></div>
       <nav class="session-info" aria-label="仿真工具">
         <RouterLink :to="monitoring ? '/' : '/?panel=monitor'" :aria-expanded="monitoring"><BenchIcon name="activity" />{{ monitoring ? '收起监控' : '运行监控' }}</RouterLink>
+        <RouterLink :to="controlling ? '/' : '/?panel=control'" :aria-expanded="controlling"><BenchIcon name="refresh" />{{ controlling ? '收起运行控制' : '运行控制' }}</RouterLink>
         <RouterLink to="/scenario-editor"><BenchIcon name="scene" />场景编辑</RouterLink>
         <RouterLink to="/scenario-editor?panel=replay"><BenchIcon name="monitor" />回放分析</RouterLink>
         <RouterLink to="/reports"><BenchIcon name="data" />报告与证据</RouterLink>
         <RouterLink to="/resources">资源监控 ↗</RouterLink>
       </nav>
       <div v-if="monitoring" ref="monitor" class="monitor"><BenchMonitor /></div>
+      <div v-if="controlling" ref="monitor" class="monitor"><ClosedLoopView embedded /></div>
     </div>
     <section class="overview" aria-label="业务记录概览">
-      <RouterLink v-for="key in counts" :key="key" :to="'/' + key" :data-testid="'overview-' + key">
+      <RouterLink v-for="key in counts" :key="key" :to="sectionDestination(key, undefined)" :data-testid="'overview-' + key">
         {{ recordLabels[key] }} <strong>{{ catalogue[key].items?.length ?? '—' }}</strong>
         <small v-if="catalogue[key].error" class="error">读取失败 · {{ catalogue[key].error }}</small>
         <small v-else-if="catalogue[key].loading">读取中…</small>

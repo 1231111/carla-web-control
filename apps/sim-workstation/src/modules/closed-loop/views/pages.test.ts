@@ -70,7 +70,7 @@ describe('多页闭环与云控独立视图', () => {
       expect(page.text()).toContain('注入默认关闭')
       expect(api.fleetReadiness).toHaveBeenCalledOnce()
       expect(api.fleetAction).not.toHaveBeenCalled()
-      expect(page.get('a[href="/simulation"]').text()).toContain('CARLA')
+      expect(page.get('a[href="/"]').text()).toContain('CARLA')
       expect(page.get('a[href="/data-center"]').text()).toContain('数据中心')
       expect(fetch).not.toHaveBeenCalled()
       expect(api.getEngineStatus).not.toHaveBeenCalled()

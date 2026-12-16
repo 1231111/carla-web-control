@@ -10,9 +10,12 @@ import AdminStatusBar from './AdminStatusBar.vue'
 const route = useRoute()
 const app = useAppStore()
 const catalogue = useCatalogue()
-const currentModule = computed(() => { try { return moduleOf(route.meta.module ?? 'dashboard').id } catch { return 'simulation' } })
+const currentModule = computed(() => { try { return moduleOf(route.meta.module ?? 'dashboard').id } catch { return 'run' } })
 const currentPage = computed(() => menuParent(route.meta.module ?? 'dashboard'))
-const collapsedModules = ref<Set<string>>(new Set(JSON.parse(localStorage.getItem('aw-menu-collapsed') ?? '[]')))
+// 系统组默认折叠，菜单先呈现测试流程；用户展开/收起的选择会被记住。
+const storedCollapsed = localStorage.getItem('aw-menu-collapsed')
+const collapsedModules = ref<Set<string>>(new Set(
+  storedCollapsed === null ? ['system'] : JSON.parse(storedCollapsed)))
 function toggleModule(id: string) {
   const next = new Set(collapsedModules.value)
   next.has(id) ? next.delete(id) : next.add(id)
@@ -37,7 +40,7 @@ const isOpen = (id: string) => id === currentModule.value || !collapsedModules.v
         <small>AW-HIL · TEST PLATFORM</small>
       </span>
     </RouterLink>
-    <nav aria-label="平台四模块导航">
+    <nav aria-label="按测试流程导航">
       <section v-for="mod in PLATFORM_MODULES" :key="mod.id" class="module"
         :class="{ active: mod.id === currentModule }" :data-testid="'module-' + mod.id">
         <header><button type="button" class="module-toggle" :aria-expanded="isOpen(mod.id)"

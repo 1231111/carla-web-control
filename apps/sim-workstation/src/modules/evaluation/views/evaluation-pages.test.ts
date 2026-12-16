@@ -126,8 +126,8 @@ describe('测评独立页面', () => {
   })
 })
 
-describe('独立测评报告页', () => {
-  it('共享测评记录及详情，没有测评/重评/指标规则修改操作', async () => {
+describe('测评报告页（测评已并入页签）', () => {
+  it('共享测评记录及详情，测评入口与指标规则页签同页', async () => {
     const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus] } })
     await flushPromises()
     useEvaluationStore().selectEvaluation('eval-1')
@@ -135,9 +135,9 @@ describe('独立测评报告页', () => {
     expect(wrapper.find('.page-title').text()).toBe('测评报告')
     expect(wrapper.find('[data-testid="evaluation-detail"]').text()).toContain('无法判定')
     expect(wrapper.find('[data-testid="evaluation-detail"]').text()).toContain('制动距离比')
-    expect(wrapper.find('[data-testid="evaluation-evaluate"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="evaluation-reevaluate"]').exists()).toBe(false)
-    expect(wrapper.find('[data-testid="evaluation-task-panel"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="evaluation-evaluate"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="evaluation-reevaluate"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="evaluation-task-panel"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="report-export-pdf"]').exists()).toBe(true)
     expect(api.evaluateRun).not.toHaveBeenCalled()
     wrapper.unmount()

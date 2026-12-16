@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { recordLabels, searchKeys, useCatalogue } from '../stores/catalogue'
 import BenchIcon from './BenchIcon.vue'
+import { sectionDestination } from './nav'
 
 const route = useRoute()
 const router = useRouter()
@@ -31,10 +32,15 @@ function close() {
 function blur(event: FocusEvent) {
   if (!host.value?.contains(event.relatedTarget as Node | null)) close()
 }
+function destination(key: string, select?: string) {
+  const target = sectionDestination(key, undefined)
+  const base = typeof target === 'string' ? { path: target, query: {} as Record<string, string> } : target
+  return select ? { path: base.path, query: { ...base.query, select } } : base
+}
 function firstMatch() {
   const result = results.value.find(r => r.entries.length)
   if (result) {
-    void router.push({ path: '/' + result.key, query: { select: result.entries[0].id } })
+    void router.push(destination(result.key, result.entries[0].id))
     close()
   }
 }
@@ -51,12 +57,12 @@ defineExpose({ focus: () => input.value?.focus() })
     </label>
     <div v-if="open" class="results" @mousedown.self.prevent>
       <section v-for="group in results" :key="group.key">
-        <RouterLink class="heading" :to="'/' + group.key" @click="close">{{ recordLabels[group.key] }}列表 <span>查看全部 →</span></RouterLink>
+        <RouterLink class="heading" :to="destination(group.key)" @click="close">{{ recordLabels[group.key] }}列表 <span>查看全部 →</span></RouterLink>
         <p v-if="group.loading" role="status">读取中…</p>
         <p v-else-if="group.error" class="error" role="alert">{{ group.error }}</p>
         <p v-else-if="!group.entries.length">{{ query.trim() ? '没有匹配的记录' : '暂无记录' }}</p>
         <RouterLink v-for="row in group.entries" :key="row.id" class="result"
-          :to="{ path: '/' + group.key, query: { select: row.id } }" @click="close">
+          :to="destination(group.key, row.id)" @click="close">
           <span>{{ row.name }}</span><small>{{ row.detail }}</small>
         </RouterLink>
       </section>

@@ -98,7 +98,7 @@ describe('AdminHeader', () => {
     await avatar.trigger('click')
     expect(wrapper.get('#account-menu').text()).toContain('本地权限模式')
     expect(wrapper.findAll('#account-menu a')).toHaveLength(0)
-    expect(wrapper.get('#account-menu').text()).toContain('04 基础系统')
+    expect(wrapper.get('#account-menu').text()).toContain('05 系统')
     await wrapper.get('[data-testid="header-shortcuts-toggle"]').trigger('click')
     expect(wrapper.findAll('#header-shortcuts kbd').map(key => key.text())).toEqual(['/', 'F', 'R', '?', 'Esc'])
     expect(wrapper.get('#header-shortcuts').text()).toContain('仅在仿真工作台')
@@ -160,13 +160,13 @@ describe('AdminHeader', () => {
 })
 
 describe('AdminSidebar', () => {
-  it('四模块导航，项目归入基础系统并高亮', async () => {
+  it('按测试流程导航，项目归入系统组并高亮', async () => {
     vi.stubGlobal('fetch', onlineFetch())
     await router.push('/projects')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminSidebar)
     expect(wrapper.findAll('.module header strong').map(n => n.text()))
-      .toEqual(['虚拟仿真平台', '闭环控制', '虚拟世界编辑', '基础系统'])
+      .toEqual(['运行测试', '准备场景', '任务与结果', '配置资源', '系统'])
     for (const mod of PLATFORM_MODULES) {
       expect(wrapper.find(`[data-testid="module-${mod.id}"]`).exists()).toBe(true)
       for (const name of mod.children) {
@@ -176,7 +176,7 @@ describe('AdminSidebar', () => {
     const active = wrapper.find('[data-testid="nav-projects"]')
     expect(active.classes()).toContain('active')
     expect(active.attributes('aria-current')).toBe('page')
-    expect(wrapper.find('[data-testid="module-foundation"]').classes()).toContain('active')
+    expect(wrapper.find('[data-testid="module-system"]').classes()).toContain('active')
     wrapper.unmount()
   })
 
@@ -193,11 +193,11 @@ describe('AdminSidebar', () => {
 })
 
 describe('AdminBreadcrumb', () => {
-  it('/scenarios 显示 虚拟世界编辑 / 场景库', async () => {
+  it('/scenarios 显示 准备场景 / 场景库', async () => {
     await router.push('/scenarios')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminBreadcrumb)
-    expect(wrapper.text()).toContain('03 虚拟世界编辑')
+    expect(wrapper.text()).toContain('02 准备场景')
     expect(wrapper.text()).toContain('场景库')
     wrapper.unmount()
   })

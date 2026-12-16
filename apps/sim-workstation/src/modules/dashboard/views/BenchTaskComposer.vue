@@ -14,7 +14,7 @@ import { useBenchTransaction } from '../models/useBenchTransaction'
 import { readTrafficPlan, type TrafficPlan } from '../../simulation/models/trafficPlan'
 import TrafficPlanEditor from './TrafficPlanEditor.vue'
 import DynamicsConfig from './DynamicsConfig.vue'
-import VehiclePreview3D from './VehiclePreview3D.vue'
+import VehiclePreview3D, { type PreviewHighlight, type PreviewValues } from './VehiclePreview3D.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{
@@ -29,6 +29,10 @@ const restoring = ref(false)
 const tab = ref(0)
 const traffic = ref<TrafficPlan | null>(null)
 const trafficTab = computed(() => props.mode === 'single-ai' && tab.value === props.cards.length)
+/** 左右分屏：左侧三维车辆常驻，页签切换只换右侧面板。
+ *  动力学页签的联动状态由 DynamicsConfig 上抛，驱动左侧同一模型高亮形变。 */
+const dynamicsPreview = ref<{ model: string; highlight: PreviewHighlight; label: string; values: PreviewValues } | null>(null)
+const onDynamicsTab = computed(() => !trafficTab.value && props.cards[tab.value]?.slot === 'dynamics')
 const preview = ref(false)
 const current = computed(() => props.cards[tab.value] ?? props.cards[0])
 const status = computed(() => props.registry?.modes.find(item => item.id === props.mode))
@@ -143,6 +147,19 @@ const project = computed(() => catalogue.projects.items?.find(row => row.id === 
 const scenario = computed(() => catalogue.scenarios.items?.find(row => row.id === draft.scene))
 const version = computed(() => versions.value.find(row => row.id === draft.version))
 const info = computed(() => sceneInfo(version.value))
+const stagePreview = computed(() => {
+  if (onDynamicsTab.value && dynamicsPreview.value) return dynamicsPreview.value
+  const patrol = info.value.ego.typeId === 'vehicle.nissan.patrol'
+  return {
+    model: patrol ? 'nissan-patrol' : 'tesla-model3',
+    highlight: 'geometry' as PreviewHighlight,
+    label: '车型几何 ' + (info.value.ego.typeId || info.value.ego.model || '待核验') + ' · 换资产生效',
+    values: {
+      lengthM: patrol ? 5.17 : 4.69, widthM: patrol ? 1.99 : 1.85,
+      heightM: patrol ? 1.84 : 1.44, wheelbaseM: patrol ? 3.08 : 2.88,
+    } as PreviewValues,
+  }
+})
 const plannedFault = computed(() => {
   try {
     const plan = draftFault(fault)
@@ -284,10 +301,15 @@ async function apply() {
 
 <template>
   <ElDialog :model-value="visible" :title="testModes[mode] + ' · ' + (active ? '任务核对' : preview ? '草稿预览' : trafficTab ? '同场交通' : current.title + '配置')"
-    :width="current.slot === 'dynamics' || kind === 'vehicle' ? 'min(1340px, 97vw)' : 'min(740px, 94vw)'"
-    :top="current.slot === 'dynamics' || kind === 'vehicle' ? '3vh' : '7vh'" append-to-body destroy-on-close :show-close="!busy"
+    fullscreen class="composer-dialog" append-to-body destroy-on-close :show-close="!busy"
     :close-on-click-modal="false" :close-on-press-escape="!busy" @update:model-value="!$event && close()">
-    <div class="composer" :class="{ wide: current.slot === 'dynamics' || kind === 'vehicle' }" data-testid="bench-task">
+    <div class="composer split" data-testid="bench-task">
+      <section class="stage-col" aria-label="三维车辆预览">
+        <VehiclePreview3D class="stage-preview" :model="stagePreview.model"
+          :highlight="stagePreview.highlight" :label="stagePreview.label" :values="stagePreview.values" />
+        <p class="stage-hud">{{ testModes[mode] }} · {{ active ? '任务核对' : preview ? '草稿预览' : trafficTab ? '同场交通' : current.title + '配置' }}</p>
+      </section>
+      <aside class="panel-col">
       <p v-if="!allowed" role="alert">{{ status?.reason || '能力注册表不可用，无法保存或执行。' }}
         <template v-if="mode === 'hil'">硬件未接入，只能标记软件在环。</template></p>
       <p v-else class="muted head-line">{{ status?.reason }} · {{ registry?.version }}<template v-if="autoFilled && !preview && !active"> · 已按常用默认自动填入，可直接应用，也可逐项修改</template></p>
@@ -329,10 +351,11 @@ async function apply() {
             <p v-if="rule">{{ rule.metrics.length }} 项指标 · 必需 {{ rule.required.join('、') || '无' }}</p>
           </template>
           <template v-else-if="current.slot === 'dynamics'">
-            <DynamicsConfig :resources="resources" :selected-id="draft.vehicle"
+            <DynamicsConfig :resources="resources" :selected-id="draft.vehicle" hide-preview
               :ego-type-id="typeof info.ego.typeId === 'string' ? info.ego.typeId : undefined"
               :native="info.native" :scene-mass-kg="sceneMassKg" :friction="sceneFriction"
-              :busy="dynamicsBusy" @apply="applyDynamics" @clear="draft.vehicle = ''" />
+              :busy="dynamicsBusy" @apply="applyDynamics" @clear="draft.vehicle = ''"
+              @preview-change="dynamicsPreview = $event" />
             <p v-if="dynamicsError" role="alert">动力学档案保存失败：{{ dynamicsError }}</p>
             <p v-else-if="massProfile">已绑定质量档案 {{ massProfile.massKg }} kg · {{ massProfile.source }}，随任务草稿冻结。</p>
           </template>
@@ -343,15 +366,7 @@ async function apply() {
                 {{ item.name }} · v{{ item.version }} · {{ readMass(item.config) ? '质量档案' : '仅计划' }}
               </option>
             </select></label>
-            <p>{{ source }} · 未写入引擎<span v-if="kind === 'vehicle'"> · 车辆和动力学共用资源版本，未标定</span></p>
-            <VehiclePreview3D v-if="kind === 'vehicle'" class="vehicle-preview"
-              :model="info.ego.typeId === 'vehicle.nissan.patrol' ? 'nissan-patrol' : 'tesla-model3'"
-              highlight="geometry"
-              :label="'车型几何 ' + (info.ego.typeId || info.ego.model || '待核验') + ' · 换资产生效'"
-              :values="{ lengthM: info.ego.typeId === 'vehicle.nissan.patrol' ? 5.17 : 4.69,
-                widthM: info.ego.typeId === 'vehicle.nissan.patrol' ? 1.99 : 1.85,
-                heightM: info.ego.typeId === 'vehicle.nissan.patrol' ? 1.84 : 1.44,
-                wheelbaseM: info.ego.typeId === 'vehicle.nissan.patrol' ? 3.08 : 2.88 }" />
+            <p>{{ source }} · 未写入引擎<span v-if="kind === 'vehicle'"> · 车辆和动力学共用资源版本，未标定 · 左侧为车型几何预览</span></p>
             <p v-if="asset">{{ resourceCapabilitySummary(asset) }} · {{ asset.status }}</p>
             <p v-else-if="kind === 'vehicle' && version">车型 {{ info.ego.typeId || info.ego.model || '未提供' }}</p>
             <table v-if="params.length">
@@ -456,6 +471,7 @@ async function apply() {
       </p>
       <p v-if="massProfile">质量目标 {{ massProfile.massKg }} kg · {{ massProfile.source }}。初始化与停止时会独占并全制动，各使用 2–4 个物理帧核对写入与恢复，准备帧单独记录。</p>
       <p v-if="error" role="alert">{{ error }}</p>
+      </aside>
     </div>
     <template #footer>
       <div class="actions">
@@ -480,17 +496,45 @@ async function apply() {
 </template>
 
 <style scoped>
-.composer { max-height: 64vh; overflow: auto; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6;
+/* 全屏左右分屏：左侧三维车辆大画面常驻，右侧磨砂配置面板纵向滚动。
+   标题/任务名/项目/页签全部压缩进右侧面板顶部小字区，不再占整排高度。 */
+:global(html:has(.admin-layout) .composer-dialog) { position: fixed; inset: 0; margin: 0; padding: 0;
+  width: 100vw; max-width: none;
+  height: 100dvh; display: flex; flex-direction: column; border-radius: 0;
+  background: radial-gradient(120% 130% at 30% 0%, #1a242a 0%, #0d1216 60%, #090d10 100%); }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__header) { position: absolute; top: 0; right: 6px; z-index: 6;
+  padding: 10px 12px; }
+:global(.composer-dialog .el-dialog__title) { display: none; }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__body) { flex: 1; min-height: 0; padding: 0; }
+:global(html:has(.admin-layout) .composer-dialog .el-dialog__footer) { position: absolute; right: 0; bottom: 0; z-index: 6;
+  width: min(38%, 760px); padding: 12px 18px 16px;
+  background: linear-gradient(transparent, rgb(10 15 18 / 88%) 38%); }
+.composer.split { display: grid; grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  height: 100%; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6;
   color: var(--aw-color-text-primary); font-variant-numeric: tabular-nums; }
-.composer.wide { max-height: 82vh; }
-.head-line { margin: 0 0 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.task-head { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
-.task-head label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; }
+.stage-col { position: relative; min-width: 0; min-height: 0; }
+.stage-preview { height: 100%; border-radius: 0; }
+.stage-preview :deep(.stage) { height: 100%; }
+.stage-hud { position: absolute; top: 14px; left: 18px; margin: 0; font-size: 15px; font-weight: 700;
+  letter-spacing: .03em; color: #eef6f1; text-shadow: 0 1px 10px rgb(0 0 0 / 80%); pointer-events: none; }
+.panel-col { min-width: 0; min-height: 0; overflow-y: auto; padding: 16px 18px 84px;
+  background: rgb(16 22 26 / 72%); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 6%); scrollbar-width: thin; }
+.head-line { margin: 0 0 8px; font-size: 11.5px; color: var(--bench-muted); }
+.task-head { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.task-head label { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 8px; }
 .task-head label span { white-space: nowrap; }
-.vehicle-preview :deep(.stage) { height: min(52vh, 560px); }
-@media (max-width: 760px) { .task-head { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) {
+  .composer.split { grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); }
+  :global(.composer-dialog .el-dialog__footer) { width: 46%; }
+}
+@media (max-width: 760px) {
+  .composer.split { grid-template-columns: 1fr; grid-template-rows: 42dvh minmax(0, 1fr); }
+  :global(.composer-dialog .el-dialog__footer) { width: 100%; }
+}
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
-.editor, dl { padding: 10px 12px; border: 1px solid var(--bench-line); background: #14181a; border-radius: 4px; }
+.editor, dl { padding: 12px 2px; }
+.editor { overflow-x: auto; }
 fieldset { margin: 11px 0 0; padding: 11px 12px; min-width: 0; border: 1px solid var(--bench-line); border-radius: 4px; }
 label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--aw-color-text-secondary); }
 input, select, button { padding: 7px 10px; border: 1px solid var(--bench-edge); border-radius: 4px; font: inherit;
@@ -499,7 +543,7 @@ input[type=range] { accent-color: var(--aw-color-primary); }
 button { cursor: pointer; transition: border-color .12s, color .12s, background .12s; }
 button:disabled { cursor: not-allowed; opacity: .5; }
 nav, .actions { display: flex; gap: 5px; flex-wrap: wrap; }
-nav { margin: 8px 0; border: 1px solid var(--bench-line); border-radius: 4px; background: var(--bench-surface); padding: 3px; }
+nav { margin: 10px 0 2px; padding: 0; }
 nav button { border-color: transparent; background: transparent; padding: 5px 12px; font-size: 12.5px; }
 .actions { justify-content: flex-end; font-size: 13px; margin-top: 12px; }
 button[aria-pressed=true] { background: var(--aw-color-primary); color: #0b1710; font-weight: 700; border-color: var(--aw-color-primary); }

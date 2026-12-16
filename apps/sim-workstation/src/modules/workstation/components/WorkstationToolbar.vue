@@ -53,7 +53,7 @@
     </div>
     <div class="group" role="group" aria-label="运行">
       <AwButton size="small" @click="openRunConfig">运行状态</AwButton>
-      <RouterLink class="workstation-link" to="/simulation">实时仿真视口</RouterLink>
+      <RouterLink class="workstation-link" to="/">仿真工作站</RouterLink>
       <AwTooltip content="校验场景（待 P12 场景保存实现）">
         <AwButton size="small" disabled>校验</AwButton>
       </AwTooltip>

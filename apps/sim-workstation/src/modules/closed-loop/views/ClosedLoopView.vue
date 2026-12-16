@@ -4,6 +4,7 @@ import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { AwButton, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, confirmDialog } from '../../../shared/components'
 import { actionBlockedReason, createClosedLoopMonitor, numberText, runStateLabels, type RunAction } from '../models/runtime'
 
+defineProps<{ embedded?: boolean }>()
 const monitor = createClosedLoopMonitor()
 const { engine, selected, state, scenarios, error, stateError, loading, busy, observedAt, readRttMs,
   report, reportError, reportLoading } = monitor
@@ -34,7 +35,7 @@ onUnmounted(() => monitor.dispose())
 </script>
 
 <template>
-  <AdminPageContainer title="闭环运行" subtitle="场景初始化、运行控制与状态观测；运行结果由后端状态机确认">
+  <component :is="embedded ? 'div' : AdminPageContainer" title="闭环运行" subtitle="场景初始化、运行控制与状态观测；运行结果由后端状态机确认">
     <div class="closed-loop" data-testid="closed-loop-view">
       <div class="page-actions">
         <AwStatusTag status="info" :label="sourceLabel" />
@@ -83,7 +84,7 @@ onUnmounted(() => monitor.dispose())
       </AwPanel>
       <AwPanel title="状态转换记录"><AwTable :columns="[{ prop: 'state', label: '状态', width: 110 }, { prop: 'reason', label: '原因' }, { prop: 'at', label: '时间', width: 220 }]" :data="historyRows" row-key="id" aria-label="闭环状态转换记录" /></AwPanel>
     </div>
-  </AdminPageContainer>
+  </component>
 </template>
 
 <style scoped>

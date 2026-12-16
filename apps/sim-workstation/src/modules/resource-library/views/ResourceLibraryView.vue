@@ -16,11 +16,13 @@ import { VEHICLE_MODEL_CATALOG, SENSOR_CAPABILITY, CAPABILITY_LEVEL_LABELS, WEAT
 import type { ResourceType } from '../../../api'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
 import VehiclePhysicsDetail from './VehiclePhysicsDetail.vue'
+import AlgorithmsView from '../../algorithms/views/AlgorithmsView.vue'
 
 const props = defineProps<{ resourceType?: ResourceType }>()
 const store = useResourceLibraryStore()
-const activeTab = ref(['vehicle','sensor','environment'].includes(new URLSearchParams(location.search).get('tab') ?? '') ? new URLSearchParams(location.search).get('tab')! : '')
-const currentType = computed(() => props.resourceType || activeTab.value || undefined)
+const activeTab = ref(['vehicle','sensor','environment','algorithm'].includes(new URLSearchParams(location.search).get('tab') ?? '') ? new URLSearchParams(location.search).get('tab')! : '')
+const algorithmTab = computed(() => !props.resourceType && activeTab.value === 'algorithm')
+const currentType = computed(() => props.resourceType || (algorithmTab.value ? undefined : activeTab.value) || undefined)
 const vehicleReadOnly = computed(() => currentType.value === 'vehicle')
 const pageTitle = computed(() => props.resourceType === 'vehicle' ? '车辆档案（只读）'
   : props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源` : '资源库')
@@ -34,6 +36,7 @@ const tabs: TabItem[] = [
   { name: 'vehicle', label: '车辆' },
   { name: 'sensor', label: '传感器' },
   { name: 'environment', label: '环境' },
+  { name: 'algorithm', label: '算法模型' },
 ]
 
 const columns: TableColumnItem[] = [
@@ -259,7 +262,7 @@ function onRowClick(row: Record<string, unknown>): void {
   })
 }
 
-watch([() => props.resourceType, currentType], () => {
+watch([() => props.resourceType, currentType, activeTab], () => {
   store.select(null)
   createOpen.value = false
   editOpen.value = false
@@ -268,24 +271,25 @@ watch([() => props.resourceType, currentType], () => {
   formConfigJson.value = ''
   importJson.value = ''
   formType.value = (currentType.value || 'vehicle') as ResourceType
-  void refresh()
+  if (!algorithmTab.value) void refresh()
 }, { immediate: true })
 </script>
 
 <template>
-  <AdminPageContainer :title="pageTitle" :subtitle="props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源的配置、版本、能力、引用与导入导出` : '车辆、传感器、环境资源的配置、版本、能力、校验、引用与导入导出'">
+  <AdminPageContainer :title="pageTitle" :subtitle="props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源的配置、版本、能力、引用与导入导出` : '车辆、传感器、环境与算法模型档案的配置、版本、能力、校验、引用与导入导出'">
     <div class="p16-toolbar">
       <AwTabs v-if="!props.resourceType" v-model="activeTab" :tabs="tabs" />
-      <AwButton v-if="!vehicleReadOnly" variant="primary" data-testid="resources-new" @click="openCreate">新建资源</AwButton>
-      <AwButton v-if="!vehicleReadOnly" data-testid="resources-import-open" @click="importOpen = true">导入</AwButton>
+      <AwButton v-if="!vehicleReadOnly && !algorithmTab" variant="primary" data-testid="resources-new" @click="openCreate">新建资源</AwButton>
+      <AwButton v-if="!vehicleReadOnly && !algorithmTab" data-testid="resources-import-open" @click="importOpen = true">导入</AwButton>
       <span v-if="vehicleReadOnly" class="p16-hint" data-testid="vehicle-readonly-note">
         车辆与动力学参数在仿真工作站内配置，本页仅只读核对档案与版本。
         <RouterLink to="/">去仿真工作站配置 →</RouterLink>
       </span>
-      <AwButton data-testid="resources-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
+      <AwButton v-if="!algorithmTab" data-testid="resources-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
     </div>
 
-    <AwPanel title="资源列表" data-testid="resources-panel">
+    <AlgorithmsView v-if="algorithmTab" embedded />
+    <AwPanel v-else title="资源列表" data-testid="resources-panel">
       <AwTable
         :columns="columns"
         :data="rows"
@@ -298,7 +302,7 @@ watch([() => props.resourceType, currentType], () => {
       <p v-if="store.error" class="p16-error" data-testid="resources-error">{{ store.error }}</p>
     </AwPanel>
 
-    <AwPanel v-if="selected" title="资源详情" data-testid="resources-detail">
+    <AwPanel v-if="selected && !algorithmTab" title="资源详情" data-testid="resources-detail">
       <p>名称：{{ selected.name }}</p>
       <p>类型：{{ resourceTypeLabel(selected.type) }} · 版本：v{{ selected.version }}</p>
       <p>能力：{{ resourceCapabilitySummary(selected) }}</p>

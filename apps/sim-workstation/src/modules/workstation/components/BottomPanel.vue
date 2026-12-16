@@ -178,7 +178,7 @@
               </template>
               <span v-else class="muted">未创建 Run</span>
             </div>
-            <RouterLink class="workstation-link" to="/closed-loop">在车辆运行控制运行</RouterLink>
+            <RouterLink class="workstation-link" to="/?panel=control">在仿真工作站运行控制运行</RouterLink>
           </div>
         </template>
         <template #curves>
@@ -271,7 +271,7 @@
           <div class="tab-body scroll">
             <p data-testid="sensor-status">{{ sim.replayActive ? '当前为历史回放' : '当前为场景草稿' }}</p>
             <p class="note">实时传感器数据由 CARLA 仿真工作站提供。已归档的传感器记录可在回放中查看。</p>
-            <RouterLink class="workstation-link" to="/simulation">查看 CARLA 实时传感器</RouterLink>
+            <RouterLink class="workstation-link" to="/">在仿真工作站查看 CARLA 实时传感器</RouterLink>
           </div>
         </template>
         <template #history>

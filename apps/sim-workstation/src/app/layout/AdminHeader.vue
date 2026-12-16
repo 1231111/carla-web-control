@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
         :title="user + ' · 账户与系统设置'" @click="toggleAccount">{{ Array.from(user)[0] }}</button>
       <nav class="account" v-if="panel === 'account' || panel === 'keys'" id="account-menu" aria-label="账户与系统设置">
         <div class="identity"><strong>{{ user }}</strong><small>{{ identity }}</small></div>
-        <p class="account-note">系统功能统一在左侧「04 基础系统」进入</p>
+        <p class="account-note">系统功能统一在左侧「05 系统」进入</p>
         <button type="button" :aria-expanded="panel === 'keys'" aria-controls="header-shortcuts"
           data-testid="header-shortcuts-toggle" @click="panel = panel === 'keys' ? 'account' : 'keys'">
           <BenchIcon name="keyboard" />键盘快捷键<kbd>?</kbd>

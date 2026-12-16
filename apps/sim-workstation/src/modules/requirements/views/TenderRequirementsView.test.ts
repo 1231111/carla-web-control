@@ -24,7 +24,7 @@ describe('technical requirement traceability page', () => {
     vi.stubGlobal('fetch', fetch)
     const wrapper = mountPage()
     expect(wrapper.get('[data-testid="tender-source-sha"]').text()).toBe(TENDER_SOURCE.sha256)
-    expect(wrapper.get('[data-testid="requirements-boundary"]').text()).toContain('运行测评结果请在测试报告查看')
+    expect(wrapper.get('[data-testid="requirements-boundary"]').text()).toContain('运行测评结果请在测评报告查看')
     expect(wrapper.get('[data-testid="requirements-counts"]').text()).toContain('86 条要求')
     expect(wrapper.findAll('tr[data-requirement]')).toHaveLength(100)
     expect(fetch).not.toHaveBeenCalled()

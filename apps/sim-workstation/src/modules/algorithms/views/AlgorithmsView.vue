@@ -15,9 +15,10 @@ import {
 import { api, type AlgorithmProtocol, type AlgorithmType } from '../../../api'
 import type { TableColumnItem } from '../../../shared/components'
 
+const props = defineProps<{ embedded?: boolean }>()
 const store = useAlgorithmsStore()
 const { notice, selectRow, loaded } = useRecordSelection({
-  path: '/algorithms', label: '算法模型', records: () => store.items, select: store.select,
+  path: props.embedded ? '/resource-library' : '/algorithms', label: '算法模型', records: () => store.items, select: store.select,
   reload: refresh,
 })
 
@@ -176,7 +177,7 @@ onMounted(() => {
 </script>
 
 <template>
-  <AdminPageContainer title="算法模型" subtitle="管理算法版本与协议，选中模型后可查看输入输出契约并执行健康检查">
+  <component :is="embedded ? 'div' : AdminPageContainer" title="算法模型" subtitle="管理算法版本与协议，选中模型后可查看输入输出契约并执行健康检查">
     <AwPanel title="算法列表" subtitle="契约验证只检查字段结构，实际接入状态需另行确认" data-testid="algorithms-panel">
       <template #header-actions>
         <AwButton data-testid="algorithms-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
@@ -273,7 +274,7 @@ onMounted(() => {
         <AwInput v-model="formEnvironment" type="textarea" placeholder="{}" />
       </div>
     </AwDialog>
-  </AdminPageContainer>
+  </component>
 </template>
 
 <style scoped>

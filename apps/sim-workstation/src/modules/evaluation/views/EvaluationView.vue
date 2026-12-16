@@ -359,12 +359,12 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
 </script>
 
 <template>
-  <AdminPageContainer :title="pageTitle" :subtitle="props.reportMode ? '选中测评记录，核对数据完整性与指标明细，按 Run 导出报告' : undefined" data-testid="evaluation-page">
-    <AwTabs v-if="!props.section && !props.reportMode" v-model="activeTab" :tabs="tabs" />
+  <AdminPageContainer :title="pageTitle" :subtitle="props.reportMode ? '测评结果、指标定义与规则版本；选中记录核对完整性并按 Run 导出报告' : undefined" data-testid="evaluation-page">
+    <AwTabs v-if="!props.section && !fleetReport" v-model="activeTab" :tabs="tabs" />
     <div class="p17-tab-body" :class="{ 'report-body': props.reportMode }">
       <FleetControl v-if="fleetReport" :run-id="reportRunId" report-only />
       <template v-else-if="currentSection === 'results'">
-        <div v-if="!props.reportMode" class="p17-toolbar">
+        <div class="p17-toolbar">
           <AwInput v-model="evaluateRunId" placeholder="输入终态 Run ID" data-testid="evaluation-run-id" />
           <AwButton variant="primary" data-testid="evaluation-evaluate" @click="doEvaluate">测评</AwButton>
           <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
@@ -433,12 +433,12 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
           <AwTable :columns="[{ prop: 'label', label: '检查项', width: 120 }, { prop: 'status', label: '状态', width: 80 }, { prop: 'detail', label: '说明' }]" :data="completenessRows" row-key="key" />
           <h4>指标明细</h4>
           <AwTable :columns="resultMetricColumns" :data="metricRows" row-key="id" />
-          <div v-if="!props.reportMode" class="p17-toolbar">
+          <div class="p17-toolbar">
             <AwButton data-testid="evaluation-reevaluate" @click="doReevaluate">重新测评（新建记录）</AwButton>
           </div>
         </AwPanel>
 
-        <AwPanel v-if="!props.reportMode" title="任务级汇总" data-testid="evaluation-task-panel">
+        <AwPanel title="任务级汇总" data-testid="evaluation-task-panel">
           <div class="p17-toolbar">
             <AwInput v-model="taskQueryId" placeholder="输入任务 ID" data-testid="evaluation-task-id" />
             <AwButton data-testid="evaluation-task-query" @click="doTaskQuery">查询汇总</AwButton>

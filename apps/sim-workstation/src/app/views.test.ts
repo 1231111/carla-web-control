@@ -211,7 +211,7 @@ describe('P16 管理业务真实页', () => {
     await settle()
     expect(wrapper.text()).toContain('编辑场景草稿')
     expect(wrapper.get('[data-testid="scenarios-open-workstation"]').attributes('href')).toBe('/scenario-editor')
-    expect(wrapper.findAll('a').some((link) => link.attributes('href') === '/simulation' && link.text() === '观察真实仿真会话')).toBe(true)
+    expect(wrapper.findAll('a').some((link) => link.attributes('href') === '/' && link.text() === '观察真实仿真会话')).toBe(true)
     wrapper.unmount()
   })
 

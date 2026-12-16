@@ -70,7 +70,10 @@ function clearFilters(): void {
       </AwPanel>
       <AwPanel title="原文与审查依据">
         <p class="notice" data-testid="requirements-boundary">
-          本页登记招标条款、实现状态与验收证据。运行测评结果请在测试报告查看。
+          本页登记招标条款、实现状态与验收证据。运行测评结果请在测评报告查看。
+        </p>
+        <p class="muted" data-testid="tender-module-mapping">
+          招标五模块响应口径保留在本页：虚拟仿真环境、AI 算法接入与闭环控制对应仿真工作站及资源库算法模型页签，场景管理对应场景库/场景编辑，系统管理对应左侧「系统」组。产品菜单按测试流程组织，不改变条款归属与验收证据。
         </p>
         <p class="source-name">{{ TENDER_SOURCE.fileName }}</p>
         <details class="source-details">

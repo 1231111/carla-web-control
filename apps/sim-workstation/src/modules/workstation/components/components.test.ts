@@ -54,8 +54,7 @@ const router = createRouter({
   routes: [
     { path: '/', component: { template: '<div>home</div>' } },
     { path: '/sim-workstation', component: { template: '<div>ws</div>' } },
-    { path: '/simulation', component: { template: '<div>sim</div>' } },
-    { path: '/closed-loop', component: { template: '<div>cl</div>' } },
+    { path: '/', component: { template: '<div>sim</div>' } },
   ],
 })
 
@@ -796,7 +795,7 @@ describe('BottomPanel', () => {
     const wrapper = mount(BottomPanel, { global: { plugins: [pinia, router] } })
     await flushPromises()
     expect(wrapper.get('[data-testid="sensor-status"]').text()).toContain('场景草稿')
-    expect(wrapper.get('a[href="/simulation"]').text()).toContain('CARLA')
+    expect(wrapper.get('a[href="/"]').text()).toContain('CARLA')
     expect(wrapper.find('[data-testid="reconnect-banner"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="sensor-scan"]').exists()).toBe(false)
     sim.replayActive = true
@@ -805,7 +804,7 @@ describe('BottomPanel', () => {
     wrapper.unmount()
   })
 
-  it('P14 Run 页签：COMPLETED 显示完成原因，运行操作在车辆运行控制页', async () => {
+  it('P14 Run 页签：COMPLETED 显示完成原因，运行操作在仿真工作站运行控制面板', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     sim.runRecord = fakeRunRecord({
@@ -816,7 +815,7 @@ describe('BottomPanel', () => {
     ws.bottomTab = 'run'
     await flushPromises()
     expect(wrapper.text()).toContain('planned duration 60s reached')
-    expect(wrapper.get('a[href="/closed-loop"]').text()).toContain('车辆运行控制')
+    expect(wrapper.get('a[href="/?panel=control"]').text()).toContain('仿真工作站运行控制')
     wrapper.unmount()
   })
 
@@ -1103,7 +1102,7 @@ describe('PropertiesPanel P11 传感器', () => {
     expect(wrapper.text()).toContain('场景草稿配置')
     expect(wrapper.text()).not.toContain('故障注入')
     expect(wrapper.text()).not.toContain('最近一帧点数')
-    expect(wrapper.get('a[href="/simulation"]').text()).toContain('CARLA')
+    expect(wrapper.get('a[href="/"]').text()).toContain('CARLA')
     wrapper.unmount()
   })
 
@@ -1261,17 +1260,17 @@ describe('P13 Run 控制', () => {
     running.unmount()
   })
 
-  it('草稿运行区提供实时视口/运行控制链接和只读 Run 状态', async () => {
+  it('草稿运行区提供仿真工作站/运行控制链接和只读 Run 状态', async () => {
     const sim = useSimulationStore()
     const ws = useWorkstationStore()
     ws.bottomTab = 'run'
     sim.runRecord = fakeRunRecord({ engine: 'carla-gateway', state: 'FAILED', stateReason: 'engine disconnected' })
     const toolbar = mount(WorkstationToolbar, { global: { plugins: [pinia, router] } })
-    expect(toolbar.get('a[href="/simulation"]').text()).toContain('实时仿真视口')
+    expect(toolbar.get('a[href="/"]').text()).toContain('仿真工作站')
     expect(byLabel(toolbar, '运行')).toBeUndefined()
     toolbar.unmount()
     const panel = mount(BottomPanel, { global: { plugins: [pinia, router] } })
-    expect(panel.get('a[href="/closed-loop"]').text()).toContain('在车辆运行控制运行')
+    expect(panel.get('a[href="/?panel=control"]').text()).toContain('在仿真工作站运行控制运行')
     expect(panel.get('[data-testid="run-status"]').text()).toContain('engine disconnected')
     expect(byLabel(panel, '重试')).toBeUndefined()
     panel.unmount()
