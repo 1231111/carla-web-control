@@ -42,6 +42,21 @@ EXTENT = NS(x=2.345, y=0.925, z=0.72)
 
 
 class ComputeGeometryTest(unittest.TestCase):
+    def test_physx_wheel_world_positions_and_radii_use_centimeters(self):
+        data = physics(gear_switch_time=.4, use_gear_autobox=True)
+        for w in data.wheels:
+            w.position = NS(**{k: v * 100 for k, v in vars(w.location).items()})
+            w.radius, w.tire_friction, w.max_handbrake_torque = 35., 2., 2600.
+            del w.location, w.wheel_index, w.wheel_radius, w.friction_force_multiplier
+        result = compute_geometry(bbox_extent=EXTENT, physics=data, ego_location=NS(x=0., y=0., z=.45))
+        self.assertEqual(result["wheelbase_m"], 2.87)
+        self.assertEqual(result["cg_height_m"], .5)
+        self.assertEqual(result["tire_friction_per_wheel"], [2.] * 4)
+        self.assertTrue(result["dynamics"]["use_automatic_gears"])
+        self.assertEqual(result["dynamics"]["gear_change_time_s"], .4)
+        self.assertEqual(result["dynamics"]["wheels"][0]["max_handbrake_torque_nm"], 2600.)
+        self.assertIsNone(result["dynamics"]["wheels"][0]["abs_enabled"])
+
     def test_wheelbase_and_tracks_from_wheel_centers(self):
         result = compute_geometry(
             bbox_extent=EXTENT, physics=physics(),

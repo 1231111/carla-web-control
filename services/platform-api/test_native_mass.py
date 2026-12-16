@@ -11,13 +11,30 @@ from app.execution_preflight import content_hash
 from app.engine_gateway import GatewayOutcomeUnknown
 from app.gateway_execution import GatewayExecutionAdapter
 from app.carla_run_archive import recover_carla_archives
+from app.dynamics_evidence import validate_replay_dynamics
 from app.replay_store import JsonFileReplayStore
 import test_simulation_snapshot as fixtures
 import test_gateway_execution_chain as chain
 from backend.test_native_mass import MassActor, mass_resource
+from backend.test_native_dynamics import FULL_PARAMS, ProviderDynamicsActor, v2_resource
 
 
 class MassAdmissionTests(unittest.TestCase):
+    def test_v2_validation_and_history_preserve_legacy_profile(self):
+        config = v2_resource(deepcopy(FULL_PARAMS))["value"]
+        self.assertEqual(main._validate_resource_config("vehicle", config), [])
+        record = {"version": 2, "config": config, "history": [
+            {"version": 1, "config": mass_resource()["value"]}]}
+        main._verify_stored_vehicle(record)
+        self.assertFalse(record["capabilities"]["nativePhysics"]["applied"])
+        for invalid in ({}, {"massKg": True}, {"massKg": 10**500}, {"centerOfMassM": {"z": 6}},
+                        {"wheels": [{"position": "FL", "springRate": 1, "radiusM": .3}]},
+                        {"wheels": [{"position": "FR", "absEnabled": 0}]},
+                        {"wheels": [{"position": "FL", "radiusM": .3}] * 2},
+                        {"torqueCurve": [[1000, 2], [1000, 3]]}, {"roadMu": .5}, {"wheelbaseM": 3}):
+            with self.subTest(invalid=invalid):
+                self.assertTrue(main._validate_resource_config("vehicle", v2_resource(invalid)["value"]))
+
     def test_supported_mass_contract_and_mixed_parameters(self):
         valid = mass_resource()["value"]
         self.assertEqual(main._validate_resource_config("vehicle", valid), [])
@@ -49,11 +66,13 @@ class MassAdmissionTests(unittest.TestCase):
 
 
 class MassChainTests(fixtures.SimulationSnapshotTests):
+    actor_class = MassActor
+
     async def asyncSetUp(self):
         await super().asyncSetUp()
         world = self.world = chain.World()
         world.get_map = lambda: NS(name="Town", to_opendrive=lambda: "<OpenDRIVE/>")
-        ego = self.ego = MassActor(world)
+        ego = self.ego = self.actor_class(world)
         self.session["source"].update(worldId=str(world.id), egoId=ego.id, cameraId=None)
         self.session["sensors"] = []
         self.session["clock"].update(frame=world.frame, simulationTime=world.sim, ageMs=0)
@@ -162,3 +181,89 @@ class MassChainTests(fixtures.SimulationSnapshotTests):
 for _name in vars(fixtures.SimulationSnapshotTests):
     if _name.startswith("test_"):
         setattr(MassChainTests, _name, None)
+
+
+class NativeDynamicsChainTests(MassChainTests):
+    actor_class = ProviderDynamicsActor
+
+    async def bind_params(self, params):
+        self.resource["config"] = v2_resource(params)["value"]
+        return await self.create_bound(await self.create_task(versions=[self.ref]))
+
+    async def test_v2_all_fields_frozen_through_http_lease_tick_stop_archive_and_replay(self):
+        params = deepcopy(FULL_PARAMS)
+        params["centerOfMassM"] = {"z": .17}
+        params["wheels"].reverse()
+        record = await self.bind_params(params)
+        params["massKg"] = 2000  # live catalogue changes must not reach the bound actor
+        await self.manager.gateway_action("initialize")
+        state = record["gatewayExecution"]
+        applied = state["dynamicsReceipts"]["initialize"]
+        self.assertEqual(applied["readbackParams"]["massKg"], 1630)
+        self.assertEqual(applied["readbackParams"]["centerOfMassM"], {"x": .1, "y": 0, "z": .17})
+        self.assertEqual(applied["beforeParams"]["centerOfMassM"]["z"], .05)
+        self.assertEqual(self.ego.store.wheels[0].max_brake_torque, 1800)
+        await self.manager.start_run({})
+        await self.manager.gateway_action("advance")
+        await self.manager.stop_run()
+        restored = state["dynamicsReceipts"]["stop"]
+        self.assertEqual(restored["readbackParams"], applied["beforeParams"])
+        self.assertEqual(self.ego.store.wheels[0].max_brake_torque, 1500)
+        self.assertEqual(self.world.ticks, 5)
+        await self.manager.release_gateway(record["id"])
+        replay = JsonFileReplayStore(self.replay.directory).load(record["runId"])
+        validate_replay_dynamics(replay)
+        self.assertEqual(replay["recording"]["dynamicsReceipts"], state["dynamicsReceipts"])
+        for name, corrupt in (
+            ("initialize", lambda r: r.pop("beforeParams")),
+            ("initialize", lambda r: r["paramsApplied"].pop()),
+            ("initialize", lambda r: r["readbackParams"]["centerOfMassM"].update(x=.2)),
+            ("initialize", lambda r: r["readbackParams"]["wheels"][0].update(absEnabled=0)),
+            ("initialize", lambda r: r["readbackParams"].update(finalRatio=4.1)),
+            ("stop", lambda r: r["beforeParams"].update(dragCoefficient=.6)),
+            ("stop", lambda r: r["readbackParams"]["wheels"][0].update(radiusM=.3)),
+            ("stop", lambda r: r.update(dynamicsSchemaVersion="aw-hil.native-mass/1")),
+        ):
+            damaged = deepcopy(replay)
+            receipt = damaged["recording"]["dynamicsReceipts"][name]
+            corrupt(receipt)
+            with self.assertRaises(ValueError):
+                validate_replay_dynamics(damaged)
+            with self.assertRaises(GatewayOutcomeUnknown):
+                GatewayExecutionAdapter._verify_mass_receipt(record, state["dynamicsResource"], receipt,
+                                                              receipt["state"])
+
+    async def test_v2_unavailable_field_rejects_without_write_or_ambiguous_outcome(self):
+        del self.ego.store.wheels[1].abs_enabled
+        record = await self.bind_params({"wheels": [{"position": "FR", "absEnabled": False}]})
+        with self.assertRaises(HTTPException) as rejection:
+            await self.manager.gateway_action("initialize")
+        self.assertIn("dynamics_apply_rolled_back", rejection.exception.detail)
+        self.assertFalse(self.ego.writes)
+        self.assertFalse(self.world.settings.synchronous_mode)
+        rolled = record["gatewayExecution"]["dynamicsReceipts"]["initialize"]
+        self.assertEqual(rolled["paramsApplied"], [])
+        self.assertEqual(rolled["preparationFrames"], [])
+        await self.manager.release_gateway(record["id"])
+
+    async def test_v2_no_mass_override_checks_non_mass_drift_and_restoration(self):
+        record = await self.bind_params({"dragCoefficient": .36})
+        await self.manager.gateway_action("initialize")
+        await self.manager.start_run({})
+        self.ego.store.drag_coefficient = .45
+        before = self.world.ticks
+        with self.assertRaises(HTTPException) as rejection:
+            await self.manager.gateway_action("advance")
+        self.assertIn("dynamics_drift", rejection.exception.detail)
+        self.assertEqual(self.world.ticks, before)
+        await self.manager.stop_run()
+        restored = record["gatewayExecution"]["dynamicsReceipts"]["stop"]
+        self.assertTrue(restored["driftDetected"])
+        self.assertEqual(restored["readbackParams"], {"dragCoefficient": .3})
+        self.assertEqual(restored["readbackMassKg"], 1500.)
+        await self.manager.release_gateway(record["id"])
+
+
+for _name in vars(MassChainTests):
+    if _name.startswith("test_"):
+        setattr(NativeDynamicsChainTests, _name, None)

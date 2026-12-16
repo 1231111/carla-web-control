@@ -1888,7 +1888,7 @@ participant_plans = ParticipantPlans(mutation_gate, engine_session_service.gatew
     existing_traffic_manager=lambda: state.traffic_manager)
 app.include_router(participant_router(participant_plans))
 carla_runtime_provider = CarlaRuntimeProvider(
-    read_runtime=lambda: {"world": state.world, "ego": state.ego,
+    read_runtime=lambda: {"world": state.world, "ego": state.ego, "client": state.client,
         "collisionSensor": state.collision_sensor,
         "sensors": {**state.sensor_actors, **({"camera": state.camera} if state.camera is not None else {})}},
     read_session=engine_session_service.snapshot,

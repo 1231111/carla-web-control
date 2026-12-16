@@ -12,7 +12,7 @@ import MassEvidence from '../../resource-library/views/MassEvidence.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
-  configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null }>()
+  configuredAlgorithm?: Algorithm | null; importedScene?: NativeScenarioCapture | null; visible?: boolean; locked?: boolean }>()
 const emit = defineEmits<{ (event: 'ownership', value: boolean): void }>()
 const session = shallowRef<EngineGatewaySession | null>(null), run = shallowRef<RunRecord | null>(null)
 const captured = shallowRef<NativeScenarioCapture | null>(null), algorithms = shallowRef<Algorithm[]>([])
@@ -71,7 +71,10 @@ const ownsWorld = computed(() => !!lease.value || pending.value || loopRunning.v
 // Management availability is not a lease. Confirmed ownership and unknown
 // submitted writes remain locked; the engine MutationGate is the final guard.
 watch(ownsWorld, value => emit('ownership', value), { immediate: true })
-const baseBlocked = computed(() => busy.value || !available.value || pending.value || sourceChanged.value || !runSourceMatches.value)
+const brakeRuntime = 'carla-emergency-stop/v1'
+const runtime = computed(() => (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.runtime)
+const dedicated = computed(() => runtime.value === brakeRuntime)
+const baseBlocked = computed(() => busy.value || props.locked || dedicated.value || !available.value || pending.value || sourceChanged.value || !runSourceMatches.value)
 // Keeping control of an existing lease must not depend on the age of the initial
 // capability read. The live source still has to be fresh; the backend checks the
 // bound gateway/source and lease again before every pause, stop or release.
@@ -80,7 +83,7 @@ const ownerBlocked = computed(() => busy.value || !sourceConfirmed.value || !own
 const options = computed(() => algorithms.value.flatMap(item => {
   const versions = [item, ...(item.history ?? []).filter(row => row.id === item.id && typeof row.version === 'number'
     && Number.isInteger(row.version) && row.version < item.version && row.params && row.contract && row.environment)]
-  return versions.map(row => {
+  return versions.filter(row => (row.params as Record<string, unknown>)?.runtime !== brakeRuntime).map(row => {
     const params = row.params as Record<string, unknown>
     const transport = (params?.brakePlugin as { transport?: string } | undefined)?.transport
     const adapter = transport === 'wasm' ? 'WASM 文件制动' : transport === 'rest' ? 'REST 制动'
@@ -106,7 +109,6 @@ const importMatches = computed(() => {
 function selectImport() {
   if (!baseBlocked.value && !ownsWorld.value && importMatches.value && props.importedScene?.currentVersionId) captured.value = props.importedScene
 }
-const runtime = computed(() => (run.value?.executionBinding?.algorithm?.snapshot?.params as Record<string, unknown> | undefined)?.runtime)
 const pidSelected = computed(() => runtime.value === 'carla-pid-baseline/v1')
 const sensorSelected = computed(() => runtime.value === 'carla-sensor-rest/v1')
 const algorithmStepCount = computed(() => Number(algorithmSteps.value))
@@ -135,6 +137,7 @@ const canRelease = computed(() => !ownerBlocked.value && !loopRunning.value && !
   && (run.value.state === 'STOPPED' || lease.value.phase === 'LEASED'))
 type RunAction = GatewayRunAction | 'advance' | 'baseline' | 'algorithm-loop'
 const can = (action: RunAction) => {
+  if ((dedicated.value || props.locked) && action !== 'stop') return false
   if ((['pause', 'stop'].includes(action) ? ownerBlocked.value : baseBlocked.value) || !run.value) return false
   if (loopRunning.value && !['pause', 'stop'].includes(action)) return false
   if (sensorBlocked.value && ['resume', 'step', 'advance', 'algorithm-loop'].includes(action)) return false
@@ -209,6 +212,7 @@ async function capture() {
   })
 }
 async function registerBaseline() {
+  if (props.locked || dedicated.value || ownsWorld.value) return
   const version = generation
   await perform(async signal => {
     const value = await api.registerCarlaPidBaseline(signal)
@@ -271,12 +275,19 @@ function scheduleRecovery() {
   if (recoveryTimer || disposed) return
   recoveryTimer = setTimeout(() => {
     recoveryTimer = undefined
-    if (!disposed && !busy.value && sourceChanged.value && source.value) void refresh()
+    if (disposed || !sourceChanged.value || !source.value) return
+    if (busy.value) scheduleRecovery()
+    else void refresh()
   }, 400)
 }
 watch([observedSource, confirmedOffline], ([identity, offline], [, wasOffline]) => {
   const previous = lastIdentity
   if (identity) lastIdentity = identity
+  if (!previous && identity && !session.value?.connected) {
+    sourceChanged.value = true
+    scheduleRecovery()
+    return
+  }
   // Current-source freshness still blocks every write. A temporary missing or
   // late packet with the same identity does not discard the Run observation.
   if (!previous || (!(identity && !sameGatewaySource(identity, previous)) && (!offline || wasOffline))) return
@@ -286,6 +297,8 @@ watch([observedSource, confirmedOffline], ([identity, offline], [, wasOffline]) 
   scheduleRecovery()
 }, { flush: 'sync' })
 watch(source, value => { if (value && sourceChanged.value) scheduleRecovery() })
+watch(() => props.visible, visible => { if (visible && !busy.value) void refresh() })
+watch(() => props.locked, locked => { if (!locked && props.visible && !busy.value) void refresh() })
 onMounted(() => { void refresh(); scheduleRead(); timer = setInterval(() => { now.value = performance.now() }, 500) })
 onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); readController?.abort(); if (timer) clearInterval(timer); if (readTimer) clearTimeout(readTimer); if (recoveryTimer) clearTimeout(recoveryTimer) })
 </script>
@@ -298,10 +311,13 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       <p v-if="pending" class="warning">存在未确认的执行结果；只允许读取对账，不会自动重发命令或释放所有权。</p>
       <p v-if="!runSourceMatches" class="warning">原Run绑定的网关或世界来源与当前会话不符，执行已禁用；请只读对账。</p>
       <p v-if="collisionBlocked && run?.state !== 'STOPPED'" class="warning" role="alert">CARLA 已检测到碰撞，推进已锁定。请停止当前 Run 并归档。</p>
+      <p v-if="dedicated" data-testid="run-dedicated-brake" class="hint">紧急制动工况请返回工作站的<a href="/#brake-trial">单车制动测试</a>执行。此处保留状态查看、停止、释放租约及只读对账。</p>
+      <fieldset v-else class="generic-run" :disabled="locked" :inert="locked">
       <div class="setup"><AwInput v-model="sceneName" aria-label="捕获场景名称" :disabled="busy || ownsWorld" /><AwButton :disabled="baseBlocked || ownsWorld" data-testid="run-capture" @click="capture">捕获并保存当前场景</AwButton><span data-testid="captured-scene">{{ captured ? `${captured.name} · ${captured.currentVersionId}` : '尚未捕获原生场景版本' }}</span></div>
       <div v-if="importedScene" class="setup"><AwButton :disabled="baseBlocked || ownsWorld || !importMatches" @click="selectImport">使用导入的原生版本</AwButton><span>{{ importedScene.name }} · {{ importMatches ? '来源一致' : '网关、世界或传感器身份尚未匹配' }}</span></div>
       <div class="setup"><AwSelect v-model="selectedAlgorithm" :options="options" :disabled="busy || ownsWorld" placeholder="明确选择算法版本" aria-label="真实Run算法版本" data-testid="run-algorithm" /><AwButton :disabled="busy || ownsWorld" data-testid="run-register-baseline" @click="registerBaseline">登记CARLA PID基准（非被测AI）</AwButton><AwButton :disabled="!canCreate" data-testid="run-create" @click="create">创建CARLA Run</AwButton></div>
       <p class="hint">在「制动算法」上传 WASM 文件或配置 REST、内置制动，再选择已保存的版本创建 Run。PID 的道路与参与者输入来自 CARLA 真值。</p>
+      </fieldset>
       <dl v-if="run?.simulationSnapshot" data-testid="carla-run-snapshot">
         <template v-if="run.taskId"><dt>测试任务</dt><dd>{{ run.taskId }}</dd></template>
         <dt>配置快照</dt><dd>{{ run.simulationSnapshot.mode }} · 版本绑定，执行结果以回执为准</dd>
@@ -377,10 +393,24 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
           <dt>运行原因</dt><dd class="warning">{{ algorithmLoop.lastError }}</dd>
         </template>
       </dl>
-      <div class="actions"><AwButton :disabled="!canInitialize" data-testid="run-initialize" @click="act('initialize')">初始化</AwButton><AwButton :disabled="!can('start')" data-testid="run-start" @click="act('start')">开始</AwButton><AwButton :disabled="!can('pause')" data-testid="run-pause" @click="act('pause')">暂停</AwButton><AwButton :disabled="!can('resume')" data-testid="run-resume" @click="act('resume')">恢复</AwButton><AwButton :disabled="!can('step')" data-testid="run-step" @click="act('step')">暂停单步</AwButton><AwButton :disabled="!can('advance')" data-testid="run-advance" @click="act('advance')">运行推进一步</AwButton><AwButton :disabled="!can('baseline')" data-testid="run-baseline-loop" @click="act('baseline')">运行{{ stepLimit }}步并停车</AwButton><AwButton variant="danger" :disabled="!can('stop')" data-testid="run-stop" @click="act('stop')">停止并恢复设置</AwButton><AwButton :disabled="!canRelease" data-testid="run-release" @click="act('release')">释放世界租约</AwButton><AwButton :disabled="busy || !run" data-testid="run-reconcile" @click="act('reconcile')">只读对账</AwButton></div>
+      <div class="actions">
+        <template v-if="!dedicated">
+          <AwButton :disabled="!canInitialize" data-testid="run-initialize" @click="act('initialize')">初始化</AwButton>
+          <AwButton :disabled="!can('start')" data-testid="run-start" @click="act('start')">开始</AwButton>
+          <AwButton :disabled="!can('pause')" data-testid="run-pause" @click="act('pause')">暂停</AwButton>
+          <AwButton :disabled="!can('resume')" data-testid="run-resume" @click="act('resume')">恢复</AwButton>
+          <AwButton :disabled="!can('step')" data-testid="run-step" @click="act('step')">暂停单步</AwButton>
+          <AwButton :disabled="!can('advance')" data-testid="run-advance" @click="act('advance')">运行推进一步</AwButton>
+          <AwButton :disabled="!can('baseline')" data-testid="run-baseline-loop" @click="act('baseline')">运行{{ stepLimit }}步并停车</AwButton>
+        </template>
+        <AwButton variant="danger" :disabled="!can('stop')" data-testid="run-stop" @click="act('stop')">停止并恢复设置</AwButton>
+        <AwButton :disabled="!canRelease" data-testid="run-release" @click="act('release')">释放世界租约</AwButton>
+        <AwButton :disabled="busy || !run" data-testid="run-reconcile" @click="act('reconcile')">只读对账</AwButton>
+      </div>
       <CarlaReplayViewer v-if="stoppedRunId && replayOpen" :run-id="stoppedRunId" @close="replayOpen = false" />
       <div v-else-if="stoppedRunId" class="actions">
         <AwButton size="small" data-testid="run-telemetry-replay" @click="replayOpen = true">查看本次 Run 遥测</AwButton>
+        <a :href="'/reports?runId=' + encodeURIComponent(stoppedRunId)">查看本次 Run 报告</a>
       </div>
       <p class="hint">页面不运行仿真计时或tick循环。离开页面不会停止真实执行或释放租约；响应未知时先对账。</p>
     </div>
@@ -388,6 +418,8 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
 </template>
 
 <style scoped>
+.generic-run { display: contents; }
+.run-panel a { color: var(--aw-color-primary); font-size: 13px; }
 .actions :deep(.aw-select) { width: 178px; max-width: 100%; }
 .run-panel { display: flex; flex-direction: column; gap: 12px; }.actions,.setup { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }.run-source-status { flex: 1 1 150px; min-width: 0; }.setup :deep(.aw-input),.setup :deep(.aw-select) { max-width: 380px; }.hint { font-size: 12px; color: var(--aw-color-text-secondary); line-height: 1.7; }.error { color: var(--aw-color-danger); }.warning { color: var(--aw-color-warning); }dl { display: grid; grid-template-columns: 140px minmax(0,1fr); gap: 8px; font-size: 13px; }dd { margin: 0; overflow-wrap: anywhere; }dt { color: var(--aw-color-text-secondary); }
 </style>

@@ -7,6 +7,7 @@ import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import { sectionDestination } from '../../../app/layout/nav'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
+import { replayLink, reportLink, retestLink } from '../../dashboard/models/brakeReport'
 import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
   AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
@@ -24,6 +25,7 @@ import type { TabItem, TableColumnItem } from '../../../shared/components'
 const props = defineProps<{ section?: 'plans' | 'tasks' }>()
 const store = useTasksStore()
 const fleet = computed(() => store.selectedTask?.executionConfig.mode === 'multi-vut')
+const brakeTest = computed(() => store.selectedTask?.executionConfig.brakeTest)
 const activeTab = ref(new URLSearchParams(location.search).get('tab') === 'plans' ? 'plans' : 'tasks')
 const currentSection = computed(() => props.section || activeTab.value)
 const pageTitle = computed(() => currentSection.value === 'plans' ? '测试计划' : '测试任务')
@@ -428,6 +430,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         <AwButton data-testid="tasks-refresh" :loading="refreshing" @click="refresh">刷新</AwButton>
         <AwButton v-if="currentSection === 'tasks'" class="new-record" variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
         <AwButton v-else class="new-record" variant="primary" data-testid="plans-new" @click="openPlanCreate">新建计划</AwButton>
+        <RouterLink v-if="router && currentSection === 'tasks'" to="/#brake-trial">配置单车制动试验 →</RouterLink>
         <RouterLink v-if="router && currentSection === 'tasks'" :to="{ path: '/', query: { mode: 'multi-vut' } }">配置四车任务 →</RouterLink>
       </div>
       <p v-if="store.error" class="p16-error" role="alert" data-testid="tasks-error">{{ store.error }}</p>
@@ -468,6 +471,11 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
               :to="{ path: '/', query: { mode: 'multi-vut', taskId: store.selectedTask.id } }" data-testid="task-open-workbench">在工作台核对任务</RouterLink>
             <RouterLink v-if="router" :to="{ path: '/cloud-control', query: { runId: store.selectedTask.runIds?.[0] } }">查看四车运行与回放</RouterLink>
           </p>
+          <p v-else-if="brakeTest" class="p16-hint">
+            单车 60 km/h 紧急制动 · {{ brakeTest.baselineRunId ? '复测' : '基准试验' }}
+            <RouterLink v-if="router && brakeTest.baselineRunId" :to="reportLink(brakeTest.baselineRunId)">查看基准报告</RouterLink>
+            <RouterLink v-if="router" to="/#brake-trial" data-testid="task-open-workbench">打开制动试验</RouterLink>
+          </p>
           <p v-else-if="store.selectedTask.executionConfig.executionTarget === 'carla-gateway'" class="p16-hint">
             预检核对配置快照、版本摘要与网关会话。启动前须显式初始化同一任务的 Run。
             <RouterLink v-if="router && store.selectedTask.executionConfig.mode === 'single-ai'"
@@ -493,16 +501,20 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
                   <RouterLink :to="{ path: '/cloud-control', query: { runId: run.runId } }">云控回放</RouterLink>
                 </template>
                 <template v-else-if="router && run.runId">
-                  <RouterLink :to="{ path: '/reports', query: { runId: run.runId } }">测评报告</RouterLink>
+                  <RouterLink :to="reportLink(run.runId)">测评报告</RouterLink>
                   <RouterLink :to="{ path: '/data-center', query: { runId: run.runId } }">原始数据</RouterLink>
+                  <template v-if="brakeTest && ['STOPPED', 'COMPLETED'].includes(run.state)">
+                    <RouterLink :to="replayLink(run.runId)">查看回放</RouterLink>
+                    <RouterLink v-if="run.dataStatus === 'complete'" :to="retestLink(run.runId)">从本次复测</RouterLink>
+                  </template>
                 </template>
               </li>
             </ul>
           </div>
-          <p v-else>{{ fleet ? '暂无关联 Run，请在工作台显式创建。' : '暂无关联 Run（提交后才会创建 Run）' }}</p>
+          <p v-else>{{ fleet || brakeTest ? '暂无关联 Run，请在工作台显式创建。' : '暂无关联 Run（提交后才会创建 Run）' }}</p>
           <div class="p16-actions">
             <AwButton data-testid="tasks-preflight" :loading="store.preflightLoading" :disabled="store.preflightLoading" @click="store.preflightSelectedTask">只读预检</AwButton>
-            <template v-if="!fleet">
+            <template v-if="!fleet && !brakeTest">
             <AwButton
               variant="primary"
               data-testid="tasks-submit"

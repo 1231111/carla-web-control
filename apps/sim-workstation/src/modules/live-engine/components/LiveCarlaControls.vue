@@ -15,8 +15,9 @@ import type { ControlSection } from '../models/controlSections'
 import type { Algorithm, NativeScenarioCapture } from '../../../api'
 import { useLiveEngineStore } from '../stores/liveEngine'
 import { hasPendingSpawn, liveEngineApi, liveSourceKey, reconcileEgoSpawn, type EgoBlueprint } from '../services/liveEngine'
-const props = withDefaults(defineProps<{ compact?: boolean; section?: ControlSection; visible?: boolean; takeoverActive?: boolean }>(), { compact: false, section: 'driving', visible: true })
-const emit = defineEmits<{ takeoverBlocked: [value: boolean] }>()
+const props = withDefaults(defineProps<{ compact?: boolean; section?: ControlSection; visible?: boolean; takeoverActive?: boolean;
+  spawnTarget?: HTMLElement | null; spawnLocked?: boolean }>(), { compact: false, section: 'driving', visible: true })
+const emit = defineEmits<{ takeoverBlocked: [value: boolean]; operationBlocked: [value: boolean] }>()
 const visited = reactive(new Set<ControlSection>())
 watch(() => props.section, value => visited.add(value), { immediate: true })
 const savedAlgorithm = shallowRef<Algorithm | null>(null)
@@ -30,7 +31,7 @@ const loadingMap = ref(false)
 let disposed = false, generation = 0, controller: AbortController | null = null
 let spawnController: AbortController | null = null
 const worldId = computed(() => sensorFeed.value?.session?.world_id ?? status.value?.sensor_session?.world_id
-  ?? status.value?.world_id ?? status.value?.camera_geometry?.world_id ?? null)
+  ?? status.value?.world_id ?? status.value?.camera_geometry?.world_id ?? status.value?.connection_health?.world_id ?? null)
 watch(worldId, (current, previous) => {
   if (current != null && previous != null && current !== previous) spawnController?.abort()
 }, { flush: 'sync' })
@@ -42,9 +43,11 @@ const brakeBlocked = computed(() => busy.value || runOwnsWorld.value || loadingM
 const emergency = computed(() => status.value?.safety?.emergency_stop === true)
 const emptyWorld = computed(() => connected.value && status.value?.ego === null && !ego.value)
 const blueprint = ref<EgoBlueprint>('vehicle.tesla.model3')
+const observing = ref(false)
 const spawnPending = ref(false)
 const blocked = computed(() => spawnPending.value || brakeBlocked.value)
 watch(worldId, world => { spawnPending.value = hasPendingSpawn(world) }, { immediate: true })
+watch([worldId, emptyWorld], () => { observing.value = false })
 const safetyReason = computed(() => String(status.value?.safety?.reason || '').trim())
 // 引擎门禁的拒写原因目前是英文；这里是唯一面向用户的面板，就地翻成中文，
 // 避免把 "Safety stop requires an explicit reset" 原样丢给操作员。
@@ -58,11 +61,14 @@ const gateMessages: [RegExp, string][] = [
 const clean = (value: string) => gateMessages.reduce((text, [pattern, text_]) => text.replace(pattern, text_),
   String(value).replace(/carla/gi, '仿真引擎'))
 const keyboardBusy = computed(() => props.takeoverActive === true)
-watch(() => busy.value || runOwnsWorld.value || switchingVersion.value || loadingMap.value || spawnPending.value,
-  locked => emit('takeoverBlocked', locked), { immediate: true })
+const operating = computed(() => busy.value || switchingVersion.value || loadingMap.value || spawnPending.value)
+const spawnBlocked = computed(() => operating.value || runOwnsWorld.value || keyboardBusy.value || props.spawnLocked
+  || emergency.value || !worldId.value || status.value?.ai_loop?.enabled === true)
+watch(operating, locked => emit('operationBlocked', locked), { immediate: true })
+watch(() => operating.value || runOwnsWorld.value, locked => emit('takeoverBlocked', locked), { immediate: true })
 async function createEgo() {
   const observed = status.value
-  if (!emptyWorld.value || !observed || busy.value || spawnPending.value || switchingVersion.value || loadingMap.value || runOwnsWorld.value || emergency.value) return
+  if (!emptyWorld.value || !observed || spawnBlocked.value) return
   busy.value = true; error.value = ''; result.value = ''
   const owned = new AbortController()
   // The new ego and camera can appear on the WebSocket before the spawn POST returns.
@@ -122,10 +128,10 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
       <p v-if="switchingVersion && section !== 'version'" class="notice">正在切换 CARLA 引擎，请在「引擎版本」中查看进度。</p>
       <div class="existing-controls" :inert="switchingVersion">
       <div v-if="visited.has('braking')" v-show="section === 'braking'"><BrakeAlgorithmPanel
-        :source-key="liveSourceKey(status)" :ownership="runOwnsWorld || spawnPending" @saved="savedAlgorithm = $event" /></div>
+        :source-key="liveSourceKey(status)" :ownership="runOwnsWorld || spawnPending || keyboardBusy" @saved="savedAlgorithm = $event" /></div>
       <div v-for="mode in (['traffic','pedestrians'] as const).filter(value => visited.has(value))"
         :key="mode" v-show="section === mode" :data-section="mode">
-        <CarlaTrafficPanel :mode="mode" :status="status" :locked="busy || runOwnsWorld || loadingMap || spawnPending"
+        <CarlaTrafficPanel :mode="mode" :status="status" :locked="busy || runOwnsWorld || loadingMap || spawnPending || keyboardBusy"
           :sensor-feed="sensorFeed" :status-received-at-ms="statusReceivedAtMs" @changed="live.refresh" />
       </div>
       <div v-if="visited.has('import')" v-show="section === 'import'"><CarlaSceneImportPanel
@@ -134,25 +140,36 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
       <div v-show="section === 'driving'" class="driving-controls" :inert="loadingMap">
       <div class="overview"><LiveConnectionBadge :status="status" :sensor-feed="sensorFeed" :received-at-ms="statusReceivedAtMs" :channel-connected="live.wsState === 'open'" /><AwButton :disabled="busy" @click="live.refresh">刷新状态</AwButton></div>
       <p v-if="!connected" class="notice">等待 CARLA 引擎连接。连接确认后可控制车辆。</p>
-      <div v-if="spawnPending" class="actions">
-        <span role="alert" class="hint">创建结果未核实，已暂停创建、接管与运行操作。请先核对回执。</span>
-        <AwButton data-testid="live-reconcile-ego" :disabled="busy" @click="reconcileSpawn">只读核对创建回执</AwButton>
-      </div>
-      <div v-else-if="emptyWorld" class="actions">
-        <span class="hint">当前地图没有自车。创建后可查看车载相机和已启用的传感器。</span>
-        <label>自车蓝图
-          <select v-model="blueprint" data-testid="live-ego-blueprint" :disabled="busy || runOwnsWorld || switchingVersion || loadingMap || emergency">
-            <option value="vehicle.tesla.model3">纯电轿车</option>
-            <option value="vehicle.nissan.patrol">越野型多用途车</option>
-          </select>
-        </label>
-        <AwButton variant="primary" :disabled="busy || runOwnsWorld || switchingVersion || loadingMap || emergency || !worldId" data-testid="live-create-ego" @click="createEgo">创建自车并挂载传感器</AwButton>
-      </div>
+      <Teleport :to="spawnTarget || 'body'" :disabled="!spawnTarget">
+        <div v-if="spawnPending || emptyWorld" :class="{ 'spawn-overlay': spawnTarget }" data-testid="ego-preparation">
+          <div v-if="spawnPending" class="actions">
+            <span role="alert" class="hint">创建结果未核实，已暂停创建、接管与运行操作。请先核对回执。</span>
+            <AwButton data-testid="live-reconcile-ego" :disabled="busy || switchingVersion || loadingMap" @click="reconcileSpawn">只读核对创建回执</AwButton>
+          </div>
+          <button v-else-if="observing && spawnTarget" class="observe" type="button" @click="observing = false">当前无自车 · 选择车型</button>
+          <template v-else>
+            <div class="actions">
+              <strong>当前地图没有自车</strong>
+              <label>自车蓝图
+                <select v-model="blueprint" data-testid="live-ego-blueprint" :disabled="spawnBlocked">
+                  <option value="vehicle.tesla.model3">Model 3 · 纯电轿车</option>
+                  <option value="vehicle.nissan.patrol">Patrol · 越野型多用途车</option>
+                </select>
+              </label>
+              <AwButton variant="primary" :disabled="spawnBlocked" data-testid="live-create-ego" @click="createEgo">{{ busy ? '正在核对车辆…' : '创建自车并挂载传感器' }}</AwButton>
+              <button v-if="spawnTarget" class="observe" type="button" :disabled="busy" @click="observing = true">保持旁观</button>
+            </div>
+            <p class="hint">{{ !worldId ? '等待世界标识。' : emergency ? '安全停车锁已触发。' : spawnBlocked && !busy ? '当前会话有其他操作或 Run 占用，请先核对运行状态。' : '创建后切换至车载相机，不会自动行驶或启动测试。' }}</p>
+          </template>
+          <p v-if="error && spawnTarget" class="error" role="alert">{{ error }}</p>
+        </div>
+      </Teleport>
       <p v-if="ego?.type" class="hint" data-testid="live-ego-readback">原生蓝图回读 · {{ ego.type }}</p>
       <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="result" class="notice" role="status">{{ result }}</p>
       <CarlaRuntimePanel :status="status" :locked="busy || runOwnsWorld || keyboardBusy || spawnPending" @changed="live.refresh" />
       <CarlaCameraStream :status="status" :locked="busy || runOwnsWorld || switchingVersion || keyboardBusy || spawnPending" @changed="live.refresh" />
-      <CarlaRunPanel :inert="spawnPending || busy" :status="status" :sensor-feed="sensorFeed" :status-received-at-ms="statusReceivedAtMs"
+      <CarlaRunPanel :inert="spawnPending || busy" :visible="visible && section === 'driving'" :locked="keyboardBusy || operating"
+        :status="status" :sensor-feed="sensorFeed" :status-received-at-ms="statusReceivedAtMs"
         :configured-algorithm="savedAlgorithm" :imported-scene="importedScene" @ownership="runOwnsWorld = $event" />
       <p v-if="runOwnsWorld" class="notice" data-testid="manual-lease-blocked">统一Run已持有或正在核验世界控制权，旧手动控制已禁用。</p>
       <div class="control-grid">
@@ -177,6 +194,12 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); spaw
     </div>
 </template>
 <style scoped>
+.spawn-overlay { padding: 10px 14px; font-size: 13px; color: #eef4f1; background: rgb(10 18 18 / 86%);
+  backdrop-filter: blur(14px); border-radius: 12px; box-shadow: var(--glass-highlight); overflow-wrap: anywhere; }
+.spawn-overlay .actions { gap: 6px 12px; }
+.spawn-overlay p { margin: 4px 0 0; line-height: 1.5; }
+.observe { color: #cbe3d9; background: transparent; border: 0; cursor: pointer; font-size: 12px; }
+.observe:hover { color: var(--aw-color-primary); }
 .actions select { margin-left: 6px; max-width: 100%; color: inherit; background: var(--aw-color-panel);
   padding: 6px; border: 1px solid var(--aw-color-border); border-radius: 4px; }
 .existing-controls { display: contents; }

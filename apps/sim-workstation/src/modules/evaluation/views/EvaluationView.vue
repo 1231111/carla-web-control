@@ -10,6 +10,7 @@ import SensorFaultEvidence from '../../live-engine/components/SensorFaultEvidenc
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import RunTimeline from '../../simulation/components/RunTimeline.vue'
 import FleetControl from '../../cloud-control/views/FleetControl.vue'
+import BrakeReport from '../../dashboard/views/BrakeReport.vue'
 import { angleText, centerOfMassNote } from '../../simulation/models/bodyVelocity'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
@@ -403,6 +404,11 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
             <span class="p17-hint">（规则版本 {{ store.selectedEvaluation.ruleVersion }}；通过 {{ store.selectedEvaluation.counts.passed }} · 不通过 {{ store.selectedEvaluation.counts.failed }} · 无法判定 {{ store.selectedEvaluation.counts.inconclusive }}）</span>
           </p>
           <p>Run：{{ store.selectedEvaluation.runId }} · 任务：{{ store.selectedEvaluation.taskId ?? '未关联' }} · 测评时间：{{ store.selectedEvaluation.createdAt }}</p>
+          <template v-if="store.selectedEvaluation.emergencyStop">
+            <BrakeReport v-if="store.selectedEvaluation.emergencyStop.runId === store.selectedEvaluation.runId"
+              :report="store.selectedEvaluation.emergencyStop" />
+            <p v-else role="alert" class="p17-warn">制动报告缺少与当前 Run 一致的证据，无法展示曲线或复测。</p>
+          </template>
           <MassEvidence v-if="store.selectedEvaluation.dynamicsReceipts" :evidence="store.selectedEvaluation.dynamicsReceipts" />
           <SensorFaultEvidence :coverage="store.selectedEvaluation.sensorFaultCoverage" />
           <TrafficEvidence :coverage="store.selectedEvaluation.trafficCoverage" stopped />

@@ -1,11 +1,10 @@
 """Immutable Run evidence. A configuration binding is never an application receipt."""
 from copy import deepcopy
 import json
-import math
 import os
-import re
 
 from .capability_registry import registry_snapshot
+from .dynamics_contract import validate_profile as validate_native_mass
 from .execution_preflight import content_hash, same_gateway
 from .native_scene_models import is_native, validate_native
 from .sensor_rest_contract import is_sensor_rest, validate_fault_plan
@@ -19,25 +18,6 @@ _COMPONENTS = frozenset(("scene", "map", "vehicle", "dynamics", "traffic", "beha
                          "bsm", "evaluation", "resources", "task", "execution"))
 RUN_DEFAULTS = {"npcCount": 8, "seed": 42, "timeScale": 1.0, "durationSec": None,
                 "dynamicsModel": None, "participants": None}
-MASS_BLUEPRINTS = {"tesla-model3": "vehicle.tesla.model3", "nissan-patrol": "vehicle.nissan.patrol"}
-
-
-def validate_native_mass(config):
-    """The native Run variant writes one scalar. No editor or measured profile fields are ignored."""
-    if (not isinstance(config, dict) or set(config) != {"model", "nativePhysics"}
-            or type(config["model"]) is not str or config["model"] not in MASS_BLUEPRINTS):
-        raise ValueError("nativePhysics requires an exact supported model and no other configuration")
-    settings = config["nativePhysics"]
-    if (not isinstance(settings, dict) or set(settings) != {"schemaVersion", "blueprintId", "massKg", "source"}
-            or settings["schemaVersion"] != "aw-hil.native-mass/1"
-            or settings["blueprintId"] != MASS_BLUEPRINTS[config["model"]]):
-        raise ValueError("nativePhysics: expected matching CARLA blueprint and mass-only schema")
-    mass, source = settings["massKg"], settings["source"]
-    if type(mass) not in (int, float) or not 0 < mass <= 10000 or not math.isfinite(mass):
-        raise ValueError("nativePhysics.massKg must be in (0, 10000] kg")
-    if type(source) is not str or not source.strip() or not re.fullmatch(r"[^\x00-\x1f\x7f]{1,160}", source):
-        raise ValueError("nativePhysics.source must carry a 1–160 character provenance")
-    return settings
 
 
 def dynamics_resource(snapshot):
@@ -46,7 +26,7 @@ def dynamics_resource(snapshot):
     if not rows:
         return None
     if not isinstance(rows, list) or len(rows) != 1 or rows[0]["kind"] != "vehicle":
-        raise ValueError("当前网关仅可执行单个匹配车辆的原生质量档案，其余资源尚不支持应用和回读")
+        raise ValueError("当前网关仅可执行单个匹配车辆的原生动力学档案，其余资源尚不支持应用和回读")
     row = rows[0]
     settings = validate_native_mass(row["value"])
     data = parts["scene"]["value"]
@@ -55,12 +35,12 @@ def dynamics_resource(snapshot):
     if (not is_native(data) or config.get("mode") != "single-ai" or snapshot["mode"] != "single-ai"
             or not data.get("map", {}).get("opendriveSha256")
             or settings["blueprintId"] != data["ego"]["typeId"]):
-        raise ValueError("原生质量档案要求匹配单车 AI 任务的 CARLA 蓝图与已采集的地图摘要")
+        raise ValueError("原生动力学档案要求匹配单车 AI 任务的 CARLA 蓝图与已采集的地图摘要")
     if (type(row["version"]) is not int or row["version"] < 1 or type(row["id"]) is not str
             or not row["id"].strip() or len(row["id"]) > 128
             or config.get("resourceVersions") != [{"type": "vehicle", "id": row["id"], "version": row["version"]}]
             or row["sha256"] != content_hash(row["value"])):
-        raise ValueError("原生质量档案版本或摘要与任务不一致")
+        raise ValueError("原生动力学档案版本或摘要与任务不一致")
     return row
 
 
@@ -242,6 +222,8 @@ def verify_replay(record):
 
 def check_execution(snapshot, binding):
     """Called before lease acquisition/start, never by frame stepping or safety stop."""
+    from .emergency_stop import check_snapshot
+    check_snapshot(snapshot, binding)
     components = snapshot["components"]
     if snapshot["mode"] == "multi-vut":
         raise ValueError("单车网关禁止执行四车任务，需独立四车网关与已冻结的云控策略")
@@ -274,7 +256,7 @@ def check_execution(snapshot, binding):
             raise ValueError("原生场景缺少 OpenDRIVE 内容摘要，请更新网关并重新采集")
         if not binding.get("gateway") or not same_gateway(data["identity"], binding["gateway"]):
             raise ValueError("当前网关与场景采集身份不同，需重新采集")
-        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "expectedGateway", "faults", "trafficPlan"}
+        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "expectedGateway", "faults", "trafficPlan", "brakeTest"}
         if set(task_config) - allowed:
             raise ValueError("当前原生场景不支持附加执行参数，禁止忽略未应用配置")
 

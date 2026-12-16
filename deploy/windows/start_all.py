@@ -16,8 +16,8 @@ import webbrowser
 import carla_gateway as gateway
 from carla_version_switch import select_version, stop_previous
 from ego_readiness import check_sensors
-from ego_restore import reconcile_ego, restore_ego
-from infrastructure.carla.ego_preference import preferred_blueprint, preserve_checkpoint, remember_blueprint
+from ego_restore import EgoRestoreBlocked, reconcile_ego, restore_ego
+from infrastructure.carla.ego_preference import PREFERENCE_NAME, preferred_blueprint, preserve_checkpoint, remember_blueprint
 import launcher_runtime as runtime
 import platform_services as platform
 from shared.config import carla_client_wheel, discover_carla_installations
@@ -289,7 +289,7 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
         raise RuntimeError(f"Selected CARLA {version} requires {expected_exe}, found {command[0]}.")
     say(f"[carla] Engine {version}: {command[0]}")
     isolated = prepare_carla(python, engine_dir, mode != "carla-only", state_dir, version)
-    if mode == "carla":
+    if mode == "carla" and not (state_dir / PREFERENCE_NAME).exists():
         preserve_checkpoint(state_dir)
     carry_ego = stop_previous(version, state_dir, ROOT) if switch_version else None
     def world():
@@ -385,16 +385,32 @@ def verify_vehicle(session, expected=None):
 
 
 def ready_vehicle(session, state_dir, key, version, restore, carry_ego):
-    expected = None
+    # Inspect a prior operation before all policy branches, even when the saved
+    # model is absent. An unresolved journal must never turn into another POST.
+    request = EGO_MODELS.get(restore) if not session["connected"] else None
+    session, expected = reconcile_ego(session, state_dir, requested_blueprint=request)
     if session["connected"]:
-        session, expected = reconcile_ego(session, state_dir)
-    elif carry_ego or restore:
-        blueprint = carry_ego or (preferred_blueprint(state_dir) if restore == "last" else EGO_MODELS[restore])
-        if not blueprint:
+        if restore == "spectator":
+            say("[ego] Existing vehicle retained. --spectator never removes actors.")
+    elif restore == "spectator":
+        say("[ego] --spectator selected. Automatic restoration disabled.")
+    else:
+        blueprint = carry_ego or request or preferred_blueprint(state_dir)
+        if not blueprint and restore == "last":
             raise RuntimeError("No confirmed vehicle history. Select a vehicle in the workstation first.")
-        say(f"[ego] Checking empty world before restoring {blueprint}.")
-        session, expected = restore_ego(session, key, blueprint, state_dir)
-        remember_blueprint(state_dir, blueprint)
+        if blueprint:
+            say(f"[ego] Checking empty world before restoring {blueprint}.")
+            try:
+                session, expected = restore_ego(session, key, blueprint, state_dir)
+            except EgoRestoreBlocked as exc:
+                if restore or carry_ego:
+                    raise
+                say(f"[ego] Automatic restore skipped. {exc} No vehicle created.")
+            else:
+                remember_blueprint(state_dir, blueprint)
+        else:
+            say("[ego] No confirmed vehicle history. Waiting for model selection.")
+    if expected is not None:
         problem = wait_for_routes("carla", session, version)
         if problem:
             raise RuntimeError(problem)
@@ -448,7 +464,7 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
         return
     url = platform.WORKSTATION + "/sim-workstation"
     if session and not session.get("connected"):
-        say("Select a vehicle in the workstation or use --restore-ego to restore the last verified model.")
+        say("Select a vehicle in the workstation when the world is idle.")
     say(f"Ready: {url}")
     if open_browser:
         webbrowser.open(url)
@@ -530,8 +546,11 @@ def main():
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
     parser.add_argument("--carla-version", choices=(*gateway.CARLA_VERSIONS, "0.9.16"),
                         help="require this engine; otherwise follow port 2000 or the saved cold-start preference")
-    parser.add_argument("--restore-ego", nargs="?", const="last", choices=("last", *EGO_MODELS),
-                        help="restore the last verified vehicle or an explicit model in an idle empty world")
+    vehicle = parser.add_mutually_exclusive_group()
+    vehicle.add_argument("--restore-ego", nargs="?", const="last", choices=("last", *EGO_MODELS),
+                         help="require a verified previous or explicit model in an idle empty world")
+    vehicle.add_argument("--spectator", action="store_true",
+                         help="skip automatic restoration of the last verified vehicle; retain existing actors")
     parser.add_argument("--switch-version", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--render", choices=tuple(gateway.RENDER_PROFILES),
                         help="engine render profile: low / medium / high / epic / cinematic "
@@ -541,6 +560,8 @@ def main():
         parser.error("--switch-version requires carla --carla-version and a normal startup")
     if args.restore_ego and (args.mode != "carla" or args.check or args.switch_version):
         parser.error("--restore-ego requires a normal workstation startup")
+    if args.spectator and (args.mode != "carla" or args.check):
+        parser.error("--spectator requires a workstation startup")
     # 在启动任何子进程之前把档位写进环境，网关进程会继承，重启引擎时保持一致。
     if args.render:
         os.environ["CARLA_RENDER_PROFILE"] = args.render
@@ -560,7 +581,8 @@ def main():
         return subprocess.call([local, __file__, *sys.argv[1:]])
     with runtime.startup_lock(state_dir):
         version = select_version(state_dir, requested, args.switch_version)
-        start(args.mode, python, None, state_dir, not args.no_browser, version, args.switch_version, args.restore_ego)
+        restore = "spectator" if args.spectator else args.restore_ego
+        start(args.mode, python, None, state_dir, not args.no_browser, version, args.switch_version, restore)
         if args.switch_version:
             preference = state_dir / "carla-version.json"
             temp = preference.with_suffix(".tmp")

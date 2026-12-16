@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 
 from application.task_app_service import TaskAppService
+from application.runtime.brake_pad import TRACK
 
 
 logger = logging.getLogger("aistar.backend.task_controller")
@@ -167,7 +168,21 @@ def _empty_world(deps, world, command):
         raise HTTPException(409, "指定车辆蓝图不可用，禁止回退到其他车型")
     if not all(state["enabled"].values()):
         raise HTTPException(409, "存在不支持的传感器，无法确认完整挂载")
-    points = world.get_map().get_spawn_points()
+    native_map = world.get_map()
+    points = native_map.get_spawn_points()
+    # The controlled straight has no town spawn order. Keep its drop point
+    # identical across engine builds, without changing other imported roads.
+    export = getattr(native_map, "to_opendrive", None)
+    if callable(export) and export() == TRACK:
+        waypoint = native_map.get_waypoint_xodr(7, -1, 20.)
+        if waypoint is None:
+            raise HTTPException(409, "制动场地缺少已核验的起点")
+        point = waypoint.transform
+        location = point.location
+        location.y = .5
+        location.z += .45
+        point.location = location
+        points = [point]
     if not points:
         raise HTTPException(409, "没有可用的车辆生成点")
     return state, matches[0], points

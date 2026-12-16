@@ -109,6 +109,8 @@ class RestoreTests(unittest.TestCase):
             (self.execution, {"inFlight": True}), (self.execution["mutationGate"], {"owned": True}),
             (self.execution["mutationGate"], {"safetyLatched": True}),
             (self.management, {"status": "failed", "runRecord": {"state": "FAILED", "gatewayOutcomeUnknown": True}}),
+            (self.management, {"status": "stopped", "runRecord": {"state": "STOPPED",
+                "gatewayExecution": {"pending": {"action": "stop"}}}}),
             (self.status, {"ego": {"id": 10}}), (self.status, {"autopilot_enabled": True}),
             (self.status["ai_loop"], {"enabled": True}), (self.status["safety"], {"emergency_stop": True}),
             (self.status["operation_queue"], {"pending_count": 1}), (self.status, {"connected_at": float("nan")}),

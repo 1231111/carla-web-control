@@ -6,13 +6,16 @@ import { recordLabels, searchKeys, useCatalogue } from '../../../app/stores/cata
 import BenchIcon from '../../../app/layout/BenchIcon.vue'
 import { runStateLabels } from '../../closed-loop/models/runtime'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
+import LiveCarlaControls from '../../live-engine/components/LiveCarlaControls.vue'
+import CarlaReplayViewer from '../../live-engine/components/CarlaReplayViewer.vue'
+import { controlSections, type ControlSection } from '../../live-engine/models/controlSections'
 import BenchViewport from './BenchViewport.vue'
 import BenchInspector from './BenchInspector.vue'
 import BenchDeck from './BenchDeck.vue'
 import BenchMonitor from './BenchMonitor.vue'
 import ParticipantChain from './ParticipantChain.vue'
 import BenchStatusPanel from './BenchStatusPanel.vue'
-import ClosedLoopView from '../../closed-loop/views/ClosedLoopView.vue'
+import BrakeTrial from './BrakeTrial.vue'
 import { sectionDestination } from '../../../app/layout/nav'
 import type { ExecutionMode } from '../../requirements/models/capabilityRegistry'
 
@@ -28,7 +31,29 @@ const monitor = ref<HTMLElement>()
 const dashboard = ref<HTMLElement>()
 const monitoring = computed(() => route.query.panel === 'monitor')
 const controlling = computed(() => route.query.panel === 'control')
+const replayId = computed(() => route.query.panel === 'replay' && typeof route.query.runId === 'string' ? route.query.runId.trim() : '')
+const replayLink = computed(() => app.run?.runId ? { path: '/', query: { panel: 'replay', runId: app.run.runId } } : '/scenario-editor?panel=replay')
+const reportLink = computed(() => sectionDestination('reports', undefined, replayId.value || app.run?.runId))
+const section = ref<ControlSection>('driving')
+const spawnTarget = ref<HTMLElement>()
+const trial = ref<HTMLElement>()
+const takeoverActive = ref(false), takeoverBlocked = ref(false), operationBlocked = ref(false), trialBusy = ref(false)
+const activeRun = computed(() => !!app.runState && ['INITIALIZING', 'READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(app.runState))
 const mode = ref<ExecutionMode>(route.query.mode === 'multi-vut' ? 'multi-vut' : 'single-ai')
+const single = computed(() => mode.value === 'single-ai')
+const manualLocked = computed(() => takeoverBlocked.value || trialBusy.value || !app.runState || activeRun.value
+  || !controlsMounted.value || live.wsState !== 'open')
+const controlsMounted = ref(false)
+watch([single, () => live.connected, controlling], ([enabled, connected, visible]) => {
+  if (enabled && (connected || visible)) controlsMounted.value = true
+}, { immediate: true })
+async function showTrial() {
+  if (document.fullscreenElement) await document.exitFullscreen()
+  const details = trial.value?.querySelector('details')
+  if (details) details.open = true
+  await nextTick()
+  trial.value?.scrollIntoView?.({ block: 'start' })
+}
 const source = computed(() => !live.status ? '等待真实会话状态' : live.status.connected ? '真实引擎会话' : '真实引擎未连接')
 const error = computed(() => {
   if (/Failed to fetch|NetworkError|Load failed/i.test(live.lastError)) return '暂时无法读取引擎状态，请检查仿真服务。'
@@ -41,8 +66,8 @@ const task = computed(() => catalogue.tasks.items?.find(item => app.run && item.
 const map = computed(() => { const raw = String(live.status?.connected && live.status.current_map || '').split('/').pop() || ''; return !raw ? '地图待核验' : /town/i.test(raw) ? '城镇道路场景' : '仿真道路场景' })
 const vehicle = computed(() => {
   const type = live.status?.connected && live.status.ego?.type
-  if (!type) return '车型待核验'
-  return type === 'vehicle.tesla.model3' ? '纯电轿车' : type === 'vehicle.nissan.patrol' ? '越野型多用途车' : '仿真车辆'
+  if (!type) return live.connected && live.status?.ego === null ? '尚未创建自车' : '车型待核验'
+  return type === 'vehicle.tesla.model3' ? 'Model 3' : type === 'vehicle.nissan.patrol' ? 'Patrol' : '仿真车辆'
 })
 const model = computed(() => {
   if (!app.run) return '暂无运行绑定'
@@ -57,22 +82,25 @@ function onShortcut(event: KeyboardEvent) {
   if (event.altKey || event.ctrlKey || event.metaKey || event.isComposing || event.repeat || event.defaultPrevented) return
   if ((event.target as HTMLElement)?.closest?.('input,textarea,select,[contenteditable],[role="dialog"]')) return
   if (event.key.toLowerCase() === 'f') void viewport.value?.fullscreen()
-  else if (event.key.toLowerCase() === 'r') void router.push('/reports')
+  else if (event.key.toLowerCase() === 'r') void router.push(reportLink.value)
   else if (event.key === 'Escape' && !document.fullscreenElement) {
     if (inspector.value) inspector.value = false
-    else if (monitoring.value || controlling.value) void router.push('/')
+    else if (monitoring.value || controlling.value || replayId.value) void router.push('/')
     else sensors.value = false
   }
 }
 async function showMonitor(open: boolean) {
   await nextTick()
-  if (open) monitor.value?.scrollIntoView?.({ block: 'nearest' })
+  if (open) monitor.value?.scrollIntoView?.({ block: 'start' })
   else dashboard.value?.scrollTo?.({ top: 0 })
 }
-watch([monitoring, controlling], ([monitorOpen, controlOpen]) => showMonitor(monitorOpen || controlOpen))
+watch(controlling, open => { if (open) section.value = 'driving' })
+watch([monitoring, controlling, replayId], ([monitorOpen, controlOpen, replay]) => showMonitor(monitorOpen || controlOpen || !!replay))
+watch(() => route.hash, value => { if (value === '#brake-trial') void showTrial() })
 onMounted(() => {
   catalogue.refresh()
-  if (monitoring.value || controlling.value) void showMonitor(true)
+  if (route.hash === '#brake-trial') void showTrial()
+  else if (monitoring.value || controlling.value || replayId.value) void showMonitor(true)
   window.addEventListener('keydown', onShortcut)
 })
 onBeforeUnmount(() => {
@@ -86,7 +114,8 @@ onBeforeUnmount(() => {
     <div class="console">
       <p v-if="error" class="error" role="status">{{ error }}</p>
       <div class="console-grid" :class="{ inspect: inspector }">
-        <BenchViewport ref="viewport" :sensors="sensors" @close-sensors="sensors = false">
+        <BenchViewport ref="viewport" :sensors="sensors" @close-sensors="sensors = false"
+          :single="single" :locked="manualLocked" @active="takeoverActive = $event">
           <template #hud>
             <div class="hud-session">
               <RouterLink class="session" :to="task ? { path: '/tasks', query: { select: task.id } } : '/tasks'">
@@ -97,31 +126,49 @@ onBeforeUnmount(() => {
               <div class="hud-status">
                 <RouterLink class="run" :class="{ active: app.runState === 'RUNNING' }" :to="monitoring ? '/' : '/?panel=monitor'">{{ run }}</RouterLink>
                 <span>{{ live.connected ? '引擎已连接' : '引擎未连接' }}</span>
+                <span v-if="live.connected && live.status?.ego?.id" data-testid="bench-ego-readback">{{ vehicle }} · 自车 #{{ live.status.ego.id }}</span>
+                <span v-else-if="live.connected && live.status?.ego === null">未创建自车</span>
                 <span>帧 #{{ live.status?.connected ? live.status.frame_id ?? '—' : '—' }}</span>
               </div>
               <div class="hud-actions">
                 <button class="tool" :aria-expanded="inspector" @click="inspector = !inspector">检查器</button>
                 <button class="tool" :aria-expanded="sensors" data-testid="toggle-sensors" @click="sensors = !sensors">传感器小窗</button>
+                <button v-if="single" type="button" class="tool primary" data-testid="open-brake-trial" @click="showTrial">单车制动测试 ↓</button>
                 <button class="tool" aria-label="全屏视口" title="全屏视口 (F)" @click="viewport?.fullscreen()"><BenchIcon name="fullscreen" />全屏</button>
               </div>
             </div>
           </template>
-          <BenchDeck :vehicle="vehicle" :map="map" :model="model" @mode-change="mode = $event" />
+          <div v-show="single && !controlling" ref="spawnTarget" class="spawn-target" />
+          <BenchDeck :inert="trialBusy || takeoverActive || operationBlocked" :vehicle="vehicle" :map="map" :model="model" @mode-change="mode = $event" />
         </BenchViewport>
         <BenchInspector v-if="inspector" @collapse="inspector = false" />
+      </div>
+      <div v-if="single" id="brake-trial" ref="trial">
+        <BrakeTrial :locked="takeoverActive || operationBlocked" @busy="trialBusy = $event" />
       </div>
       <BenchStatusPanel :mode="mode" :vehicle="vehicle" />
       <div class="chain-wrap"><ParticipantChain :mode="mode" /></div>
       <nav class="session-info" aria-label="仿真工具">
         <RouterLink :to="monitoring ? '/' : '/?panel=monitor'" :aria-expanded="monitoring"><BenchIcon name="activity" />{{ monitoring ? '收起监控' : '运行监控' }}</RouterLink>
-        <RouterLink :to="controlling ? '/' : '/?panel=control'" :aria-expanded="controlling"><BenchIcon name="refresh" />{{ controlling ? '收起运行控制' : '运行控制' }}</RouterLink>
+        <RouterLink v-if="single" :to="controlling ? '/' : '/?panel=control'" :aria-expanded="controlling"><BenchIcon name="refresh" />{{ controlling ? '收起运行控制' : '运行控制' }}</RouterLink>
         <RouterLink to="/scenario-editor"><BenchIcon name="scene" />场景编辑</RouterLink>
-        <RouterLink to="/scenario-editor?panel=replay"><BenchIcon name="monitor" />回放分析</RouterLink>
-        <RouterLink to="/reports"><BenchIcon name="data" />报告与证据</RouterLink>
+        <RouterLink :to="replayLink"><BenchIcon name="monitor" />回放分析</RouterLink>
+        <RouterLink :to="reportLink"><BenchIcon name="data" />报告与证据</RouterLink>
         <RouterLink to="/resources">资源监控 ↗</RouterLink>
       </nav>
-      <div v-if="monitoring" ref="monitor" class="monitor"><BenchMonitor /></div>
-      <div v-if="controlling" ref="monitor" class="monitor"><ClosedLoopView embedded /></div>
+      <div ref="monitor">
+        <div v-if="monitoring" class="monitor"><BenchMonitor /></div>
+        <CarlaReplayViewer v-if="replayId" :key="replayId" :run-id="replayId" @close="router.push('/')" />
+        <div v-if="controlsMounted" v-show="single && controlling" class="monitor">
+          <nav class="hud-actions" aria-label="运行控制">
+            <button v-for="tab in controlSections" :key="tab.id" class="tool" type="button" :aria-pressed="section === tab.id"
+              @click="section = tab.id">{{ tab.label }}</button>
+          </nav>
+          <LiveCarlaControls :section="section" :visible="single && controlling" :takeover-active="takeoverActive || trialBusy"
+            :spawn-target="controlling ? null : spawnTarget" :spawn-locked="activeRun || !app.runState || !single"
+            @takeover-blocked="takeoverBlocked = $event" @operation-blocked="operationBlocked = $event" />
+        </div>
+      </div>
     </div>
     <section class="overview" aria-label="业务记录概览">
       <RouterLink v-for="key in counts" :key="key" :to="sectionDestination(key, undefined)" :data-testid="'overview-' + key">
@@ -153,7 +200,10 @@ onBeforeUnmount(() => {
 .tool { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; cursor: pointer; background: transparent;
   color: #cfe0d4; font-size: 12px; font-weight: 550; text-shadow: inherit; }
 .tool:hover, .run:hover, .session:hover { color: var(--aw-color-primary); }
-.tool[aria-expanded=true] { color: var(--aw-color-primary); font-weight: 700; }
+.tool[aria-expanded=true], .tool[aria-pressed=true], .tool.primary { color: var(--aw-color-primary); font-weight: 700; }
+.monitor nav { margin-bottom: 12px; }
+.spawn-target { position: absolute; left: 16px; bottom: 80px; z-index: 6; max-width: calc(100% - 32px); max-height: calc(100% - 200px); overflow: auto; }
+.spawn-target:empty { display: none; }
 .tool:disabled { opacity: .6; cursor: wait; }
 .console-grid { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr); }
 .console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(280px, 20vw, 320px); }

@@ -36,6 +36,26 @@ function taskRouter() {
 }
 
 describe('测试计划与任务独立页面', () => {
+  it('单车制动任务只从已归档的完整 Run 进入复测，不触发普通任务提交或重试', async () => {
+    const router = taskRouter()
+    await router.push('/tasks?select=task-1')
+    const task = fakeTestTask({ executionConfig: { executionTarget: 'carla-gateway', mode: 'single-ai',
+      brakeTest: { schemaVersion: 'aw-hil.stop-test/1', baselineRunId: 'run-A' } } })
+    task.aggregation.runs.push({ runId: 'run-B', state: 'STOPPED', dataStatus: 'complete' },
+      { runId: 'run-C', state: 'STOPPED', dataStatus: 'incomplete' })
+    vi.mocked(api.listTestTasks).mockResolvedValueOnce({ testTasks: [task] })
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('a[href="/reports?runId=run-A"]').text()).toBe('查看基准报告')
+    expect(wrapper.get('a[href="/?panel=replay&runId=run-B"]').text()).toBe('查看回放')
+    expect(wrapper.get('a[href="/?baselineRunId=run-B#brake-trial"]').text()).toBe('从本次复测')
+    expect(wrapper.find('a[href="/?baselineRunId=run-C#brake-trial"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tasks-submit"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="tasks-retry"]').exists()).toBe(false)
+    expect(api.submitTestTask).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('项目筛选可通过地址复用至计划，Run 可定位报告与原始数据', async () => {
     const router = taskRouter()
     await router.push('/tasks?projectId=proj-1')

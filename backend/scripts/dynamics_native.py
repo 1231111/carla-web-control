@@ -23,23 +23,15 @@ else:
     from dynamics_steering import diagnostic_gain
     from vehicle_physics_profile import axle_span
 
+if __package__ == "backend.scripts":
+    from ..application.runtime.brake_pad import TRACK
+else:
+    if not __package__:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from application.runtime.brake_pad import TRACK
+
 DT = host.DT
 LIVE = (2000, 8000, 8001, 5173)
-TRACK = """<?xml version="1.0" encoding="UTF-8"?>
-<OpenDRIVE>
-  <header revMajor="1" revMinor="4" name="AW-HIL isolated dynamics pad" version="1.00"
-          date="2026-12-14" north="100" south="-100" east="1200" west="0"/>
-  <road name="Test pad" length="1200" id="7" junction="-1">
-    <type s="0" type="rural"><speed max="80" unit="km/h"/></type>
-    <planView><geometry s="0" x="0" y="0" hdg="0" length="1200"><line/></geometry></planView>
-    <elevationProfile><elevation s="0" a="0" b="0" c="0" d="0"/></elevationProfile>
-    <lanes><laneSection s="0">
-      <left><lane id="1" type="driving" level="false"><width sOffset="0" a="100" b="0" c="0" d="0"/></lane></left>
-      <center><lane id="0" type="none" level="false"/></center>
-      <right><lane id="-1" type="driving" level="false"><width sOffset="0" a="100" b="0" c="0" d="0"/></lane></right>
-    </laneSection></lanes>
-  </road>
-</OpenDRIVE>"""
 
 
 def check(value, message):

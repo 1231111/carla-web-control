@@ -247,12 +247,72 @@ class OneClickTests(unittest.TestCase):
         restore.assert_not_called()
         self.assertEqual(ready("patrol"), self.session)
         restore.assert_called_with(empty, self.key, "vehicle.nissan.patrol", self.directory)
-        self.assertEqual(ready(), empty)
+        restore.reset_mock()
+        self.assertEqual(ready(), self.session)
+        restore.assert_called_once_with(empty, self.key, "vehicle.nissan.patrol", self.directory)
         self.assertEqual(ready("last"), self.session)
         restore.assert_called_with(empty, self.key, "vehicle.nissan.patrol", self.directory)
         self.assertEqual(ready(carry="vehicle.tesla.model3"), self.session)
         restore.assert_called_with(empty, self.key, "vehicle.tesla.model3", self.directory)
         app.verify_vehicle.assert_called_with(self.session, {"camera": {}})
+
+    def test_spectator_prevents_restore_even_when_carrying_a_confirmed_vehicle(self):
+        empty = {**self.session, "connected": False, "source": {**self.session["source"], "egoId": None}}
+        app.remember_blueprint(self.directory, "vehicle.tesla.model3")
+        restore = self.mock(app, "restore_ego")
+        for current in (empty, self.session):
+            result = app.ready_vehicle(current, self.directory, self.key, "0.9", "spectator", "vehicle.nissan.patrol")
+            self.assertEqual(current, result)
+            app.verify_vehicle.assert_called_with(current, None)
+        restore.assert_not_called()
+        self.assertEqual(app.preferred_blueprint(self.directory), "vehicle.tesla.model3")
+
+    def test_no_auto_model_guess_and_unconfirmed_restore_never_repeats(self):
+        empty = {**self.session, "connected": False, "source": {**self.session["source"], "egoId": None}}
+        restore = self.mock(app, "restore_ego")
+        self.assertEqual(app.ready_vehicle(empty, self.directory, self.key, "0.9", None, None), empty)
+        (self.directory / "ego-restore-42.json").write_text("{}", encoding="utf-8")
+        for mode in (None, "spectator", "model3"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(RuntimeError, "Unresolved ego restore journal"):
+                app.ready_vehicle(empty, self.directory, self.key, "0.9", mode, None)
+        restore.assert_not_called()
+
+    def test_default_reuses_model_across_families_and_rechecks_routes(self):
+        self.running[2000] = {2000}
+        empty = {**self.session, "connected": False, "source": {**self.session["source"], "egoId": None}}
+        app.remember_blueprint(self.directory, "vehicle.tesla.model3")
+        restore = self.mock(app, "restore_ego", return_value=(self.session, {"camera": {}}))
+        for family, rpc in (("0.9", "0.9.16"), ("1.0", "1.0")):
+            with self.subTest(version=family):
+                app.gateway_family.return_value = family
+                app.runtime.get_json.return_value = {"serverVersion": rpc}
+                restore.reset_mock()
+                result = app.ready_vehicle(empty, self.directory, self.key, family, None, None)
+                self.assertEqual(result, self.session)
+                app.ready_vehicle(result, self.directory, self.key, family, None, None)
+                restore.assert_called_once_with(empty, self.key, "vehicle.tesla.model3", self.directory)
+                self.routes.assert_called_with("carla", self.session["gatewayId"], require_ego=True, expected_world="42")
+
+    def test_auto_restore_only_skips_verified_prewrite_block_not_uncertain_write_or_explicit_failure(self):
+        empty = {**self.session, "connected": False, "source": {**self.session["source"], "egoId": None}}
+        app.remember_blueprint(self.directory, "vehicle.tesla.model3")
+        restore = self.mock(app, "restore_ego", side_effect=app.EgoRestoreBlocked("Safety lock"))
+        self.assertEqual(app.ready_vehicle(empty, self.directory, self.key, "0.9", None, None), empty)
+        with self.assertRaisesRegex(RuntimeError, "Safety lock"):
+            app.ready_vehicle(empty, self.directory, self.key, "0.9", "last", None)
+        restore.side_effect = RuntimeError("Unknown outcome")
+        with self.assertRaisesRegex(RuntimeError, "Unknown outcome"):
+            app.ready_vehicle(empty, self.directory, self.key, "0.9", None, None)
+        self.assertEqual(app.preferred_blueprint(self.directory), "vehicle.tesla.model3")
+
+    def test_spectator_and_restore_cli_are_exclusive_and_never_write_on_check(self):
+        self.mock(app, "start")
+        self.mock(app, "check")
+        for flags in (["--spectator", "--restore-ego"], ["--spectator", "--check"], ["carla-only", "--spectator"]):
+            with self.subTest(flags=flags), patch.object(app.sys, "argv", ["start_all.py", *flags]), self.assertRaises(SystemExit):
+                app.main()
+        app.start.assert_not_called()
+        app.check.assert_not_called()
 
     def test_other_engine_uses_own_sdk_and_preserves_existing_ego(self):
         self.mock(app.gateway, "engine_command", return_value=[str(self.home / "CarlaUE4.exe")])

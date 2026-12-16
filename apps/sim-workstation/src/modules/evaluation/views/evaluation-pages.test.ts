@@ -24,6 +24,26 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('测评独立页面', () => {
+  it('保留总体结论并隔离不属于所选 Run 的制动报告', async () => {
+    const item = fakeEvaluation({ runId: 'run-A', emergencyStop: {
+      runId: 'run-A', controller: 'carla-emergency-stop/v1', productionAccepted: false,
+      accuracy: 'missing-independent-reference', status: 'incomplete', reason: '碰撞证据缺失', curve: [],
+    } })
+    const other = { ...item, runId: 'run-B', id: 'other' }
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [item, other] })
+    const wrapper = mount(EvaluationView, { props: { section: 'results' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation(item.id)
+    await flushPromises()
+    expect(wrapper.get('[data-testid="brake-report"]').text()).toContain('碰撞证据缺失')
+    expect(wrapper.text()).toContain('总体结论')
+    useEvaluationStore().selectEvaluation(other.id)
+    await flushPromises()
+    expect(wrapper.find('[data-testid="brake-report"]').exists()).toBe(false)
+    expect(wrapper.text()).toContain('制动报告缺少与当前 Run 一致的证据')
+    wrapper.unmount()
+  })
+
   it('未改变激光雷达输入的脏污故障不能被报告为已生效', async () => {
     const item = fakeEvaluation({ sensorFaultCoverage: {
       plan: { schemaVersion: 'aw-hil.sensor-fault/1', kind: 'lidar', effect: 'soiling',

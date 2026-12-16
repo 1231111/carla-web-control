@@ -287,11 +287,43 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(legacy.target, 1630.0)
 
     def test_invalid_v2_resource_rejected_before_mutation(self):
-        for params in ({"massKg": -1}, {"unknown": 1}, "not-a-dict"):
+        for params in ({}, {"massKg": -1}, {"unknown": 1}, "not-a-dict",
+                       {"wheels": [{"position": "FL"}]},
+                       {"wheels": [{"position": "FL", "springRate": 1, "radiusM": .35}]}):
             with self.subTest(params=params):
                 with self.assertRaises(ExecutionNotApplied):
                     prepare(v2_resource(params), self.ego)
         self.assertFalse(self.ego.writes)
+
+    def test_legacy_sdk_units_and_field_names_are_symmetric(self):
+        store = self.ego.store
+        del store.gear_change_time, store.use_automatic_gears
+        store.gear_switch_time, store.use_gear_autobox = .3, True
+        for w in store.wheels:
+            del w.wheel_index, w.friction_force_multiplier, w.wheel_radius, w.max_hand_brake_torque
+            w.radius, w.tire_friction, w.max_handbrake_torque = 33., 2., 1500.
+        params = {"gearChangeTimeS": .4, "useAutomaticGears": False, "wheels": [
+            {"position": "RR", "radiusM": .35, "frictionMultiplier": 1.8, "maxHandbrakeTorqueNm": 1200.}]}
+        tx = prepare(v2_resource(params), self.ego)
+        receipt = tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(receipt["readbackParams"], params)
+        self.assertEqual(self.ego.store.wheels[3].radius, 35.)
+        self.assertEqual(self.ego.store.wheels[0].radius, 33.)
+        tx.verify(self.ego)
+        restored = tx.restore(self.ego, self.guard, self.advance)
+        self.assertEqual(restored["readbackParams"], receipt["beforeParams"])
+        self.assertEqual(self.ego.store.wheels[3].radius, 33.)
+
+    def test_chaos_peak_uses_max_torque_and_preserves_torque_curve(self):
+        self.ego.store.max_torque = 300.
+        before = [(p.x, p.y) for p in self.ego.store.torque_curve]
+        tx = prepare(v2_resource({"maxTorqueNm": 630.}), self.ego)
+        receipt = tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(receipt["beforeParams"], {"maxTorqueNm": 300.})
+        self.assertEqual(self.ego.store.max_torque, 630.)
+        self.assertEqual([(p.x, p.y) for p in self.ego.store.torque_curve], before)
+        tx.restore(self.ego, self.guard, self.advance)
+        self.assertEqual(self.ego.store.max_torque, 300.)
 
     def test_no_resource_returns_none(self):
         self.assertIsNone(prepare_dynamics({}, {"snapshot": {}}, self.ego))

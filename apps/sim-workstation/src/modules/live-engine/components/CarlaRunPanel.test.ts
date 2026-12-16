@@ -54,6 +54,32 @@ beforeEach(() => {
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers() })
 
 describe('统一CARLA Run真实确认工作流', () => {
+  it('专项制动只显示对账、停止和释放，通用算法菜单排除专用控制器', async () => {
+    const params = { runtime: 'carla-emergency-stop/v1' }
+    const active = { ...record('RUNNING', true), executionBinding: { algorithm: { snapshot: { params } } } }
+    const panel = await setup(active)
+    expect(panel.get('[data-testid=run-dedicated-brake] a').attributes('href')).toBe('/#brake-trial')
+    for (const key of ['capture', 'create', 'initialize', 'start', 'pause', 'resume', 'step', 'advance', 'baseline-loop']) {
+      expect(panel.find(`[data-testid=run-${key}]`).exists()).toBe(false)
+    }
+    expect(panel.get('[data-testid=run-stop]').attributes('disabled')).toBeUndefined()
+    expect(panel.get('[data-testid=run-reconcile]').attributes('disabled')).toBeUndefined()
+    expect(panel.get('[data-testid=run-release]').attributes('disabled')).toBeDefined()
+    vi.mocked(api.listRunAlgorithms).mockResolvedValue({ algorithms: [algorithm(), { ...algorithm(), id: 'dedicated', params }] } as any)
+    const fresh = await setup()
+    expect(fresh.find('[value="dedicated@v1"]').exists()).toBe(false)
+    expect(fresh.find('[value="pid@v1"]').exists()).toBe(true)
+  })
+  it('接管期间阻断初始化和常规推进，停止和只读对账仍可用', async () => {
+    const panel = await setup(record('RUNNING', true))
+    await panel.setProps({ locked: true })
+    for (const key of ['pause', 'advance', 'baseline-loop']) {
+      expect(panel.get(`[data-testid=run-${key}]`).attributes('disabled')).toBeDefined()
+    }
+    expect(panel.get('[data-testid=run-stop]').attributes('disabled')).toBeUndefined()
+    expect(panel.get('[data-testid=run-reconcile]').attributes('disabled')).toBeUndefined()
+    expect(api.gatewayRunAction).not.toHaveBeenCalled()
+  })
   const faultPlan = { schemaVersion: 'aw-hil.sensor-fault/1', kind: 'lidar', effect: 'freeze', startStep: 2, length: 1 }
   const coverage = { plan: faultPlan, planSha256: '1'.repeat(64), evidenceSha256: '2'.repeat(64),
     status: 'verified', scheduledSteps: 1, reachedSteps: 1, observedSteps: 1, missingSteps: 0, changedSteps: 1,

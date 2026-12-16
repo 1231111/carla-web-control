@@ -17,6 +17,7 @@ import threading
 import time
 
 from .execution_kernel import ExecutionError, ExecutionNotApplied, ExecutionRolledBack
+from .emergency_stop import EmergencyStop, RUNTIME as BRAKE_TRIAL_RUNTIME
 from .native_dynamics import prepare_dynamics
 from .simulation_runtime import SimulationRuntime, compile_scene
 from .sensor_fault import prepare_fault
@@ -162,7 +163,8 @@ class CarlaRuntimeProvider:
     @property
     def algorithm_stop_required(self):
         """An acknowledged braking step can still lock further advances."""
-        return self._sensor_algorithm_fault or self._brake_fault is not None or bool(self._mass and self._mass.drift)
+        return (self._sensor_algorithm_fault or self._brake_fault is not None or bool(self._mass and self._mass.drift)
+                or isinstance(self._baseline, EmergencyStop) and self._baseline.terminal)
 
     def close_idle_transport(self):
         """Kernel owns the idle command slot. Leave world and evidence intact."""
@@ -170,10 +172,12 @@ class CarlaRuntimeProvider:
             self._sensor_algorithm.close()
 
     def capabilities(self):
+        collision = self._collision_evidence is not None and self._read_collision_source is not None
         return {"runLifecycle": True, "pause": True, "synchronousStep": True,
             "algorithmExecution": False, "rawRecording": False,
             "sensorRestAlgorithm": self._live_sensor_frames is not None,
-            "collisionEvidence": self._collision_evidence is not None and self._read_collision_source is not None}
+            "emergencyStop60": collision and self._traffic_backend is not None,
+            "collisionEvidence": collision}
 
     def _archive_call(self, operation, *args, **kwargs):
         """An archive failure must not change the outcome of a CARLA command."""
@@ -398,7 +402,7 @@ class CarlaRuntimeProvider:
     def _result(state, frame, simulation_time):
         return {"state": state, "frame": frame, "simulationTime": simulation_time, "controlPolicy": "external-step"}
 
-    def _start_collision_observation(self, runtime, binding, result):
+    def _collision_identity(self, runtime, binding):
         if self._collision_evidence is None or self._read_collision_source is None:
             return
         sensor = runtime.get("collisionSensor")
@@ -412,6 +416,13 @@ class CarlaRuntimeProvider:
         sensor_id = getattr(sensor, "id", None)
         if type(sensor_id) is not int or not 0 < sensor_id <= (1 << 32) - 1:
             return
+        return source, sensor_id
+
+    def _start_collision_observation(self, runtime, binding, result):
+        identity = self._collision_identity(runtime, binding)
+        if not identity:
+            return
+        source, sensor_id = identity
         self._collision_evidence.begin(binding, source, sensor_id, result["frame"], result["simulationTime"], DT)
         result["collisionSensorId"] = sensor_id
 
@@ -424,6 +435,7 @@ class CarlaRuntimeProvider:
             raise ExecutionNotApplied("provider_busy", "Native provider has an actual operation in flight")
         wrote = False
         initializing_baseline = None
+        advancing_trial = None
         sensor_algorithm_step = self._sensor_algorithm is not None and action in {"step", "advance"}
         stages = {} if sensor_algorithm_step else None
         started = previous_stage = time.perf_counter() if stages is not None else None
@@ -443,12 +455,14 @@ class CarlaRuntimeProvider:
                 # The native batch or clock may have advanced despite a lost reply.
                 # Never retry it. Submit a distinct stop before releasing this ticket.
                 simulation = self._simulation
-                if wrote and simulation and simulation.traffic:
-                    try:
-                        simulation.check()
-                        simulation.traffic.emergency_brake()
-                    except Exception:
-                        logger.exception("Traffic emergency stop not confirmed")
+                if wrote and simulation and (simulation.traffic or isinstance(self._baseline, EmergencyStop)
+                                             or isinstance(initializing_baseline, EmergencyStop)):
+                    if simulation.traffic:
+                        try:
+                            simulation.check()
+                            simulation.traffic.emergency_brake()
+                        except Exception:
+                            logger.exception("Traffic emergency stop not confirmed")
                     try:
                         simulation.scheduler.dispatch([(self._ego, self._control_factory(**FULL_BRAKE))])
                     except Exception:
@@ -465,6 +479,10 @@ class CarlaRuntimeProvider:
                     self._guard(binding, guard, ticket)
                 def current_owner():
                     self._guard(binding, guard, ticket)
+
+                def read_ego():
+                    snapshot = world.get_snapshot()
+                    return *_clock(snapshot), _recorded_ego(snapshot, ego.id)
 
                 def traffic_tick():
                     before_snap = world.get_snapshot()
@@ -483,6 +501,8 @@ class CarlaRuntimeProvider:
                     if (type(advanced) is not int or advanced != now_frame or old_frame + 1 != now_frame
                             or abs(now_sim - old_sim - DT) > 1e-6 or snapshot.find(ego.id) is None):
                         raise ExecutionError("invalid_preparation_tick", "Unexpected native preparation frame")
+                    if trial and not trial.control_readback(FULL_BRAKE)[1]:
+                        raise ExecutionError("brake_control_unconfirmed", "Native holding brake not confirmed")
                     return now_frame, now_sim
                 if action == "initialize":
                     required = {"mode", "snapshot", "snapshotHash", "algorithmSnapshot", "controlPolicy"}
@@ -510,16 +530,26 @@ class CarlaRuntimeProvider:
                                               plan, binding.get("trafficPlanHash"), snapshot=payload["snapshot"])
                     except ValueError as exc:
                         raise ExecutionNotApplied("invalid_traffic_plan", str(exc)) from exc
-                    carla, batch = self._traffic_backend() if plan else (None, None)
-                    if plan and (not callable(batch) or carla is None):
+                    algorithm = payload["algorithmSnapshot"]
+                    params = algorithm.get("params") if isinstance(algorithm.get("params"), dict) else {}
+                    needs_batch = bool(plan) or params.get("runtime") == BRAKE_TRIAL_RUNTIME
+                    carla, batch = self._traffic_backend() if needs_batch and self._traffic_backend else (None, None)
+                    if needs_batch and (not callable(batch) or carla is None):
                         raise ExecutionNotApplied("unsupported_traffic", "Native batch control unavailable")
                     simulation = SimulationRuntime(scene, world, current_owner, carla=carla, apply_batch=batch)
                     mass = prepare_dynamics(binding, payload, ego)
-                    algorithm = payload["algorithmSnapshot"]
-                    params = algorithm.get("params") if isinstance(algorithm.get("params"), dict) else {}
                     baseline = None
                     sensor_algorithm = None
-                    if params.get("runtime") == "carla-pid-baseline/v1":
+                    trial = None
+                    if params.get("runtime") == BRAKE_TRIAL_RUNTIME:
+                        source = self._collision_identity(runtime, binding)
+
+                        def collision_ready():
+                            return source is not None and self._collision_identity(self._runtime(), binding) == source
+
+                        initializing_baseline = trial = baseline = EmergencyStop(binding, payload, runtime, collision_ready)
+                        trial.check_parked(read_ego()[2])
+                    elif params.get("runtime") == "carla-pid-baseline/v1":
                         if self._baseline_factory is None:
                             raise ExecutionNotApplied("unsupported_algorithm", "The declared native PID baseline factory is not installed")
                         baseline = self._baseline_factory(world, ego, deepcopy(algorithm))
@@ -554,7 +584,7 @@ class CarlaRuntimeProvider:
                         receipt_size = len(json.dumps(provisional, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8"))
                     except (TypeError, ValueError, OverflowError, RecursionError) as error:
                         raise ExecutionNotApplied("invalid_preparation_result", "Preparation result is not finite JSON") from error
-                    if receipt_size + (16384 if mass else 0) + (8192 if plan else 0) > 65536:
+                    if receipt_size + (16384 if mass else 0) + (8192 if plan else 0) + (2048 if trial else 0) > 65536:
                         raise ExecutionNotApplied("preparation_result_too_large", "Prepared native result exceeds the bounded receipt size")
                     configured = self._copy_settings(before)
                     configured.synchronous_mode, configured.fixed_delta_seconds = True, DT
@@ -576,10 +606,14 @@ class CarlaRuntimeProvider:
                             self._participants.traffic_clock(world, True, lambda: self._guard(binding, guard, ticket))
                         if plan:
                             result.update(simulation.prepare_actors([ego], traffic_tick))
+                        if trial:
+                            result["emergencyStopPreparation"] = trial.prepare(mass_guard, preparation_frame, read_ego)
                         if mass:
                             mass_guard()
                             self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
                             result["dynamicsReceipt"] = mass.apply(ego, mass_guard, preparation_frame)
+                        if trial:
+                            trial.check_parked(read_ego()[2], at_start=True)
                         frame, sim = _clock(world.get_snapshot())
                     except Exception as failure:
                         if plan:
@@ -598,12 +632,20 @@ class CarlaRuntimeProvider:
                             self._saved_settings = self._world = self._ego = self._binding = self._simulation = None
                             wrote = False
                             raise ExecutionRolledBack(cleanup, traffic=True) from failure
-                        if not mass:
+                        if not mass and not trial:
                             raise
                         # Compensation must run inside the same mutation ticket, never
                         # as an independent cleanup job after the lease has expired.
                         try:
-                            restored = mass.restore(ego, mass_guard, preparation_frame, rollback=True)
+                            restored = None
+                            if trial and simulation.clock.uncertain:
+                                raise RuntimeError("Cannot compensate an unconfirmed preparation tick")
+                            if mass and (not trial or mass.original is not None):
+                                restored = mass.restore(ego, mass_guard, preparation_frame, rollback=True)
+                            if trial:
+                                trial.rollback(mass_guard, preparation_frame, read_ego)
+                                if not trial.control_readback(FULL_BRAKE)[1]:
+                                    raise RuntimeError("Cannot release without confirming the holding brake")
                             if self._participants is not None:
                                 self._participants.traffic_clock(world, False, lambda: self._guard(binding, guard, ticket))
                             mass_guard()
@@ -615,6 +657,9 @@ class CarlaRuntimeProvider:
                             raise ExecutionError("dynamics_restore_unconfirmed", "Vehicle or world rollback is unconfirmed") from recovery
                         self._saved_settings = self._world = self._ego = self._binding = self._simulation = None
                         wrote = False
+                        if restored is None:
+                            raise ExecutionNotApplied("brake_preparation_rolled_back",
+                                                      "Brake trial failed its guarded preparation checks") from failure
                         raise ExecutionRolledBack(restored) from failure
                     self._mass = mass
                     self._last_frame, self._last_sim, self._phase = frame, sim, "READY"
@@ -662,6 +707,11 @@ class CarlaRuntimeProvider:
                     self._owned_settings(world)
                 if self._mass and action in {"start", "resume"}:
                     self._mass.verify(ego)
+                trial = self._baseline if isinstance(self._baseline, EmergencyStop) else None
+                if trial and action == "start":
+                    trial.check_parked(read_ego()[2], at_start=True)
+                if trial and action in {"pause", "resume", "step"}:
+                    raise ExecutionNotApplied("brake_trial_continuous_only", "Stop the continuous brake trial to interrupt")
                 mark("admissionAndSettingsMs")
                 if (action in {"resume", "step", "advance"} and self._collision_evidence is not None
                         and self._collision_evidence.stop_required()):
@@ -676,7 +726,14 @@ class CarlaRuntimeProvider:
                     mark("inputSnapshotMs")
                     if frame != self._last_frame or abs(sim - self._last_sim) > 1e-6:
                         raise ExecutionNotApplied("foreign_tick", "Another world tick occurred outside this explicit execution")
-                    if self._baseline is not None:
+                    if trial:
+                        advancing_trial = trial
+                        algorithm_step = trial.step(frame, sim, _recorded_ego(before_tick, ego.id))
+                        self._owned_settings(world)
+                        current_frame, current_sim = _clock(world.get_snapshot())
+                        if current_frame != frame or abs(current_sim - sim) > 1e-6:
+                            raise ExecutionNotApplied("foreign_tick", "Native clock changed during brake observation")
+                    elif self._baseline is not None:
                         algorithm_step = self._baseline.step()
                     elif self._sensor_algorithm is not None:
                         if not self._sensor_primed:
@@ -769,6 +826,13 @@ class CarlaRuntimeProvider:
                     if algorithm_step is not None:
                         if hasattr(self._baseline, "confirm_control"):
                             self._baseline.confirm_control(algorithm_step)
+                        if trial:
+                            point = algorithm_step["observation"]["emergencyStop"]
+                            if not recorded_frame["ego"] and point["phase"] != "safe-stop":
+                                trial.terminal = True
+                                point.update(phase="safe-stop", reason="native-ego-unconfirmed")
+                            if point["phase"] == "safe-stop":
+                                self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
                         policy = algorithm_step["observation"].get("brakePluginPolicy") or {}
                         if policy.get("state") == "safe-stop":
                             self._brake_fault = policy
@@ -810,7 +874,7 @@ class CarlaRuntimeProvider:
                     simulation.clock.configure(self._saved_settings)
                     if not _settings_equal(self._saved_settings, world.get_settings()):
                         raise ExecutionError("settings_restore_unconfirmed", "Native settings restoration is not confirmed")
-                    result = self._result(target, self._last_frame, self._last_sim) if restored or traffic_end else self._result(target, *_clock(world.get_snapshot()))
+                    result = self._result(target, self._last_frame, self._last_sim) if restored or traffic_end or trial else self._result(target, *_clock(world.get_snapshot()))
                     result.update(traffic_end)
                     if restored:
                         result["dynamicsReceipt"] = restored
@@ -876,6 +940,10 @@ class CarlaRuntimeProvider:
                 self._phase = target
                 return result
         except BaseException as error:
+            if advancing_trial:
+                # A sampled decision advanced controller state. Never retry it
+                # against the same input frame, even on a rejected admission.
+                advancing_trial.terminal = True
             if self._sensor_algorithm is not None:
                 self._sensor_algorithm.close()
             if callable(getattr(initializing_baseline, "close", None)):

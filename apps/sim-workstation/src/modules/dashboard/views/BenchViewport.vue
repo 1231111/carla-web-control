@@ -1,13 +1,17 @@
 <script setup lang="ts">
-import { defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import LiveDrivingViewport from '../../live-engine/components/LiveDrivingViewport.vue'
 import LiveSensorPanel from '../../live-engine/components/LiveSensorPanel.vue'
-import { formatDrivingValue } from '../../live-engine/models/presentation/drivingMetrics.mjs'
+import ManualTakeover from '../../live-engine/components/ManualTakeover.vue'
+import type { ManualSteeringDisplay } from '../../live-engine/services/keyboardDriving'
 const LiveLidarViewport = defineAsyncComponent(() => import('../../live-engine/components/LiveLidarViewport.vue'))
-withDefaults(defineProps<{ sensors?: boolean }>(), { sensors: false })
-const emit = defineEmits<{ 'close-sensors': [] }>()
+const props = withDefaults(defineProps<{ sensors?: boolean; single?: boolean; locked?: boolean }>(), { sensors: false })
+const emit = defineEmits<{ 'close-sensors': []; active: [value: boolean] }>()
 const live = useLiveEngineStore()
+const manualSteering = ref<ManualSteeringDisplay | null>(null)
+const showManual = computed(() => props.single && live.connected && !!live.status?.ego?.id)
+watch(showManual, show => { if (!show) { manualSteering.value = null; emit('active', false) } })
 const viewport = ref<HTMLElement>()
 const error = ref('')
 async function fullscreen() {
@@ -22,16 +26,13 @@ defineExpose({ fullscreen })
 </script>
 <template>
   <div ref="viewport" class="viewport" data-testid="bench-viewport">
-    <LiveDrivingViewport preview :status="live.vehicleStatus || live.status" :telemetry="live.telemetry"
+    <LiveDrivingViewport :preview="!live.connected || !live.status?.ego?.id" :manual-steering="manualSteering"
+      :status="live.vehicleStatus || live.status" :telemetry="live.telemetry"
       :sensor-feed="live.sensorFeed" :connected="live.connected" :status-received-at-ms="live.vehicleReceivedAtMs || live.statusReceivedAtMs"
       :telemetry-received-at-ms="live.telemetryReceivedAtMs">
-      <template #preview="{ metrics, spectator }">
-        <div v-if="!spectator" class="hud">
-          <div><small>EGO SPEED</small><b>{{ formatDrivingValue(metrics.speedKmh) }}</b> km/h</div>
-          <div><small>STEER</small><b>{{ formatDrivingValue(metrics.steeringInput, 2) }}</b></div>
-          <div><small>BRAKE</small><b>{{ metrics.brakeInput == null ? '--' : Math.round(metrics.brakeInput * 100) }}</b> %</div>
-          <span v-if="metrics.retained">{{ metrics.displayStatus }}</span>
-        </div>
+      <template v-if="showManual" #takeover>
+        <ManualTakeover :locked="locked" :status="live.status" :sensor-feed="live.sensorFeed"
+          @active="emit('active', $event)" @steering="manualSteering = $event" />
       </template>
     </LiveDrivingViewport>
     <div v-if="!live.connected" class="waiting" data-testid="viewport-waiting">
@@ -66,7 +67,9 @@ defineExpose({ fullscreen })
 .viewport .live-driving, .point-cloud, .sensor-strip :deep(.live-sensor-card) {
   min-width: 0; min-height: 0; overflow: hidden; }
 .hud-overlay { position: absolute; top: 14px; left: 16px; z-index: 5; max-width: calc(100% - 220px); }
-.viewport .live-driving { }
+.viewport :deep(.spectator-label) { top: 48px; left: auto; right: 14px; }
+.viewport :deep(.driving-hud) { top: auto; bottom: 74px; }
+.viewport :deep(.driver-takeover-slot) { max-height: calc(100% - 130px); }
 /* 传感器默认收起；展开为视口右下悬浮磨砂面板，覆盖一角，不在视口下方占整排 */
 .sensor-strip { position: absolute; right: 14px; bottom: 72px; z-index: 7;
   width: min(920px, calc(100% - 28px)); max-height: calc(100% - 150px); overflow: auto;
@@ -103,23 +106,12 @@ defineExpose({ fullscreen })
 .viewport :deep(.camera-modes) { background: transparent; border: 0; padding: 0; gap: 12px; text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
 .viewport :deep(.camera-modes button) { color: #e6ece8; }
 .viewport :deep(.camera-modes button[aria-pressed=true]) { background: transparent; color: var(--aw-color-primary); font-weight: 700; }
-.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 118px; }
+.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 74px; left: auto; right: 14px; }
 .viewport :deep(.live-driving) { background: radial-gradient(ellipse at center, rgb(38 54 47 / 55%), rgb(13 17 18 / 30%) 82%); }
 .viewport :deep(.camera-symbol) { color: var(--aw-color-primary); }
 .viewport :deep(.camera-empty) { color: var(--aw-color-text-secondary); }
 /* 未连接等待层已给出状态文案，内层空态不再重复透出 */
 .viewport:has(.waiting) :deep(.camera-empty) { visibility: hidden; }
-.map, .hud { pointer-events: none; position: absolute; left: 16px; padding: 0; font-size: 11px; color: #d5ded8;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 85%), 0 0 22px rgb(0 0 0 / 55%); }
-.map { top: 10px; max-width: min(280px, calc(100% - 165px)); }
-.map strong, .map span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.map strong { font-size: 13px; color: #fff; margin: 2px 0; }
-.hud { bottom: 74px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
-  align-items: center; font-variant-numeric: tabular-nums; }
-.hud b { font: 600 22px var(--bench-mono); color: #fff; line-height: 1.18; }
-.hud span { color: #ffce8a; }
-small { display: block; color: #9fb0a6; font: 10px/1.5 var(--bench-mono); letter-spacing: .14em; }
-.viewport :deep(.live-driving:has(.retained-image) .hud) { bottom: 108px; }
 .waiting { position: absolute; inset: 0;
   display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px 20px 88px;
   background: radial-gradient(ellipse at center, rgb(53 208 127 / 10%), transparent 62%); }
@@ -136,8 +128,8 @@ p { position: absolute; top: 45px; right: 10px; background: #101314; padding: 8p
 @container (max-width: 960px) { .sensor-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 510px) {
   .sensor-strip { grid-template-columns: minmax(0, 1fr); }
-  .map { display: none; }
-  .hud { padding: 6px; gap: 2px 10px; }
-  .hud b { font-size: 15px; }
+}
+@media (max-width: 850px), (max-height: 600px) {
+  .viewport :deep(.steering-instrument) { display: none; }
 }
 </style>

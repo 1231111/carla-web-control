@@ -14,6 +14,8 @@ import threading
 import time
 from typing import Any
 
+from .physics_fields import native_value
+
 POSITIONS = ("front_left", "front_right", "rear_left", "rear_right")
 WHEEL_POSITIONS = ("FL", "FR", "RL", "RR")
 
@@ -81,15 +83,15 @@ def compute_dynamics(physics: Any, wheels: list) -> dict:
     com = _xyz(getattr(physics, "center_of_mass", None))
     wheel_rows = []
     for position, wheel in zip(WHEEL_POSITIONS, wheels):
-        radius_cm = _num(getattr(wheel, "wheel_radius", None))
+        radius_cm = _num(native_value(wheel, "wheel_radius"))
         width_cm = _num(getattr(wheel, "wheel_width", None))
         wheel_rows.append({
             "position": position,
-            "friction_multiplier": _rounded(getattr(wheel, "friction_force_multiplier", None)),
+            "friction_multiplier": _rounded(native_value(wheel, "friction_force_multiplier")),
             "radius_m": round(radius_cm / 100.0, 6) if radius_cm is not None else None,
             "max_steer_angle_deg": _rounded(getattr(wheel, "max_steer_angle", None)),
             "max_brake_torque_nm": _rounded(getattr(wheel, "max_brake_torque", None)),
-            "max_handbrake_torque_nm": _rounded(getattr(wheel, "max_hand_brake_torque", None)),
+            "max_handbrake_torque_nm": _rounded(native_value(wheel, "max_hand_brake_torque")),
             "steering_enabled": _bool_or_none(getattr(wheel, "affected_by_steering", None)),
             "brake_enabled": _bool_or_none(getattr(wheel, "affected_by_brake", None)),
             "handbrake_enabled": _bool_or_none(getattr(wheel, "affected_by_handbrake", None)),
@@ -110,13 +112,14 @@ def compute_dynamics(physics: Any, wheels: list) -> dict:
         ),
         "drag_coefficient": _rounded(getattr(physics, "drag_coefficient", None)),
         "max_rpm": _rounded(getattr(physics, "max_rpm", None)),
-        "max_torque_nm": max(point[1] for point in torque_curve) if torque_curve else None,
+        "max_torque_nm": (_rounded(physics.max_torque) if hasattr(physics, "max_torque")
+                          else max(point[1] for point in torque_curve) if torque_curve else None),
         "torque_curve": torque_curve,
         "final_ratio": _rounded(getattr(physics, "final_ratio", None)),
         "forward_gear_ratios": _ratios_readback(getattr(physics, "forward_gear_ratios", None)),
         "reverse_gear_ratios": _ratios_readback(getattr(physics, "reverse_gear_ratios", None)),
-        "use_automatic_gears": _bool_or_none(getattr(physics, "use_automatic_gears", None)),
-        "gear_change_time_s": _rounded(getattr(physics, "gear_change_time", None)),
+        "use_automatic_gears": _bool_or_none(native_value(physics, "use_automatic_gears")),
+        "gear_change_time_s": _rounded(native_value(physics, "gear_change_time")),
         "rev_up_moi": _rounded(getattr(physics, "rev_up_moi", None)),
         "steering_curve": _curve_readback(getattr(physics, "steering_curve", None)),
         "wheels": wheel_rows,
@@ -146,12 +149,16 @@ def compute_geometry(
         if wheel_index != index:
             return None
         center = _xyz(getattr(wheel, "location", None))
-        radius_cm = _num(getattr(wheel, "wheel_radius", None))
+        if not hasattr(wheel, "location"):
+            # CARLA 0.9.16 returns PhysX wheel world coordinates in centimetres.
+            legacy = _xyz(getattr(wheel, "position", None))
+            center = tuple(axis / 100.0 for axis in legacy) if legacy is not None else None
+        radius_cm = _num(native_value(wheel, "wheel_radius"))
         if center is None or radius_cm is None or radius_cm <= 0:
             return None
         centers.append(center)
         radii.append(radius_cm / 100.0)
-        factor = _num(getattr(wheel, "friction_force_multiplier", None))
+        factor = _num(native_value(wheel, "friction_force_multiplier"))
         if factor is not None:
             friction.append(factor)
         torque = _num(getattr(wheel, "max_brake_torque", None))

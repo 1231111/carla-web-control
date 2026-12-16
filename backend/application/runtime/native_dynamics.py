@@ -1,4 +1,4 @@
-"""CARLA 1.0 native vehicle-dynamics configuration, scoped to an owned actor.
+"""CARLA 1.0/0.9.16 native vehicle-dynamics configuration on an owned actor.
 
 Two archive schemas are accepted:
 
@@ -10,19 +10,20 @@ The provider owns the mutation ticket, world settings and phase. Only the
 provider advances a braked preparation frame. A settings readback leaves
 vehicle calibration and road-force validation outstanding. Fields absent on
 the running engine build fail the transaction (and roll back); they are never
-fabricated. Read-only wheel values (cornering stiffness, spring rate,
-suspension damping, wheel width) are blueprint values: if present in params
-they are ignored on apply and only ever reported through geometry readback.
+fabricated. The Run contract rejects read-only wheel values even when mixed
+with valid overrides. The lower-level normalizer can also filter these out
+when inspecting a blueprint.
 """
 from __future__ import annotations
 
-from copy import copy
+from copy import copy, deepcopy
 import math
 import re
 from types import SimpleNamespace
 
 from .execution_kernel import ExecutionError, ExecutionNotApplied
 from .native_scene import NATIVE_SCHEMA, _hash
+from .physics_fields import native_field
 
 
 _MODELS = {"tesla-model3": "vehicle.tesla.model3", "nissan-patrol": "vehicle.nissan.patrol"}
@@ -66,7 +67,7 @@ class _FieldUnavailable(Exception):
 
 
 def _is_number(value):
-    return type(value) in (int, float) and math.isfinite(value)
+    return type(value) in (int, float) and abs(value) < 2**53 and math.isfinite(value)
 
 
 def _number(value, low, high, low_inclusive, field):
@@ -253,7 +254,7 @@ def _extract(physics, expected):
         if key not in expected:
             continue
         if key in _SCALARS:
-            attribute = _SCALARS[key][0]
+            attribute = native_field(physics, _SCALARS[key][0])
             value = getattr(physics, attribute, None)
             if not hasattr(physics, attribute) or not _is_number(value):
                 raise _FieldUnavailable(key)
@@ -265,6 +266,11 @@ def _extract(physics, expected):
                 raise _FieldUnavailable(key)
             observed[key] = {axis: float(parts[axis]) for axis in "xyz"}
         elif key == "maxTorqueNm":
+            if hasattr(physics, "max_torque"):
+                if not _is_number(physics.max_torque):
+                    raise _FieldUnavailable(key)
+                observed[key] = float(physics.max_torque)
+                continue
             curve = _read_curve(physics, "torque_curve", key)
             if not curve:
                 raise _FieldUnavailable(key)
@@ -281,7 +287,7 @@ def _extract(physics, expected):
                 raise _FieldUnavailable(key)
             observed[key] = [float(item) for item in raw]
         elif key == "useAutomaticGears":
-            value = getattr(physics, "use_automatic_gears", None)
+            value = getattr(physics, native_field(physics, "use_automatic_gears"), None)
             if type(value) is not bool:
                 raise _FieldUnavailable(key)
             observed[key] = value
@@ -296,6 +302,7 @@ def _extract(physics, expected):
                         continue
                     if field in _WHEEL_NUMBERS:
                         attribute, _, _, _, scale = _WHEEL_NUMBERS[field]
+                        attribute = native_field(wheel, attribute)
                         value = getattr(wheel, attribute, None)
                         if not hasattr(wheel, attribute) or not _is_number(value):
                             raise _FieldUnavailable(f"wheels.{entry['position']}.{field}")
@@ -343,12 +350,14 @@ def _preflight(physics, expected):
     """Every requested field must exist on this engine build before any write."""
     for key in expected:
         if key in _SCALARS:
-            if not hasattr(physics, _SCALARS[key][0]):
+            if not hasattr(physics, native_field(physics, _SCALARS[key][0])):
                 raise _FieldUnavailable(key)
         elif key == "centerOfMassM":
             if not hasattr(physics, "center_of_mass"):
                 raise _FieldUnavailable(key)
         elif key in ("maxTorqueNm", "torqueCurve"):
+            if key == "maxTorqueNm" and hasattr(physics, "max_torque"):
+                continue
             curve = _read_curve(physics, "torque_curve", key)
             if key == "maxTorqueNm" and "torqueCurve" not in expected \
                     and (not curve or max(point[1] for point in curve) <= 0):
@@ -361,7 +370,7 @@ def _preflight(physics, expected):
             if not hasattr(physics, attribute):
                 raise _FieldUnavailable(key)
         elif key == "useAutomaticGears":
-            if not hasattr(physics, "use_automatic_gears"):
+            if not hasattr(physics, native_field(physics, "use_automatic_gears")):
                 raise _FieldUnavailable(key)
         elif key == "wheels":
             wheels = _read_wheels(physics)
@@ -372,7 +381,7 @@ def _preflight(physics, expected):
                         continue
                     attribute = (_WHEEL_NUMBERS[field][0] if field in _WHEEL_NUMBERS
                                  else _WHEEL_BOOLEANS[field])
-                    if not hasattr(wheel, attribute):
+                    if not hasattr(wheel, native_field(wheel, attribute)):
                         raise _FieldUnavailable(f"wheels.{entry['position']}.{field}")
 
 
@@ -384,13 +393,16 @@ def _encode(physics, expected):
             continue
         value = expected[key]
         if key in _SCALARS:
-            setattr(physics, _SCALARS[key][0], value)
+            setattr(physics, native_field(physics, _SCALARS[key][0]), value)
         elif key == "centerOfMassM":
             physics.center_of_mass = _make_center_of_mass(physics.center_of_mass, value)
         elif key == "torqueCurve":
             template = list(physics.torque_curve)
             physics.torque_curve = [_make_point(template, x, y) for x, y in value]
         elif key == "maxTorqueNm":
+            if hasattr(physics, "max_torque"):
+                physics.max_torque = value
+                continue
             template = list(physics.torque_curve)
             curve = [_point_xy(point, key) for point in template]
             factor = value / max(point[1] for point in curve)
@@ -402,7 +414,7 @@ def _encode(physics, expected):
             attribute = "forward_gear_ratios" if key == "forwardGearRatios" else "reverse_gear_ratios"
             setattr(physics, attribute, list(value))
         elif key == "useAutomaticGears":
-            physics.use_automatic_gears = value
+            setattr(physics, native_field(physics, "use_automatic_gears"), value)
         elif key == "wheels":
             wheels = list(physics.wheels)
             for entry in value:
@@ -416,7 +428,7 @@ def _encode(physics, expected):
                         continue
                     if field in _WHEEL_NUMBERS:
                         attribute, _, _, _, scale = _WHEEL_NUMBERS[field]
-                        setattr(wheel, attribute, field_value * scale)
+                        setattr(wheel, native_field(wheel, attribute), field_value * scale)
                     else:
                         setattr(wheel, _WHEEL_BOOLEANS[field], field_value)
                 wheels[index] = wheel
@@ -441,6 +453,9 @@ def prepare_dynamics(binding, payload, ego):
             if set(target) != {"schemaVersion", "blueprintId", "source", "params"}:
                 raise ValueError
             params = validate_params(target["params"])
+            if not params or any(len(wheel) < 2 or set(wheel) & _WHEEL_READ_ONLY
+                                 for wheel in target["params"].get("wheels", [])):
+                raise ValueError
         else:
             raise ValueError
         if (payload.get("dynamicsPreparation") != "owned-braked-frames/v1"
@@ -456,7 +471,7 @@ def prepare_dynamics(binding, payload, ego):
             raise ValueError
         return NativeDynamics(row, snapshot["ego"]["physics"]["massKg"], params, blueprint,
                               schema_version=target["schemaVersion"])
-    except (KeyError, AttributeError, TypeError, ValueError) as exc:
+    except (KeyError, AttributeError, TypeError, ValueError, OverflowError) as exc:
         raise ExecutionNotApplied("invalid_dynamics_resource",
                                   "A matching native dynamics resource and actor are required") from exc
 
@@ -476,12 +491,16 @@ class NativeDynamics:
         self.frames = []
 
     def _receipt(self, state, observed_mass, readback_params):
+        # A failed preflight records no applied fields: no SDK write was attempted.
+        v2 = self.schema_version == "aw-hil.native-dynamics/2"
+        no_write = v2 and state == "rolled-back" and not self.attempted
         return {**self.resource, "beforeMassKg": self.before, "targetMassKg": self.target,
                 "readbackMassKg": observed_mass, "state": state, "driftDetected": self.drift,
                 "preparationFrames": list(self.frames),
                 "dynamicsSchemaVersion": self.schema_version,
-                "paramsApplied": _applied_names(self.expected),
-                "readbackParams": readback_params}
+                "paramsApplied": [] if no_write else _applied_names(self.expected),
+                **({"beforeParams": {} if no_write else deepcopy(self._original_params)} if v2 else {}),
+                "readbackParams": {} if no_write else readback_params}
 
     def _confirm(self, ego, expected_mass, expected_params, guard, advance):
         # Each dedicated frame is explicitly requested by the resource
@@ -540,6 +559,11 @@ class NativeDynamics:
                 original_com = _extract(self.original, {"centerOfMassM": {}})["centerOfMassM"]
                 self.expected["centerOfMassM"] = {**original_com, **com}
             self._original_params = _extract(self.original, self.expected)
+            if self.schema_version == "aw-hil.native-dynamics/2":
+                # Reject a baseline that could not pass the same evidence checks
+                # on restore. In particular, do not replace an empty reference
+                # torque/gear curve and then discover it cannot be confirmed.
+                validate_params(self._original_params)
             _encode(candidate, self.expected)
             encoded = _extract(candidate, self.expected)
         except _FieldUnavailable as exc:

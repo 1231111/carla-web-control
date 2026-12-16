@@ -15,6 +15,7 @@ import uuid
 from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown, MAX_SAFE_INTEGER, encode_execution_body
 from .execution_preflight import content_hash, same_gateway
 from .simulation_snapshot import dynamics_resource
+from .dynamics_evidence import validate_receipt
 from . import run_traffic
 from .sensor_rest_contract import is_sensor_rest, validate_fault_plan
 
@@ -278,35 +279,12 @@ class GatewayExecutionAdapter:
 
     @staticmethod
     def _verify_mass_receipt(record, resource, receipt, phase):
-        settings = resource["value"]["nativePhysics"]
-        before = record["executionBinding"]["scene"]["snapshot"]["ego"]["physics"]["massKg"]
-        expected = {"resourceId": resource["id"], "resourceVersion": resource["version"],
-                    "resourceSha256": resource["sha256"], "blueprintId": settings["blueprintId"], "state": phase}
-        if (not isinstance(receipt, dict) or set(receipt) != {*expected, "beforeMassKg", "targetMassKg",
-                "readbackMassKg", "driftDetected", "preparationFrames"}
-                or any(receipt.get(key) != value for key, value in expected.items())
-                or type(receipt.get("resourceVersion")) is not int or type(receipt.get("driftDetected")) is not bool
-                or phase == "applied" and receipt["driftDetected"]):
-            raise GatewayOutcomeUnknown()
-        for key, mass in (("beforeMassKg", before), ("targetMassKg", settings["massKg"]),
-                          ("readbackMassKg", settings["massKg"] if phase == "applied" else before)):
-            if not _number(receipt.get(key)) or not math.isclose(receipt[key], mass, rel_tol=1e-6):
-                raise GatewayOutcomeUnknown()
-        frames = receipt["preparationFrames"]
-        if not isinstance(frames, list):
-            raise GatewayOutcomeUnknown()
-        if phase == "rolled-back" and not frames:
-            return  # the world was restored before the first mass write
-        if not 2 <= len(frames) <= (8 if phase == "rolled-back" else 4):
-            raise GatewayOutcomeUnknown()
-        for index, row in enumerate(frames):
-            if (not isinstance(row, dict) or set(row) != {"frame", "simulationTime", "readbackMassKg"}
-                    or not _number(row["frame"], integer=True) or not _number(row["simulationTime"])
-                    or not _number(row["readbackMassKg"]) or row["readbackMassKg"] <= 0
-                    or index and (row["frame"] != frames[index - 1]["frame"] + 1
-                                  or abs(row["simulationTime"] - frames[index - 1]["simulationTime"] - .05) > 1e-6)
-                    or index >= len(frames) - 2 and not math.isclose(row["readbackMassKg"], receipt["readbackMassKg"], rel_tol=1e-6)):
-                raise GatewayOutcomeUnknown()
+        try:
+            before = record["executionBinding"]["scene"]["snapshot"]["ego"]["physics"]["massKg"]
+            applied = record.get("gatewayExecution", {}).get("dynamicsReceipts", {}).get("initialize")
+            validate_receipt(resource, before, receipt, phase, applied=applied)
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+            raise GatewayOutcomeUnknown() from exc
 
     def _confirm(self, record, receipt, pending):
         state = self._state(record)
@@ -438,7 +416,7 @@ class GatewayExecutionAdapter:
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
                         _fail("invalid frozen dynamics binding: " + str(exc))
                     if state["lease"] and resource != state.get("dynamicsResource"):
-                        _fail("mass resource changed since lease acquisition")
+                        _fail("dynamics resource changed since lease acquisition")
                     if resource:
                         payload["dynamicsResource"] = state["dynamicsResource"] = copy.deepcopy(resource)
                         payload["dynamicsPreparation"] = "owned-braked-frames/v1"

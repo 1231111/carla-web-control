@@ -20,6 +20,10 @@ _SENSORS = {**SENSOR_TYPES, "collision": "sensor.other.collision"}
 _SPAWN = "spawn/if-empty/"
 
 
+class EgoRestoreBlocked(RuntimeError):
+    """No write attempted. An automatic startup may continue in observer mode."""
+
+
 def _bridge(path, **kwargs):
     return platform._request(platform.WORKSTATION, "/engine-api/" + path,
                              require_platform_proxy=True, **kwargs)
@@ -47,7 +51,7 @@ def _empty_world(source):
     if (len(actors) != 2 or not camera or camera.type_id != SENSOR_TYPES["camera"]
             or not anchor or anchor.id not in actors or anchor.type_id != SENSOR_TYPES["gnss"]
             or anchor.parent is not None or str(world.id) != source["worldId"]):
-        raise RuntimeError("World contains other actors or an unverified observer. Left unchanged.")
+        raise EgoRestoreBlocked("World contains other actors or an unverified observer. Left unchanged.")
 
 
 def _idle(session, key):
@@ -62,8 +66,8 @@ def _idle(session, key):
                     and management.get("status") == record["state"].lower()
                     and not record.get("gatewayOutcomeUnknown")
                     and (execution_info is None or isinstance(execution_info, dict)
-                         and execution_info.get("lease") is None))):
-        raise RuntimeError("Cannot confirm an idle management Run before ego restore.")
+                         and execution_info.get("lease") is None and execution_info.get("pending") is None))):
+        raise EgoRestoreBlocked("Cannot confirm an idle management Run before ego restore.")
     execution = runtime.get_json(platform.GATEWAY + "/api/engine/execution/status",
                                  headers={"X-AIStar-Execution-Key": key})
     gate = execution.get("mutationGate") or {}
@@ -71,7 +75,7 @@ def _idle(session, key):
             or execution.get("lease", True) is not None or gate.get("owned") is not False
             or gate.get("ownerId", True) is not None or gate.get("safetyLatched") is not False
             or gate.get("legacyInFlight") != 0 or gate.get("executionInFlight") != 0):
-        raise RuntimeError("Execution lease, mutation or safety lock prevents ego restore.")
+        raise EgoRestoreBlocked("Execution lease, mutation or safety lock prevents ego restore.")
     status = _bridge("status", limit=4 * 1024 * 1024) or {}
     queue = status.get("operation_queue") or {}
     manual = _bridge("manual-driving/traffic-review") or {}
@@ -92,7 +96,7 @@ def _idle(session, key):
             or not isinstance(workspace, dict) or not isinstance(workspace.get("tasks", []), list)
             or any(not isinstance(task, dict) or task.get("status") in ("pending", "queued", "running")
                    for task in workspace.get("tasks", []))):
-        raise RuntimeError("Cannot confirm idle controls and an empty workstation queue.")
+        raise EgoRestoreBlocked("Cannot confirm idle controls and an empty workstation queue.")
     _empty_world(session["source"])
     fresh = _bridge("engine/session")
     if (not gateway.gateway_ready(fresh) or fresh["gatewayId"] != session["gatewayId"]
@@ -193,7 +197,7 @@ def reconcile_ego(session, state_dir, *, requested_blueprint=None):
 
 
 def restore_ego(session, key, blueprint, state_dir):
-    """Called under the startup lock only after explicit restore policy and route verification."""
+    """Called under the startup lock only after blueprint selection and route verification."""
     if (not gateway.gateway_ready(session) or session.get("connected") is not False
             or not isinstance(blueprint, str) or blueprint not in SUPPORTED_BLUEPRINTS
             or session["source"].get("egoId", True) is not None or not _positive_id(session["source"].get("cameraId"))):

@@ -51,6 +51,10 @@ export interface AlgorithmWalStatus {
 
 /** P13：Run 记录（绑定不可变快照；供 P14/P15 复用状态历史）。 */
 export interface RunRecord {
+  emergencyStopPreparation?: Record<string, unknown>
+  brakeLoop?: { state: string; completedSteps: number; maxSteps: number; finishedAt: number | null; lastError?: string | null }
+  brakeProgress?: { phase: string; reason?: string | null; speedMps?: number; distanceM?: number }
+  repositoryError?: string
   trafficCoverage?: TrafficCoverage
   bodyVelocityAngle?: BodyVelocityAngle
   sensorFaultCoverage?: SensorFaultCoverage
@@ -265,7 +269,10 @@ export type TestTaskStatus =
   | 'draft' | 'submitted' | 'running' | 'paused' | 'completed'
   | 'failed' | 'cancelled' | 'incomplete'
 export type ExecutionTarget = 'carla-gateway'
-export interface TaskExecutionConfig extends Record<string, unknown> { executionTarget?: ExecutionTarget }
+export interface TaskExecutionConfig extends Record<string, unknown> {
+  executionTarget?: ExecutionTarget
+  brakeTest?: { schemaVersion: 'aw-hil.stop-test/1'; baselineRunId: string | null }
+}
 export interface RunSimulationSnapshot {
   schemaVersion: 'aw-hil.run-simulation-snapshot/1'
   mode: string
@@ -361,6 +368,7 @@ export interface EvaluationMetricResult {
 }
 /** P17 测评：测评记录（append-only；重评新建记录，不覆盖旧记录）。 */
 export interface Evaluation {
+  emergencyStop?: import('./modules/dashboard/models/brakeReport').BrakeReportData
   dynamicsReceipts?: MassReceipts
   bodyVelocityAngle?: BodyVelocitySummary
   trafficCoverage?: TrafficCoverage
@@ -554,6 +562,8 @@ export const api = {
     boundedRequest<RunRecord>('/api/v1/engine/run', { method: 'POST', body: JSON.stringify({ ...input, executionTarget: 'carla-gateway' }) }, signal),
   initializeGatewayRun: (id: string, signal?: AbortSignal) =>
     boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/initialize`, { method: 'POST', body: '{}' }, signal),
+  brakeTrialAction: (id: string, action: 'emergency-stop' | 'abort-stop-test', signal?: AbortSignal) =>
+    boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/${action}`, { method: 'POST', body: '{}' }, signal, 30000),
   reconcileGatewayRun: (id: string, signal?: AbortSignal) =>
     boundedRequest<RunRecord>(`/api/v1/engine/run/${encodeURIComponent(id)}/reconcile`, { cache: 'no-store' }, signal),
   advanceGatewayRun: (id: string, control?: { throttle: number; steer: number; brake: number }, signal?: AbortSignal) =>

@@ -84,7 +84,7 @@ from .gateway_execution import (ALGORITHM_LOOP_MAX_STEPS, LEGACY_ALGORITHM_LOOP_
 from .execution_preflight import (
     algorithm_binding, algorithm_configuration, content_hash, execution_target, preflight as execution_preflight, same_gateway,
 )
-from . import simulation_snapshot
+from . import simulation_snapshot, emergency_stop
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
 from .sensor_rest_contract import (
     is_sensor_rest, sensor_rest_sensors, validate_fault_plan, validate_sensor_rest_registration, validate_sensor_rest_step,
@@ -1678,6 +1678,8 @@ class EngineManager:
             return record
         receipt = result.get("receipt") or {}
         evidence = receipt.get("result") or {}
+        if action == "initialize" and emergency_stop.plan(record.get("simulationSnapshot")):
+            record["emergencyStopPreparation"] = copy.deepcopy(evidence.get("emergencyStopPreparation"))
         if action in {"step", "advance"}:
             source = (((record.get("executionBinding") or {}).get("gateway") or {}).get("source") or {})
             record["bodyVelocityAngle"] = body_velocity_angle(
@@ -1736,6 +1738,14 @@ class EngineManager:
                                    exc_info=True)
             if wal is not None:
                 self._wal_progress(record, archive)
+            if emergency_stop.selected(algorithm):
+                try:
+                    if archive is None or archive.frames_written != before_checkpoints + 1:
+                        raise ValueError("未确认本步归档")
+                    point = emergency_stop.decision(evidence["algorithmStep"], evidence["recordedFrame"])
+                    record["brakeProgress"] = copy.deepcopy(point)
+                except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
+                    record["brakeProgress"] = {"phase": "safe-stop", "reason": "制动试验控制回读或归档未确认"}
             if (continuous or wal is not None) and (archive is None or archive.frames_written != before_checkpoints + 1
                     or wal is not None and record["algorithmLoop"]["wal"]["failed"]):
                 loop = record["algorithmLoop"]
@@ -1958,6 +1968,12 @@ class EngineManager:
             raise HTTPException(409, "native_collision_stop_required")
         algorithm = ((record.get("executionBinding") or {}).get("algorithm") or {}).get("snapshot")
         sensor_rest = is_sensor_rest(algorithm)
+        if emergency_stop.selected(algorithm):
+            if action == "start" and getattr(self, "_trial_admission", None) is not asyncio.current_task():
+                raise HTTPException(409, "请从紧急制动工况入口确认启动")
+            if action in {"pause", "resume", "step", "advance"} and (
+                    action != "advance" or self._active_gateway_loop() is not asyncio.current_task() or payload):
+                raise HTTPException(409, "制动工况仅允许专用控制器推进或提前停止")
         archive = self._gateway_archive
         if action in {"step", "advance", "resume"} and archive is not None and archive.setup_failed:
             raise HTTPException(409, "CARLA WAL setup failed; stop required")
@@ -1996,6 +2012,12 @@ class EngineManager:
                 checks = {row["name"]: row["passed"] for row in report["checks"]}
                 if not all(checks.get(key) is True for key in hard):
                     raise HTTPException(409, "gateway initialization preflight gates failed")
+                if emergency_stop.selected(algorithm):
+                    status = await gateway_client.execute_request("GET", "/api/engine/execution/status")
+                    caps = status.get("providerCapabilities") or {}
+                    if (caps.get("emergencyStop60") is not True or caps.get("collisionEvidence") is not True
+                            or algorithm_loop_limit(status) < emergency_stop.PARAMS["maxSteps"]):
+                        raise HTTPException(409, "当前网关无法执行专用制动工况或缺少碰撞取证能力")
                 if sensor_rest:
                     status = await gateway_client.execute_request("GET", "/api/engine/execution/status")
                     capabilities = status.get("providerCapabilities") if isinstance(status, dict) else None
@@ -2111,6 +2133,38 @@ class EngineManager:
             raise HTTPException(409, str(exc)) from None
         except EngineGatewayError as exc:
             raise HTTPException(409, str(exc)) from None
+
+    async def start_emergency_stop(self, record_id):
+        record = self.run_record
+        if not record or record["id"] != record_id or record["state"] != "READY":
+            raise HTTPException(409, "需要已初始化并确认的当前工况")
+        algorithm = record["executionBinding"]["algorithm"]["snapshot"]
+        if (not emergency_stop.selected(algorithm) or not record.get("emergencyStopPreparation")
+                or getattr(self, "_trial_admission", None) is not None):
+            raise HTTPException(409, "未确认制动试验起点或已有启动请求")
+        self._check_gateway_loop_start(record)
+        self._trial_admission = asyncio.current_task()
+        try:
+            await self.gateway_action("start", record_id=record_id)
+            self._check_gateway_loop_start(record)
+            if self._gateway_archive is None or self._gateway_archive.truncated:
+                raise HTTPException(409, "制动工况缺少完整的归档通道")
+            limit = emergency_stop.PARAMS["maxSteps"]
+            self._gateway_action_busy = True
+            try:
+                await self._gateway_adapter().admit_algorithm_loop(record, limit)
+            finally:
+                self._gateway_action_busy = False
+            return self._start_gateway_loop(record, limit, "brakeLoop", "内置制动诊断控制器")
+        except Exception as exc:
+            if (self.run_record is record and not record.get("gatewayOutcomeUnknown")
+                    and record["state"] == "RUNNING" and not self._active_gateway_loop()):
+                await self.gateway_action("stop", record_id=record_id)
+            if isinstance(exc, EngineGatewayError):
+                raise HTTPException(409, str(exc)) from exc
+            raise
+        finally:
+            self._trial_admission = None
 
     async def start_baseline_loop(self, record_id, max_steps):
         record, algorithm = self._gateway_loop_binding(record_id, max_steps, limit=LEGACY_ALGORITHM_LOOP_MAX_STEPS)
@@ -2233,6 +2287,14 @@ class EngineManager:
                     before_frame = record["gatewayExecution"]["clock"]["frame"]
                     await self.gateway_action("advance", {}, record_id=record["id"], continuous=external)
                     anchor_ns = self._record_gateway_loop_step(loop, record, anchor_ns, initial_time, external=external)
+                    if loop_name == "brakeLoop":
+                        point = record.get("brakeProgress") or {}
+                        if point.get("phase") == "safe-stop" or not point or record.get("collisionStopRequired"):
+                            loop["lastError"] = point.get("reason") or "制动工况保护停止"
+                        elif point.get("phase") == "stopped":
+                            break
+                        elif loop["completedSteps"] >= loop["maxSteps"]:
+                            loop["lastError"] = "达到步数上限，未确认停车"
                     if external:
                         policy = record.get("lastSensorAlgorithmDecision") or {}
                     else:
@@ -2512,6 +2574,8 @@ class EngineManager:
         return await self.gateway_action("stop")
 
     async def pause_run(self) -> dict:
+        if (self.run_record or {}).get("brakeLoop"):
+            raise HTTPException(409, "连续制动测试仅支持提前停止")
         if await self._request_gateway_loop_action("pause"):
             return self.run_record
         return await self.gateway_action("pause")
@@ -2746,6 +2810,23 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
     if fault_plan and "sensorFaultCoverage" not in body:
         body["sensorFaultCoverage"] = unavailable_fault_coverage(fault_plan)
         body["completeness"]["sensorFault"] = {"status": "missing", "detail": "缺少故障注入回放证据"}
+    trial = emergency_stop.plan(snapshot)
+    trial_report = None
+    if trial:
+        trial_report = await asyncio.to_thread(emergency_stop.report, sources.get("replay"))
+        original_id = trial["baselineRunId"]
+        if original_id:
+            try:
+                original = await asyncio.to_thread(replay_store.load, original_id)
+                if (original["runId"] != original_id or original_id == run_id or
+                        original["simulationSnapshot"]["components"]["task"]["value"]["projectId"] != task["projectId"]):
+                    raise ValueError("基准任务不匹配")
+                baseline = await asyncio.to_thread(emergency_stop.report, original)
+                trial_report["comparison"] = emergency_stop.compare(trial_report, baseline)
+            except (ValueError, TypeError, KeyError, OSError):
+                trial_report["comparison"] = {"comparable": False, "baselineRunId": original_id,
+                                              "reason": "缺少有效的同项目基准 Run"}
+        notes.append("内置制动诊断工况，未提供独立实车参考，不能据此认定量产精度或外部 AI 通过。")
     dynamics = ((sources.get("replay") or {}).get("recording") or {}).get("dynamicsReceipts")
     if dynamics and dynamics["stop"]["driftDetected"]:
         notes.append("车辆质量漂移，动力学证据不可用于标定或验收")
@@ -2767,6 +2848,7 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
         "configNotes": notes,
         "required": list(required),
         "capabilityEvidence": evidence,
+        **({"emergencyStop": trial_report} if trial_report else {}),
         **({"dynamicsReceipts": copy.deepcopy(dynamics)} if dynamics else {}),
         **({"bodyVelocityAngle": body["bodyVelocityAngle"]} if "bodyVelocityAngle" in body else {}),
         **({"trafficCoverage": body["trafficCoverage"]} if "trafficCoverage" in body else {}),
@@ -3482,6 +3564,25 @@ async def run_gateway_release(request: Request, run_id: str):
     return ok(await manager.release_gateway(run_id))
 
 
+@app.post("/api/v1/engine/run/{run_id}/emergency-stop")
+async def run_emergency_stop(request: Request, run_id: str, body: dict):
+    _require_perm(request, "write")
+    if body:
+        raise HTTPException(400, "工况只使用已冻结的控制策略")
+    return ok(await asyncio.shield(manager.start_emergency_stop(run_id)))
+
+
+@app.post("/api/v1/engine/run/{run_id}/abort-stop-test")
+async def abort_stop_test(request: Request, run_id: str, body: dict):
+    _require_perm(request, "write")
+    record = manager.run_record
+    if body or not record or record["id"] != run_id or not emergency_stop.plan(record.get("simulationSnapshot")):
+        raise HTTPException(409, "制动试验已变化，请重新核对")
+    if await manager._request_gateway_loop_action("stop"):
+        return ok(record)
+    return ok(await manager.gateway_action("stop", record_id=run_id))
+
+
 @app.post("/api/v1/engine/run/{run_id}/baseline-loop")
 async def run_gateway_baseline_loop(request: Request, run_id: str, body: dict):
     _require_perm(request, "write")
@@ -4184,6 +4285,18 @@ async def create_test_task(request: Request, body: TestTaskCreate):
         return err(400, f"testPlanId: test plan {body.testPlanId} not found")
     exec_cfg = body.executionConfig or {}
     issues = _validate_execution_config(exec_cfg)
+    try:
+        emergency_stop.validate_task(exec_cfg, algorithm if algorithm_ref else None, scene_version.get("snapshot") or {})
+        if "brakeTest" in exec_cfg:
+            original = exec_cfg["brakeTest"]["baselineRunId"]
+            if original:
+                base_task = _task_for_run(original)
+                if (not base_task or base_task["projectId"] != body.projectId
+                        or not (base_task.get("executionConfig") or {}).get("brakeTest")
+                        or not _task_replay_result(base_task, original)):
+                    raise ValueError("复测需要同项目已归档的基准制动 Run")
+    except (KeyError, TypeError, AttributeError, ValueError) as exc:
+        issues.append(str(exc))
     if issues:
         return err(400, "; ".join(issues))
     if "trafficPlan" in exec_cfg:

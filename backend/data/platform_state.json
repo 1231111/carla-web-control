@@ -3813,6 +3813,91 @@
   ],
   "event_log": [
     {
+      "id": "evt-1797414672750-301",
+      "time": "2026-12-16 17:51:12",
+      "kind": "ego_spawn",
+      "message": "自车及已启用传感器挂载回读通过",
+      "payload": {
+        "operationId": "fe89476d-2491-4dd2-972a-59070c332e92",
+        "worldId": "5485402546415141105",
+        "connectedAt": 1797405516.033489,
+        "blueprint": "vehicle.nissan.patrol",
+        "state": "committed",
+        "actorId": 26,
+        "ok": true,
+        "ego": {
+          "id": 26,
+          "type": "vehicle.nissan.patrol",
+          "location": {
+            "x": -64.64,
+            "y": 24.47,
+            "z": -0.0
+          },
+          "rotation": {
+            "pitch": 0.0,
+            "yaw": 0.16,
+            "roll": -0.0
+          },
+          "speed_mps": 0.0,
+          "speed_kmh": 0.0,
+          "control": {
+            "steer": 0.0,
+            "throttle": 0.0,
+            "brake": 0.0,
+            "reverse": false,
+            "hand_brake": false
+          },
+          "control_source": "carla_vehicle_control",
+          "geometry": null
+        },
+        "sensors": {
+          "lidar": {
+            "id": 28,
+            "type": "sensor.lidar.ray_cast",
+            "parentId": 26
+          },
+          "radar": {
+            "id": 29,
+            "type": "sensor.other.radar",
+            "parentId": 26
+          },
+          "gnss": {
+            "id": 30,
+            "type": "sensor.other.gnss",
+            "parentId": 26
+          },
+          "imu": {
+            "id": 31,
+            "type": "sensor.other.imu",
+            "parentId": 26
+          },
+          "collision": {
+            "id": 27,
+            "type": "sensor.other.collision",
+            "parentId": 26
+          },
+          "camera": {
+            "id": 32,
+            "type": "sensor.camera.rgb",
+            "parentId": 26
+          }
+        }
+      }
+    },
+    {
+      "id": "evt-1797414670704-301",
+      "time": "2026-12-16 17:51:10",
+      "kind": "ego_spawn",
+      "message": "空世界自车创建预检通过",
+      "payload": {
+        "operationId": "fe89476d-2491-4dd2-972a-59070c332e92",
+        "worldId": "5485402546415141105",
+        "connectedAt": 1797405516.033489,
+        "blueprint": "vehicle.nissan.patrol",
+        "state": "pending"
+      }
+    },
+    {
       "id": "evt-1797070392327-301",
       "time": "2026-12-12 18:13:12",
       "kind": "collision",
@@ -12816,70 +12901,6 @@
     },
     {
       "id": "evt-1796796089944-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089859-301",
-      "time": "2026-12-09 14:01:29",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796089788-301",
       "time": "2026-12-09 14:01:29",
       "kind": "safety",
       "message": "安全停车：被测车辆发生碰撞，目标=static.static",
