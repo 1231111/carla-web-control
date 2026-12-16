@@ -21,6 +21,23 @@ const actions = ref<HTMLElement>()
 const searchButton = ref<HTMLButtonElement>()
 const avatar = ref<HTMLButtonElement>()
 const panel = ref<'search' | 'account' | 'keys' | null>(null)
+const soundOn = ref(false)
+let audioCtx: AudioContext | undefined
+function toggleSound() {
+  soundOn.value = !soundOn.value
+  if (!soundOn.value) return
+  try {
+    audioCtx ??= new AudioContext()
+    const osc = audioCtx.createOscillator()
+    const gain = audioCtx.createGain()
+    osc.frequency.value = 880
+    gain.gain.setValueAtTime(0.04, audioCtx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.12)
+    osc.connect(gain).connect(audioCtx.destination)
+    osc.start()
+    osc.stop(audioCtx.currentTime + 0.13)
+  } catch { /* 音频不可用时静默，开关状态仍如实显示 */ }
+}
 const user = computed(() => system.actor?.name || system.actorId || '本地权限模式')
 const identity = computed(() => system.actor ? userRoleLabel(system.actor.role)
   : system.actorId ? '身份信息待核验' : '使用本地默认权限')
@@ -109,6 +126,9 @@ onBeforeUnmount(() => {
       <div v-if="panel === 'search'" id="header-search" class="lookup">
         <RecordPicker ref="search" />
       </div>
+      <button type="button" class="sound-toggle" data-testid="sound-toggle" :aria-pressed="soundOn"
+        :aria-label="soundOn ? '关闭界面提示音' : '开启界面提示音'" :title="soundOn ? '提示音已开' : '提示音已关（默认）'"
+        @click="toggleSound">声音{{ soundOn ? '开' : '关' }}</button>
       <button ref="avatar" type="button" class="avatar" data-testid="user-area" aria-label="账户与系统设置"
         :aria-expanded="panel === 'account' || panel === 'keys'" aria-controls="account-menu"
         :title="user + ' · 账户与系统设置'" @click="toggleAccount">{{ Array.from(user)[0] }}</button>
@@ -129,33 +149,38 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.admin-header { display: flex; align-items: center; gap: 14px; position: relative; z-index: 20;
-  padding: 0 18px; flex: none; height: 60px; background: #141617; border-bottom: 1px solid var(--bench-line); }
+.admin-header { display: flex; align-items: center; gap: 12px; position: relative; z-index: 20;
+  padding: 0 16px; flex: none; height: 52px; background: #121516; border-bottom: 1px solid var(--bench-edge); }
 .context { min-width: 0; margin-right: auto; }
-h1 { margin: 0; font-size: 16px; line-height: 1.3; }
-p { margin: 1px 0 0; color: var(--bench-muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actions { display: flex; align-items: center; gap: 12px; position: relative; }
-button, .account a { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 6px;
-  height: 34px; padding: 0 10px; cursor: pointer; font-size: 12.5px; color: var(--aw-color-text-secondary); }
+h1 { margin: 0; font-size: 15px; line-height: 1.3; letter-spacing: .03em; }
+p { margin: 1px 0 0; color: var(--bench-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.actions { display: flex; align-items: center; gap: 8px; position: relative; }
+button, .account a { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; border-radius: 4px;
+  height: 32px; padding: 0 10px; cursor: pointer; font-size: 12.5px; color: var(--aw-color-text-secondary);
+  transition: background .12s, color .12s; }
 .toggle { padding: 0 2px; }
 .toggle:hover, .search-toggle:is(:hover,[aria-expanded=true]) { color: var(--aw-color-primary); }
-.avatar { justify-content: center; width: 34px; padding: 0; color: #0d1511; background: #cfe3d6; border-radius: 50%; font-weight: 700; }
+.sound-toggle { border: 1px solid var(--bench-line); font: 11px var(--bench-mono); letter-spacing: .05em; height: 28px; }
+.sound-toggle[aria-pressed=true] { color: #8fe6b6; border-color: rgb(53 208 127 / 45%); background: var(--bench-accent-dim); }
+.avatar { justify-content: center; width: 32px; padding: 0; color: #0d1511; background: #cfe3d6;
+  border-radius: 4px; font-weight: 700; }
 .avatar:is(:hover,[aria-expanded=true]) { background: var(--aw-color-primary); }
 .account, .lookup { position: absolute; right: 0; top: calc(100% + 8px); width: min(230px, 88vw); }
-.lookup { width: min(330px, 72vw); box-shadow: 0 12px 26px #0005; }
+.lookup { width: min(330px, 72vw); box-shadow: 0 14px 34px rgb(0 0 0 / 55%); }
 .lookup :deep(input) { min-width: 0; flex: 1; }
-.account { background: #1d2021; border: 1px solid var(--bench-edge); border-radius: 10px; padding: 6px;
-  box-shadow: 0 14px 36px #0007; max-height: calc(100dvh - 72px); overflow: auto; }
+.account { background: #1a1e20; border: 1px solid var(--bench-edge); border-radius: 6px; padding: 6px;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 60%); max-height: calc(100dvh - 64px); overflow: auto; }
 .identity { padding: 8px 10px 10px; border-bottom: 1px solid var(--bench-line); margin-bottom: 6px; overflow-wrap: anywhere; }
 .account-note { margin: 0; padding: 4px 10px 8px; font-size: 11.5px; color: var(--bench-muted); }
 small { display: block; font-size: 11.5px; color: var(--bench-muted); margin-top: 3px; }
 .account button { width: 100%; }
-.account :is(a,button):hover, .account button[aria-expanded=true] { background: #262b2c; color: var(--aw-color-text-primary); }
+.account :is(a,button):hover, .account button[aria-expanded=true] { background: #242a2c; color: var(--aw-color-text-primary); }
 section { margin-top: 6px; border-top: 1px solid var(--bench-line); padding: 8px 10px; }
 section div { display: flex; align-items: center; font-size: 12px; line-height: 28px; }
 kbd { margin-left: auto; min-width: 22px; text-align: center; padding: 1px 4px; font: 11px/16px var(--bench-mono);
-  color: var(--aw-color-text-secondary); border-radius: 4px; border: 1px solid var(--bench-edge); }
-:deep(.live-connection) { border-radius: 20px; font-size: 11.5px; padding: 5px 12px; }
-:deep(.live-connection.online) { background: #19241f; color: #a6edc8; border-color: #246642; }
+  color: var(--aw-color-text-secondary); border-radius: 3px; border: 1px solid var(--bench-edge); background: var(--bench-inset); }
+:deep(.live-connection) { border-radius: 4px; font-size: 11.5px; padding: 5px 11px; font-variant-numeric: tabular-nums; }
+:deep(.live-connection.online) { background: #16241c; color: #a6edc8; border-color: #246642; }
 @media (max-width: 900px) { .admin-header { gap: 8px; padding: 0 10px; } p, :deep(.live-connection) { display: none; } }
+@media (max-width: 560px) { .sound-toggle { display: none; } }
 </style>

@@ -33,40 +33,45 @@ onMounted(() => {
     <div class="p16-toolbar">
       <AwButton data-testid="monitoring-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
       <span v-if="store.updatedAt" class="p16-hint">上次刷新：{{ store.updatedAt }}</span>
+      <span v-if="store.data" class="p16-live"><i />实时查询</span>
     </div>
 
     <AwEmpty v-if="!store.loading && !store.data" description="暂无监控数据" />
     <p v-if="store.error" class="p16-error" data-testid="monitoring-error">{{ store.error }}</p>
 
-    <template v-if="store.data">
+    <div v-if="store.data" class="metric-grid">
       <AwPanel title="节点" data-testid="monitoring-node">
-        <p>CPU 核心数：{{ store.data.node.cpuCount ?? '未知' }}</p>
-        <p>内存：{{ memLabel(store.data.node.memTotalMB, store.data.node.memAvailableMB) }}</p>
+        <dl>
+          <div><dt>CPU 核心数</dt><dd>{{ store.data.node.cpuCount ?? '未知' }}</dd></div>
+          <div><dt>内存</dt><dd>{{ memLabel(store.data.node.memTotalMB, store.data.node.memAvailableMB) }}</dd></div>
+        </dl>
       </AwPanel>
 
       <AwPanel title="引擎" data-testid="monitoring-engine">
-        <p>适配器：{{ store.data.engine.adapter }}</p>
-        <p>
-          状态：{{ store.data.engine.status }} ·
-          <AwStatusTag :status="store.data.engine.connected ? 'success' : 'warning'" :label="store.data.engine.connected ? '已连接' : '未连接'" />
-        </p>
-        <p>当前 Run：{{ store.data.engine.runState ?? '无' }}</p>
+        <dl>
+          <div><dt>适配器</dt><dd>{{ store.data.engine.adapter }}</dd></div>
+          <div><dt>状态</dt><dd>{{ store.data.engine.status }} ·
+            <AwStatusTag :status="store.data.engine.connected ? 'success' : 'warning'" :label="store.data.engine.connected ? '已连接' : '未连接'" /></dd></div>
+          <div><dt>当前 Run</dt><dd>{{ store.data.engine.runState ?? '无' }}</dd></div>
+        </dl>
       </AwPanel>
 
       <AwPanel title="任务队列" data-testid="monitoring-queue">
-        <p>已提交任务：{{ store.data.queue.submittedTestTasks }}</p>
-        <p>运行中任务：{{ store.data.queue.runningTestTasks }}</p>
-        <p>测试任务总数：{{ store.data.queue.totalTestTasks }}</p>
-        <p>旧版任务（legacy）：{{ store.data.queue.legacyTasks }}</p>
+        <dl>
+          <div><dt>已提交任务</dt><dd>{{ store.data.queue.submittedTestTasks }}</dd></div>
+          <div><dt>运行中任务</dt><dd>{{ store.data.queue.runningTestTasks }}</dd></div>
+          <div><dt>测试任务总数</dt><dd>{{ store.data.queue.totalTestTasks }}</dd></div>
+          <div><dt>旧版任务（legacy）</dt><dd>{{ store.data.queue.legacyTasks }}</dd></div>
+        </dl>
       </AwPanel>
 
       <AwPanel title="GPU" data-testid="monitoring-gpu">
-        <p v-if="store.data.gpu.available">
+        <p v-if="store.data.gpu.available" class="gpu-line">
           {{ store.data.gpu.name ?? 'GPU' }} ·
           显存 {{ store.data.gpu.memoryUsedMB ?? '—' }}/{{ store.data.gpu.memoryTotalMB ?? '—' }} MB ·
           利用率 {{ store.data.gpu.utilizationPct ?? '—' }}%
         </p>
-        <p v-else data-testid="monitoring-gpu-unavailable">
+        <p v-else data-testid="monitoring-gpu-unavailable" class="gpu-line">
           本机无 GPU（nvidia-smi 不可用）
           <span v-if="store.data.gpu.reason && store.data.gpu.reason !== '本机无 GPU（nvidia-smi 不可用）'">
             （{{ store.data.gpu.reason }}）
@@ -75,22 +80,29 @@ onMounted(() => {
         <p class="p16-hint">GPU 信息来自 nvidia-smi 实时查询；不可用时不显示任何编造数值。</p>
         <p class="p16-hint">GPU 摘要：{{ gpuLabel(store.data) }}</p>
       </AwPanel>
-    </template>
+    </div>
   </AdminPageContainer>
 </template>
 
 <style scoped>
-.p16-toolbar {
-  display: flex;
-  gap: var(--aw-space-md);
-  align-items: center;
-  margin-bottom: var(--aw-space-md);
-}
-.p16-error {
-  color: var(--aw-color-danger);
-}
-.p16-hint {
-  color: var(--aw-color-text-secondary);
-  font-size: var(--aw-font-size-sm);
-}
+.p16-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+.p16-error { color: var(--aw-color-danger); }
+.p16-hint { color: var(--bench-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.p16-live { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 11px var(--bench-mono);
+  letter-spacing: .08em; color: var(--bench-muted); }
+.p16-live i { width: 7px; height: 7px; border-radius: 50%; background: var(--aw-color-success);
+  box-shadow: 0 0 0 3px rgb(53 208 127 / 18%); }
+.metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; align-items: start; }
+.metric-grid :deep(.aw-panel + .aw-panel) { margin-top: 0; }
+dl { display: grid; gap: 0; margin: 0; }
+dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
+  padding: 7px 0; border-bottom: 1px solid var(--bench-line); font-size: 12.5px; }
+dl div:last-child { border-bottom: 0; padding-bottom: 2px; }
+dl div:first-child { padding-top: 2px; }
+dt { color: var(--bench-muted); flex: none; }
+dd { margin: 0; text-align: right; font-family: var(--bench-mono); font-size: 12.5px;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.gpu-line { margin: 2px 0 8px; font-size: 13px; line-height: 1.65; font-variant-numeric: tabular-nums; }
+.metric-grid p { margin: 4px 0; line-height: 1.6; }
+@media (max-width: 980px) { .metric-grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

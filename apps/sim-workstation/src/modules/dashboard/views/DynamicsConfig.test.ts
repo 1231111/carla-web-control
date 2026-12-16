@@ -38,6 +38,21 @@ describe('动力学配置弹层', () => {
     expect(wrapper.emitted('apply')).toEqual([[{ profileId: '', model: 'tesla-model3', massKg: 2100, source: '用户填写 · 合成试验工况' }]])
   })
 
+  it('3D 预览随参数选中联动高亮，轮胎摩擦滑杆只改预览', async () => {
+    const wrapper = show()
+    const preview = () => wrapper.get('[data-testid="vehicle-preview-3d"]')
+    expect(preview().attributes('data-highlight')).toBe('mass')
+    await button(wrapper, '轮胎').trigger('click')
+    expect(preview().attributes('data-highlight')).toBe('tire')
+    await control(wrapper, '轮胎摩擦系数预览滑杆').setValue('1.3')
+    expect(wrapper.text()).toContain('1.30')
+    expect(wrapper.text()).toContain('只改预览，不保存、不写入引擎')
+    await button(wrapper, '制动/转向').trigger('click')
+    expect(preview().attributes('data-highlight')).toBe('brake')
+    await control(wrapper, '最大转向角预览滑杆').setValue('25')
+    expect(preview().attributes('data-highlight')).toBe('steer')
+  })
+
   it('模型蓝图与原生场景自车不一致时禁止应用', async () => {
     const wrapper = show()
     await control(wrapper, '动力学车辆模型').setValue('nissan-patrol')

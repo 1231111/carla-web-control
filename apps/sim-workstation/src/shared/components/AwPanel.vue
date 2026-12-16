@@ -60,50 +60,15 @@ function toggle() {
 </script>
 
 <style scoped>
-.aw-panel {
-  background: var(--aw-color-panel);
-  border-radius: var(--aw-radius-lg);
-  color: var(--aw-color-text-primary);
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.aw-panel.is-bordered {
-  border: 1px solid var(--aw-color-border);
-}
-.aw-panel-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--aw-space-sm);
-  padding: var(--aw-space-sm) var(--aw-space-md);
-  border-bottom: 1px solid var(--aw-color-border);
-}
-.aw-panel-title h3 {
-  margin: 0;
-  font-size: var(--aw-font-size-md);
-  font-weight: var(--aw-font-weight-medium);
-}
-.aw-panel-subtitle {
-  margin: 2px 0 0;
-  color: var(--aw-color-text-secondary);
-  font-size: var(--aw-font-size-sm);
-}
-.aw-panel-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--aw-space-sm);
-}
-.aw-panel-collapse {
-  background: none;
-  border: 1px solid var(--aw-color-border);
-  border-radius: var(--aw-radius-sm);
-  color: var(--aw-color-text-primary);
-  cursor: pointer;
-  padding: 0 var(--aw-space-sm);
-  line-height: 1.6;
-}
-.aw-panel-body {
-  padding: var(--aw-space-md);
-}
+.aw-panel { background: var(--aw-color-panel); border-radius: 4px; color: var(--aw-color-text-primary);
+  display: flex; flex-direction: column; min-width: 0; }
+.aw-panel.is-bordered { border: 1px solid var(--aw-color-border); }
+.aw-panel-header { display: flex; align-items: center; justify-content: space-between; gap: var(--aw-space-sm);
+  padding: 9px 14px; border-bottom: 1px solid var(--aw-color-border); }
+.aw-panel-title h3 { margin: 0; font-size: 12.5px; font-weight: 700; letter-spacing: .08em; }
+.aw-panel-subtitle { margin: 2px 0 0; color: var(--aw-color-text-secondary); font-size: 11px; }
+.aw-panel-actions { display: flex; align-items: center; gap: var(--aw-space-sm); }
+.aw-panel-collapse { background: none; border: 1px solid var(--aw-color-border); border-radius: 3px;
+  color: var(--aw-color-text-primary); cursor: pointer; padding: 0 var(--aw-space-sm); line-height: 1.6; }
+.aw-panel-body { padding: 12px 14px; min-width: 0; }
 </style>

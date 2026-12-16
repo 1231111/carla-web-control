@@ -14,10 +14,10 @@ const { status } = useBackendStatus()
   </footer>
 </template>
 <style scoped>
-footer { border-top: 1px solid var(--bench-line); padding: 14px 16px; font-size: 11.5px; }
-.summary { display: flex; gap: 7px; align-items: center; color: var(--aw-color-text-secondary); }
+footer { border-top: 1px solid var(--bench-line); padding: 10px 14px; font-size: 11.5px; background: #101314; }
+.summary { display: flex; gap: 8px; align-items: center; color: var(--aw-color-text-secondary); }
 i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--bench-muted); }
-.online { background: var(--aw-color-success); }
-.offline { background: var(--aw-color-danger); }
-.timestamp { display: block; color: var(--bench-muted); margin-top: 5px; font: 11px var(--bench-mono); }
+.online { background: var(--aw-color-success); box-shadow: 0 0 0 3px rgb(53 208 127 / 18%); }
+.offline { background: var(--aw-color-danger); animation: bench-pulse 1.6s ease-in-out infinite; }
+.timestamp { display: block; color: var(--bench-faint); margin-top: 4px; font: 10.5px var(--bench-mono); letter-spacing: .04em; }
 </style>

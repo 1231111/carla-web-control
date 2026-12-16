@@ -65,7 +65,6 @@ function onChange(name: string | number) {
 </script>
 
 <style scoped>
-.aw-tabs {
-  --el-tabs-header-height: 36px;
-}
+.aw-tabs { --el-tabs-header-height: 34px; }
+.aw-tabs :deep(.el-tabs__item) { font-size: 12.5px; padding: 0 14px; }
 </style>

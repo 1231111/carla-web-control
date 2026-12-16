@@ -49,8 +49,5 @@ const elSize = computed(() =>
 </script>
 
 <style scoped>
-.aw-status-tag {
-  border-radius: var(--aw-radius-sm);
-  font-size: var(--aw-font-size-sm);
-}
+.aw-status-tag { border-radius: 3px; font-size: 11px; letter-spacing: .04em; }
 </style>

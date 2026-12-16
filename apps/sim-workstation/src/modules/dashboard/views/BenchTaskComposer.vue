@@ -14,6 +14,7 @@ import { useBenchTransaction } from '../models/useBenchTransaction'
 import { readTrafficPlan, type TrafficPlan } from '../../simulation/models/trafficPlan'
 import TrafficPlanEditor from './TrafficPlanEditor.vue'
 import DynamicsConfig from './DynamicsConfig.vue'
+import VehiclePreview3D from './VehiclePreview3D.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{
@@ -79,18 +80,44 @@ watch(() => draft.scene, async id => {
   } finally { if (!owned.signal.aborted) reading.value = false }
 }, { flush: 'sync' })
 
+const autoFilled = ref(false)
+function fillDefaults() {
+  // 省略操作：真实目录有数据时自动填常用默认，用户可逐项修改；无数据保持待选择，不造假。
+  let filled = false
+  if (!draft.name.trim()) {
+    const now = new Date()
+    const pad = (n: number) => String(n).padStart(2, '0')
+    draft.name = `${testModes[props.mode]} · ${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`
+    filled = true
+  }
+  if (!draft.project && catalogue.projects.items?.length) { draft.project = catalogue.projects.items[0].id; filled = true }
+  if (!draft.scene && catalogue.scenarios.items?.length) { draft.scene = catalogue.scenarios.items[0].id; filled = true }
+  if (!draft.version && versions.value.length) { draft.version = versions.value[0].id; filled = true }
+  if (!draft.algorithm && catalogue.algorithms.items?.length) {
+    const first = catalogue.algorithms.items[0]
+    draft.algorithm = first.id + '@' + first.detail; filled = true
+  }
+  if (!draft.rule && rules.value.length) { draft.rule = rules.value[0].id; filled = true }
+  if (filled) autoFilled.value = true
+}
+watch([() => catalogue.projects.items, () => catalogue.scenarios.items, () => catalogue.algorithms.items, versions, rules],
+  () => { if (visible.value && !active.value && !preview.value) fillDefaults() })
 function open(index = 1) {
   tab.value = index
   visible.value = true
   if (!active.value) {
-    reset()
+    // 保留上次草稿：关掉弹层再打开不用重填；只有「另建任务」才清空。
     restoring.value = false
     preview.value = false
-    Object.assign(draft, blank())
-    Object.assign(fault, blankFault())
-    traffic.value = null
-    void refresh()
+    void refresh().then(fillDefaults)
+    fillDefaults()
   }
+}
+function clearDraft() {
+  Object.assign(draft, blank())
+  Object.assign(fault, blankFault())
+  traffic.value = null
+  autoFilled.value = false
 }
 async function restoreTask(id: string, hash: string) {
   if (busy.value || active.value || visible.value) return
@@ -101,11 +128,8 @@ async function restoreTask(id: string, hash: string) {
 function close() {
   if (busy.value) return
   release()
-  if (!active.value) {
-    Object.assign(draft, blank())
-    Object.assign(fault, blankFault())
-    traffic.value = null
-  }
+  // 草稿保留免重填；故障注入出于安全不静默携带，关闭即清空。
+  Object.assign(fault, blankFault())
   visible.value = false
 }
 const summary = computed(() => uncertain.value ? '待核对写入结果' : run.value ? '查看 Run' : task.value ? '任务预检' : '')
@@ -238,7 +262,7 @@ const ready = computed(() => allowed.value && !trafficError.value && !plannedFau
   && algorithm.value && rule.value && !loading.value && !reading.value && !loadError.value && !versionError.value
   && (['vehicle', 'sensor', 'environment'] as const).every(type => !draft[type] || !!assetFor(type)))
 async function apply() {
-  if (!preview.value || busy.value || !ready.value || !rule.value || !props.registry) return
+  if (busy.value || !ready.value || !rule.value || !props.registry) return
   const selection: TaskSelection = {
     scenarioId: draft.scene, registryHash: props.registry.sha256,
     input: { name: draft.name.trim(), projectId: draft.project, scenarioVersionId: draft.version, algorithmVersionId: draft.algorithm,
@@ -248,14 +272,19 @@ async function apply() {
         resourceVersions: extra.value.map(({ id, version, type }) => ({ id, version, type })) },
       evaluationConfig: { ruleId: rule.value.id, ruleVersion: rule.value.version } },
   }
+  preview.value = true
   await persist(selection)
-  if (task.value) void catalogue.tasks.load()
+  if (task.value) {
+    void catalogue.tasks.load()
+    // 省略操作：应用成功后自动做只读预检，用户只需再点「创建绑定 Run」。
+    await preflight()
+  }
 }
 </script>
 
 <template>
   <ElDialog :model-value="visible" :title="testModes[mode] + ' · ' + (active ? '任务核对' : preview ? '草稿预览' : trafficTab ? '同场交通' : current.title + '配置')"
-    width="min(740px, 94vw)" top="7vh" append-to-body destroy-on-close :show-close="!busy"
+    :width="current.slot === 'dynamics' || kind === 'vehicle' ? 'min(1120px, 96vw)' : 'min(740px, 94vw)'" top="7vh" append-to-body destroy-on-close :show-close="!busy"
     :close-on-click-modal="false" :close-on-press-escape="!busy" @update:model-value="!$event && close()">
     <div class="composer" data-testid="bench-task">
       <p v-if="!allowed" role="alert">{{ status?.reason || '能力注册表不可用，无法保存或执行。' }}
@@ -268,6 +297,7 @@ async function apply() {
             <option v-for="item in catalogue.projects.items" :key="item.id" :value="item.id">{{ item.name }} · {{ item.detail }}</option>
           </select></label>
         </div>
+        <p v-if="autoFilled" class="muted">已按常用默认自动填入（名称、项目、场景版本、算法、测评规则），可直接应用，也可逐项修改。</p>
         <nav><button v-for="(card, index) in cards" :key="card.title" type="button" :aria-pressed="index === tab" @click="tab = index">{{ card.title }}</button>
           <button v-if="mode === 'single-ai'" type="button" :aria-pressed="trafficTab" @click="tab = cards.length">同场交通{{ traffic ? ' · ' + traffic.actors.length : '' }}</button>
         </nav>
@@ -314,6 +344,14 @@ async function apply() {
               </option>
             </select></label>
             <p>{{ source }} · 未写入引擎<span v-if="kind === 'vehicle'"> · 车辆和动力学共用资源版本，未标定</span></p>
+            <VehiclePreview3D v-if="kind === 'vehicle'" class="vehicle-preview"
+              :model="info.ego.typeId === 'vehicle.nissan.patrol' ? 'nissan-patrol' : 'tesla-model3'"
+              highlight="geometry"
+              :label="'车型几何 ' + (info.ego.typeId || info.ego.model || '待核验') + ' · 换资产生效'"
+              :values="{ lengthM: info.ego.typeId === 'vehicle.nissan.patrol' ? 5.17 : 4.69,
+                widthM: info.ego.typeId === 'vehicle.nissan.patrol' ? 1.99 : 1.85,
+                heightM: info.ego.typeId === 'vehicle.nissan.patrol' ? 1.84 : 1.44,
+                wheelbaseM: info.ego.typeId === 'vehicle.nissan.patrol' ? 3.08 : 2.88 }" />
             <p v-if="asset">{{ resourceCapabilitySummary(asset) }} · {{ asset.status }}</p>
             <p v-else-if="kind === 'vehicle' && version">车型 {{ info.ego.typeId || info.ego.model || '未提供' }}</p>
             <table v-if="params.length">
@@ -425,7 +463,7 @@ async function apply() {
         <button type="button" :disabled="busy" @click="close">{{ active ? '关闭' : '取消' }}</button>
         <button v-if="uncertain" type="button" :disabled="busy || (uncertain === 'task' && !taskId)" @click="reconcile">只读核对</button>
         <template v-else-if="active">
-          <button type="button" :disabled="busy" @click="reset(); close()">另建任务</button>
+          <button type="button" :disabled="busy" @click="reset(); clearDraft(); close()">另建任务</button>
           <button v-if="!run && !checked" type="button" class="confirm" :disabled="busy || !allowed" @click="preflight">只读预检</button>
           <button v-else-if="!run" type="button" class="confirm" :disabled="busy || !allowed || !!warning" @click="create">创建绑定 Run</button>
         </template>
@@ -433,31 +471,41 @@ async function apply() {
           <button type="button" :disabled="busy" @click="preview = false">返回编辑</button>
           <button type="button" class="confirm" :disabled="busy || !ready" @click="apply">应用到新任务</button>
         </template>
-        <button v-else-if="!restoring" type="button" class="confirm" :disabled="busy || !ready" @click="preview = true">预览草稿</button>
+        <template v-else-if="!restoring">
+          <button type="button" :disabled="busy || !ready" @click="preview = true">预览草稿</button>
+          <button type="button" class="confirm" :disabled="busy || !ready" @click="apply">应用到新任务</button>
+        </template>
       </div>
     </template>
   </ElDialog>
 </template>
 
 <style scoped>
-.composer { max-height: 62vh; overflow: auto; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: var(--aw-color-text-primary); }
+.composer { max-height: 64vh; overflow: auto; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6;
+  color: var(--aw-color-text-primary); font-variant-numeric: tabular-nums; }
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 10px; }
-.editor, dl { padding: 14px; border: 1px solid var(--aw-color-border); background: var(--aw-color-panel); border-radius: 7px; }
-fieldset { margin: 12px 0 0; padding: 12px; min-width: 0; border: 1px solid var(--aw-color-border); border-radius: 5px; }
-label { display: grid; gap: 4px; min-width: 0; }
-input, select, button { padding: 7px 10px; border: 1px solid var(--aw-color-border); border-radius: 5px; font: inherit;
-  color: var(--aw-color-text-primary); background: var(--aw-color-panel-secondary); min-width: 0; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: 0.5; }
-nav, .actions { display: flex; gap: 6px; flex-wrap: wrap; }
-nav { margin: 12px 0; }
-.actions { justify-content: flex-end; font-size: 13px; }
-button[aria-pressed=true], button:enabled:hover, .confirm { border-color: var(--aw-color-primary); color: var(--aw-color-primary); }
+.editor, dl { padding: 13px 14px; border: 1px solid var(--bench-line); background: #14181a; border-radius: 4px; }
+fieldset { margin: 11px 0 0; padding: 11px 12px; min-width: 0; border: 1px solid var(--bench-line); border-radius: 4px; }
+label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--aw-color-text-secondary); }
+input, select, button { padding: 7px 10px; border: 1px solid var(--bench-edge); border-radius: 4px; font: inherit;
+  color: var(--aw-color-text-primary); background: var(--bench-inset); min-width: 0; }
+input[type=range] { accent-color: var(--aw-color-primary); }
+button { cursor: pointer; transition: border-color .12s, color .12s, background .12s; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+nav, .actions { display: flex; gap: 5px; flex-wrap: wrap; }
+nav { margin: 11px 0; border: 1px solid var(--bench-line); border-radius: 4px; background: var(--bench-surface); padding: 3px; }
+nav button { border-color: transparent; background: transparent; padding: 5px 12px; font-size: 12.5px; }
+.actions { justify-content: flex-end; font-size: 13px; margin-top: 12px; }
+button[aria-pressed=true] { background: var(--aw-color-primary); color: #0b1710; font-weight: 700; border-color: var(--aw-color-primary); }
+button:enabled:hover, .confirm { border-color: rgb(53 208 127 / 60%); color: #8fe6b6; }
+nav button[aria-pressed=true]:hover { color: #0b1710; }
 a { color: var(--aw-color-primary); margin-right: 10px; }
-p { margin: 8px 0; }
+p { margin: 7px 0; }
 p[role=alert] { color: var(--aw-color-warning); }
-.muted, dt { color: var(--aw-color-text-secondary); }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px; }
+.muted, dt { color: var(--bench-muted); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; }
 table { width: 100%; border-collapse: collapse; font-size: 12px; }
-th, td { text-align: left; padding: 6px; border-bottom: 1px solid var(--aw-color-border); }
+th { font-size: 11px; letter-spacing: .06em; color: var(--bench-muted); font-weight: 700; }
+th, td { text-align: left; padding: 6px 7px; border-bottom: 1px solid var(--bench-line); }
+tbody tr:hover { background: #1a2022; }
 </style>

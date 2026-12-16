@@ -71,13 +71,15 @@ const runState = computed(() => app.runState === 'idle' ? '无活动 Run'
 </template>
 
 <style scoped>
-.status-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 10px 10px; }
-article { border: 1px solid var(--bench-line); background: #15181a; border-radius: 8px; padding: 10px 12px; min-width: 0; }
-header { font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--aw-color-primary); margin-bottom: 8px; }
-dl { display: grid; gap: 5px; margin: 0; }
-dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.status-panel { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 8px 8px; }
+article { border: 1px solid var(--bench-line); background: #14181a; border-radius: 4px; padding: 7px 12px; min-width: 0; }
+header { font-size: 11.5px; font-weight: 700; letter-spacing: .1em; color: var(--aw-color-primary);
+  margin-bottom: 7px; padding-bottom: 6px; border-bottom: 1px solid var(--bench-line); }
+dl { display: grid; gap: 2px; margin: 0; }
+dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 1.55; }
 dt { color: var(--bench-muted); flex: none; }
-dd { margin: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-small { display: block; margin-top: 8px; font-size: 11px; color: var(--bench-muted); line-height: 1.5; }
+dd { margin: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: var(--bench-mono); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+small { display: block; margin-top: 5px; font-size: 10.5px; color: var(--bench-faint); line-height: 1.55; }
 @media (max-width: 980px) { .status-panel { grid-template-columns: minmax(0, 1fr); } }
 </style>

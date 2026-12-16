@@ -20,10 +20,10 @@ const items = computed(() => {
   </nav>
 </template>
 <style scoped>
-nav { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 13px; }
-a { color: var(--bench-muted); }
-a::after { content: '/'; padding-left: 10px; color: #636b66; }
+nav { display: flex; align-items: center; gap: 10px; white-space: nowrap; font-size: 12.5px; min-width: 0; }
+a { color: var(--bench-muted); font-family: var(--bench-mono); font-size: 11.5px; letter-spacing: .05em; }
+a::after { content: '/'; padding-left: 10px; color: var(--bench-faint); }
 a:hover { color: var(--aw-color-primary); }
-span { font-size: 16px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+span { font-size: 15px; font-weight: 700; letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 900px) { a { display: none; } }
 </style>

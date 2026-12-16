@@ -116,7 +116,7 @@ onBeforeUnmount(() => {
       </nav>
       <p v-if="error" class="error" role="status">{{ error }}</p>
       <div class="console-grid" :class="{ inspect: inspector }">
-        <BenchViewport ref="viewport" :sensors="sensors">
+        <BenchViewport ref="viewport" :sensors="sensors" :vehicle="vehicle" :map="map" :model="model">
           <BenchDeck :vehicle="vehicle" :map="map" :model="model" @mode-change="mode = $event" />
         </BenchViewport>
         <BenchInspector v-if="inspector" @collapse="inspector = false" />
@@ -144,48 +144,56 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.dashboard { overflow: auto; padding: 14px 18px 28px; min-height: 0; flex: 1; }
-.console { background: #141617; border: 1px solid var(--bench-edge); border-radius: 10px; }
+.dashboard { overflow: auto; padding: 8px 12px 18px; min-height: 0; flex: 1; background: var(--aw-color-background); }
+.console { background: var(--bench-surface); border: 1px solid var(--bench-edge); border-radius: 6px; overflow: hidden; }
 .console-bar, .session, .summary, .observations, .actions, .tool, .steps a, .session-info, .session-info a, .overview, .overview a {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.console-bar { padding: 10px 12px; gap: 10px 12px; background: #1a1d1e; border-radius: 10px 10px 0 0; }
+.console-bar { padding: 8px 12px; gap: 8px 14px; background: #15181a; border-bottom: 1px solid var(--bench-line); }
 .session { color: inherit; min-height: 28px; max-width: 100%; }
+.session strong { font-size: 13.5px; letter-spacing: .02em; }
 .session strong, .summary b { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 190px; }
-.session small, .observations span { font: 11.5px var(--bench-mono); color: var(--bench-muted); }
-.session i { height: 8px; width: 8px; margin: 0 3px 0 1px; background: var(--bench-muted); border-radius: 50%; }
-.session i.online { background: var(--aw-color-primary); box-shadow: 0 0 0 3px #35d07f38; }
-.summary { gap: 6px; }
-.summary a, .summary span, .run { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--aw-color-text-secondary);
-  background: #222526; border: 1px solid var(--bench-line); border-radius: 18px; padding: 3px 10px; }
-.summary b { color: var(--aw-color-text-primary); max-width: 130px; }
+.session small, .observations span { font: 11px var(--bench-mono); color: var(--bench-muted); }
+.session i { height: 8px; width: 8px; margin: 0 3px 0 1px; background: var(--bench-faint); border-radius: 50%; }
+.session i.online { background: var(--aw-color-primary); box-shadow: 0 0 0 3px rgb(53 208 127 / 22%); }
+.summary { gap: 0; border: 1px solid var(--bench-line); border-radius: 4px; overflow: hidden; }
+.summary span { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--bench-muted);
+  background: var(--bench-inset); padding: 4px 10px; }
+.summary span + span { border-left: 1px solid var(--bench-line); }
+.summary b { color: var(--aw-color-text-primary); max-width: 130px; font-size: 11.5px; }
 .observations { margin-left: auto; gap: 12px; }
-.observations span { color: var(--aw-color-text-secondary); min-width: 80px; }
-.run { padding: 2px 9px; background: transparent; border-color: var(--bench-edge); }
-.run.active, .tool[aria-expanded=true] { color: #8fe6b6; background: #35d07f14; border-color: #35d07f66; }
-.tool { gap: 6px; height: 30px; cursor: pointer; padding: 0 10px; background: var(--aw-color-panel-secondary); color: var(--aw-color-text-primary);
-  border: 1px solid var(--bench-edge); border-radius: 6px; font-size: 12px; font-weight: 550; }
-.tool:hover, .run:hover, .summary a:hover { border-color: #35d07f90; }
-.tool:disabled { opacity: .65; cursor: wait; }
-.tool.primary { background: var(--aw-color-primary); color: #09180e; font-weight: 700; height: 34px; padding: 0 14px; }
+.observations span { color: var(--aw-color-text-secondary); min-width: 76px; text-align: right; }
+.run { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--aw-color-text-secondary);
+  padding: 3px 10px; border: 1px solid var(--bench-edge); border-radius: 4px; background: transparent; }
+.run.active, .tool[aria-expanded=true] { color: #8fe6b6; background: var(--bench-accent-dim); border-color: rgb(53 208 127 / 45%); }
+.run.active { animation: bench-pulse 2.4s ease-in-out infinite; }
+.tool { gap: 6px; height: 29px; cursor: pointer; padding: 0 11px; background: var(--bench-surface-3);
+  color: var(--aw-color-text-primary); border: 1px solid var(--bench-edge); border-radius: 4px;
+  font-size: 12px; font-weight: 550; transition: border-color .12s, background .12s; }
+.tool:hover, .run:hover { border-color: rgb(53 208 127 / 55%); }
+.tool:disabled { opacity: .6; cursor: wait; }
+.tool.primary { background: var(--aw-color-primary); color: #09180e; font-weight: 700; height: 31px; padding: 0 14px; border-color: var(--aw-color-primary); }
 .tool.primary:hover { background: #58dc96; }
-.steps { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); background: #161919; border-block: 1px solid var(--bench-line); }
-.steps a { position: relative; padding: 8px 14px; color: var(--aw-color-text-secondary); font-size: 12px; font-weight: 600; }
-.steps a + a::before { content: '›'; position: absolute; left: -3px; color: #525b57; }
-.steps a:hover, .steps .current { background: #35d07f12; box-shadow: inset 0 -2px var(--aw-color-primary); color: #e7f8ef; }
-.steps b { width: 20px; height: 20px; flex: none; border: 1px solid #35d07f60; border-radius: 50%; display: grid; place-items: center; font: 11px var(--bench-mono); color: var(--aw-color-primary); }
+.steps { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); background: #121516; border-bottom: 1px solid var(--bench-line); }
+.steps a { position: relative; padding: 5px 14px; color: var(--aw-color-text-secondary); font-size: 12px; font-weight: 600; }
+.steps a + a { border-left: 1px solid var(--bench-line); }
+.steps a + a::before { content: '›'; position: absolute; left: -4px; color: var(--bench-faint); background: #121516; padding: 0 1px; }
+.steps a:hover, .steps .current { background: var(--bench-accent-dim); box-shadow: inset 0 -2px var(--aw-color-primary); color: #e7f8ef; }
+.steps b { width: 19px; height: 19px; flex: none; border: 1px solid rgb(53 208 127 / 40%); border-radius: 3px;
+  display: grid; place-items: center; font: 11px var(--bench-mono); color: var(--aw-color-primary); }
 .steps .current b { background: var(--aw-color-primary); color: #0b1710; }
-.console-grid { display: grid; padding: 10px 10px 8px; gap: 10px; grid-template-columns: minmax(0,1fr); }
-.console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(276px, 20vw, 316px); }
-.bench-inspector { height: 100%; contain: size; border: 1px solid var(--bench-line); border-radius: 8px; }
-.session-info { margin: 0 10px 10px; padding: 10px 12px; border: 1px solid var(--bench-line); background: #191c1d; border-radius: 6px; gap: 12px 24px; }
+.console-grid { display: grid; padding: 8px 8px 6px; gap: 8px; grid-template-columns: minmax(0,1fr); }
+.console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(280px, 20vw, 320px); }
+.bench-inspector { height: 100%; contain: size; border: 1px solid var(--bench-line); border-radius: 4px; background: var(--bench-surface-2); }
+.session-info { margin: 0 8px 8px; padding: 8px 12px; border: 1px solid var(--bench-line);
+  background: #141719; border-radius: 4px; gap: 8px 22px; }
 .session-info a, .overview a { font-size: 12px; color: var(--aw-color-text-secondary); }
 .session-info a:last-child { margin-left: auto; }
-.monitor { margin: 10px; }
-.chain-wrap { margin: 0 10px 10px; }
+.monitor { margin: 8px; }
+.chain-wrap { margin: 0 8px 8px; }
 .session-info a:hover, .session-info a[aria-expanded=true], .overview a:hover, .session:hover { color: var(--aw-color-primary); }
 .error { margin: 0; color: var(--aw-color-danger); overflow-wrap: anywhere; font-size: 12px; }
-p.error { padding: 10px 14px 0; }
-.overview { margin-top: 14px; padding: 10px 14px; border-radius: 8px; border: 1px solid var(--bench-line); background: var(--aw-color-panel); }
+p.error { padding: 9px 14px 0; }
+.overview { margin-top: 10px; padding: 9px 14px; border-radius: 4px; border: 1px solid var(--bench-line); background: var(--bench-surface-2); }
 .overview a { flex: 1; min-width: 80px; }
 .overview strong { color: var(--aw-color-text-primary); font: 600 16px var(--bench-mono); }
 @media (max-width: 1150px) {
@@ -195,8 +203,9 @@ p.error { padding: 10px 14px 0; }
   .bench-inspector { contain: none; max-height: 440px; grid-row: 1; }
 }
 @media (max-width: 920px) {
-  .dashboard { padding: 10px; }
-  .steps a { flex-direction: column; text-align: center; gap: 4px; padding: 7px 2px; }
+  .dashboard { padding: 8px; }
+  .steps a { flex-direction: column; text-align: center; gap: 4px; padding: 6px 2px; }
   .session-info a:last-child { margin-left: 0; }
+  .summary { width: 100%; overflow-x: auto; flex-wrap: nowrap; }
 }
 </style>

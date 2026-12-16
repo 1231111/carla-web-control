@@ -63,8 +63,5 @@ function onClick(event: MouseEvent) {
 </script>
 
 <style scoped>
-.aw-button {
-  border-radius: var(--aw-radius-md);
-  font-size: var(--aw-font-size-md);
-}
+.aw-button { border-radius: 4px; font-size: 12.5px; letter-spacing: .02em; }
 </style>

@@ -98,22 +98,29 @@ const cards = computed(() => {
 </template>
 
 <style scoped>
-.deck { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 8px; }
+.deck { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 6px; }
 .deck.multi { grid-template-columns: repeat(8, minmax(0,1fr)); }
-.mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--bench-muted); font-size: 12px; }
+.mode { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; min-width: 0;
+  color: var(--bench-muted); font-size: 12px; padding: 2px 2px 0; }
 .mode span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mode select, .mode button { padding: 5px 9px; border: 1px solid var(--bench-edge); border-radius: 5px; font-size: 12px;
-  background: var(--aw-color-panel); color: var(--aw-color-text-primary); min-height: 29px; }
+.mode select, .mode button { padding: 5px 9px; border: 1px solid var(--bench-edge); border-radius: 4px; font-size: 12px;
+  background: var(--bench-inset); color: var(--aw-color-text-primary); min-height: 28px; }
 .mode button { color: var(--aw-color-primary); }
-.mode .traffic-link { color: var(--aw-color-info); border-color: var(--aw-color-info); }
-button { display: block; padding: 10px 12px; min-height: 85px; text-align: left; cursor: pointer; background: linear-gradient(#202324,#181b1c);
-  border: 1px solid var(--bench-edge); border-radius: 9px; color: var(--aw-color-text-primary); }
-button:hover { border-color: var(--aw-color-primary); background: #202c26; }
-button span { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .04em; color: var(--bench-muted); }
+.mode .traffic-link { color: var(--aw-color-info); border-color: rgb(83 199 192 / 50%); }
+button { position: relative; display: block; padding: 7px 11px 6px; min-height: 62px; text-align: left; cursor: pointer;
+  background: linear-gradient(180deg, #1e2326, #171b1d); border: 1px solid var(--bench-edge);
+  border-radius: 4px; color: var(--aw-color-text-primary); overflow: hidden;
+  transition: border-color .12s, background .12s; }
+button::before { content: ''; position: absolute; inset: 0 auto auto 0; width: 100%; height: 2px;
+  background: linear-gradient(90deg, var(--aw-color-primary), transparent 68%); opacity: .55; }
+button:hover { border-color: rgb(53 208 127 / 60%); background: #1d2823; }
+button:hover::before { opacity: 1; }
+button span { display: flex; align-items: center; gap: 6px; font: 11px var(--bench-mono);
+  letter-spacing: .08em; color: var(--bench-muted); }
 button svg:first-child { color: var(--aw-color-primary); }
-button svg:last-child { margin-left: auto; }
+button svg:last-child { margin-left: auto; color: var(--bench-faint); }
 button strong, button small { display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-button strong { font-size: 13.5px; line-height: 1.5; margin: 6px 0 3px; }
+button strong { font-size: 13.5px; line-height: 1.5; margin: 5px 0 2px; }
 small { font-size: 11px; color: var(--bench-muted); }
 @container (max-width: 980px) { .deck, .deck.multi { grid-template-columns: repeat(4, minmax(0,1fr)); } }
 @container (max-width: 560px) { .deck, .deck.multi { grid-template-columns: repeat(2, minmax(0,1fr)); } .mode { flex-wrap: wrap; } }

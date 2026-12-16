@@ -145,7 +145,6 @@ describe('B1140 工作台任务和四车运行回执', () => {
     expect(w.get('[data-testid=traffic-evidence]').text()).toContain('尚无执行回执')
     await click('应用到新任务')
     expect(api.createTestTask).toHaveBeenCalledWith({ ...selection, executionConfig }, expect.any(AbortSignal))
-    await click('只读预检')
     expect(w.text()).toContain('预检快照与任务')
     expect(api.createFleetRun).not.toHaveBeenCalled()
     const changed = { ...snapshot, executionConfig }
@@ -172,7 +171,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     expect(w.find('[aria-label="闭环步数"]').exists()).toBe(false)
     expect(api.createTestTask).not.toHaveBeenCalled()
   })
-  it('无默认注入，保存后只读预检并重新校验快照才创建 Run，未隐式启动', async () => {
+  it('无默认注入，保存后自动只读预检并重新校验快照才创建 Run，未隐式启动', async () => {
     const { w, field, click } = await deck()
     await field('配置云控').trigger('click')
     await flushPromises()
@@ -189,8 +188,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     expect(api.createTestTask).not.toHaveBeenCalled()
     await click('应用到新任务')
     expect(api.createTestTask).toHaveBeenCalledWith(selection, expect.any(AbortSignal))
-    expect(api.getTestTask).toHaveBeenCalledOnce()
-    await click('只读预检')
+    expect(api.getTestTask).toHaveBeenCalledTimes(2)
     expect(api.createFleetRun).not.toHaveBeenCalled()
     await click('创建绑定 Run')
     expect(api.fleetPreflight).toHaveBeenCalledTimes(2)

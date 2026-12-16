@@ -67,10 +67,8 @@ function onSortChange(payload: { prop: string | null; order: string | null }) {
 </script>
 
 <style scoped>
-.aw-table {
-  --el-table-border-color: var(--aw-color-border);
+.aw-table { --el-table-border-color: var(--aw-color-border);
   --el-table-header-bg-color: var(--aw-color-panel-secondary);
   --el-table-row-hover-bg-color: var(--aw-color-panel-secondary);
-  font-size: var(--aw-font-size-md);
-}
+  font-size: 12.5px; font-variant-numeric: tabular-nums; }
 </style>
