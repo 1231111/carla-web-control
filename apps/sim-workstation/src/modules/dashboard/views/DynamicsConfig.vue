@@ -286,10 +286,10 @@ const norm = (v: number, min: number, max: number) => Math.min(1, Math.max(0, (v
 const previewMeta: Record<string, PreviewMeta> = {
   mass: { highlight: 'mass', label: () => `试验质量 ${values.massKg} kg`, strength: () => norm(values.massKg, 500, 4000) },
   model: { highlight: 'geometry', label: () => `车型几何 ${preview.length.toFixed(2)}×${preview.width.toFixed(2)}×${preview.height.toFixed(2)} m`, strength: () => 0.6 },
-  wheelbase: { highlight: 'geometry', label: () => `轴距 ${preview.wheelbase.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.wheelbase, 2.2, 3.6) },
-  track: { highlight: 'geometry', label: () => `轮距 ${preview.track.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.track, 1.3, 1.9) },
+  wheelbase: { highlight: 'geometry', label: () => `轴距 ${preview.wheelbase.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.wheelbase, 2.4, 3.2) },
+  track: { highlight: 'geometry', label: () => `轮距 ${preview.track.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.track, 1.4, 1.8) },
   length: { highlight: 'geometry', label: () => `车长 ${preview.length.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.length, 4, 5.6) },
-  cgHeight: { highlight: 'cg', label: () => `质心高度 ${values.cgHeightM.toFixed(2)} m`, strength: () => norm(values.cgHeightM, 0.2, 1.2) },
+  cgHeight: { highlight: 'cg', label: () => `质心高度 ${values.cgHeightM.toFixed(2)} m`, strength: () => norm(values.cgHeightM, 0.35, 0.85) },
   tireFriction: { highlight: 'tire', label: () => `轮胎摩擦系数 ${values.tireFriction.toFixed(2)}（四轮同值）`, strength: () => norm(values.tireFriction, 0.4, 1.6) },
   tireRadius: { highlight: 'tire', label: () => `轮胎半径 ${values.tireRadiusM.toFixed(3)} m（四轮同值）`, strength: () => norm(values.tireRadiusM, 0.2, 0.5) },
   corneringFront: { highlight: 'tire', label: () => `前轮胎侧偏刚度 ${Math.round(preview.corneringFront)} · 只读回读`, strength: () => norm(preview.corneringFront, 20000, 160000) },
@@ -393,8 +393,8 @@ const commonRows = computed<Row[]>(() => [
   configRow('steerDeg', '最大转向角（前轮）', '°', '[0, 50]', '32', 'steerDeg', 0, 50, 1, fixed(0)),
 ])
 function cgRow(): Row {
-  const row = configRow('cgHeightM', '质心高度', 'm', '[0.2, 1.2]',
-    fixed(2)(defaultCgHeight(draft.model)), 'cgHeight', 0.2, 1.2, 0.01, fixed(2))
+  const row = configRow('cgHeightM', '质心高度', 'm', '[0.35, 0.85]',
+    fixed(2)(defaultCgHeight(draft.model)), 'cgHeight', 0.35, 0.85, 0.01, fixed(2))
   const enabled = num(props.readback?.center_of_mass_m?.z) !== undefined
     && num(props.readback?.cg_height_m) !== undefined
   if (enabled) return { ...row, label: '质心高度（换算 centerOfMassM.z 绝对值）' }
@@ -410,9 +410,9 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
     rows: [
       cgRow(),
       readonlyRow('轴距', 'm', undefined, fixed(2), EFFECT_ASSET, 'wheelbase',
-        previewBind('wheelbase', 2.2, 3.6, 0.01, fixed(2))),
+        previewBind('wheelbase', 2.4, 3.2, 0.01, fixed(2))),
       readonlyRow('轮距', 'm', undefined, fixed(2), EFFECT_ASSET, 'track',
-        previewBind('track', 1.3, 1.9, 0.01, fixed(2))),
+        previewBind('track', 1.4, 1.8, 0.01, fixed(2))),
       readonlyRow('车长 × 车宽 × 车高', 'm', undefined, fixed(2), EFFECT_ASSET, 'length',
         previewBind('length', 4.0, 5.6, 0.01, fixed(2))),
     ],

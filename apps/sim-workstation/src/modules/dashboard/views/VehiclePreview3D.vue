@@ -53,8 +53,12 @@ function applyPanorama(tex: THREE.Texture) {
   scene.environment?.dispose()
   scene.environment = env
   scene.environmentIntensity = 0.78
-  const sky = new GroundedSkybox(tex, 2.4, 36)
-  sky.position.y = 0.01
+  // GroundedSkybox 的 height 是拍摄全景的相机离地高度，投影地面位于
+  // 对象中心下方 height 处；中心必须抬高 height，照片地面才与车辆 y=0 平面重合。
+  // 此前中心放在 y=0.01，照片地面实际在 y=-2.39，侧面低角度看车辆悬空 2.39m。
+  const panoHeight = 2.4
+  const sky = new GroundedSkybox(tex, panoHeight, 36)
+  sky.position.y = panoHeight
   sky.rotation.y = 0.6
   ;(sky.material as THREE.MeshBasicMaterial).color.setScalar(0.94)
   scene.add(sky)
@@ -399,16 +403,24 @@ function applyState() {
   }
   const b = base()
   const compressionRatio = THREE.MathUtils.clamp((current.mass - 1100) / 2600, 0, 1)
+  // 几何预览防变形：车身与车轮同比例同步缩放（轴距↔车长、轮距↔车宽），
+  // 轮子始终留在轮拱内；每轴预览缩放封顶 ±15%，超出只改标签数值不再拉模型。
+  // 质心高度只移动质心标记（上方 cgMarker），不参与车身缩放。
+  const capRatio = (v: number) => THREE.MathUtils.clamp(v, 0.85, 1.15)
+  // 轴距与车长取平均比例，避免两项同向变化时双重拉伸；车轮与车身共用同一比例。
+  const scaleX = capRatio(((current.wheelbase / Math.max(baseWheelbase, 0.1)) + (current.length / b.length)) / 2)
+  const scaleZ = capRatio(((current.track / Math.max(baseTrack, 0.1)) + (current.width / b.width)) / 2)
+  const scaleY = capRatio(current.height / b.height)
   if (bodyGroup) {
-    bodyGroup.scale.set(current.length / b.length, current.height / b.height, current.width / b.width)
+    bodyGroup.scale.set(scaleX, scaleY, scaleZ)
     // 质量下沉只由当前参数决定并固定到位，不叠加上下浮动/弹跳。
     bodyGroup.position.y = -compressionRatio * 0.085
   }
   wheelPivots.forEach((w, i) => {
     w.pivot.position.set(
-      w.base.x * (current.wheelbase / Math.max(baseWheelbase, 0.1)),
+      w.base.x * scaleX,
       w.base.y,
-      w.base.z * (current.track / Math.max(baseTrack, 0.1)),
+      w.base.z * scaleZ,
     )
     w.pivot.rotation.y = w.front ? THREE.MathUtils.degToRad(current.steer) : 0
     const spring = springGroups[i]
@@ -452,7 +464,7 @@ function frame() {
       radius * Math.cos(phi),
       radius * Math.sin(phi) * Math.sin(theta),
     )
-    camera.lookAt(0, 0.5, 0)
+    camera.lookAt(0, 0.45, 0)
   }
   applyState()
   if (renderer && scene && camera) renderer.render(scene, camera)
@@ -516,6 +528,66 @@ onMounted(() => {
     box.visible = false
     scene.add(box)
   }
+  // 混凝土地面承接盘：与全景照片地面同色调的大圆盘，边缘羽化融入厂房地面。
+  // 轮胎落在真实几何平面（y≈0）上，任意旋转角度都接地，不依赖全景投影对齐。
+  const concreteCanvas = document.createElement('canvas')
+  concreteCanvas.width = 512; concreteCanvas.height = 512
+  const cctx = concreteCanvas.getContext('2d')
+  if (cctx) {
+    cctx.fillStyle = '#8d8474'
+    cctx.fillRect(0, 0, 512, 512)
+    // 确定性噪点模拟混凝土骨料与污渍，避免纯色塑料感
+    let seed = 1234567
+    const rand = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+    for (let i = 0; i < 9000; i++) {
+      const v = 140 + Math.floor(rand() * 70)
+      cctx.fillStyle = `rgba(${v},${v - 6},${v - 18},${0.12 + rand() * 0.2})`
+      cctx.fillRect(rand() * 512, rand() * 512, 1 + rand() * 2.5, 1 + rand() * 2.5)
+    }
+    for (let i = 0; i < 26; i++) {
+      const x = rand() * 512, y = rand() * 512, r = 24 + rand() * 80
+      const stain = cctx.createRadialGradient(x, y, 0, x, y, r)
+      stain.addColorStop(0, `rgba(88,82,72,${0.05 + rand() * 0.08})`)
+      stain.addColorStop(1, 'rgba(88,82,72,0)')
+      cctx.fillStyle = stain
+      cctx.beginPath(); cctx.arc(x, y, r, 0, Math.PI * 2); cctx.fill()
+    }
+    // 伸缩缝
+    cctx.strokeStyle = 'rgba(70,66,60,0.34)'
+    cctx.lineWidth = 2
+    for (const p of [0, 256, 512]) {
+      cctx.beginPath(); cctx.moveTo(p, 0); cctx.lineTo(p, 512); cctx.stroke()
+      cctx.beginPath(); cctx.moveTo(0, p); cctx.lineTo(512, p); cctx.stroke()
+    }
+  }
+  const concreteTex = new THREE.CanvasTexture(concreteCanvas)
+  concreteTex.wrapS = concreteTex.wrapT = THREE.RepeatWrapping
+  concreteTex.repeat.set(5, 5)
+  concreteTex.colorSpace = THREE.SRGBColorSpace
+  concreteTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy())
+  const featherCanvas = document.createElement('canvas')
+  featherCanvas.width = 256; featherCanvas.height = 256
+  const gctx = featherCanvas.getContext('2d')
+  if (gctx) {
+    const fg = gctx.createRadialGradient(128, 128, 52, 128, 128, 128)
+    fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.62, '#ffffff')
+    fg.addColorStop(0.85, '#8a8a8a'); fg.addColorStop(1, '#000000')
+    gctx.fillStyle = fg
+    gctx.fillRect(0, 0, 256, 256)
+  }
+  const groundDisc = new THREE.Mesh(
+    new THREE.CircleGeometry(13, 96),
+    new THREE.MeshStandardMaterial({
+      map: concreteTex, color: 0xb8b0a2, alphaMap: new THREE.CanvasTexture(featherCanvas),
+      transparent: true, depthWrite: false,
+      roughness: 0.96, metalness: 0, envMapIntensity: 0.35,
+    }),
+  )
+  groundDisc.rotation.x = -Math.PI / 2
+  groundDisc.position.y = -0.002
+  groundDisc.receiveShadow = true
+  groundDisc.renderOrder = 0
+  scene.add(groundDisc)
   // 地面衔接三维工厂：半透明路面板（μ 联动变色，透出全景混凝土地面）+ 接触阴影
   roadMat = new THREE.MeshPhysicalMaterial({
     color: 0x23272c, roughness: 0.85, metalness: 0.05,
@@ -538,6 +610,7 @@ onMounted(() => {
   const road = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.1), roadMat)
   road.rotation.x = -Math.PI / 2
   road.position.y = 0.001
+  road.renderOrder = 1
   road.receiveShadow = true
   scene.add(road)
   // 椭圆接触阴影：车辆与工厂地面落点衔接，避免悬浮贴图感
@@ -559,12 +632,14 @@ onMounted(() => {
   )
   contactShadow.rotation.x = -Math.PI / 2
   contactShadow.position.y = 0.004
+  contactShadow.renderOrder = 2
   scene.add(contactShadow)
   const shadowCatcher = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.52 }),
   )
   shadowCatcher.rotation.x = -Math.PI / 2
   shadowCatcher.position.y = 0.006
+  shadowCatcher.renderOrder = 3
   shadowCatcher.receiveShadow = true
   scene.add(shadowCatcher)
   // 数值标签精灵
@@ -597,8 +672,8 @@ onMounted(() => {
   el.addEventListener('pointermove', e => {
     if (!dragging) return
     theta -= (e.clientX - lastX) * 0.008
-    // 俯角限制：最高约 34° 俯瞰、最低贴近地面，避免飞到天上看或钻到地面下
-    phi = THREE.MathUtils.clamp(phi - (e.clientY - lastY) * 0.006, 0.98, 1.52)
+    // 俯角限制：最高约 30° 俯瞰、最低机位约 1.05m，避免贴地平视暴露全景投影弯曲
+    phi = THREE.MathUtils.clamp(phi - (e.clientY - lastY) * 0.006, 1.05, 1.42)
     lastX = e.clientX; lastY = e.clientY
   })
   const endDrag = () => { dragging = false }
