@@ -7,8 +7,7 @@
 //   NPC cars: ToyCar GLB (Khronos glTF-Sample-Models, forward = +Z after its node rotation).
 //   NPC van/bus: CesiumMilkTruck GLB (Khronos, forward = +Z, cab at +Z end).
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { loadGlbScene } from '../../../shared/glbLoader'
 import type { RunState, NpcState, ParticipantState } from '../../../api'
 import { EntityMap, tagEntity } from '../models/entityMap'
 import { createSelectionGizmo, rayToGround, simFromThree, yawDegFromPointer } from './gizmo'
@@ -42,14 +41,12 @@ export interface SensorMountSpec {
   selected?: boolean
 }
 
-const gltfLoader = new GLTFLoader()
-gltfLoader.setMeshoptDecoder(MeshoptDecoder)
-
-/** Load a GLB once; resolves null on failure so callers can fall back to procedural models. */
+/**
+ * Load a GLB once; resolves null on failure so callers can fall back to procedural models.
+ * 直载失败时自动回退同名 .glb.b64 解码加载（远程缺模型本体时仍可显示）。
+ */
 function loadGlb(url: string): Promise<THREE.Group | null> {
-  return new Promise((resolve) => {
-    gltfLoader.load(url, (g) => resolve(g.scene), undefined, () => resolve(null))
-  })
+  return loadGlbScene(url).catch(() => null)
 }
 
 /**

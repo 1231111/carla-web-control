@@ -8,8 +8,7 @@
  * 模型加载失败时明确降级提示，不退回程序化造型。 */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { loadGlbScene } from '../../../shared/glbLoader'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 export type PreviewHighlight =
@@ -62,8 +61,8 @@ let labelSprite: THREE.Sprite | undefined
 let labelCanvas: HTMLCanvasElement | undefined
 let labelTexture: THREE.CanvasTexture | undefined
 let theta = Math.PI / 4.2
-let phi = 1.24
-let radius = 7.0
+let phi = 1.06
+let radius = 7.8
 let dragging = false
 let lastX = 0, lastY = 0
 let baseWheelbase = 2.8
@@ -267,16 +266,15 @@ function loadModel() {
   loadPct.value = 0
   failed.value = false
   const url = isSuv.value ? '/models/research-suv/ego-research-suv.glb' : '/models/concept-sedan/concept-sedan.glb'
-  const loader = new GLTFLoader()
-  loader.setMeshoptDecoder(MeshoptDecoder)
-  loader.load(url, gltf => {
-    if (token !== loadToken || !scene) { disposeObject(gltf.scene); return }
+  // 直载 .glb 失败时自动回退同名 .glb.b64 解码加载（远程缺模型本体时仍可显示）
+  loadGlbScene(url, (loaded, total) => {
+    if (token === loadToken && total > 0) loadPct.value = Math.round(loaded / total * 100)
+  }).then(modelScene => {
+    if (token !== loadToken || !scene) { disposeObject(modelScene); return }
     loading.value = false
     failed.value = false
-    setupModel(gltf.scene)
-  }, evt => {
-    if (token === loadToken && evt.total > 0) loadPct.value = Math.round(evt.loaded / evt.total * 100)
-  }, () => {
+    setupModel(modelScene)
+  }).catch(() => {
     if (token !== loadToken) return
     loading.value = false
     failed.value = true
@@ -399,6 +397,112 @@ function frame(t: number) {
   if (renderer && scene && camera) renderer.render(scene, camera)
 }
 
+
+/**
+ * 车辆加工厂 / 整车装配车间背景：真实 3D 程序化场景元素（非贴图），
+ * 相机旋转时有空间感。低饱和深石墨色调，不抢车辆主体；无动画，
+ * 减动效下同样静止。车辆槽位与动力学弹层共用同一背景。
+ */
+function buildFactoryBackground(target: THREE.Scene) {
+  const g = new THREE.Group()
+  const steel = new THREE.MeshStandardMaterial({ color: 0x2b343a, roughness: 0.55, metalness: 0.65 })
+  const steelDark = new THREE.MeshStandardMaterial({ color: 0x1c2329, roughness: 0.7, metalness: 0.5 })
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0x141b20, roughness: 0.95, metalness: 0.05 })
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0x11161a, roughness: 0.9, metalness: 0.08 })
+  const safetyMat = new THREE.MeshBasicMaterial({ color: 0x8a6d1f })
+  const lightMat = new THREE.MeshBasicMaterial({ color: 0xd9e6ea })
+  const windowMat = new THREE.MeshBasicMaterial({ color: 0x2e424c })
+  const accentMat = new THREE.MeshStandardMaterial({ color: 0x6e4a26, roughness: 0.6, metalness: 0.4 })
+  const box = (w: number, h: number, d: number, mat: THREE.Material, x: number, y: number, z: number, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat)
+    m.position.set(x, y, z); m.rotation.y = ry; g.add(m); return m
+  }
+  // 车间地面（混凝土）+ 装配线传送带与安全标线
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(46, 30), floorMat)
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -0.09; floor.receiveShadow = true; g.add(floor)
+  box(30, 0.06, 3.4, steelDark, 0, -0.05, 0) // 传送带基座
+  for (let i = -7; i <= 7; i++) box(0.18, 0.03, 3.2, steel, i * 1.9, -0.005, 0) // 传送带滚筒分隔
+  for (const z of [-2.6, 2.6]) box(30, 0.012, 0.14, safetyMat, 0, -0.015, z) // 安全黄线
+  for (let i = -6; i <= 6; i++) for (const z of [-3.4, 3.4]) box(0.9, 0.012, 0.12, safetyMat, i * 2.2, -0.015, z)
+  // 厂房钢结构立柱（两侧）+ 横梁
+  for (let i = -3; i <= 3; i++) {
+    for (const z of [-10, 10]) {
+      box(0.42, 9, 0.42, steel, i * 6.5, 4.5, z)
+      box(0.7, 0.25, 0.7, steelDark, i * 6.5, 0.12, z)
+    }
+    box(0.3, 0.5, 20.4, steel, i * 6.5, 8.7, 0) // 屋顶横梁
+  }
+  for (const z of [-10, 10]) box(40, 0.45, 0.3, steel, 0, 8.45, z) // 纵梁
+  // 屋顶桁架斜撑
+  for (let i = -3; i < 3; i++) {
+    for (const z of [-5, 0, 5]) {
+      const brace = box(6.6, 0.14, 0.14, steelDark, i * 6.5 + 3.25, 8.15, z)
+      brace.rotation.z = (i % 2 === 0 ? 1 : -1) * 0.1
+    }
+  }
+  // 采光窗带（后墙高窗 + 两侧高窗）与墙面
+  box(42, 9, 0.25, wallMat, 0, 4.5, -11.2)
+  for (let i = -4; i <= 4; i++) box(3.4, 1.7, 0.06, windowMat, i * 4.4, 6.9, -11.05)
+  for (const z of [-10.15, 10.15]) for (let i = -3; i <= 3; i++) box(4.6, 1.5, 0.06, windowMat, i * 6.5, 7.0, z)
+  // 顶部工业灯带（吊杆 + 灯管）
+  for (const z of [-5.5, 0, 5.5]) {
+    for (let i = -3; i <= 3; i++) {
+      box(0.05, 1.1, 0.05, steelDark, i * 5.6, 7.9, z)
+      box(3.6, 0.09, 0.34, lightMat, i * 5.6, 7.32, z)
+      box(3.8, 0.06, 0.5, steelDark, i * 5.6, 7.42, z)
+    }
+  }
+  // 装配机械臂（两台，静止姿态）
+  const robotArm = (x: number, z: number, ry: number) => {
+    const arm = new THREE.Group(); arm.position.set(x, 0, z); arm.rotation.y = ry
+    const baseM = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.9, 20), accentMat)
+    baseM.position.y = 0.45; arm.add(baseM)
+    const seg = (w: number, h: number, px: number, py: number, rz: number) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.42), accentMat)
+      m.position.set(px, py, 0); m.rotation.z = rz; arm.add(m)
+    }
+    seg(0.5, 2.4, 0.35, 1.9, -0.35)
+    seg(0.42, 2.1, 1.35, 3.15, 0.85)
+    seg(0.3, 1.1, 2.15, 2.45, 0.25)
+    for (const [jx, jy] of [[0, 0.95], [0.78, 2.95], [1.95, 3.55]] as const) {
+      const joint = new THREE.Mesh(new THREE.SphereGeometry(0.34, 18, 14), steel)
+      joint.position.set(jx, jy, 0); arm.add(joint)
+    }
+    g.add(arm)
+  }
+  robotArm(-6.2, -4.6, 0.5)
+  robotArm(6.4, -4.8, Math.PI - 0.5)
+  // 举升机立柱（车辆两侧后方）
+  for (const x of [-3.4, 3.4]) {
+    box(0.34, 3.6, 0.34, steel, x, 1.8, -3.6)
+    box(1.5, 0.16, 0.3, steelDark, x * 0.82, 0.35, -3.6)
+  }
+  // 工具柜与货架（后墙一排）
+  for (let i = -3; i <= 3; i++) {
+    if (i === 0) continue
+    const x = i * 4.6
+    box(2.6, 2.1, 0.7, steelDark, x, 1.05, -9.6)
+    for (let r = 0; r < 4; r++) box(2.3, 0.07, 0.06, steel, x, 0.45 + r * 0.45, -9.22)
+    box(1.8, 0.5, 0.5, accentMat, x, 2.4, -9.6)
+  }
+  // 远景其它车辆剪影（装配线远端两台，低饱和）
+  const silhouette = (x: number, z: number, ry: number, color: number) => {
+    const car = new THREE.Group(); car.position.set(x, 0, z); car.rotation.y = ry
+    const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.5, metalness: 0.5 })
+    const body = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.72, 1.85), mat); body.position.y = 0.62; car.add(body)
+    const cabin = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.62, 1.65), steelDark); cabin.position.set(-0.25, 1.24, 0); car.add(cabin)
+    for (const wx of [-1.55, 1.55]) for (const wz of [-0.85, 0.85]) {
+      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 20), steelDark)
+      wheel.rotation.x = Math.PI / 2; wheel.position.set(wx, 0.36, wz); car.add(wheel)
+    }
+    g.add(car)
+  }
+  silhouette(-11.5, -6.4, 0.12, 0x27313a)
+  silhouette(11.8, -6.8, -0.1, 0x2c2f33)
+  silhouette(-13.5, 5.8, Math.PI + 0.08, 0x232b31)
+  target.add(g)
+}
+
 onMounted(() => {
   if (!host.value) return
   if (typeof WebGLRenderingContext === 'undefined') { failed.value = true; loading.value = false; return }
@@ -424,7 +528,7 @@ onMounted(() => {
   const pmrem = new THREE.PMREMGenerator(renderer)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   pmrem.dispose()
-  scene.fog = new THREE.Fog(0x0d1114, 18, 38)
+  scene.fog = new THREE.Fog(0x0d1114, 20, 52)
   scene.environmentIntensity = 0.62
   camera = new THREE.PerspectiveCamera(34, 1.6, 0.1, 80)
   scene.add(new THREE.HemisphereLight(0xdfeaf2, 0x1a2018, 1.5))
@@ -496,6 +600,7 @@ onMounted(() => {
   const grid = new THREE.GridHelper(18, 36, 0x232d31, 0x161d20)
   grid.position.y = -0.002
   scene.add(grid)
+  buildFactoryBackground(scene) // 车辆加工厂背景
   const shadowCatcher = new THREE.Mesh(
     new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.38 }),
   )

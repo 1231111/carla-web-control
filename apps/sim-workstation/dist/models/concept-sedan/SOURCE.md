@@ -22,3 +22,24 @@
 用途：车辆动力学/几何参数配置弹层的 3D 预览可视化（部位高亮、形变示意）。
 它不是 Tesla Model 3 或任何在售车型的官方资产，不代表引擎内实际 Actor 外观，
 其几何不得用作真实测量、感知或动力学结果。
+
+## base64 文本编码副本（分片）
+
+`concept-sedan.glb.b64.part1`（4,004,154 字节）与
+`concept-sedan.glb.b64.part2`（4,004,227 字节）是 `concept-sedan.glb`
+的 base64 文本编码（76 字符换行）按行拆分的两片，顺序拼接后与
+.glb 本体逐字节一致。
+
+存在原因：本仓库部分推送走 GitHub 连接器快照，只支持文本文件，
+二进制 .glb 无法随代码推送到远程，远程部署因此缺模型本体、
+车辆预览显示“真实车辆模型加载失败”。文本编码副本可正常推送；
+整文件编码 8,008,381 字节超过连接器单文件上限 6,084,883 字节，
+故拆为每片约 4MB 的两片。
+
+加载方式：前端公共工具 `src/shared/glbLoader.ts` 先尝试直接加载
+`.glb`；失败时依次 fetch `.glb.b64.part1`、`.glb.b64.part2` 拼接，
+base64 解码为 ArrayBuffer（校验 GLB 魔数）后用 GLTFLoader.parse
+加载；任一片请求失败明确报错。远程缺 .glb 本体时车辆仍可显示；
+本地有 .glb 时走直载。
+
+手动解码：`cat concept-sedan.glb.b64.part1 concept-sedan.glb.b64.part2 | base64 -d > concept-sedan.glb`
