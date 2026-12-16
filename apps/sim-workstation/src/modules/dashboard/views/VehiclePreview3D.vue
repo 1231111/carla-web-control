@@ -95,6 +95,32 @@ let engineMats: MatEntry[] = []
 let springMats: THREE.MeshStandardMaterial[] = []
 let engineOverlay: THREE.Mesh | undefined
 let hoodPivot: THREE.Group | undefined
+let hoodTrimGroup: THREE.Group | undefined
+/** 合盖/开盖双网格状态：合盖恢复原车身三角面（严丝合缝、无黑框轮廓），
+ *  开盖瞬间切到切口网格 + 独立平滑盖板。独立盖板剖面再准也只是近似，
+ *  合盖时露出密封条/裙边/色差就会像盖子没盖严，故合盖不用它。 */
+interface HoodMeshSwap {
+  geometry: THREE.BufferGeometry
+  closedIndex: THREE.BufferAttribute | null
+  closedGroups: { start: number; count: number; materialIndex?: number }[]
+  openIndex: THREE.BufferAttribute | null
+  openGroups: { start: number; count: number; materialIndex?: number }[]
+}
+let hoodMeshSwaps: HoodMeshSwap[] = []
+let hoodSwapOpen = false
+function setHoodSwap(open: boolean) {
+  if (open === hoodSwapOpen) return
+  hoodSwapOpen = open
+  for (const swap of hoodMeshSwaps) {
+    swap.geometry.setIndex(open ? swap.openIndex : swap.closedIndex)
+    swap.geometry.clearGroups()
+    for (const g of open ? swap.openGroups : swap.closedGroups) {
+      swap.geometry.addGroup(g.start, g.count, g.materialIndex)
+    }
+    swap.geometry.computeBoundingBox()
+    swap.geometry.computeBoundingSphere()
+  }
+}
 let powertrainGroup: THREE.Group | undefined
 let powertrainMats: MatEntry[] = []
 let hoodHinge = new THREE.Vector3()
@@ -178,6 +204,11 @@ function disposeObject(root: THREE.Object3D) {
  *  舱内动力总成为补建几何（电驱/发动机及周边件），仅作配置预览。 */
 function extractHood(modelScene: THREE.Group) {
   if (!carGroup || !bodyGroup) return false
+  hoodMeshSwaps = []
+  hoodSwapOpen = false
+  hoodTrimGroup = new THREE.Group()
+  hoodTrimGroup.visible = false
+  bodyGroup.add(hoodTrimGroup)
   const b = base()
   const suv = isSuv.value
   // 盖板范围按模型实测顶面剖面定：后缘在风挡根部，前缘止于灯带/格栅之前，
@@ -234,8 +265,13 @@ function extractHood(modelScene: THREE.Group) {
   const floorY = suv ? 0.62 : 0.50
   const meshes: THREE.Mesh[] = []
   modelScene.traverse(obj => { if ((obj as THREE.Mesh).isMesh) meshes.push(obj as THREE.Mesh) })
+  // 原车漆顶面采样：盖板曲面按真实顶点高度重建，减小开盖切换时的形变跳变。
+  const paintSamples: number[] = []
+  const seenGeometries = new Set<THREE.BufferGeometry>()
 
   for (const mesh of meshes) {
+    if (seenGeometries.has(mesh.geometry)) mesh.geometry = mesh.geometry.clone()
+    seenGeometries.add(mesh.geometry)
     const geometry = mesh.geometry
     const pos = geometry.getAttribute('position')
     const nor = geometry.getAttribute('normal')
@@ -262,6 +298,15 @@ function extractHood(modelScene: THREE.Group) {
       } else carNor.set([0, 1, 0], i * 3)
     }
     if (isPaint && !hoodMaterial) hoodMaterial = mats[0].clone()
+    if (isPaint) {
+      for (let i = 0; i < pos.count; i++) {
+        const x = carPos[i * 3], y = carPos[i * 3 + 1], z = carPos[i * 3 + 2]
+        if (x < hingeX - 0.06 || x > frontX + 0.06 || Math.abs(z) > 0.95) continue
+        if (carNor[i * 3 + 1] < 0.25) continue
+        if (Math.abs(y - profileY(THREE.MathUtils.clamp(x, hingeX, frontX), z)) > 0.09) continue
+        paintSamples.push(x, y, z)
+      }
+    }
     const index = geometry.getIndex()
     const triCount = Math.floor((index ? index.count : pos.count) / 3)
     const groups = geometry.groups.length
@@ -298,6 +343,8 @@ function extractHood(modelScene: THREE.Group) {
       keptFor(triMaterial[t]).push(...ids)
     }
     if (!changed) continue
+    const closedIndex = geometry.getIndex()
+    const closedGroups = geometry.groups.map(g => ({ ...g }))
     const allIndices: number[] = []
     geometry.clearGroups()
     for (const [mi, arr] of [...keptByMaterial.entries()].sort((a, b) => a[0] - b[0])) {
@@ -308,10 +355,42 @@ function extractHood(modelScene: THREE.Group) {
     geometry.setIndex(allIndices)
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
+    hoodMeshSwaps.push({
+      geometry, closedIndex, closedGroups,
+      openIndex: geometry.getIndex(),
+      openGroups: geometry.groups.map(g => ({ ...g })),
+    })
   }
   if (!hoodMaterial) return false
+  // 初始合盖：恢复原车身网格，独立盖板与舱口饰件全部隐藏。
+  hoodSwapOpen = true
+  setHoodSwap(false)
+  // 采样高度场：0.05m 网格取格内最高漆面点，邻域反距离加权插值；
+  // 无采样处回退解析剖面。盖板/裙边/密封条统一用它贴合真实顶面。
+  const cell = 0.05
+  const heightCells = new Map<string, number>()
+  for (let i = 0; i < paintSamples.length; i += 3) {
+    const key = `${Math.round(paintSamples[i] / cell)},${Math.round(paintSamples[i + 2] / cell)}`
+    const prev = heightCells.get(key)
+    if (prev === undefined || paintSamples[i + 1] > prev) heightCells.set(key, paintSamples[i + 1])
+  }
+  const surfaceY = (x: number, z: number) => {
+    const cx = Math.round(x / cell), cz = Math.round(z / cell)
+    let sum = 0, weight = 0
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dz = -2; dz <= 2; dz++) {
+        const v = heightCells.get(`${cx + dx},${cz + dz}`)
+        if (v === undefined) continue
+        const d2 = (cx + dx - x / cell) ** 2 + (cz + dz - z / cell) ** 2
+        const w = 1 / (0.25 + d2)
+        sum += v * w; weight += w
+      }
+    }
+    return weight > 0 ? sum / weight : profileY(x, z)
+  }
 
   hoodPivot = new THREE.Group()
+  hoodPivot.visible = false
   hoodPivot.position.copy(hinge)
   // 独立盖板网格：按实测顶面剖面生成的平滑曲面，轮廓为圆角梯形，
   // 合盖时覆盖舱口与车身齐平，开盖时边缘干净利落。
@@ -327,7 +406,7 @@ function extractHood(modelScene: THREE.Group) {
       for (let j = 0; j <= segZ; j++) {
         const frac = j / segZ * 2 - 1
         const z = frac * halfAt(x) * 0.995
-        positions.push(x - hinge.x, profileY(x, z) + 0.005 - hinge.y, z)
+        positions.push(x - hinge.x, surfaceY(x, z) + 0.0015 - hinge.y, z)
         uvs.push(i / segX, j / segZ)
       }
     }
@@ -345,6 +424,11 @@ function extractHood(modelScene: THREE.Group) {
   }
   const paint = hoodMaterial as THREE.MeshStandardMaterial
   paint.side = THREE.FrontSide
+  // 生成网格的 UV 与原模型无关，贴图只会造成盖板与车身色差/斑驳，全部去掉，
+  // 只保留与车身一致的漆面颜色、清漆与粗糙度参数。
+  paint.map = null; paint.normalMap = null; paint.roughnessMap = null
+  paint.metalnessMap = null; paint.emissiveMap = null
+  paint.needsUpdate = true
   const hood = new THREE.Mesh(hoodGeometry, paint)
   hood.castShadow = true
   hood.receiveShadow = true
@@ -352,13 +436,13 @@ function extractHood(modelScene: THREE.Group) {
 
   // 盖板裙边：沿平滑轮廓下折 5cm，遮住盖板薄边，开盖后是完整板件厚度。
   const skirtMat = new THREE.MeshStandardMaterial({
-    color: 0x59636a, roughness: 0.62, metalness: 0.35, side: THREE.DoubleSide,
+    color: paint.color.clone().multiplyScalar(0.55), roughness: 0.62, metalness: 0.35, side: THREE.DoubleSide,
   })
   const skirtPos: number[] = []
   const skirtIdx: number[] = []
   outline.forEach((p, i) => {
     const inward = new THREE.Vector2(centroid.x - p.x, centroid.y - p.y).normalize()
-    const topY = profileY(p.x, p.y) + 0.001
+    const topY = surfaceY(p.x, p.y) + 0.0005
     skirtPos.push(p.x - hinge.x, topY - hinge.y, p.y)
     skirtPos.push(p.x + inward.x * 0.018 - hinge.x, topY - 0.050 - hinge.y, p.y + inward.y * 0.018)
     const a = i * 2
@@ -380,7 +464,7 @@ function extractHood(modelScene: THREE.Group) {
   for (let i = 0; i < linerPos.count; i++) {
     const lx = linerPos.getX(i) + midX
     const lz = linerPos.getZ(i) * (halfAt(lx) / midHalf) * 0.94
-    linerPos.setXYZ(i, lx - hinge.x, profileY(lx, lz) - 0.055 - hinge.y, lz)
+    linerPos.setXYZ(i, lx - hinge.x, surfaceY(lx, lz) - 0.055 - hinge.y, lz)
   }
   linerGeo.computeVertexNormals()
   const liner = new THREE.Mesh(linerGeo, new THREE.MeshStandardMaterial({
@@ -388,18 +472,18 @@ function extractHood(modelScene: THREE.Group) {
   }))
   hoodPivot.add(liner)
   // 舱口密封条与翻边（固定在车身）：开盖后舱口一圈干净利落，合盖即盖板缝。
-  const sealPts = outline.map(p => new THREE.Vector3(p.x, profileY(p.x, p.y) - 0.020, p.y))
+  const sealPts = outline.map(p => new THREE.Vector3(p.x, surfaceY(p.x, p.y) - 0.020, p.y))
   const seal = new THREE.Mesh(
     new THREE.TubeGeometry(new THREE.CatmullRomCurve3(sealPts, true), 160, 0.017, 10, true),
     new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.92, metalness: 0.02 }))
   seal.receiveShadow = true
-  bodyGroup.add(seal)
+  hoodTrimGroup.add(seal)
   const flangePos: number[] = []
   const flangeIdx: number[] = []
   outline.forEach((p, i) => {
     const inward = new THREE.Vector2(centroid.x - p.x, centroid.y - p.y).normalize()
-    flangePos.push(p.x - inward.x * 0.040, profileY(p.x, p.y) - 0.010, p.y - inward.y * 0.040)
-    flangePos.push(p.x + inward.x * 0.095, profileY(p.x, p.y) - 0.055, p.y + inward.y * 0.095)
+    flangePos.push(p.x - inward.x * 0.040, surfaceY(p.x, p.y) - 0.010, p.y - inward.y * 0.040)
+    flangePos.push(p.x + inward.x * 0.095, surfaceY(p.x, p.y) - 0.055, p.y + inward.y * 0.095)
     const a = i * 2
     const c = ((i + 1) % outline.length) * 2
     flangeIdx.push(a, a + 1, c, c, a + 1, c + 1)
@@ -412,7 +496,7 @@ function extractHood(modelScene: THREE.Group) {
     color: 0x424b52, roughness: 0.58, metalness: 0.45, side: THREE.DoubleSide,
   }))
   flange.receiveShadow = true
-  bodyGroup.add(flange)
+  hoodTrimGroup.add(flange)
 
   // 铰链：车身侧支座 + 盖板侧铰链臂；气弹簧撑杆双段式，长度随开盖角伸缩。
   const steel = new THREE.MeshStandardMaterial({ color: 0x8b949c, roughness: 0.32, metalness: 0.9 })
@@ -421,7 +505,7 @@ function extractHood(modelScene: THREE.Group) {
   for (const side of [-1, 1]) {
     const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, 0.05), darkSteel)
     bracket.position.set(hingeX - 0.03, hinge.y - 0.09, side * 0.47)
-    bodyGroup.add(bracket)
+    hoodTrimGroup.add(bracket)
     const arm = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.022, 0.042), steel)
     arm.position.set(0.13, -0.045, side * 0.47)
     arm.rotation.z = -0.10
@@ -433,7 +517,7 @@ function extractHood(modelScene: THREE.Group) {
     const outer = new THREE.Mesh(outerGeo, darkSteel)
     const piston = new THREE.Mesh(pistonGeo, steel)
     outer.castShadow = true
-    bodyGroup.add(outer, piston)
+    hoodTrimGroup.add(outer, piston)
     hoodStruts.push({
       outer, piston,
       bodyAnchor: new THREE.Vector3(hingeX + 0.20, hinge.y - 0.24, side * 0.58),
@@ -837,7 +921,7 @@ function loadModel() {
   if (carGroup) {
     scene.remove(carGroup)
     disposeObject(carGroup)
-    carGroup = undefined; bodyGroup = undefined; wheelPivots = []; hoodPivot = undefined; powertrainGroup = undefined; powertrainMats = []; hoodStruts = []; bayLight = undefined; hoodBayDims = undefined
+    carGroup = undefined; bodyGroup = undefined; wheelPivots = []; hoodPivot = undefined; hoodTrimGroup = undefined; hoodMeshSwaps = []; hoodSwapOpen = false; powertrainGroup = undefined; powertrainMats = []; hoodStruts = []; bayLight = undefined; hoodBayDims = undefined
   }
   loading.value = true
   loadPct.value = 0
@@ -907,10 +991,15 @@ function applyState() {
   setEmissive(tireMats, hl === 'tire', 0x35d07f, 1.5 * pulse + 0.4)
   setEmissive(brakeMats, hl === 'brake', 0xff7a1a, 1.2 * pulse + 0.3)
   setEmissive(engineMats, hl === 'power', 0xff9500, 0.9 * pulse + 0.2)
-  setEmissive(bodyMats, hl === 'mass' || hl === 'body', 0x35d07f, 0.10 * pulse)
-  for (const m of springMats) m.emissiveIntensity = hl === 'suspension' || hl === 'mass' ? 0.9 * pulse : 0
+  setEmissive(bodyMats, hl === 'body', 0x35d07f, 0.10 * pulse)
+  for (const m of springMats) m.emissiveIntensity = hl === 'suspension' ? 0.9 * pulse : hl === 'mass' ? 0.35 * pulse : 0
   if (engineOverlay) (engineOverlay.material as THREE.MeshStandardMaterial).opacity = hl === 'power' ? 0.5 * pulse + 0.15 : 0
-  if (hoodPivot) hoodPivot.rotation.z = hoodProgress * HOOD_OPEN_ANGLE
+  // 合盖（progress=0）恢复原车身网格且隐藏盖板/密封条/裙边/撑杆，
+  // 盖板轮廓黑线与错位只可能出现在开盖过程，合盖严丝合缝。
+  const hoodShown = hoodProgress > 0.001
+  setHoodSwap(hoodShown)
+  if (hoodPivot) { hoodPivot.visible = hoodShown; hoodPivot.rotation.z = hoodProgress * HOOD_OPEN_ANGLE }
+  if (hoodTrimGroup) hoodTrimGroup.visible = hoodShown
   if (powertrainGroup) powertrainGroup.visible = hoodProgress > 0.03
   if (bayLight) bayLight.intensity = hoodProgress * 4.2
   // 气弹簧撑杆：外筒固定车身锚点，活塞杆随盖板锚点伸缩并对齐方向
@@ -935,7 +1024,10 @@ function applyState() {
     cgMarker.scale.setScalar(1)
   }
   const b = base()
-  const compressionRatio = THREE.MathUtils.clamp((current.mass - 1100) / 2600, 0, 1)
+  // 质量预览封顶：以车型基准质量为零点，超载下沉最多约 6cm、轮胎压扁最多 4%，
+  // 质量再大也不继续压，避免车身塌进轮拱、轮胎变形发绿。
+  const massBase = isSuv.value ? 2300 : 1500
+  const compressionRatio = THREE.MathUtils.clamp((current.mass - massBase) / 900, 0, 1)
   // 几何预览防变形：车身与车轮同比例同步缩放（轴距↔车长、轮距↔车宽），
   // 轮子始终留在轮拱内；每轴预览缩放封顶 ±15%，超出只改标签数值不再拉模型。
   // 质心高度只移动质心标记（上方 cgMarker），不参与车身缩放。
@@ -947,20 +1039,25 @@ function applyState() {
   if (bodyGroup) {
     bodyGroup.scale.set(scaleX, scaleY, scaleZ)
     // 质量下沉只由当前参数决定并固定到位，不叠加上下浮动/弹跳。
-    bodyGroup.position.y = -compressionRatio * 0.085
+    bodyGroup.position.y = -compressionRatio * 0.06
   }
   wheelPivots.forEach((w, i) => {
+    const tireSquash = 1 - compressionRatio * 0.04
+    w.pivot.scale.set(1, tireSquash, 1)
     w.pivot.position.set(
       w.base.x * scaleX,
-      w.base.y,
+      w.base.y * tireSquash,
       w.base.z * scaleZ,
     )
-    w.pivot.rotation.y = w.front ? THREE.MathUtils.degToRad(current.steer) : 0
+    // 转向预览封顶 35°：参数值可到 50°，预览转角过大前轮会穿出轮拱显变形；
+    // 绕车轮中心主销轴旋转，封顶后轮胎始终在轮拱内。
+    w.pivot.rotation.y = w.front
+      ? THREE.MathUtils.degToRad(THREE.MathUtils.clamp(current.steer, -35, 35)) : 0
     const spring = springGroups[i]
     if (spring) {
       spring.visible = hl === 'suspension' || hl === 'mass'
       spring.position.set(w.pivot.position.x, w.base.y + 0.1, w.pivot.position.z * 0.82)
-      spring.scale.y = 1 - compressionRatio * 0.38
+      spring.scale.y = 1 - compressionRatio * 0.22
     }
     const disc = brakeOverlays[i]
     if (disc) {
@@ -975,7 +1072,7 @@ function applyState() {
     roadMat.roughness = 0.18 + (mu - 0.1) * 0.75
     roadMat.clearcoat = 1 - (mu - 0.1) * 0.8
     roadMat.emissiveIntensity = hl === 'road' ? 0.35 * pulse : 0
-    roadMat.opacity = hl === 'road' ? 0.8 : 0.26
+    roadMat.opacity = hl === 'road' ? 0.55 : 0.10
   }
   if (labelSprite) {
     labelSprite.visible = !!props.label
@@ -1046,12 +1143,18 @@ onMounted(() => {
   scene.environmentIntensity = 0.72
   camera = new THREE.PerspectiveCamera(34, 1.6, 0.1, 80)
   scene.add(new THREE.HemisphereLight(0xdfeaf2, 0x3a3f38, 0.95))
+  // 工厂顶灯为主光：近正上方略偏，阴影落在车底偏后，与全景光线一致。
+  // 只保留这一盏投影灯，双投影灯叠加会形成深色硬边影块。
   const sun = new THREE.DirectionalLight(0xffffff, 2.25)
-  sun.position.set(6, 9, 4)
+  sun.position.set(3.5, 10, 2.5)
   sun.castShadow = true
   sun.shadow.mapSize.set(2048, 2048)
-  sun.shadow.camera.left = -6; sun.shadow.camera.right = 6
-  sun.shadow.camera.top = 6; sun.shadow.camera.bottom = -6
+  sun.shadow.camera.left = -5; sun.shadow.camera.right = 5
+  sun.shadow.camera.top = 5; sun.shadow.camera.bottom = -5
+  sun.shadow.camera.near = 2; sun.shadow.camera.far = 25
+  sun.shadow.bias = -0.0004
+  sun.shadow.normalBias = 0.025
+  sun.shadow.radius = 4
   scene.add(sun)
   const rim = new THREE.DirectionalLight(0x53c7c0, 1.25)
   rim.position.set(-7, 3, -6)
@@ -1061,9 +1164,7 @@ onMounted(() => {
   scene.add(rimWarm)
   const spot = new THREE.SpotLight(0xffffff, 60, 30, 0.7, 0.55)
   spot.position.set(0, 9, 0)
-  spot.castShadow = true
-  spot.shadow.mapSize.set(2048, 2048)
-  spot.shadow.radius = 6
+  spot.castShadow = false
   scene.add(spot)
   // 影棚柔光箱（仅作反射高光来源，车漆/玻璃反射出展厅条形高光）
   const softboxMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
@@ -1147,8 +1248,8 @@ onMounted(() => {
   fadeCanvas.width = 256; fadeCanvas.height = 128
   const fctx = fadeCanvas.getContext('2d')
   if (fctx) {
-    const fg = fctx.createRadialGradient(128, 64, 20, 128, 64, 128)
-    fg.addColorStop(0, '#ffffff'); fg.addColorStop(0.72, '#9a9a9a'); fg.addColorStop(1, '#000000')
+    const fg = fctx.createRadialGradient(128, 64, 12, 128, 64, 128)
+    fg.addColorStop(0, '#c8c8c8'); fg.addColorStop(0.55, '#6a6a6a'); fg.addColorStop(0.85, '#1a1a1a'); fg.addColorStop(1, '#000000')
     fctx.fillStyle = fg
     fctx.save(); fctx.translate(128, 64); fctx.scale(1, 0.5); fctx.translate(-128, -64)
     fctx.beginPath(); fctx.arc(128, 64, 128, 0, Math.PI * 2); fctx.fill(); fctx.restore()
@@ -1158,37 +1259,33 @@ onMounted(() => {
   road.rotation.x = -Math.PI / 2
   road.position.y = 0.001
   road.renderOrder = 1
-  road.receiveShadow = true
+  road.receiveShadow = false
   scene.add(road)
   // 椭圆接触阴影：车辆与工厂地面落点衔接，避免悬浮贴图感
   const shadowCanvas = document.createElement('canvas')
-  shadowCanvas.width = 256; shadowCanvas.height = 128
+  shadowCanvas.width = 512; shadowCanvas.height = 256
   const sctx = shadowCanvas.getContext('2d')
   if (sctx) {
-    const grad = sctx.createRadialGradient(128, 64, 8, 128, 64, 126)
-    grad.addColorStop(0, 'rgba(0,0,0,0.9)')
-    grad.addColorStop(0.62, 'rgba(0,0,0,0.6)')
+    // 车底最暗、向外多级渐淡的柔和椭圆，无硬边无矩形感
+    const grad = sctx.createRadialGradient(256, 128, 10, 256, 128, 252)
+    grad.addColorStop(0, 'rgba(0,0,0,0.58)')
+    grad.addColorStop(0.42, 'rgba(0,0,0,0.36)')
+    grad.addColorStop(0.72, 'rgba(0,0,0,0.14)')
     grad.addColorStop(1, 'rgba(0,0,0,0)')
     sctx.fillStyle = grad
-    sctx.save(); sctx.translate(128, 64); sctx.scale(1, 0.5); sctx.translate(-128, -64)
-    sctx.beginPath(); sctx.arc(128, 64, 126, 0, Math.PI * 2); sctx.fill(); sctx.restore()
+    sctx.save(); sctx.translate(256, 128); sctx.scale(1, 0.5); sctx.translate(-256, -128)
+    sctx.beginPath(); sctx.arc(256, 128, 252, 0, Math.PI * 2); sctx.fill(); sctx.restore()
   }
   const contactShadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(6.1, 2.95),
-    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false }),
+    new THREE.PlaneGeometry(6.9, 3.5),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false, opacity: 0.85 }),
   )
   contactShadow.rotation.x = -Math.PI / 2
   contactShadow.position.y = 0.004
   contactShadow.renderOrder = 2
   scene.add(contactShadow)
-  const shadowCatcher = new THREE.Mesh(
-    new THREE.PlaneGeometry(16, 16), new THREE.ShadowMaterial({ opacity: 0.52 }),
-  )
-  shadowCatcher.rotation.x = -Math.PI / 2
-  shadowCatcher.position.y = 0.006
-  shadowCatcher.renderOrder = 3
-  shadowCatcher.receiveShadow = true
-  scene.add(shadowCatcher)
+  // 不再叠 ShadowMaterial 承影面：混凝土地面盘本身接收实时阴影，
+  // 多层叠加只会把影子压成深色硬块。
   // 数值标签精灵
   labelCanvas = document.createElement('canvas')
   labelCanvas.width = 640; labelCanvas.height = 160

@@ -435,6 +435,36 @@ class TestVerdictAndCompleteness(unittest.TestCase):
         self.assertEqual(by_id["control.max_accel"]["value"], 0.0)
 
 
+class TestTaskEvaluationVerdict(unittest.TestCase):
+    """Task summary must consider every bound Run (P0 regression)."""
+
+    def verdict(self, *verdicts):
+        return main_module._task_evaluation_verdict(
+            [{"verdict": v} for v in verdicts])
+
+    def test_passed_plus_not_evaluated_is_incomplete(self):
+        self.assertEqual(self.verdict("passed", "not_evaluated"),
+                         "incomplete")
+
+    def test_all_passed_is_passed(self):
+        self.assertEqual(self.verdict("passed", "passed"), "passed")
+
+    def test_any_failed_fails_task(self):
+        self.assertEqual(self.verdict("passed", "failed"), "failed")
+        self.assertEqual(self.verdict("failed", "not_evaluated"), "failed")
+
+    def test_insufficient_evidence_is_incomplete(self):
+        self.assertEqual(self.verdict("passed", "incomplete"),
+                         "incomplete")
+        self.assertEqual(self.verdict("incomplete", "not_evaluated"),
+                         "incomplete")
+
+    def test_nothing_evaluated(self):
+        self.assertEqual(self.verdict("not_evaluated", "not_evaluated"),
+                         "not_evaluated")
+        self.assertEqual(self.verdict(), "not_evaluated")
+
+
 class TestEvaluationStore(unittest.TestCase):
     def test_save_load_list_delete(self):
         with tempfile.TemporaryDirectory() as d:

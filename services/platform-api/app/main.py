@@ -4492,6 +4492,27 @@ async def list_evaluations(runId: str | None = Query(None),
     return ok({"evaluations": items})
 
 
+def _task_evaluation_verdict(per_run: list[dict]) -> str:
+    """Summarize a task from every bound Run, never only evaluated ones.
+
+    A task may pass only when it has Runs and every Run passed. Any
+    failed Run fails the task. A Run that is unevaluated or has
+    insufficient evidence (``incomplete``) keeps the task incomplete;
+    when nothing has been evaluated yet the task stays
+    ``not_evaluated``.
+    """
+    if not per_run:
+        return "not_evaluated"
+    verdicts = [p["verdict"] for p in per_run]
+    if any(v == "failed" for v in verdicts):
+        return "failed"
+    if all(v == "not_evaluated" for v in verdicts):
+        return "not_evaluated"
+    if any(v in ("not_evaluated", "incomplete") for v in verdicts):
+        return "incomplete"
+    return "passed"
+
+
 @app.get("/api/v1/test-tasks/{task_id}/evaluation")
 async def get_task_evaluation(task_id: str):
     task = test_tasks.get(task_id)
@@ -4512,14 +4533,7 @@ async def get_task_evaluation(task_id: str):
             "createdAt": latest.get("createdAt") if latest else None,
         })
     evaluated = [p for p in per_run if p["verdict"] != "not_evaluated"]
-    if not evaluated:
-        verdict = "not_evaluated"
-    elif any(p["verdict"] == "failed" for p in evaluated):
-        verdict = "failed"
-    elif any(p["verdict"] == "incomplete" for p in evaluated):
-        verdict = "incomplete"
-    else:
-        verdict = "passed"
+    verdict = _task_evaluation_verdict(per_run)
     return ok({
         "taskId": task_id,
         "verdict": verdict,

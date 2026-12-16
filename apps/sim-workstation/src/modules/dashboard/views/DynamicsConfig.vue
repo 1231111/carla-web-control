@@ -257,7 +257,12 @@ const params = computed<NativeDynamicsParams>(() => {
   return result
 })
 const paramCount = computed(() => Object.keys(params.value).length)
-const valid = computed(() => !mismatch.value && paramCount.value > 0
+const massRange = computed(() => draft.model === 'nissan-patrol'
+  ? { min: 1400, max: 3200, label: '越野型多用途车' }
+  : { min: 1000, max: 2500, label: '纯电轿车' })
+const massValid = computed(() => Number.isFinite(values.massKg)
+  && values.massKg >= massRange.value.min && values.massKg <= massRange.value.max)
+const valid = computed(() => !mismatch.value && massValid.value && paramCount.value > 0
   && !!nativeDynamicsSettings(draft.model, params.value, source.value))
 function apply() {
   if (!valid.value || props.busy) return
@@ -284,7 +289,7 @@ watch(() => draft.model, model => {
 interface PreviewMeta { highlight: PreviewHighlight; label: () => string; strength: () => number }
 const norm = (v: number, min: number, max: number) => Math.min(1, Math.max(0, (v - min) / (max - min)))
 const previewMeta: Record<string, PreviewMeta> = {
-  mass: { highlight: 'mass', label: () => `试验质量 ${values.massKg} kg`, strength: () => norm(values.massKg, 500, 4000) },
+  mass: { highlight: 'mass', label: () => `试验质量 ${values.massKg} kg`, strength: () => norm(values.massKg, massRange.value.min, massRange.value.max) },
   model: { highlight: 'geometry', label: () => `车型几何 ${preview.length.toFixed(2)}×${preview.width.toFixed(2)}×${preview.height.toFixed(2)} m`, strength: () => 0.6 },
   wheelbase: { highlight: 'geometry', label: () => `轴距 ${preview.wheelbase.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.wheelbase, 2.4, 3.2) },
   track: { highlight: 'geometry', label: () => `轮距 ${preview.track.toFixed(2)} m · 换资产生效`, strength: () => norm(preview.track, 1.4, 1.8) },
@@ -299,7 +304,7 @@ const previewMeta: Record<string, PreviewMeta> = {
   handbrake: { highlight: 'brake', label: () => `手刹扭矩 ${Math.round(values.handbrakeNm)} N·m（后轮）`, strength: () => norm(values.handbrakeNm, 0, 8000) },
   abs: { highlight: 'brake', label: () => `ABS ${values.absEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.absEnabled ? 0.8 : 0.2 },
   tcs: { highlight: 'tire', label: () => `牵引力控制 TCS ${values.tractionControlEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.tractionControlEnabled ? 0.8 : 0.2 },
-  steerDeg: { highlight: 'steer', label: () => `最大转向角 ${values.steerDeg.toFixed(0)}°（前轮）`, strength: () => norm(Math.abs(values.steerDeg), 0, 50) },
+  steerDeg: { highlight: 'steer', label: () => `最大转向角 ${values.steerDeg.toFixed(0)}°（前轮${Math.abs(values.steerDeg) > 35 ? ' · 预览封顶 35°' : ''}）`, strength: () => norm(Math.abs(values.steerDeg), 0, 50) },
   maxTorque: { highlight: 'power', label: () => `最大扭矩 ${Math.round(values.maxTorqueNm)} N·m`, strength: () => norm(values.maxTorqueNm, 0, 1500) },
   maxRpm: { highlight: 'power', label: () => `最大转速 ${Math.round(values.maxRpm)} rpm`, strength: () => norm(values.maxRpm, 1000, 12000) },
   finalRatio: { highlight: 'power', label: () => `主减速比 ${values.finalRatio.toFixed(2)}`, strength: () => norm(values.finalRatio, 1, 8) },
@@ -505,16 +510,16 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
       <div class="param">
         <div class="param-head">
           <strong>试验质量</strong>
-          <span>kg · 范围 (0, 10000] · 当前 {{ baseline.values.massKg }}（{{ sources.massKg }}）</span>
+          <span>kg · 范围 {{ massRange.min }}–{{ massRange.max }} · 当前 {{ baseline.values.massKg }}（{{ sources.massKg }}）</span>
           <span class="tag">来源：{{ draft.sourceKind }}</span>
           <span class="tag ok">{{ EFFECT_RUNTIME }}</span>
           <button type="button" class="reset" @click="resetMass">重置</button>
         </div>
         <div class="param-body">
           <input v-model.number="values.massKg" type="range" aria-label="试验质量滑杆"
-            min="500" max="4000" step="10" @focus="selected = 'mass'" @input="selected = 'mass'" />
+            :min="massRange.min" :max="massRange.max" step="10" @focus="selected = 'mass'" @input="selected = 'mass'" />
           <input v-model.number="values.massKg" type="number" aria-label="试验质量"
-            min="0" max="10000" step="any" @focus="selected = 'mass'" />
+            :min="massRange.min" :max="massRange.max" step="any" @focus="selected = 'mass'" />
           <span>kg</span>
         </div>
         <p class="note">当前值优先引擎回读真数；改过的参数保存为动力学档案新版本并绑定当前任务草稿，Run 初始化时写入引擎并回读核对，停止时恢复原值。未改参数不进档案（沿用蓝图/回读基线）。</p>
@@ -529,7 +534,8 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
           <input v-model="draft.sourceText" aria-label="来源说明" placeholder="实测记录编号或试验工况依据" />
         </label>
       </div>
-      <p v-if="mismatch" role="alert">所选模型蓝图 {{ blueprint }} 与原生场景自车 {{ egoTypeId }} 不一致，禁止应用。</p>
+      <p v-if="!massValid" role="alert">试验质量超出{{ massRange.label }}合理区间 {{ massRange.min }}–{{ massRange.max }} kg，请调整后再应用。</p>
+      <p v-else-if="mismatch" role="alert">所选模型蓝图 {{ blueprint }} 与原生场景自车 {{ egoTypeId }} 不一致，禁止应用。</p>
       <p v-else-if="!source" role="alert">请填写来源说明后再应用（来源为必填）。</p>
       <p v-else-if="!paramCount" role="alert">尚未调整任何参数：拖动滑杆改动后保存为动力学档案，只保存改过的参数。</p>
       <p v-else-if="!valid" role="alert">参数超出允许范围，请核对后再应用。</p>
