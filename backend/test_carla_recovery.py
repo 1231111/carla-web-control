@@ -263,6 +263,28 @@ class StreamPresetTests(unittest.TestCase):
 
 
 class BootstrapRecoveryTests(unittest.TestCase):
+    def test_health_probe_rejects_replaced_server_before_settings_rpc(self):
+        ns, _, world, client, _, _, _ = namespace()
+        client.get_server_version.return_value = "0.9.16"
+        ns["_connection_health"] = Mock()
+        load({"_carla_connection_healthy"}, ns)
+        self.assertFalse(ns["_carla_connection_healthy"]())
+        world.get_settings.assert_not_called()
+        self.assertFalse(ns["_connection_health"].observe_rpc.call_args.args[0])
+
+    def test_explicit_resume_checks_sdk_before_reading_native_world(self):
+        ns, state, _, _, fresh, _, _ = namespace(connected=False)
+        fresh.get_client_version.return_value = "0.9.16"
+        ns.update(json=json, discard_previous_world_session=Mock(), _connection_health=ConnectionHealth())
+        load({"resume_existing_session"}, ns)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "resume.json"
+            path.write_text(json.dumps(manifest_fixture()[2]), encoding="utf-8")
+            self.assertFalse(ns["resume_existing_session"](path))
+        self.assertTrue(state.resume_failed)
+        self.assertIn("CARLA SDK", state.last_error)
+        fresh.get_world.assert_not_called()
+
     def test_replaced_world_drops_old_actors_without_destroying_any_id(self):
         ns, state, _, existing, fresh, _, _ = namespace()
         replacement = NS(id=10, get_map=Mock(return_value=NS(name="Town10HD_Opt")))

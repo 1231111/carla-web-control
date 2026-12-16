@@ -13,6 +13,7 @@ from types import SimpleNamespace as NS
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from application.runtime.vehicle_geometry import GeometryReadbackCache
 from infrastructure.carla.camera_geometry import CameraGeometry, relative_camera_mount
 
 
@@ -108,6 +109,7 @@ def namespace():
                stream_config={"width": 1280, "height": 720, "fov": 86}, encoded_fps=20, h264_codec="")
     failures = []
     ns = {"__name__": "isolated_lidar_truth_test", "Any": object, "math": math, "state": state,
+          "_geometry_readback": GeometryReadbackCache(),
           "COLLISION_STOP_PREFIX": "安全停车：被测车辆发生碰撞，目标=",
           "_ACTOR_BOX_CACHE": {}, "_ACTOR_SIZE_LOCK": threading.Lock(), "_camera_geometry": CameraGeometry(),
           "CARLA_HOST": "localhost", "CARLA_PORT": 2000, "CARLA_ROOT": Path("unused"), "carla": object(),
@@ -145,6 +147,7 @@ class TruthAlignmentTests(unittest.TestCase):
                 result = ns[name](False) if name == "status_snapshot" else ns[name]()
                 self.assertEqual(world.snapshot_reads, 1)
                 self.assertEqual(result["ego"]["location"], {"x": 10, "y": 20, "z": 2})
+                self.assertIsNone(result["ego"]["geometry"])  # This fixture has no physics readback.
                 self.assertEqual(result["actors"][0]["location"], {"x": 15, "y": 25, "z": 2})
                 self.assertEqual((result["frame_id"], result["simulation_time"]), (123, 4.5))
                 self.assertEqual(ego.transform_reads + pedestrian.transform_reads, 0)
