@@ -1,17 +1,14 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue'
+import { defineAsyncComponent, ref } from 'vue'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import LiveDrivingViewport from '../../live-engine/components/LiveDrivingViewport.vue'
 import LiveSensorPanel from '../../live-engine/components/LiveSensorPanel.vue'
 import { formatDrivingValue } from '../../live-engine/models/presentation/drivingMetrics.mjs'
 const LiveLidarViewport = defineAsyncComponent(() => import('../../live-engine/components/LiveLidarViewport.vue'))
-const props = withDefaults(defineProps<{ sensors?: boolean }>(), { sensors: false })
+withDefaults(defineProps<{ sensors?: boolean }>(), { sensors: false })
+const emit = defineEmits<{ 'close-sensors': [] }>()
 const live = useLiveEngineStore()
 const viewport = ref<HTMLElement>()
-const strip = ref<HTMLElement>()
-watch(() => props.sensors, (shown) => {
-  if (shown) strip.value?.scrollIntoView?.({ block: 'nearest' })
-}, { flush: 'post' })
 const error = ref('')
 async function fullscreen() {
   try {
@@ -40,12 +37,14 @@ defineExpose({ fullscreen })
     <div v-if="!live.connected" class="waiting" data-testid="viewport-waiting">
       <strong>等待仿真引擎连接</strong>
       <p>通道状态：{{ live.wsState || '待核验' }}<span v-if="live.lastError"> · {{ live.lastError }}</span></p>
-      <p class="hint">连接后此处显示真实相机画面与目标检测；配置可先在下方槽位完成，不必等连接。</p>
+      <p class="hint">连接后此处显示真实相机画面与目标检测；配置可先在底部悬浮槽位完成，不必等连接。</p>
       <button type="button" @click="live.refresh()">立即重连</button>
     </div>
     <div class="hud-overlay"><slot name="hud" /></div>
     <slot />
-    <section v-if="sensors" ref="strip" class="sensor-strip" data-testid="bench-sensors" aria-label="传感器小窗">
+    <section v-if="sensors" class="sensor-strip" data-testid="bench-sensors" aria-label="传感器小窗">
+      <button type="button" class="sensor-close" data-testid="close-sensors" aria-label="收起传感器小窗"
+        @click="emit('close-sensors')">收起传感器 ×</button>
       <div class="point-cloud" data-sensor="lidar">
         <LiveLidarViewport :connected="live.connected" :actors="live.actors"
           :ego="live.vehicleStatus?.ego || live.status?.ego || null" :actor-ego="live.actorEgo"
@@ -60,15 +59,27 @@ defineExpose({ fullscreen })
   </div>
 </template>
 <style scoped>
-.viewport { position: relative; display: grid; grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: clamp(340px, 44vh, 540px); gap: 8px; min-width: 0; container-type: inline-size; }
-.viewport:fullscreen { grid-template-rows: minmax(240px, 1fr); width: 100%; height: 100%; overflow: auto; background: #0e1011; }
-.viewport:fullscreen :deep(.deck) { display: none; }
+/* 视口是绝对主角：占满内容区宽度，高度约 71vh；槽位与传感器悬浮其内，不占纵向空间 */
+.viewport { position: relative; height: clamp(500px, 71vh, 880px); min-width: 0; container-type: inline-size; }
+.viewport:fullscreen { width: 100%; height: 100%; background: #0e1011; }
+.viewport :deep(.live-driving) { height: 100%; }
 .viewport .live-driving, .point-cloud, .sensor-strip :deep(.live-sensor-card) {
   min-width: 0; min-height: 0; overflow: hidden; }
 .hud-overlay { position: absolute; top: 14px; left: 16px; z-index: 5; max-width: calc(100% - 220px); }
 .viewport .live-driving { }
-.sensor-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; grid-auto-rows: minmax(172px, auto); }
+/* 传感器默认收起；展开为视口右下悬浮磨砂面板，覆盖一角，不在视口下方占整排 */
+.sensor-strip { position: absolute; right: 14px; bottom: 96px; z-index: 7;
+  width: min(920px, calc(100% - 28px)); max-height: calc(100% - 190px); overflow: auto;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 18px;
+  grid-auto-rows: minmax(172px, auto); padding: 30px 18px 14px; border-radius: 18px;
+  background: rgb(13 18 19 / 58%); backdrop-filter: blur(18px) saturate(1.45);
+  box-shadow: var(--glass-highlight), 0 24px 56px rgb(0 0 0 / 55%); }
+.sensor-close { position: absolute; top: 8px; right: 16px; padding: 2px 0; border: 0; cursor: pointer;
+  background: transparent; color: #cfe0d4; font-size: 12px; font-weight: 600; }
+.sensor-close:hover { color: var(--aw-color-primary); }
+@supports not (backdrop-filter: blur(1px)) {
+  .sensor-strip { background: rgb(13 18 19 / 92%); }
+}
 .sensor-strip .live-sensor-panel { display: contents; }
 .sensor-strip :deep(.live-sensor-card) { background: transparent; color: var(--aw-color-text-primary); }
 .sensor-strip :deep(.sensor-icon) { color: var(--aw-color-primary); }
@@ -92,7 +103,7 @@ defineExpose({ fullscreen })
 .viewport :deep(.camera-modes) { background: transparent; border: 0; padding: 0; gap: 12px; text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
 .viewport :deep(.camera-modes button) { color: #e6ece8; }
 .viewport :deep(.camera-modes button[aria-pressed=true]) { background: transparent; color: var(--aw-color-primary); font-weight: 700; }
-.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 8px; }
+.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 150px; }
 .viewport :deep(.live-driving) { background: radial-gradient(ellipse at center, rgb(38 54 47 / 55%), rgb(13 17 18 / 30%) 82%); }
 .viewport :deep(.camera-symbol) { color: var(--aw-color-primary); }
 .viewport :deep(.camera-empty) { color: var(--aw-color-text-secondary); }
@@ -103,14 +114,14 @@ defineExpose({ fullscreen })
 .map { top: 10px; max-width: min(280px, calc(100% - 165px)); }
 .map strong, .map span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .map strong { font-size: 13px; color: #fff; margin: 2px 0; }
-.hud { bottom: 12px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
+.hud { bottom: 104px; max-width: calc(100% - 20px); display: flex; gap: 5px 18px; flex-wrap: wrap;
   align-items: center; font-variant-numeric: tabular-nums; }
 .hud b { font: 600 22px var(--bench-mono); color: #fff; line-height: 1.18; }
 .hud span { color: #ffce8a; }
 small { display: block; color: #9fb0a6; font: 10px/1.5 var(--bench-mono); letter-spacing: .14em; }
-.viewport :deep(.live-driving:has(.retained-image) .hud) { bottom: 42px; }
-.waiting { position: absolute; inset: 0 auto auto 0; width: 100%; height: clamp(340px, 44vh, 540px);
-  display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px;
+.viewport :deep(.live-driving:has(.retained-image) .hud) { bottom: 140px; }
+.waiting { position: absolute; inset: 0;
+  display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px 20px 120px;
   background: radial-gradient(ellipse at center, rgb(53 208 127 / 10%), transparent 62%); }
 .waiting strong { font-size: 17px; letter-spacing: .04em; }
 .waiting p { position: static; background: none; padding: 0; color: var(--bench-muted); font-size: 12px; }
@@ -121,7 +132,7 @@ small { display: block; color: #9fb0a6; font: 10px/1.5 var(--bench-mono); letter
 .waiting button { justify-self: center; padding: 4px 2px; border: 0; cursor: pointer; background: transparent; color: var(--aw-color-primary); font-size: 12.5px; font-weight: 650; }
 .waiting button:hover { text-decoration: underline; text-underline-offset: 4px; }
 p { position: absolute; top: 45px; right: 10px; background: #101314; padding: 8px; color: #ffce8a; }
-@media (max-width: 850px) { .viewport { grid-template-rows: clamp(240px, 52vw, 440px); } }
+@media (max-width: 850px) { .viewport { height: clamp(380px, 62vh, 600px); } }
 @container (max-width: 960px) { .sensor-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 510px) {
   .sensor-strip { grid-template-columns: minmax(0, 1fr); }

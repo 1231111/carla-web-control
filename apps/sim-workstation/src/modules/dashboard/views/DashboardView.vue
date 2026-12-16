@@ -83,7 +83,7 @@ onBeforeUnmount(() => {
     <div class="console">
       <p v-if="error" class="error" role="status">{{ error }}</p>
       <div class="console-grid" :class="{ inspect: inspector }">
-        <BenchViewport ref="viewport" :sensors="sensors">
+        <BenchViewport ref="viewport" :sensors="sensors" @close-sensors="sensors = false">
           <template #hud>
             <div class="hud-session">
               <RouterLink class="session" :to="task ? { path: '/tasks', query: { select: task.id } } : '/tasks'">
@@ -131,7 +131,7 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* 一体化画布：无横条、无卡片块，区域靠间距与字号层级区分 */
-.dashboard { overflow: auto; padding: 2px 18px 22px 2px; min-height: 0; flex: 1; background: transparent; }
+.dashboard { overflow: auto; padding: 2px 18px 16px 2px; min-height: 0; flex: 1; background: transparent; }
 .console { background: transparent; }
 .hud-session { display: grid; gap: 5px; text-shadow: 0 1px 10px rgb(0 0 0 / 85%), 0 0 24px rgb(0 0 0 / 55%); }
 .session, .hud-status, .hud-actions, .session-info, .session-info a, .overview, .overview a {
@@ -153,15 +153,15 @@ onBeforeUnmount(() => {
 .console-grid { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr); }
 .console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(280px, 20vw, 320px); }
 .bench-inspector { height: 100%; contain: size; background: transparent; }
-.session-info { margin: 18px 0 0; gap: 8px 24px; }
+.session-info { margin: 12px 0 0; gap: 8px 24px; }
 .session-info a, .overview a { font-size: 12.5px; color: var(--aw-color-text-secondary); }
 .session-info a:last-child { margin-left: auto; }
 .monitor { margin: 14px 0 0; }
-.chain-wrap { margin: 20px 0 0; }
+.chain-wrap { margin: 10px 0 0; }
 .session-info a:hover, .session-info a[aria-expanded=true], .overview a:hover { color: var(--aw-color-primary); }
 .error { margin: 0; color: var(--aw-color-danger); overflow-wrap: anywhere; font-size: 12px; }
 p.error { padding: 0 0 8px; }
-.overview { margin-top: 22px; gap: 10px 30px; }
+.overview { margin-top: 14px; gap: 10px 30px; }
 .overview strong { color: var(--aw-color-text-primary); font: 600 15px var(--bench-mono); margin-left: 2px; }
 @media (max-width: 1150px) {
   .console-grid.inspect { grid-template-columns: minmax(0,1fr); }

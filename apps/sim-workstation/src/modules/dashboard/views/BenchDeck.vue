@@ -97,11 +97,19 @@ const cards = computed(() => {
 </template>
 
 <style scoped>
-/* 配置槽位：一行文字/图标入口，无卡片框，与画布一体 */
-.deck { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; padding: 14px 2px 2px; }
+/* 配置槽位：悬浮在视口底部内侧的磨砂玻璃条，无边框，不占视口外纵向空间。
+   模式选择/同场交通/配置测试任务一并收进此条。 */
+.deck { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 6;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 7px 22px; padding: 11px 18px;
+  border-radius: 16px; background: rgb(13 18 19 / 52%);
+  backdrop-filter: blur(16px) saturate(1.45);
+  box-shadow: var(--glass-highlight), 0 18px 44px rgb(0 0 0 / 48%); }
+@supports not (backdrop-filter: blur(1px)) {
+  .deck { background: rgb(13 18 19 / 92%); }
+}
 .mode { display: contents; }
 .mode select { order: -2; }
-.mode span { order: 99; flex-basis: 100%; color: var(--bench-muted); font-size: 11.5px;
+.mode span { order: 99; flex: 1 1 200px; min-width: 0; color: #a9bab0; font-size: 11.5px;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mode select, .mode button { padding: 2px 0; border: 0; background: transparent; font-size: 12.5px;
   color: var(--aw-color-text-primary); cursor: pointer; }
@@ -111,9 +119,9 @@ const cards = computed(() => {
 .mode .traffic-link { color: var(--aw-color-info); }
 .mode button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .deck > button { display: inline-flex; align-items: baseline; gap: 7px; padding: 2px 0; cursor: pointer;
-  background: transparent; border: 0; color: var(--aw-color-text-secondary); font-size: 12.5px; }
+  background: transparent; border: 0; color: #c3d2c8; font-size: 12.5px; }
 .deck > button svg { align-self: center; color: var(--aw-color-primary); opacity: .85; }
-.deck > button .slot-title { color: var(--bench-muted); font-size: 11.5px; letter-spacing: .06em; }
+.deck > button .slot-title { color: #a9bab0; font-size: 11.5px; letter-spacing: .06em; }
 .deck > button strong { color: var(--aw-color-text-primary); font-size: 13px; font-weight: 650;
   white-space: nowrap; }
 .deck > button:hover strong, .deck > button:hover .slot-title { color: var(--aw-color-primary); }
