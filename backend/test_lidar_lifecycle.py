@@ -195,7 +195,8 @@ class SpawnEntryWiringTests(unittest.TestCase):
             set_ego_vehicle=lambda ego: setattr(current, "ego", ego),
             set_autopilot_enabled=lambda enabled: setattr(current, "autopilot", enabled),
             append_actor=actors.append, attach_ego_collision_sensor=lambda: True, reattach_runtime_sensors=lambda: None,
-            spawn_camera=lambda attached: attached, set_last_error=lambda _: None, record_event=lambda *_: None)
+            spawn_camera=lambda attached: attached, set_last_error=lambda _: None, record_event=lambda *_: None,
+            checkpoint_session=lambda: None)
         blueprint = SimpleNamespace(id="vehicle.tesla.model3", set_attribute=lambda *_: None)
         def spawn(bp, point):
             entered.set()

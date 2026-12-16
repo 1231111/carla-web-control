@@ -87,6 +87,7 @@ class TaskControllerDependencies:
     mutation_gate: Any
     read_spawn_state: Callable[[], dict]
     rollback_spawn: Callable[[Any, dict], None]
+    checkpoint_session: Callable[[], None]
 
 
 task_controller_dependencies: TaskControllerDependencies | None = None
@@ -127,12 +128,18 @@ def _publish(receipt):
             _receipts.popitem(last=False)
 
 
+def spawn_is_settled(world):
+    """A pending or uncertain native creation must never become a resume point."""
+    world_id = str(world.id)
+    with _receipt_lock:
+        return not any(r["state"] in {"pending", "unknown"} and r["worldId"] == world_id
+                       for r in _receipts.values())
+
+
 def require_settled_spawn(world):
     """Older creation URLs must not bypass an unresolved operation."""
-    with _receipt_lock:
-        if any(r["state"] in {"pending", "unknown"} and r["worldId"] == str(world.id)
-               for r in _receipts.values()):
-            raise HTTPException(409, "本世界有未确认的创建结果，禁止重复写入")
+    if not spawn_is_settled(world):
+        raise HTTPException(409, "本世界有未确认的创建结果，禁止重复写入")
 
 
 @router.get("/spawn/if-empty/operations/{operation_id}")
@@ -296,7 +303,12 @@ def spawn_in_empty_world(command: SpawnInEmptyWorldRequest):
         if any(vehicle.attributes.get("role_name") in {"hero", "ego_vehicle"}
                for vehicle in world.get_actors().filter("vehicle.*")):
             raise HTTPException(409, "当前世界已有未接管的自车，请先恢复原有会话")
-        return _spawn_transaction(dependencies, world, command)
+        result = _spawn_transaction(dependencies, world, command)
+        # Camera setup also requests a checkpoint before native readback. Publish
+        # only after commit, or after a verified return to the spectator camera.
+        if result["state"] in {"committed", "rolledBack"}:
+            dependencies.checkpoint_session()
+        return result
 
 
 @router.post("/spawn")

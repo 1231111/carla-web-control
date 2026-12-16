@@ -2,9 +2,10 @@
 import asyncio
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.parse import urlencode
 from uuid import uuid4
 import sys
@@ -17,6 +18,8 @@ from backend.test_lidar_lifecycle import load_functions
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from application.runtime.mutation_gate import MutationGate, MutationDenied
 from interfaces.http import task_controller as api
+from infrastructure.carla.ego_preference import preferred_blueprint, remember_blueprint
+from infrastructure.carla.existing_session import SessionCheckpoint
 
 
 TESLA = "vehicle.tesla.model3"
@@ -53,7 +56,7 @@ class EgoCreation(TestCase):
             spawn_camera=self.camera, build_actor_snapshot=lambda actor: {"id": actor.id, "type": actor.type_id},
             record_event=lambda name, text, item: self.events.append((name, item["state"])),
             read_spawn_state=self.ns["read_ego_spawn_state"], rollback_spawn=self.ns["rollback_ego_spawn"],
-            set_last_error=lambda message: None)
+            set_last_error=lambda message: None, checkpoint_session=lambda: None)
         self.request = api.VerifiedSpawnRequest(operation_id=uuid4(), expected_world_id=str(self.world.id),
             expected_connected_at=self.state.connected_at, blueprint_filter=PATROL)
         self.enterContext(patch.object(api, "task_controller_dependencies", self.deps))
@@ -118,6 +121,71 @@ class EgoCreation(TestCase):
         with self.assertRaises(HTTPException):
             api.spawn_verified(self.request)
         self.assertEqual(self.attempts, [(PATROL, 1)])
+
+    def enable_checkpoints(self):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.state.stream_config = {"width": 1280, "height": 720, "fps": 20, "fov": 86}
+        checkpoint = SessionCheckpoint(str(root / "session-resume.json"), can_publish=api.spawn_is_settled)
+        self.ns.update(_launcher_checkpoint=checkpoint, logger=Mock())
+        load_functions(Path(__file__).with_name("bootstrap.py"), {"checkpoint_session"}, self.ns)
+        self.deps.checkpoint_session = self.ns["checkpoint_session"]
+
+        def camera(attached):
+            self.camera(attached)
+            self.state.camera.attributes.update(image_size_x="1280", image_size_y="720",
+                                                fov="86", sensor_tick="0.05")
+            self.deps.checkpoint_session()
+            return True
+
+        self.ns["spawn_camera"] = self.deps.spawn_camera = camera
+        return root
+
+    def test_verified_spawn_records_preference_after_native_readback(self):
+        root = self.enable_checkpoints()
+        pending = []
+        def snapshot(actor):
+            pending.append(list(root.iterdir()))
+            return {"id": actor.id, "type": actor.type_id}
+        self.deps.build_actor_snapshot = snapshot
+        self.assertEqual(api.spawn_verified(self.request)["state"], "committed")
+        self.assertEqual(pending, [[]])
+        self.assertEqual(preferred_blueprint(root), PATROL)
+        self.assertEqual(json.loads((root / "session-resume.json").read_bytes())["ego"]["id"], 100)
+        self.assertEqual(json.loads((root / "last-ego.json").read_bytes()),
+                         {"version": 1, "blueprint": PATROL})
+
+    def test_failed_native_readback_preserves_spectator_and_last_confirmed_model(self):
+        root = self.enable_checkpoints()
+        remember_blueprint(root, TESLA)
+        self.deps.spawn_camera(False)
+        self.deps.build_actor_snapshot = lambda _: None
+        self.assertEqual(api.spawn_verified(self.request)["state"], "rolledBack")
+        self.assertEqual(preferred_blueprint(root), TESLA)
+        self.assertEqual(json.loads((root / "session-resume.json").read_bytes())["mode"], "spectator")
+
+    def test_unresolved_rollback_never_becomes_a_resume_point(self):
+        root = self.enable_checkpoints()
+        self.deps.build_actor_snapshot = lambda _: None
+        self.deps.rollback_spawn = lambda *_: None
+        self.assertEqual(api.spawn_verified(self.request)["state"], "unknown")
+        self.deps.checkpoint_session()
+        self.assertEqual(list(root.iterdir()), [])
+
+    def test_failed_checkpoint_does_not_publish_preference(self):
+        root = self.enable_checkpoints()
+        with patch("infrastructure.carla.existing_session.save_manifest", side_effect=OSError("disk full")):
+            self.assertEqual(api.spawn_verified(self.request)["state"], "committed")
+        self.ns["logger"].warning.assert_called_once()
+        self.assertEqual(api.spawn_receipt(self.request.operation_id)["state"], "committed")
+        self.assertEqual(list(root.iterdir()), [])
+
+    def test_preference_failure_does_not_break_checkpoint(self):
+        root = self.enable_checkpoints()
+        with self.assertLogs("infrastructure.carla.existing_session", level="WARNING"), patch(
+                "infrastructure.carla.ego_preference.os.fsync", side_effect=OSError("disk full")):
+            self.assertEqual(api.spawn_verified(self.request)["state"], "committed")
+        self.assertFalse((root / "last-ego.json").exists())
+        self.assertEqual(preferred_blueprint(root), PATROL)
 
     def test_verified_http_contract_rejects_missing_fields_and_returns_read_only_receipt(self):
         app = FastAPI()

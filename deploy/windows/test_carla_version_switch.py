@@ -15,6 +15,39 @@ class SwitchOwnershipTests(unittest.TestCase):
     def perform(self):
         switch.stop_previous("1.0", self.home, self.root)
 
+    def test_live_installation_wins_both_directions_before_loading_sdk(self):
+        for live, saved in [("0.9", "1.0"), ("1.0", "0.9")]:
+            with self.subTest(live=live), patch.object(switch.runtime, "port_owners", return_value={20}), patch.object(
+                switch, "discover_carla_installations", return_value={live: self.root}
+            ), patch.object(switch, "_engine_identity", return_value=(live, object())), patch.object(
+                switch.gateway, "selected_carla_version", return_value=saved
+            ) as preference, patch.object(switch.runtime, "stop_gateway") as stop:
+                self.assertEqual(switch.select_version(self.home), live)
+                self.assertEqual(switch.select_version(self.home, live), live)
+                with self.assertRaisesRegex(RuntimeError, "switch explicitly"):
+                    switch.select_version(self.home, saved)
+                self.assertEqual(switch.select_version(self.home, saved, switch=True), saved)
+                stop.assert_not_called()
+                preference.assert_not_called()
+
+    def test_cold_start_follows_preference_or_only_installed_package(self):
+        with patch.object(switch.runtime, "port_owners", return_value=set()), patch.object(
+            switch, "discover_carla_installations", return_value={"0.9": self.root}
+        ) as packages, patch.object(switch.gateway, "selected_carla_version", return_value="1.0"):
+            self.assertEqual(switch.select_version(self.home), "0.9")
+            self.assertEqual(switch.select_version(self.home, "1.0"), "1.0")
+            packages.return_value["1.0"] = self.home
+            self.assertEqual(switch.select_version(self.home), "1.0")
+
+    def test_ambiguous_or_unknown_owner_blocks_all_automatic_startup(self):
+        with patch.object(switch.runtime, "port_owners", side_effect=[{11, 12}, {11}]), patch.object(
+            switch, "discover_carla_installations", return_value={}
+        ), patch.object(switch, "_engine_identity", side_effect=RuntimeError("unknown")):
+            with self.assertRaisesRegex(RuntimeError, "Ambiguous"):
+                switch.select_version(self.home)
+            with self.assertRaisesRegex(RuntimeError, "unknown"):
+                switch.select_version(self.home)
+
     def test_offline_requires_no_stop(self):
         with patch.object(switch.runtime, "port_owners", return_value=set()), patch.object(switch.runtime, "stop_gateway") as stop:
             self.perform()

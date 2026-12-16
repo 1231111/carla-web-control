@@ -56,7 +56,11 @@ class OneClickTests(unittest.TestCase):
         self.mock(app, "wait_until", side_effect=check_ready)
         self.mock(app, "prepare_carla", return_value=app.client_python(self.directory, "1.0"))
         self.mock(app.gateway, "engine_command", return_value=[str(self.home / "CarlaUnreal.exe")])
-        self.mock(app.gateway, "engine_world_id", side_effect=lambda version: "42" if self.running.get(2000) else None)
+        self.mock(app.gateway, "engine_world_id", side_effect=lambda version, **kw: "42" if self.running.get(2000) else None)
+        self.mock(app, "gateway_family", return_value="1.0")
+        self.mock(app, "gateway_idle", return_value=True)
+        self.mock(app, "verify_vehicle")
+        self.mock(app.runtime, "get_json", return_value={"serverVersion": "1.0"})
         self.authenticated_session = app.authenticated_session
         self.mock(app, "authenticated_session", side_effect=lambda *args: self.session if self.running.get(8001) == {8001} else None)
         self.mock(app, "gateway_session", return_value=None)
@@ -108,7 +112,7 @@ class OneClickTests(unittest.TestCase):
         manifest = self.directory / "session-resume.json"
         self.mock(app, "gateway_session", return_value=self.session)
         self.mock(app, "disabled_execution", return_value=True)
-        self.mock(app.runtime, "get_json", return_value={"status": "idle"})
+        self.mock(app.runtime, "get_json", return_value={"status": "idle", "serverVersion": "1.0"})
         self.mock(app.gateway, "legacy_recoverable", return_value=True)
         self.mock(app.runtime, "gateway_process", return_value="known-handle")
         def capture(*args):
@@ -129,7 +133,7 @@ class OneClickTests(unittest.TestCase):
     def test_engine_recovery_waits_for_current_world_without_replacing_gateway(self):
         self.running.update({8001: {8001}, 8000: {8000}, 5173: {5173}})
         stale = {**self.session, "source": {**self.session["source"], "worldId": "41"}}
-        self.mock(app, "gateway_session", side_effect=[stale, stale, stale, self.session])
+        self.mock(app, "gateway_session", side_effect=[stale, stale, stale, stale, self.session])
         self.mock(app.gateway, "gateway_ready", return_value=True)
         self.mock(app, "authenticated_session", side_effect=self.authenticated_session)
         self.mock(app, "execution_status", return_value={"enabled": True, "providerCapabilities": {"runLifecycle": True}})
@@ -201,6 +205,68 @@ class OneClickTests(unittest.TestCase):
         self.mock(app.gateway, "engine_world_id", side_effect=ImportError("missing carla"))
         self.assertEqual(app.check("carla", self.directory), 1)
         app.authenticated_session.assert_not_called()
+
+    def test_reconnect_exited_gateway_requires_idle_and_stable_world(self):
+        for idle, world, allowed in [(False, "42", False), (True, "43", False), (True, "42", True)]:
+            with self.subTest(idle=idle, world=world), patch.object(
+                app.runtime, "port_owners", side_effect=[{81}, set()]
+            ), patch.object(app, "gateway_idle", return_value=idle), patch.object(
+                app.gateway, "engine_world_id", return_value=world
+            ), patch.object(app, "wait_until", side_effect=lambda name, probe, seconds: probe()):
+                if allowed:
+                    self.assertIsNone(app.wait_for_gateway(self.session, self.key, "42", "1.0"))
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "exited without"):
+                        app.wait_for_gateway(self.session, self.key, "42", "1.0")
+
+    def test_reconnect_rejects_rebound_port(self):
+        self.mock(app.runtime, "port_owners", side_effect=[{81}, {88}])
+        with self.assertRaisesRegex(RuntimeError, "listener changed"):
+            app.wait_for_gateway(self.session, self.key, "42", "1.0")
+
+    def test_cross_version_gateway_replaced_only_after_world_validation(self):
+        self.running.update({2000: {2000}, 8001: {8001}})
+        self.mock(app, "gateway_family", side_effect=["0.9", "1.0"])
+        def replace(version, state_dir, root, **kw):
+            self.assertEqual(kw["stale_gateway"], ("0.9", self.session["gatewayId"], "42"))
+            app.gateway.choose_manifest.assert_called_once()
+            del self.running[8001]
+        self.mock(app, "stop_previous", side_effect=replace)
+        self.start()
+        self.assertEqual([name for name, _ in self.launched], ["gateway", "management", "workstation"])
+
+    def test_spectator_requires_explicit_model_or_known_history(self):
+        self.running[2000] = {2000}
+        empty = {**self.session, "connected": False, "source": {**self.session["source"], "egoId": None}}
+        restore = self.mock(app, "restore_ego", return_value=(self.session, {"camera": {}}))
+        def ready(mode=None, carry=None):
+            return app.ready_vehicle(empty, self.directory, self.key, "1.0", mode, carry)
+        self.assertEqual(ready(), empty)
+        with self.assertRaisesRegex(RuntimeError, "No confirmed vehicle history"):
+            ready("last")
+        restore.assert_not_called()
+        self.assertEqual(ready("patrol"), self.session)
+        restore.assert_called_with(empty, self.key, "vehicle.nissan.patrol", self.directory)
+        self.assertEqual(ready(), empty)
+        self.assertEqual(ready("last"), self.session)
+        restore.assert_called_with(empty, self.key, "vehicle.nissan.patrol", self.directory)
+        self.assertEqual(ready(carry="vehicle.tesla.model3"), self.session)
+        restore.assert_called_with(empty, self.key, "vehicle.tesla.model3", self.directory)
+        app.verify_vehicle.assert_called_with(self.session, {"camera": {}})
+
+    def test_other_engine_uses_own_sdk_and_preserves_existing_ego(self):
+        self.mock(app.gateway, "engine_command", return_value=[str(self.home / "CarlaUE4.exe")])
+        self.mock(app, "gateway_family", return_value="0.9")
+        self.mock(app.runtime, "get_json", return_value={"serverVersion": "0.9.16"})
+        client = app.client_python(self.directory, "0.9")
+        self.mock(app, "prepare_carla", return_value=client)
+        restore = self.mock(app, "restore_ego")
+        app.start("carla", self.python, self.home, self.directory, False, "0.9", restore="model3")
+        app.prepare_carla.assert_called_once_with(self.python, self.home, True, self.directory, "0.9")
+        gateway = dict(self.launched)["gateway"]
+        self.assertEqual(Path(gateway["PYTHONPATH"].split(os.pathsep)[0]), app.client_site(client))
+        restore.assert_not_called()
+        app.verify_vehicle.assert_called_once_with(self.session, None)
 
     def test_transient_execution_status_error_does_not_cancel_reconnection(self):
         self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})

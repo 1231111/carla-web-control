@@ -9,7 +9,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
 from infrastructure.carla.existing_session import resolve_existing_session, save_manifest
-from shared.config import CARLA_VERSIONS, RENDER_PROFILES, load_render_profile, resolve_carla_executable, resolve_carla_root, selected_carla_version
+from shared.config import (CARLA_VERSIONS, RENDER_PROFILES, load_render_profile, require_carla_version,
+                           resolve_carla_executable, resolve_carla_root, selected_carla_version)
 
 __all__ = ["CARLA_VERSIONS", "RENDER_PROFILES", "engine_command", "engine_ready", "engine_world_id", "render_profile",
            "resolve_carla_root", "selected_carla_version"]
@@ -39,17 +40,18 @@ def _client(timeout):
     return client
 
 
-def engine_world_id(version=None):
+def engine_world_id(version=None, *, strict=False):
     try:
         client = _client(1.5)
         if version is not None:
-            full = client.get_client_version()
-            if (client.get_server_version() != full or
-                    not (full == version or full.startswith(version + ".") or full.startswith(version + "-"))):
-                return None
+            require_carla_version(client, version)
         world_id = client.get_world().id
         return str(world_id) if type(world_id) is int and 0 <= world_id < (1 << 64) else None
     except (RuntimeError, OSError, UnicodeDecodeError):
+        return None
+    except ValueError:
+        if strict:
+            raise
         return None
 
 
@@ -141,14 +143,18 @@ def same_source(session, manifest_path):
     return _same_source(session, _read(manifest_path))
 
 
-def choose_manifest(project_root, runtime_dir, session=None):
+def choose_manifest(project_root, runtime_dir, session=None, *, version=None, world_id=None):
     """Select only a validated session or a truly empty asynchronous world.
 
     A prior manifest is evidence only when native Actor identities, parents,
     attributes and current persisted camera/sensor configuration match.
     """
     client = _client(4)
+    if version:
+        require_carla_version(client, version)
     world = client.get_world()
+    if world_id is not None and str(world.id) != world_id:
+        raise RuntimeError("CARLA world changed before gateway handoff.")
     if world.get_settings().synchronous_mode:
         raise RuntimeError("CARLA has an existing synchronous owner; cannot hand off the gateway.")
     destination = runtime_dir / "session-resume.json"

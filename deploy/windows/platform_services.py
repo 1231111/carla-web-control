@@ -106,21 +106,27 @@ def prepare_management(root: Path, python: Path):
     pip_install(python, "-r", str(requirements), quiet=True)
 
 
-def _request(origin: str, path: str, *, body=None, html=False, require_platform_proxy=False):
+class RequestRejected(RuntimeError):
+    """A verified gateway explicitly refused a write before performing it."""
+
+
+def _request(origin: str, path: str, *, body=None, html=False, require_platform_proxy=False,
+             timeout=2.5, limit=128 * 1024, raise_rejected=False):
     # Direct loopback HTTP: never follow redirects, use HTTP proxies, or send deployment credentials.
     url = urlsplit(origin)
     if url.scheme != "http" or url.hostname not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("Launcher checks require a loopback HTTP origin")
-    conn = HTTPConnection(url.hostname, url.port, timeout=2.5)
-    limit = 128 * 1024
+    conn = HTTPConnection(url.hostname, url.port, timeout=timeout)
     try:
         payload = json.dumps(body).encode("utf-8") if body is not None else None
         conn.request("POST" if body is not None else "GET", path, body=payload,
                      headers={"Content-Type": "application/json"} if body is not None else {})
         response = conn.getresponse()
-        if response.status != 200:
-            return None
         if require_platform_proxy and response.headers.get_all("X-AW-Workstation-Proxy") != ["platform-api"]:
+            return None
+        rejected = (raise_rejected and require_platform_proxy and body is not None
+                    and response.status in (409, 422))
+        if response.status != 200 and not rejected:
             return None
         expected = "text/html" if html else "application/json"
         if response.headers.get_content_type() != expected:
@@ -131,6 +137,10 @@ def _request(origin: str, path: str, *, body=None, html=False, require_platform_
         if html:
             return raw.decode("utf-8")
         value = json.loads(raw)
+        if rejected:
+            if isinstance(value, dict) and value.get("detail"):
+                raise RequestRejected(f"Gateway rejected request (HTTP {response.status})")
+            return None
         return value if isinstance(value, dict) else None
     except (OSError, HTTPException, ValueError, RecursionError):
         return None

@@ -14,6 +14,10 @@ from urllib.error import HTTPError
 import webbrowser
 
 import carla_gateway as gateway
+from carla_version_switch import select_version, stop_previous
+from ego_readiness import check_sensors
+from ego_restore import reconcile_ego, restore_ego
+from infrastructure.carla.ego_preference import preferred_blueprint, preserve_checkpoint, remember_blueprint
 import launcher_runtime as runtime
 import platform_services as platform
 from shared.config import carla_client_wheel, discover_carla_installations
@@ -24,6 +28,7 @@ SESSION = GATEWAY + "/api/engine/session"
 STATUS = GATEWAY + "/api/status"
 EXECUTION = GATEWAY + "/api/engine/execution/status"
 RECOVERABLE = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
+EGO_MODELS = {"model3": "vehicle.tesla.model3", "patrol": "vehicle.nissan.patrol"}
 
 
 def say(message):
@@ -173,6 +178,9 @@ def prepare_carla(python, carla_root, full, state_dir, version):
     if installed_carla_version(isolated) != expected:
         say(f"[carla] Installing Python client {expected} ...")
         platform.pip_install(isolated, "--no-deps", str(wheel))
+        if installed_carla_version(isolated) != expected:
+            raise RuntimeError(f"Could not verify CARLA SDK {expected} in {isolated}.")
+    say(f"[carla] SDK {expected}: {isolated}")
     if full and not available("import fastapi, uvicorn, numpy, onnxruntime, multipart, PIL, websockets; from pydantic import field_validator"):
         requirements = ROOT / "backend/requirements.txt"
         platform.check_requirements(requirements)
@@ -181,6 +189,85 @@ def prepare_carla(python, carla_root, full, state_dir, version):
     # Each invocation starts in a fresh process; the management Python stays untouched.
     sys.path.insert(0, str(client_site(isolated)))
     return isolated
+
+
+def gateway_family():
+    info = runtime.get_json(GATEWAY + "/api/runtime/status", timeout=5)
+    root = Path(info.get("carla_root") or "").resolve()
+    if info.get("host") in {"localhost", "127.0.0.1", "::1"} and info.get("port") == 2000:
+        for family, folder in discover_carla_installations().items():
+            if folder == root:
+                return family
+    raise RuntimeError("8001: unknown CARLA package or RPC address. Existing gateway retained.")
+
+
+def gateway_idle(key):
+    """Never replace a lost gateway on evidence of a live or unknown control owner."""
+    execution = execution_status(key)
+    gate = execution.get("mutationGate") or {}
+    status = runtime.get_json(STATUS)
+    queue = status.get("operation_queue") or {}
+    manual = runtime.get_json(GATEWAY + "/api/manual-driving/traffic-review")
+    return (execution.get("enabled") is True and execution.get("inFlight") is False
+            and execution.get("lease", True) is None and gate.get("owned") is False
+            and gate.get("legacyInFlight") == gate.get("executionInFlight") == 0
+            and gate.get("safetyLatched") is False and manual.get("active") is False
+            and status.get("autopilot_enabled") is False and (status.get("ai_loop") or {}).get("enabled") is False
+            and (status.get("safety") or {}).get("emergency_stop") is False
+            and queue.get("pending_count") == 0 and queue.get("waiting") == []
+            and all(op is None or op.get("status") in {"succeeded", "failed", "cancelled"}
+                    for op in (queue.get("current"), status.get("operation")))
+            and not any(task.get("status") in {"pending", "queued", "running"}
+                        for task in (status.get("platform") or {}).get("tasks", [])))
+
+
+def wait_for_gateway(session, key, native_world_id, version):
+    """Poll only the original gateway. A different listener is never a recovery."""
+    owners = runtime.port_owners(8001)
+    if len(owners) != 1:
+        raise RuntimeError("Cannot verify a unique gateway listener on 8001 during reconnection.")
+    gateway_id = session["gatewayId"]
+    last = session["source"].get("worldId")
+    exited = object()
+    idle = False
+    try:
+        idle = gateway_idle(key)
+    except (OSError, ValueError):
+        pass  # a transient HTTP failure may recover, but cannot authorize replacement
+
+    def reconnected():
+        nonlocal last, idle
+        current = runtime.port_owners(8001)
+        if not current:
+            if not idle or gateway.engine_world_id(version, strict=True) != native_world_id:
+                raise RuntimeError("8001 exited without a confirmed idle handoff or the native world changed.")
+            return exited
+        if current != owners:
+            raise RuntimeError(f"8001 listener changed from {sorted(owners)} to {sorted(current)}.")
+        found = authenticated_session(key, native_world_id)
+        if found:
+            return found if found["gatewayId"] == gateway_id else None
+        observed = gateway_session()
+        if observed and observed["gatewayId"] != gateway_id:
+            raise RuntimeError("Gateway identity changed during reconnection.")
+        if observed:
+            last = observed["source"].get("worldId")
+            try:
+                idle = gateway_idle(key)
+            except (OSError, ValueError):
+                idle = False
+        return None
+
+    say(f"[8001] Waiting for gateway {gateway_id}: world {last} -> {native_world_id}.")
+    try:
+        result = wait_until("existing execution gateway reconnection", reconnected, 90)
+    except RuntimeError as exc:
+        raise RuntimeError(f"{exc} Gateway {gateway_id}, PID {sorted(owners)}, "
+                           f"last world={last}, native={native_world_id}, CARLA={version}.") from exc
+    if result is exited:
+        say("[8001] Idle gateway exited. Rechecking native actors before starting a replacement.")
+        return None
+    return result
 
 
 def carla_stack(mode, python, key, home, state_dir, logs, version, switch_version=False):
@@ -202,20 +289,34 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
         raise RuntimeError(f"Selected CARLA {version} requires {expected_exe}, found {command[0]}.")
     say(f"[carla] Engine {version}: {command[0]}")
     isolated = prepare_carla(python, engine_dir, mode != "carla-only", state_dir, version)
-    if switch_version:
-        from carla_version_switch import stop_previous
-        stop_previous(version, state_dir, ROOT)
-    native_world_id = ensure_service("carla", 2000, lambda: (command, engine_dir, {}),
-                                     lambda: gateway.engine_world_id(version), logs, seconds=180, detached_parent=True)
+    if mode == "carla":
+        preserve_checkpoint(state_dir)
+    carry_ego = stop_previous(version, state_dir, ROOT) if switch_version else None
+    def world():
+        return gateway.engine_world_id(version, strict=True)
+    if runtime.port_owners(2000):
+        # UE opens the socket before the first map is ready. Do not launch a second engine.
+        native_world_id = world() or wait_until("existing CARLA RPC", world, 90)
+        say(f"[2000] Reusing CARLA {version}, world {native_world_id}.")
+    else:
+        native_world_id = ensure_service("carla", 2000, lambda: (command, engine_dir, {}),
+                                         world, logs, seconds=180, detached_parent=True)
     if mode == "carla-only":
-        return None
+        return None, None
     ready = authenticated_session(key, native_world_id)
-    if ready:
-        say("[8001] CARLA execution gateway already ready.")
-        return ready
-    session = gateway_session()
-    if session:
-        if gateway.gateway_ready(session):
+    session = ready or gateway_session()
+    if session and (ready or gateway.gateway_ready(session)):
+        family = gateway_family()
+        if family != version:
+            # Validate the replacement world before stopping even a verified idle process.
+            gateway.choose_manifest(ROOT, state_dir, version=version, world_id=native_world_id)
+            say(f"[8001] Gateway uses CARLA {family}, native engine uses {version}. Checking idle ownership.")
+            stop_previous(version, state_dir, ROOT, stale_gateway=(family, session["gatewayId"], native_world_id))
+            session = None
+        elif ready:
+            say("[8001] CARLA execution gateway already ready.")
+            return ready, carry_ego
+        else:
             try:
                 status = execution_status(key)
             except HTTPError as exc:
@@ -226,32 +327,82 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
             else:
                 if status.get("enabled") is not True or (status.get("providerCapabilities") or {}).get("runLifecycle") is not True:
                     raise RuntimeError("The existing execution gateway does not confirm native execution support.")
-            say("[8001] Waiting for the existing execution gateway to confirm the live CARLA world.")
-            gateway_id = session["gatewayId"]
-
-            def reconnected():
-                observed_world = gateway.engine_world_id(version)
-                current = authenticated_session(key, observed_world) if observed_world is not None else None
-                return current if current and current["gatewayId"] == gateway_id else None
-
-            return wait_until("existing execution gateway reconnection", reconnected, 90)
+            session = wait_for_gateway(session, key, native_world_id, version)
+            if session:
+                return session, carry_ego
+    if session:
         manifest = migrate_observer(session, isolated, key, state_dir)
     else:
         if runtime.port_owners(8001):
             raise RuntimeError("Port 8001 has an unrecognized listener. Check the gateway log and owning PID.")
-        manifest = gateway.choose_manifest(ROOT, state_dir)
+        manifest = gateway.choose_manifest(ROOT, state_dir, version=version, world_id=native_world_id)
     def launch():
         env = gateway.gateway_environment(engine_dir, key, manifest)
         env["PYTHONPATH"] = os.pathsep.join(filter(None, [
             str(client_site(isolated)), str(client_site(python)), os.environ.get("PYTHONPATH")
         ]))
         env["AISTAR_SESSION_CHECKPOINT_FILE"] = str(state_dir / "session-resume.json")
+        env["PYTHONNOUSERSITE"] = "1"
         return [str(isolated), "-u", str(ROOT / "backend/main.py")], ROOT / "backend", env
 
-    return ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, native_world_id, manifest), logs, seconds=90)
+    session = ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, native_world_id, manifest),
+                             logs, seconds=90)
+    return session, carry_ego
 
 
-def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False):
+def verify_vehicle(session, expected=None):
+    """Confirm two live samples through the same proxy that feeds the workstation."""
+    if not session.get("connected"):
+        say("[ego] Spectator camera only. No vehicle or vehicle-mounted sensors.")
+        return
+    previous, issue = None, None
+
+    def advancing():
+        nonlocal previous, issue
+        latest = platform._request(platform.WORKSTATION, "/engine-api/engine/session", require_platform_proxy=True)
+        status = platform._request(platform.WORKSTATION, "/engine-api/status", require_platform_proxy=True,
+                                   limit=4 * 1024 * 1024)
+        if not latest or not status:
+            issue = "workstation sensor proxy unavailable"
+            return None
+        if latest.get("gatewayId") != session["gatewayId"] or latest.get("source") != session["source"]:
+            raise RuntimeError("Gateway or vehicle identity changed during sensor verification.")
+        report, issue = check_sensors(latest, status, previous, expected=expected)
+        if previous is None:
+            previous = report
+            return None
+        return report
+
+    try:
+        report = wait_until("vehicle sensor streams", advancing, 15)
+    except RuntimeError as exc:
+        raise RuntimeError(f"{exc} Last sensor check: {issue or 'waiting for two matching samples'}.") from exc
+    rows = report["sensors"]
+    frames = ", ".join(f"{kind}={row['frame']}" for kind, row in rows.items())
+    say(f"[ego] Vehicle {report['egoId']}, advancing frames: {frames}. "
+        f"LiDAR points={rows.get('lidar', {}).get('pointCount', 'disabled')}, "
+        f"radar targets={rows.get('radar', {}).get('detectionCount', 'disabled')}.")
+
+
+def ready_vehicle(session, state_dir, key, version, restore, carry_ego):
+    expected = None
+    if session["connected"]:
+        session, expected = reconcile_ego(session, state_dir)
+    elif carry_ego or restore:
+        blueprint = carry_ego or (preferred_blueprint(state_dir) if restore == "last" else EGO_MODELS[restore])
+        if not blueprint:
+            raise RuntimeError("No confirmed vehicle history. Select a vehicle in the workstation first.")
+        say(f"[ego] Checking empty world before restoring {blueprint}.")
+        session, expected = restore_ego(session, key, blueprint, state_dir)
+        remember_blueprint(state_dir, blueprint)
+        problem = wait_for_routes("carla", session, version)
+        if problem:
+            raise RuntimeError(problem)
+    verify_vehicle(session, expected)
+    return session
+
+
+def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False, restore=None):
     if mode not in ("carla", "carla-only"):
         raise ValueError("Unsupported launcher mode")
     logs = state_dir / "logs"
@@ -259,7 +410,7 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
     failures = []
     session = None
     try:
-        session = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version)
+        session, carry_ego = carla_stack(mode, python, key, home, state_dir, logs, version, switch_version)
         if mode == "carla" and not session:
             raise RuntimeError("The gateway session changed during startup.")
     except RECOVERABLE as exc:
@@ -286,13 +437,18 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
             problem = wait_for_routes(mode, session, version)
             if problem:
                 failures.append(problem)
+            else:
+                try:
+                    session = ready_vehicle(session, state_dir, key, version, restore, carry_ego)
+                except RECOVERABLE as exc:
+                    failures.append(str(exc))
     if failures:
         raise RuntimeError("\n".join(failures) + f"\nService logs: {logs}")
     if mode == "carla-only":
         return
     url = platform.WORKSTATION + "/sim-workstation"
     if session and not session.get("connected"):
-        say("CARLA is running on a new map. Select an ego vehicle in the workstation to enable Run.")
+        say("Select a vehicle in the workstation or use --restore-ego to restore the last verified model.")
     say(f"Ready: {url}")
     if open_browser:
         webbrowser.open(url)
@@ -307,6 +463,14 @@ def workstation_route_problem(mode, session, version):
         world_id = gateway.engine_world_id(version)
         if world_id is None or world_id != expected_world:
             return "2000 -> 8001: the native CARLA world changed during workstation readiness checks"
+        try:
+            rpc = runtime.get_json(GATEWAY + "/api/runtime/version").get("serverVersion")
+            if gateway_family() != version or not isinstance(rpc, str) or not (
+                    rpc == version or rpc.startswith((version + ".", version + "-"))):
+                return f"2000 -> 8001: expected CARLA {version}, gateway reported {rpc!r}"
+        except (OSError, ValueError, RuntimeError) as exc:
+            return f"8001: gateway package or RPC version could not be checked: {exc}"
+        say(f"[8001] Confirmed CARLA {rpc} via gateway {session['gatewayId']}.")
     return problem
 
 
@@ -332,12 +496,13 @@ def check(mode, state_dir, version="1.0"):
     native_world_id = None
     try:
         isolated = client_python(state_dir, version)
-        if isolated.is_file():
-            sys.path.insert(0, str(client_site(isolated)))
-        native_world_id = gateway.engine_world_id(version)
+        if not isolated.is_file():
+            raise ImportError("Missing isolated client")
+        sys.path.insert(0, str(client_site(isolated)))
+        native_world_id = gateway.engine_world_id(version, strict=True)
         checks[2000] = native_world_id is not None
     except ImportError:
-        say("CARLA Python client is unavailable in this interpreter.")
+        say(f"CARLA {version} isolated Python client unavailable. Run start_all.bat to prepare it.")
         checks[2000] = False
     if mode == "carla":
         path = state_dir / "execution-key.txt"
@@ -354,6 +519,7 @@ def check(mode, state_dir, version="1.0"):
         if problem:
             say(problem)
             return 1
+        verify_vehicle(session)
     return 0 if all(checks.values()) else 1
 
 
@@ -362,8 +528,10 @@ def main():
     parser.add_argument("mode", nargs="?", choices=("carla", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
-    parser.add_argument("--carla-version", choices=gateway.CARLA_VERSIONS,
-                        help="engine version family (saved workstation selection or 1.0 by default)")
+    parser.add_argument("--carla-version", choices=(*gateway.CARLA_VERSIONS, "0.9.16"),
+                        help="require this engine; otherwise follow port 2000 or the saved cold-start preference")
+    parser.add_argument("--restore-ego", nargs="?", const="last", choices=("last", *EGO_MODELS),
+                        help="restore the last verified vehicle or an explicit model in an idle empty world")
     parser.add_argument("--switch-version", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--render", choices=tuple(gateway.RENDER_PROFILES),
                         help="engine render profile: low / medium / high / epic / cinematic "
@@ -371,13 +539,15 @@ def main():
     args = parser.parse_args()
     if args.switch_version and (args.mode != "carla" or not args.carla_version or args.check):
         parser.error("--switch-version requires carla --carla-version and a normal startup")
+    if args.restore_ego and (args.mode != "carla" or args.check or args.switch_version):
+        parser.error("--restore-ego requires a normal workstation startup")
     # 在启动任何子进程之前把档位写进环境，网关进程会继承，重启引擎时保持一致。
     if args.render:
         os.environ["CARLA_RENDER_PROFILE"] = args.render
     state_dir = Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/runtime"
-    version = args.carla_version or gateway.selected_carla_version(state_dir)
+    requested = "0.9" if args.carla_version == "0.9.16" else args.carla_version
     if args.check:
-        return check(args.mode, state_dir, version)
+        return check(args.mode, state_dir, select_version(state_dir, requested))
     python = Path(sys.executable)
     if sys.version_info[:2] != (3, 12):
         raise RuntimeError("The local CARLA setup requires Python 3.12 (the interpreter the client wheel is installed for).")
@@ -389,7 +559,8 @@ def main():
                 subprocess.run([python, "-m", "venv", local.parents[1]], check=True)
         return subprocess.call([local, __file__, *sys.argv[1:]])
     with runtime.startup_lock(state_dir):
-        start(args.mode, python, None, state_dir, not args.no_browser, version, args.switch_version)
+        version = select_version(state_dir, requested, args.switch_version)
+        start(args.mode, python, None, state_dir, not args.no_browser, version, args.switch_version, args.restore_ego)
         if args.switch_version:
             preference = state_dir / "carla-version.json"
             temp = preference.with_suffix(".tmp")

@@ -18,6 +18,18 @@ SHIPPING_DIR_SUFFIX = "-Shipping"
 LEGACY_PACKAGE_DIR = "WindowsNoEditor"
 
 
+def require_carla_version(client, family: str | None = None) -> str:
+    """Check the small version RPC before decoding release-specific world data."""
+    sdk = client.get_client_version()
+    server = client.get_server_version()
+    if (not isinstance(sdk, str) or not sdk or server != sdk or
+            (family and sdk != family and not sdk.startswith((family + ".", family + "-")))):
+        raise ValueError(f"CARLA SDK {sdk!r} and server {server!r} must match"
+                         + (f" the selected family {family}" if family else "")
+                         + ". Run start_all.bat to select the matching gateway.")
+    return sdk
+
+
 # 渲染档位：引擎画质级别 + 离屏窗口尺寸 + 目标帧率，都在这里定义。
 # 三个启动入口（一键启动器、执行网关、后端自带启动）都从这里取参数，
 # 不再各写一份，避免出现“启动器是 Epic 1280×720、后端是 Epic 640×360”

@@ -11,6 +11,34 @@ import uuid
 import carla_gateway as gateway
 import launcher_runtime as runtime
 from shared.config import discover_carla_installations
+from infrastructure.carla.ego_preference import SUPPORTED_BLUEPRINTS
+
+
+def select_version(state_dir, requested=None, switch=False):
+    """Choose an SDK before importing carla. Native wheels cannot be swapped in-process."""
+    if switch:
+        return requested  # stop_previous verifies ownership before any explicit change.
+    engines = runtime.port_owners(2000)
+    installed = discover_carla_installations()
+    if engines:
+        if len(engines) != 1:
+            raise RuntimeError(f"Ambiguous CARLA listeners on 2000: {sorted(engines)}.")
+        pid = next(iter(engines))
+        family, _ = _engine_identity(pid, installed)
+        if requested and requested != family:
+            raise RuntimeError(f"Port 2000 is running CARLA {family} (PID {pid}), requested {requested}. "
+                               "Omit --carla-version to follow it or switch explicitly in the workstation.")
+        print(f"[2000] Detected CARLA {family} (PID {pid}); following the running engine.", flush=True)
+        return family
+    if requested:
+        return requested
+    selected = gateway.selected_carla_version(state_dir)
+    if selected not in installed and len(installed) == 1:
+        available = next(iter(installed))
+        print(f"[carla] {selected} not installed with its SDK; using the only available package {available}.",
+              flush=True)
+        return available
+    return selected
 
 
 def _engine_identity(pid, installations):
@@ -27,7 +55,8 @@ def _engine_identity(pid, installations):
             if image in {package / (game + ".exe"),
                          package / game / "Binaries/Win64" / (game + "-Win64-Shipping.exe")}:
                 return family, runtime.ProcessIdentity(pid, runtime._creation_time(handle))
-    raise RuntimeError("Port 2000 is owned by an unrecognized process; version switch cancelled.")
+    raise RuntimeError(f"Port 2000 PID {pid} is not a recognized CARLA installation with a matching SDK. "
+                       "Check CARLA_ROOT_1_0 / CARLA_ROOT_0_9. No process was stopped.")
 
 
 def _reserve(key):
@@ -49,7 +78,7 @@ def _reserve(key):
         connection.close()
 
 
-def stop_previous(version, state_dir, root):
+def stop_previous(version, state_dir, root, *, stale_gateway=None):
     """Stop only a checked-out, idle gateway and its verified CARLA listener."""
     engines = runtime.port_owners(2000)
     gateways = runtime.port_owners(8001)
@@ -59,7 +88,13 @@ def stop_previous(version, state_dir, root):
         raise RuntimeError("CARLA process ownership is ambiguous; version switch cancelled.")
     installations = discover_carla_installations()
     family, engine = _engine_identity(next(iter(engines)), installations)
-    if family == version:
+    if stale_gateway is not None:
+        # An external switch already replaced the engine. Only the gateway is stale.
+        old_family, old_id, world_id = stale_gateway
+        if family != version or old_family == version or old_family not in installations:
+            raise RuntimeError("The running engine changed before gateway replacement.")
+        family = old_family
+    elif family == version:
         return  # start_all still verifies actual server/client versions and the gateway routes.
     if len(gateways) != 1:
         raise RuntimeError("The running CARLA server has no identifiable platform gateway; close it before switching.")
@@ -81,6 +116,16 @@ def stop_previous(version, state_dir, root):
     session = runtime.get_json(base + "engine/session")
     if not gateway.gateway_is_ours(session):
         raise RuntimeError("Gateway session identity could not be verified.")
+    restore = None
+    if stale_gateway is not None:
+        if session["gatewayId"] != old_id:
+            raise RuntimeError("Gateway changed before replacement.")
+    elif status.get("ego") is not None or session.get("source", {}).get("egoId") is not None:
+        ego = status.get("ego") or {}
+        restore = ego.get("type")
+        if (session.get("connected") is not True or not ego.get("id")
+                or ego["id"] != session["source"].get("egoId") or restore not in SUPPORTED_BLUEPRINTS):
+            raise RuntimeError("Cannot identify the current ego for version switching. Existing world retained.")
     key = runtime.execution_key(state_dir)
     def execution():
         return runtime.get_json(base + "engine/execution/status", headers={"X-AIStar-Execution-Key": key})
@@ -98,10 +143,16 @@ def stop_previous(version, state_dir, root):
     def still_idle():
         current = execution()
         gate = current.get("mutationGate") or {}
+        latest = runtime.get_json(base + "engine/session")
         return (gate.get("ownerId") == owner and gate.get("safetyLatched") is False
                 and gate.get("legacyInFlight") == 0 and gate.get("executionInFlight") == 0
                 and current.get("lease") is None and current.get("inFlight") is False
-                and runtime.get_json(base + "engine/session").get("gatewayId") == session["gatewayId"]
+                and latest.get("gatewayId") == session["gatewayId"] and latest.get("source") == session.get("source")
+                and (stale_gateway is None or (
+                    _engine_identity(engine.pid, installations) == (version, engine)
+                    and gateway.engine_world_id(version, strict=True) == world_id))
                 and runtime.port_owners(2000) == engines and runtime.port_owners(8001) == gateways)
     runtime.stop_gateway(process, still_idle)
-    runtime.stop_gateway(engine, lambda: not runtime.port_owners(8001) and runtime.port_owners(2000) == engines)
+    if stale_gateway is None:
+        runtime.stop_gateway(engine, lambda: not runtime.port_owners(8001) and runtime.port_owners(2000) == engines)
+    return restore

@@ -7,10 +7,15 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import logging
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Lock
+
+from .ego_preference import remember_verified_manifest
+
+logger = logging.getLogger(__name__)
 
 SENSOR_TYPES = {"camera": "sensor.camera.rgb", "lidar": "sensor.lidar.ray_cast",
                 "radar": "sensor.other.radar", "gnss": "sensor.other.gnss", "imu": "sensor.other.imu"}
@@ -135,8 +140,9 @@ def save_manifest(path, manifest):
 
 class SessionCheckpoint:
     """Write only complete gateway-owned Actor sets, outside simulation frames."""
-    def __init__(self, path):
+    def __init__(self, path, *, can_publish=None):
         self.path = path
+        self.can_publish = can_publish
         self.saved = None
         self._lock = Lock()
 
@@ -150,6 +156,8 @@ class SessionCheckpoint:
         if state.world is None or state.camera is None:
             return
         world, ego, camera = state.world, state.ego, state.camera
+        if self.can_publish and not self.can_publish(world):
+            return
         anchor, collision = state.camera_anchor, state.collision_sensor
         sensors = dict(state.sensor_actors)
         if ego is None and anchor is None:
@@ -174,5 +182,11 @@ class SessionCheckpoint:
                 or state.sensor_actors != sensors or state.sensors != configs or state.stream_config != stream
                 or _active_stop(state) != stop):
             return
+        if self.can_publish and not self.can_publish(world):
+            return
         save_manifest(self.path, manifest)
         self.saved = ids
+        try:
+            remember_verified_manifest(self.path, manifest)
+        except (OSError, ValueError) as exc:
+            logger.warning("CARLA session saved, but ego preference could not be updated: %s", exc)

@@ -13,6 +13,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock
 from backend.application.runtime.mutation_gate import MutationGate
+from backend.shared.config import require_carla_version
 
 
 def load_functions(namespace):
@@ -51,6 +52,9 @@ def namespace(connected=True):
     fresh = NS(get_world=Mock(return_value=world),
         get_available_maps=Mock(return_value=["/Game/Carla/Maps/Town10HD_Opt", "/Game/Carla/Maps/Town03"]),
         set_timeout=Mock(), load_world=Mock(side_effect=AssertionError("connect must not load a map")))
+    for client in (existing, fresh):
+        client.get_client_version = Mock(return_value="1.0")
+        client.get_server_version = Mock(return_value="1.0")
     client_factory = Mock(return_value=fresh)
     phases, failures = [], []
 
@@ -60,6 +64,7 @@ def namespace(connected=True):
         return True
 
     ns = {"__name__": "connection_preservation_fixture", "state": state,
+        "require_carla_version": require_carla_version,
         "carla": NS(Client=client_factory), "load_carla_module": Mock(),
         "CARLA_HOST": "127.0.0.1", "CARLA_PORT": 2000, "CARLA_ROOT": "unused",
         "Path": Path, "time": NS(time=Mock(return_value=999.0)),
@@ -71,6 +76,19 @@ def namespace(connected=True):
 
 
 class ConnectionPreservationTests(unittest.TestCase):
+    def test_gateway_never_decodes_world_with_incompatible_sdk(self):
+        for old, new in (("1.0", "0.9.16"), ("0.9.16", "1.0")):
+            with self.subTest(old=old):
+                ns, state, _, existing, fresh, _, _ = namespace()
+                for client in (existing, fresh):
+                    client.get_client_version.return_value = old
+                    client.get_server_version.return_value = new
+                self.assertFalse(ns["connect"]())
+                self.assertIn("CARLA SDK", state.last_error)
+                existing.get_world.assert_not_called()
+                fresh.get_world.assert_not_called()
+                ns["ensure_camera"].assert_not_called()
+
     def test_repeated_connect_keeps_world_ego_camera_lidar_and_session_time(self):
         ns, state, world, existing, _, phases, failures = namespace()
         identities = (state.world, state.ego, state.camera, state.sensor_actors["lidar"])
