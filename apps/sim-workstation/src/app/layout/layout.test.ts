@@ -214,6 +214,20 @@ describe('AdminPageContainer', () => {
     expect(wrapper.text()).toContain('内容区')
     wrapper.unmount()
   })
+
+  it('不渲染与左侧菜单重复的同组页签条', async () => {
+    await router.push('/data-center')
+    await router.isReady()
+    const wrapper = mountWithPlugins(AdminPageContainer, {
+      props: { title: '数据中心' },
+      slots: { default: '内容区' },
+    })
+    expect(wrapper.find('nav').exists()).toBe(false)
+    for (const path of ['/projects', '/data-center', '/resources', '/system', '/requirements']) {
+      expect(wrapper.find(`a[href="${path}"]`).exists()).toBe(false)
+    }
+    wrapper.unmount()
+  })
 })
 
 describe('AdminStatusBar', () => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { router } from '../router'
 import AdminLayout from './layout/AdminLayout.vue'
-import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PLATFORM_MODULES, getNavItem, menuParent, moduleOf, sectionLinks } from './layout/nav'
+import { ADMIN_NAV_ITEMS, DASHBOARD_NAV, PLATFORM_MODULES, getNavItem, menuParent, moduleOf } from './layout/nav'
 import { buildBreadcrumbs } from './layout/breadcrumb'
 
 describe('导航定义（nav.ts）', () => {
@@ -53,10 +53,6 @@ describe('导航定义（nav.ts）', () => {
     expect(menuParent('closed-loop')).toBe('dashboard')
     expect(menuParent('algorithms')).toBe('resource-library')
     expect(menuParent('evaluation')).toBe('reports')
-    expect(sectionLinks('cloud-control').map(i => i.name)).toEqual(['dashboard', 'cloud-control'])
-    expect(sectionLinks('scenarios').map(i => i.name)).toEqual(['scenarios', 'scenario-editor'])
-    expect(sectionLinks('tasks').map(i => i.name)).toEqual(['tasks', 'reports'])
-    expect(sectionLinks('vehicles').map(i => i.name)).toEqual(['resource-library'])
   })
 
   it('旧仿真窗口与档案页重定向到合并入口，查询与锚点保留', async () => {
