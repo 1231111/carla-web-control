@@ -95,7 +95,7 @@ set CARLA_RENDER_FPS=25
 
 引擎崩溃的取证位置：`%LOCALAPPDATA%\CarlaUnreal\Saved\Crashes\<UECC-*>\CrashContext.runtime-xml`。里面的 `ErrorMessage` / `CrashType` / `MemoryStats.AvailablePhysical` 能区分显存不足、内存不足和访问违例。注意该构建不写 `carla.log`，引擎启动参数里的 `-log` 在 shipping 包里不产生 stdout 或日志文件，所以“停了却没有日志”属于正常现象，要看的是上面的崩溃转储。`-log` 因此默认不传：它在 shipping 包上唯一可见的效果是引擎自己开辟一个空白的控制台窗口（标题是 exe 路径，内容全黑），关掉那个窗口会向引擎发 `CTRL_CLOSE_EVENT` 直接结束进程。需要复现该行为时用 `CARLA_ENGINE_LOG=1` 手动打开。
 
-本地需要 Windows 11、Python 3.12 和 Node.js。首次启动默认使用 CARLA 1.0（UE 5.8），也支持 CARLA 0.9.16。工作站切换成功后将记住所选版本。命令行可用 `start_all.bat --carla-version 0.9` 或 `start_all.bat --carla-version 1.0` 启动指定版本。
+本地需要 Windows 11、Python 3.12 和 Node.js。启动时会交互选择 CARLA 版本：输入 `1` 用 1.0（UE 5.8），输入 `2` 用 0.9.16，直接回车默认 1.0；选择界面会标明本机是否找到对应安装包，所选版本缺失时中文报错并提示设置路径。跳过选择可用命令行 `start_all.bat --carla-version 1.0` / `start_all.bat --carla-version 0.9.16`（也接受 `1` / `2`），或环境变量 `set CARLA_VERSION=0.9.16`。选择成功后记住该版本；与正在运行的引擎版本不同时，经空闲核验后安全切换。`--check` 不弹选择。
 
 启动器在本地固定磁盘的 `CARLA`、`tool`、`tools` 及盘符根目录下查找解压后的安装包，例如 `D:\CARLA\CARLA_0.9.16` 和 `D:\CARLA\Carla-1.0-Win64-Shipping`。自定义位置可设置 `CARLA_ROOT_0_9`、`CARLA_ROOT_1_0`，单个自定义包也可使用 `CARLA_ROOT`。每个版本的网关客户端从该安装包的 `PythonAPI/carla/dist` 安装到自己的 Python 环境中。每项服务的日志位于 `%LOCALAPPDATA%\AI-STAR\runtime\logs`。启动器在本地运行目录维护服务间凭证和会话恢复清单，可恢复已记录的世界、自车和传感器。遇到身份无法确认的端口占用，控制台会显示占用进程和失败项。
 

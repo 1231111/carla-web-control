@@ -29,10 +29,84 @@ STATUS = GATEWAY + "/api/status"
 EXECUTION = GATEWAY + "/api/engine/execution/status"
 RECOVERABLE = (OSError, ValueError, RuntimeError, subprocess.SubprocessError)
 EGO_MODELS = {"model3": "vehicle.tesla.model3", "patrol": "vehicle.nissan.patrol"}
+# 内部版本族只有 1.0 / 0.9 两种；0.9 族的正式发行号是 0.9.16，界面与环境变量用发行号。
+VERSION_DISPLAY = {"1.0": "1.0", "0.9": "0.9.16"}
+VERSION_ALIASES = {"1": "1.0", "1.0": "1.0", "2": "0.9", "0.9": "0.9", "0.9.16": "0.9"}
 
 
 def say(message):
     print(message, flush=True)
+
+
+def normalize_carla_version(value, source="CARLA 版本"):
+    """把 1 / 1.0 / 2 / 0.9 / 0.9.16 统一成内部版本族，写错直接中文报错。"""
+    family = VERSION_ALIASES.get(str(value).strip().lower())
+    if family is None:
+        raise RuntimeError(f"{source}无效：{value!r}。可选 1（CARLA 1.0）或 2（CARLA 0.9.16）。")
+    return family
+
+
+def prompt_carla_version(input_fn=input, installed=None):
+    """启动时让用户选引擎版本；直接回车默认 1.0，输错重新选。"""
+    installed = discover_carla_installations() if installed is None else installed
+    say("请选择要启动的 CARLA 版本：")
+    for number, family in (("1", "1.0"), ("2", "0.9")):
+        state = f"已找到：{installed[family]}" if family in installed else "未找到安装包"
+        say(f"  {number}. CARLA {VERSION_DISPLAY[family]}（{state}）")
+    while True:
+        try:
+            answer = input_fn("请输入 1 或 2（直接回车默认 1.0）：").strip()
+        except EOFError:
+            say("未读取到选择，默认使用 CARLA 1.0。")
+            return "1.0"
+        if not answer:
+            return "1.0"
+        if answer in VERSION_ALIASES:
+            return VERSION_ALIASES[answer]
+        say(f"输入无效：{answer!r}，请输入 1 或 2。")
+
+
+def resolve_requested_version(cli_value=None, environ=None, interactive=False, input_fn=input):
+    """命令行 > 环境变量 CARLA_VERSION > 交互选择 > 默认 1.0。
+
+    返回 (版本族, 是否用户明确选择)。非交互且未指定时返回 (None, False)，
+    交给 select_version 沿用正在运行的引擎或上次保存的偏好，不擅自停引擎。
+    """
+    environ = os.environ if environ is None else environ
+    if cli_value:
+        return normalize_carla_version(cli_value, "--carla-version"), True
+    env_value = (environ.get("CARLA_VERSION") or "").strip()
+    if env_value:
+        return normalize_carla_version(env_value, "环境变量 CARLA_VERSION"), True
+    if interactive:
+        return prompt_carla_version(input_fn), True
+    return None, False
+
+
+def validate_carla_installation(version, installed=None):
+    """校验所选版本安装包（含引擎与对应 SDK wheel）存在，缺失时中文报错。"""
+    installed = discover_carla_installations() if installed is None else installed
+    package = installed.get(version)
+    if package is None:
+        found = "、".join(f"CARLA {VERSION_DISPLAY[family]}" for family in sorted(installed)) or "无"
+        exe = "CarlaUnreal.exe" if version == "1.0" else "CarlaUE4.exe"
+        env_name = "CARLA_ROOT_1_0" if version == "1.0" else "CARLA_ROOT_0_9"
+        raise RuntimeError(
+            f"未找到 CARLA {VERSION_DISPLAY[version]} 安装包（需要 {exe} 与 PythonAPI/carla/dist 下"
+            f"对应版本的 SDK wheel）。本机已找到：{found}。"
+            f"请确认安装包已解压，或设置环境变量 {env_name} 指向该版本安装包目录后重试。")
+    return package
+
+
+def apply_version_environment(version, package, environ=None):
+    """把所选版本写进环境，子进程（网关/管理服务）继承同一套路径与端口。"""
+    environ = os.environ if environ is None else environ
+    environ["CARLA_VERSION"] = VERSION_DISPLAY[version]
+    environ["CARLA_ROOT"] = str(package)
+    environ["CARLA_ROOT_" + version.replace(".", "_")] = str(package)
+    environ.setdefault("CARLA_HOST", "127.0.0.1")
+    environ.setdefault("CARLA_PORT", "2000")
+    say(f"[carla] 已选择 CARLA {VERSION_DISPLAY[version]}：{package}（RPC {environ['CARLA_HOST']}:{environ['CARLA_PORT']}）")
 
 
 def wait_until(name, probe, seconds, process=None, log=None, detached_parent=False):
@@ -167,8 +241,9 @@ def prepare_carla(python, carla_root, full, state_dir, version):
         return subprocess.run([python, "-c", imports], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0
     wheel = carla_client_wheel(carla_root, version)
     if not wheel:
-        raise RuntimeError(f"No matching CARLA client wheel for Python {sys.version.split()[0]} "
-                           f"on {sysconfig.get_platform()} in {carla_root / 'PythonAPI/carla/dist'}.")
+        raise RuntimeError(f"未找到与 Python {sys.version.split()[0]} / {sysconfig.get_platform()} 匹配的 "
+                           f"CARLA {VERSION_DISPLAY[version]} SDK wheel：{carla_root / 'PythonAPI/carla/dist'}。"
+                           "请确认安装包完整且版本与所选一致。")
     # The client and the server must be the same release; an older client connects but
     # fails on the first RPC, which is far harder to diagnose than reinstalling the wheel.
     expected = wheel.name.split("-")[1]
@@ -279,14 +354,14 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
     if home is None:
         home = gateway.resolve_carla_root(version=version)
         if not home.is_dir():
-            found = ", ".join(discover_carla_installations()) or "none"
-            raise RuntimeError(f"CARLA {version} package folder was not found. Installed versions: {found}. "
-                               f"Set CARLA_ROOT_{version.replace('.', '_')} to the extracted package folder.")
+            validate_carla_installation(version)  # 统一中文报错：缺哪个版本、去哪设置路径
+            raise RuntimeError(f"未找到 CARLA {VERSION_DISPLAY[version]} 安装包目录：{home}。")
     command = gateway.engine_command(home)
     engine_dir = Path(command[0]).parent
     expected_exe = "CarlaUnreal.exe" if version == "1.0" else "CarlaUE4.exe"
     if Path(command[0]).name.casefold() != expected_exe.casefold():
-        raise RuntimeError(f"Selected CARLA {version} requires {expected_exe}, found {command[0]}.")
+        raise RuntimeError(f"所选 CARLA {VERSION_DISPLAY[version]} 需要 {expected_exe}，实际找到 {command[0]}，"
+                           "请检查安装包路径是否指向了另一个版本。")
     say(f"[carla] Engine {version}: {command[0]}")
     isolated = prepare_carla(python, engine_dir, mode != "carla-only", state_dir, version)
     if mode == "carla" and not (state_dir / PREFERENCE_NAME).exists():
@@ -544,8 +619,9 @@ def main():
     parser.add_argument("mode", nargs="?", choices=("carla", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
-    parser.add_argument("--carla-version", choices=(*gateway.CARLA_VERSIONS, "0.9.16"),
-                        help="require this engine; otherwise follow port 2000 or the saved cold-start preference")
+    parser.add_argument("--carla-version", choices=("1", "2", *gateway.CARLA_VERSIONS, "0.9.16"),
+                        help="选择引擎版本：1/1.0 或 2/0.9.16；也可设环境变量 CARLA_VERSION 跳过交互选择，"
+                             "都不指定时启动时交互选择（回车默认 1.0）")
     vehicle = parser.add_mutually_exclusive_group()
     vehicle.add_argument("--restore-ego", nargs="?", const="last", choices=("last", *EGO_MODELS),
                          help="require a verified previous or explicit model in an idle empty world")
@@ -566,8 +642,9 @@ def main():
     if args.render:
         os.environ["CARLA_RENDER_PROFILE"] = args.render
     state_dir = Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/runtime"
-    requested = "0.9" if args.carla_version == "0.9.16" else args.carla_version
     if args.check:
+        # --check 不弹选择：命令行/环境变量指定才校验该版本，否则跟随运行中引擎或上次偏好。
+        requested, _ = resolve_requested_version(args.carla_version)
         return check(args.mode, state_dir, select_version(state_dir, requested))
     python = Path(sys.executable)
     if sys.version_info[:2] != (3, 12):
@@ -579,11 +656,23 @@ def main():
             if not local.is_file():
                 subprocess.run([python, "-m", "venv", local.parents[1]], check=True)
         return subprocess.call([local, __file__, *sys.argv[1:]])
+    # 交互选择放在虚拟环境重入之后，避免问两次；选择前不持有启动锁。
+    interactive = bool(sys.stdin and sys.stdin.isatty())
+    requested, explicit = resolve_requested_version(args.carla_version, interactive=interactive)
+    switch_version = args.switch_version
+    if explicit:
+        package = validate_carla_installation(requested)
+        apply_version_environment(requested, package)
+        # 用户明确选了版本且与运行中引擎不同时，走既有安全切换（空闲核验后才停旧引擎）。
+        switch_version = switch_version or (args.mode == "carla" and bool(runtime.port_owners(2000)))
     with runtime.startup_lock(state_dir):
-        version = select_version(state_dir, requested, args.switch_version)
+        version = select_version(state_dir, requested, switch_version)
+        if not explicit:
+            package = validate_carla_installation(version)
+            apply_version_environment(version, package)
         restore = "spectator" if args.spectator else args.restore_ego
-        start(args.mode, python, None, state_dir, not args.no_browser, version, args.switch_version, restore)
-        if args.switch_version:
+        start(args.mode, python, None, state_dir, not args.no_browser, version, switch_version, restore)
+        if explicit or args.switch_version:
             preference = state_dir / "carla-version.json"
             temp = preference.with_suffix(".tmp")
             temp.write_text(json.dumps({"version": version}) + "\n", encoding="utf-8")

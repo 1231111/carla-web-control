@@ -26,8 +26,10 @@ def select_version(state_dir, requested=None, switch=False):
         pid = next(iter(engines))
         family, _ = _engine_identity(pid, installed)
         if requested and requested != family:
-            raise RuntimeError(f"Port 2000 is running CARLA {family} (PID {pid}), requested {requested}. "
-                               "Omit --carla-version to follow it or switch explicitly in the workstation.")
+            display = {"1.0": "1.0", "0.9": "0.9.16"}
+            raise RuntimeError(f"端口 2000 正在运行 CARLA {display.get(family, family)}（PID {pid}），"
+                               f"与所选 CARLA {display.get(requested, requested)} 不一致。"
+                               "请先关闭当前引擎，或改选正在运行的版本后重试。")
         print(f"[2000] Detected CARLA {family} (PID {pid}); following the running engine.", flush=True)
         return family
     if requested:

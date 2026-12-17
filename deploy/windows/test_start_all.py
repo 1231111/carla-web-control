@@ -29,6 +29,44 @@ class PackagedClients(unittest.TestCase):
             self.assertTrue(app.carla_client_wheel(package, "0.9").name.startswith("carla-0.9.16"))
 
 
+class VersionChoiceTests(unittest.TestCase):
+    def test_normalize_aliases_and_chinese_error(self):
+        for value, family in (("1", "1.0"), ("1.0", "1.0"), ("2", "0.9"), ("0.9", "0.9"), ("0.9.16", "0.9")):
+            self.assertEqual(app.normalize_carla_version(value), family)
+        with self.assertRaisesRegex(RuntimeError, "可选 1.*或 2"):
+            app.normalize_carla_version("0.10")
+
+    def test_prompt_default_choice_and_retry(self):
+        installed = {"1.0": Path("D:/CARLA/Carla-1.0"), "0.9": Path("D:/CARLA/CARLA_0.9.16")}
+        self.assertEqual(app.prompt_carla_version(lambda _: "", installed), "1.0")
+        self.assertEqual(app.prompt_carla_version(lambda _: "2", installed), "0.9")
+        answers = iter(["x", "1"])
+        self.assertEqual(app.prompt_carla_version(lambda _: next(answers), installed), "1.0")
+        def eof(_):
+            raise EOFError
+        self.assertEqual(app.prompt_carla_version(eof, installed), "1.0")
+
+    def test_cli_and_env_skip_prompt_default_follows_existing(self):
+        def forbidden(_):
+            raise AssertionError("不应弹选择")
+        self.assertEqual(app.resolve_requested_version("0.9.16", {}, True, forbidden), ("0.9", True))
+        self.assertEqual(app.resolve_requested_version(None, {"CARLA_VERSION": "2"}, True, forbidden), ("0.9", True))
+        self.assertEqual(app.resolve_requested_version("1.0", {"CARLA_VERSION": "0.9.16"}, True, forbidden), ("1.0", True))
+        self.assertEqual(app.resolve_requested_version(None, {}, False, forbidden), (None, False))
+        with self.assertRaisesRegex(RuntimeError, "环境变量 CARLA_VERSION无效"):
+            app.resolve_requested_version(None, {"CARLA_VERSION": "3"}, True, forbidden)
+
+    def test_missing_installation_chinese_error_and_env_apply(self):
+        with self.assertRaisesRegex(RuntimeError, "未找到 CARLA 0.9.16 安装包.*CARLA_ROOT_0_9"):
+            app.validate_carla_installation("0.9", {"1.0": Path("D:/CARLA/Carla-1.0")})
+        env = {}
+        app.apply_version_environment("0.9", Path("D:/CARLA/CARLA_0.9.16"), env)
+        self.assertEqual(env["CARLA_VERSION"], "0.9.16")
+        self.assertEqual(env["CARLA_ROOT"], str(Path("D:/CARLA/CARLA_0.9.16")))
+        self.assertEqual(env["CARLA_ROOT_0_9"], str(Path("D:/CARLA/CARLA_0.9.16")))
+        self.assertEqual(env["CARLA_PORT"], "2000")
+
+
 class OneClickTests(unittest.TestCase):
     def setUp(self):
         self.stack = ExitStack()

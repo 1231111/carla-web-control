@@ -24,7 +24,7 @@ class SwitchOwnershipTests(unittest.TestCase):
             ) as preference, patch.object(switch.runtime, "stop_gateway") as stop:
                 self.assertEqual(switch.select_version(self.home), live)
                 self.assertEqual(switch.select_version(self.home, live), live)
-                with self.assertRaisesRegex(RuntimeError, "switch explicitly"):
+                with self.assertRaisesRegex(RuntimeError, "与所选 CARLA .* 不一致"):
                     switch.select_version(self.home, saved)
                 self.assertEqual(switch.select_version(self.home, saved, switch=True), saved)
                 stop.assert_not_called()

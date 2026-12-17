@@ -1,6 +1,8 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 rem Default: start CARLA, the execution gateway, the management API and the workstation.
+rem CARLA version: interactive choice 1=1.0 / 2=0.9.16 (Enter defaults to 1.0);
+rem skip the prompt with --carla-version 1.0|0.9.16 or env CARLA_VERSION=1.0|0.9.16.
 rem Modes: carla (default), carla-only. Options: --check, --no-browser,
 rem Auto-restore last verified ego only in an idle empty world. --spectator skips restoration.
 rem --restore-ego last|model3|patrol requests a specific restore policy.
