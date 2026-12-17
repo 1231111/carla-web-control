@@ -1,7 +1,12 @@
 """Validate native parameter receipts across Run, restart and report boundaries."""
+from copy import deepcopy
 import math
+import struct
 
-from .dynamics_contract import DYNAMICS_SCHEMA, effective_params, matches, parameter_names, validate_profile
+from .dynamics_contract import (DYNAMICS_SCHEMA, effective_params, expand_params,
+                                expanded_dict_hash, expanded_params_hash, matches,
+                                parameter_key_order, parameter_meta, parameter_names,
+                                validate_profile, verify_expanded_params_hash)
 from .simulation_snapshot import dynamics_resource
 
 
@@ -140,3 +145,272 @@ def validate_replay_dynamics(record):
         raise ValueError("missing dynamics boundaries")
     validate_receipts(snapshot, receipts, start=recording.get("start"), end=recording.get("end"),
                       traffic_cleanup=recording.get("trafficCleanup"))
+
+
+# --- per-parameter receipt rows + expanded-params hash evidence -------------
+#
+# Existing receipt shape (gateway native_dynamics._receipt):
+#   initialize: beforeParams (original engine readback), paramsApplied
+#               (positional names), readbackParams (applied readback)
+#   stop:       beforeParams (same original), readbackParams (restored)
+# There are no originalParams/restoredParams fields on the wire; the
+# builders below map that shape to original/target/readback/restored rows.
+#
+# Tolerance caliber: the per-parameter verdict uses the real-machine report
+# rule — max(0.1% of |expected|, one float32 step at the expected value).
+# That is deliberately looser than the platform's strict receipt validation
+# (``matches``: relative 1e-6), which is unchanged and still gates whether a
+# receipt is accepted at all.  Each row therefore also carries
+# ``strictReadbackMatched`` / ``strictRestoredMatched`` so a "pass" verdict
+# is never mistaken for strict evidence acceptance.  (For normal magnitudes
+# the float32 step is ~1e-7 relative, so 0.1% dominates; the step only
+# matters at/near zero, where it keeps the tolerance non-zero.)
+
+PARAMETER_RECEIPT_SCHEMA = "aw-hil.dynamics-parameter-receipt/1"
+RECEIPT_RELATIVE_TOLERANCE = 0.001
+_VERDICT_ZH = {"pass": "通过", "fail": "不通过", "missing": "缺失", "unexpected": "多余字段"}
+
+
+def float32_step(value):
+    """Spacing between adjacent float32 values at ``value`` (one ULP32)."""
+    if type(value) not in (int, float) or not math.isfinite(value):
+        raise ValueError("float32 step requires a finite number")
+    try:
+        packed = struct.pack("<f", float(value))
+    except OverflowError:
+        raise ValueError("value outside float32 range") from None
+    bits = struct.unpack("<I", packed)[0]
+    nearest = struct.unpack("<f", packed)[0]
+    if not math.isfinite(nearest):
+        raise ValueError("value outside float32 range")
+    # Sign-magnitude layout: bits+1 is the next float32 away from zero for
+    # both signs, and the smallest subnormal when value rounds to zero.
+    stepped = struct.unpack("<f", struct.pack("<I", bits + 1))[0]
+    return abs(stepped - nearest)
+
+
+def parameter_tolerance(expected):
+    """Verdict tolerance for one numeric leaf; None for boolean switches."""
+    if type(expected) is bool:
+        return None
+    if type(expected) not in (int, float) or not math.isfinite(expected):
+        raise ValueError("parameter tolerance requires a finite numeric target")
+    return max(RECEIPT_RELATIVE_TOLERANCE * abs(expected), float32_step(expected))
+
+
+def _compare(expected, actual):
+    """One expected-vs-actual leaf comparison (error/tolerance/verdict)."""
+    if expected is None:
+        verdict = "unexpected" if actual is not None else "missing"
+        return {"error": None, "absError": None, "relativeError": None,
+                "tolerance": None, "verdict": verdict}
+    if actual is None:
+        return {"error": None, "absError": None, "relativeError": None,
+                "tolerance": parameter_tolerance(expected)
+                if type(expected) in (int, float) else None,
+                "verdict": "missing"}
+    if type(expected) is bool or type(actual) is bool:
+        verdict = "pass" if type(expected) is type(actual) and expected == actual else "fail"
+        return {"error": None, "absError": None, "relativeError": None,
+                "tolerance": None, "verdict": verdict}
+    if type(expected) not in (int, float) or type(actual) not in (int, float) \
+            or not math.isfinite(expected) or not math.isfinite(actual):
+        return {"error": None, "absError": None, "relativeError": None,
+                "tolerance": None, "verdict": "fail"}
+    error = actual - expected
+    tolerance = parameter_tolerance(expected)
+    return {"error": error, "absError": abs(error),
+            "relativeError": abs(error) / abs(expected) if expected else None,
+            "tolerance": tolerance,
+            "verdict": "pass" if abs(error) <= tolerance else "fail"}
+
+
+def _complete_target(original_params, target_params):
+    """Complete a sparse center of mass from the baseline axes.
+
+    The gateway writes the completed center of mass and the readback is
+    checked against it, so the receipt target must show the completed
+    value; completed axes are reported separately, never silently
+    presented as profile-declared.  Returns (target, completed_keys).
+    """
+    target = deepcopy(target_params)
+    completed = []
+    original_com = (original_params or {}).get("centerOfMassM")
+    target_com = target.get("centerOfMassM")
+    if type(original_com) is dict and type(target_com) is dict:
+        for axis, value in original_com.items():
+            if axis not in target_com:
+                target_com[axis] = deepcopy(value)
+                completed.append(f"centerOfMassM.{axis}")
+    return target, sorted(completed, key=parameter_key_order)
+
+
+def _applied(key, applied_names):
+    if applied_names is None:
+        return None
+    if key in applied_names:
+        return True
+    # paramsApplied names containers for curves/ratios/center-of-mass
+    # (e.g. "torqueCurve") and positional leaves for wheels.
+    return any(key.startswith(f"{name}.") or key.startswith(f"{name}[")
+               for name in applied_names)
+
+
+def build_parameter_receipts(original_params, target_params, readback_params,
+                             restored_params=None, *, applied_names=None):
+    """Per-parameter original/target/readback/restored rows with verdicts.
+
+    Every leaf of the complete expansion gets one row (wheels per position,
+    center-of-mass per axis, gear ratios and curve points per index), in
+    canonical order.  ``error``/``tolerance``/``verdict`` judge the applied
+    readback against the target; ``restored*`` judge the restored readback
+    against the original.  Missing sides stay explicit (verdict
+    ``missing``); leaves present only in a readback are ``unexpected``.
+    A sparse center-of-mass target is completed from the original axes
+    and marked ``targetSource="baseline-completed"``.
+    """
+    target_params, completed = _complete_target(original_params, target_params or {})
+    expanded = {name: expand_params(params) if params else {}
+                for name, params in (("original", original_params),
+                                     ("target", target_params),
+                                     ("readback", readback_params),
+                                     ("restored", restored_params))}
+    keys = sorted(set().union(*(set(values) for values in expanded.values())),
+                  key=parameter_key_order)
+    rows = []
+    for key in keys:
+        values = {name: expanded[name].get(key) for name in expanded}
+        readback = _compare(values["target"], values["readback"])
+        restored = _compare(values["original"], values["restored"])
+        rows.append({
+            "key": key, **parameter_meta(key),
+            "original": deepcopy(values["original"]),
+            "target": deepcopy(values["target"]),
+            "readback": deepcopy(values["readback"]),
+            "restored": deepcopy(values["restored"]),
+            "targetSource": "baseline-completed" if key in completed else "profile",
+            "applied": _applied(key, applied_names),
+            **readback, "verdictZh": _VERDICT_ZH[readback["verdict"]],
+            "strictReadbackMatched": (matches(values["readback"], values["target"])
+                                      if values["readback"] is not None
+                                      and values["target"] is not None else None),
+            "restoredError": restored["error"], "restoredAbsError": restored["absError"],
+            "restoredRelativeError": restored["relativeError"],
+            "restoredTolerance": restored["tolerance"],
+            "restoredVerdict": restored["verdict"],
+            "restoredVerdictZh": _VERDICT_ZH[restored["verdict"]],
+            "strictRestoredMatched": (matches(values["restored"], values["original"])
+                                      if values["restored"] is not None
+                                      and values["original"] is not None else None),
+        })
+    return rows
+
+
+def _receipt_params(receipt, *, mass_key):
+    """Params dict from a receipt, with the legacy mass-only fallback."""
+    if not receipt:
+        return None
+    params = receipt.get("beforeParams" if mass_key == "beforeMassKg" else "readbackParams")
+    if params is not None:
+        return params
+    if receipt.get(mass_key) is not None:
+        return {"massKg": receipt[mass_key]}
+    return None
+
+
+def _hash_or_none(params):
+    return expanded_params_hash(params) if params is not None else None
+
+
+def build_receipt_evidence(config, initialize=None, stop=None):
+    """Expanded-params hashes + per-parameter rows for one bound vehicle.
+
+    ``config`` is the frozen profile config (``{model, nativePhysics}``);
+    ``initialize``/``stop`` are the gateway receipts (either may be None
+    for bound-not-applied / incomplete Runs — nothing is fabricated).
+    ``declaredExpandedParamsSha256`` hashes the profile's effective
+    expansion and is verifiable from the profile alone;
+    ``expandedParamsSha256`` hashes the completed target actually applied
+    (sparse center of mass completed from the original readback).
+    Capability enforcement is off, matching the report builder: historical
+    receipts must stay readable even for needs-verification fields.
+    """
+    profile = validate_profile(config, enforce_capability=False)
+    declared_target = effective_params(profile)
+    original = _receipt_params(initialize, mass_key="beforeMassKg")
+    readback = _receipt_params(initialize, mass_key="readbackMassKg")
+    restored = _receipt_params(stop, mass_key="readbackMassKg")
+    completed_target, completed = _complete_target(original, declared_target)
+    expanded_target = expand_params(completed_target)
+    applied_names = (initialize or {}).get("paramsApplied")
+    rows = build_parameter_receipts(original, declared_target, readback, restored,
+                                    applied_names=applied_names)
+    counts = {verdict: sum(row["verdict"] == verdict for row in rows)
+              for verdict in _VERDICT_ZH}
+    restored_counts = {verdict: sum(row["restoredVerdict"] == verdict for row in rows)
+                       for verdict in _VERDICT_ZH}
+    if counts["fail"] or counts["unexpected"] or restored_counts["fail"] \
+            or restored_counts["unexpected"]:
+        verdict = "fail"
+    elif counts["missing"] or restored_counts["missing"] or not rows:
+        verdict = "incomplete"
+    else:
+        verdict = "pass"
+    original_hash, restored_hash = _hash_or_none(original), _hash_or_none(restored)
+    return {
+        "schemaVersion": PARAMETER_RECEIPT_SCHEMA,
+        "toleranceRule": {
+            "relativeTolerance": RECEIPT_RELATIVE_TOLERANCE,
+            "float32Step": True,
+            "ruleZh": "逐参数判定容差取目标值（恢复判定取原始值）的 0.1% 与 float32 步长较大者，"
+                      "与真机报告口径一致；平台回执严格校验（相对 1e-6）不变，"
+                      "逐行 strictReadbackMatched/strictRestoredMatched 单独给出，"
+                      "判定通过不替代严格校验",
+        },
+        "declaredExpandedParams": expand_params(declared_target),
+        "declaredExpandedParamsSha256": expanded_params_hash(declared_target),
+        "expandedParams": expanded_target,
+        "expandedParamsSha256": expanded_dict_hash(expanded_target),
+        "targetCompletedFromBaseline": completed,
+        "originalExpandedParamsSha256": original_hash,
+        "readbackExpandedParamsSha256": _hash_or_none(readback),
+        "restoredExpandedParamsSha256": restored_hash,
+        "restoredHashMatchesOriginal": (
+            restored_hash == original_hash
+            if restored_hash is not None and original_hash is not None else None),
+        "parameters": rows,
+        "summary": {"parameterCount": len(rows), "verdict": verdict,
+                    "verdictZh": {"pass": "通过", "fail": "不通过",
+                                  "incomplete": "证据不完整"}[verdict],
+                    "readback": counts, "restored": restored_counts},
+        "productionAccepted": False,
+    }
+
+
+def verify_receipt_evidence(config, evidence):
+    """Re-verify stored receipt evidence against the frozen profile.
+
+    Checks the declared expansion hash against the profile, the completed
+    expansion against its stored hash, and every row target against the
+    completed expansion.  Returns False on any mismatch or malformed
+    evidence instead of raising, for archive/report boundary use.
+    """
+    try:
+        if type(evidence) is not dict \
+                or evidence.get("schemaVersion") != PARAMETER_RECEIPT_SCHEMA:
+            return False
+        profile = validate_profile(config, enforce_capability=False)
+        if not verify_expanded_params_hash(effective_params(profile),
+                                           evidence.get("declaredExpandedParamsSha256")):
+            return False
+        expanded = evidence.get("expandedParams")
+        if type(expanded) is not dict \
+                or expanded_dict_hash(expanded) != evidence.get("expandedParamsSha256"):
+            return False
+        rows = evidence.get("parameters")
+        if type(rows) is not list or {row.get("key") for row in rows} != set(expanded):
+            return False
+        return all(type(row) is dict and matches(row.get("target"), expanded[row["key"]])
+                   for row in rows)
+    except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
+        return False

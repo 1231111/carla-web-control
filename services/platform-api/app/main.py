@@ -1270,7 +1270,7 @@ def _task_run_states(task: dict) -> list[dict]:
     live = manager.run_record
     history = {h["runId"]: h for h in run_history}
     for run_id in task.get("runIds") or []:
-        if live and live.get("runId") == run_id:
+        if live and run_id in (live.get("runId"), live.get("pendingRunId")):
             state = live["state"]
             if "simulationSnapshot" in live:
                 if live.get("taskId") != task["id"]:
@@ -1325,7 +1325,7 @@ def _task_derived_status(task: dict, runs=None) -> str:
     is P17; outcome "completed" only means every Run finished.
     """
     stored = task.get("status") or "draft"
-    if stored in ("draft", "cancelled"):
+    if stored in ("draft", "cancelled", "failed"):
         return stored
     if runs is None:
         runs = _task_run_states(task)
@@ -1510,6 +1510,37 @@ def _record_task_start(record):
     _mgmt_persist("test-tasks", task_id, previous)
 
 
+def _record_task_failure(record, action, reason):
+    """Terminal failure bookkeeping: failure report + task link.
+
+    A pre-start failure still belongs to the task: the reserved pending
+    Run ID is linked so the task derives failed instead of staying draft.
+    """
+    report = {"schemaVersion": "aw-hil.failure-report/1", "action": action,
+              "reason": str(reason), "state": record.get("state"),
+              "runRecordId": record.get("id"),
+              "runId": record.get("runId") or record.get("pendingRunId"),
+              "taskId": record.get("taskId"), "at": _now(),
+              "recoveryRequired": bool((record.get("gatewayExecution") or {}).get("recoveryStop"))
+              or record.get("state") in ("READY", "RUNNING", "PAUSED", "FAILED"),
+              "productionAccepted": False}
+    record["failureReport"] = report
+    task_id = record.get("taskId")
+    task = test_tasks.get(task_id) if task_id else None
+    if task is not None:
+        previous = copy.deepcopy(task)
+        run_id = report["runId"]
+        if run_id and run_id not in task.get("runIds", []):
+            task.setdefault("runIds", []).append(run_id)
+        task.setdefault("failureReports", []).append(copy.deepcopy(report))
+        task.update(status="failed", updatedAt=_now())
+        try:
+            _mgmt_persist("test-tasks", task_id, previous)
+        except HTTPException:
+            logger.exception("Could not persist failure for task %s", task_id)
+    return report
+
+
 def _has_cloud_markers(cfg) -> bool:
     cfg = cfg or {}
     return cfg.get("mode") == "multi-vut" or "cloudControl" in cfg or "bsm" in cfg
@@ -1652,7 +1683,7 @@ RUN_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "COMPLETED": ("VALIDATING",),            # restart re-enters validation
     "STOPPING": ("STOPPED", "FAILED"),
     "STOPPED": ("VALIDATING",),              # restart re-enters validation
-    "FAILED": ("VALIDATING",),               # retry / restart re-enter validation
+    "FAILED": ("VALIDATING", "STOPPING"),    # retry, or restricted recovery stop
 }
 # Terminal states: the Run record is kept, a new Run must be created to
 # run again (restart reuses the binding, see restart_run).
@@ -1706,6 +1737,7 @@ class EngineManager:
         self._gateway_archive = None
         self._gateway_action_busy = False
         self._gateway_loop_task = None
+        self._lease_keepalive_task = None
         self._gateway_loop_requested_action = None
 
     async def snapshot(self) -> dict:
@@ -1878,7 +1910,9 @@ class EngineManager:
                 self._transition(record, "VALIDATING", "resumed confirmed initialization")
                 self._transition(record, "INITIALIZING", "gateway initialization confirmed")
             self._transition(record, "READY", "provider confirmed existing-session initialization")
+            self._start_lease_keepalive(record)
         elif action == "start":
+            self._stop_lease_keepalive()
             self.run_id = record["pendingRunId"]
             record["runId"] = self.run_id
             if evidence.get("rawSensorArchiveError") in RAW_SENSOR_ERRORS:
@@ -1919,8 +1953,14 @@ class EngineManager:
         elif action == "resume":
             self.status = "running"; self._transition(record, "RUNNING", "provider confirmed resume")
         elif action == "stop":
+            self._stop_lease_keepalive()
+            if record.get("failureReport"):
+                record["failureReport"]["recoveryStatus"] = "restored"
+                record["failureReport"]["recoveryRequired"] = False
             checkpoint_timing.mark_stop("gatewayStop")
             record["gatewayExecution"]["algorithmRuntimeConnected"] = False
+            if record["state"] == "STOPPED":
+                return record  # idempotent recovery retry already confirmed
             if record["state"] != "STOPPING":
                 self._transition(record, "STOPPING", "provider confirmed stop requested")
             self.status = "stopped"; self._transition(record, "STOPPED", "provider confirmed stop")
@@ -2017,6 +2057,26 @@ class EngineManager:
             loop["checkpointFailures"] = 1
         loop["lastError"] = f"{loop['lastError']}; {reason}" if loop["lastError"] else reason
 
+    def _start_lease_keepalive(self, record):
+        self._stop_lease_keepalive()
+        async def loop():
+            while record.get("state") == "READY" and self.run_record is record:
+                await asyncio.sleep(10)
+                if record.get("state") != "READY" or self._gateway_action_busy:
+                    continue
+                try:
+                    await self._gateway_adapter().keepalive(record)
+                except Exception:
+                    logger.warning("Lease keepalive failed; recovery stop remains available",
+                                   exc_info=True)
+                    return
+        self._lease_keepalive_task = asyncio.create_task(loop(), name="carla-lease-keepalive")
+
+    def _stop_lease_keepalive(self):
+        task, self._lease_keepalive_task = self._lease_keepalive_task, None
+        if task is not None and task is not asyncio.current_task():
+            task.cancel()
+
     async def shutdown_wal(self):
         # The loop is a background task, outside the ASGI request drain.
         # Give its in-flight control receipt and stop marker a single owner.
@@ -2058,7 +2118,7 @@ class EngineManager:
             self._guard_gateway_execution(record, action)
         allowed = {"initialize": {"CREATED", "INITIALIZING"}, "start": {"READY"},
             "pause": {"RUNNING"}, "resume": {"PAUSED"}, "step": {"PAUSED"},
-            "advance": {"RUNNING"}, "stop": {"READY", "RUNNING", "PAUSED", "STOPPING"}}
+            "advance": {"RUNNING"}, "stop": {"READY", "RUNNING", "PAUSED", "STOPPING", "FAILED", "STOPPED"}}
         if action not in allowed or record["state"] not in allowed[action]:
             raise _run_illegal(record, action, ", ".join(sorted(allowed.get(action, set()))))
         if record.get("gatewayOutcomeUnknown"):
@@ -2171,8 +2231,13 @@ class EngineManager:
             raise HTTPException(409, str(exc)) from None
         except EngineGatewayError as exc:
             self._apply_collision_rejection(record)
-            if record["state"] == "INITIALIZING" and not record.get("gatewayExecution", {}).get("pending"):
-                self._transition(record, "FAILED", str(exc))
+            if not record.get("gatewayExecution", {}).get("pending"):
+                if action in ("initialize", "start", "stop") and record["state"] in ("INITIALIZING", "READY", "RUNNING", "PAUSED"):
+                    self._stop_lease_keepalive()
+                    self._transition(record, "FAILED", str(exc))
+                    _record_task_failure(record, action, exc)
+                elif action in ("initialize", "start", "stop") and record["state"] == "FAILED":
+                    _record_task_failure(record, action, exc)
             raise HTTPException(409, str(exc)) from None
 
     @staticmethod
@@ -2230,7 +2295,7 @@ class EngineManager:
         if not record or record.get("executionTarget") != "carla-gateway" or record["id"] != record_id:
             raise HTTPException(404, "CARLA gateway Run not found")
         leased = (record.get("gatewayExecution") or {}).get("lease") or {}
-        if record["state"] != "STOPPED" and leased.get("phase") != "LEASED":
+        if record["state"] != "STOPPED" and leased.get("phase") not in ("LEASED", "STOPPED"):
             raise _run_illegal(record, "release world lease", "STOPPED or a confirmed uninitialized lease")
         try:
             await self._gateway_adapter().release(record)

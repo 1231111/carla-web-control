@@ -213,6 +213,7 @@ def _flatten(params):
 
 
 def _vehicle_report(row, initialize, stop):
+    from .dynamics_evidence import build_receipt_evidence  # lazy: avoids import cycle
     profile = validate_profile(row["value"], enforce_capability=False)
     target = effective_params(profile)
     initialize, stop = initialize or {}, stop or {}
@@ -255,6 +256,8 @@ def _vehicle_report(row, initialize, stop):
         "targetCarlaVersion": target_carla_version(profile),
         "legacyMassOnlyReceipt": legacy,
         "parameters": parameters,
+        "receiptEvidence": build_receipt_evidence(
+            row["value"], initialize or None, stop or None),
         "initialize": deepcopy(initialize) or None,
         "stop": deepcopy(stop) or None,
     }

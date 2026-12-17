@@ -3,6 +3,9 @@
 The platform is independently deployable. It must be able to reject invalid
 profiles and verify historical receipts without importing the gateway or CARLA.
 """
+import hashlib
+import hmac
+import json
 import math
 import re
 
@@ -111,13 +114,32 @@ def capability_matrix():
 
 
 def parameter_meta(key):
-    """Display metadata for a report parameter key (incl. wheels.FL.<field>)."""
+    """Display metadata for a report parameter key.
+
+    Accepts sparse keys (``massKg``), positional keys (``wheels.FL.radiusM``,
+    ``centerOfMassM.x``) and fully expanded leaf keys produced by
+    :func:`expand_params` (``forwardGearRatios[0]``, ``torqueCurve[1][0]``).
+    """
     if key.startswith("wheels."):
         parts = key.split(".")
         if len(parts) == 3 and parts[1] in WHEEL_POSITION_LABELS and parts[2] in WHEEL_PARAMETER_META:
             meta = WHEEL_PARAMETER_META[parts[2]]
             return {"labelZh": f"{WHEEL_POSITION_LABELS[parts[1]]}{meta['labelZh']}", "unit": meta["unit"]}
         return {"labelZh": key, "unit": ""}
+    if key.startswith("centerOfMassM.") and key.rsplit(".", 1)[1] in ("x", "y", "z"):
+        return {"labelZh": f"重心位置 {key.rsplit('.', 1)[1].upper()} 轴", "unit": "m"}
+    match = re.fullmatch(r"(forwardGearRatios|reverseGearRatios)\[(\d+)\]", key)
+    if match:
+        label = PARAMETER_META[match.group(1)]["labelZh"]
+        return {"labelZh": f"{label} 第{int(match.group(2)) + 1}挡", "unit": ""}
+    match = re.fullmatch(r"(torqueCurve|steeringCurve)\[(\d+)\]\[([01])\]", key)
+    if match:
+        point = int(match.group(2)) + 1
+        if match.group(1) == "torqueCurve":
+            axis = ("转速", "r/min") if match.group(3) == "0" else ("扭矩", "N·m")
+            return {"labelZh": f"扭矩曲线 第{point}点{axis[0]}", "unit": axis[1]}
+        axis = ("车速", "km/h") if match.group(3) == "0" else ("转向倍率", "")
+        return {"labelZh": f"转向曲线 第{point}点{axis[0]}", "unit": axis[1]}
     return dict(PARAMETER_META.get(key, {"labelZh": key, "unit": ""}))
 
 
@@ -267,3 +289,176 @@ def matches(actual, expected):
     if type(expected) is list:
         return len(expected) == len(actual) and all(matches(a, b) for a, b in zip(actual, expected))
     return actual == expected
+
+
+# --- complete expansion + deterministic hash --------------------------------
+#
+# A sparse profile only carries user-changed parameters, and several of them
+# are containers (wheels per position, center-of-mass axes, gear ratios,
+# curve points).  ``expand_params`` flattens every leaf to a positional key
+# so receipts, reports and hashes all address the same complete field set:
+#
+#   massKg                          scalar, unchanged
+#   centerOfMassM.x                 axis leaf
+#   wheels.FL.frictionMultiplier    wheel position + field
+#   forwardGearRatios[0]            list index leaf
+#   torqueCurve[1][0] / [1][1]      curve point x / y leaf
+#
+# Expansion is structural only: value ranges stay with ``validate_profile``
+# (profile side) and ``matches``/receipt validation (readback side), so an
+# out-of-range readback still expands and can be judged per parameter
+# instead of crashing the report builder.  Unknown container shapes and
+# non-finite / non-numeric leaves are rejected.
+
+EXPANDED_PARAMS_SCHEMA = "aw-hil.native-dynamics-expanded/1"
+_PARAMETER_ORDER = tuple(PARAMETER_META)
+_WHEEL_FIELD_ORDER = tuple(WHEEL_PARAMETER_META)
+
+
+def parameter_key_order(key):
+    """Canonical sort key for sparse/positional/expanded parameter keys.
+
+    Order follows the gateway canonical params order (PARAMETER_META), then
+    wheel position FL/FR/RL/RR, wheel field order, axis x/y/z and numeric
+    list indices.  Unknown roots sort after known ones, by name.
+    """
+    root = re.split(r"[.\[]", key, maxsplit=1)[0]
+    rank = _PARAMETER_ORDER.index(root) if root in _PARAMETER_ORDER else len(_PARAMETER_ORDER)
+    parts = []
+    for token in re.findall(r"\.([^.\[]+)|\[(\d+)\]", key):
+        name, index = token
+        if index:
+            parts.append((2, int(index), ""))
+        elif name in _POSITIONS:
+            parts.append((0, _POSITIONS.index(name), ""))
+        elif name in _WHEEL_FIELD_ORDER:
+            parts.append((1, _WHEEL_FIELD_ORDER.index(name), ""))
+        elif name in ("x", "y", "z"):
+            parts.append((1, "xyz".index(name), ""))
+        else:
+            parts.append((3, 0, name))
+    return (rank, root if rank == len(_PARAMETER_ORDER) else "", tuple(parts))
+
+
+def _expand_into(out, key, value):
+    if type(value) is bool or (type(value) in (int, float) and math.isfinite(value)):
+        if key in out:
+            raise ValueError(f"duplicate expanded dynamics parameter: {key}")
+        out[key] = value
+        return
+    if type(value) is dict:
+        if not value:
+            raise ValueError(f"empty dynamics parameter container: {key}")
+        for name, item in value.items():
+            if type(name) is not str or not name or "." in name or "[" in name:
+                raise ValueError(f"invalid dynamics parameter field: {key}.{name}")
+            _expand_into(out, f"{key}.{name}", item)
+        return
+    if type(value) is list:
+        if not value:
+            raise ValueError(f"empty dynamics parameter list: {key}")
+        for index, item in enumerate(value):
+            _expand_into(out, f"{key}[{index}]", item)
+        return
+    raise ValueError(f"invalid dynamics parameter value: {key}")
+
+
+def expand_params(params):
+    """Flatten sparse params to every positional leaf, in canonical order.
+
+    ``wheels`` entries are addressed by their ``position`` (the position
+    itself is not a leaf); dict/list containers expand recursively.  The
+    result is independent of input dict order and wheel list order, while
+    gear-ratio / curve list order is positional and preserved.  ``{}``
+    expands to ``{}`` (pre-write rollback receipts carry no parameters).
+    """
+    if type(params) is not dict:
+        raise ValueError("dynamics params must be an object")
+    out = {}
+    for key, value in params.items():
+        if type(key) is not str or not key or "." in key or "[" in key:
+            raise ValueError(f"invalid dynamics parameter key: {key}")
+        if key == "wheels":
+            if type(value) is not list or not value:
+                raise ValueError("dynamics wheels must be a non-empty list")
+            seen = set()
+            for wheel in value:
+                if type(wheel) is not dict or wheel.get("position") not in _POSITIONS:
+                    raise ValueError("dynamics wheel requires a FL/FR/RL/RR position")
+                position = wheel["position"]
+                if position in seen:
+                    raise ValueError(f"duplicate dynamics wheel position: {position}")
+                seen.add(position)
+                fields = {name: item for name, item in wheel.items() if name != "position"}
+                if not fields:
+                    raise ValueError(f"dynamics wheel {position} carries no parameter")
+                for name, item in fields.items():
+                    if type(name) is not str or not name or "." in name or "[" in name:
+                        raise ValueError(f"invalid dynamics wheel field: {position}.{name}")
+                    _expand_into(out, f"wheels.{position}.{name}", item)
+        else:
+            _expand_into(out, key, value)
+    return {key: out[key] for key in sorted(out, key=parameter_key_order)}
+
+
+def _canonical_leaf(value):
+    # 1630 and 1630.0 are the same declared parameter; -0.0 is 0.0.  Bools
+    # stay bools so a switch never hashes as the number 1.
+    if type(value) is bool:
+        return value
+    if type(value) in (int, float) and math.isfinite(value):
+        return float(value) + 0.0
+    raise ValueError("expanded dynamics parameter leaf must be a finite number or boolean")
+
+
+def expanded_dict_hash(expanded):
+    """SHA-256 of an already-expanded leaf dict (see :func:`expand_params`).
+
+    The payload is domain-separated by schema and canonicalised (sorted
+    keys, compact separators, int/float unified), so the hash depends only
+    on the complete positional field set and its values — never on dict
+    order, wheel order or int-vs-float spelling.
+    """
+    if type(expanded) is not dict:
+        raise ValueError("expanded dynamics parameters must be an object")
+    payload = {"schemaVersion": EXPANDED_PARAMS_SCHEMA,
+               "parameters": {key: _canonical_leaf(value) for key, value in expanded.items()}}
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"),
+                         ensure_ascii=True, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def expanded_params_hash(params):
+    """Deterministic hash of the complete expansion of sparse ``params``."""
+    return expanded_dict_hash(expand_params(params))
+
+
+def verify_expanded_params_hash(params, expected):
+    """True iff ``expected`` is the expanded-params hash of ``params``.
+
+    Malformed hashes or malformed params verify as False rather than
+    raising, so this can guard stored/archived hashes directly.
+    """
+    if type(expected) is not str or not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        return False
+    try:
+        actual = expanded_params_hash(params)
+    except (ValueError, TypeError, OverflowError):
+        return False
+    return hmac.compare_digest(actual, expected.lower())
+
+
+def profile_expanded_params(profile):
+    """Complete expansion of a validated profile's effective parameters.
+
+    Effective means the gateway precedence already applied (a complete
+    torque curve supersedes ``maxTorqueNm``).  A sparse center of mass
+    keeps only its declared axes here; completing it from the engine
+    baseline is receipt semantics and lives in ``dynamics_evidence``.
+    """
+    return expand_params(effective_params(profile))
+
+
+def profile_expanded_params_hash(profile):
+    """Hash of :func:`profile_expanded_params`; verifiable from the profile alone."""
+    return expanded_dict_hash(profile_expanded_params(profile))

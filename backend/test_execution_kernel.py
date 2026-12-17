@@ -203,7 +203,7 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.clock.wall = 500.  # Wall clock rollback cannot renew an expired world lease.
         self.clock.mono += 6
         self.assert_error("lease_expired", lambda: self.kernel.renew(self.lease["leaseId"], self.lease["fence"]))
-        await self.assert_command_error("lease_invalid", self.envelope())
+        await self.assert_command_error("lease_expired", self.envelope())
 
     async def test_deadline_is_admission_bounded_and_callback_guard_rechecks_actual_time(self):
         await self.assert_command_error("deadline_expired", self.envelope(deadlineAt=self.clock.wall))
@@ -619,6 +619,36 @@ class KernelTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(worker.is_alive())
         self.assertTrue(self.kernel.snapshot()["lease"]["recoveryRequired"])
         self.assertEqual(self.provider.writes, ["initialize", "start", "advance"])
+
+
+    async def test_expired_lease_owner_can_only_safe_stop_restore_and_release(self):
+        self.clock.mono += 3600  # initialized, then long evidence capture
+        snap = self.kernel.snapshot()["lease"]
+        self.assertTrue(snap["recoveryRequired"])
+        self.assertEqual(snap["phase"], "READY")
+        # Driving and renewal stay forbidden after expiry.
+        await self.assert_command_error("lease_expired", self.envelope("start", "expired-start"))
+        self.assert_error("lease_expired", lambda: self.kernel.renew(self.lease["leaseId"], self.lease["fence"]))
+        stop = self.envelope("stop", "expired-stop")
+        result = await self.kernel.execute(stop)
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(result["result"]["state"], "STOPPED")
+        self.assertTrue(result["recovery"]["expiredLease"])
+        self.assertEqual(self.provider.writes, ["stop"])
+        # Idempotent replay: same command does not write twice.
+        replay = await self.kernel.execute(deepcopy(stop))
+        self.assertTrue(replay["replayed"])
+        self.assertEqual(self.provider.writes, ["stop"])
+        self.kernel.release(self.lease["leaseId"], self.lease["fence"])
+        self.assertIsNone(self.kernel.snapshot()["lease"])
+
+    async def test_expired_recovery_rejects_wrong_fence_and_changed_world(self):
+        self.clock.mono += 3600
+        bad = self.envelope("stop", "expired-stop-bad-fence", fence=self.lease["fence"] + 1)
+        await self.assert_command_error("binding_mismatch", bad)
+        self.data["source"]["worldId"] = "999"
+        await self.assert_command_error("source_changed", self.envelope("stop", "expired-stop-world"))
+        self.assertEqual(self.provider.writes, [])
 
 
 class SerialWorkerTests(unittest.TestCase):

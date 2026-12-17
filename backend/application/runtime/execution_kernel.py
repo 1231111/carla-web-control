@@ -218,7 +218,8 @@ class ExecutionKernel:
             _fail("invalid_ttl", "Lease TTL is outside its bounded range", 400)
         return value
 
-    def _authorized(self, lease_id, fence, *, expiry=True, action=None, invalidate_unsupported=True):
+    def _authorized(self, lease_id, fence, *, expiry=True, action=None, invalidate_unsupported=True,
+                    recovery_stop=False):
         lease = self._lease
         if lease is None or lease["leaseId"] != lease_id or lease["fence"] != fence or not _id(fence):
             _fail("stale_fence", "No matching world lease exists")
@@ -231,9 +232,19 @@ class ExecutionKernel:
             lease["invalidReason"] = exc.code
             self._retire_workers()
             raise
+        # Restricted recovery: the original holder may only safe-stop and
+        # restore after expiry. Identity (gateway/world/Actor/sensors) was
+        # verified above; driving actions and renewal stay forbidden.
+        expired = self._mono() >= lease["expiresMono"]
+        if recovery_stop and action == "stop" and lease["invalidReason"] in (None, "lease_expired"):
+            if expired:
+                lease["invalidReason"] = "lease_expired"
+            self._support(action, session)
+            return lease
         if lease["invalidReason"]:
-            _fail("lease_invalid", "Lease was invalidated; it cannot be revived")
-        if expiry and self._mono() >= lease["expiresMono"]:
+            _fail(lease["invalidReason"] if lease["invalidReason"] == "lease_expired" else "lease_invalid",
+                  "Lease was invalidated; it cannot be revived")
+        if expiry and expired:
             lease["invalidReason"] = "lease_expired"
             self._retire_workers()
             _fail("lease_expired", "World lease expired")
@@ -299,7 +310,7 @@ class ExecutionKernel:
                     self._retire_workers()
                 lease["recoveryRequired"] = bool(lease["phase"] == "UNKNOWN" or
                     self._inflight is not None and any(entry["receipt"]["status"] == "unknown" for entry in self._receipts.values()) or
-                    (lease["remainingMs"] == 0 or lease["invalidReason"]) and lease["phase"] not in {"LEASED", "READY", "STOPPED"})
+                    (lease["remainingMs"] == 0 or lease["invalidReason"]) and lease["phase"] not in {"LEASED", "STOPPED"})
             return {"lease": lease, "inFlight": self._inflight is not None,
                     "receiptCount": len(self._receipts), "receiptCapacity": self._capacity}
 
@@ -332,7 +343,10 @@ class ExecutionKernel:
                 if old["fingerprint"] != fingerprint:
                     _fail("idempotency_conflict", "Command ID was already used with different contents")
                 return self._wait(None, None, replay={**deepcopy(old["receipt"]), "replayed": True})
-            self._authorized(body["leaseId"], body["fence"], action=action, invalidate_unsupported=False)
+            recovery_stop = action == "stop" and (
+                self._mono() >= lease["expiresMono"] or lease["invalidReason"] == "lease_expired")
+            self._authorized(body["leaseId"], body["fence"], action=action, invalidate_unsupported=False,
+                             recovery_stop=recovery_stop)
             if self._inflight is not None:
                 _fail("busy", "One command is in flight; commands are never queued")
             allowed, target, _ = TRANSITIONS[action]
@@ -352,7 +366,8 @@ class ExecutionKernel:
             self._inflight = future
             def guard():
                 with self._lock:
-                    self._authorized(body["leaseId"], body["fence"], action=action)
+                    self._authorized(body["leaseId"], body["fence"], action=action,
+                                     recovery_stop=recovery_stop)
                     if self._mono() >= entry["deadlineMono"]:
                         _fail("deadline_expired", "Command expired before the actual provider write")
             def run():
@@ -366,7 +381,7 @@ class ExecutionKernel:
                     if not isinstance(result, dict) or result.get("state") != target:
                         _fail("invalid_provider_result", "Provider did not confirm the requested state")
                     with self._lock:
-                        self._authorized(body["leaseId"], body["fence"], expiry=False)
+                        self._authorized(body["leaseId"], body["fence"], expiry=False, action=action, recovery_stop=recovery_stop)
                         now = self._mono()
                         late = now >= entry["deadlineMono"]
                         remaining_ms = (lease["expiresMono"] - now) * 1000
@@ -376,6 +391,10 @@ class ExecutionKernel:
                                 "binding": deepcopy(lease["binding"]), "phase": target, "remainingMs": remaining_ms,
                                 "invalidReason": None, "recoveryRequired": False}
                         lease["phase"] = target
+                        if recovery_stop:
+                            receipt["recovery"] = {"expiredLease": True, "leaseId": lease["leaseId"],
+                                "fence": lease["fence"], "restored": True}
+                            lease["invalidReason"] = None
                         receipt.update(status="succeeded", result=deepcopy(result), code=None, completedAfterDeadline=late)
                         self._inflight = None
                         if ("leaseConfirmation" not in receipt or result.get("collisionStopRequired") is True

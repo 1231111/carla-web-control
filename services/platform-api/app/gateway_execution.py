@@ -320,11 +320,23 @@ class GatewayExecutionAdapter:
         state["pending"] = None
         return {"action": pending["action"], "receipt": receipt, "previousClock": previous_clock}
 
-    async def _renew(self, record, *, renew=True, continuous=False):
+    async def _renew(self, record, *, renew=True, continuous=False, recovery_stop=False):
         state = self._state(record)
         status = await self._status(record)
         lease = state["lease"]
-        if status["inFlight"] or lease.get("recoveryRequired") or lease.get("invalidReason"):
+        state["leaseRemainingMs"] = lease["remainingMs"]
+        if status["inFlight"]:
+            _fail("gateway requires reconciliation before another command")
+        expired = lease["remainingMs"] <= 0 or lease.get("invalidReason") == "lease_expired"
+        if recovery_stop and expired:
+            # Original holder only: _status already verified leaseId/fence/
+            # binding identity. Safe-stop/restore is allowed; driving and
+            # renewal remain forbidden and the lease is never reacquired.
+            if lease["phase"] not in {"READY", "RUNNING", "PAUSED"}:
+                _fail("expired lease recovery requires an initialized execution phase")
+            state["recoveryStop"] = True
+            return
+        if lease.get("recoveryRequired") or lease.get("invalidReason"):
             _fail("gateway requires reconciliation before another command")
         if lease["remainingMs"] <= 0:
             _fail("world lease expired; it cannot be silently reacquired")
@@ -345,6 +357,22 @@ class GatewayExecutionAdapter:
         if (renewed["leaseId"], renewed["fence"]) != (lease["leaseId"], lease["fence"]):
             raise GatewayOutcomeUnknown()
         state["lease"], state["pending"] = renewed, None
+
+    async def keepalive(self, record):
+        """Renew a READY lease before expiry so initialize->inspect->start
+        cannot strand applied dynamics. Never revives an expired lease."""
+        if self._busy:
+            return False
+        state = self._state(record)
+        if state["pending"] is not None or state["lease"] is None:
+            return False
+        self._busy = True
+        try:
+            await self._renew(record, renew=True)
+            state["leaseRemainingMs"] = state["lease"]["remainingMs"]
+            return True
+        finally:
+            self._busy = False
 
     def _lease_confirmation(self, record, receipt, command, elapsed):
         value = receipt.get("leaseConfirmation")
@@ -383,7 +411,9 @@ class GatewayExecutionAdapter:
         else:
             # Legacy gateways and other actions use a separate lease read.
             status = await self._status(record)
-            if receipt["status"] == "succeeded" and (status["inFlight"] or state["lease"].get("invalidReason")
+            invalid = state["lease"].get("invalidReason")
+            if receipt["status"] == "succeeded" and (status["inFlight"]
+                    or invalid not in (None, "lease_expired" if action == "stop" else None)
                     or state["lease"]["phase"] != TARGET_STATE[action]):
                 raise GatewayOutcomeUnknown()
         if timing is not None:
@@ -480,11 +510,16 @@ class GatewayExecutionAdapter:
                     status = await self._status(record)
                     if status["inFlight"] or state["lease"]["phase"] != "LEASED" or state["lease"]["remainingMs"] <= 0:
                         _fail("only a reconciled unexpired LEASED session can resume explicit initialization")
+            elif action == "stop" and state.get("confirmedPhase") == "STOPPED" and state["lease"] is not None:
+                # Idempotent recovery retry: restoration already confirmed.
+                return {"action": "stop", "idempotent": True,
+                        "receipt": state.get("lastReceipt"), "previousClock": state.get("clock")}
             else:
                 if state["lease"] is None:
                     _fail("no initialized world lease exists")
                 started = time.perf_counter()
-                await self._renew(record, renew=action != "stop", continuous=continuous)
+                await self._renew(record, renew=action != "stop", continuous=continuous,
+                                  recovery_stop=action == "stop")
                 if timing is not None:
                     timing["leaseMs"] = round((time.perf_counter() - started) * 1000, 3)
             return await self._command(record, action, payload or {}, timing)

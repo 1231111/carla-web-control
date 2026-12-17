@@ -340,7 +340,7 @@
 - **A216 — 本次实际代码接线覆盖A213/A215旧软件边界。** 共享MutationGate已接旧HTTP/WS/AI/队列/场景/传感器/生命周期及有副作用的GET底层入口，真实CarlaRuntimeProvider和执行controller/service已接入bootstrap；platform原EngineManager与同一网关client接线。默认双端执行开关关闭，配置服务间密钥不代表现场验收，未启动新版进程。
 - **A217 — 原生准备映射缺口。** 本切片保持SceneSnapshot 1.0，不擅自将kinematic/bicycle当CARLA native、不猜测环境/摩擦/噪声/轴距。地图目录Town01/03/05不含当前Town10HD_Opt。纯compiler缺测必须拒绝，默认collector不能用请求值填实测；已有规范化场景可能全部prepare阻断。补全的隔离profile正例只验证软件，后续需要原生场景模型及实测映射。
 - **A218 — 确认态与幂等一致性。** initialize确认才READY、start确认才公开runId/RUNNING；申请与命令含已知拒绝均保ID/指纹回执。未知只GET对账，不能自动重POST、Demo fallback或新建owner。gate释放成功才清kernel lease；源/安全变化或真正native在途保有控制权。
-- **A219 — 显式步进不是自动闭环。** 本轮external-step仅显式tick，使用真实frame/simulationTime；暂停帧变旧不等于断线，但新initialize须新鲜。TTL最多30秒、显式动作续期，没有自动心跳；活动租约过期/UNKNOWN/安全预占后的恢复未实现。算法快照绑定不代表插件执行，rawRecording/algorithmExecution仍false，总executionReady=false；20Hz、九类原始数据和硬件仍待后续。
+- **A219 — 显式步进不是自动闭环。** 本轮external-step仅显式tick，使用真实frame/simulationTime；暂停帧变旧不等于断线，但新initialize须新鲜。TTL最多30秒、显式动作续期；READY后管理服务每10秒保活续期至启动/停止。活动租约过期后原持有者经身份/代次/在途核对可受限安全停止恢复原始参数并释放，禁止驾驶与续期；UNKNOWN/安全预占恢复仍未实现。算法快照绑定不代表插件执行，rawRecording/algorithmExecution仍false，总executionReady=false；20Hz、九类原始数据和硬件仍待后续。
 - **A220 — 有界资源与部署现状。** admission256/command256/kernel每租约128，不淘汰ID，有效stop/release保留容量，满则拒绝。代码有进程内链路证据，无当前世界的执行证据。5173监听、8000/8001无监听、CARLA13404保留；既有自动启动审批拒绝不重试，A212手动恢复门禁保持。
 
 ## R02d实际恢复与原生基准（2026-12-04）

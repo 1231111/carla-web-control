@@ -218,6 +218,38 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertIsNone(self.manager._active_gateway_loop())
         self.assertFalse(record["executionReady"])
 
+
+    async def test_expired_lease_after_initialize_recovers_stop_release_and_terminal_report(self):
+        record = await self.initialized()
+        self.manager._stop_lease_keepalive()
+        kernel = self.service.kernel
+        kernel._lease["expiresMono"] = kernel._mono() - 1  # long evidence capture
+        with self.assertRaises(HTTPException):
+            await self.manager.start_run({})
+        self.assertEqual(record["state"], "FAILED")
+        self.assertIn("failureReport", record)
+        self.assertEqual(self.provider_calls, ["initialize"])  # no driving after expiry
+        await self.manager.stop_run()  # restricted recovery: restore + release path
+        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(record["failureReport"]["recoveryStatus"], "restored")
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
+        await self.manager.stop_run()  # idempotent retry, no second provider write
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
+        await self.manager.release_gateway(record["id"])
+        self.assertIsNone(kernel.snapshot()["lease"])
+
+    async def test_lease_keepalive_renews_ready_lease_before_expiry(self):
+        record = await self.initialized()
+        self.manager._stop_lease_keepalive()
+        kernel = self.service.kernel
+        before = kernel._lease["expiresMono"]
+        kernel._lease["expiresMono"] = kernel._mono() + 5
+        self.assertTrue(await self.manager._gateway_adapter().keepalive(record))
+        self.assertGreater(kernel._lease["expiresMono"], before - 25)
+        self.assertGreater(record["gatewayExecution"]["leaseRemainingMs"], 20000)
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+
     async def test_chain_response_loss_get_receipt_never_reexecutes_provider(self):
         record = await self.initialized()
         self.wire.lose = "/api/engine/execution/command"
@@ -240,7 +272,8 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(self.service.status()["receiptCount"], 2)
         self.assertIsNone(record["gatewayExecution"]["pending"])
         self.assertFalse(record.get("gatewayOutcomeUnknown"))
-        self.assertEqual(record["state"], "RUNNING")
+        self.assertEqual(record["state"], "FAILED")  # terminal, recovery stop still allowed
+        self.assertIn("failureReport", record)
         self.assertEqual(self.provider_calls, ["initialize", "start"])
         await self.manager.stop_run()
         self.assertEqual(record["state"], "STOPPED")
@@ -983,7 +1016,7 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertIn("fixture_rejected", record["algorithmLoop"]["lastError"])
         self.assertEqual(self.provider_calls.count("stop"), 1)
         self.assertFalse(record.get("gatewayOutcomeUnknown", False))
-        self.assertEqual(record["state"], "RUNNING")
+        self.assertEqual(record["state"], "FAILED")
 
     async def test_sensor_loop_flushes_in_flight_checkpoint_before_operator_stop(self):
         record = await self.running_sensor_loop(["priming", "applied"])
