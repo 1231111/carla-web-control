@@ -59,7 +59,7 @@ const cards = computed(() => {
     { title: '车辆', icon: 'car', value: props.vehicle, detail: ego ? '自车 #' + ego.id : '车辆资源',
       message: '在本弹层选择车辆档案版本；几何参数见大屏常驻仪表区。', to: 'vehicles' },
     { title: '场景', icon: 'scene', value: props.map, detail: '场景库 · 同场交通',
-      message: '在本弹层选择场景与已校验版本；场景编辑在左侧「准备场景」。', to: 'scenarios' },
+      message: '在本弹层选择场景与已校验版本；场景编辑在左侧「准备考题」。', to: 'scenarios' },
     { title: '算法模型', icon: 'cpu', value: props.model, detail: '模型版本 · 输入输出',
       message: '在本弹层选择已注册算法版本并绑定任务。注册模型不代表已接入引擎。', to: 'algorithms' },
     { title: '传感器', icon: 'activity', value: channels ? channels.length + ' 路遥测' : '传感器配置', detail: '参数 · 安装位置',

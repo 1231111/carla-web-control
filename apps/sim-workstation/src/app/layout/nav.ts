@@ -1,8 +1,10 @@
 /** Product navigation follows the user's testing workflow, not the tender's
- * architecture modules: run a test, prepare scenarios, inspect results,
- * configure resources, then system administration. Legacy page names remain
+ * architecture modules, in strict closed-loop order: prepare scenarios,
+ * connect algorithms, configure the venue, run the test, inspect results,
+ * then platform administration. The default route stays the workstation
+ * ('/'), independent of menu order. Legacy page names remain
  * resolvable so old bookmarks and in-page links land on the merged entry. */
-export type PlatformModule = 'run' | 'prepare' | 'results' | 'resources' | 'system'
+export type PlatformModule = 'run' | 'prepare' | 'algorithms' | 'resources' | 'results' | 'system'
 export interface AdminNavItem {
   path: string
   name: string
@@ -22,29 +24,30 @@ export interface PlatformModuleDef {
   children: string[]
 }
 export const PLATFORM_MODULES: PlatformModuleDef[] = [
-  { id: 'run', index: '01', title: '运行测试', icon: 'monitor',
-    description: '仿真工作站包全部：画面、配置、运行控制与云控模式',
-    // 云控详情（服务状态、四车 Run 选择与逐帧记录）尚未被工作站云控模式
-    // 完全覆盖，保留独立页并排在工作站之后，避免合并时丢功能。
-    children: ['dashboard', 'cloud-control'] },
-  { id: 'prepare', index: '02', title: '准备场景', icon: 'scene',
-    description: '选场景或编辑场景，再回工作站运行',
+  { id: 'prepare', index: '01', title: '准备考题', icon: 'scene',
+    description: '选现成场景，或自己编辑出题',
     children: ['scenarios', 'scenario-editor'] },
-  { id: 'results', index: '03', title: '任务与结果', icon: 'report',
-    description: '管测试任务，在测评报告里看结果、指标与规则',
-    children: ['tasks', 'reports'] },
-  { id: 'resources', index: '04', title: '配置资源', icon: 'grid',
-    description: '车辆、传感器、环境与算法模型档案',
+  { id: 'algorithms', index: '02', title: '接入考生', icon: 'cpu',
+    description: '按类型接入被测算法；云控测调度员',
+    children: ['algorithms', 'cloud-control'] },
+  { id: 'resources', index: '03', title: '配置考场', icon: 'grid',
+    description: '车辆、传感器、天气与路面公共资产',
     children: ['resource-library'] },
-  { id: 'system', index: '05', title: '系统', icon: 'shield',
-    description: '项目、数据、资源监控、权限与能力注册',
-    children: ['projects', 'data-center', 'resources', 'system', 'requirements'] },
+  { id: 'run', index: '04', title: '开始测试', icon: 'monitor',
+    description: '跑一次测试：工作站运行，任务看排队与进度',
+    children: ['dashboard', 'tasks'] },
+  { id: 'results', index: '05', title: '查看成绩', icon: 'report',
+    description: '测评结论与证据档案',
+    children: ['reports', 'data-center'] },
+  { id: 'system', index: '06', title: '平台管理', icon: 'shield',
+    description: '项目、监控、权限与能力注册',
+    children: ['projects', 'resources', 'system', 'requirements'] },
 ]
 const owner = new Map(PLATFORM_MODULES.flatMap(m => m.children.map(name => [name, m.id] as const)))
 // Merged legacy pages keep their workflow group for breadcrumbs; the menu
 // shows only the parent entry they now land on.
 for (const n of ['simulation', 'closed-loop', 'sim-workstation']) owner.set(n, 'run')
-for (const n of ['vehicles', 'sensors', 'environments', 'algorithms']) owner.set(n, 'resources')
+for (const n of ['vehicles', 'sensors', 'environments']) owner.set(n, 'resources')
 for (const n of ['test-plans', 'evaluation', 'metrics', 'evaluation-rules']) owner.set(n, 'results')
 export const DASHBOARD_NAV: AdminNavItem = {
   path: '/', name: 'dashboard', title: '仿真工作站', module: 'dashboard',
@@ -71,7 +74,7 @@ const ALL_NAV_ITEMS: AdminNavItem[] = [
   item('vehicles', '车辆档案', '车辆资产与动力学档案只读核对；参数配置在仿真工作站弹层内完成。', '动力学配置入口在仿真工作站；本页只读档案与版本'),
   item('sensors', '传感器', '传感器套件、安装位姿、参数与能力声明。', 'P11/P16 传感器资源已实现；真实能力按引擎核验'),
   item('environments', '道路环境', '道路区域、天气、光照与路面摩擦配置。', 'P10/P16 环境资源已实现；异常路况按引擎能力标识'),
-  item('algorithms', '算法模型', '注册算法版本、协议、参数和输入输出契约，用户自选感知/决策模型。', 'P16 配置已实现；契约校验不等于算法已接入'),
+  item('algorithms', '算法中心', '按感知/定位/决策规划/控制/端到端/云控六类契约接入被测算法。', '控制类已跑通；其余类型未接入，云控隔离部分满足'),
   item('test-plans', '测试计划', '组织测试场景与任务，管理计划版本和状态。', 'P16 计划管理已实现'),
   item('tasks', '测试任务', '绑定场景与算法版本，提交、监控、重试和归档。', 'P16 任务管理已实现；定时和并发调度待接入'),
   item('simulation', '实时视口', '已并入仿真工作站视口。', '旧链接重定向到仿真工作站'),
@@ -92,13 +95,13 @@ const EDITOR_NAV: AdminNavItem = {
   description: '拖拽编辑道路、参与者与环境，保存场景版本。', stageNote: '独立编辑工作站',
 }
 const RESOURCE_NAV: AdminNavItem = {
-  path: '/resource-library', name: 'resource-library', title: '资源库', module: 'resource-library',
+  path: '/resource-library', name: 'resource-library', title: '车辆与环境', module: 'resource-library',
   platformModule: 'resources', icon: 'grid',
-  description: '车辆、传感器、环境与算法模型档案。', stageNote: 'P16 资源管理已实现',
+  description: '车辆、传感器、天气与路面公共资产档案。', stageNote: 'P16 资源管理已实现',
 }
 /** Menu-visible page entries besides dashboard / editor / resource library. */
-const MENU_ORDER = ['cloud-control', 'scenarios', 'tasks', 'reports', 'projects', 'data-center',
-  'resources', 'system', 'requirements']
+const MENU_ORDER = ['scenarios', 'algorithms', 'cloud-control', 'tasks', 'reports', 'data-center',
+  'projects', 'resources', 'system', 'requirements']
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = MENU_ORDER.map(name =>
   ALL_NAV_ITEMS.find(entry => entry.name === name)!)
 export function getNavItem(module: string): AdminNavItem {
@@ -117,7 +120,6 @@ export function moduleOf(module: string): PlatformModuleDef {
 const MERGED_PARENT: Record<string, string> = {
   simulation: 'dashboard', 'closed-loop': 'dashboard', 'sim-workstation': 'dashboard',
   vehicles: 'resource-library', sensors: 'resource-library', environments: 'resource-library',
-  algorithms: 'resource-library',
   'test-plans': 'tasks', evaluation: 'reports', metrics: 'reports', 'evaluation-rules': 'reports',
 }
 export function menuParent(module: string): string { return MERGED_PARENT[module] ?? module }
@@ -128,7 +130,7 @@ export function sectionDestination(name: string, projectId: unknown, runId?: unk
   if (name === 'simulation' || name === 'closed-loop' || name === 'sim-workstation') {
     path = '/'
     if (name === 'closed-loop') query.panel = 'control'
-  } else if (name === 'algorithms') { path = '/resource-library'; query.tab = 'algorithm' }
+  } else if (name === 'algorithms') { path = '/algorithms' }
   else if (name === 'vehicles') { path = '/resource-library'; query.tab = 'vehicle' }
   else if (name === 'sensors') { path = '/resource-library'; query.tab = 'sensor' }
   else if (name === 'environments') { path = '/resource-library'; query.tab = 'environment' }

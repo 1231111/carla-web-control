@@ -230,7 +230,7 @@ export interface Monitoring {
 }
 
 export type AlgorithmType = 'perception' | 'planning' | 'control' | 'end_to_end' | 'other'
-export type AlgorithmProtocol = 'http' | 'grpc' | 'ros2' | 'mcp' | 'none'
+export type AlgorithmProtocol = 'process' | 'http' | 'grpc' | 'ros2' | 'mcp' | 'none'
 /** 健康只用四种诚实文案（见 algorithmHealthLabel）：未验证 / 未接入 / 契约已验证，未接入 / 校验失败。 */
 export type AlgorithmHealth = 'unverified' | 'not_connected' | 'contract_valid' | 'failed'
 export interface Algorithm {

@@ -3,6 +3,7 @@
   能力由后端从真实配置派生，前端只展示。 -->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { nativeBlueprint, nativeMassSettings } from '../nativeMass'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
@@ -19,13 +20,18 @@ import VehiclePhysicsDetail from './VehiclePhysicsDetail.vue'
 import AlgorithmsView from '../../algorithms/views/AlgorithmsView.vue'
 
 const props = defineProps<{ resourceType?: ResourceType }>()
+const router = useRouter() as ReturnType<typeof useRouter> | undefined
+// 算法已独立为算法中心（考生不是考场资产）；旧 ?tab=algorithm 链接跳转过去。
+if (new URLSearchParams(location.search).get('tab') === 'algorithm') {
+  void router?.replace('/algorithms')
+}
 const store = useResourceLibraryStore()
 const activeTab = ref(['vehicle','sensor','environment','algorithm'].includes(new URLSearchParams(location.search).get('tab') ?? '') ? new URLSearchParams(location.search).get('tab')! : '')
 const algorithmTab = computed(() => !props.resourceType && activeTab.value === 'algorithm')
 const currentType = computed(() => props.resourceType || (algorithmTab.value ? undefined : activeTab.value) || undefined)
 const vehicleReadOnly = computed(() => currentType.value === 'vehicle')
 const pageTitle = computed(() => props.resourceType === 'vehicle' ? '车辆档案（只读）'
-  : props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源` : '资源库')
+  : props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源` : '车辆与环境')
 const selected = computed(() => {
   const item = store.selected
   return item && (!currentType.value || item.type === currentType.value) ? item : null
@@ -36,7 +42,6 @@ const tabs: TabItem[] = [
   { name: 'vehicle', label: '车辆' },
   { name: 'sensor', label: '传感器' },
   { name: 'environment', label: '环境' },
-  { name: 'algorithm', label: '算法模型' },
 ]
 
 const columns: TableColumnItem[] = [
@@ -45,15 +50,68 @@ const columns: TableColumnItem[] = [
   { prop: 'versionLabel', label: '版本', width: 80 },
   { prop: 'capability', label: '能力' },
 ]
-const rows = computed(() =>
-  store.items.filter((r) => !currentType.value || r.type === currentType.value).map((r) => ({
-    id: r.id,
-    name: r.name,
-    typeLabel: resourceTypeLabel(r.type),
-    versionLabel: `v${r.version}`,
-    capability: resourceCapabilitySummary(r),
-  })),
-)
+const search = ref('')
+const typeRows = computed(() =>
+  store.items.filter((r) => !currentType.value || r.type === currentType.value))
+const rows = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return typeRows.value
+    .filter((r) => !q || [r.name, r.id, resourceTypeLabel(r.type), resourceCapabilitySummary(r)]
+      .some((field) => field.toLowerCase().includes(q)))
+    .map((r) => ({
+      id: r.id,
+      name: r.name,
+      typeLabel: resourceTypeLabel(r.type),
+      versionLabel: `v${r.version}`,
+      capability: resourceCapabilitySummary(r),
+    }))
+})
+/** 去工作站配置时带上选中资源，工作站据此定位要配的车辆/传感器/环境。 */
+const workstationTarget = computed(() => ({
+  path: '/',
+  query: {
+    ...(selected.value ? { resourceId: selected.value.id } : {}),
+    resourceType: selected.value?.type ?? currentType.value ?? 'vehicle',
+  },
+}))
+const createLabel = computed(() =>
+  currentType.value ? `新建${resourceTypeLabel(currentType.value)}` : '新建资源')
+const selectNotice = ref('')
+/** 深链 ?select=<id>（如从场景/任务跳来）加载后定位该资源，找不到如实提示。 */
+const route = useRoute() as { query: Record<string, unknown> } | undefined
+let pendingSelect = typeof route?.query.select === 'string' && route.query.select.trim()
+  ? route.query.select : null
+watch(() => route?.query.select, (value) => {
+  if (typeof value === 'string' && value.trim()) {
+    pendingSelect = value
+    if (store.items.length) applyPendingSelect()
+  }
+})
+/** 页签写回 URL：刷新/分享链接后仍停在同一类资源，不回落到「全部」。 */
+watch(() => route?.query.tab, (tab) => {
+  const next = ['vehicle', 'sensor', 'environment'].includes(String(tab)) ? String(tab) : ''
+  if (!props.resourceType && next !== activeTab.value) activeTab.value = next
+})
+watch(activeTab, (tab) => {
+  if (!router || !route || props.resourceType) return
+  const query: Record<string, string | undefined> = {}
+  for (const [key, value] of Object.entries(route.query)) {
+    if (typeof value === 'string') query[key] = value
+  }
+  if (tab) query.tab = tab
+  else delete query.tab
+  if (route.query.tab !== query.tab) void router.replace({ query })
+})
+function applyPendingSelect(): void {
+  if (!pendingSelect) return
+  const id = pendingSelect
+  pendingSelect = null
+  if (store.items.some((r) => r.id === id)) {
+    onRowClick({ id })
+  } else {
+    selectNotice.value = '未找到对应的资源，请核对记录或刷新列表。'
+  }
+}
 
 const createOpen = ref(false)
 const editOpen = ref(false)
@@ -250,11 +308,13 @@ async function onDelete(): Promise<void> {
 async function refresh(): Promise<void> {
   try {
     await store.load(currentType.value as ResourceType | undefined)
+    applyPendingSelect()
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
   }
 }
 function onRowClick(row: Record<string, unknown>): void {
+  selectNotice.value = ''
   const id = String(row.id)
   store.select(id)
   store.loadDetail(id).catch((e: unknown) => {
@@ -263,6 +323,8 @@ function onRowClick(row: Record<string, unknown>): void {
 }
 
 watch([() => props.resourceType, currentType, activeTab], () => {
+  search.value = ''
+  selectNotice.value = ''
   store.select(null)
   createOpen.value = false
   editOpen.value = false
@@ -276,30 +338,69 @@ watch([() => props.resourceType, currentType, activeTab], () => {
 </script>
 
 <template>
-  <AdminPageContainer :title="pageTitle" :subtitle="props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源的配置、版本、能力、引用与导入导出` : '车辆、传感器、环境与算法模型档案的配置、版本、能力、校验、引用与导入导出'">
+  <AdminPageContainer :title="pageTitle" :subtitle="props.resourceType ? `${resourceTypeLabel(props.resourceType)}资源的配置、版本、能力、引用与导入导出` : '车辆、传感器、环境档案；选中一项可带它去工作站配置'">
     <div class="p16-toolbar">
       <AwTabs v-if="!props.resourceType" v-model="activeTab" :tabs="tabs" />
-      <AwButton v-if="!vehicleReadOnly && !algorithmTab" variant="primary" data-testid="resources-new" @click="openCreate">新建资源</AwButton>
+      <AwInput
+        v-if="!algorithmTab"
+        v-model="search"
+        class="resources-search"
+        placeholder="搜索名称 / 类型 / 能力"
+        aria-label="搜索资源"
+      />
+      <AwButton v-if="!vehicleReadOnly && !algorithmTab" variant="primary" data-testid="resources-new" @click="openCreate">{{ createLabel }}</AwButton>
       <AwButton v-if="!vehicleReadOnly && !algorithmTab" data-testid="resources-import-open" @click="importOpen = true">导入</AwButton>
       <span v-if="vehicleReadOnly" class="p16-hint" data-testid="vehicle-readonly-note">
         车辆与动力学参数在仿真工作站内配置，本页仅只读核对档案与版本。
-        <RouterLink to="/">去仿真工作站配置 →</RouterLink>
       </span>
+      <RouterLink
+        v-if="vehicleReadOnly"
+        class="primary-link"
+        :to="workstationTarget"
+        data-testid="resources-to-workstation"
+      >去仿真工作站配置</RouterLink>
       <AwButton v-if="!algorithmTab" data-testid="resources-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
     </div>
 
     <AlgorithmsView v-if="algorithmTab" embedded />
     <AwPanel v-else title="资源列表" data-testid="resources-panel">
+      <template #header-actions>
+        <span v-if="!store.loading && !store.error" class="p16-hint">
+          {{ search.trim() ? `筛选后 ${rows.length} 项` : `共 ${rows.length} 项` }}
+        </span>
+      </template>
+      <p v-if="store.error" class="p16-error" role="alert" data-testid="resources-error">
+        资源加载失败：{{ store.error }}
+        <AwButton text data-testid="resources-retry" :loading="store.loading" @click="refresh">重试</AwButton>
+      </p>
+      <p v-else-if="selectNotice" role="status" class="p16-hint" data-testid="resources-select-notice">{{ selectNotice }}</p>
       <AwTable
+        v-if="store.loading || rows.length"
         :columns="columns"
         :data="rows"
         :loading="store.loading"
         row-key="id"
-        empty-text="暂无资源"
+        :border="false"
+        highlight-current-row
+        :current-row-key="store.selectedId ?? undefined"
+        aria-label="选择资源查看详情"
         @row-click="onRowClick"
       />
-      <AwEmpty v-if="!store.loading && rows.length === 0" description="暂无资源" />
-      <p v-if="store.error" class="p16-error" data-testid="resources-error">{{ store.error }}</p>
+      <!-- AwEmpty 的 actions 槽当前不渲染（共享组件问题），下一步操作放同级行。 -->
+      <div v-else-if="!store.error" data-testid="resources-empty">
+        <AwEmpty :description="search.trim() ? '没有匹配的资源' : vehicleReadOnly ? '暂无车辆档案' : '暂无资源'" />
+        <div class="empty-actions">
+          <AwButton v-if="search.trim()" variant="primary" data-testid="resources-empty-clear" @click="search = ''">清除搜索看全部</AwButton>
+          <RouterLink v-else-if="vehicleReadOnly" class="primary-link" :to="workstationTarget" data-testid="resources-empty-workstation">去仿真工作站配置</RouterLink>
+          <template v-else>
+            <AwButton variant="primary" data-testid="resources-empty-new" @click="openCreate">{{ createLabel }}</AwButton>
+            <AwButton data-testid="resources-empty-import" @click="importOpen = true">导入 JSON</AwButton>
+          </template>
+        </div>
+      </div>
+      <p v-if="!store.loading && !store.error && rows.length && !selected" class="p16-hint" data-testid="resources-pick-hint">
+        点选一行查看详情，或带它去工作站配置。
+      </p>
     </AwPanel>
 
     <AwPanel v-if="selected && !algorithmTab" title="资源详情" data-testid="resources-detail">
@@ -307,8 +408,10 @@ watch([() => props.resourceType, currentType, activeTab], () => {
       <p>类型：{{ resourceTypeLabel(selected.type) }} · 版本：v{{ selected.version }}</p>
       <p>能力：{{ resourceCapabilitySummary(selected) }}</p>
       <VehiclePhysicsDetail :key="selected.id + ':' + selected.version" :resource="selected">
-        <p>配置：</p>
-        <pre class="p16-json">{{ JSON.stringify(selected.config, null, 2) }}</pre>
+        <details>
+          <summary>配置原文（JSON）</summary>
+          <pre class="p16-json">{{ JSON.stringify(selected.config, null, 2) }}</pre>
+        </details>
       </VehiclePhysicsDetail>
       <p v-if="store.detail">
         引用：{{ store.detail.referenceCount }} 处
@@ -320,6 +423,9 @@ watch([() => props.resourceType, currentType, activeTab], () => {
         历史版本：{{ selected.history.map((h) => `v${String(h.version ?? '?')}`).join('、') }}（旧版配置保留，不可原地改）
       </p>
       <div class="p16-actions">
+        <RouterLink class="primary-link" :to="workstationTarget" data-testid="resources-detail-workstation">
+          带此{{ resourceTypeLabel(selected.type) }}去工作站配置
+        </RouterLink>
         <AwButton v-if="selected.type !== 'vehicle'" data-testid="resources-edit" @click="openEdit">编辑</AwButton>
         <AwButton data-testid="resources-export" @click="onExport">导出 JSON</AwButton>
         <AwButton v-if="selected.type !== 'vehicle'" variant="danger" data-testid="resources-delete" @click="onDelete">删除</AwButton>
@@ -473,6 +579,22 @@ watch([() => props.resourceType, currentType, activeTab], () => {
   color: var(--aw-color-text-secondary);
   font-size: var(--aw-font-size-sm);
 }
+.resources-search { width: min(280px, 100%); }
+.empty-actions { display: flex; justify-content: center; gap: var(--aw-space-sm); padding-bottom: var(--aw-space-md); }
+.primary-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--aw-radius-sm, 6px);
+  background: var(--aw-color-primary);
+  color: #fff;
+  text-decoration: none;
+  font-weight: var(--aw-font-weight-medium);
+  white-space: nowrap;
+}
+.primary-link:hover { filter: brightness(1.12); }
+.aw-table :deep(.el-table__row) { cursor: pointer; }
+details summary { cursor: pointer; color: var(--aw-color-text-secondary); font-size: var(--aw-font-size-sm); }
 .p16-json {
   background: var(--aw-color-panel-secondary);
   padding: var(--aw-space-sm);

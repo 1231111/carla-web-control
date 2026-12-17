@@ -259,3 +259,29 @@ export function checkPage(page: FleetReplay, run: FleetRun, offset: number, limi
   })
   return page
 }
+
+/** Why a CREATED four-VUT run cannot start yet, in plain words with the next
+ * step; null means it can start. Single source for the start gate so the
+ * disabled button and its explanation never drift apart. */
+export function fleetStartBlocker(input: {
+  busy: boolean; uncertain: boolean; error: string
+  run?: FleetRun; world?: Readiness; unavailable?: string
+}): string | null {
+  const { busy, uncertain, error, run, world } = input
+  if (uncertain) return '执行结果未知，禁止重复下发。下一步：点「只读对账」核对当前状态。'
+  if (error) return '记录读取异常，状态未核实。下一步：点「重读记录」后再启动。'
+  if (busy) return '正在核对服务与运行记录，核对完成后再启动。'
+  if (!run) return '尚无选中的四车 Run。下一步：先配置四车任务并预检，生成待启动 Run。'
+  if (run.state !== 'CREATED') return `该 Run 已是「${states[run.state]}」，不能再次启动。下一步：查看绑定任务或测评报告，或配置新的四车任务。`
+  if (run.completedSteps) return '该 Run 已执行过步数，不能从头启动。下一步：配置新的四车任务重新预检。'
+  if (!world?.ready) {
+    return `隔离云控服务未就绪${input.unavailable || world?.reason ? `：${input.unavailable || world?.reason}` : ''}。下一步：启动隔离云控服务与空世界后，点「刷新服务与记录」重新核对。`
+  }
+  const s = run.simulationSnapshot
+  if (world.worldId !== s.worldId || world.gatewayId !== s.gatewayId
+    || world.map.opendriveSha256 !== s.map.opendriveSha256
+    || world.scenarioVersionId !== s.scenarioVersionId) {
+    return '当前世界/地图与该 Run 预检时绑定的不一致，旧 Run 不能启动。下一步：回工作站重新配置四车任务并预检，生成新的 Run。'
+  }
+  return null
+}

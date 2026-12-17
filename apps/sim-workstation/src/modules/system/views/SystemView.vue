@@ -15,14 +15,15 @@ import type { TableColumnItem } from '../../../shared/components'
 
 const store = useSystemStore()
 
-const userColumns: TableColumnItem[] = [
-  { prop: 'name', label: '名称' },
-  { prop: 'roleLabel', label: '角色', width: 110 },
-  { prop: 'id', label: 'ID' },
-]
-const userRows = computed(() =>
-  store.users.map((u) => ({ id: u.id, name: u.name, roleLabel: userRoleLabel(u.role) })),
-)
+const userSearch = ref('')
+const userRoleFilter = ref<string | null>(null)
+const userRows = computed(() => {
+  const q = userSearch.value.trim().toLocaleLowerCase()
+  return store.users.filter((u) => (!userRoleFilter.value || u.role === userRoleFilter.value)
+    && (!q || [u.name, u.id, userRoleLabel(u.role)].some((v) => v.toLocaleLowerCase().includes(q))))
+})
+/** 后端规则：仅 admin 管用户；默认身份即种子 admin。前端禁用只是提前说明，后端仍校验。 */
+const canManageUsers = computed(() => !store.actor || store.actor.role === 'admin')
 
 const auditColumns: TableColumnItem[] = [
   { prop: 'createdAt', label: '时间', width: 200 },
@@ -32,20 +33,27 @@ const auditColumns: TableColumnItem[] = [
   { prop: 'entityId', label: '对象 ID' },
   { prop: 'detail', label: '详情' },
 ]
-const auditRows = computed(() =>
-  store.auditLogs.map((e) => ({
-    id: e.id,
-    createdAt: e.createdAt,
-    actorName: e.actorName,
-    action: e.action,
-    entityType: e.entityType,
-    entityId: e.entityId,
-    detail: e.detail,
-  })),
-)
-
 const auditActorFilter = ref<string | null>(null)
 const auditEntityFilter = ref<string | null>(null)
+const auditSearch = ref('')
+const auditRows = computed(() => {
+  const q = auditSearch.value.trim().toLocaleLowerCase()
+  return store.auditLogs
+    .filter((e) => !q || [e.actorName, e.action, e.entityType, e.entityId, e.detail ?? '']
+      .some((v) => v.toLocaleLowerCase().includes(q)))
+    .map((e) => ({
+      id: e.id, createdAt: e.createdAt, actorName: e.actorName, action: e.action,
+      entityType: e.entityType, entityId: e.entityId, detail: e.detail,
+    }))
+})
+const auditFiltering = computed(() => !!auditSearch.value.trim()
+  || !!auditActorFilter.value || !!auditEntityFilter.value)
+function clearAuditFilters(): void {
+  auditSearch.value = ''
+  auditActorFilter.value = null
+  auditEntityFilter.value = null
+  void refreshAudit()
+}
 
 const dialogOpen = ref(false)
 const editingId = ref<string | null>(null)
@@ -59,8 +67,8 @@ function openCreate(): void {
   formRole.value = 'viewer'
   dialogOpen.value = true
 }
-function openEdit(): void {
-  const u = store.selectedUser
+function openEdit(target?: typeof store.selectedUser): void {
+  const u = target ?? store.selectedUser
   if (!u) return
   editingId.value = u.id
   formName.value = u.name
@@ -84,8 +92,8 @@ async function save(): Promise<void> {
     saving.value = false
   }
 }
-async function onDelete(): Promise<void> {
-  const u = store.selectedUser
+async function onDelete(target?: typeof store.selectedUser): Promise<void> {
+  const u = target ?? store.selectedUser
   if (!u) return
   const ok = await confirmDialog({ message: `删除用户“${u.name}”（${userRoleLabel(u.role)}）？`, title: '删除用户' })
   if (!ok) return
@@ -146,25 +154,58 @@ onMounted(() => {
         @change="onActorChange"
       />
       <p class="p16-hint">
-        权限由后端校验：admin 全部操作、operator 仅写操作（不能删除/归档/管用户）、viewer 只读；
-        以 viewer 身份做写操作时后端会返回 403。注意：切换身份后，工作站的场景保存也会按该身份校验，这是权限模型的正常行为。
+        切换身份后，工作站的场景保存也会按该身份校验，管理写操作同样走后端权限校验（无权限返回 403）。
+      </p>
+      <p v-if="!canManageUsers" class="p16-hint" data-testid="system-no-manage">
+        当前身份无用户管理权限，下方新建/编辑/删除已禁用。下一步：切回默认（种子 admin）或联系管理员。
       </p>
     </AwPanel>
 
     <div class="p16-toolbar">
-      <AwButton variant="primary" data-testid="users-new" @click="openCreate">新建用户</AwButton>
+      <AwInput v-model="userSearch" placeholder="搜索名称、ID 或角色" aria-label="搜索用户" data-testid="users-search" />
+      <AwSelect
+        v-model="userRoleFilter"
+        :options="[
+          { label: '全部角色', value: '' },
+          { label: '管理员', value: 'admin' },
+          { label: '操作员', value: 'operator' },
+          { label: '只读', value: 'viewer' },
+        ]"
+        placeholder="全部角色"
+        aria-label="按角色过滤"
+      />
+      <AwButton variant="primary" data-testid="users-new" :disabled="!canManageUsers" @click="openCreate">新建用户</AwButton>
       <AwButton data-testid="users-refresh" :loading="store.loading" @click="refreshUsers">刷新用户</AwButton>
     </div>
 
     <AwPanel title="用户列表" data-testid="users-panel">
-      <AwTable
-        :columns="userColumns"
-        :data="userRows"
-        :loading="store.loading"
-        row-key="id"
-        empty-text="暂无用户"
-        @row-click="(row) => store.selectUser(String(row.id))"
-      />
+      <p class="p16-hint" role="status">显示 {{ userRows.length }} / {{ store.users.length }} 个用户，点击行查看详情。</p>
+      <template v-if="!store.loading && !userRows.length && store.users.length">
+        <AwEmpty description="没有符合搜索或角色筛选的用户" />
+        <div class="empty-next"><AwButton data-testid="users-clear-filters" @click="userSearch = ''; userRoleFilter = null">清除搜索与筛选</AwButton></div>
+      </template>
+      <template v-else-if="!store.loading && !userRows.length">
+        <AwEmpty description="暂无用户" />
+        <div class="empty-next"><span class="p16-hint">下一步：新建用户并分配角色，或点「刷新用户」重新读取。</span>
+          <AwButton variant="primary" :disabled="!canManageUsers" @click="openCreate">新建用户</AwButton></div>
+      </template>
+      <div v-else class="p16-table-wrap">
+        <table class="p16-table" data-testid="users-table">
+          <thead><tr><th scope="col">名称</th><th scope="col">角色</th><th scope="col">ID</th><th scope="col">操作</th></tr></thead>
+          <tbody>
+            <tr v-for="u in userRows" :key="u.id" data-testid="user-row" :class="{ selected: store.selectedUserId === u.id }" @click="store.selectUser(u.id)">
+              <td>{{ u.name }}<span v-if="store.actorId === u.id" class="p16-hint">（当前身份）</span></td>
+              <td>{{ userRoleLabel(u.role) }}</td>
+              <td>{{ u.id }}</td>
+              <td class="p16-row-actions" @click.stop>
+                <button type="button" class="p16-link-button" :disabled="store.actorId === u.id" @click="onActorChange(u.id)">设为当前身份</button>
+                <button type="button" class="p16-link-button" :disabled="!canManageUsers" @click="openEdit(u)">编辑</button>
+                <button type="button" class="p16-link-button danger" :disabled="!canManageUsers || u.id === 'admin'" @click="onDelete(u)">删除</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </AwPanel>
 
     <AwPanel v-if="store.selectedUser" title="用户详情" data-testid="users-detail">
@@ -173,12 +214,13 @@ onMounted(() => {
       <p>ID：{{ store.selectedUser.id }}</p>
       <p v-if="store.selectedUser.id === 'admin'" class="p16-hint">种子 admin 用户不可删除、不可降级。</p>
       <div class="p16-actions">
-        <AwButton data-testid="users-edit" @click="openEdit">编辑</AwButton>
+        <AwButton data-testid="users-set-actor" :disabled="store.actorId === store.selectedUser.id" @click="onActorChange(store.selectedUser.id)">设为当前身份</AwButton>
+        <AwButton data-testid="users-edit" :disabled="!canManageUsers" @click="openEdit()">编辑</AwButton>
         <AwButton
           variant="danger"
           data-testid="users-delete"
-          :disabled="store.selectedUser.id === 'admin'"
-          @click="onDelete"
+          :disabled="!canManageUsers || store.selectedUser.id === 'admin'"
+          @click="onDelete()"
         >
           删除
         </AwButton>
@@ -213,10 +255,20 @@ onMounted(() => {
           aria-label="按对象类型过滤"
           @change="refreshAudit"
         />
+        <AwInput v-model="auditSearch" placeholder="搜索动作、对象 ID 或详情" aria-label="搜索审计日志" data-testid="audit-search" />
         <AwButton data-testid="audit-refresh" :loading="store.loading" @click="refreshAudit">刷新</AwButton>
-        <span class="p16-hint">共 {{ store.auditTotal }} 条</span>
+        <span class="p16-hint">显示 {{ auditRows.length }} 条（服务端共 {{ store.auditTotal }} 条，关键词只过滤已加载记录）</span>
       </div>
+      <template v-if="!store.loading && !auditRows.length && auditFiltering">
+        <AwEmpty description="没有符合筛选条件的审计日志" />
+        <div class="empty-next"><AwButton data-testid="audit-clear-filters" @click="clearAuditFilters">清除筛选</AwButton></div>
+      </template>
+      <template v-else-if="!store.loading && !auditRows.length">
+        <AwEmpty description="暂无审计日志" />
+        <div class="empty-next"><span class="p16-hint">下一步：做一次管理写操作（如新建项目）后点「刷新」，记录会出现在这里。</span></div>
+      </template>
       <AwTable
+        v-else
         :columns="auditColumns"
         :data="auditRows"
         :loading="store.loading"
@@ -281,4 +333,15 @@ onMounted(() => {
 .p16-toolbar :deep(.aw-select) { width: 200px; flex: 0 0 auto; }
 .p16-toolbar :deep(.aw-input) { width: 240px; flex: 0 1 auto; }
 .p16-identity :deep(.aw-select) { width: 320px; max-width: 100%; }
+.p16-table-wrap { overflow-x: auto; }
+.p16-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 12.5px; }
+.p16-table th { color: var(--aw-color-text-secondary); background: var(--aw-color-panel-secondary); font-weight: 500; white-space: nowrap; }
+.p16-table th, .p16-table td { padding: 8px 12px; border-bottom: 1px solid var(--aw-color-border); vertical-align: middle; }
+.p16-table tbody tr { cursor: pointer; }
+.p16-table tbody tr:hover, .p16-table tbody tr.selected { background: var(--aw-color-panel-secondary); }
+.p16-row-actions { white-space: nowrap; }
+.p16-link-button { background: none; border: 0; padding: 0; margin-right: 12px; color: var(--aw-color-info); cursor: pointer; font: inherit; }
+.p16-link-button.danger { color: var(--aw-color-danger); }
+.p16-link-button:disabled { color: var(--aw-color-text-secondary); cursor: not-allowed; }
+.empty-next { display: flex; gap: var(--aw-space-md); align-items: center; justify-content: center; flex-wrap: wrap; padding-bottom: var(--aw-space-md); }
 </style>

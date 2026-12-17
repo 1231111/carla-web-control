@@ -166,7 +166,7 @@ describe('AdminSidebar', () => {
     await router.isReady()
     const wrapper = mountWithPlugins(AdminSidebar)
     expect(wrapper.findAll('.module header strong').map(n => n.text()))
-      .toEqual(['运行测试', '准备场景', '任务与结果', '配置资源', '系统'])
+      .toEqual(['准备考题', '接入考生', '配置考场', '开始测试', '查看成绩', '平台管理'])
     for (const mod of PLATFORM_MODULES) {
       expect(wrapper.find(`[data-testid="module-${mod.id}"]`).exists()).toBe(true)
       for (const name of mod.children) {
@@ -193,11 +193,11 @@ describe('AdminSidebar', () => {
 })
 
 describe('AdminBreadcrumb', () => {
-  it('/scenarios 显示 准备场景 / 场景库', async () => {
+  it('/scenarios 显示 准备考题 / 场景库', async () => {
     await router.push('/scenarios')
     await router.isReady()
     const wrapper = mountWithPlugins(AdminBreadcrumb)
-    expect(wrapper.text()).toContain('02 准备场景')
+    expect(wrapper.text()).toContain('01 准备考题')
     expect(wrapper.text()).toContain('场景库')
     wrapper.unmount()
   })

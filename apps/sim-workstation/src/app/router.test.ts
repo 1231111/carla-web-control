@@ -12,8 +12,8 @@ import { buildBreadcrumbs } from './layout/breadcrumb'
 describe('导航定义（nav.ts）', () => {
   it('菜单只剩流程入口，路径与路由名唯一', () => {
     expect(ADMIN_NAV_ITEMS.map(i => i.path)).toEqual([
-      '/cloud-control', '/scenarios', '/tasks', '/reports', '/projects',
-      '/data-center', '/resources', '/system', '/requirements',
+      '/scenarios', '/algorithms', '/cloud-control', '/tasks', '/reports', '/data-center',
+      '/projects', '/resources', '/system', '/requirements',
     ])
     const paths = ADMIN_NAV_ITEMS.map((i) => i.path)
     const names = ADMIN_NAV_ITEMS.map((i) => i.name)
@@ -25,7 +25,7 @@ describe('导航定义（nav.ts）', () => {
       expect(item.stageNote.length).toBeGreaterThan(0)
       expect(getNavItem(item.module)).toBe(item)
     }
-    const implemented = ['projects', 'scenarios', 'resource-library', 'algorithms', 'tasks', 'resources', 'system']
+    const implemented = ['projects', 'scenarios', 'resource-library', 'tasks', 'resources', 'system']
     for (const module of implemented) {
       expect(getNavItem(module).stageNote).toContain('已实现')
     }
@@ -33,25 +33,26 @@ describe('导航定义（nav.ts）', () => {
   })
 
   it('按测试流程分组，旧页归到合并后的入口', () => {
-    expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['运行测试', '准备场景', '任务与结果', '配置资源', '系统'])
+    expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['准备考题', '接入考生', '配置考场', '开始测试', '查看成绩', '平台管理'])
     const children = PLATFORM_MODULES.flatMap(m => m.children)
     expect(new Set(children).size).toBe(children.length)
-    // 工作站 + 云控 + 场景库/编辑 + 任务/报告 + 资源库 + 系统五项 = 12。
-    expect(children).toEqual(['dashboard', 'cloud-control', 'scenarios', 'scenario-editor',
-      'tasks', 'reports', 'resource-library', 'projects', 'data-center', 'resources', 'system', 'requirements'])
+    // 闭环六段：准备考题/接入考生/配置考场/开始测试/查看成绩/平台管理 = 13 项。
+    expect(children).toEqual(['scenarios', 'scenario-editor', 'algorithms', 'cloud-control',
+      'resource-library', 'dashboard', 'tasks', 'reports', 'data-center',
+      'projects', 'resources', 'system', 'requirements'])
     expect(moduleOf('dashboard').id).toBe('run')
     expect(moduleOf('simulation').id).toBe('run')
     expect(moduleOf('closed-loop').id).toBe('run')
-    expect(moduleOf('algorithms').id).toBe('resources')
-    expect(moduleOf('cloud-control').id).toBe('run')
+    expect(moduleOf('algorithms').id).toBe('algorithms')
+    expect(moduleOf('cloud-control').id).toBe('algorithms')
     expect(moduleOf('scenarios').id).toBe('prepare')
     expect(moduleOf('scenario-editor').id).toBe('prepare')
-    expect(moduleOf('tasks').id).toBe('results')
+    expect(moduleOf('tasks').id).toBe('run')
     expect(moduleOf('evaluation').id).toBe('results')
     expect(moduleOf('system').id).toBe('system')
     expect(menuParent('simulation')).toBe('dashboard')
     expect(menuParent('closed-loop')).toBe('dashboard')
-    expect(menuParent('algorithms')).toBe('resource-library')
+    expect(menuParent('algorithms')).toBe('algorithms')
     expect(menuParent('evaluation')).toBe('reports')
   })
 
@@ -70,7 +71,7 @@ describe('导航定义（nav.ts）', () => {
     await history.push('/vehicles')
     expect(history.currentRoute.value.fullPath).toBe('/resource-library?tab=vehicle')
     await history.push('/algorithms?select=alg-1')
-    expect(history.currentRoute.value.fullPath).toBe('/resource-library?select=alg-1&tab=algorithm')
+    expect(history.currentRoute.value.fullPath).toBe('/algorithms?select=alg-1')
     await history.push('/test-plans')
     expect(history.currentRoute.value.fullPath).toBe('/tasks?tab=plans')
     await history.push('/evaluation?runId=run-1')

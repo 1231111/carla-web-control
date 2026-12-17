@@ -86,6 +86,10 @@ from .execution_preflight import (
 )
 from . import simulation_snapshot, emergency_stop
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
+from .algorithm_process_contract import (
+    is_algorithm_process, trial_run as algorithm_process_trial,
+    validate_algorithm_process_registration,
+)
 from .sensor_rest_contract import (
     is_sensor_rest, sensor_rest_sensors, validate_fault_plan, validate_sensor_rest_registration, validate_sensor_rest_step,
 )
@@ -520,7 +524,7 @@ DYNAMICS_PARAM_KEYS = {
     "maxDecelMps2", "dynamicsModel",
 }
 ALGORITHM_TYPES = ("perception", "planning", "control", "end_to_end", "other")
-ALGORITHM_PROTOCOLS = ("http", "grpc", "ros2", "mcp", "none")
+ALGORITHM_PROTOCOLS = ("http", "grpc", "ros2", "mcp", "process", "none")
 # Health is honest by construction (§8): a protocol option is not a
 # connection. "contract_valid" means the declared contract passed
 # structural validation — the algorithm is still NOT connected.
@@ -1117,6 +1121,14 @@ def _check_algorithm_contract(algorithm: dict) -> list[dict]:
         validate_sensor_rest_registration(algorithm)
     except ValueError as exc:
         checks.append({"name": "sensor_rest.standard_contract", "passed": False, "detail": str(exc)})
+    try:
+        validate_algorithm_process_registration(algorithm)
+        if is_algorithm_process(algorithm):
+            trial = algorithm_process_trial(algorithm)
+            checks.append({"name": "algorithm_process.trial_run", "passed": True,
+                           "detail": f"trial {trial['frames']} frames ok, package {trial['package']} {trial['packageVersion']}"})
+    except ValueError as exc:
+        checks.append({"name": "algorithm_process.trial_run", "passed": False, "detail": str(exc)})
     contract = algorithm.get("contract") or {}
     for side in ("input", "output"):
         fields = contract.get(side)
@@ -4039,6 +4051,7 @@ async def create_algorithm(request: Request, body: AlgorithmCreate):
         registration = {"type": body.type, "protocol": body.protocol, "contract": contract, "params": body.params or {}}
         validate_braking_registration(registration)
         validate_sensor_rest_registration(registration)
+        validate_algorithm_process_registration(registration)
     except ValueError as exc:
         return err(400, str(exc))
     now = _now()
@@ -4090,6 +4103,7 @@ async def update_algorithm(request: Request, algorithm_id: str, body: AlgorithmU
     try:
         validate_braking_registration(candidate)
         validate_sensor_rest_registration(candidate)
+        validate_algorithm_process_registration(candidate)
     except ValueError as exc:
         return err(400, str(exc))
     previous = copy.deepcopy(rec)

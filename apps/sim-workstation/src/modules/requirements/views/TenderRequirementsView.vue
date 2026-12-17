@@ -64,21 +64,30 @@ function clearFilters(): void {
   <AdminPageContainer title="能力注册表" subtitle="技术需求追踪与报告证据映射">
     <div class="requirements-page" data-testid="tender-requirements-view">
       <AwPanel title="服务能力与验收限制">
-        <AwButton data-testid="read-capabilities" :loading="pending" @click="readRegistry">读取当前能力</AwButton>
-        <span v-if="failure" role="alert">{{ failure }}</span>
+        <div class="registry-actions">
+          <AwButton variant="primary" data-testid="read-capabilities" :loading="pending" @click="readRegistry">
+            {{ registry ? '重新读取当前能力' : '读取当前能力' }}
+          </AwButton>
+          <RouterLink to="/reports" class="page-link">查看测评报告 →</RouterLink>
+          <RouterLink to="/data-center" class="page-link">查看证据档案 →</RouterLink>
+        </div>
+        <p v-if="!registry && !pending && !failure" class="muted" data-testid="registry-not-read">
+          尚未读取服务端能力注册表，下方清单是历史审查记录，不代表当前服务状态。下一步：点「读取当前能力」核对当前版本与限制。
+        </p>
+        <p v-if="failure" role="alert" data-testid="registry-failure">
+          {{ failure }}。下一步：确认平台后端已启动后点「读取当前能力」重试；读取成功前不要把下方历史审查当作当前能力。
+        </p>
         <CapabilityEvidence v-if="registry" :registry="registry" />
       </AwPanel>
       <AwPanel title="原文与审查依据">
         <p class="notice" data-testid="requirements-boundary">
           本页登记招标条款、实现状态与验收证据。运行测评结果请在测评报告查看。
         </p>
-        <p class="muted" data-testid="tender-module-mapping">
-          招标五模块响应口径保留在本页：虚拟仿真环境、AI 算法接入与闭环控制对应仿真工作站及资源库算法模型页签，场景管理对应场景库/场景编辑，系统管理对应左侧「系统」组。产品菜单按测试流程组织，不改变条款归属与验收证据。
-        </p>
         <p class="source-name">{{ TENDER_SOURCE.fileName }}</p>
         <details class="source-details">
           <summary>查看来源校验与审查口径</summary>
           <dl>
+            <dt>模块口径</dt><dd data-testid="tender-module-mapping">招标五模块响应口径保留在本页：虚拟仿真环境、AI 算法接入与闭环控制对应仿真工作站及资源库算法模型页签，场景管理对应场景库/场景编辑，系统管理对应左侧「系统」组。产品菜单按测试流程组织，不改变条款归属与验收证据。</dd>
             <dt>来源</dt><dd>{{ TENDER_SOURCE.chapter }} · OOXML 段落/表格编号 Bxxxx</dd>
             <dt>SHA256</dt><dd class="hash" data-testid="tender-source-sha">{{ TENDER_SOURCE.sha256 }}</dd>
             <dt>审查日期</dt><dd>{{ TENDER_SOURCE.reviewedAt }}</dd>
@@ -102,7 +111,10 @@ function clearFilters(): void {
 
       <AwPanel title="原文清单与历史审查记录">
         <p class="muted" role="status" aria-live="polite" data-testid="requirements-visible-count">显示 {{ visible.length }} / {{ TENDER_REQUIREMENTS.length }} 条原文记录</p>
-        <AwEmpty v-if="visible.length === 0" description="没有符合筛选条件的技术条款" />
+        <template v-if="visible.length === 0">
+        <AwEmpty description="没有符合筛选条件的技术条款" />
+        <div class="empty-next"><AwButton data-testid="requirements-empty-reset" @click="clearFilters">清除搜索与筛选</AwButton></div>
+      </template>
         <div v-else class="requirements-table-wrap">
           <table class="requirements-table" data-testid="requirements-table">
             <caption>招标技术条款与功能边界，展开条款可查看原文与验收依赖</caption>
@@ -131,7 +143,12 @@ function clearFilters(): void {
                         <p>{{ liveEntry.engineApplication }} · {{ liveEntry.readback }}</p>
                         <p>{{ liveEntry.limitations.join('、') }}</p>
                       </template>
-                      <RouterLink :to="item.pagePath" class="page-link">进入{{ item.pageLabel }} →</RouterLink>
+                      <p class="detail-links">
+                        <RouterLink :to="item.pagePath" class="page-link">进入{{ item.pageLabel }} →</RouterLink>
+                        <RouterLink to="/reports" class="page-link" data-testid="requirement-report-link">查看测评报告 →</RouterLink>
+                        <RouterLink to="/data-center" class="page-link" data-testid="requirement-evidence-link">查看证据档案 →</RouterLink>
+                      </p>
+                      <p v-if="!liveEntry" class="muted">当前服务能力未读取或该条款无映射，上面是历史审查记录；点页面上方「读取当前能力」后可在此并列核对。</p>
                     </div>
                   </td>
                 </tr>
@@ -146,6 +163,9 @@ function clearFilters(): void {
 
 <style scoped>
 .requirements-page { display: flex; flex-direction: column; gap: var(--aw-space-lg); min-width: 0; }
+.registry-actions { display: flex; gap: var(--aw-space-md); align-items: center; flex-wrap: wrap; }
+.detail-links { display: flex; gap: var(--aw-space-md); flex-wrap: wrap; }
+[role=alert] { color: var(--aw-color-warning); line-height: 1.6; }
 .notice { margin: 0 0 var(--aw-space-md); line-height: 1.7; color: var(--aw-color-text-primary); }
 .source-name, .muted, .source-details { color: var(--aw-color-text-secondary); line-height: 1.6; font-size: var(--aw-font-size-sm); }
 .source-name { margin: 0 0 var(--aw-space-sm); overflow-wrap: anywhere; }
@@ -180,4 +200,5 @@ function clearFilters(): void {
 .critical-note { color: var(--aw-color-warning); font-size: 12px; }
 @media (max-width: 1500px) { .filters { grid-template-columns: minmax(260px, 2fr) repeat(2, minmax(145px, 1fr)); } }
 @media (max-width: 900px) { .filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .filters > :first-child { grid-column: 1 / -1; } }
+.empty-next { display: flex; gap: var(--aw-space-md); align-items: center; justify-content: center; flex-wrap: wrap; padding-bottom: var(--aw-space-md); }
 </style>

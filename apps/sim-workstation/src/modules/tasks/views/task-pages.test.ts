@@ -214,3 +214,60 @@ describe('测试计划与任务独立页面', () => {
     wrapper.unmount()
   })
 })
+
+describe('04 开始测试：筛选、空状态与下一步', () => {
+  it('关键词与状态筛选只过滤已加载任务，计数如实，清除后恢复', async () => {
+    const running = fakeTestTask({ id: 'task-run', name: '高速跟车任务', status: 'running' })
+    const draft = fakeTestTask({ id: 'task-draft', name: '路口左转任务', status: 'draft' })
+    vi.mocked(api.listTestTasks).mockResolvedValueOnce({ testTasks: [running, draft] })
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tasks-count"]').text()).toContain('显示 2 / 共 2')
+    const keyword = wrapper.findAllComponents(AwInput).find(i => i.props('ariaLabel') === '搜索测试任务')!
+    await keyword.vm.$emit('update:modelValue', '高速')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tasks-count"]').text()).toContain('显示 1 / 共 2')
+    expect(wrapper.text()).toContain('高速跟车任务')
+    expect(wrapper.text()).not.toContain('路口左转任务')
+    const status = wrapper.findAllComponents(AwSelect).find(s => s.props('ariaLabel') === '按任务状态过滤')!
+    await status.vm.$emit('update:modelValue', 'draft')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tasks-empty"]').text()).toContain('没有匹配的测试任务')
+    await wrapper.get('[data-testid="tasks-empty-clear"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tasks-count"]').text()).toContain('显示 2 / 共 2')
+    expect(api.listTestTasks).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('无任务时空状态直接给新建入口；加载失败给重新加载而非新建', async () => {
+    vi.mocked(api.listTestTasks).mockResolvedValueOnce({ testTasks: [] })
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="tasks-empty"]').text()).toContain('暂无测试任务')
+    await wrapper.get('[data-testid="tasks-empty-new"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '新建测试任务')!
+    expect(dialog.props('modelValue')).toBe(true)
+    wrapper.unmount()
+  })
+
+  it('四车任务 Run 也可进原始数据，详情下一步带 runId 到报告与数据', async () => {
+    const router = taskRouter()
+    await router.push('/tasks?select=task-1')
+    const task = fakeTestTask({ status: 'incomplete',
+      executionConfig: { executionTarget: 'carla-gateway', mode: 'multi-vut' } })
+    task.aggregation.runs.push({ runId: 'run-fleet', state: 'COMPLETED', dataStatus: 'complete' })
+    vi.mocked(api.listTestTasks).mockResolvedValueOnce({ testTasks: [task] })
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="task-next-report"]').attributes('href'))
+      .toBe('/reports?mode=multi-vut&runId=run-fleet')
+    expect(wrapper.get('[data-testid="task-next-data"]').attributes('href'))
+      .toBe('/data-center?runId=run-fleet')
+    expect(wrapper.findAll('a[href="/data-center?runId=run-fleet"]').length).toBeGreaterThanOrEqual(2)
+    // 数据不完整不得与草稿同色：警告色标签
+    expect(wrapper.get('[data-testid="tasks-detail"] .el-tag').classes()).toContain('el-tag--warning')
+    wrapper.unmount()
+  })
+})

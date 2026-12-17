@@ -54,14 +54,14 @@ async function showTrial() {
   await nextTick()
   trial.value?.scrollIntoView?.({ block: 'start' })
 }
-const source = computed(() => !live.status ? '等待真实会话状态' : live.status.connected ? '真实引擎会话' : '真实引擎未连接')
+const connLabel = computed(() => !live.status ? '连接中' : live.status?.connected ? '已连接' : '未连接')
 const error = computed(() => {
   if (/Failed to fetch|NetworkError|Load failed/i.test(live.lastError)) return '暂时无法读取引擎状态，请检查仿真服务。'
   if (live.lastError) return live.lastError
   if (live.status && live.wsState && live.wsState !== 'open') return '实时通道暂不可用，显示最近一次观测'
   return ''
 })
-const run = computed(() => app.runState === 'idle' ? '无活动 Run' : app.runState ? runStateLabels[app.runState] : '运行状态待核验')
+const run = computed(() => app.runState && app.runState !== 'idle' ? runStateLabels[app.runState] : '')
 const task = computed(() => catalogue.tasks.items?.find(item => app.run && item.runIds?.some(id => id === app.run?.id || id === app.run?.runId)))
 const map = computed(() => { const raw = String(live.status?.connected && live.status.current_map || '').split('/').pop() || ''; return !raw ? '地图待核验' : /town/i.test(raw) ? '城镇道路场景' : '仿真道路场景' })
 const vehicle = computed(() => {
@@ -118,23 +118,22 @@ onBeforeUnmount(() => {
           :single="single" :locked="manualLocked" @active="takeoverActive = $event">
           <template #hud>
             <div class="hud-session">
-              <RouterLink class="session" :to="task ? { path: '/tasks', query: { select: task.id } } : '/tasks'">
-                <i :class="{ online: live.connected && live.wsState === 'open' }" />
-                <strong>{{ task?.name || (app.run ? '平台运行记录' : '当前仿真会话') }}</strong>
-                <small>{{ app.run?.engine || source }}</small>
-              </RouterLink>
               <div class="hud-status">
-                <RouterLink class="run" :class="{ active: app.runState === 'RUNNING' }" :to="monitoring ? '/' : '/?panel=monitor'">{{ run }}</RouterLink>
-                <span>{{ live.connected ? '引擎已连接' : '引擎未连接' }}</span>
-                <span v-if="live.connected && live.status?.ego?.id" data-testid="bench-ego-readback">{{ vehicle }} · 自车 #{{ live.status.ego.id }}</span>
-                <span v-else-if="live.connected && live.status?.ego === null">未创建自车</span>
-                <span>帧 #{{ live.status?.connected ? live.status.frame_id ?? '—' : '—' }}</span>
+                <span class="conn" :title="live.status?.connected ? '仿真引擎已连接' : '仿真引擎未连接，启动引擎后点重新连接'">
+                  <i :class="{ online: live.status?.connected && live.wsState === 'open' }" />{{ connLabel }}
+                </span>
+                <button v-if="!live.status?.connected" type="button" class="tool" data-testid="hud-reconnect" title="重新读取引擎状态" @click="live.refresh()"><BenchIcon name="refresh" /></button>
+                <RouterLink v-if="task" class="session" :to="{ path: '/tasks', query: { select: task.id } }" :title="task.name"><strong>{{ task.name }}</strong></RouterLink>
+                <RouterLink v-if="run" class="run" :class="{ active: app.runState === 'RUNNING' }" :to="monitoring ? '/' : '/?panel=monitor'">{{ run }}</RouterLink>
+                <span v-if="live.status?.connected && live.status?.ego?.id" data-testid="bench-ego-readback">{{ vehicle }} · 自车 #{{ live.status.ego.id }}</span>
+                <span v-else-if="live.status?.connected && live.status?.ego === null">未创建自车</span>
+                <span v-if="app.runState === 'RUNNING' && live.status?.frame_id != null">帧 #{{ live.status.frame_id }}</span>
               </div>
-              <div class="hud-actions">
-                <button class="tool" :aria-expanded="inspector" @click="inspector = !inspector">检查器</button>
-                <button class="tool" :aria-expanded="sensors" data-testid="toggle-sensors" @click="sensors = !sensors">传感器小窗</button>
-                <button v-if="single" type="button" class="tool primary" data-testid="open-brake-trial" @click="showTrial">单车制动测试 ↓</button>
-                <button class="tool" aria-label="全屏视口" title="全屏视口 (F)" @click="viewport?.fullscreen()"><BenchIcon name="fullscreen" />全屏</button>
+              <div class="hud-actions" role="group" aria-label="视口工具">
+                <button class="tool icon" :aria-expanded="inspector" aria-label="检查器" title="检查器：只读观察会话与参与者" @click="inspector = !inspector"><BenchIcon name="toggle" /></button>
+                <button class="tool icon" :aria-expanded="sensors" data-testid="toggle-sensors" aria-label="传感器小窗" title="传感器小窗：激光雷达/雷达/GNSS/IMU" @click="sensors = !sensors"><BenchIcon name="activity" /></button>
+                <button v-if="single" type="button" class="tool icon primary" data-testid="open-brake-trial" aria-label="单车制动测试" title="单车制动测试：60 km/h 紧急制动工况" @click="showTrial"><BenchIcon name="bolt" /></button>
+                <button class="tool icon" aria-label="全屏视口" title="全屏视口 (F)" @click="viewport?.fullscreen()"><BenchIcon name="fullscreen" /></button>
               </div>
             </div>
           </template>
@@ -185,18 +184,20 @@ onBeforeUnmount(() => {
 /* 一体化画布：无横条、无卡片块，区域靠间距与字号层级区分 */
 .dashboard { overflow: auto; padding: 2px 18px 16px 2px; min-height: 0; flex: 1; background: transparent; }
 .console { background: transparent; }
-.hud-session { display: grid; gap: 5px; text-shadow: 0 1px 10px rgb(0 0 0 / 85%), 0 0 24px rgb(0 0 0 / 55%); }
+.hud-session { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; text-shadow: 0 1px 10px rgb(0 0 0 / 85%), 0 0 24px rgb(0 0 0 / 55%); }
 .session, .hud-status, .hud-actions, .session-info, .session-info a, .overview, .overview a {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .session { color: inherit; max-width: 100%; }
 .session strong { font-size: 14px; letter-spacing: .02em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 260px; }
 .session small, .hud-status { font: 11px var(--bench-mono); color: #b9c4bc; }
-.session i { height: 8px; width: 8px; flex: none; background: var(--bench-faint); border-radius: 50%; }
-.session i.online { background: var(--aw-color-primary); box-shadow: 0 0 10px rgb(53 208 127 / 80%); }
+.conn { display: inline-flex; align-items: center; gap: 6px; }
+.conn i, .session i { height: 8px; width: 8px; flex: none; background: var(--bench-faint); border-radius: 50%; }
+.conn i.online, .session i.online { background: var(--aw-color-primary); box-shadow: 0 0 10px rgb(53 208 127 / 80%); }
 .hud-status { gap: 14px; }
 .run { color: #cfe0d4; font-size: 11.5px; }
 .run.active { color: var(--aw-color-primary); font-weight: 700; animation: bench-pulse 2.4s ease-in-out infinite; }
-.hud-actions { gap: 16px; }
+.hud-actions { gap: 6px; margin-left: auto; }
+.tool.icon { padding: 5px; border-radius: 6px; background: rgb(10 16 13 / 45%); backdrop-filter: blur(6px); }
 .tool { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; cursor: pointer; background: transparent;
   color: #cfe0d4; font-size: 12px; font-weight: 550; text-shadow: inherit; }
 .tool:hover, .run:hover, .session:hover { color: var(--aw-color-primary); }

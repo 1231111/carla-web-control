@@ -6,7 +6,7 @@ import { computed, onMounted, ref } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
-  AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
+  AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
 } from '../../../shared/components'
 import { useScenariosStore, scenarioStatusLabel } from '../stores/scenarios'
 import { api } from '../../../api'
@@ -15,6 +15,28 @@ import type { OptionItem, TableColumnItem } from '../../../shared/components'
 
 const store = useScenariosStore()
 const nativeSelected = computed(() => store.selected?.snapshotSchemaVersion === 'carla-native-bind-existing/1.0')
+const archivedSelected = computed(() => store.selected?.status === 'archived')
+/** 跨页必须带上选中场景，否则工作站/编辑器只能打开默认草稿，用户还要重选一遍。 */
+const workstationTarget = computed(() => ({
+  path: '/', query: { scenarioId: store.selected?.id ?? '' },
+}))
+const editorTarget = computed(() => ({
+  path: '/scenario-editor', query: { scenarioId: store.selected?.id ?? '' },
+}))
+const hasFilter = computed(() =>
+  !!(store.search.trim() || projectFilter.value || statusFilter.value))
+function clearFilters(): void {
+  store.search = ''
+  if (projectFilter.value || statusFilter.value) {
+    projectFilter.value = statusFilter.value = null
+    void loadScenarios()
+  }
+}
+function engineLabel(engine: string): string {
+  if (/^carla$/i.test(engine)) return 'CARLA'
+  if (/^demo$/i.test(engine)) return '演示（未接引擎）'
+  return engine || '未知'
+}
 const projects = ref<Project[]>([])
 const projectFilter = ref<string | null>(null)
 const statusFilter = ref<string | null>(null)
@@ -55,7 +77,7 @@ const rows = computed(() =>
     projectName: projectNameOf(s.projectId),
     statusLabel: scenarioStatusLabel(s.status),
     version: `v${s.version}`,
-    engine: s.engine,
+    engine: engineLabel(s.engine),
   })),
 )
 
@@ -129,13 +151,16 @@ onMounted(refresh)
 </script>
 
 <template>
-  <AdminPageContainer title="场景库" subtitle="按项目和发布状态筛选场景，选中场景后可管理归属或编辑草稿">
+  <AdminPageContainer title="场景库" subtitle="选一个现成场景去工作站配置，或去场景编辑自己出题">
+    <template #header-actions>
+      <RouterLink class="primary-link" to="/scenario-editor" data-testid="scenarios-new-editor">去场景编辑出题</RouterLink>
+    </template>
     <AwPanel title="场景列表" data-testid="scenarios-panel">
       <template #header-actions>
         <AwButton data-testid="scenarios-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
       </template>
       <div class="p16-toolbar">
-        <AwInput v-model="store.search" placeholder="搜索名称 / 编码" aria-label="搜索场景" />
+        <AwInput v-model="store.search" placeholder="搜索名称 / 编码 / 地图 / 标签" aria-label="搜索场景" />
         <AwSelect
           v-model="projectFilter"
           :options="projectOptions"
@@ -157,9 +182,15 @@ onMounted(refresh)
           :disabled="store.loading"
           @change="loadScenarios"
         />
-        <span v-if="!store.loading && !store.error" class="p16-hint">共 {{ rows.length }} 个场景</span>
+        <AwButton v-if="hasFilter" text data-testid="scenarios-clear-filters" @click="clearFilters">清除筛选</AwButton>
+        <span v-if="!store.loading && !store.error" class="p16-hint">
+          {{ hasFilter ? `筛选后 ${rows.length} 个` : `共 ${rows.length} 个场景` }}
+        </span>
       </div>
-      <p v-if="store.error" class="p16-error" role="alert" data-testid="scenarios-error">{{ store.error }}</p>
+      <p v-if="store.error" class="p16-error" role="alert" data-testid="scenarios-error">
+        场景加载失败：{{ store.error }}
+        <AwButton text data-testid="scenarios-retry" :loading="store.loading" @click="refresh">重试</AwButton>
+      </p>
       <p v-else-if="notice" role="status" class="p16-hint">{{ notice }}</p>
       <AwTable
         :columns="columns"
@@ -171,14 +202,25 @@ onMounted(refresh)
         highlight-current-row
         :current-row-key="store.selectedId ?? undefined"
         aria-label="选择场景查看详情"
-        :empty-text="store.error ? '场景加载失败' : store.search ? '没有匹配的场景' : '暂无场景'"
+        :empty-text="store.error ? '场景加载失败' : hasFilter ? '没有匹配的场景' : '暂无场景'"
         @row-click="selectRow"
       />
+      <!-- AwEmpty 的 actions 槽当前不渲染（共享组件问题），下一步操作放同级行。 -->
+      <div v-if="!store.loading && !store.error && rows.length === 0" data-testid="scenarios-empty">
+        <AwEmpty :description="hasFilter ? '当前搜索/筛选下没有场景' : '场景库还是空的'" />
+        <div class="empty-actions">
+          <AwButton v-if="hasFilter" variant="primary" data-testid="scenarios-empty-clear" @click="clearFilters">清除筛选看全部</AwButton>
+          <RouterLink v-else class="primary-link" to="/scenario-editor" data-testid="scenarios-empty-editor">去场景编辑出题</RouterLink>
+        </div>
+      </div>
+      <p v-else-if="!store.loading && !store.error && rows.length && !store.selected" class="p16-hint" data-testid="scenarios-pick-hint">
+        点选一行场景后，可带它去工作站配置或打开编辑。
+      </p>
     </AwPanel>
 
     <AwPanel v-if="store.selected && rows.some(row => row.id === store.selectedId)" class="scenario-detail" title="场景详情" data-testid="scenarios-detail">
       <template #header-actions>
-        <AwButton variant="primary" data-testid="scenarios-assign" @click="openAssign">归属 / 状态管理</AwButton>
+        <AwButton data-testid="scenarios-assign" @click="openAssign">归属 / 状态管理</AwButton>
       </template>
       <div class="scenario-summary">
         <strong>{{ store.selected.name }}</strong>
@@ -190,11 +232,26 @@ onMounted(refresh)
         <span>编码 {{ store.selected.code || '—' }}</span>
         <span>版本 v{{ store.selected.version }}</span>
       </div>
-      <p>引用资源 {{ store.selected.resourceIds?.join(', ') || '无' }}</p>
+      <p class="p16-hint">
+        引用资源 {{ store.selected.resourceIds?.length ? `${store.selected.resourceIds.length} 项（${store.selected.resourceIds.join(', ')}）` : '无' }}
+      </p>
       <div class="p16-actions">
-        <a v-if="!nativeSelected" href="/scenario-editor" target="_blank" rel="noopener" data-testid="scenarios-open-workstation">编辑场景草稿</a>
+        <RouterLink
+          v-if="!archivedSelected"
+          class="primary-link"
+          :to="workstationTarget"
+          data-testid="scenarios-to-workstation"
+        >用此场景去工作站配置</RouterLink>
+        <span v-else class="p16-hint" data-testid="scenarios-archived-note">
+          已归档场景不进入测试；先在「归属 / 状态管理」改回草稿或已发布。
+        </span>
+        <RouterLink
+          v-if="!nativeSelected"
+          class="secondary-link"
+          :to="editorTarget"
+          data-testid="scenarios-open-workstation"
+        >编辑此场景</RouterLink>
         <span v-else class="p16-hint" data-testid="native-scene-readonly">原生场景记录真实世界约束，仅供 Run 准备与执行，不进入草稿编辑器。</span>
-        <RouterLink to="/">观察真实仿真会话</RouterLink>
       </div>
     </AwPanel>
 
@@ -241,6 +298,7 @@ onMounted(refresh)
   flex-wrap: wrap;
 }
 .p16-toolbar { margin-bottom: var(--aw-space-md); }
+.empty-actions { display: flex; justify-content: center; gap: var(--aw-space-sm); padding-bottom: var(--aw-space-md); }
 .p16-toolbar .aw-input { width: min(280px, 100%); }
 .p16-toolbar .aw-select { width: min(174px, 100%); }
 .p16-toolbar .p16-hint { margin-left: auto; }
@@ -248,12 +306,24 @@ onMounted(refresh)
 .aw-table :deep(.el-table__row) { cursor: pointer; }
 .p16-actions, .scenario-summary { gap: var(--aw-space-lg); }
 .p16-hint, .scenario-summary span { color: var(--aw-color-text-secondary); font-size: var(--aw-font-size-sm); }
-.p16-actions a {
-  color: var(--aw-color-primary);
+.primary-link, .secondary-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: var(--aw-radius-sm, 6px);
   text-decoration: none;
   font-weight: var(--aw-font-weight-medium);
+  white-space: nowrap;
 }
-.p16-actions a:hover { text-decoration: underline; }
+.primary-link {
+  background: var(--aw-color-primary);
+  color: #fff;
+}
+.secondary-link {
+  color: var(--aw-color-primary);
+  border: 1px solid var(--aw-color-primary);
+}
+.primary-link:hover, .secondary-link:hover { filter: brightness(1.12); }
 .p16-form {
   display: flex;
   flex-direction: column;

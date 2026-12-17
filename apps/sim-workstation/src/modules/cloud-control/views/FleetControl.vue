@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { api, ApiResponseError } from '../../../api'
 import { AwButton, AwPanel } from '../../../shared/components'
-import { checkReadiness, checkRun, injectionLabel, models, states, vehicles, type FleetRun, type Readiness } from '../models/fleet'
+import { checkReadiness, checkRun, fleetStartBlocker, injectionLabel, models, states, vehicles, type FleetRun, type Readiness } from '../models/fleet'
 import FleetReplay from './FleetReplay.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
@@ -13,11 +13,15 @@ const rows = shallowRef<FleetRun[]>([])
 const busy = ref(false), error = ref(''), unavailable = ref(''), uncertain = ref(false), pendingStop = ref(false)
 const config = computed(() => run.value?.simulationSnapshot.executionConfig)
 const terminal = computed(() => run.value?.state === 'STOPPED' || run.value?.state === 'FAILED')
-const canStart = computed(() => {
-  const r = run.value, w = world.value, s = r?.simulationSnapshot
-  return !busy.value && !uncertain.value && !error.value && r?.state === 'CREATED' && !r.completedSteps
-    && !!w?.ready && !!s && w.worldId === s.worldId && w.gatewayId === s.gatewayId
-    && w.map.opendriveSha256 === s.map.opendriveSha256 && w.scenarioVersionId === s.scenarioVersionId
+const startBlocker = computed(() => fleetStartBlocker({
+  busy: busy.value, uncertain: uncertain.value, error: error.value,
+  run: run.value, world: world.value, unavailable: unavailable.value,
+}))
+const canStart = computed(() => startBlocker.value === null)
+const runSearch = ref('')
+const visibleRows = computed(() => {
+  const q = runSearch.value.trim().toLocaleLowerCase()
+  return q ? rows.value.filter(r => r.id.toLocaleLowerCase().includes(q) || states[r.state].includes(q)) : rows.value
 })
 const canStop = computed(() => !busy.value && !uncertain.value && !pendingStop.value
   && run.value?.state === 'RUNNING' && run.value.stopRequested !== true)
@@ -112,17 +116,30 @@ watch(() => props.runId, id => { void read(id, !props.reportOnly) }, { immediate
         <p>{{ world.cloudVersion }} · {{ world.policyVersion }}</p>
       </template>
       <p v-else class="muted">{{ unavailable || world?.reason || (busy ? '正在读取服务状态…' : '未接入隔离云控服务') }}</p>
-      <p>BSM 合成注入默认关闭，仅限隔离测试。控制请求经管理服务送至仿真运行时。</p>
+      <p class="muted">BSM 合成注入默认关闭，仅限隔离测试。</p>
+      <p v-if="!world?.ready && !busy" class="next-step" data-testid="fleet-blocked-next">
+        当前不能启动四车闭环。下一步：启动隔离云控服务与空世界后点「刷新服务与记录」；服务就绪前可先在工作站配置四车任务草稿，预检通过后生成待启动 Run。
+      </p>
       <div class="actions">
-        <RouterLink :to="{ path: '/', query: { mode: 'multi-vut' } }">配置四车任务 →</RouterLink>
+        <RouterLink class="primary-link" :to="{ path: '/', query: { mode: 'multi-vut' } }">配置四车任务 →</RouterLink>
+        <label v-if="rows.length">搜索 Run
+          <input v-model="runSearch" type="search" placeholder="Run ID 或状态" aria-label="搜索四车 Run" data-testid="fleet-run-search" />
+        </label>
         <label>四车 Run
-          <select :value="run?.id ?? ''" :disabled="busy || !rows.length || uncertain" aria-label="选择四车 Run"
+          <select :value="run?.id ?? ''" :disabled="busy || !visibleRows.length || uncertain" aria-label="选择四车 Run"
             @change="read(($event.target as HTMLSelectElement).value)">
-            <option value="" disabled>{{ rows.length ? '选择记录' : '暂无记录' }}</option>
-            <option v-for="r in rows" :key="r.id" :value="r.id">{{ states[r.state] }} · {{ r.id }}</option>
+            <option value="" disabled>{{ rows.length ? (visibleRows.length ? '选择记录' : '无匹配记录') : '暂无记录' }}</option>
+            <option v-for="r in visibleRows" :key="r.id" :value="r.id">{{ states[r.state] }} · {{ r.id }}</option>
           </select>
         </label>
+        <span v-if="rows.length" class="muted">{{ visibleRows.length }} / {{ rows.length }} 条</span>
       </div>
+      <p v-if="!rows.length && !busy" class="muted" data-testid="fleet-no-runs">
+        暂无四车 Run。下一步：点「配置四车任务」选项目与四车车型、预检通过后，待启动 Run 会出现在这里。
+      </p>
+      <p v-else-if="rows.length && !visibleRows.length" class="muted">
+        没有匹配的 Run。<button type="button" class="link-button" @click="runSearch = ''">清除搜索</button>
+      </p>
     </AwPanel>
     <div v-if="error" role="alert">{{ error }} <AwButton :disabled="busy" @click="read(run?.id ?? runId, !reportOnly)">重读记录</AwButton></div>
     <p v-if="busy && !run" role="status">正在核对四车运行记录…</p>
@@ -136,6 +153,7 @@ watch(() => props.runId, id => { void read(id, !props.reportOnly) }, { immediate
       <p v-if="uncertain" role="alert">执行结果未知，禁止重复下发，请只读对账。</p>
       <p v-else-if="(pendingStop || run.stopRequested) && !terminal">停止请求已送达，等待回收与世界恢复确认。</p>
       <p v-if="!reportOnly && run.state === 'CREATED'">启动后由仿真运行时独占世界，创建四车并自动执行至计划末步。离开页面不会停止运行。</p>
+      <p v-if="!reportOnly && run.state === 'CREATED' && startBlocker" class="next-step" data-testid="fleet-start-blocker">{{ startBlocker }}</p>
       <div class="actions">
         <template v-if="!reportOnly">
           <AwButton v-if="!terminal" variant="primary" :disabled="!canStart" data-testid="fleet-start" @click="act('start')">启动四车闭环</AwButton>
@@ -157,6 +175,10 @@ watch(() => props.runId, id => { void read(id, !props.reportOnly) }, { immediate
 p { margin: 6px 0; line-height: 1.6; }
 a { color: var(--aw-color-info); }
 .muted { color: var(--aw-color-text-secondary); }
+.primary-link { font-weight: 600; }
+.next-step { color: var(--aw-color-warning); }
+.link-button { background: none; border: 0; padding: 0; color: var(--aw-color-info); cursor: pointer; font: inherit; }
+input[type=search] { max-width: 75vw; padding: 6px; font: inherit; background: var(--aw-color-panel-secondary); color: inherit; border: 1px solid var(--aw-color-border); }
 select { max-width: 75vw; padding: 6px; font: inherit; background: var(--aw-color-panel-secondary); color: inherit; border: 1px solid var(--aw-color-border); }
 [role=alert] { color: var(--aw-color-warning); }
 </style>

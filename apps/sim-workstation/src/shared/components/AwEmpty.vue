@@ -1,6 +1,6 @@
 <template>
   <el-empty :description="description" class="aw-empty" data-testid="aw-empty">
-    <template v-if="$slots.actions" #extra><slot name="actions" /></template>
+    <slot v-if="$slots.actions" name="actions" />
   </el-empty>
 </template>
 

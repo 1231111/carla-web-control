@@ -53,11 +53,11 @@ describe('useScenariosStore', () => {
     expect(store.items.map((s) => s.id)).toEqual(['sc-2'])
   })
 
-  it('filtered：按名字/code 前端搜索', async () => {
+  it('filtered：按名称/编码/分类/标签/地图前端搜索', async () => {
     vi.mocked(api.listScenarios).mockResolvedValueOnce({
       scenarios: [
         fakeScenario({ id: 'sc-1', name: 'Urban Intersection', code: 'urban' }),
-        fakeScenario({ id: 'sc-2', name: 'Highway', code: 'hwy' }),
+        fakeScenario({ id: 'sc-2', name: 'Highway', code: 'hwy', category: 'highway' }),
       ],
     })
     const store = useScenariosStore()
@@ -66,6 +66,10 @@ describe('useScenariosStore', () => {
     expect(store.filtered.map((s) => s.id)).toEqual(['sc-2'])
     store.search = 'urban'
     expect(store.filtered.map((s) => s.id)).toEqual(['sc-1'])
+    store.search = 'town03'
+    expect(store.filtered.map((s) => s.id)).toEqual(['sc-1', 'sc-2'])
+    store.search = 'workstation'
+    expect(store.filtered.map((s) => s.id)).toEqual(['sc-1', 'sc-2'])
   })
 
   it('updateAssignment：归属/状态/资源只传改动字段；失败透传后端字段级原因', async () => {

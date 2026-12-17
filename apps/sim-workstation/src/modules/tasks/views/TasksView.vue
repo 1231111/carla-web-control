@@ -10,9 +10,10 @@ import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import { replayLink, reportLink, retestLink } from '../../dashboard/models/brakeReport'
 import { useRecordSelection } from '../../../app/layout/useRecordSelection'
 import {
-  AwButton, AwDialog, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
+  AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, AwTabs,
   confirmDialog, toast,
 } from '../../../shared/components'
+import type { StatusKind } from '../../../shared/components'
 import {
   useTasksStore, canCancelTask, canRetryTask, canSubmitTask, planStatusLabel,
   runResultLabel, taskStatusLabel, executionTargetLabel,
@@ -44,11 +45,15 @@ const routeProject = computed(() => {
   return typeof id === 'string' && id.trim() && !route?.query.select ? id : null
 })
 const projectFilter = ref<string | null>(routeProject.value)
+const keyword = ref('')
+const statusFilter = ref<string | null>(null)
 const { notice, selectRow, loaded } = useRecordSelection({
   path: '/tasks', label: '测试任务', records: () => store.tasks, select: store.selectTask,
   resetFilters() {
-    const filtered = !!projectFilter.value
+    const filtered = !!projectFilter.value || !!keyword.value || !!statusFilter.value
     projectFilter.value = null
+    keyword.value = ''
+    statusFilter.value = null
     return filtered
   },
   reload: loadFiltered,
@@ -61,6 +66,39 @@ const projectOptions = computed(() => [
 ])
 const projectNameOf = (projectId: string): string =>
   projects.value.find((p) => p.id === projectId)?.name ?? projectId
+
+// 列表内搜索/状态筛选只过滤已加载记录，不发请求、不改变后端状态。
+const statusOptions = [
+  { label: '全部状态', value: '' },
+  ...['draft', 'submitted', 'running', 'paused', 'completed', 'failed', 'cancelled', 'incomplete']
+    .map((status) => ({ label: taskStatusLabel(status), value: status })),
+]
+const filtering = computed(() =>
+  !!projectFilter.value || !!keyword.value.trim() || !!statusFilter.value)
+function clearFilters(): void {
+  keyword.value = ''
+  statusFilter.value = null
+  if (projectFilter.value) {
+    projectFilter.value = null
+    changeProject()
+  }
+}
+const matchesKeyword = (fields: Array<string | null | undefined>): boolean => {
+  const needle = keyword.value.trim().toLowerCase()
+  return !needle || fields.some((f) => f?.toLowerCase().includes(needle))
+}
+/** 状态色如实区分：不完整/暂停为警告，运行中为进行色，不与草稿混同。 */
+function taskStatusKind(status: string): StatusKind {
+  if (status === 'completed') return 'success'
+  if (status === 'failed') return 'danger'
+  if (status === 'incomplete' || status === 'paused') return 'warning'
+  if (status === 'running' || status === 'submitted') return 'primary'
+  return 'info'
+}
+const latestRun = computed(() => {
+  const runs = store.selectedTask?.aggregation.runs ?? []
+  return runs.length ? runs[runs.length - 1] : null
+})
 
 function changeProject() {
   if (route && router && (route.path === '/tasks' || route.path === '/test-plans')) {
@@ -88,7 +126,8 @@ const planColumns: TableColumnItem[] = [
   { prop: 'statusLabel', label: '状态', width: 100 },
 ]
 const planRows = computed(() =>
-  store.plans.filter(p => !projectFilter.value || p.projectId === projectFilter.value).map((p) => ({
+  store.plans.filter(p => (!projectFilter.value || p.projectId === projectFilter.value)
+    && matchesKeyword([p.name, p.id])).map((p) => ({
     id: p.id,
     name: p.name,
     projectName: projectNameOf(p.projectId),
@@ -106,7 +145,9 @@ const taskColumns: TableColumnItem[] = [
   { prop: 'summary', label: 'Run 汇总', width: 260 },
 ]
 const taskRows = computed(() =>
-  store.tasks.filter(t => !projectFilter.value || t.projectId === projectFilter.value).map((t) => ({
+  store.tasks.filter(t => (!projectFilter.value || t.projectId === projectFilter.value)
+    && (!statusFilter.value || t.status === statusFilter.value)
+    && matchesKeyword([t.name, t.id, t.scenarioVersionId, t.algorithmVersionId])).map((t) => ({
     id: t.id,
     name: t.name,
     projectName: projectNameOf(t.projectId),
@@ -244,8 +285,11 @@ function openTaskCreate(): void {
   taskFormScenario.value = null
   taskFormVersion.value = null
   taskVersions.value = []
-  taskFormAlgorithm.value = null
-  taskFormAlgorithmVersion.value = ''
+  // 算法中心「绑定任务」带 algorithmId 跳转时预选该算法版本。
+  taskFormAlgorithm.value = typeof route?.query.algorithmId === 'string'
+    ? route.query.algorithmId : null
+  taskFormAlgorithmVersion.value = typeof route?.query.algorithmVersion === 'string'
+    ? route.query.algorithmVersion : ''
   taskFormPlan.value = null
   taskFormNpc.value = 8
   taskFormSeed.value = 42
@@ -395,6 +439,8 @@ async function loadFiltered(): Promise<void> {
 }
 
 watch([() => props.section, currentSection], () => {
+  keyword.value = ''
+  statusFilter.value = null
   store.selectPlan(null)
   store.selectTask(null)
   planDialogOpen.value = false
@@ -426,6 +472,21 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           :disabled="refreshing"
           @change="changeProject"
         />
+        <AwInput
+          v-model="keyword"
+          :placeholder="currentSection === 'tasks' ? '搜索任务名称 / ID' : '搜索计划名称 / ID'"
+          :aria-label="currentSection === 'tasks' ? '搜索测试任务' : '搜索测试计划'"
+          data-testid="tasks-keyword"
+        />
+        <AwSelect
+          v-if="currentSection === 'tasks'"
+          v-model="statusFilter"
+          :options="statusOptions"
+          placeholder="全部状态"
+          aria-label="按任务状态过滤"
+          data-testid="tasks-status-filter"
+        />
+        <AwButton v-if="filtering" data-testid="tasks-clear-filters" @click="clearFilters">清除筛选</AwButton>
         <RouterLink v-if="router" :to="{ path: '/projects', query: projectFilter ? { projectId: projectFilter } : {} }" data-testid="tasks-projects">管理项目</RouterLink>
         <AwButton data-testid="tasks-refresh" :loading="refreshing" @click="refresh">刷新</AwButton>
         <AwButton v-if="currentSection === 'tasks'" class="new-record" variant="primary" data-testid="tasks-new" @click="openTaskCreate">新建任务</AwButton>
@@ -437,7 +498,11 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
       <template v-if="currentSection === 'tasks'">
         <p v-if="notice && !store.error" class="p16-hint" role="status">{{ notice }}</p>
         <AwPanel title="测试任务列表" data-testid="tasks-panel">
+          <p v-if="!refreshing && store.tasks.length" class="p16-hint" data-testid="tasks-count">
+            显示 {{ taskRows.length }} / 共 {{ store.tasks.length }} 个任务，点击一行查看详情与下一步操作
+          </p>
           <AwTable
+            v-if="refreshing || taskRows.length"
             :columns="taskColumns"
             :data="taskRows"
             :loading="refreshing"
@@ -450,11 +515,21 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             :empty-text="store.error ? '任务加载失败' : '暂无测试任务'"
             @row-click="selectRow"
           />
+          <AwEmpty
+            v-else
+            :description="store.error ? '任务加载失败' : filtering ? '没有匹配的测试任务' : '暂无测试任务'"
+            data-testid="tasks-empty"
+           />
+          <div class="empty-actions">
+              <AwButton v-if="store.error" data-testid="tasks-empty-retry" @click="refresh">重新加载</AwButton>
+              <AwButton v-else-if="filtering" data-testid="tasks-empty-clear" @click="clearFilters">清除筛选</AwButton>
+              <AwButton v-else variant="primary" data-testid="tasks-empty-new" @click="openTaskCreate">新建任务</AwButton>
+            </div>
         </AwPanel>
 
         <AwPanel v-if="store.selectedTask" :title="store.selectedTask.name" :subtitle="projectNameOf(store.selectedTask.projectId)" data-testid="tasks-detail">
           <template #header-actions>
-            <AwStatusTag :status="store.selectedTask.status === 'completed' ? 'success' : store.selectedTask.status === 'failed' ? 'danger' : 'info'" :label="taskStatusLabel(store.selectedTask.status)" />
+            <AwStatusTag :status="taskStatusKind(store.selectedTask.status)" :label="taskStatusLabel(store.selectedTask.status)" />
             <AwButton data-testid="tasks-refresh-one" @click="onRefreshTask">刷新状态</AwButton>
           </template>
           <dl class="task-parameters">
@@ -498,6 +573,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
                 {{ run.runId }} · {{ run.state }} · {{ run.dataStatus }} · {{ runResultLabel(run) }}
                 <template v-if="router && run.runId && fleet">
                   <RouterLink :to="{ path: '/reports', query: { mode: 'multi-vut', runId: run.runId } }">四车报告</RouterLink>
+                  <RouterLink :to="{ path: '/data-center', query: { runId: run.runId } }">原始数据</RouterLink>
                   <RouterLink :to="{ path: '/cloud-control', query: { runId: run.runId } }">云控回放</RouterLink>
                 </template>
                 <template v-else-if="router && run.runId">
@@ -539,6 +615,20 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
               重试
             </AwButton>
             </template>
+            <template v-if="router && latestRun?.runId">
+              <RouterLink
+                class="next-step"
+                data-testid="task-next-report"
+                :to="fleet
+                  ? { path: '/reports', query: { mode: 'multi-vut', runId: latestRun.runId } }
+                  : reportLink(latestRun.runId)"
+              >查看测评报告 · {{ latestRun.runId }} →</RouterLink>
+              <RouterLink
+                class="next-step"
+                data-testid="task-next-data"
+                :to="{ path: '/data-center', query: { runId: latestRun.runId } }"
+              >查看原始数据 →</RouterLink>
+            </template>
           </div>
           <p v-if="store.preflightError" class="p16-error" role="alert" data-testid="task-preflight-error">{{ store.preflightError }}</p>
           <section v-if="store.fleetSnapshot && store.fleetSnapshot.taskId === store.selectedTask.id" class="p16-preflight">
@@ -561,13 +651,27 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
       <template v-else>
         <AwPanel title="测试计划列表" data-testid="plans-panel">
           <AwTable
+            v-if="store.loading || planRows.length"
             :columns="planColumns"
             :data="planRows"
             :loading="store.loading"
             row-key="id"
+            highlight-current-row
+            :current-row-key="store.selectedPlanId ?? undefined"
+            aria-label="选择测试计划查看详情"
             empty-text="暂无测试计划"
             @row-click="(row) => store.selectPlan(String(row.id))"
           />
+          <AwEmpty
+            v-else
+            :description="store.error ? '测试计划加载失败' : filtering ? '没有匹配的测试计划' : '暂无测试计划'"
+            data-testid="plans-empty"
+           />
+          <div class="empty-actions">
+              <AwButton v-if="store.error" data-testid="plans-empty-retry" @click="refresh">重新加载</AwButton>
+              <AwButton v-else-if="filtering" data-testid="plans-empty-clear" @click="clearFilters">清除筛选</AwButton>
+              <AwButton v-else variant="primary" data-testid="plans-empty-new" @click="openPlanCreate">新建计划</AwButton>
+            </div>
         </AwPanel>
 
         <AwPanel v-if="store.selectedPlan" title="测试计划详情" data-testid="plans-detail">
@@ -695,6 +799,8 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
   flex-wrap: wrap;
 }
 .p16-toolbar .aw-select { width: min(210px, 100%); }
+.p16-toolbar .aw-input { width: min(220px, 100%); }
+.p16-actions .next-step { font-weight: 600; }
 .p16-tab-body a { color: var(--aw-color-info); margin-inline: 5px; }
 .p16-tab-body a:hover { text-decoration: underline; }
 .p16-toolbar .aw-button.new-record { margin-left: auto; }
@@ -742,4 +848,5 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
 }
 .p16-preflight { margin-top: var(--aw-space-lg); padding-top: var(--aw-space-md); border-top: 1px solid var(--aw-color-border); font-size: var(--aw-font-size-md); overflow-wrap: anywhere; }
 .p16-preflight h3 { font-size: var(--aw-font-size-lg); }
+.empty-actions { display: flex; justify-content: center; gap: var(--aw-space-sm); padding-bottom: var(--aw-space-md); flex-wrap: wrap; }
 </style>

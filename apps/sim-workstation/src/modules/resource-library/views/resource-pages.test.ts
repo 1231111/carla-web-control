@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
 import { api } from '../../../api'
 import { fakeManagedResource, fakeResourceDetail } from '../../../test-helpers'
@@ -266,5 +267,64 @@ describe('车辆物理参数登记', () => {
     await flushPromises()
     expect(api.importResource).not.toHaveBeenCalled()
     wrapper.unmount()
+  })
+})
+
+describe('搜索、空状态与跨页上下文', () => {
+  async function setupRouted(url: string) {
+    const router = createRouter({ history: createMemoryHistory(), routes: [
+      { path: '/resource-library', component: ResourceLibraryView },
+      { path: '/', component: { template: '<div />' } },
+    ] })
+    await router.push(url)
+    const wrapper = mount(ResourceLibraryView, {
+      global: { plugins: [createPinia(), router, ElementPlus] },
+    })
+    await flushPromises()
+    return { router, wrapper }
+  }
+
+  it('搜索过滤名称/能力，无结果给清除搜索下一步，计数如实', async () => {
+    const { wrapper } = await setupRouted('/resource-library')
+    const search = wrapper.get('input[aria-label="搜索资源"]')
+    await search.setValue('传感器B')
+    expect(wrapper.get('[data-testid="resources-panel"]').text()).toContain('筛选后 1 项')
+    expect(wrapper.get('[data-testid="resources-panel"]').text()).not.toContain('车辆A')
+    await search.setValue('不存在的东西')
+    expect(wrapper.get('[data-testid="resources-empty"]').text()).toContain('没有匹配的资源')
+    await wrapper.get('[data-testid="resources-empty-clear"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="resources-panel"]').text()).toContain('车辆A')
+    expect(wrapper.get('[data-testid="resources-pick-hint"]').text()).toContain('点选一行')
+    wrapper.unmount()
+  })
+
+  it('深链 select 定位资源，详情主操作带 resourceId 去工作站；页签写回 URL', async () => {
+    vi.mocked(api.getResource).mockResolvedValue(fakeResourceDetail({ ...sensor }))
+    const { router, wrapper } = await setupRouted('/resource-library?select=sensor-b')
+    expect(wrapper.get('[data-testid="resources-detail"]').text()).toContain('传感器B')
+    expect(wrapper.get('[data-testid="resources-detail-workstation"]').attributes('href'))
+      .toBe('/?resourceId=sensor-b&resourceType=sensor')
+    await wrapper.findAll('.el-tabs__item')[1].trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.query.tab).toBe('vehicle')
+    expect(wrapper.get('[data-testid="resources-to-workstation"]').attributes('href'))
+      .toBe('/?resourceType=vehicle')
+    expect(wrapper.find('[data-testid="resources-new"]').exists()).toBe(false)
+    wrapper.unmount()
+  })
+
+  it('深链 select 找不到资源如实提示，不沿用旧详情；空库给新建/导入', async () => {
+    const { wrapper } = await setupRouted('/resource-library?select=missing')
+    expect(wrapper.get('[data-testid="resources-select-notice"]').text()).toContain('未找到对应的资源')
+    expect(wrapper.find('[data-testid="resources-detail"]').exists()).toBe(false)
+    wrapper.unmount()
+    vi.mocked(api.listResources).mockResolvedValue({ resources: [] })
+    const empty = setup()
+    await flushPromises()
+    expect(empty.get('[data-testid="resources-empty"]').text()).toContain('暂无资源')
+    expect(empty.find('[data-testid="resources-empty-new"]').exists()).toBe(true)
+    expect(empty.find('[data-testid="resources-empty-import"]').exists()).toBe(true)
+    empty.unmount()
   })
 })

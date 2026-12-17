@@ -25,6 +25,7 @@ export function algorithmTypeLabel(type: string): string {
 }
 
 export function algorithmProtocolLabel(protocol: string): string {
+  if (protocol === 'process') return '算法进程包'
   if (protocol === 'none') return '无协议（未接入）'
   return protocol.toUpperCase()
 }

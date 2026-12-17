@@ -21,7 +21,7 @@ export const useScenariosStore = defineStore('scenarios-library', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
   const selectedId = ref<string | null>(null)
-  /** 搜索是前端过滤（名字/code），不过滤条件走后端查询参数。 */
+  /** 搜索是前端过滤（名称/编码/分类/标签/地图），项目与状态走后端查询参数。 */
   const search = ref('')
 
   const selected = computed(() => items.value.find((s) => s.id === selectedId.value) ?? null)
@@ -29,8 +29,9 @@ export const useScenariosStore = defineStore('scenarios-library', () => {
   const filtered = computed(() => {
     const q = search.value.trim().toLowerCase()
     if (!q) return items.value
-    return items.value.filter(
-      (s) => s.name.toLowerCase().includes(q) || (s.code ?? '').toLowerCase().includes(q),
+    return items.value.filter((s) =>
+      [s.name, s.code ?? '', s.category ?? '', s.map?.mapId ?? '', ...(s.tags ?? [])]
+        .some((field) => field.toLowerCase().includes(q)),
     )
   })
 

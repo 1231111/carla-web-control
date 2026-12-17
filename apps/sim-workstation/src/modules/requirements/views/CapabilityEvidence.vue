@@ -29,7 +29,13 @@ const levels: Record<string, string> = {
           <dt>引擎应用</dt><dd>{{ entry.engineApplication }}</dd>
           <dt>回读范围</dt><dd>{{ entry.readback }}</dd>
           <dt>限制</dt><dd>{{ entry.limitations.join('。') }}</dd>
-          <dt>产品路径</dt><dd><a :href="entry.productPath">{{ entry.productPath }}</a> · {{ entry.version }}</dd>
+          <dt>产品路径</dt><dd>
+            <RouterLink :to="entry.productPath">进入对应功能页（{{ entry.productPath }}）→</RouterLink> · {{ entry.version }}
+            <template v-if="!frozen">
+              · <RouterLink to="/reports">查看测评报告 →</RouterLink>
+              · <RouterLink to="/data-center">查看证据档案 →</RouterLink>
+            </template>
+          </dd>
         </dl>
       </details>
     </template>

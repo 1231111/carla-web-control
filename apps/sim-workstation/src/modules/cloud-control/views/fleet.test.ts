@@ -12,7 +12,7 @@ import EvaluationView from '../../evaluation/views/EvaluationView.vue'
 import FleetControl from './FleetControl.vue'
 import { trafficTemplate } from '../../simulation/models/trafficPlan'
 import {
-  checkConfig, checkPage, checkPreflight, checkReadiness, checkRun, cloudVersion, conditions, evaluationId, policyVersion, vehicles,
+  checkConfig, checkPage, checkPreflight, checkReadiness, checkRun, cloudVersion, conditions, evaluationId, fleetStartBlocker, policyVersion, vehicles,
   type FleetConfig, type FleetFrame, type FleetReplay, type FleetRun, type FleetSnapshot, type Readiness,
 } from '../models/fleet'
 
@@ -300,5 +300,36 @@ describe('B1140 工作台任务和四车运行回执', () => {
     const other = replay()
     other.report!.vehicles[0].speedRmseMps = 42
     expect(() => checkPage(other, stopped, 0, 25)).toThrow()
+  })
+})
+
+describe('云控阻塞状态给下一步', () => {
+  const base = { busy: false, uncertain: false, error: '', run: created, world: ready }
+  it('就绪且世界一致时可启动，阻塞时逐项说明原因与下一步', () => {
+    expect(fleetStartBlocker(base)).toBeNull()
+    expect(fleetStartBlocker({ ...base, world: { ready: false, reason: '空世界未启动' } }))
+      .toContain('刷新服务与记录')
+    expect(fleetStartBlocker({ ...base, world: { ...ready, worldId: '999' } }))
+      .toContain('重新配置四车任务并预检')
+    expect(fleetStartBlocker({ ...base, run: stopped })).toContain('不能再次启动')
+    expect(fleetStartBlocker({ ...base, uncertain: true })).toContain('只读对账')
+    expect(fleetStartBlocker({ ...base, run: undefined })).toContain('配置四车任务')
+  })
+  it('隔离服务不可达时页面显示阻塞下一步且启动禁用', async () => {
+    vi.mocked(api.fleetReadiness).mockRejectedValueOnce(new Error('服务不可达'))
+    const w = await panel()
+    expect(w.get('[data-testid="fleet-blocked-next"]').text()).toContain('启动隔离云控服务与空世界')
+    expect(w.get('[data-testid="fleet-start-blocker"]').text()).toContain('隔离云控服务未就绪')
+    expect(w.get('[data-testid="fleet-start"]').attributes('disabled')).toBeDefined()
+  })
+  it('无 Run 时空状态指向配置四车任务，Run 可按 ID 搜索', async () => {
+    vi.mocked(api.fleetRuns).mockResolvedValueOnce({ runs: [] })
+    const w = mount(FleetControl, { global: { plugins: [ElementPlus, await router('/cloud-control')] } })
+    wrappers.push(w)
+    await flushPromises()
+    expect(w.get('[data-testid="fleet-no-runs"]').text()).toContain('配置四车任务')
+    const w2 = await panel()
+    await w2.get('[data-testid="fleet-run-search"]').setValue('不存在')
+    expect(w2.text()).toContain('没有匹配的 Run')
   })
 })

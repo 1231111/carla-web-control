@@ -4,11 +4,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { api } from '../../../api'
 import { fakeEvaluation, fakeEvaluationRule, fakeExportJob, fakeMetricDefinition } from '../../../test-helpers'
-import { AwDialog } from '../../../shared/components'
+import { AwDialog, AwInput, AwSelect } from '../../../shared/components'
 import { useEvaluationStore } from '../stores/evaluation'
 import EvaluationView from './EvaluationView.vue'
 import ReportsView from '../../reports/views/ReportsView.vue'
-import { routeLocationKey } from 'vue-router'
+import { createMemoryHistory, createRouter, routeLocationKey } from 'vue-router'
 
 vi.mock('../../../api', () => ({ api: {
   listMetrics: vi.fn(), listEvaluationRules: vi.fn(), listEvaluations: vi.fn(),
@@ -186,6 +186,100 @@ describe('测评报告页（测评已并入页签）', () => {
     expect(api.downloadExport).toHaveBeenCalledWith(job)
     expect(wrapper.find('[data-testid="report-export-notice"]').text()).toContain('缺少某传感器归档')
     expect(wrapper.text()).toContain('不是单条测评版本的导出')
+    wrapper.unmount()
+  })
+})
+
+describe('05 查看成绩：筛选、空状态与跨页上下文', () => {
+  function reportRouter() {
+    return createRouter({
+      history: createMemoryHistory(),
+      routes: ['reports', 'tasks', 'data-center'].map((name) => ({
+        path: '/' + name, component: ReportsView, meta: { module: name },
+      })),
+    })
+  }
+
+  it('报告详情带 runId 进原始数据、带 taskId 回任务，且只有一个刷新入口', async () => {
+    const router = reportRouter()
+    await router.push('/reports')
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({
+      evaluations: [fakeEvaluation({ taskId: 'task-9' })],
+    })
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.findAll('[data-testid="evaluation-refresh"]')).toHaveLength(1)
+    useEvaluationStore().selectEvaluation('eval-1')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="report-next-data"]').attributes('href'))
+      .toBe('/data-center?runId=run-1')
+    expect(wrapper.get('[data-testid="report-back-task"]').attributes('href'))
+      .toBe('/tasks?select=task-9')
+    expect(wrapper.findAll('[data-testid="evaluation-reevaluate"]')).toHaveLength(1)
+    wrapper.unmount()
+  })
+
+  it('关键词与结论筛选只过滤已加载记录，空结果可清除筛选', async () => {
+    const passed = fakeEvaluation({ id: 'eval-a', runId: 'run-alpha', verdict: 'passed' })
+    const failed = fakeEvaluation({ id: 'eval-b', runId: 'run-beta', verdict: 'failed' })
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [passed, failed] })
+    const wrapper = mount(EvaluationView, { props: { section: 'results' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    expect(wrapper.get('[data-testid="evaluation-count"]').text()).toContain('显示 2 / 共 2')
+    const keyword = wrapper.findAllComponents(AwInput)
+      .find((i) => i.props('ariaLabel') === '搜索测评记录')!
+    await keyword.vm.$emit('update:modelValue', 'alpha')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="evaluation-count"]').text()).toContain('显示 1 / 共 2')
+    const verdict = wrapper.findAllComponents(AwSelect)
+      .find((s) => s.props('ariaLabel') === '按总体结论过滤')!
+    await verdict.vm.$emit('update:modelValue', 'failed')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="evaluation-empty"]').text()).toContain('没有匹配的测评记录')
+    await wrapper.get('[data-testid="evaluation-empty-clear"]').trigger('click')
+    await flushPromises()
+    expect(wrapper.get('[data-testid="evaluation-count"]').text()).toContain('显示 2 / 共 2')
+    expect(api.listEvaluations).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
+  it('带 runId 进入但尚未测评：预填测评入口并给对该 Run 测评的下一步', async () => {
+    const router = reportRouter()
+    await router.push('/reports?runId=run-9')
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [] })
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    expect(api.listEvaluations).toHaveBeenCalledWith({ runId: 'run-9' })
+    expect(wrapper.get('[data-testid="evaluation-empty"]').text()).toContain('run-9 尚未测评')
+    expect(wrapper.find('[data-testid="evaluation-empty-evaluate"]').exists()).toBe(true)
+    const runInput = wrapper.findAllComponents(AwInput)
+      .find((i) => i.props('placeholder') === '输入终态 Run ID')!
+    expect(runInput.props('modelValue')).toBe('run-9')
+    expect(wrapper.get('[data-testid="reports-show-all"]').attributes('href')).toBe('/reports')
+    expect(api.evaluateRun).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
+  it('任务汇总可用当前报告的 taskId 一键查询，汇总 Run 可跳报告与原始数据', async () => {
+    const router = reportRouter()
+    await router.push('/reports')
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({
+      evaluations: [fakeEvaluation({ taskId: 'task-9' })],
+    })
+    vi.mocked(api.getTaskEvaluation).mockResolvedValue({
+      taskId: 'task-9', verdict: 'passed', evaluatedRuns: 1, totalRuns: 1,
+      runs: [{ runId: 'run-1', verdict: 'passed', ruleVersion: 'v1', createdAt: '2026-12-01T00:00:00Z' }],
+    } as never)
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation('eval-1')
+    await flushPromises()
+    await wrapper.get('[data-testid="evaluation-task-query-selected"]').trigger('click')
+    await flushPromises()
+    expect(api.getTaskEvaluation).toHaveBeenCalledWith('task-9')
+    const panel = wrapper.get('[data-testid="evaluation-task-panel"]')
+    expect(panel.get('a[href="/reports?runId=run-1"]').text()).toBe('测评报告')
+    expect(panel.get('a[href="/data-center?runId=run-1"]').text()).toBe('原始数据')
     wrapper.unmount()
   })
 })

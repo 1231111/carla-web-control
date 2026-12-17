@@ -3,7 +3,7 @@
   一律标“无法判定”，绝不默认通过。 -->
 <script setup lang="ts">
 import { computed, inject, ref, watch } from 'vue'
-import { routeLocationKey } from 'vue-router'
+import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import CapabilityEvidence from '../../requirements/views/CapabilityEvidence.vue'
 import MassEvidence from '../../resource-library/views/MassEvidence.vue'
 import SensorFaultEvidence from '../../live-engine/components/SensorFaultEvidence.vue'
@@ -27,6 +27,7 @@ import type { TabItem, TableColumnItem } from '../../../shared/components'
 
 const props = defineProps<{ section?: 'results' | 'metrics' | 'rules'; reportMode?: boolean }>()
 const route = inject(routeLocationKey, null)
+const router = inject(routerKey, null)
 const reportRunId = computed(() => props.reportMode && typeof route?.query.runId === 'string'
   ? route.query.runId.trim() : '')
 const fleetReport = computed(() => !!reportRunId.value && route?.query.mode === 'multi-vut')
@@ -45,6 +46,20 @@ const tabs: TabItem[] = [
 
 const evaluateRunId = ref('')
 const taskQueryId = ref('')
+
+// 列表内搜索/结论筛选只过滤已加载记录，不发请求、不改变判定结果。
+const keyword = ref('')
+const verdictFilter = ref<string | null>(null)
+const verdictOptions = [
+  { label: '全部结论', value: '' },
+  ...['passed', 'failed', 'incomplete', 'not_evaluated']
+    .map((verdict) => ({ label: verdictLabel(verdict), value: verdict })),
+]
+const filtering = computed(() => !!keyword.value.trim() || !!verdictFilter.value)
+function clearFilters(): void {
+  keyword.value = ''
+  verdictFilter.value = null
+}
 
 const exporting = ref(false)
 const exportNotice = ref('')
@@ -92,7 +107,10 @@ const evaluationColumns: TableColumnItem[] = [
   { prop: 'createdAt', label: '测评时间', width: 180 },
 ]
 const evaluationRows = computed(() =>
-  store.evaluations.filter(e => !reportRunId.value || reportRunId.value === e.runId).map((e) => ({
+  store.evaluations.filter(e => (!reportRunId.value || reportRunId.value === e.runId)
+    && (!verdictFilter.value || e.verdict === verdictFilter.value)
+    && (!keyword.value.trim() || [e.runId, e.taskId, e.ruleVersion, e.id]
+      .some((f) => f?.toLowerCase().includes(keyword.value.trim().toLowerCase())))).map((e) => ({
     id: e.id,
     runId: e.runId,
     ruleVersion: e.ruleVersion,
@@ -164,6 +182,13 @@ async function doReevaluate(): Promise<void> {
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
   }
+}
+
+async function querySelectedTask(): Promise<void> {
+  const taskId = store.selectedEvaluation?.taskId
+  if (!taskId) return
+  taskQueryId.value = taskId
+  await doTaskQuery()
 }
 
 async function doTaskQuery(): Promise<void> {
@@ -345,8 +370,10 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
   metricDialogOpen.value = false
   ruleDialogOpen.value = false
   metricEditingId.value = null
-  evaluateRunId.value = ''
+  // 从任务带 runId 进入时预填测评入口：无记录时可直接对该 Run 测评，不必重抄 ID。
+  evaluateRunId.value = reportRunId.value
   taskQueryId.value = ''
+  clearFilters()
   exportNotice.value = ''
   if (fleetReport.value) return
   try {
@@ -371,12 +398,28 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
           <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
         </div>
         <AwPanel title="测评记录" data-testid="evaluation-list-panel">
-          <p v-if="reportRunId">筛选 Run {{ reportRunId }} · <a href="/reports">显示全部报告</a></p>
-          <template v-if="props.reportMode" #header-actions>
-            <AwButton data-testid="evaluation-refresh" :loading="store.loading" @click="refreshEvaluations">刷新</AwButton>
-          </template>
+          <p v-if="reportRunId">
+            筛选 Run {{ reportRunId }} ·
+            <RouterLink v-if="router" to="/reports" data-testid="reports-show-all">显示全部报告</RouterLink>
+            <a v-else href="/reports">显示全部报告</a>
+          </p>
+          <div class="p17-toolbar">
+            <AwInput v-model="keyword" placeholder="搜索 Run / 任务 ID" aria-label="搜索测评记录" data-testid="evaluation-keyword" />
+            <AwSelect
+              v-model="verdictFilter"
+              :options="verdictOptions"
+              placeholder="全部结论"
+              aria-label="按总体结论过滤"
+              data-testid="evaluation-verdict-filter"
+            />
+            <AwButton v-if="filtering" data-testid="evaluation-clear-filters" @click="clearFilters">清除筛选</AwButton>
+            <span v-if="!store.loading && store.evaluations.length" class="p17-hint" data-testid="evaluation-count">
+              显示 {{ evaluationRows.length }} / 共 {{ store.evaluations.length }} 条，点击一行查看报告
+            </span>
+          </div>
           <p v-if="store.error" class="p17-error" role="alert">{{ store.error }}</p>
           <AwTable
+            v-if="store.loading || evaluationRows.length"
             :columns="evaluationColumns"
             :data="evaluationRows"
             :loading="store.loading"
@@ -389,6 +432,18 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
             aria-label="选择测评记录查看报告"
             @row-click="(row) => store.selectEvaluation(String(row.id))"
           />
+          <AwEmpty
+            v-else
+            :description="store.error ? '测评记录加载失败' : filtering ? '没有匹配的测评记录'
+              : reportRunId ? `Run ${reportRunId} 尚未测评` : '尚未测评'"
+            data-testid="evaluation-empty"
+           />
+          <div class="empty-actions">
+              <AwButton v-if="store.error" data-testid="evaluation-empty-retry" @click="refreshEvaluations">重新加载</AwButton>
+              <AwButton v-else-if="filtering" data-testid="evaluation-empty-clear" @click="clearFilters">清除筛选</AwButton>
+              <AwButton v-else-if="reportRunId" variant="primary" data-testid="evaluation-empty-evaluate" @click="doEvaluate">对该 Run 测评</AwButton>
+              <RouterLink v-else-if="router" to="/tasks" data-testid="evaluation-empty-tasks">去测试任务查看可测评的 Run →</RouterLink>
+            </div>
         </AwPanel>
 
         <AwPanel v-if="store.selectedEvaluation" title="测评报告" data-testid="evaluation-detail">
@@ -404,6 +459,20 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
             <span class="p17-hint">（规则版本 {{ store.selectedEvaluation.ruleVersion }}；通过 {{ store.selectedEvaluation.counts.passed }} · 不通过 {{ store.selectedEvaluation.counts.failed }} · 无法判定 {{ store.selectedEvaluation.counts.inconclusive }}）</span>
           </p>
           <p>Run：{{ store.selectedEvaluation.runId }} · 任务：{{ store.selectedEvaluation.taskId ?? '未关联' }} · 测评时间：{{ store.selectedEvaluation.createdAt }}</p>
+          <div class="p17-toolbar" data-testid="evaluation-detail-actions">
+            <RouterLink
+              v-if="router"
+              class="next-step"
+              data-testid="report-next-data"
+              :to="{ path: '/data-center', query: { runId: store.selectedEvaluation.runId } }"
+            >查看原始数据 · {{ store.selectedEvaluation.runId }} →</RouterLink>
+            <RouterLink
+              v-if="router && store.selectedEvaluation.taskId"
+              data-testid="report-back-task"
+              :to="{ path: '/tasks', query: { select: store.selectedEvaluation.taskId } }"
+            >回到测试任务 →</RouterLink>
+            <AwButton data-testid="evaluation-reevaluate" @click="doReevaluate">重新测评（新建记录）</AwButton>
+          </div>
           <template v-if="store.selectedEvaluation.emergencyStop">
             <BrakeReport v-if="store.selectedEvaluation.emergencyStop.runId === store.selectedEvaluation.runId"
               :report="store.selectedEvaluation.emergencyStop" />
@@ -439,15 +508,17 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
           <AwTable :columns="[{ prop: 'label', label: '检查项', width: 120 }, { prop: 'status', label: '状态', width: 80 }, { prop: 'detail', label: '说明' }]" :data="completenessRows" row-key="key" />
           <h4>指标明细</h4>
           <AwTable :columns="resultMetricColumns" :data="metricRows" row-key="id" />
-          <div class="p17-toolbar">
-            <AwButton data-testid="evaluation-reevaluate" @click="doReevaluate">重新测评（新建记录）</AwButton>
-          </div>
         </AwPanel>
 
         <AwPanel title="任务级汇总" data-testid="evaluation-task-panel">
           <div class="p17-toolbar">
             <AwInput v-model="taskQueryId" placeholder="输入任务 ID" data-testid="evaluation-task-id" />
             <AwButton data-testid="evaluation-task-query" @click="doTaskQuery">查询汇总</AwButton>
+            <AwButton
+              v-if="store.selectedEvaluation?.taskId"
+              data-testid="evaluation-task-query-selected"
+              @click="querySelectedTask"
+            >查当前报告所属任务 {{ store.selectedEvaluation.taskId }}</AwButton>
           </div>
           <p v-if="store.taskSummary">
             总体结论：
@@ -460,7 +531,19 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
             :data="store.taskSummary.runs.map((r) => ({ id: r.runId, runId: r.runId, verdict: verdictLabel(r.verdict), ruleVersion: r.ruleVersion ?? '—', createdAt: r.createdAt ?? '—' }))"
             row-key="id"
           />
-          <AwEmpty v-else description="输入任务 ID 查询其测评汇总" />
+          <ul v-if="router && store.taskSummary?.runs.length" class="p17-run-links">
+            <li v-for="run in store.taskSummary.runs" :key="run.runId">
+              {{ run.runId }}
+              <RouterLink :to="{ path: '/reports', query: { runId: run.runId } }">测评报告</RouterLink>
+              <RouterLink :to="{ path: '/data-center', query: { runId: run.runId } }">原始数据</RouterLink>
+            </li>
+          </ul>
+          <AwEmpty v-else-if="!store.taskSummary" description="输入任务 ID 查询其测评汇总" />
+         <div v-if="store.selectedEvaluation?.taskId" class="empty-actions">
+              <AwButton data-testid="evaluation-task-empty-query" @click="querySelectedTask">
+                查当前报告所属任务 {{ store.selectedEvaluation.taskId }}
+              </AwButton>
+            </div>
         </AwPanel>
       </template>
 
@@ -470,14 +553,22 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
         </div>
         <AwPanel title="指标定义列表" data-testid="metrics-panel">
           <AwTable
+            v-if="store.loading || metricDefRows.length"
             :columns="metricColumns"
             :data="metricDefRows"
             :loading="store.loading"
             row-key="id"
+            highlight-current-row
+            :current-row-key="store.selectedMetricId ?? undefined"
+            aria-label="选择指标定义查看详情"
             empty-text="暂无指标定义"
             @row-click="(row) => store.selectMetric(String(row.id))"
           />
-          <AwEmpty v-if="!store.loading && metricDefRows.length === 0" description="暂无指标定义" />
+          <AwEmpty v-else :description="store.error ? '指标定义加载失败' : '暂无指标定义'" data-testid="metrics-empty" />
+         <div class="empty-actions">
+              <AwButton v-if="store.error" @click="store.loadMetrics().catch(() => {})">重新加载</AwButton>
+              <AwButton v-else variant="primary" data-testid="metrics-empty-new" @click="openMetricCreate">新建指标</AwButton>
+            </div>
         </AwPanel>
 
         <AwPanel v-if="store.selectedMetric" title="指标详情" data-testid="metrics-detail">
@@ -499,14 +590,22 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
         </div>
         <AwPanel title="规则版本列表" data-testid="rules-panel">
           <AwTable
+            v-if="store.loading || ruleRows.length"
             :columns="ruleColumns"
             :data="ruleRows"
             :loading="store.loading"
             row-key="id"
+            highlight-current-row
+            :current-row-key="store.selectedRuleId ?? undefined"
+            aria-label="选择规则版本查看详情"
             empty-text="暂无规则版本"
             @row-click="(row) => store.selectRule(String(row.id))"
           />
-          <AwEmpty v-if="!store.loading && ruleRows.length === 0" description="暂无规则版本" />
+          <AwEmpty v-else :description="store.error ? '规则版本加载失败' : '暂无规则版本'" data-testid="rules-empty" />
+         <div class="empty-actions">
+              <AwButton v-if="store.error" @click="store.loadRules().catch(() => {})">重新加载</AwButton>
+              <AwButton v-else variant="primary" data-testid="rules-empty-new" @click="openRuleCreate">新建规则版本</AwButton>
+            </div>
         </AwPanel>
 
         <AwPanel v-if="store.selectedRule" title="规则详情" data-testid="rules-detail">
@@ -580,9 +679,13 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
 .report-body [data-testid="evaluation-list-panel"] :deep(.el-table__row) { cursor: pointer; }
 .report-body h4 { margin: var(--aw-space-lg) 0 var(--aw-space-sm); }
 .p17-error { color: var(--aw-color-danger); }
-.p17-toolbar { display: flex; gap: var(--aw-space-md); margin-bottom: var(--aw-space-md); align-items: center; }
+.p17-toolbar { display: flex; gap: var(--aw-space-md); margin-bottom: var(--aw-space-md); align-items: center; flex-wrap: wrap; }
+.p17-toolbar a, .p17-run-links a { color: var(--aw-color-info); margin-inline: 5px; }
+.p17-toolbar a.next-step { font-weight: 600; }
+.p17-run-links { margin: var(--aw-space-sm) 0 0; padding-left: 18px; }
 .p17-hint { color: var(--aw-color-text-secondary); font-size: 12px; }
 .p17-warn { color: var(--aw-color-warning); }
 .p17-form { display: flex; flex-direction: column; gap: var(--aw-space-sm); }
 .p17-form label { font-size: 12px; color: var(--aw-color-text-secondary); }
+.empty-actions { display: flex; justify-content: center; gap: var(--aw-space-sm); padding-bottom: var(--aw-space-md); flex-wrap: wrap; }
 </style>
