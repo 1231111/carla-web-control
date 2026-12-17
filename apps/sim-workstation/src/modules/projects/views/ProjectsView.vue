@@ -149,7 +149,6 @@ onMounted(async () => {
         empty-text="暂无项目"
         @row-click="onRowClick"
       />
-      <AwEmpty v-if="!store.loading && rows.length === 0" description="暂无项目" />
       <p v-if="store.error" class="p16-error" data-testid="projects-error">{{ store.error }}</p>
     </AwPanel>
 
@@ -222,4 +221,6 @@ onMounted(async () => {
 .p16-error {
   color: var(--aw-color-danger);
 }
+.p16-toolbar :deep(.aw-select) { width: 200px; flex: 0 0 auto; }
+.p16-toolbar :deep(.aw-input) { width: 240px; flex: 0 1 auto; }
 </style>

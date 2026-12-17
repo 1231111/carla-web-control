@@ -314,18 +314,19 @@ async function doConfirmCleanup(): Promise<void> {
 </script>
 
 <template>
-  <div data-testid="data-center-page">
+  <div class="p18-page" data-testid="data-center-page">
     <AwPanel title="数据总览（全平台）" data-testid="data-center-overview">
       <p v-if="store.overview">
         共 {{ store.overview.total }} 条编目记录
         <span class="p18-hint">（总大小约 {{ bytesText(store.overview.totalSize) }}；实时 Run：{{ store.overview.liveRun ? `${store.overview.liveRun.runId}（${store.overview.liveRun.state}）` : '无' }}）</span>
       </p>
-      <AwTable
-        :columns="[{ prop: 'category', label: '类别' }, { prop: 'count', label: '数量', width: 100 }]"
-        :data="overviewRows"
-        row-key="id"
-      />
-      <AwEmpty v-if="!store.overview" description="暂无数据" />
+      <div class="p18-metrics">
+        <div v-for="row in overviewRows" :key="row.id" class="p18-metric">
+          <span class="p18-metric-label">{{ row.category }}</span>
+          <strong class="p18-metric-value">{{ row.count }}</strong>
+        </div>
+      </div>
+      <p v-if="!store.overview" class="p18-hint">暂无数据（后端未连接或尚无编目记录）</p>
     </AwPanel>
 
     <AwPanel title="编目查询" data-testid="data-center-catalog">
@@ -336,7 +337,7 @@ async function doConfirmCleanup(): Promise<void> {
         <AwInput v-model="catalogTo" placeholder="结束时间（ISO，可选）" data-testid="data-center-to" />
         <AwButton variant="primary" data-testid="data-center-query" @click="doCatalogQuery">查询</AwButton>
       </div>
-      <AwTable
+      <AwTable size="small"
         :columns="catalogColumns"
         :data="catalogRows"
         :loading="store.loading"
@@ -344,7 +345,6 @@ async function doConfirmCleanup(): Promise<void> {
         empty-text="该范围无记录"
         @row-click="(row) => store.selectEntry(String(row.id))"
       />
-      <AwEmpty v-if="!store.loading && catalogRows.length === 0" description="该范围无记录" />
       <p class="p18-hint">共 {{ store.catalogTotal }} 条（每页 {{ CATALOG_LIMIT }} 条）</p>
       <div class="p18-toolbar">
         <AwButton :disabled="catalogOffset <= 0" data-testid="data-center-prev" @click="catalogPrev">上一页</AwButton>
@@ -365,7 +365,7 @@ async function doConfirmCleanup(): Promise<void> {
       </div>
       <div v-if="store.lineage">
         <p>Run {{ store.lineage.runId }} · 缺失 {{ store.lineage.missingCount }} 环节</p>
-        <AwTable
+        <AwTable size="small"
           :columns="[{ prop: 'label', label: '环节', width: 120 }, { prop: 'status', label: '状态', width: 90 }, { prop: 'detail', label: '说明' }]"
           :data="store.lineage.links.map((l) => ({ id: l.key, label: l.label, status: l.status === 'present' ? '存在' : '缺失', detail: l.detail }))"
           row-key="id"
@@ -385,7 +385,7 @@ async function doConfirmCleanup(): Promise<void> {
         <AwSelect v-model="exportFormat" :options="formatOptions" data-testid="data-center-export-format" />
         <AwButton variant="primary" data-testid="data-center-export-create" @click="doCreateExport">创建导出</AwButton>
       </div>
-      <AwTable
+      <AwTable size="small"
         :columns="exportColumns"
         :data="exportRows"
         :loading="store.loading"
@@ -393,7 +393,6 @@ async function doConfirmCleanup(): Promise<void> {
         empty-text="暂无导出作业"
         @row-click="(row) => store.selectExport(String(row.id))"
       />
-      <AwEmpty v-if="!store.loading && exportRows.length === 0" description="暂无导出作业" />
       <div v-if="store.selectedExport">
         <p>作业 {{ store.selectedExport.id }}：
           <AwStatusTag :status="exportStatus(store.selectedExport.status)" :label="exportStatusLabel(store.selectedExport.status)" />
@@ -411,14 +410,13 @@ async function doConfirmCleanup(): Promise<void> {
       <div class="p18-toolbar">
         <AwButton variant="primary" data-testid="data-center-policy-new" @click="policyDialogOpen = true">新建策略</AwButton>
       </div>
-      <AwTable
+      <AwTable size="small"
         :columns="policyColumns"
         :data="policyRows"
         :loading="store.loading"
         row-key="id"
         empty-text="暂无归档策略"
       />
-      <AwEmpty v-if="!store.loading && policyRows.length === 0" description="暂无归档策略（默认保留 90 天）" />
     </AwPanel>
 
     <AwPanel title="归档清单" data-testid="data-center-archives">
@@ -427,7 +425,7 @@ async function doConfirmCleanup(): Promise<void> {
         <AwButton variant="primary" data-testid="data-center-archive-create" @click="doArchiveRun">归档</AwButton>
         <AwButton :disabled="!store.selectedArchive" data-testid="data-center-archive-delete" @click="doDeleteArchive">删除选中清单</AwButton>
       </div>
-      <AwTable
+      <AwTable size="small"
         :columns="archiveColumns"
         :data="archiveRows"
         :loading="store.loading"
@@ -435,7 +433,6 @@ async function doConfirmCleanup(): Promise<void> {
         empty-text="暂无归档"
         @row-click="(row) => store.selectArchive(String(row.id))"
       />
-      <AwEmpty v-if="!store.loading && archiveRows.length === 0" description="暂无归档" />
       <p class="p18-hint">归档清单只存数据指针与校验和，不复制帧数据；删除清单不动原始记录。</p>
     </AwPanel>
 
@@ -468,7 +465,17 @@ async function doConfirmCleanup(): Promise<void> {
 </template>
 
 <style scoped>
-.p18-toolbar { display: flex; gap: var(--aw-space-md); margin-bottom: var(--aw-space-md); align-items: center; flex-wrap: wrap; }
+.p18-page { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.p18-page :deep(.aw-panel-body) { padding: 10px 14px; }
+.p18-page p { margin: 4px 0 8px; }
+.p18-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.p18-metric { display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  padding: 8px 12px; border-radius: 4px; background: var(--aw-color-panel-secondary); min-width: 0; }
+.p18-metric-label { color: var(--aw-color-text-secondary); font-size: 12px; white-space: nowrap; }
+.p18-metric-value { font-size: 18px; font-variant-numeric: tabular-nums; }
+.p18-toolbar { display: flex; gap: 10px; margin-bottom: 10px; align-items: center; flex-wrap: wrap; }
+.p18-toolbar :deep(.aw-select) { width: 180px; flex: 0 0 auto; }
+.p18-toolbar :deep(.aw-input) { width: 230px; flex: 0 1 auto; }
 .p18-hint { color: var(--aw-color-text-secondary); font-size: 12px; }
 .p18-warn { color: var(--aw-color-warning); }
 .p18-form { display: flex; flex-direction: column; gap: var(--aw-space-sm); }

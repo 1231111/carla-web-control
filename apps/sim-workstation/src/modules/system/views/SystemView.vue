@@ -130,7 +130,7 @@ onMounted(() => {
 
 <template>
   <AdminPageContainer title="系统" subtitle="用户、角色、资源级权限与审计；后端必须校验权限">
-    <AwPanel title="当前身份" data-testid="system-actor">
+    <AwPanel title="当前身份" class="p16-identity" data-testid="system-actor">
       <p>
         当前身份：
         <strong>{{ store.actor ? `${store.actor.name}（${userRoleLabel(store.actor.role)}）` : '默认（种子 admin）' }}</strong>
@@ -165,7 +165,6 @@ onMounted(() => {
         empty-text="暂无用户"
         @row-click="(row) => store.selectUser(String(row.id))"
       />
-      <AwEmpty v-if="!store.loading && userRows.length === 0" description="暂无用户" />
     </AwPanel>
 
     <AwPanel v-if="store.selectedUser" title="用户详情" data-testid="users-detail">
@@ -224,7 +223,6 @@ onMounted(() => {
         row-key="id"
         empty-text="暂无审计日志"
       />
-      <AwEmpty v-if="!store.loading && auditRows.length === 0" description="暂无审计日志" />
     </AwPanel>
     <p v-if="store.error" class="p16-error" data-testid="system-error">{{ store.error }}</p>
 
@@ -280,4 +278,7 @@ onMounted(() => {
   color: var(--aw-color-text-secondary);
   font-size: var(--aw-font-size-sm);
 }
+.p16-toolbar :deep(.aw-select) { width: 200px; flex: 0 0 auto; }
+.p16-toolbar :deep(.aw-input) { width: 240px; flex: 0 1 auto; }
+.p16-identity :deep(.aw-select) { width: 320px; max-width: 100%; }
 </style>

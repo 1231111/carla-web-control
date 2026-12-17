@@ -20,5 +20,9 @@ withDefaults(
 .aw-empty {
   --el-empty-fill-color: var(--aw-color-panel-secondary);
   color: var(--aw-color-text-secondary);
+  padding: 14px 0;
 }
+.aw-empty :deep(.el-empty__image) { width: 72px; }
+.aw-empty :deep(.el-empty__description) { margin-top: 6px; }
+.aw-empty :deep(.el-empty__description p) { font-size: 12px; }
 </style>
