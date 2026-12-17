@@ -19,7 +19,12 @@ import {
   runResultLabel, taskStatusLabel, executionTargetLabel,
 } from '../stores/tasks'
 import { api } from '../../../api'
-import type { Algorithm, Project, ScenarioSummary, TestPlan, TaskExecutionConfig, ExecutionTarget } from '../../../api'
+import type { Algorithm, ManagedResource, Project, ScenarioSummary, TestPlan, TaskExecutionConfig, ExecutionTarget } from '../../../api'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
+import {
+  dynamicsBindingForVehicle, fleetDynamicsBindings, singleDynamicsBinding,
+  type DynamicsBinding,
+} from '../../resource-library/nativeMass'
 import type { ScenarioVersion } from '../../simulation/models/scene'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
 
@@ -38,6 +43,19 @@ const tabs: TabItem[] = [
 const projects = ref<Project[]>([])
 const scenarios = ref<ScenarioSummary[]>([])
 const algorithms = ref<Algorithm[]>([])
+const dynamicsResources = ref<ManagedResource[]>([])
+const dynamicsLoading = ref(false)
+async function loadDynamicsResources(): Promise<void> {
+  dynamicsLoading.value = true
+  try { dynamicsResources.value = (await api.listResources('vehicle')).resources }
+  catch (e) { toast.error(e instanceof Error ? e.message : String(e)) }
+  finally { dynamicsLoading.value = false }
+}
+const selectedDynamicsBinding = computed(() => dynamicsBindingForVehicle(
+  store.selectedTask?.executionConfig as Record<string, unknown> | undefined))
+const selectedFleetBindings = computed(() => fleetDynamicsBindings(
+  store.selectedTask?.executionConfig as Record<string, unknown> | undefined)
+  .filter(row => row.resourceVersion))
 const route = inject(routeLocationKey, null)
 const router = inject(routerKey, null)
 const routeProject = computed(() => {
@@ -166,9 +184,20 @@ const planFormName = ref('')
 const planFormCases = ref('')
 const planFormStatus = ref<string | null>(null)
 const planSaving = ref(false)
+const planFormDynamics = ref<DynamicsBinding | null>(null)
+/** 打开编辑时的统一档案；未改动时保留各用例自己的冻结绑定，不静默覆盖。 */
+const planFormDynamicsInitial = ref<DynamicsBinding | null>(null)
+// ---- 计划生成任务 ----
+const generateOpen = ref(false)
+const generateMode = ref<'per-case' | 'unified'>('per-case')
+const generateDynamics = ref<DynamicsBinding | null>(null)
+const generating = ref(false)
 
 // ---- 任务表单 ----
 const taskDialogOpen = ref(false)
+const taskEditingId = ref<string | null>(null)
+const taskEditingUpdatedAt = ref<string | null>(null)
+const taskFormDynamics = ref<DynamicsBinding | null>(null)
 const taskSaving = ref(false)
 const taskFormProject = ref<string | null>(null)
 const taskFormName = ref('')
@@ -179,7 +208,8 @@ const taskFormAlgorithm = ref<string | null>(null)
 const taskFormAlgorithmVersion = ref('')
 const taskFormPlan = ref<string | null>(null)
 const availablePlans = computed(() => store.plans.filter(p => p.projectId === taskFormProject.value))
-watch(taskFormProject, () => { taskFormPlan.value = null })
+let openingTaskForm = false
+watch(taskFormProject, () => { if (!openingTaskForm) taskFormPlan.value = null }, { flush: 'sync' })
 const taskFormNpc = ref<number | ''>(8)
 const taskFormSeed = ref<number | ''>(42)
 const taskFormTimeScale = ref<number | ''>(1)
@@ -220,6 +250,9 @@ function openPlanCreate(): void {
   planFormName.value = ''
   planFormCases.value = '[]'
   planFormStatus.value = null
+  planFormDynamics.value = null
+  planFormDynamicsInitial.value = null
+  void loadDynamicsResources()
   planDialogOpen.value = true
 }
 function openPlanEdit(): void {
@@ -230,6 +263,10 @@ function openPlanEdit(): void {
   planFormName.value = p.name
   planFormCases.value = JSON.stringify(p.cases, null, 2)
   planFormStatus.value = p.status
+  planFormDynamics.value = dynamicsBindingForVehicle(
+    p.cases[0] as unknown as Record<string, unknown> | undefined)
+  planFormDynamicsInitial.value = planFormDynamics.value
+  void loadDynamicsResources()
   planDialogOpen.value = true
 }
 async function savePlan(): Promise<void> {
@@ -238,12 +275,28 @@ async function savePlan(): Promise<void> {
     if (cases !== null) toast.error('用例：必须是 JSON 数组')
     return
   }
+  if (cases.length && !planFormDynamics.value) {
+    toast.error('未绑定动力学档案：计划用例必须统一绑定动力学档案（冻结版本）后才能保存')
+    return
+  }
+  const dynamicsUnchanged = !!planEditingId.value
+    && planFormDynamics.value?.id === planFormDynamicsInitial.value?.id
+    && planFormDynamics.value?.version === planFormDynamicsInitial.value?.version
+  const boundCases = (cases as TestPlan['cases']).map(item => {
+    if (!planFormDynamics.value) return item
+    // 编辑且未改统一档案：已绑定用例保留各自冻结版本，只补齐未绑定用例。
+    if (dynamicsUnchanged
+      && dynamicsBindingForVehicle(item as unknown as Record<string, unknown>)) return item
+    return { ...item, dynamicsBinding: singleDynamicsBinding(planFormDynamics.value),
+      resourceVersions: [planFormDynamics.value],
+      resourceIds: [...new Set([...(item.resourceIds ?? []), planFormDynamics.value.id])] }
+  })
   planSaving.value = true
   try {
     if (planEditingId.value) {
       await store.updatePlan(planEditingId.value, {
         name: planFormName.value,
-        cases: cases as TestPlan['cases'],
+        cases: boundCases,
         status: planFormStatus.value ?? undefined,
       })
       toast.success('测试计划已更新')
@@ -255,7 +308,7 @@ async function savePlan(): Promise<void> {
       await store.createPlan({
         projectId: planFormProject.value,
         name: planFormName.value,
-        cases: cases as TestPlan['cases'],
+        cases: boundCases,
       })
       toast.success('测试计划已创建')
     }
@@ -279,7 +332,57 @@ async function deletePlan(): Promise<void> {
   }
 }
 
+function openGenerate(): void {
+  const plan = store.selectedPlan
+  if (!plan) return
+  if (!plan.cases.length) { toast.error('该计划暂无用例，无法生成任务'); return }
+  const caseBinding = (item: TestPlan['cases'][number]) =>
+    dynamicsBindingForVehicle(item as unknown as Record<string, unknown>)
+  const allBound = plan.cases.every(item => caseBinding(item))
+  generateMode.value = allBound ? 'per-case' : 'unified'
+  generateDynamics.value = plan.cases[0] ? caseBinding(plan.cases[0]) : null
+  void loadDynamicsResources()
+  generateOpen.value = true
+}
+async function generateTasks(): Promise<void> {
+  const plan = store.selectedPlan
+  if (!plan || generating.value) return
+  const caseBindings = plan.cases.map(item =>
+    dynamicsBindingForVehicle(item as unknown as Record<string, unknown>))
+  if (generateMode.value === 'per-case' && caseBindings.some(binding => !binding)) {
+    toast.error('未绑定动力学档案：每个生成任务都必须冻结绑定动力学档案，请选统一档案或补齐用例绑定')
+    return
+  }
+  if (generateMode.value === 'unified' && !generateDynamics.value) {
+    toast.error('未绑定动力学档案：请选择统一动力学档案（冻结版本）后再生成')
+    return
+  }
+  generating.value = true
+  try {
+    // 后端生成全有或全无；继承顺序 模板 < 用例 executionConfig < 用例绑定，
+    // 因此统一档案只补齐未绑定用例，已绑定的用例保留其冻结版本。
+    const result = await store.generateTasksFromPlan(plan.id, {
+      executionConfig: {
+        executionTarget: 'carla-gateway', mode: 'single-ai',
+        ...(generateMode.value === 'unified' && generateDynamics.value ? {
+          dynamicsBinding: singleDynamicsBinding(generateDynamics.value),
+          resourceVersions: [generateDynamics.value],
+        } : {}),
+      },
+    })
+    toast.success(`已由计划生成 ${result.count} 个测试任务（动力学档案冻结绑定）`)
+    generateOpen.value = false
+  } catch (e) {
+    toast.error(`计划生成失败（未生成任务）：${e instanceof Error ? e.message : String(e)}`)
+  } finally { generating.value = false }
+}
+
 function openTaskCreate(): void {
+  openingTaskForm = true
+  taskEditingId.value = null
+  taskEditingUpdatedAt.value = null
+  taskFormDynamics.value = null
+  void loadDynamicsResources()
   taskFormProject.value = projectFilter.value || null
   taskFormName.value = ''
   taskFormScenario.value = null
@@ -298,6 +401,42 @@ function openTaskCreate(): void {
   taskFormEvaluation.value = ''
   taskFormTarget.value = 'carla-gateway'
   scenarioVersionSequence++
+  openingTaskForm = false
+  taskDialogOpen.value = true
+}
+function openTaskEdit(): void {
+  const task = store.selectedTask
+  if (!task) return
+  if (task.status !== 'draft' || task.runIds.length) {
+    toast.error('仅草稿且未运行的任务可编辑；已提交/运行中的任务绑定已冻结，请另建任务')
+    return
+  }
+  openingTaskForm = true
+  taskEditingId.value = task.id
+  taskEditingUpdatedAt.value = task.updatedAt
+  taskFormProject.value = task.projectId
+  taskFormName.value = task.name
+  taskFormScenario.value = task.scenarioId ?? null
+  taskFormVersion.value = task.scenarioVersionId
+  taskVersions.value = []
+  const algorithmRef = task.algorithmVersionId ?? ''
+  const at = algorithmRef.lastIndexOf('@v')
+  taskFormAlgorithm.value = at > 0 ? algorithmRef.slice(0, at) : algorithmRef || null
+  taskFormAlgorithmVersion.value = at > 0 ? algorithmRef.slice(at + 2) : ''
+  taskFormPlan.value = task.testPlanId ?? null
+  const config = task.executionConfig
+  taskFormNpc.value = typeof config.npcCount === 'number' ? config.npcCount : 8
+  taskFormSeed.value = typeof config.seed === 'number' ? config.seed : 42
+  taskFormTimeScale.value = typeof config.timeScale === 'number' ? config.timeScale : 1
+  taskFormDuration.value = typeof config.durationSec === 'number' ? config.durationSec : ''
+  taskFormEvaluation.value = JSON.stringify(task.evaluationConfig ?? {}, null, 2)
+  taskFormTarget.value = 'carla-gateway'
+  taskFormDynamics.value = dynamicsBindingForVehicle(config as Record<string, unknown>)
+  void loadDynamicsResources()
+  if (taskFormScenario.value) void onTaskScenarioChange().then(() => {
+    taskFormVersion.value = task.scenarioVersionId
+  })
+  openingTaskForm = false
   taskDialogOpen.value = true
 }
 async function onTaskScenarioChange(): Promise<void> {
@@ -323,12 +462,25 @@ async function saveTask(): Promise<void> {
     toast.error('scenarioVersionId: 请先选场景，再选已发布版本')
     return
   }
+  if (!taskFormDynamics.value) {
+    toast.error('未绑定动力学档案：正式任务必须绑定动力学档案（冻结版本）后才能保存')
+    return
+  }
   const evaluation = parseJsonField(taskFormEvaluation.value, '测评配置', false)
   if (evaluation === null || Array.isArray(evaluation)) {
     if (evaluation !== null) toast.error('测评配置：必须是 JSON 对象')
     return
   }
-  const executionConfig: TaskExecutionConfig = { executionTarget: taskFormTarget.value }
+  const existingConfig = taskEditingId.value
+    ? store.tasks.find(item => item.id === taskEditingId.value)?.executionConfig : undefined
+  const executionConfig: TaskExecutionConfig = {
+    ...(existingConfig ?? {}), executionTarget: taskFormTarget.value,
+    mode: existingConfig?.mode ?? 'single-ai',
+    dynamicsBinding: singleDynamicsBinding(taskFormDynamics.value),
+    resourceVersions: [taskFormDynamics.value,
+      ...((existingConfig?.resourceVersions ?? []).filter(row => row.type !== 'vehicle'))],
+  }
+  delete executionConfig.dynamicsBindings
   if (taskFormNpc.value !== '') executionConfig.npcCount = taskFormNpc.value
   if (taskFormSeed.value !== '') executionConfig.seed = taskFormSeed.value
   if (taskFormTimeScale.value !== '') executionConfig.timeScale = taskFormTimeScale.value
@@ -340,7 +492,7 @@ async function saveTask(): Promise<void> {
         ? `${taskFormAlgorithm.value}@v${taskFormAlgorithmVersion.value.trim()}`
         : taskFormAlgorithm.value
       : undefined
-    await store.createTask({
+    const input = {
       projectId: taskFormProject.value,
       name: taskFormName.value,
       scenarioVersionId: taskFormVersion.value,
@@ -348,8 +500,15 @@ async function saveTask(): Promise<void> {
       testPlanId: taskFormPlan.value ?? undefined,
       executionConfig,
       evaluationConfig: evaluation as Record<string, unknown>,
-    })
-    toast.success('测试任务已创建（草稿）')
+    }
+    if (taskEditingId.value) {
+      await store.updateTask(taskEditingId.value,
+        { ...input, expectedUpdatedAt: taskEditingUpdatedAt.value ?? undefined })
+      toast.success('测试任务已更新（动力学档案冻结绑定）')
+    } else {
+      await store.createTask(input)
+      toast.success('测试任务已创建（草稿，动力学档案冻结绑定）')
+    }
     taskDialogOpen.value = false
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
@@ -538,6 +697,13 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             <div v-else><dt>算法版本</dt><dd>{{ store.selectedTask.algorithmVersionId ?? '未绑定' }}</dd></div>
             <div data-testid="task-execution-target"><dt>执行目标</dt><dd>{{ executionTargetLabel(store.selectedTask.executionConfig.executionTarget) }}</dd></div>
             <div><dt>所属计划</dt><dd>{{ store.selectedTask.testPlanId ?? '未绑定' }}</dd></div>
+            <div data-testid="task-dynamics-binding"><dt>动力学档案</dt><dd>
+              <template v-if="selectedFleetBindings.length">
+                {{ selectedFleetBindings.map(row => row.vutId + ' 冻结 v' + row.resourceVersion!.version).join(' · ') }}
+              </template>
+              <template v-else-if="selectedDynamicsBinding">冻结绑定 v{{ selectedDynamicsBinding.version }}（档案升版不影响本任务）</template>
+              <template v-else>未绑定（旧任务；正式任务必须绑定动力学档案）</template>
+            </dd></div>
           </dl>
           <TrafficEvidence :plan="store.selectedTask.executionConfig.trafficPlan" :fleet="fleet" />
           <p v-if="fleet" class="p16-hint">
@@ -589,6 +755,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           </div>
           <p v-else>{{ fleet || brakeTest ? '暂无关联 Run，请在工作台显式创建。' : '暂无关联 Run（提交后才会创建 Run）' }}</p>
           <div class="p16-actions">
+            <AwButton v-if="store.selectedTask.status === 'draft' && !store.selectedTask.runIds.length && !fleet" data-testid="tasks-edit" @click="openTaskEdit">编辑任务</AwButton>
             <AwButton data-testid="tasks-preflight" :loading="store.preflightLoading" :disabled="store.preflightLoading" @click="store.preflightSelectedTask">只读预检</AwButton>
             <template v-if="!fleet && !brakeTest">
             <AwButton
@@ -685,6 +852,8 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
             <ul>
               <li v-for="(c, i) in store.selectedPlan.cases" :key="i">
                 场景版本 {{ c.scenarioVersionId }}
+                <span v-if="dynamicsBindingForVehicle(c as unknown as Record<string, unknown>)">· 动力学档案冻结 v{{ dynamicsBindingForVehicle(c as unknown as Record<string, unknown>)!.version }}</span>
+                <span v-else>· 未绑定动力学档案（生成任务前必须绑定）</span>
                 <span v-if="c.resourceIds?.length">· 资源 {{ c.resourceIds.join(', ') }}</span>
               </li>
             </ul>
@@ -692,6 +861,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           <p v-else>暂无用例</p>
           <div class="p16-actions">
             <AwButton data-testid="plans-edit" @click="openPlanEdit">编辑</AwButton>
+            <AwButton variant="primary" data-testid="plans-generate" :disabled="!store.selectedPlan.cases.length" @click="openGenerate">由计划生成任务</AwButton>
             <AwButton variant="danger" data-testid="plans-delete" @click="deletePlan">删除</AwButton>
           </div>
         </AwPanel>
@@ -716,6 +886,9 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         <AwInput v-model="planFormName" placeholder="测试计划名称" />
         <label>用例（JSON 数组；每项 scenarioVersionId 必填，须为已发布版本记录 id）</label>
         <AwInput v-model="planFormCases" type="textarea" placeholder='[{"scenarioVersionId": "..."}]' />
+        <DynamicsProfileSelect :resources="dynamicsResources" :model-value="planFormDynamics"
+          label="统一动力学档案（写入每个用例，冻结版本）" :loading="dynamicsLoading"
+          @update:model-value="planFormDynamics = $event" />
         <template v-if="planEditingId">
           <label>状态（已归档的计划不可改，后端会报 400）</label>
           <AwSelect
@@ -732,7 +905,7 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
 
     <AwDialog
       v-model="taskDialogOpen"
-      title="新建测试任务"
+      :title="taskEditingId ? '编辑测试任务' : '新建测试任务'"
       width="min(680px, 94vw)"
       :confirm-loading="taskSaving"
       @confirm="saveTask"
@@ -773,6 +946,10 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
           :options="availablePlans.map((p) => ({ label: p.name, value: p.id }))"
           placeholder="不绑定计划"
         />
+        <label>动力学档案</label>
+        <DynamicsProfileSelect :resources="dynamicsResources" :model-value="taskFormDynamics"
+          label="动力学档案" :loading="dynamicsLoading"
+          @update:model-value="taskFormDynamics = $event" />
         <label>执行目标</label>
         <AwSelect :model-value="taskFormTarget" :clearable="false" aria-label="测试任务执行目标" data-testid="task-target-select" :options="[{ label: 'CARLA 真实引擎网关', value: 'carla-gateway' }]" @update:model-value="value => { if (value === 'carla-gateway') taskFormTarget = value }" />
         <p class="p16-hint">执行目标固定为 CARLA 真实引擎网关。保存任务不会启动引擎。以下 NPC 数量、种子、时间倍率和时长不会应用到已有原生世界。</p>
@@ -786,6 +963,19 @@ onBeforeUnmount(() => { disposed = true; refreshSequence++; scenarioVersionSeque
         <AwInput v-model="taskFormDuration" type="number" placeholder="计划时长（仿真秒，1–3600，可选）" />
         <label>测评配置（JSON，可选）</label>
         <AwInput v-model="taskFormEvaluation" type="textarea" placeholder="{}" />
+      </div>
+    </AwDialog>
+    <AwDialog v-model="generateOpen" title="由计划生成任务" :confirm-loading="generating" @confirm="generateTasks">
+      <div class="p16-form">
+        <p class="p16-hint">将按计划「{{ store.selectedPlan?.name }}」的 {{ store.selectedPlan?.cases.length }} 个用例逐个创建草稿任务；
+          每个任务冻结绑定动力学档案版本。后端生成全有或全无，失败时不留下半批任务。</p>
+        <label><input v-model="generateMode" type="radio" value="per-case" aria-label="用例各自动力学档案" />
+          用例各自绑定（任一用例未绑定则拦截）</label>
+        <label><input v-model="generateMode" type="radio" value="unified" aria-label="统一动力学档案生成" />
+          统一档案（补齐未绑定用例；已绑定用例保留其冻结版本）</label>
+        <DynamicsProfileSelect v-if="generateMode === 'unified'" :resources="dynamicsResources"
+          :model-value="generateDynamics" label="统一动力学档案" :loading="dynamicsLoading"
+          @update:model-value="generateDynamics = $event" />
       </div>
     </AwDialog>
   </AdminPageContainer>

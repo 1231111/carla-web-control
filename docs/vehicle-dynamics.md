@@ -115,3 +115,37 @@ UTF-8 JSON 文件名相对清单同目录，禁止路径跳转。摘要为原文
 - 曲线以实测时间网格对仿真分段线性插值，不外推。报告显示 RMSE、绝对误差均值、P95、P99、最大值和对应时刻。逐点超过 RMSE 限值只作排查，时间及相邻仿真帧在 JSON 中。原始数据按帧导出，图表遇缺测断线。
 - `numericStatus` 表示数值比对，`status` 包含试验异常和资料完整性。`groups` 保留每组标定、留出结果及留出误差离散度。未签署独立物理和计量证据前，整批 `productionAccepted` 始终为 `false`。`modelPressureKPa`、`originSlipDeg` 不进入实测压力和质心侧偏项。
 - 退出码 0 用于计划生成或完整性核验成功，2 表示检查已归档但生产判定阻塞，1 表示超限、运行或资料错误。命令行用法错误按 argparse 返回 2 且无报告。完整性通过只证明归档与外部登记的摘要一致。
+
+## 统一动力学绑定（2026-12-17）
+
+所有正式入口共用一种绑定形状，写在 `executionConfig.dynamicsBinding`：
+
+```json
+{"schemaVersion": "aw-hil.dynamics-binding/1",
+ "mode": "single | per-vehicle | uniform",
+ "vehicles": [{"vehicleKey": "ego | V1 | V2 | V3 | V4",
+               "resourceId": "<车辆资源 id>", "resourceVersion": 1,
+               "resourceType": "vehicle"}]}
+```
+
+- `single`：单车 AI、工作站任务、制动、交通、传感器故障、计划生成任务、直创原生 Run，只绑 `ego` 一辆。旧 `resourceVersions=[{"type":"vehicle","id":...,"version":...}]` 归一化为同一绑定；`resourceIds` 未版本化引用不能满足正式绑定。
+- `per-vehicle`：云控四车按顺序逐车绑定 V1–V4，可用不同档案/版本；`uniform` 一份档案展开到四车，冻结时保存展开后的逐车形式。
+- 正式入口（声明 `mode` 或含 `brakeTest`/`trafficPlan`/`faults`/`cloudControl`/`bsm`）未绑定时创建即拦截，中文报错。无模式无标记的草稿可暂不绑定（`dynamicsBindingStatus: legacy-unbound`）；历史已存正式任务可读但标记 `formal-unbound-blocked`，提交/预检/初始化/新建四车 Run 均拦截，须重新创建带绑定任务。历史 Run 归档仍可核验读取，报告标 `legacy-unbound`，不伪造应用证据。
+- 计划生成：`POST /api/v1/test-plans/{plan_id}/generate-tasks`，请求模板 `executionConfig` 被每个 case 继承，case 自己的 `executionConfig`/`dynamicsBinding`/`resourceVersions` 优先；`dynamicsBinding` 与 `resourceVersions` 中的车辆项是同一声明的两种写法，高优先级层声明任一种即替换低优先级层的车辆绑定（非车辆资源引用保留），不误报冲突。正式生成任务缺绑定时整批拦截、不创建任何任务，后续失败回滚已创建任务。计划生成暂不支持四车云控任务。
+- 编辑任务：`PUT /api/v1/test-tasks/{task_id}` 与创建同形全量替换，仅草稿且未运行（无 Run）可编辑，正式任务仍须绑定（历史正式未绑定草稿可借此补绑定并重新冻结）；`expectedUpdatedAt` 乐观并发守卫，版本冲突 409；已提交/运行/已产生 Run 与四车云控任务拒绝编辑（409，中文说明），须另建任务。
+- 直创 Run（`POST /api/v1/engine/run`）带 `mode`/`dynamicsBinding`/`resourceVersions`；已采集原生场景的直创属正式入口必须绑定。`start` 时若再声明绑定必须与冻结绑定一致，禁止临时换档案。
+- 冻结快照自包含档案完整配置与摘要；资源历史淘汰不影响已冻结 Run。档案保存升版：配置变化版本 +1、旧版进历史、`expectedVersion` 冲突返回 409、蓝图不可通过升版偷换。
+- 四车初始化在车辆沉降后、交通参与者准备前逐车应用并两帧回读，失败回滚已应用车辆；停止时先清理交通、制动，再逐车恢复回读后销毁。回执在 preparation/cleanup 的 `dynamicsReceipts`（每项带 `vehicleKey`）。单车交通任务先准备交通参与者再应用动力学（准备帧期间 NPC 保持制动），停止先清理交通再恢复。
+- 任务视图字段：`dynamicsBinding`（归一化后）、`dynamicsBindingStatus`（`bound`/`formal-unbound-blocked`/`legacy-unbound`）、必要时 `dynamicsBindingError`。
+
+## 版本能力矩阵与 targetCarlaVersion
+
+档案 `nativePhysics` 可选 `targetCarlaVersion: "1.0" | "0.9.16"`；旧档案无此字段兼容保存，初始化由网关按运行版本裁决。矩阵单一事实源在平台 `dynamics_contract.CAPABILITY_MATRIX`，`GET /api/v1/dynamics/capability-matrix` 输出每参数中文名、单位及两版状态（`supported`/`unsupported`/`needs-verification`）与证据说明；网关侧镜像由平台测试断言一致。
+
+- CARLA 1.0：契约内参数均 `supported`，仍以网关对运行中引擎对象的逐字段预检为准，字段缺失写入前失败、不伪造。
+- CARLA 0.9.16 有代码证据支持的仅 `massKg`、`useAutomaticGears`、`gearChangeTimeS`、`wheels.frictionMultiplier`、`wheels.radiusM`、`wheels.maxHandbrakeTorqueNm`；`wheels.absEnabled` 明确不支持；其余标 `needs-verification`（需真机核验）。
+- 保存声明目标版本时，不支持/需核验参数保守拦截并中文列出。网关初始化二次校验：档案目标版本与运行服务端版本族不一致、或运行版本下参数被矩阵拦截、或声明目标但无法确认运行版本，均在写入前拒绝。回执新增 `targetCarlaVersion`、`carlaServerVersion`。
+
+## 多参数报告
+
+`dynamicsReport`（`aw-hil.dynamics-report/1`）出现在测评记录、数据中心 JSON/PDF 导出、制动报告、四车报告，并可经 `GET /api/v1/dynamics/report/{run_id}` 读取。每车含档案 id/版本/摘要/蓝图/来源/目标版本，`parameters[]` 逐参数（车轮逐位置展开如 `wheels.FL.frictionMultiplier`）给出 `key`、`labelZh`、`unit`、`baseline`（应用前回读）、`target`（冻结档案目标）、`readback`（应用后回读）、`restored`（恢复后回读）及 `applied`/`readbackMatched`/`restoredMatched`。状态：`applied-and-restored`、`legacy-mass-only`（旧质量回执兼容）、`bound-not-applied`、`incomplete`、`legacy-unbound`。旧 `dynamicsReceipts` 字段保留。PDF 字体仅 ASCII，参数用英文 key，中文名在 JSON/API。回读一致只证明引擎配置被写入并读回，不证明实车标定精度；`productionAccepted` 仍为 `false`，真实 CARLA 写入/回读与 0.9.16 字段核验待 GPU 工作站完成。

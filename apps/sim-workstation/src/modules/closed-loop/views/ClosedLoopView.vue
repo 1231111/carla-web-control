@@ -3,17 +3,27 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import { AwButton, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, confirmDialog } from '../../../shared/components'
 import { actionBlockedReason, createClosedLoopMonitor, numberText, runStateLabels, type RunAction } from '../models/runtime'
+import { api, type ManagedResource } from '../../../api'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
+import type { DynamicsBinding } from '../../resource-library/nativeMass'
 
 defineProps<{ embedded?: boolean }>()
 const monitor = createClosedLoopMonitor()
 const { engine, selected, state, scenarios, error, stateError, loading, busy, observedAt, readRttMs,
   report, reportError, reportLoading } = monitor
 const scenarioId = ref(''), npcCount = ref<string | number>(4), seed = ref<string | number>(42), inspectId = ref('')
+const dynamicsResources = ref<ManagedResource[]>([]), dynamicsLoading = ref(false)
+const dynamicsBinding = ref<DynamicsBinding | null>(null)
+async function loadDynamics() {
+  dynamicsLoading.value = true
+  try { dynamicsResources.value = (await api.listResources('vehicle')).resources }
+  catch { dynamicsResources.value = [] } finally { dynamicsLoading.value = false }
+}
 const sourceLabel = computed(() => !engine.value ? '来源未确认' : '真实引擎数据')
 const actionNames: Record<RunAction, string> = { start: '运行', pause: '暂停', resume: '恢复', stop: '停止', retry: '重新校验' }
 const actions: RunAction[] = ['start', 'pause', 'resume', 'stop', 'retry']
 const historyRows = computed(() => (selected.value?.history ?? []).map((h, i) => ({ id: i, state: runStateLabels[h.state] ?? h.state, reason: h.reason, at: h.at })))
-const createBlocked = computed(() => busy.value || !engine.value?.connected || (!!engine.value.runRecord && !['COMPLETED', 'STOPPED', 'FAILED', 'CREATED'].includes(engine.value.runRecord.state)))
+const createBlocked = computed(() => busy.value || !dynamicsBinding.value || !engine.value?.connected || (!!engine.value.runRecord && !['COMPLETED', 'STOPPED', 'FAILED', 'CREATED'].includes(engine.value.runRecord.state)))
 const reportCanRead = computed(() => !!engine.value?.runRecord?.runId && (engine.value.connected || engine.value.adapter === 'carla-gateway'))
 const currentReport = computed(() => report.value && report.value.runId === engine.value?.runRecord?.runId && report.value.source === engine.value?.adapter ? report.value : null)
 
@@ -28,9 +38,9 @@ async function doAction(action: RunAction) {
 async function doCreate() {
   if (createBlocked.value) return
   const agreed = await confirmDialog({ title: '创建并初始化 Run', message: '将绑定选定场景并初始化当前引擎，可能创建车辆及传感器；不会自动开始行驶。是否继续？' })
-  if (agreed) await monitor.createRun(scenarioId.value, Number(npcCount.value), Number(seed.value))
+  if (agreed) await monitor.createRun(scenarioId.value, Number(npcCount.value), Number(seed.value), dynamicsBinding.value)
 }
-onMounted(() => { void monitor.mount() })
+onMounted(() => { void monitor.mount(); void loadDynamics() })
 onUnmounted(() => monitor.dispose())
 </script>
 
@@ -50,6 +60,9 @@ onUnmounted(() => monitor.dispose())
           <label>场景<AwSelect :model-value="scenarioId" :options="scenarios.map(s => ({ label: s.name, value: s.id }))" aria-label="闭环测试场景" @update:model-value="scenarioId = String($event ?? '')" /></label>
           <label>交通车辆数量（0–16）<AwInput v-model="npcCount" type="number" aria-label="闭环交通车辆数量" /></label>
           <label>随机种子<AwInput v-model="seed" type="number" aria-label="闭环随机种子" /></label>
+          <DynamicsProfileSelect :resources="dynamicsResources" :model-value="dynamicsBinding"
+            label="动力学档案（直创 Run 必须绑定）" :loading="dynamicsLoading"
+            @update:model-value="dynamicsBinding = $event" />
           <AwButton variant="primary" :disabled="createBlocked || !scenarioId" :loading="busy" data-testid="closed-loop-create" @click="doCreate">创建并初始化 Run</AwButton>
           <p v-if="!loading && scenarios.length === 0" class="muted">暂无场景，请先到场景库创建并保存。</p>
         </AwPanel>

@@ -70,6 +70,15 @@ def behaviors(plan):
     return result
 
 
+def _only_dynamics_resources(parts, config):
+    """Frozen resources may only be the bound ego dynamics profile row."""
+    rows = parts["resources"]["value"] or []
+    if any(not isinstance(row, dict) or row.get("kind") != "vehicle" for row in rows):
+        return False
+    refs = config.get("resourceVersions") or []
+    return all(isinstance(ref, dict) and ref.get("type") == "vehicle" for ref in refs)
+
+
 def bound_traffic_plan(snapshot):
     if not snapshot:
         return None
@@ -89,9 +98,9 @@ def bound_traffic_plan(snapshot):
              and parts["execution"]["value"]["target"] == config.get("executionTarget") == "carla-gateway"
              and is_native(scene) and scene.get("map", {}).get("opendriveSha256")
              and parts["map"]["value"]["openDriveSha256"] == scene["map"]["opendriveSha256"]
-             and not parts["resources"]["value"] and not config.get("resourceVersions")
+             and _only_dynamics_resources(parts, config)
              and not config.get("resourceIds") and parts["faults"]["value"] is None and "faults" not in config,
-             "必须使用有地图摘要的单车 CARLA 原生任务，不可叠加资源档案或传感器故障")
+             "必须使用有地图摘要的单车 CARLA 原生任务；仅可叠加已绑定的动力学档案，不可叠加其他资源或传感器故障")
     _require(content_hash(plan) == traffic["sha256"] == content_hash(traffic["value"])
              and content_hash(behaviors(plan)) == actions["sha256"] == content_hash(actions["value"])
              and traffic["version"] == actions["version"] == parts["scene"]["version"],
@@ -142,10 +151,19 @@ def _validate_actor(obs, spec, event, *, step=None):
             _require(ctl["brake"] == 1 and ctl["throttle"] == ctl["steer"] == 0, "未确认计划要求的停车制动")
 
 
-def validate_preparation(plan, preparation, start_frame=None, ego_id=None):
+def validate_preparation(plan, preparation, start_frame=None, ego_id=None, dynamics_frames=0):
+    """Traffic preparation precedes dynamics application in single-AI Runs.
+
+    ``dynamics_frames`` is the number of braked dynamics preparation ticks
+    between the traffic preparation frame and the business start frame
+    (0 when no dynamics profile is bound, otherwise 2-4).
+    """
     validate_plan(plan)
+    _require(_integer(dynamics_frames) and dynamics_frames in (0, 2, 3, 4),
+             "动力学准备帧数不符")
     _require(type(preparation) is dict and set(preparation) == {"actors", "frame", "preparationTicks"}
-             and _integer(preparation["frame"]) and (start_frame is None or preparation["frame"] == start_frame)
+             and _integer(preparation["frame"])
+             and (start_frame is None or preparation["frame"] + dynamics_frames == start_frame)
              and _integer(preparation["preparationTicks"], 5, 30) and type(preparation["actors"]) is list
              and len(preparation["actors"]) == len(plan["actors"]), "缺少起始帧或准备步骤")
     seen = {ego_id}
@@ -155,10 +173,11 @@ def validate_preparation(plan, preparation, start_frame=None, ego_id=None):
         seen.add(obs["actorId"])
 
 
-def validate_frame(plan, preparation, frame, step, expected_frame):
+def validate_frame(plan, preparation, frame, step, expected_frame, dynamics_frames=0):
     _require(type(frame) is dict and set(frame) == {"actors", "frame", "step"}
              and _integer(frame["frame"]) and frame["frame"] == expected_frame
-             and _integer(frame["step"], 1) and frame["step"] == step == expected_frame - preparation["frame"]
+             and _integer(frame["step"], 1)
+             and frame["step"] == step == expected_frame - preparation["frame"] - dynamics_frames
              and type(frame["actors"]) is list and len(frame["actors"]) == len(plan["actors"]),
              "参与者数量或时钟与原生帧不一致")
     for obs, spec, initial in zip(frame["actors"], plan["actors"], preparation["actors"]):
@@ -188,12 +207,13 @@ def validate_cleanup(plan, preparation, cleanup, last_frame):
              "清理没有连续两帧确认参与者移除")
 
 
-def build_coverage(plan, preparation, frames, cleanup, *, expected_frames=None, partial=False):
+def build_coverage(plan, preparation, frames, cleanup, *, expected_frames=None, partial=False,
+                   dynamics_frames=0):
     """Verify a contiguous fleet series or a single-AI replay with explicit gaps."""
-    validate_preparation(plan, preparation)
+    validate_preparation(plan, preparation, dynamics_frames=dynamics_frames)
     expected = len(frames) if expected_frames is None else expected_frames
     _require(_integer(expected) and expected >= len(frames), "帧数超出预期")
-    start = preparation["frame"]
+    start = preparation["frame"] + dynamics_frames
     validate_cleanup(plan, preparation, cleanup, start + expected)
     result = unavailable_traffic_coverage(plan)
     for item, actor in zip(result["actors"], preparation["actors"]):
@@ -203,7 +223,7 @@ def build_coverage(plan, preparation, frames, cleanup, *, expected_frames=None, 
         _require(type(frame) is dict and _integer(frame.get("step"), previous + 1, expected),
                  "参与者帧倒序、越界或重复")
         step = frame["step"]
-        validate_frame(plan, preparation, frame, step, start + step)
+        validate_frame(plan, preparation, frame, step, start + step, dynamics_frames)
         previous = step
         if any(actor["active"] for actor in frame["actors"]):
             result["activeFrames"] += 1
@@ -225,13 +245,15 @@ def _coverage(archive, recording, plan):
              and recording["source"] == "carla-gateway" and recording["trafficPlanHash"] == content_hash(plan)
              and _integer(start) and _integer(end, start) and recording["expectedFrames"] == end - start,
              "归档与交通计划或时钟不匹配")
-    validate_preparation(plan, prep, start, recording["gateway"]["source"]["egoId"])
+    dynamics_frames = start - prep["frame"]
+    validate_preparation(plan, prep, start, recording["gateway"]["source"]["egoId"], dynamics_frames)
     frames, missing = archive["frames"], archive.get("unrenderableFrames", [])
     _require(len(frames) == archive["frameCount"] and len(frames) + len(missing) == recording["observedFrames"]
              and recording["missingEgoFrames"] == len(missing), "原生参与者帧计数不符")
     rows = sorted(chain(frames, missing), key=lambda row: row["recordedFrame"]["frame"])
     result = build_coverage(plan, prep, [r["trafficFrame"] for r in rows], cleanup, expected_frames=end - start,
-                            partial=bool(missing or archive["gaps"] or archive["truncated"] is not False))
+                            partial=bool(missing or archive["gaps"] or archive["truncated"] is not False),
+                            dynamics_frames=dynamics_frames)
     evidence = []
     previous = start
     commands = set()

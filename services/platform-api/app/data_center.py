@@ -756,7 +756,21 @@ def build_export(scope: dict, fmt: str, ctx: dict,
                 lines.append(f"Peak abs: {angle['peakAbsDeg']:.4f} deg at frame {angle['peakFrame']} | RMS: {angle['rmsDeg']:.4f} deg")
             lines.append("CG sideslip unavailable: actor velocity reference point unverified.")
         dynamics = latest.get("dynamicsReceipts")
-        if dynamics:
+        dyn_report = latest.get("dynamicsReport")
+        if dyn_report:
+            # PDF font is ASCII-only: parameter keys + units here, Chinese
+            # labels stay in the JSON/API dynamicsReport.
+            lines.extend(["", f"Native dynamics | status {dyn_report['status']} | "
+                              "baseline | target | readback | restored"])
+            for vehicle in dyn_report["vehicles"]:
+                lines.append(f"{vehicle['vehicleKey']} | {vehicle['blueprintId']} | "
+                             f"{vehicle['resourceId']} v{vehicle['resourceVersion']} | "
+                             f"targetCarlaVersion {vehicle['targetCarlaVersion']}")
+                for param in vehicle["parameters"]:
+                    lines.append(f"  {param['key']} ({param['unit']}) | {param['baseline']} | "
+                                 f"{param['target']} | {param['readback']} | {param['restored']}")
+            lines.append("Calibration not established | productionAccepted=false")
+        elif dynamics:
             applied, restored = dynamics["initialize"], dynamics["stop"]
             lines.extend(["", f"Native mass (kg) | {applied['blueprintId']} | v{applied['resourceVersion']}",
                           f"Before: {applied['beforeMassKg']} | Target: {applied['targetMassKg']}",
@@ -831,6 +845,8 @@ def _export_run_json(view: dict) -> dict:
         "taskId": (view["task"] or {}).get("id"),
         "scenarioId": view["scenarioId"],
         "evaluations": view["evaluations"],
+        "dynamicsReport": next((e["dynamicsReport"] for e in view["evaluations"]
+                                if e.get("dynamicsReport")), None),
     }
 
 

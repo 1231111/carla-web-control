@@ -5,7 +5,7 @@
 import { computed, inject, ref, watch } from 'vue'
 import { RouterLink, routeLocationKey, routerKey } from 'vue-router'
 import CapabilityEvidence from '../../requirements/views/CapabilityEvidence.vue'
-import MassEvidence from '../../resource-library/views/MassEvidence.vue'
+import DynamicsEvidence from '../../resource-library/views/DynamicsEvidence.vue'
 import SensorFaultEvidence from '../../live-engine/components/SensorFaultEvidence.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import RunTimeline from '../../simulation/components/RunTimeline.vue'
@@ -478,7 +478,9 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
               :report="store.selectedEvaluation.emergencyStop" />
             <p v-else role="alert" class="p17-warn">制动报告缺少与当前 Run 一致的证据，无法展示曲线或复测。</p>
           </template>
-          <MassEvidence v-if="store.selectedEvaluation.dynamicsReceipts" :evidence="store.selectedEvaluation.dynamicsReceipts" />
+          <DynamicsEvidence v-if="store.selectedEvaluation.dynamicsReport || store.selectedEvaluation.dynamicsEvidence || store.selectedEvaluation.dynamicsReceipts"
+            :evidence="store.selectedEvaluation.dynamicsReport ?? store.selectedEvaluation.dynamicsEvidence"
+            :legacy="store.selectedEvaluation.dynamicsReceipts" />
           <SensorFaultEvidence :coverage="store.selectedEvaluation.sensorFaultCoverage" />
           <TrafficEvidence :coverage="store.selectedEvaluation.trafficCoverage" stopped />
           <RunTimeline :run-id="store.selectedEvaluation.runId" mode="single-ai" />

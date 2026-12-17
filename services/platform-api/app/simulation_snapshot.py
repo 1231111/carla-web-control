@@ -4,6 +4,9 @@ import json
 import os
 
 from .capability_registry import registry_snapshot
+from .dynamics_binding import (UNBOUND_MESSAGE, binding_from_config,
+                               is_formal_config, normalize_binding,
+                               validate_frozen_binding)
 from .dynamics_contract import validate_profile as validate_native_mass
 from .execution_preflight import content_hash, same_gateway
 from .native_scene_models import is_native, validate_native
@@ -20,7 +23,27 @@ RUN_DEFAULTS = {"npcCount": 8, "seed": 42, "timeScale": 1.0, "durationSec": None
                 "dynamicsModel": None, "participants": None}
 
 
+def dynamics_binding(snapshot):
+    """Canonical binding frozen in a snapshot (execution or legacy task config)."""
+    parts = snapshot["components"]
+    execution = parts["execution"]["value"] or {}
+    if execution.get("dynamicsBinding"):
+        return normalize_binding(execution["dynamicsBinding"], ("ego",))
+    task = parts["task"]["value"] or {}
+    return binding_from_config(task.get("executionConfig") or {}, required=False)
+
+
+def dynamics_required(snapshot):
+    parts = snapshot["components"]
+    execution = parts["execution"]["value"] or {}
+    if "dynamicsBindingRequired" in execution:
+        return execution["dynamicsBindingRequired"] is True
+    task = parts["task"]["value"] or {}
+    return is_formal_config(task.get("executionConfig") or {})
+
+
 def dynamics_resource(snapshot):
+    """The single ego profile row for the gateway, in legacy row shape."""
     parts = snapshot["components"]
     rows = parts["resources"]["value"]
     if not rows:
@@ -32,16 +55,25 @@ def dynamics_resource(snapshot):
     data = parts["scene"]["value"]
     task = parts["task"]["value"] or {}
     config = task.get("executionConfig") or {}
-    if (not is_native(data) or config.get("mode") != "single-ai" or snapshot["mode"] != "single-ai"
+    execution = parts["execution"]["value"] or {}
+    # Direct formal Runs carry mode/binding in the execution component;
+    # task Runs carry them in the frozen task configuration.
+    mode = config.get("mode") or execution.get("mode") or snapshot["mode"]
+    if (not is_native(data) or mode != "single-ai" or snapshot["mode"] != "single-ai"
             or not data.get("map", {}).get("opendriveSha256")
             or settings["blueprintId"] != data["ego"]["typeId"]):
         raise ValueError("原生动力学档案要求匹配单车 AI 任务的 CARLA 蓝图与已采集的地图摘要")
+    binding = dynamics_binding(snapshot)
+    if binding is not None:
+        frozen = [{**row, "vehicleKey": row.get("vehicleKey", "ego")}]
+        validate_frozen_binding(binding, frozen, {"ego": data["ego"]["typeId"]})
+    elif config.get("resourceVersions") != [{"type": "vehicle", "id": row["id"], "version": row["version"]}]:
+        raise ValueError("原生动力学档案版本或摘要与任务不一致")
     if (type(row["version"]) is not int or row["version"] < 1 or type(row["id"]) is not str
             or not row["id"].strip() or len(row["id"]) > 128
-            or config.get("resourceVersions") != [{"type": "vehicle", "id": row["id"], "version": row["version"]}]
             or row["sha256"] != content_hash(row["value"])):
         raise ValueError("原生动力学档案版本或摘要与任务不一致")
-    return row
+    return {key: deepcopy(row[key]) for key in ("kind", "id", "version", "sha256", "value")}
 
 
 def _component(kind, value, identifier=None, version=None):
@@ -51,7 +83,11 @@ def _component(kind, value, identifier=None, version=None):
 
 def freeze_resources(config, catalogue):
     """Resolve exact resource revisions before bounded management history can expire."""
-    versions = config.get("resourceVersions", [])
+    from .dynamics_binding import freeze_binding_resources
+    binding = binding_from_config(config, required=False)
+    bound_rows = freeze_binding_resources(binding, catalogue) if binding is not None else []
+    versions = [ref for ref in config.get("resourceVersions", [])
+                if not (binding is not None and isinstance(ref, dict) and ref.get("type") == "vehicle")]
     if not isinstance(versions, list):
         raise ValueError("resourceVersions must be an array")
     references = list(versions)
@@ -77,7 +113,7 @@ def freeze_resources(config, catalogue):
             raise ValueError("resourceVersions: requested version unavailable")
         seen.add(key)
         result.append(_component(ref["type"], row["config"], key, ref["version"]))
-    return result
+    return bound_rows + result
 
 
 def freeze_evaluation(config, rule, metrics):
@@ -126,8 +162,21 @@ def build_snapshot(binding, cfg, task, resources, evaluation):
                if native else data.get("sensors"))
     version = scene.get("version")
     rule = evaluation["rule"]
+    task_cfg = (task or {}).get("executionConfig") or {}
+    # A direct Run against a captured native scene is a formal entrance;
+    # a non-native candidate without formal markers stays a legacy draft.
+    required = bool(is_formal_config(cfg) or is_formal_config(task_cfg)
+                    or cfg.get("dynamicsBindingRequired") is True
+                    or (not task and native and scene.get("versionId")))
+    try:
+        bound_dynamics = binding_from_config(cfg if cfg.get("dynamicsBinding") or cfg.get("resourceVersions")
+                                       else task_cfg, required=False)
+    except ValueError:
+        bound_dynamics = None  # check_execution reports the Chinese binding error
     execution = {"target": cfg.get("executionTarget"), "scenarioId": scene.get("scenarioId"),
                  "gateway": _identity(binding.get("gateway")),
+                 "mode": cfg.get("mode") or task_cfg.get("mode"),
+                 "dynamicsBinding": bound_dynamics, "dynamicsBindingRequired": required,
                  "sensorAlgorithmKinds": source["params"]["sensors"] if is_sensor_rest(source) else None,
                  "requested": {key: cfg.get(key, value) for key, value in RUN_DEFAULTS.items()}}
     components = {
@@ -180,10 +229,18 @@ def verify_snapshot(snapshot):
         for kind, row in components.items():
             if row["kind"] != kind:
                 raise ValueError("invalid simulation component kind")
-        for row in (*components.values(), *components["resources"]["value"]):
+        for row in components.values():
             if (set(row) != {"kind", "id", "version", "value", "sha256"}
                     or content_hash(row["value"]) != row["sha256"]):
                 raise ValueError("invalid simulation component digest")
+        for row in components["resources"]["value"]:
+            if (set(row) not in ({"kind", "id", "version", "value", "sha256"},
+                                 {"vehicleKey", "kind", "id", "version", "value", "sha256"})
+                    or content_hash(row["value"]) != row["sha256"]):
+                raise ValueError("invalid simulation component digest")
+        execution = components["execution"]["value"] or {}
+        if execution.get("dynamicsBinding") is not None:
+            normalize_binding(execution["dynamicsBinding"], ("ego",))
         bound_traffic_plan(snapshot)
         evaluation = components["evaluation"]
         value = evaluation["value"]
@@ -220,8 +277,13 @@ def verify_replay(record):
         raise ValueError("incomplete simulation snapshot in replay") from exc
 
 
-def check_execution(snapshot, binding):
-    """Called before lease acquisition/start, never by frame stepping or safety stop."""
+def check_execution(snapshot, binding, *, enforce_dynamics_binding=True):
+    """Called before lease acquisition/start, never by frame stepping or safety stop.
+
+    Archive integrity verification passes enforce_dynamics_binding=False so
+    historical unbound Runs remain readable/verifiable; admission gates
+    (preflight/initialize/start) enforce the formal binding.
+    """
     from .emergency_stop import check_snapshot
     check_snapshot(snapshot, binding)
     components = snapshot["components"]
@@ -230,7 +292,10 @@ def check_execution(snapshot, binding):
     mode = next(m for m in snapshot["capabilityRegistry"]["modes"] if m["id"] == snapshot["mode"])
     if mode["status"] not in ("supported", "partial"):
         raise ValueError(mode["reason"])
-    dynamics_resource(snapshot)
+    if enforce_dynamics_binding:
+        if dynamics_required(snapshot) and dynamics_resource(snapshot) is None:
+            raise ValueError(UNBOUND_MESSAGE)
+        dynamics_resource(snapshot)
     if any(components[key]["value"] is not None for key in ("cloudControl", "bsm")):
         raise ValueError("当前网关无法执行云控或 BSM 配置")
     scene = components["scene"]
@@ -256,12 +321,13 @@ def check_execution(snapshot, binding):
             raise ValueError("原生场景缺少 OpenDRIVE 内容摘要，请更新网关并重新采集")
         if not binding.get("gateway") or not same_gateway(data["identity"], binding["gateway"]):
             raise ValueError("当前网关与场景采集身份不同，需重新采集")
-        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "expectedGateway", "faults", "trafficPlan", "brakeTest"}
+        allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "dynamicsBinding",
+                   "expectedGateway", "faults", "trafficPlan", "brakeTest"}
         if set(task_config) - allowed:
             raise ValueError("当前原生场景不支持附加执行参数，禁止忽略未应用配置")
 
 
-def verify_run(record):
+def verify_run(record, *, enforce_dynamics_binding=False):
     try:
         binding = record["executionBinding"]
         snapshot = record["simulationSnapshot"]
@@ -279,6 +345,6 @@ def verify_run(record):
                 or record["snapshotHash"] != scene["snapshotHash"] or content_hash(scene["snapshot"]) != scene["snapshotHash"]
                 or content_hash(algorithm["snapshot"]) != algorithm["snapshotHash"]):
             raise ValueError("simulation snapshot binding changed")
-        check_execution(snapshot, binding)
+        check_execution(snapshot, binding, enforce_dynamics_binding=enforce_dynamics_binding)
     except (TypeError, KeyError, AttributeError) as exc:
         raise ValueError("incomplete Run simulation snapshot") from exc

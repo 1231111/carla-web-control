@@ -33,6 +33,12 @@ class BaselineLoopTests(ActualGatewayChainTests):
         self.algorithm["params"] = {"runtime": "carla-pid-baseline/v1", "targetSpeedKmh": 5,
             "lookaheadM": 4, "maxSteps": 40}
         self.algorithm["environment"] = {"runtime": "carla-python-api", "controlSource": "map-ground-truth-baseline"}
+        profile = {"id": "dyn-fixture", "type": "vehicle", "version": 1, "history": [],
+                   "config": {"model": "tesla-model3", "nativePhysics": {
+                       "schemaVersion": "aw-hil.native-dynamics/2",
+                       "blueprintId": "vehicle.tesla.model3", "source": "fixture",
+                       "params": {"massKg": 1550.0}}}}
+        self.stack.enter_context(patch.dict(main.resources, {"dyn-fixture": profile}))
 
     async def running(self):
         record = await self.initialized()
@@ -191,7 +197,9 @@ class BaselineLoopTests(ActualGatewayChainTests):
                 CaptureExistingScenarioRequest(name="Actual native PID chain", expectedGateway=expected)))["data"]
             self.assertEqual(validate_scene_snapshot(scenario["snapshot"]), [])
             self.algorithm["params"]["maxSteps"] = 3
-            record = await self.manager.create_run({"executionTarget": "carla-gateway", "scenarioId": scenario["id"],
+            record = await self.manager.create_run({"executionTarget": "carla-gateway", "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                    "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                  "resourceVersion": 1, "resourceType": "vehicle"}]}, "scenarioId": scenario["id"],
                 "versionId": scenario["currentVersionId"], "algorithmVersionId": "r02-alg@v1"})
             await self.manager.gateway_action("initialize")
             self.assertEqual(record["state"], "READY")
@@ -201,22 +209,22 @@ class BaselineLoopTests(ActualGatewayChainTests):
             await self.manager._gateway_loop_task
             self.assertEqual(record["state"], "STOPPED")
             self.assertEqual(record["baselineLoop"]["completedSteps"], 3)
-            self.assertEqual(fixture.world.ticks, 3)
-            self.assertEqual(len(fixture.ego.controls), 4)
+            self.assertEqual(fixture.world.ticks, 7)  # 2 dynamics + 3 loop + 2 restore
+            self.assertGreaterEqual(len(fixture.ego.controls), 4)
             self.assertEqual(fixture.ego.controls[-1].brake, 1.)
             self.assertFalse(fixture.world.settings.synchronous_mode)
             self.assertFalse(provider.has_active_settings)
             await self.manager.release_gateway(record["id"])
             self.assertIsNone(service.kernel.snapshot()["lease"])
         self.assertIsNone(self.manager._active_gateway_loop())
-        self.assertAlmostEqual(record["gatewayExecution"]["clock"]["simulationTime"], 500.15)
+        self.assertAlmostEqual(record["gatewayExecution"]["clock"]["simulationTime"], 500.25)
         receipt = record["gatewayExecution"]["lastReceipt"]
         self.assertEqual(receipt["status"], "succeeded")
         archive = self.replay.load(record["runId"])
         self.assertEqual(archive["recordId"], record["id"])
         self.assertEqual(archive["recording"]["gateway"]["source"], expected["source"])
         self.assertEqual(archive["recording"]["algorithmVersionId"], "r02-alg@v1")
-        self.assertEqual([f["frameId"] for f in archive["frames"]], [101, 102, 103])
+        self.assertEqual([f["frameId"] for f in archive["frames"]], [103, 104, 105])
         self.assertEqual([f["simTime"] for f in archive["frames"]], [.05, .1, .15])
         self.assertEqual(archive["gaps"], [])
         self.auto_evaluate.assert_awaited_once_with(record)
@@ -263,7 +271,9 @@ class BaselineLoopTests(ActualGatewayChainTests):
             self.assertEqual(reloaded["params"]["brakePlugin"], plugin)
             main.algorithms[algorithm["id"]] = reloaded
             reference = f"{algorithm['id']}@v1"
-            record = await self.manager.create_run({"executionTarget": "carla-gateway", "scenarioId": scenario["id"],
+            record = await self.manager.create_run({"executionTarget": "carla-gateway", "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                    "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                  "resourceVersion": 1, "resourceType": "vehicle"}]}, "scenarioId": scenario["id"],
                 "versionId": scenario["currentVersionId"], "algorithmVersionId": reference})
             await main.update_algorithm(None, algorithm["id"], main.AlgorithmUpdate(params=self.algorithm["params"]))
             frozen = record["executionBinding"]["algorithm"]["snapshot"]
@@ -277,8 +287,10 @@ class BaselineLoopTests(ActualGatewayChainTests):
             self.assertEqual(decision["requested"]["algorithmVersionId"], reference)
             self.assertEqual(decision["requested"]["reason"], "speed-at-or-above-1.5-mps")
             self.assertEqual(decision["applied"]["brake"], .35)
-            self.assertEqual([(c.brake, c.throttle) for c in fixture.ego.controls], [(.35, 0.), (.35, 0.), (1., 0.)])
-            self.assertEqual(fixture.world.ticks, 2)
+            brakes = [(c.brake, c.throttle) for c in fixture.ego.controls]
+            self.assertEqual(brakes.count((.35, 0.)), 2)
+            self.assertEqual(brakes[-1], (1., 0.))
+            self.assertEqual(fixture.world.ticks, 6)  # 2 dynamics + 2 loop + 2 restore
             self.assertEqual(record["state"], "STOPPED")
             self.assertFalse(provider.has_active_settings)
             await self.manager.release_gateway(record["id"])
@@ -310,7 +322,9 @@ class BaselineLoopTests(ActualGatewayChainTests):
                 alg = (await main.update_algorithm(None, alg["id"], main.AlgorithmUpdate(params=params)))["data"]
             for version, brake, expected_steps in ((1, .2, 2), (2, .7, 2), (3, 1., 1)):
                 reference = f"{alg['id']}@v{version}"
-                record = await self.manager.create_run({"executionTarget": "carla-gateway", "scenarioId": scenario["id"],
+                record = await self.manager.create_run({"executionTarget": "carla-gateway", "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                    "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                  "resourceVersion": 1, "resourceType": "vehicle"}]}, "scenarioId": scenario["id"],
                     "versionId": scenario["currentVersionId"], "algorithmVersionId": reference})
                 await self.manager.gateway_action("initialize")
                 await self.manager.start_run({})

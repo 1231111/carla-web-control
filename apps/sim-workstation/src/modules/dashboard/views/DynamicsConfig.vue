@@ -9,15 +9,20 @@
 import { computed, reactive, ref, watch } from 'vue'
 import type { ManagedResource } from '../../../api'
 import {
-  nativeBlueprint, nativeDynamicsSettings, readDynamics,
-  type DynamicsReadback, type NativeDynamicsParams, type NativeWheelParams, type WheelPosition,
+  DYNAMICS_CAPABILITY_MATRIX, dynamicsParamSupport, dynamicsProfileVersions, nativeBlueprint,
+  nativeDynamicsSettings, readDynamics, unsupportedDynamicsParams,
+  type DynamicsBinding, type DynamicsReadback, type NativeDynamicsParams, type NativeWheelParams,
+  type TargetCarlaVersion, type WheelPosition,
 } from '../../resource-library/nativeMass'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
 import { DYNAMICS_DEFAULTS } from '../../simulation/models/scene'
 import VehiclePreview3D, { type PreviewHighlight, type PreviewValues } from './VehiclePreview3D.vue'
 
 const props = defineProps<{
   resources: ManagedResource[]
   selectedId: string
+  /** 已冻结绑定的档案版本（历史版复现时小于当前版）。 */
+  selectedVersion?: number
   egoTypeId?: string
   native: boolean
   sceneMassKg?: number
@@ -29,7 +34,10 @@ const props = defineProps<{
   hidePreview?: boolean
 }>()
 const emit = defineEmits<{
-  apply: [payload: { profileId: string; model: string; massKg: number; params: NativeDynamicsParams; source: string }]
+  apply: [payload: { profileId: string; profileVersion: number; model: string; massKg: number;
+    params: NativeDynamicsParams; source: string; targetCarlaVersion: TargetCarlaVersion }]
+  /** 选中已有档案（含历史版）即冻结绑定该版本，不升版；编辑后保存才升版。 */
+  bind: [binding: DynamicsBinding]
   clear: []
   'preview-change': [state: { model: string; highlight: PreviewHighlight; label: string; values: PreviewValues }]
 }>()
@@ -56,15 +64,7 @@ const EFFECT_RUNTIME = '运行时直接生效 · 保存档案版本后 Run 初�
 const EFFECT_ASSET = '换资产生效 · 只读回读'
 const EFFECT_BLUEPRINT = '只读回读 · 蓝图值不可运行时改'
 
-const profiles = computed(() => props.resources.filter(row => row.type === 'vehicle' && readDynamics(row.config)))
 const selectedAsset = computed(() => props.resources.find(row => row.id === props.selectedId))
-const profileSummary = (item: ManagedResource) => {
-  const profile = readDynamics(item.config)
-  if (!profile) return ''
-  const count = Object.keys(profile.params).length
-  const mass = profile.params.massKg != null ? `${profile.params.massKg} kg · ` : ''
-  return `${mass}${count} 项参数`
-}
 
 interface Values {
   massKg: number; tireFriction: number; brakeFrontNm: number; brakeRearNm: number
@@ -78,11 +78,14 @@ const bool = (value: unknown) => typeof value === 'boolean' ? value : undefined
 const defaultCgHeight = (model: string) => model === 'nissan-patrol' ? 0.72 : DYNAMICS_DEFAULTS.cgHeightM
 
 interface InitialState {
-  profileId: string; model: string; sourceKind: string; sourceText: string
+  profileId: string; profileVersion: number; model: string; sourceKind: string; sourceText: string
+  targetCarlaVersion: TargetCarlaVersion
   values: Values; sources: Record<ValueKey, string>; archiveParams: NativeDynamicsParams
 }
-function initialState(asset?: ManagedResource): InitialState {
-  const profile = readDynamics(asset?.config)
+function initialState(asset?: ManagedResource, version?: number): InitialState {
+  const versioned = asset ? dynamicsProfileVersions(asset)
+    .find(row => row.version === (version ?? asset.version)) : undefined
+  const profile = versioned?.profile ?? readDynamics(asset?.config)
   const archive = profile?.params ?? {}
   const model = asset && typeof asset.config.model === 'string' && nativeBlueprint(asset.config.model)
     ? asset.config.model
@@ -140,6 +143,8 @@ function initialState(asset?: ManagedResource): InitialState {
   const kind = sourceKinds.find(k => rawSource.startsWith(k + ' · '))
   return {
     profileId: profile && asset ? asset.id : '',
+    profileVersion: profile && asset ? (versioned?.version ?? asset.version) : 0,
+    targetCarlaVersion: profile?.targetCarlaVersion ?? '1.0',
     model,
     sourceKind: kind ?? '用户填写',
     sourceText: kind ? rawSource.slice(kind.length + 3) : rawSource,
@@ -147,36 +152,42 @@ function initialState(asset?: ManagedResource): InitialState {
   }
 }
 
-const draft = reactive({ profileId: '', model: 'tesla-model3', sourceKind: '用户填写', sourceText: '' })
-const values = reactive<Values>(initialState(selectedAsset.value).values)
-const baseline = ref<InitialState>(initialState(selectedAsset.value))
+const draft = reactive({ profileId: '', profileVersion: 0, model: 'tesla-model3', sourceKind: '用户填写', sourceText: '', targetCarlaVersion: '1.0' as TargetCarlaVersion })
+const values = reactive<Values>(initialState(selectedAsset.value, props.selectedVersion).values)
+const baseline = ref<InitialState>(initialState(selectedAsset.value, props.selectedVersion))
 const sources = ref<Record<ValueKey, string>>(baseline.value.sources)
 const archiveParams = ref<NativeDynamicsParams>(baseline.value.archiveParams)
 function resetTo(state: InitialState) {
   Object.assign(draft, {
-    profileId: state.profileId, model: state.model,
+    profileId: state.profileId, profileVersion: state.profileVersion, model: state.model,
     sourceKind: state.sourceKind, sourceText: state.sourceText,
+    targetCarlaVersion: state.targetCarlaVersion,
   })
   Object.assign(values, state.values)
   baseline.value = state
   sources.value = state.sources
   archiveParams.value = state.archiveParams
 }
-resetTo(initialState(selectedAsset.value))
+resetTo(initialState(selectedAsset.value, props.selectedVersion))
 const dirty = computed(() => JSON.stringify({ ...draft, values })
   !== JSON.stringify({
-    profileId: baseline.value.profileId, model: baseline.value.model,
+    profileId: baseline.value.profileId, profileVersion: baseline.value.profileVersion,
+    model: baseline.value.model, targetCarlaVersion: baseline.value.targetCarlaVersion,
     sourceKind: baseline.value.sourceKind, sourceText: baseline.value.sourceText,
     values: baseline.value.values,
   }))
-watch(() => [props.selectedId, props.resources], () => resetTo(initialState(selectedAsset.value)))
+watch(() => [props.selectedId, props.selectedVersion, props.resources], () => resetTo(initialState(selectedAsset.value, props.selectedVersion)))
 /** 回读刷新时未编辑则同步新基线；编辑中不打断，基线保持打开弹层时的回读。 */
-watch(() => props.readback, () => { if (!dirty.value) resetTo(initialState(selectedAsset.value)) })
+watch(() => props.readback, () => { if (!dirty.value) resetTo(initialState(selectedAsset.value, props.selectedVersion)) })
 function cancel() { resetTo(baseline.value) }
 function resetMass() { values.massKg = baseline.value.values.massKg }
-function loadProfile(id: string) {
-  resetTo(initialState(props.resources.find(row => row.id === id)))
+function loadProfile(binding: DynamicsBinding | null) {
+  if (!binding) { resetTo(initialState(undefined)); emit('clear'); return }
+  resetTo(initialState(props.resources.find(row => row.id === binding.id), binding.version))
+  emit('bind', binding)
 }
+const boundBinding = computed<DynamicsBinding | null>(() => draft.profileId
+  ? { type: 'vehicle', id: draft.profileId, version: draft.profileVersion } : null)
 const blueprint = computed(() => nativeBlueprint(draft.model))
 const mismatch = computed(() => props.native && props.egoTypeId && blueprint.value !== props.egoTypeId)
 const source = computed(() => draft.sourceText.trim() ? `${draft.sourceKind} · ${draft.sourceText.trim()}` : '')
@@ -262,13 +273,19 @@ const massRange = computed(() => draft.model === 'nissan-patrol'
   : { min: 1000, max: 2500, label: '纯电轿车' })
 const massValid = computed(() => Number.isFinite(values.massKg)
   && values.massKg >= massRange.value.min && values.massKg <= massRange.value.max)
+const unsupported = computed(() => unsupportedDynamicsParams(params.value, draft.targetCarlaVersion))
+const verifyParams = computed(() => Object.entries(DYNAMICS_CAPABILITY_MATRIX)
+  .filter(([, capability]) => capability.versions[draft.targetCarlaVersion].needsVerification)
+  .map(([, capability]) => capability.label))
 const valid = computed(() => !mismatch.value && massValid.value && paramCount.value > 0
-  && !!nativeDynamicsSettings(draft.model, params.value, source.value))
+  && !unsupported.value.length
+  && !!nativeDynamicsSettings(draft.model, params.value, source.value, draft.targetCarlaVersion))
 function apply() {
   if (!valid.value || props.busy) return
   emit('apply', {
-    profileId: draft.profileId, model: draft.model, massKg: values.massKg,
-    params: params.value, source: source.value,
+    profileId: draft.profileId, profileVersion: draft.profileVersion, model: draft.model,
+    massKg: values.massKg, params: params.value, source: source.value,
+    targetCarlaVersion: draft.targetCarlaVersion,
   })
 }
 
@@ -333,19 +350,36 @@ watch([() => draft.model, activeMeta, previewValues], () => {
 
 interface Row {
   label: string; value: string; unit: string; range: string; fallback: string; source: string; effect: string
-  previewKey: string; changed?: boolean
+  previewKey: string; changed?: boolean; disabledReason?: string
   slider?: { get: () => number; set: (v: number) => void; min: number; max: number; step: number; format: (v: number) => string; config: boolean }
   toggle?: { get: () => boolean; set: (v: boolean) => void }
 }
 const fixed = (digits: number) => (v: number) => v.toFixed(digits)
+/** 编辑行对应的能力矩阵键（版本限制只查矩阵，不在页面另写判断）。 */
+const MATRIX_KEY: Record<ValueKey, string> = {
+  massKg: 'massKg', tireFriction: 'wheels.frictionMultiplier',
+  brakeFrontNm: 'wheels.maxBrakeTorqueNm', brakeRearNm: 'wheels.maxBrakeTorqueNm',
+  steerDeg: 'wheels.maxSteerAngleDeg', cgHeightM: 'centerOfMassM',
+  tireRadiusM: 'wheels.radiusM', maxTorqueNm: 'maxTorqueNm', maxRpm: 'maxRpm',
+  finalRatio: 'finalRatio', dragCoefficient: 'dragCoefficient',
+  handbrakeNm: 'wheels.maxHandbrakeTorqueNm',
+  absEnabled: 'wheels.absEnabled', tractionControlEnabled: 'wheels.tractionControlEnabled',
+}
+const supportOf = (key: ValueKey) => dynamicsParamSupport(MATRIX_KEY[key], draft.targetCarlaVersion)
 const integer = (v: number) => String(Math.round(v))
 /** 配置行：当前值=基线真数（回读/档案/默认），滑杆=保存进档案的配置值。 */
 function configRow(key: ValueKey, label: string, unit: string, range: string, fallback: string,
   previewKey: string, min: number, max: number, step: number, format: (v: number) => string): Row {
   const base = baseline.value.values[key] as number
+  const support = supportOf(key)
   return {
     label, value: format(base), unit, range, fallback,
-    source: sources.value[key], effect: EFFECT_RUNTIME, previewKey,
+    source: sources.value[key],
+    effect: support.supported
+      ? EFFECT_RUNTIME + (support.needsVerification ? ' · 字段语义需真机核验' : '')
+      : support.note,
+    disabledReason: support.supported ? undefined : support.note,
+    previewKey,
     changed: changed(values[key] as number, base),
     slider: {
       get: () => values[key] as number,
@@ -356,9 +390,11 @@ function configRow(key: ValueKey, label: string, unit: string, range: string, fa
 }
 function toggleRow(key: 'absEnabled' | 'tractionControlEnabled', label: string, previewKey: string): Row {
   const base = baseline.value.values[key]
+  const support = supportOf(key)
   return {
     label, value: base ? '开启' : '关闭', unit: '开关', range: '开/关', fallback: '开启',
-    source: sources.value[key], effect: EFFECT_RUNTIME, previewKey,
+    source: sources.value[key], effect: support.supported ? EFFECT_RUNTIME : support.note,
+    disabledReason: support.supported ? undefined : support.note, previewKey,
     changed: values[key] !== base,
     toggle: { get: () => values[key], set: v => { values[key] = v } },
   }
@@ -493,20 +529,23 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
     <h3 class="section-title">常用参数 <small>试验质量 · 轮胎摩擦 · 前/后制动扭矩 · 最大转向角，全部在本页直接调</small></h3>
     <div class="editor">
       <div class="pair">
-        <label>动力学档案
-          <select :value="draft.profileId" aria-label="动力学档案" @change="loadProfile(($event.target as HTMLSelectElement).value)">
-            <option value="">新建档案（应用时保存为新版本）</option>
-            <option v-for="item in profiles" :key="item.id" :value="item.id">
-              {{ item.name }} · v{{ item.version }} · {{ profileSummary(item) }}
-            </option>
-          </select>
-        </label>
+        <DynamicsProfileSelect :resources="resources" :model-value="boundBinding"
+          label="动力学档案" allow-new :required="false" :disabled="busy"
+          @update:model-value="loadProfile" />
         <label>车辆模型（决定几何，换资产生效）
           <select v-model="draft.model" aria-label="动力学车辆模型" @focus="selected = 'model'">
             <option v-for="item in models" :key="item.id" :value="item.id">{{ item.label }}</option>
           </select>
         </label>
+        <label>目标 CARLA 版本（档案保存后冻结）
+          <select v-model="draft.targetCarlaVersion" aria-label="目标 CARLA 版本">
+            <option value="1.0">CARLA 1.0</option>
+            <option value="0.9.16">CARLA 0.9.16</option>
+          </select>
+        </label>
       </div>
+      <p class="note">选中已有档案（含历史版）即按该版本冻结绑定，不升版；改动参数后保存生成新版本并改绑新版。
+        <template v-if="verifyParams.length">目标版本中{{ verifyParams.join('、') }}的字段语义需真机核验，未核验前不宣称已验证。</template></p>
       <div class="param">
         <div class="param-head">
           <strong>试验质量</strong>
@@ -537,9 +576,11 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
       <p v-if="!massValid" role="alert">试验质量超出{{ massRange.label }}合理区间 {{ massRange.min }}–{{ massRange.max }} kg，请调整后再应用。</p>
       <p v-else-if="mismatch" role="alert">所选模型蓝图 {{ blueprint }} 与原生场景自车 {{ egoTypeId }} 不一致，禁止应用。</p>
       <p v-else-if="!source" role="alert">请填写来源说明后再应用（来源为必填）。</p>
+      <p v-else-if="unsupported.length" role="alert">保存前拦截：以下参数不支持 CARLA {{ draft.targetCarlaVersion }}，不能保存到该版本档案——{{ unsupported.map(row => row.label + '（' + row.note + '）').join('；') }}。请改选目标版本或换一份档案。</p>
       <p v-else-if="!paramCount" role="alert">尚未调整任何参数：拖动滑杆改动后保存为动力学档案，只保存改过的参数。</p>
       <p v-else-if="!valid" role="alert">参数超出允许范围，请核对后再应用。</p>
-      <p v-else class="note">本次将保存 {{ paramCount }} 项参数进动力学档案（稀疏 params，只含改动项与档案已有项）。</p>
+      <p v-else-if="draft.profileId && !dirty" class="note">已按所选版本 v{{ draft.profileVersion }} 冻结绑定；未改动时不升版，改动参数后保存生成新版本。</p>
+      <p v-else class="note">本次将保存 {{ paramCount }} 项参数进动力学档案（稀疏 params，只含改动项与档案已有项），目标 CARLA {{ draft.targetCarlaVersion }}。</p>
     </div>
 
     <table class="rows">
@@ -548,12 +589,13 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
         <tr v-for="item in commonRows" :key="item.label"
           :class="{ active: selected === item.previewKey }" tabindex="0"
           @click="selected = item.previewKey" @focus="selected = item.previewKey">
-          <td>{{ item.label }}<small>{{ item.unit }} · 范围 {{ item.range }} · 默认 {{ item.fallback }}</small></td>
+          <td>{{ item.label }}<small>{{ item.unit }} · 范围 {{ item.range }} · 默认 {{ item.fallback }}</small><small v-if="item.disabledReason" class="disabled-reason">{{ item.disabledReason }}</small></td>
           <td>{{ item.value }}</td>
           <td class="slider-cell">
             <template v-if="item.slider">
               <input type="range" :aria-label="item.label + (item.slider.config ? '配置滑杆' : '预览滑杆')"
                 :min="item.slider.min" :max="item.slider.max" :step="item.slider.step"
+                :disabled="!!item.disabledReason" :title="item.disabledReason"
                 :value="item.slider.get()"
                 @focus="selected = item.previewKey"
                 @input="selected = item.previewKey; item.slider.set(Number(($event.target as HTMLInputElement).value))" />
@@ -561,6 +603,7 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
             </template>
             <label v-else-if="item.toggle" class="toggle">
               <input type="checkbox" :aria-label="item.label" :checked="item.toggle.get()"
+                :disabled="!!item.disabledReason" :title="item.disabledReason"
                 @focus="selected = item.previewKey"
                 @change="selected = item.previewKey; item.toggle.set(($event.target as HTMLInputElement).checked)" />
               <span>{{ item.toggle.get() ? '开启' : '关闭' }}<em v-if="item.changed">已改</em></span>
@@ -586,12 +629,13 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
         <tr v-for="item in section.rows" :key="item.label"
           :class="{ active: selected === item.previewKey }" tabindex="0"
           @click="selected = item.previewKey" @focus="selected = item.previewKey">
-          <td>{{ item.label }}<small>{{ item.unit }} · 范围 {{ item.range }} · 默认 {{ item.fallback }}</small></td>
+          <td>{{ item.label }}<small>{{ item.unit }} · 范围 {{ item.range }} · 默认 {{ item.fallback }}</small><small v-if="item.disabledReason" class="disabled-reason">{{ item.disabledReason }}</small></td>
           <td>{{ item.value }}</td>
           <td class="slider-cell">
             <template v-if="item.slider">
               <input type="range" :aria-label="item.label + (item.slider.config ? '配置滑杆' : '预览滑杆')"
                 :min="item.slider.min" :max="item.slider.max" :step="item.slider.step"
+                :disabled="!!item.disabledReason" :title="item.disabledReason"
                 :value="item.slider.get()"
                 @focus="selected = item.previewKey"
                 @input="selected = item.previewKey; item.slider.set(Number(($event.target as HTMLInputElement).value))" />
@@ -599,6 +643,7 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
             </template>
             <label v-else-if="item.toggle" class="toggle">
               <input type="checkbox" :aria-label="item.label" :checked="item.toggle.get()"
+                :disabled="!!item.disabledReason" :title="item.disabledReason"
                 @focus="selected = item.previewKey"
                 @change="selected = item.previewKey; item.toggle.set(($event.target as HTMLInputElement).checked)" />
               <span>{{ item.toggle.get() ? '开启' : '关闭' }}<em v-if="item.changed">已改</em></span>
@@ -615,9 +660,9 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
     </div>
 
     <div class="actions">
-      <button type="button" :disabled="busy || !selectedId" @click="emit('clear')">沿用场景快照</button>
+      <span class="note">正式任务必须绑定动力学档案，不能沿用未绑定状态保存任务。</span>
       <button type="button" :disabled="busy || !dirty" @click="cancel">取消修改</button>
-      <button type="button" class="confirm" :disabled="busy || !valid" @click="apply">
+      <button type="button" class="confirm" :disabled="busy || !valid || (!!draft.profileId && !dirty)" @click="apply">
         {{ draft.profileId ? '应用并保存新版本' : '应用并新建档案' }}
       </button>
     </div>
@@ -681,5 +726,7 @@ p[role=alert] { margin: 0; color: var(--aw-color-warning); font-size: 12px; }
 .toggle input { accent-color: var(--aw-color-primary); }
 .actions { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; }
 .confirm { border-color: rgb(53 208 127 / 60%); color: #8fe6b6; }
+.disabled-reason { color: var(--aw-color-warning) !important; }
+input:disabled { opacity: .45; cursor: not-allowed; }
 @media (max-width: 700px) { .rows th:nth-child(4), .rows td:nth-child(4) { display: none; } }
 </style>

@@ -123,18 +123,23 @@ class FleetRuns:
         except BAD:
             return {"ready": False, "reason": "隔离四车服务未就绪，请检查专用空世界、云控部署与运行锁"}
 
-    async def freeze(self, task):
+    async def freeze(self, task, dynamics=None):
         source = await self.readiness()
         if not source["ready"]:
             raise HTTPException(409, source["reason"])
         try:
-            return snapshot(task, source, registry_snapshot())
+            return snapshot(task, source, registry_snapshot(), dynamics)
         except BAD as exc:
-            raise HTTPException(400, "无效的地图版本、车辆、云控策略或隔离注入参数") from exc
+            raise HTTPException(400, str(exc) if "动力学" in str(exc) else
+                                "无效的地图版本、车辆、云控策略或隔离注入参数") from exc
 
     async def preflight(self, task):
+        frozen = (task.get("frozenInputs") or {}).get("fleetSnapshot") or {}
+        if not frozen.get("dynamicsBinding"):
+            return {"ready": False, "binding": None,
+                    "reason": "该四车任务未绑定逐车动力学档案（历史任务），"
+                              "请按 V1-V4 绑定档案后重新创建任务"}
         try:
-            frozen = task["frozenInputs"]["fleetSnapshot"]
             verify_snapshot(frozen, task)
             current = await self.freeze(task)
             require(frozen["sha256"] == current["sha256"], "source changed")
@@ -195,6 +200,10 @@ class FleetRuns:
         return rows
 
     async def create(self, task, expected, persist):
+        frozen = (task.get("frozenInputs") or {}).get("fleetSnapshot") or {}
+        if not frozen.get("dynamicsBinding"):
+            raise HTTPException(409, "该四车任务未绑定逐车动力学档案（历史任务），"
+                                     "禁止新建 Run，请按 V1-V4 绑定档案后重新创建任务")
         if not expected or task["status"] == "cancelled":
             raise HTTPException(409, "请先预检四车任务")
         if not task["runIds"]:

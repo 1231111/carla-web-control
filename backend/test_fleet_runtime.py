@@ -64,7 +64,17 @@ class FleetRuntimeTests(TestCase):
         data.update(schemaVersion="aw-hil.fleet-snapshot/1", mode="multi-vut", productionAccepted=False,
                     taskId="task1", projectId="test", evaluation={"id": "aw-hil.fleet-evaluation/1"},
                     capabilityRegistry={"productionAccepted": False},
+                    dynamicsBinding={"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "per-vehicle",
+                                     "vehicles": [{"vehicleKey": f"V{i + 1}", "resourceId": "dyn",
+                                                   "resourceVersion": 1, "resourceType": "vehicle"}
+                                                  for i in range(4)]},
+                    dynamicsResources=[{"vehicleKey": f"V{i + 1}", "kind": "vehicle", "id": "dyn",
+                                        "version": 1, "sha256": "0" * 64, "value": {}} for i in range(4)],
                     executionConfig={"mode": "multi-vut", "executionTarget": "carla-gateway", "bsm": None,
+                        "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "per-vehicle",
+                                            "vehicles": [{"vehicleKey": f"V{i + 1}", "resourceId": "dyn",
+                                                          "resourceVersion": 1, "resourceType": "vehicle"}
+                                                         for i in range(4)]},
                         "cloudControl": {"cloudVersion": runtime.CLOUD, "policyVersion": runtime.POLICY,
                         "steps": 12, "blueprints": ["vehicle.tesla.model3", "vehicle.nissan.patrol"] * 2}})
         return {**data, "sha256": runtime.digest(data)}

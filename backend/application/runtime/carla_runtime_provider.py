@@ -523,7 +523,7 @@ class CarlaRuntimeProvider:
                         raise ExecutionNotApplied("provider_state_conflict", "Provider already owns native settings")
                     plan = payload.get("trafficPlan")
                     if "trafficPlanHash" in binding and (self._traffic_backend is None or "sensorFault" in payload
-                            or "dynamicsResource" in payload or payload["snapshot"].get("schemaVersion") != "carla-native-bind-existing/1.0"):
+                            or payload["snapshot"].get("schemaVersion") != "carla-native-bind-existing/1.0"):
                         raise ExecutionNotApplied("unsupported_traffic", "Traffic requires a compatible isolated native Run")
                     try:
                         scene = compile_scene("single-ai", binding["runId"], payload["snapshot"].get("map"),
@@ -537,7 +537,14 @@ class CarlaRuntimeProvider:
                     if needs_batch and (not callable(batch) or carla is None):
                         raise ExecutionNotApplied("unsupported_traffic", "Native batch control unavailable")
                     simulation = SimulationRuntime(scene, world, current_owner, carla=carla, apply_batch=batch)
-                    mass = prepare_dynamics(binding, payload, ego)
+                    client = runtime.get("client") if isinstance(runtime, dict) else None
+                    server_version = None
+                    if client is not None and callable(getattr(client, "get_server_version", None)):
+                        try:
+                            server_version = client.get_server_version()
+                        except Exception:
+                            server_version = None
+                    mass = prepare_dynamics(binding, payload, ego, server_version)
                     baseline = None
                     sensor_algorithm = None
                     trial = None
@@ -621,6 +628,8 @@ class CarlaRuntimeProvider:
                                 cleanup = simulation.cleanup(traffic_tick).get("trafficCleanup")
                                 if not cleanup or cleanup.get("restored") is not True:
                                     raise RuntimeError("Participant removal not confirmed")
+                                restored = (mass.restore(ego, mass_guard, preparation_frame, rollback=True)
+                                            if mass and mass.original is not None else None)
                                 if self._participants is not None:
                                     self._participants.traffic_clock(world, False, current_owner)
                                 simulation.clock.configure(before)
@@ -631,7 +640,8 @@ class CarlaRuntimeProvider:
                                 raise ExecutionError("traffic_restore_unconfirmed", "Traffic rollback not confirmed") from recovery
                             self._saved_settings = self._world = self._ego = self._binding = self._simulation = None
                             wrote = False
-                            raise ExecutionRolledBack(cleanup, traffic=True) from failure
+                            raise ExecutionRolledBack(cleanup, traffic=True,
+                                                      dynamics_receipt=restored) from failure
                         if not mass and not trial:
                             raise
                         # Compensation must run inside the same mutation ticket, never

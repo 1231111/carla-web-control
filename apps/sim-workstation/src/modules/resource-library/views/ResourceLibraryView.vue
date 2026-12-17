@@ -4,7 +4,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { nativeBlueprint, nativeMassSettings } from '../nativeMass'
+import {
+  dynamicsProfileSummary, dynamicsProfileVersions, nativeBlueprint, nativeMassSettings,
+  type TargetCarlaVersion,
+} from '../nativeMass'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwTable, AwTabs,
@@ -122,6 +125,7 @@ const formName = ref('')
 const formModel = ref('ferrari-488')
 const mass = ref('')
 const massSource = ref('')
+const massTargetVersion = ref<TargetCarlaVersion>('1.0')
 const nativeMassMode = ref(false)
 watch(formModel, () => {
   nativeMassMode.value = false
@@ -187,7 +191,7 @@ function parseJson(text: string, label: string): Record<string, unknown> | null 
 function buildCreateConfig(): Record<string, unknown> | null {
   if (formType.value === 'vehicle') {
     if (nativeMassMode.value) {
-      const profile = nativeMassSettings(formModel.value, mass.value, massSource.value)
+      const profile = nativeMassSettings(formModel.value, mass.value, massSource.value, massTargetVersion.value)
       if (!profile) toast.error('请提供质量 (0, 10000] kg 及单行来源，来源最长 160 字')
       return profile
     }
@@ -220,8 +224,10 @@ async function saveCreate(): Promise<void> {
   if (!config) return
   saving.value = true
   try {
-    await store.create({ type: props.resourceType || formType.value, name: formName.value, config })
-    toast.success('资源已创建')
+    const created = await store.create({ type: props.resourceType || formType.value, name: formName.value, config })
+    toast.success(nativeMassMode.value
+      ? `动力学档案已新建为 v${created.version}（目标 CARLA ${massTargetVersion.value}），任务入口可冻结绑定该版本`
+      : `资源已创建（v${created.version}）`)
     createOpen.value = false
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
@@ -246,10 +252,12 @@ async function saveEdit(): Promise<void> {
   const needsVersion = r.type === 'vehicle' && (editBase.hasProfile || 'physicsProfile' in config || 'nativePhysics' in config)
   saving.value = true
   try {
-    await store.update(r.id, {
+    const updated = await store.update(r.id, {
       name: formName.value, config, ...(needsVersion ? { expectedVersion: editBase.version } : {}),
     })
-    toast.success('资源已更新（配置变化时自动升版）')
+    toast.success(updated.version > editBase.version
+      ? `资源已保存并升版：v${editBase.version} → v${updated.version}，旧版保留可冻结复现`
+      : `资源已保存为 v${updated.version}（版本未递增，请核对后端回执）`)
     editOpen.value = false
   } catch (e) {
     toast.error(e instanceof Error ? e.message : String(e))
@@ -419,6 +427,15 @@ watch([() => props.resourceType, currentType, activeTab], () => {
           （{{ store.detail.referencedBy.map((r) => `${r.type}“${r.name ?? r.id}”`).join('、') }}）
         </span>
       </p>
+      <div v-if="dynamicsProfileVersions(selected).length" data-testid="dynamics-version-history">
+        <p>动力学档案版本（任务入口可选历史版冻结复现，升版不影响已绑定任务）：</p>
+        <ul>
+          <li v-for="row in dynamicsProfileVersions(selected)" :key="row.version">
+            v{{ row.version }}{{ row.current ? '（当前版）' : '（历史版）' }} · {{ dynamicsProfileSummary(row.profile) }}
+            · 来源 {{ row.profile.source }}
+          </li>
+        </ul>
+      </div>
       <p v-if="selected.history.length">
         历史版本：{{ selected.history.map((h) => `v${String(h.version ?? '?')}`).join('、') }}（旧版配置保留，不可原地改）
       </p>
@@ -459,13 +476,16 @@ watch([() => props.resourceType, currentType, activeTab], () => {
             :options="[...VEHICLE_MODEL_CATALOG.map((m) => ({ label: `${m.label}（${m.engine === 'carla' ? 'CARLA 蓝图' : '仅编辑预览'}）`, value: m.id })),
               { label: '越野型多用途车（自车）', value: 'nissan-patrol' }]"
           />
-          <label v-if="nativeBlueprint(formModel)"><input v-model="nativeMassMode" type="checkbox" /> 单车 Run 质量档案</label>
+          <label v-if="nativeBlueprint(formModel)"><input v-model="nativeMassMode" type="checkbox" /> 动力学档案（仅质量）</label>
           <template v-if="nativeMassMode">
             <label>质量 kg · 大于 0 且不超过 10000</label>
             <AwInput v-model="mass" type="number" placeholder="无预设值，请输入试验质量" />
             <label>来源及试验工况</label>
             <AwInput v-model="massSource" placeholder="填写实测记录编号或注明合成试验与依据" />
-            <p>保存后仍未应用。仅匹配 {{ nativeBlueprint(formModel) }} 的单车任务可在初始化时写入，停止时恢复原值。</p>
+            <label>目标 CARLA 版本</label>
+            <AwSelect v-model="massTargetVersion" aria-label="目标 CARLA 版本" :clearable="false"
+              :options="[{ label: 'CARLA 1.0', value: '1.0' }, { label: 'CARLA 0.9.16', value: '0.9.16' }]" />
+            <p>保存后生成 v1 档案，仍未应用。正式任务必须冻结绑定动力学档案；仅匹配 {{ nativeBlueprint(formModel) }} 的任务可在初始化时写入，停止时恢复原值。更多参数请在仿真工作站动力学弹窗配置。</p>
           </template>
           <template v-else>
           <label>角色（可选，须与模型角色一致）</label>

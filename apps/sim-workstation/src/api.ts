@@ -11,7 +11,13 @@ import type { TrafficCleanup, TrafficCoverage, TrafficFrame, TrafficPreparation 
 import type { SensorFaultCoverage, SensorFaultReceipt } from './modules/simulation/models/sensorFaultEvidence'
 import type { FleetPreflight, FleetReplay, FleetRun, Readiness } from './modules/cloud-control/models/fleet'
 import { REPLAY_PAGE_SIZE } from './modules/simulation/models/replay'
-import type { MassReceipts } from './modules/resource-library/nativeMass'
+import type {
+  CanonicalDynamicsBinding, DynamicsBinding, DynamicsCapabilityMatrix,
+  DynamicsEvidenceInput, DynamicsReport, MassReceipts,
+} from './modules/resource-library/nativeMass'
+export type {
+  CanonicalDynamicsBinding, DynamicsBinding, DynamicsCapabilityMatrix, DynamicsReport,
+}
 import { parseRegistry, type CapabilityRegistry } from './modules/requirements/models/capabilityRegistry'
 
 export type { ReplayRecord, ReplaySummary }
@@ -69,11 +75,16 @@ export interface RunRecord {
   lastSensorAlgorithmDecision?: { state: 'priming' | 'applied' | 'safe-stop' | 'invalid-evidence';
     inputFrame: number | null; outputFrame: number; reason?: string; requestId?: string; fault?: SensorFaultReceipt };
   collisionStopRequired?: boolean;
+  dynamicsEvidence?: DynamicsEvidenceInput;
+  dynamicsReport?: DynamicsReport;
+  dynamicsReceipts?: MassReceipts;
   gatewayExecution?: {
     trafficPreparation?: TrafficPreparation
     trafficFrame?: TrafficFrame
     trafficCleanup?: TrafficCleanup
     dynamicsReceipts?: MassReceipts
+    dynamicsEvidence?: DynamicsEvidenceInput
+    dynamicsReport?: DynamicsReport
     lease: { leaseId: string; phase: string; remainingMs?: number; [key: string]: unknown } | null;
     pending: Record<string, unknown> | null; confirmedPhase: string | null;
     lastReceipt: { status: string; code?: string | null; result?: Record<string, unknown> | null } | null;
@@ -106,6 +117,10 @@ export interface RunRecord {
 
 export interface RunCreateInput {
   taskId?: string; expectedSimulationSnapshotHash?: string;
+  /** 直创 Run 正式入口：mode + 统一动力学绑定（aw-hil.dynamics-binding/1）。 */
+  mode?: string;
+  resourceVersions?: DynamicsBinding[];
+  dynamicsBinding?: CanonicalDynamicsBinding;
   executionTarget?: ExecutionTarget; algorithmVersionId?: string;
   expectedGateway?: Record<string, unknown>;
   scenarioId?: string; versionId?: string; npcCount?: number; seed?: number;
@@ -256,6 +271,10 @@ export interface AlgorithmUpdateInput {
 
 export interface TestPlanCase {
   scenarioVersionId: string; expected?: unknown; checkpoints?: unknown; resourceIds?: string[];
+  /** 用例冻结的统一动力学绑定；计划生成任务时继承到 executionConfig。 */
+  dynamicsBinding?: CanonicalDynamicsBinding;
+  executionConfig?: TaskExecutionConfig;
+  resourceVersions?: DynamicsBinding[];
 }
 export interface TestPlan {
   id: string; projectId: string; name: string; cases: TestPlanCase[];
@@ -271,6 +290,13 @@ export type TestTaskStatus =
 export type ExecutionTarget = 'carla-gateway'
 export interface TaskExecutionConfig extends Record<string, unknown> {
   executionTarget?: ExecutionTarget
+  mode?: string
+  /** 单车正式任务冻结的动力学档案（恰一份 vehicle 绑定）。 */
+  resourceVersions?: { type: string; id: string; version: number }[]
+  /** 后端统一绑定：single=ego 一份；per-vehicle=V1–V4 逐车；uniform 冻结时展开。 */
+  dynamicsBinding?: CanonicalDynamicsBinding
+  /** 兼容任务约定形态（读取用；写入请用 dynamicsBinding）。 */
+  dynamicsBindings?: { vutId: 'V1' | 'V2' | 'V3' | 'V4'; resourceVersion: DynamicsBinding }[]
   brakeTest?: { schemaVersion: 'aw-hil.stop-test/1'; baselineRunId: string | null }
 }
 export interface RunSimulationSnapshot {
@@ -307,6 +333,9 @@ export interface TestTask {
   scenarioId?: string | null;
   scenarioVersionId: string; algorithmVersionId?: string | null; testPlanId?: string | null;
   executionConfig: TaskExecutionConfig; evaluationConfig: Record<string, unknown>;
+  dynamicsBinding?: CanonicalDynamicsBinding | null;
+  dynamicsBindingStatus?: 'bound' | 'formal-unbound-blocked' | 'legacy-unbound';
+  dynamicsBindingError?: string;
   /** 派生状态（见 TestTaskStatus）；storedStatus 为后端存的最后显式动作状态。 */
   status: TestTaskStatus; storedStatus: string; runIds: string[];
   aggregation: {
@@ -320,6 +349,11 @@ export interface TestTaskCreateInput {
   projectId: string; name?: string; scenarioVersionId: string;
   algorithmVersionId?: string | null; testPlanId?: string | null;
   executionConfig?: TaskExecutionConfig; evaluationConfig?: Record<string, unknown>;
+}
+/** 编辑草稿任务：与创建同形全量替换；expectedUpdatedAt 为乐观并发守卫，
+ * 任务已被其他操作更新时后端 409，不静默覆盖。 */
+export interface TestTaskUpdateInput extends TestTaskCreateInput {
+  expectedUpdatedAt?: string;
 }
 
 export type UserRole = 'admin' | 'operator' | 'viewer'
@@ -370,6 +404,8 @@ export interface EvaluationMetricResult {
 export interface Evaluation {
   emergencyStop?: import('./modules/dashboard/models/brakeReport').BrakeReportData
   dynamicsReceipts?: MassReceipts
+  dynamicsEvidence?: DynamicsEvidenceInput
+  dynamicsReport?: DynamicsReport
   bodyVelocityAngle?: BodyVelocitySummary
   trafficCoverage?: TrafficCoverage
   sensorFaultCoverage?: SensorFaultCoverage
@@ -759,6 +795,20 @@ export const api = {
     request<TestPlan>(`/api/v1/test-plans/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
   deleteTestPlan: (id: string) =>
     request<{ deleted: string }>(`/api/v1/test-plans/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  /** 计划生成任务（后端全有或全无；继承顺序 模板 < 用例 executionConfig < 用例绑定）。 */
+  generateTasksFromPlan: (id: string, input: {
+    algorithmVersionId?: string; executionConfig?: TaskExecutionConfig;
+    evaluationConfig?: Record<string, unknown>; namePrefix?: string;
+  } = {}) =>
+    request<{ testPlanId: string; count: number; tasks: TestTask[] }>(
+      `/api/v1/test-plans/${encodeURIComponent(id)}/generate-tasks`,
+      { method: 'POST', body: JSON.stringify(input) }),
+  /** Run 全参数动力学报告（原始/目标/回读/恢复，逐车）。 */
+  getDynamicsReport: (runId: string) =>
+    request<{ runId: string; dynamicsReport: DynamicsReport }>(
+      `/api/v1/dynamics/report/${encodeURIComponent(runId)}`),
+  getDynamicsCapabilityMatrix: () =>
+    request<DynamicsCapabilityMatrix>('/api/v1/dynamics/capability-matrix'),
 
   // ---- P16 管理业务：测试任务 ----
   listTestTasks: (params: { projectId?: string; status?: string } = {}, signal?: AbortSignal) => {
@@ -774,6 +824,10 @@ export const api = {
     boundedRequest<ExecutionPreflight>(`/api/v1/test-tasks/${encodeURIComponent(id)}/preflight`, { method: 'GET', cache: 'no-store' }, signal),
   createTestTask: (input: TestTaskCreateInput, signal?: AbortSignal) =>
     boundedRequest<TestTask>('/api/v1/test-tasks', { method: 'POST', body: JSON.stringify(input) }, signal),
+  /** 编辑草稿任务（PUT /test-tasks/{id}，仅草稿未运行；失败透传错误）。 */
+  updateTestTask: (id: string, input: TestTaskUpdateInput, signal?: AbortSignal) =>
+    boundedRequest<TestTask>(`/api/v1/test-tasks/${encodeURIComponent(id)}`,
+      { method: 'PUT', body: JSON.stringify(input) }, signal),
   submitTestTask: (id: string) =>
     request<TestTask>(`/api/v1/test-tasks/${encodeURIComponent(id)}/submit`, { method: 'POST', body: '{}' }),
   cancelTestTask: (id: string) =>

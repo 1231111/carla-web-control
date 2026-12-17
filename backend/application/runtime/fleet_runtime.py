@@ -131,7 +131,9 @@ class FleetRuntime:
                      and snapshot["mode"] == "multi-vut" and snapshot["productionAccepted"] is False,
                      "invalid fleet snapshot")
             cfg = snapshot["executionConfig"]
-            _require(set(cfg) - {"trafficPlan"} == {"mode", "executionTarget", "cloudControl", "bsm"}
+            _require(snapshot.get("dynamicsBinding") and snapshot.get("dynamicsResources"),
+                     "四车任务未绑定逐车动力学档案，禁止启动（历史任务请重新创建）")
+            _require(set(cfg) - {"trafficPlan", "dynamicsBinding"} == {"mode", "executionTarget", "cloudControl", "bsm"}
                      and cfg["mode"] == "multi-vut" and cfg["executionTarget"] == "carla-gateway"
                      and "injection" not in cfg["cloudControl"], "invalid fleet configuration")
             config = validate_config({**cfg["cloudControl"], "injection": cfg["bsm"]})
@@ -151,7 +153,9 @@ class FleetRuntime:
                 _save(path / "binding.json", {"runId": run_id, "simulationSnapshot": snapshot})
                 self.active = run_id
                 self.cancel.clear()
-                self.thread = threading.Thread(target=self._execute, args=(path, world, config, ticket, scene),
+                self.thread = threading.Thread(target=self._execute,
+                                               args=(path, world, config, ticket, scene,
+                                                     snapshot["dynamicsResources"]),
                                                name="carla-fleet-" + run_id, daemon=False)
                 self.thread.start()
             except BaseException:
@@ -168,9 +172,9 @@ class FleetRuntime:
                 raise ValueError("unknown fleet execution")
             return {"runId": run_id, "stopRequested": True}
 
-    def _execute(self, path, world, config, ticket, scene):
+    def _execute(self, path, world, config, ticket, scene, dynamics_resources=None):
         try:
-            self._run_owned(path, world, config, ticket, scene)
+            self._run_owned(path, world, config, ticket, scene, dynamics_resources)
         except BaseException:
             # Admission can be revoked before this thread even enters execution().
             # Keep the lease, retain the unsealed binding and never retry the step.
@@ -180,7 +184,7 @@ class FleetRuntime:
                 self.blocked = True
                 self.active = None
 
-    def _run_owned(self, path, world, config, ticket, scene):
+    def _run_owned(self, path, world, config, ticket, scene, dynamics_resources=None):
         original = fleet = None
         reason, frames, restored, touched = "", [], False, False
         preparation, cleanup = None, None
@@ -206,7 +210,10 @@ class FleetRuntime:
                 simulation.clock.configure(candidate)
                 guard()
                 _require(_settings_equal(world.get_settings(), candidate), "unconfirmed simulation clock")
-                options = {"apply_batch": batch, "simulation": simulation} if self.factory is CloudFleet else {}
+                options = ({"apply_batch": batch, "simulation": simulation,
+                            "dynamics_resources": dynamics_resources,
+                            "server_version": self.client.get_server_version()}
+                           if self.factory is CloudFleet else {})
                 fleet = self.factory(world, self.carla, config, path.name, check_owner=guard, **options)
                 preparation = fleet.prepare()
                 _save(path / "prepare.json", preparation)

@@ -82,6 +82,34 @@ class AsgiWriter:
     def abort(self): pass
 
 
+def dynamics_receipt(row, baseline, params, phase, last_frame, last_sim):
+    """Synthetic isolated-provider receipt matching the frozen profile."""
+    target_mass = params.get("massKg", baseline)
+    readback_mass = target_mass if phase == "applied" else baseline
+    before = {k: (baseline if k == "massKg" else v) for k, v in params.items()}
+    readback = params if phase == "applied" else before
+    names = []
+    for key, value in params.items():
+        if key == "wheels":
+            names += [f"wheels.{w['position']}.{f}" for w in value for f in w if f != "position"]
+        else:
+            names.append(key)
+    profile = row["value"]["nativePhysics"]
+    return {"resourceId": row["id"], "resourceVersion": row["version"],
+            "resourceSha256": row["sha256"], "blueprintId": profile["blueprintId"],
+            "state": phase, "beforeMassKg": baseline, "targetMassKg": target_mass,
+            "readbackMassKg": readback_mass, "driftDetected": False,
+            "preparationFrames": [
+                {"frame": last_frame - 1, "simulationTime": last_sim - .05,
+                 "readbackMassKg": readback_mass},
+                {"frame": last_frame, "simulationTime": last_sim,
+                 "readbackMassKg": readback_mass}],
+            "dynamicsSchemaVersion": profile["schemaVersion"],
+            "targetCarlaVersion": profile.get("targetCarlaVersion"),
+            "carlaServerVersion": "1.0", "paramsApplied": names,
+            "beforeParams": copy.deepcopy(before), "readbackParams": copy.deepcopy(readback)}
+
+
 class ActualGatewayChainTests(GatewayExecutionTests):
     async def asyncSetUp(self):
         await super().asyncSetUp()
@@ -106,6 +134,23 @@ class ActualGatewayChainTests(GatewayExecutionTests):
                               "step": "PAUSED", "advance": "RUNNING", "stop": "STOPPED"}
                     result = {"state": states[action], "frame": parent.session["clock"]["frame"],
                               "simulationTime": parent.session["clock"]["simulationTime"]}
+                    if action == "initialize" and isinstance(payload, dict) and payload.get("dynamicsResource"):
+                        row = payload["dynamicsResource"]
+                        profile = row["value"]["nativePhysics"]
+                        params = profile.get("params") or {"massKg": profile["massKg"]}
+                        baseline = payload["snapshot"]["ego"]["physics"]["massKg"]
+                        parent._dynamics_fixture = (row, baseline, params)
+                        frame, sim = result["frame"], result["simulationTime"]
+                        result["frame"], result["simulationTime"] = frame + 2, sim + .1
+                        parent.session["clock"].update(frame=frame + 2, simulationTime=sim + .1)
+                        result["dynamicsReceipt"] = dynamics_receipt(
+                            row, baseline, params, "applied", frame + 2, sim + .1)
+                    if action == "stop" and getattr(parent, "_dynamics_fixture", None):
+                        row, baseline, params = parent._dynamics_fixture
+                        result["dynamicsReceipt"] = dynamics_receipt(
+                            row, baseline, params, "restored",
+                            result["frame"] + 2, result["simulationTime"] + .1)
+                        parent._dynamics_fixture = None
                     if action == "start" and parent.collision_fixture:
                         result["collisionSensorId"] = 45
                     if action in {"step", "advance"} and parent.sensor_evidence:

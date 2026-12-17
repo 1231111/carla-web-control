@@ -28,12 +28,15 @@ class Ego:
     attributes = {"color": "17,37,103"}
     def __init__(self):
         self.controls, self.fail_control = [], False
+        self.mass = 1500.
     def apply_control(self, value):
         self.controls.append(value)
         if self.fail_control:
             raise RuntimeError("Native control outcome is unknown")
     def get_physics_control(self):
-        return NS(mass=1500.)
+        return NS(mass=self.mass)
+    def apply_physics_control(self, value):
+        self.mass = value.mass
 
 
 class World:

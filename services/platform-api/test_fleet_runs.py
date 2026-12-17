@@ -23,10 +23,55 @@ DRIVE = {"throttle": .45, "brake": 0., "steer": 0.}
 PLAN = {"vutId": "V2", "step": 4, "kind": "speed", "value": 99}
 
 
+PROFILES = {
+    "dyn-model3": {"id": "dyn-model3", "type": "vehicle", "version": 1, "history": [],
+                   "config": {"model": "tesla-model3", "nativePhysics": {
+                       "schemaVersion": "aw-hil.native-dynamics/2",
+                       "blueprintId": "vehicle.tesla.model3", "source": "fixture",
+                       "params": {"massKg": 1550.0}}}},
+    "dyn-patrol": {"id": "dyn-patrol", "type": "vehicle", "version": 1, "history": [],
+                   "config": {"model": "nissan-patrol", "nativePhysics": {
+                       "schemaVersion": "aw-hil.native-dynamics/2",
+                       "blueprintId": "vehicle.nissan.patrol", "source": "fixture",
+                       "params": {"massKg": 2650.0}}}},
+}
+BASELINE_MASS = {"vehicle.tesla.model3": 1500.0, "vehicle.nissan.patrol": 2600.0}
+
+
 def config(plan=None):
     return {"mode": "multi-vut", "executionTarget": "carla-gateway", "bsm": deepcopy(plan),
+            "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "per-vehicle",
+                                "vehicles": [{"vehicleKey": v, "resourceType": "vehicle",
+                                              "resourceId": "dyn-model3" if i % 2 == 0 else "dyn-patrol",
+                                              "resourceVersion": 1}
+                                             for i, v in enumerate(VUTS)]},
             "cloudControl": {"cloudVersion": CLOUD, "policyVersion": POLICY,
                              "steps": 12, "blueprints": list(VEHICLES) * 2}}
+
+
+def dynamics_receipts(snap, phase, last_frame):
+    rows = []
+    for row in snap["dynamicsResources"]:
+        profile = row["value"]["nativePhysics"]
+        target = profile["params"]["massKg"]
+        baseline = BASELINE_MASS[profile["blueprintId"]]
+        readback = target if phase == "applied" else baseline
+        rows.append({"vehicleKey": row["vehicleKey"], "resourceId": row["id"],
+                     "resourceVersion": row["version"], "resourceSha256": row["sha256"],
+                     "blueprintId": profile["blueprintId"], "state": phase,
+                     "beforeMassKg": baseline, "targetMassKg": target,
+                     "readbackMassKg": readback, "driftDetected": False,
+                     "preparationFrames": [
+                         {"frame": last_frame - 1, "simulationTime": (last_frame - 1) * .05,
+                          "readbackMassKg": readback},
+                         {"frame": last_frame, "simulationTime": last_frame * .05,
+                          "readbackMassKg": readback}],
+                     "dynamicsSchemaVersion": profile["schemaVersion"],
+                     "targetCarlaVersion": profile.get("targetCarlaVersion"),
+                     "carlaServerVersion": "1.0", "paramsApplied": ["massKg"],
+                     "beforeParams": {"massKg": baseline},
+                     "readbackParams": {"massKg": readback}})
+    return rows
 
 
 def source():
@@ -83,6 +128,8 @@ def receipt(run, snap):
                     "liveActors": [], "vehicles": []} for tick in (4, 5)],
                "vehicles": [{"vutId": v, "actorId": 51 + i, "control": dict(STOP), "speedMps": 0.}
                             for i, v in enumerate(VUTS)]}
+    preparation["dynamicsReceipts"] = dynamics_receipts(snap, "applied", preparation["frame"])
+    cleanup["dynamicsReceipts"] = dynamics_receipts(snap, "restored", cleanup["frame"])
     return {"runId": run, "snapshotHash": snap["sha256"], "state": "STOPPED", "reason": "", "restored": True,
             "completedSteps": len(frames), "frames": frames, "framesSha256": content_hash(frames),
             "bindingSha256": content_hash({"runId": run, "simulationSnapshot": snap}),
@@ -131,6 +178,7 @@ class FleetTests(unittest.IsolatedAsyncioTestCase):
         users = {role: {"id": role, "name": role, "role": role} for role in ("admin", "operator", "viewer")}
         project = {"id": "fixture", "status": "active", "name": "ASGI fixture"}
         self.enterContext(patch.multiple(main, users=users, management_store=self.store, test_tasks=self.tasks,
+                                         resources=deepcopy(PROFILES),
                                          projects={"fixture": project}, audit_log_entries=[],
                                          _MGMT={**main._MGMT, "test-tasks": self.tasks}))
         self.enterContext(patch.multiple(self.service, directory=Path(directory) / "fleet-runs",

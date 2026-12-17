@@ -4,11 +4,12 @@ import { api } from '../../../api'
 import { fetchEngineGateway } from '../services/engineGateway'
 import CarlaRunPanel from './CarlaRunPanel.vue'
 import CarlaReplayViewer from './CarlaReplayViewer.vue'
+import { nativeDynamicsSettings } from '../../resource-library/nativeMass'
 
 vi.mock('../../../api', () => ({ api: { getReplay: vi.fn(), nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
   reconcileGatewayRun: vi.fn(), advanceGatewayRun: vi.fn(), releaseGatewayRun: vi.fn(), gatewayRunAction: vi.fn(),
   runBaselineLoop: vi.fn(), runSensorAlgorithmLoop: vi.fn(), getGatewayRun: vi.fn(), getGatewayEngineStatus: vi.fn(),
-  listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn() } }))
+  listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn(), listResources: vi.fn() } }))
 vi.mock('../services/engineGateway', async original => ({ ...await original<any>(), fetchEngineGateway: vi.fn() }))
 const source = { worldId: '13359419336507122940', egoId: 34, cameraId: 42 }
 const observation = () => ({ status: 'available', checkedAt: 100, roundTripMs: 2, executionReady: false,
@@ -49,6 +50,9 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(fetchEngineGateway).mockResolvedValue(observation() as any)
   vi.mocked(api.listRunAlgorithms).mockResolvedValue({ algorithms: [algorithm()] } as any)
+  vi.mocked(api.listResources).mockResolvedValue({ resources: [{ id: 'dyn-1', type: 'vehicle',
+    name: '动力学档案', version: 2, history: [],
+    config: nativeDynamicsSettings('tesla-model3', { massKg: 1900 }, '用户填写 · 合成') }] } as any)
   vi.mocked(api.nativeCapture).mockResolvedValue({ id: 'scene', name: 'captured', currentVersionId: 'v1', snapshot: { schemaVersion: 'carla-native-bind-existing/1.0' } } as any)
 })
 afterEach(() => { wrappers.splice(0).forEach(w => w.unmount()); vi.useRealTimers() })
@@ -169,6 +173,8 @@ describe('统一CARLA Run真实确认工作流', () => {
     expect(w.get('select').element.value).toBe('pid@v2')
     await pick.trigger('click')
     await w.get('select').setValue('pid@v1')
+    expect(w.get('[data-testid="run-create"]').attributes('disabled')).toBeDefined()
+    await w.get('[aria-label="动力学档案（直创 Run 必须绑定）"]').setValue('dyn-1@2')
     vi.mocked(api.createGatewayRun).mockResolvedValue(record() as any)
     await w.get('[data-testid="run-create"]').trigger('click')
     expect(api.createGatewayRun).toHaveBeenCalledWith(expect.objectContaining({
@@ -183,9 +189,13 @@ describe('统一CARLA Run真实确认工作流', () => {
     await w.get('[data-testid="run-capture"]').trigger('click'); await flushPromises()
     expect(api.nativeCapture).toHaveBeenCalledWith(expect.objectContaining({ expectedGateway: { gatewayId: observation().session.gatewayId, source, sensors: [] } }), expect.any(AbortSignal))
     await w.get('select').setValue('pid@v1')
+    expect(w.get('[data-testid="run-create"]').attributes('disabled')).toBeDefined()
+    expect(w.text()).toContain('未绑定动力学档案')
+    await w.get('[aria-label="动力学档案（直创 Run 必须绑定）"]').setValue('dyn-1@2')
     vi.mocked(api.createGatewayRun).mockResolvedValue(record() as any)
     await w.get('[data-testid="run-create"]').trigger('click'); await flushPromises()
-    expect(api.createGatewayRun).toHaveBeenCalledWith(expect.objectContaining({ scenarioId: 'scene', versionId: 'v1', algorithmVersionId: 'pid@v1' }), expect.any(AbortSignal))
+    expect(api.createGatewayRun).toHaveBeenCalledWith(expect.objectContaining({ scenarioId: 'scene', versionId: 'v1', algorithmVersionId: 'pid@v1',
+      resourceVersions: [{ type: 'vehicle', id: 'dyn-1', version: 2 }] }), expect.any(AbortSignal))
     expect(w.get('[data-testid="run-initialize"]').attributes('disabled')).toBeUndefined()
     expect(w.get('[data-testid="run-start"]').attributes('disabled')).toBeDefined()
   })

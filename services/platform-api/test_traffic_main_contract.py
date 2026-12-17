@@ -21,6 +21,7 @@ import test_fleet_runs as fleet
 from test_carla_run_archive import step_receipt
 from test_engine_gateway import descriptor
 from test_gateway_execution import Wire
+from test_gateway_execution_chain import dynamics_receipt
 from test_native_scene_models import native_snapshot
 from test_run_traffic import observations, plan
 
@@ -62,14 +63,33 @@ class LocalNative:
             if action == "initialize":
                 self.traffic = observations(body["payload"]["trafficPlan"])
                 result["trafficPreparation"] = deepcopy(self.traffic[0])
+                row = body["payload"]["dynamicsResource"]
+                self.dynamics = (row, body["payload"]["snapshot"]["ego"]["physics"]["massKg"],
+                                 row["value"]["nativePhysics"]["params"])
+                # Traffic preparation (frame 100), then two dynamics ticks.
+                result["frame"] += 2
+                result["simulationTime"] += .1
+                self.wire.real_frame, self.wire.real_time = result["frame"], result["simulationTime"]
+                result["dynamicsReceipt"] = dynamics_receipt(
+                    row, self.dynamics[1], self.dynamics[2], "applied",
+                    result["frame"], result["simulationTime"])
             elif action == "advance":
-                row = self.traffic[1][result["frame"] - 101]
+                row = deepcopy(self.traffic[1][result["frame"] - 103])
+                row["frame"] = result["frame"]
                 native = step_receipt(main.manager.run_record, result["frame"], result["simulationTime"])
                 measurement = native["result"]["recordedFrame"]
                 measurement["ego"]["actorId"] = self.binding["source"]["egoId"]
-                result.update(trafficFrame=deepcopy(row), recordedFrame=measurement)
+                result.update(trafficFrame=row, recordedFrame=measurement)
             elif action == "stop":
-                result["trafficCleanup"] = deepcopy(self.traffic[2])
+                cleanup = deepcopy(self.traffic[2])
+                cleanup["frame"] = result["frame"] + 3
+                cleanup["cleanupChecks"] = [{"frame": result["frame"] + n, "remaining": []}
+                                             for n in (2, 3)]
+                result["trafficCleanup"] = cleanup
+                row, baseline, params = self.dynamics
+                result["dynamicsReceipt"] = dynamics_receipt(
+                    row, baseline, params, "restored",
+                    cleanup["frame"] + 2, result["simulationTime"] + .25)
         return data
 
 
@@ -101,7 +121,8 @@ class TrafficMainContracts(IsolatedAsyncioTestCase):
                      "health": "contract_valid", "history": []}
         self.enterContext(patch.multiple(main, gateway_client=self.gateway, users=users, test_tasks=self.tasks,
             management_store=self.store, scenario_storage=self.scenes, scenarios={}, scenario_versions={},
-            projects={"fixture": {"id": "fixture", "status": "active"}}, resources={}, algorithms={"offline": algorithm},
+            projects={"fixture": {"id": "fixture", "status": "active"}},
+            resources=deepcopy(fleet.PROFILES), algorithms={"offline": algorithm},
             replay_store=main.JsonFileReplayStore(root / "replays"), evaluation_store=main.JsonFileEvaluationStore(root / "evaluations"),
             evaluations={}, audit_log_entries=[], _MGMT={**main._MGMT, "test-tasks": self.tasks},
             run_history=[], _auto_evaluate_run=AsyncMock()))
@@ -129,7 +150,10 @@ class TrafficMainContracts(IsolatedAsyncioTestCase):
     def single_body(self, scene):
         return {"name": "Offline single AI", "projectId": "fixture", "algorithmVersionId": "offline",
                 "scenarioVersionId": scene["currentVersionId"], "executionConfig": {
-                    "mode": "single-ai", "executionTarget": "carla-gateway", "trafficPlan": plan()}}
+                    "mode": "single-ai", "executionTarget": "carla-gateway", "trafficPlan": plan(),
+                    "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                                        "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-model3",
+                                                      "resourceVersion": 1, "resourceType": "vehicle"}]}}}
 
     async def create_task(self, body):
         task = await self.call("/test-tasks", body)

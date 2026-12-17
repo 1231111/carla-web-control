@@ -4,7 +4,8 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
 import { api } from '../../../api'
-import { fakeProject, fakeTestPlan, fakeTestTask } from '../../../test-helpers'
+import { fakeManagedResource, fakeProject, fakeTestPlan, fakeTestTask } from '../../../test-helpers'
+import { nativeDynamicsSettings } from '../../resource-library/nativeMass'
 import { AwDialog, AwInput, AwSelect } from '../../../shared/components'
 import { useTasksStore } from '../stores/tasks'
 import TasksView from './TasksView.vue'
@@ -12,7 +13,7 @@ import TasksView from './TasksView.vue'
 vi.mock('../../../api', () => ({ api: {
   listProjects: vi.fn(), listScenarios: vi.fn(), listAlgorithms: vi.fn(),
   listTestPlans: vi.fn(), listTestTasks: vi.fn(), listScenarioVersions: vi.fn(),
-  createTestPlan: vi.fn(), updateTestPlan: vi.fn(), deleteTestPlan: vi.fn(), createTestTask: vi.fn(),
+  createTestPlan: vi.fn(), updateTestPlan: vi.fn(), deleteTestPlan: vi.fn(), createTestTask: vi.fn(), updateTestTask: vi.fn(), listResources: vi.fn(), generateTasksFromPlan: vi.fn(),
   getTestTask: vi.fn(), submitTestTask: vi.fn(), cancelTestTask: vi.fn(), retryTestTask: vi.fn(),
   getTestTaskPreflight: vi.fn(),
 } }))
@@ -23,6 +24,8 @@ beforeEach(() => {
   vi.mocked(api.listAlgorithms).mockResolvedValue({ algorithms: [] })
   vi.mocked(api.listTestPlans).mockResolvedValue({ testPlans: [fakeTestPlan()] })
   vi.mocked(api.listTestTasks).mockResolvedValue({ testTasks: [fakeTestTask()] })
+  vi.mocked(api.listResources).mockResolvedValue({ resources: [fakeManagedResource({ id: 'dyn-1', version: 2,
+    config: nativeDynamicsSettings('tesla-model3', { massKg: 1900 }, '用户填写 · 合成') as unknown as Record<string, unknown> })] })
 })
 afterEach(() => { document.body.innerHTML = '' })
 
@@ -177,7 +180,11 @@ describe('测试计划与任务独立页面', () => {
     const versionInput = dialog.findAllComponents(AwInput).find(i => i.props('placeholder') === '算法版本号（可选，如 2）')!
     await versionInput.vm.$emit('update:modelValue', '2')
     await dialog.vm.$emit('confirm'); await flushPromises()
-    expect(api.createTestTask).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'proj-1', scenarioVersionId: 'ver-1', algorithmVersionId: 'algorithm-1@v2', executionConfig: expect.objectContaining({ executionTarget: 'carla-gateway', seed: 42, timeScale: 1 }) }))
+    expect(api.createTestTask).not.toHaveBeenCalled()
+    await dialog.get('[aria-label="动力学档案"]').setValue('dyn-1@2')
+    await dialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.createTestTask).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'proj-1', scenarioVersionId: 'ver-1', algorithmVersionId: 'algorithm-1@v2', executionConfig: expect.objectContaining({ executionTarget: 'carla-gateway', seed: 42, timeScale: 1,
+      resourceVersions: [{ type: 'vehicle', id: 'dyn-1', version: 2 }] }) }))
 
     wrapper.unmount()
   })
@@ -268,6 +275,65 @@ describe('04 开始测试：筛选、空状态与下一步', () => {
     expect(wrapper.findAll('a[href="/data-center?runId=run-fleet"]').length).toBeGreaterThanOrEqual(2)
     // 数据不完整不得与草稿同色：警告色标签
     expect(wrapper.get('[data-testid="tasks-detail"] .el-tag').classes()).toContain('el-tag--warning')
+    wrapper.unmount()
+  })
+
+  it('计划生成任务：未绑定拦截，统一档案补齐用例并冻结绑定（后端全有或全无）', async () => {
+    const plan = fakeTestPlan({ cases: [{ scenarioVersionId: 'ver-1' }, { scenarioVersionId: 'ver-2' }] })
+    vi.mocked(api.listTestPlans).mockResolvedValue({ testPlans: [plan] })
+    vi.mocked(api.generateTasksFromPlan).mockResolvedValue({ testPlanId: 'plan-1', count: 2, tasks: [fakeTestTask(), fakeTestTask({ id: 'task-2' })] } as any)
+    const wrapper = mount(TasksView, { props: { section: 'plans' }, global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useTasksStore().selectPlan('plan-1')
+    await flushPromises()
+    await wrapper.get('[data-testid="plans-generate"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '由计划生成任务')!
+    expect(dialog.props('modelValue')).toBe(true)
+    await dialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.generateTasksFromPlan).not.toHaveBeenCalled()
+    await dialog.get('[aria-label="统一动力学档案"]').setValue('dyn-1@2')
+    await dialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.generateTasksFromPlan).toHaveBeenCalledOnce()
+    const [planId, input] = vi.mocked(api.generateTasksFromPlan).mock.calls[0]
+    expect(planId).toBe('plan-1')
+    expect(input!.executionConfig).toEqual(expect.objectContaining({
+      resourceVersions: [{ type: 'vehicle', id: 'dyn-1', version: 2 }],
+      dynamicsBinding: expect.objectContaining({ mode: 'single' }),
+    }))
+    wrapper.unmount()
+  })
+
+  it('编辑草稿任务保留未知 executionConfig 并替换动力学冻结绑定', async () => {
+    const task = fakeTestTask({ executionConfig: {
+      executionTarget: 'carla-gateway', npcCount: 8, seed: 42, timeScale: 1,
+      customFlag: 'keep-me', resourceVersions: [{ type: 'sensor', id: 'sen-1', version: 3 }],
+    } })
+    vi.mocked(api.listTestTasks).mockResolvedValue({ testTasks: [task] })
+    vi.mocked(api.updateTestTask).mockResolvedValue(task as any)
+    const router = taskRouter()
+    await router.push('/tasks?select=task-1')
+    const wrapper = mount(TasksView, { props: { section: 'tasks' }, global: { plugins: [createPinia(), router, ElementPlus] } })
+    await flushPromises()
+    await wrapper.get('[data-testid="tasks-edit"]').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findAllComponents(AwDialog).find(d => d.props('title') === '编辑测试任务')!
+    expect(dialog.props('modelValue')).toBe(true)
+    await dialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.updateTestTask).not.toHaveBeenCalled()
+    await dialog.get('[aria-label="动力学档案"]').setValue('dyn-1@2')
+    await dialog.vm.$emit('confirm'); await flushPromises()
+    expect(api.updateTestTask).toHaveBeenCalledOnce()
+    const [id, input] = vi.mocked(api.updateTestTask).mock.calls[0]
+    expect(id).toBe('task-1')
+    expect(input!.expectedUpdatedAt).toBe('2026-12-01T00:00:00Z')
+    expect(input!.executionConfig).toEqual(expect.objectContaining({
+      customFlag: 'keep-me',
+      resourceVersions: [
+        { type: 'vehicle', id: 'dyn-1', version: 2 },
+        { type: 'sensor', id: 'sen-1', version: 3 },
+      ],
+    }))
     wrapper.unmount()
   })
 })

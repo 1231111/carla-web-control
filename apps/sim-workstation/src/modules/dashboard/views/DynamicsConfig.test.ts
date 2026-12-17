@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import DynamicsConfig from './DynamicsConfig.vue'
+import { nativeDynamicsSettings } from '../../resource-library/nativeMass'
+import { fakeManagedResource } from '../../../test-helpers'
 
 function show(props: Record<string, unknown> = {}) {
   return mount(DynamicsConfig, {
@@ -49,8 +51,8 @@ describe('动力学配置弹层', () => {
     await control(wrapper, '来源说明').setValue('合成试验工况')
     await button(wrapper, '应用并新建档案').trigger('click')
     expect(wrapper.emitted('apply')).toEqual([[{
-      profileId: '', model: 'tesla-model3', massKg: 2100,
-      params: { massKg: 2100 }, source: '用户填写 · 合成试验工况',
+      profileId: '', profileVersion: 0, model: 'tesla-model3', massKg: 2100,
+      params: { massKg: 2100 }, source: '用户填写 · 合成试验工况', targetCarlaVersion: '1.0',
     }]])
   })
 
@@ -128,5 +130,34 @@ describe('动力学配置弹层', () => {
     await control(wrapper, '来源说明').setValue('合成试验工况')
     expect(wrapper.text()).toContain('不一致，禁止应用')
     expect(button(wrapper, '应用并新建档案').attributes('disabled')).toBeDefined()
+  })
+
+  it('目标 CARLA 0.9.16 禁用 ABS/TCS 并中文说明，含不支持参数的档案保存前拦截', async () => {
+    const wrapper = show()
+    await control(wrapper, '目标 CARLA 版本').setValue('0.9.16')
+    expect(wrapper.text()).toContain('逐轮 ABS 在旧版无对应字段')
+    expect(wrapper.text()).toContain('需真机核验')
+    expect(control(wrapper, 'ABS 防抱死（四轮）').attributes('disabled')).toBeDefined()
+    expect(control(wrapper, '牵引力控制 TCS（四轮）').attributes('disabled')).toBeDefined()
+    const bad = fakeManagedResource({ id: 'dyn-bad', version: 1,
+      config: nativeDynamicsSettings('tesla-model3',
+        { wheels: [{ position: 'FL', absEnabled: false }] }, '用户填写 · 合成') as unknown as Record<string, unknown> })
+    const blocked = show({ resources: [bad], selectedId: 'dyn-bad', selectedVersion: 1 })
+    await control(blocked, '目标 CARLA 版本').setValue('0.9.16')
+    expect(blocked.text()).toContain('保存前拦截')
+    expect(blocked.text()).toContain('防抱死制动（ABS）')
+    expect(button(blocked, '应用并保存新版本').attributes('disabled')).toBeDefined()
+  })
+
+  it('选择历史版本冻结复现只上抛 bind 不升版，编辑后才 apply', async () => {
+    const resource = fakeManagedResource({ id: 'dyn-1', version: 2,
+      config: nativeDynamicsSettings('tesla-model3', { massKg: 2000 }, '用户填写 · 合成') as unknown as Record<string, unknown>,
+      history: [{ version: 1, config: nativeDynamicsSettings('tesla-model3', { massKg: 1800 }, '用户填写 · 合成') }] })
+    const wrapper = show({ resources: [resource], selectedId: 'dyn-1', selectedVersion: 2 })
+    await control(wrapper, '动力学档案').setValue('dyn-1@1')
+    expect(wrapper.emitted('bind')).toEqual([[{ type: 'vehicle', id: 'dyn-1', version: 1 }]])
+    expect(wrapper.emitted('apply')).toBeUndefined()
+    expect(wrapper.text()).toContain('已冻结绑定')
+    expect(wrapper.text()).toContain('历史版复现')
   })
 })

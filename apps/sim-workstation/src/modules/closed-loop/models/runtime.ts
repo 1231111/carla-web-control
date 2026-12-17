@@ -1,6 +1,7 @@
 import { ref } from 'vue'
 import { api, type EngineStatus, type RunRecord, type RunState, type ScenarioSummary } from '../../../api'
 import { getPrecisionReport, type PrecisionReport } from '../services/precision'
+import { singleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 
 export type RunAction = 'start' | 'pause' | 'resume' | 'stop' | 'retry'
 const actionStates: Record<RunAction, string[]> = {
@@ -104,9 +105,10 @@ export function createClosedLoopMonitor(deps = { api, getPrecisionReport }) {
     } catch (cause) { failure = String(cause instanceof Error ? cause.message : cause) }
     finally { busy.value = false; if (failure) actionFailure = failure; await refresh(); if (!disposed && failure) error.value = failure }
   }
-  async function createRun(scenarioId: string, npcCount: number, seed: number) {
+  async function createRun(scenarioId: string, npcCount: number, seed: number, dynamicsBinding: DynamicsBinding | null) {
     if (disposed || busy.value) return
     if (!scenarioId || !scenarios.value.some(s => s.id === scenarioId)) { actionFailure = '请选择已保存场景'; error.value = actionFailure; return }
+    if (!dynamicsBinding) { actionFailure = '未绑定动力学档案：直创 Run 必须冻结绑定动力学档案后才能创建'; error.value = actionFailure; return }
     if (!Number.isInteger(npcCount) || npcCount < 0 || npcCount > 16 || !Number.isSafeInteger(seed)) { actionFailure = '交通车辆数量需为0–16整数，种子需为安全整数'; error.value = actionFailure; return }
     busy.value = true
     actionFailure = ''; error.value = ''
@@ -117,7 +119,7 @@ export function createClosedLoopMonitor(deps = { api, getPrecisionReport }) {
       engine.value = latest
       if (!latest.connected) throw new Error('引擎未连接，请先在工作站连接')
       if (latest.runRecord && !['COMPLETED', 'STOPPED', 'FAILED', 'CREATED'].includes(latest.runRecord.state)) throw new Error('请先停止当前 Run，再创建新 Run')
-      const value = await deps.api.createRun({ scenarioId, npcCount, seed, timeScale: 1 })
+      const value = await deps.api.createRun({ scenarioId, npcCount, seed, timeScale: 1, mode: 'single-ai', resourceVersions: [dynamicsBinding], dynamicsBinding: singleDynamicsBinding(dynamicsBinding) })
       if (!disposed) { selected.value = value; pinned = false; error.value = '' }
     } catch (cause) { failure = String(cause instanceof Error ? cause.message : cause) }
     finally { busy.value = false; if (failure) actionFailure = failure; await refresh(); if (!disposed && failure) error.value = failure }

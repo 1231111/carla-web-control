@@ -37,11 +37,12 @@ class ExecutionNotApplied(ExecutionError):
 
 class ExecutionRolledBack(ExecutionError):
     """An initialization write was compensated and the original state was read back."""
-    def __init__(self, receipt, *, traffic=False):
+    def __init__(self, receipt, *, traffic=False, dynamics_receipt=None):
         self.key = "trafficCleanup" if traffic else "dynamicsReceipt"
         super().__init__("traffic_apply_rolled_back" if traffic else "dynamics_apply_rolled_back",
                          "Native configuration and world settings restored after initialization failure")
         self.receipt = receipt
+        self.dynamics_receipt = dynamics_receipt
 
 
 class RuntimeProvider(Protocol):
@@ -393,6 +394,8 @@ class ExecutionKernel:
                             try:
                                 _canonical(exc.receipt)
                                 entry["receipt"]["result"] = {exc.key: deepcopy(exc.receipt)}
+                                if exc.dynamics_receipt is not None:
+                                    entry["receipt"]["result"]["dynamicsReceipt"] = deepcopy(exc.dynamics_receipt)
                                 uncertain = False
                             except ExecutionError:
                                 pass

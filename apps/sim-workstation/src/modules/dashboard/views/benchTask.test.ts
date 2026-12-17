@@ -11,6 +11,7 @@ import { readFault } from '../models/sensorFault'
 import { type ScenarioVersion } from '../../simulation/models/scene'
 import BenchDeck from './BenchDeck.vue'
 import { trafficTemplate, type TrafficDraw } from '../../simulation/models/trafficPlan'
+import { nativeDynamicsSettings, singleDynamicsBinding } from '../../resource-library/nativeMass'
 
 const hash = 'a'.repeat(64)
 const source = { worldId: '22', egoId: 12, cameraId: 21 }
@@ -18,7 +19,9 @@ const gateway = { gatewayId: '33090000-5231-4801-bdef-c18291982712', source, sen
 const input = {
   projectId: 'proj-1', name: '任务测试', scenarioVersionId: 'ver-1', algorithmVersionId: 'alg-1@v2',
   evaluationConfig: { ruleId: 'rule-1', ruleVersion: 'v1' },
-  executionConfig: { executionTarget: 'carla-gateway' as const, mode: 'single-ai', resourceVersions: [] },
+  executionConfig: { executionTarget: 'carla-gateway' as const, mode: 'single-ai',
+    dynamicsBinding: singleDynamicsBinding({ type: 'vehicle', id: 'res-1', version: 1 }),
+    resourceVersions: [{ type: 'vehicle' as const, id: 'res-1', version: 1 }] },
 }
 const task = fakeTestTask({ ...input, scenarioId: 'scene' })
 const selection: TaskSelection = { input, scenarioId: 'scene', registryHash: hash }
@@ -31,7 +34,7 @@ const registry = {
 const version = {
   id: 'ver-1', scenarioId: 'scene', validationStatus: 'valid', version: 'v1', mapId: 'Town',
   snapshot: { schemaVersion: 'carla-native-bind-existing/1.0', map: { opendriveSha256: hash },
-    ego: { typeId: 'vehicle.test', physics: { massKg: 2000 } } },
+    ego: { typeId: 'vehicle.tesla.model3', physics: { massKg: 2000 } } },
 } as unknown as ScenarioVersion
 function report(): ExecutionPreflight {
   const snapshot = { schemaVersion: 'aw-hil.run-simulation-snapshot/1', mode: 'single-ai', sha256: hash,
@@ -40,7 +43,10 @@ function report(): ExecutionPreflight {
       task: { id: task.id, value: { id: task.id, projectId: task.projectId, testPlanId: null, scenarioVersionId: task.scenarioVersionId,
         algorithmVersionId: task.algorithmVersionId, executionConfig: task.executionConfig, evaluationConfig: task.evaluationConfig } },
       evaluation: { id: 'rule-1', version: 'v1' },
-      algorithm: { value: { reference: input.algorithmVersionId, snapshotHash: hash } }, resources: { value: [] },
+      algorithm: { value: { reference: input.algorithmVersionId, snapshotHash: hash } },
+      vehicle: { value: { typeId: 'vehicle.tesla.model3' } },
+      resources: { value: [{ kind: 'vehicle', id: 'res-1', version: 1, sha256: hash,
+        value: nativeDynamicsSettings('tesla-model3', { massKg: 1900 }, '用户填写 · 合成工况') }] },
     } } as unknown as RunSimulationSnapshot
   return { checkedAt: 1, executionTarget: 'carla-gateway', executionReady: false,
     checks: ['execution_target', 'simulation_snapshot', 'scene_binding', 'algorithm_binding', 'algorithm_contract',
@@ -83,13 +89,17 @@ async function show(path = '/') {
     await control('算法版本').setValue(input.algorithmVersionId)
     await click('评价目标')
     await control('测评规则').setValue('rule-1')
+    await click('动力学')
+    await control('动力学档案').setValue('res-1@1')
   }
   return { wrapper, control, click, button, prepare }
 }
 beforeEach(() => {
   vi.spyOn(api, 'capabilityRegistry').mockResolvedValue({ ...registry, modes: [...registry.modes] })
   vi.spyOn(api, 'listScenarioVersions').mockResolvedValue({ versions: [version] })
-  vi.spyOn(api, 'listResources').mockResolvedValue({ resources: [fakeManagedResource()] })
+  vi.spyOn(api, 'listResources').mockResolvedValue({ resources: [fakeManagedResource({
+    config: nativeDynamicsSettings('tesla-model3', { massKg: 1900 }, '用户填写 · 合成工况') as unknown as Record<string, unknown>,
+  })] })
   vi.spyOn(api, 'listEvaluationRules').mockResolvedValue({ evaluationRules: [fakeEvaluationRule()] })
   vi.spyOn(api, 'listTestTasks').mockResolvedValue({ testTasks: [task] })
   vi.spyOn(api, 'createTestTask').mockResolvedValue(task)
@@ -109,15 +119,16 @@ describe('工作台草稿、任务和 Run 绑定', () => {
     const { wrapper, prepare, click, control } = await show()
     await prepare()
     await click('车辆')
-    expect(wrapper.text()).toContain('2000')
-    await control('车辆来源').setValue('res-1')
+    expect(wrapper.text()).toContain('冻结绑定')
+    await control('动力学档案').setValue('res-1@1')
     await click('动力学')
     expect(wrapper.find('[data-testid="dynamics-config"]').exists()).toBe(true)
     expect(wrapper.text()).toContain('车身/载荷')
     expect(wrapper.text()).toContain('运行时直接生效')
     expect(wrapper.text()).not.toContain('打开车辆档案')
     await click('预览草稿')
-    expect(wrapper.text()).toContain('禁止创建 Run')
+    expect(wrapper.text()).toContain('冻结 v1')
+    expect(wrapper.text()).not.toContain('禁止创建 Run')
     await click('取消')
     await control('配置场景').trigger('click')
     expect((control('任务名称').element as HTMLInputElement).value).toBe('任务测试')
@@ -289,10 +300,9 @@ describe('同场交通任务、预检和绑定', () => {
       expect(button('预览草稿').attributes('disabled')).toBeDefined()
       await click('跟车制动')
     }
+    // 动力学档案为正式任务必填绑定，与同场交通共存，不再互斥
     await click('车辆')
-    await control('车辆来源').setValue('res-1')
-    expect(button('预览草稿').attributes('disabled')).toBeDefined()
-    await control('车辆来源').setValue('')
+    expect((control('动力学档案').element as HTMLSelectElement).value).toBe('res-1@1')
     await click('预览草稿')
     expect(wrapper.get('[data-testid=traffic-evidence]').text()).toContain('尚无执行回执')
     await click('应用到新任务')
@@ -341,7 +351,7 @@ describe('工作台单车传感器故障', () => {
     const executionConfig = { ...task.executionConfig, faults: requested }
     const selected = { ...task, executionConfig }
     const channel = { ...sensor, kind: requested.kind }
-    const native = { ...version, snapshot: { ...version.snapshot, ego: { actorId: source.egoId }, nativeSensors: [channel] } }
+    const native = { ...version, snapshot: { ...version.snapshot, ego: { actorId: source.egoId, typeId: 'vehicle.tesla.model3' }, nativeSensors: [channel] } }
     vi.mocked(api.listScenarioVersions).mockResolvedValue({ versions: [native as unknown as ScenarioVersion] })
     vi.mocked(api.createTestTask).mockResolvedValue(selected)
     vi.mocked(api.getTestTask).mockResolvedValue(selected)

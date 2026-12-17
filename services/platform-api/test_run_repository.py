@@ -15,7 +15,8 @@ from app.execution_preflight import content_hash
 from app.fleet_runs import receipt_mac
 from app.replay_store import JsonFileReplayStore
 from app.run_repository import RunRepository
-from test_fleet_runs import PLAN, config, receipt, source
+from app.dynamics_binding import binding_from_config, freeze_binding_resources
+from test_fleet_runs import PLAN, PROFILES, config, receipt, source
 from test_run_traffic import plan, sealed
 
 
@@ -23,7 +24,11 @@ def fleet_fixture():
     src, run = source(), str(uuid4())
     task = {"id": str(uuid4()), "projectId": "isolated-fixture", "executionConfig": config(PLAN),
             "scenarioVersionId": src["scenarioVersionId"], "runIds": [run]}
-    snap = fleet_evidence.snapshot(task, src, registry_snapshot())
+    binding = binding_from_config(task["executionConfig"])
+    dynamics = {"binding": binding, "resources": freeze_binding_resources(
+        binding, deepcopy(PROFILES),
+        dict(zip(("V1", "V2", "V3", "V4"), task["executionConfig"]["cloudControl"]["blueprints"])))}
+    snap = fleet_evidence.snapshot(task, src, registry_snapshot(), dynamics)
     task["frozenInputs"] = {"fleetSnapshot": snap}
     task["frozenInputsHash"] = content_hash(task["frozenInputs"])
     task["runSnapshotHashes"] = {run: snap["sha256"]}

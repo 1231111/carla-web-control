@@ -1,5 +1,10 @@
 import type { CapabilityRegistry } from '../../requirements/models/capabilityRegistry'
 import type { TestTask } from '../../../api'
+import {
+  dynamicsBindingForVehicle, perVehicleDynamicsBinding, readCanonicalDynamicsBinding,
+  readDynamicsBinding, type CanonicalDynamicsBinding, type DynamicsBinding,
+  type DynamicsEvidenceInput, type DynamicsReport,
+} from '../../resource-library/nativeMass'
 import { readTrafficPlan, sameTraffic, type TrafficPlan, type TrafficFrame, type TrafficCoverage,
   type TrafficPreparation, type TrafficCleanup } from '../../simulation/models/trafficPlan'
 
@@ -22,12 +27,38 @@ export const bounds: Partial<Record<Condition, { unit: string; min: number; max:
   delay: { unit: 'ms', min: 1, max: 60000, integer: true },
 }
 export interface Injection { kind: Condition; vutId: Vut; step: number; value: number }
+export interface FleetDynamicsBinding { vutId: Vut; resourceVersion: DynamicsBinding }
 export type FleetConfig = {
   mode: 'multi-vut'
   executionTarget: 'carla-gateway'
   cloudControl: { cloudVersion: typeof cloudVersion; policyVersion: typeof policyVersion; steps: number; blueprints: Blueprint[] }
   bsm: Injection | null
+  /** 后端统一绑定（per-vehicle V1–V4 逐车冻结；统一档案展开后保存）。 */
+  dynamicsBinding: CanonicalDynamicsBinding
   trafficPlan?: TrafficPlan
+}
+/** 统一档案展开为四车绑定（语义：四车共用同一冻结版本）。 */
+export const expandUnifiedDynamicsBinding = (binding: DynamicsBinding): FleetDynamicsBinding[] =>
+  vehicles.map(vutId => ({ vutId, resourceVersion: { ...binding } }))
+export const fleetBindingRows = (config: FleetConfig): FleetDynamicsBinding[] =>
+  vehicles.map(vutId => ({
+    vutId, resourceVersion: dynamicsBindingForVehicle(
+      config as unknown as Record<string, unknown>, vutId)!,
+  }))
+export function checkDynamicsBindings(value: unknown): FleetDynamicsBinding[] {
+  if (!Array.isArray(value) || value.length !== vehicles.length) {
+    throw new Error('未绑定动力学档案：云控四车每辆都必须冻结绑定动力学档案（统一档案或每车档案）')
+  }
+  const seen = new Set<string>()
+  for (const item of value) {
+    const row = item as FleetDynamicsBinding
+    if (!row || Object.keys(row).length !== 2 || !vehicles.includes(row.vutId) || seen.has(row.vutId)
+      || !readDynamicsBinding(row.resourceVersion)) {
+      throw new Error('云控动力学绑定须为 V1–V4 各一份车辆档案冻结版本')
+    }
+    seen.add(row.vutId)
+  }
+  return value as FleetDynamicsBinding[]
 }
 interface World {
   worldId: string; gatewayId: string; scenarioVersionId: string; map: { nativeName: string; opendriveSha256: string }
@@ -54,6 +85,9 @@ export interface FleetPreflight {
 export interface FleetReport {
   steps: number; commands: number; acknowledged: number; alerts: number
   restored: boolean; complete: boolean; productionAccepted: false
+  dynamicsEvidence?: DynamicsEvidenceInput
+  dynamicsReport?: DynamicsReport
+  dynamicsApplication?: { status: string }
   injectionChanged: boolean | null; anomalyDetected: boolean | null; recovered: boolean | null
   framesSha256: string
   vehicles: { vutId: Vut; actorId: number | null; distanceM: number; speedRmseMps: number | null }[]
@@ -62,6 +96,8 @@ export const states = { CREATED: '待启动', RUNNING: '运行中', UNKNOWN: '�
 export interface FleetRun {
   id: string; runId: string; taskId: string; state: keyof typeof states; reason: string
   simulationSnapshot: FleetSnapshot; completedSteps: number; report: FleetReport | null; stopRequested?: boolean
+  dynamicsEvidence?: DynamicsEvidenceInput
+  dynamicsReport?: DynamicsReport
 }
 export interface Bsm {
   vutId: Vut; seq: number; frame: number; timestampMs: number; x: number; y: number; speedMps: number; yawDeg: number
@@ -104,10 +140,19 @@ export function checkReadiness(value: Readiness) {
   return value
 }
 export function checkConfig(value: unknown): FleetConfig {
-  const row = value as FleetConfig
+  const raw = value as FleetConfig & { dynamicsBindings?: FleetDynamicsBinding[] }
+  const canonical = readCanonicalDynamicsBinding(raw?.dynamicsBinding)
+  const legacy = !canonical && raw?.dynamicsBindings
+    ? perVehicleDynamicsBinding(checkDynamicsBindings(raw.dynamicsBindings)) : null
+  const binding = canonical ?? legacy
+  if (!binding || binding.mode !== 'per-vehicle') {
+    throw new Error('未绑定动力学档案：云控四车每辆都必须冻结绑定动力学档案（统一档案或每车档案）')
+  }
+  const { dynamicsBindings: _legacy, ...rest } = raw ?? {}
+  const row = { ...rest, dynamicsBinding: binding } as FleetConfig
   const c = row?.cloudControl
   if (row?.mode !== 'multi-vut' || row.executionTarget !== 'carla-gateway' || !c || c.cloudVersion !== cloudVersion
-    || c.policyVersion !== policyVersion || Object.keys(row).length !== (owns(row, 'trafficPlan') ? 5 : 4) || Object.keys(c).length !== 4
+    || c.policyVersion !== policyVersion || Object.keys(row).length !== (owns(row, 'trafficPlan') ? 6 : 5) || Object.keys(c).length !== 4
     || !Array.isArray(c.blueprints) || c.blueprints.length !== vehicles.length || !c.blueprints.every(b => owns(models, b))) {
     throw new Error('需要绑定隔离云控、协同策略和四辆支持的车型')
   }
@@ -143,6 +188,11 @@ export function checkTask(task: TestTask, taskId: string, expected?: {
 }
 function sameConfig(a: FleetConfig, b: FleetConfig) {
   return a.cloudControl.steps === b.cloudControl.steps && a.cloudControl.blueprints.every((v, i) => v === b.cloudControl.blueprints[i])
+    && vehicles.every(vutId => {
+      const left = dynamicsBindingForVehicle(a as unknown as Record<string, unknown>, vutId)
+      const right = dynamicsBindingForVehicle(b as unknown as Record<string, unknown>, vutId)
+      return !!left && !!right && left.type === right.type && left.id === right.id && left.version === right.version
+    })
     && sameTraffic(a.trafficPlan, b.trafficPlan)
     && a.bsm?.kind === b.bsm?.kind && a.bsm?.step === b.bsm?.step && a.bsm?.vutId === b.bsm?.vutId && a.bsm?.value === b.bsm?.value
 }

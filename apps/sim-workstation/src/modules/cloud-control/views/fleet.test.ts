@@ -11,6 +11,9 @@ import BenchDeck from '../../dashboard/views/BenchDeck.vue'
 import EvaluationView from '../../evaluation/views/EvaluationView.vue'
 import FleetControl from './FleetControl.vue'
 import { trafficTemplate } from '../../simulation/models/trafficPlan'
+import { expandUnifiedDynamicsBinding } from '../models/fleet'
+import { nativeDynamicsSettings, perVehicleDynamicsBinding } from '../../resource-library/nativeMass'
+import { fakeManagedResource } from '../../../test-helpers'
 import {
   checkConfig, checkPage, checkPreflight, checkReadiness, checkRun, cloudVersion, conditions, evaluationId, fleetStartBlocker, policyVersion, vehicles,
   type FleetConfig, type FleetFrame, type FleetReplay, type FleetRun, type FleetSnapshot, type Readiness,
@@ -23,7 +26,13 @@ const ready: Readiness = { ready: true, reason: '', mode: 'isolated', cloudVersi
 const config: FleetConfig = { mode: 'multi-vut', executionTarget: 'carla-gateway', cloudControl: {
   cloudVersion, policyVersion, steps: 12,
   blueprints: ['vehicle.tesla.model3', 'vehicle.nissan.patrol', 'vehicle.tesla.model3', 'vehicle.tesla.model3'],
-}, bsm: { kind: 'positionY', value: 89.75, step: 3, vutId: 'V2' } }
+}, bsm: { kind: 'positionY', value: 89.75, step: 3, vutId: 'V2' },
+  dynamicsBinding: perVehicleDynamicsBinding([
+    { vutId: 'V1', resourceVersion: { type: 'vehicle', id: 'dyn-tesla', version: 2 } },
+    { vutId: 'V2', resourceVersion: { type: 'vehicle', id: 'dyn-patrol', version: 1 } },
+    { vutId: 'V3', resourceVersion: { type: 'vehicle', id: 'dyn-tesla', version: 2 } },
+    { vutId: 'V4', resourceVersion: { type: 'vehicle', id: 'dyn-tesla', version: 2 } },
+  ]) }
 const selection = { name: '四车回读', projectId: 'project', scenarioVersionId: ready.scenarioVersionId, executionConfig: config }
 const task = fakeTestTask({ ...selection, algorithmVersionId: null, evaluationConfig: { id: evaluationId } })
 const snapshot: FleetSnapshot = { schemaVersion: 'aw-hil.fleet-snapshot/1', mode: 'multi-vut', taskId: task.id,
@@ -86,6 +95,12 @@ beforeEach(() => {
   vi.spyOn(api, 'createTestTask').mockResolvedValue(task)
   vi.spyOn(api, 'listTestTasks').mockResolvedValue({ testTasks: [task] })
   vi.spyOn(api, 'capabilityRegistry').mockResolvedValue(snapshot.capabilityRegistry)
+  vi.spyOn(api, 'listResources').mockResolvedValue({ resources: [
+    fakeManagedResource({ id: 'dyn-tesla', name: '纯电动力学', version: 2,
+      config: nativeDynamicsSettings('tesla-model3', { massKg: 1900 }, '用户填写 · 合成') as unknown as Record<string, unknown> }),
+    fakeManagedResource({ id: 'dyn-patrol', name: '越野动力学', version: 1,
+      config: nativeDynamicsSettings('nissan-patrol', { massKg: 2400 }, '用户填写 · 合成') as unknown as Record<string, unknown> }),
+  ] })
 })
 afterEach(() => {
   wrappers.splice(0).forEach(w => w.unmount())
@@ -104,6 +119,13 @@ async function deck(path = '/?mode=multi-vut') {
     await flushPromises()
   }
   return { w, field, click }
+}
+async function bindPerVehicle(field: (name: string) => any) {
+  await field('每车动力学档案').setValue(true)
+  await field('V1 动力学档案').setValue('dyn-tesla@2')
+  await field('V2 动力学档案').setValue('dyn-patrol@1')
+  await field('V3 动力学档案').setValue('dyn-tesla@2')
+  await field('V4 动力学档案').setValue('dyn-tesla@2')
 }
 async function panel() {
   const w = mount(FleetControl, { props: { runId: 'run' }, global: { plugins: [ElementPlus, await router('/cloud-control')] } })
@@ -138,6 +160,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     await field('所属项目').setValue('project')
     await field('闭环步数').setValue('12')
     await field('V2 车型').setValue('vehicle.nissan.patrol')
+    await bindPerVehicle(field)
     await field('BSM 测试工况').setValue('positionY')
     await field('目标车辆').setValue('V2')
     await field('注入值').setValue('89.75')
@@ -180,6 +203,7 @@ describe('B1140 工作台任务和四车运行回执', () => {
     await field('所属项目').setValue('project')
     await field('闭环步数').setValue('12')
     await field('V2 车型').setValue('vehicle.nissan.patrol')
+    await bindPerVehicle(field)
     await field('BSM 测试工况').setValue('positionY')
     await field('目标车辆').setValue('V2')
     await field('注入值').setValue('89.75')

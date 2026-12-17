@@ -1,3 +1,4 @@
+import type { DynamicsEvidenceInput, DynamicsReport, MassReceipts } from '../../resource-library/nativeMass'
 export type BrakeSample = {
   frame: number
   t: number
@@ -31,6 +32,9 @@ type Complete = Measurements & Readback & {
 }
 export type BrakeReportData = {
   runId: string | null
+  dynamicsEvidence?: DynamicsEvidenceInput
+  dynamicsReport?: DynamicsReport
+  dynamicsReceipts?: MassReceipts
   productionAccepted: false
   accuracy: 'missing-independent-reference'
   controller: 'carla-emergency-stop/v1'

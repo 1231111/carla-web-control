@@ -143,11 +143,26 @@ class NativeCaptureTests(ExecutionPreflightTests):
         self.persist.assert_not_called()
 
     async def test_native_gateway_candidate_keeps_complete_source_scene_and_hash(self):
+        self.native["map"]["opendriveSha256"] = "a" * 64
         scenario = (await main.capture_existing_scenario(None, CaptureExistingScenarioRequest(name="Native", expectedGateway=self.expected)))["data"]
         self.session["source"] = copy.deepcopy(self.expected["source"])
         self.session["sensors"] = []
-        record = await self.manager.create_run({"executionTarget": "carla-gateway", "scenarioId": scenario["id"],
-            "versionId": scenario["currentVersionId"], "algorithmVersionId": "r02-alg@v1"})
+        # Direct formal Run on a native scene without a dynamics binding is blocked.
+        with self.assertRaises(HTTPException) as blocked:
+            await self.manager.create_run({"executionTarget": "carla-gateway", "scenarioId": scenario["id"],
+                "versionId": scenario["currentVersionId"], "algorithmVersionId": "r02-alg@v1"})
+        self.assertIn("动力学档案", blocked.exception.detail)
+        profile = {"id": "dyn-fixture", "type": "vehicle", "version": 1, "history": [],
+                   "config": {"model": "tesla-model3", "nativePhysics": {
+                       "schemaVersion": "aw-hil.native-dynamics/2",
+                       "blueprintId": "vehicle.tesla.model3", "source": "fixture",
+                       "params": {"massKg": 1900.0}}}}
+        with patch.dict(main.resources, {"dyn-fixture": profile}):
+            record = await self.manager.create_run({"executionTarget": "carla-gateway", "scenarioId": scenario["id"],
+                "versionId": scenario["currentVersionId"], "algorithmVersionId": "r02-alg@v1",
+                "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                                    "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                                  "resourceVersion": 1, "resourceType": "vehicle"}]}})
         self.assertEqual(record["state"], "CREATED")
         self.assertEqual(record["snapshotHash"], content_hash(scenario["snapshot"]))
         self.assertEqual(record["executionBinding"]["scene"]["snapshot"], scenario["snapshot"])

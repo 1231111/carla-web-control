@@ -37,11 +37,24 @@ class SimulationSnapshotTests(chain.ActualGatewayChainTests):
             snapshot["nativeSensors"].append({**sensor, "typeId": "sensor." + sensor_type, "attributes": {},
                                               "attributesHash": content_hash({}), "mountPolicy": "preserve-existing"})
         self.version["snapshot"] = snapshot
+        profile = {"id": "dyn-fixture", "type": "vehicle", "version": 1, "history": [],
+                   "config": {"model": "tesla-model3", "nativePhysics": {
+                       "schemaVersion": "aw-hil.native-dynamics/2",
+                       "blueprintId": "vehicle.tesla.model3", "source": "fixture",
+                       "params": {"massKg": 1900.0}}}}
+        self.stack.enter_context(patch.dict(main.resources, {"dyn-fixture": profile}))
 
     async def create_task(self, mode="single-ai", versions=None):
+        cfg = {"executionTarget": "carla-gateway", "mode": mode,
+               "resourceVersions": versions or []}
+        if not any(ref.get("type") == "vehicle" for ref in versions or []):
+            cfg["dynamicsBinding"] = {"schemaVersion": "aw-hil.dynamics-binding/1",
+                                      "mode": "single", "vehicles": [
+                                          {"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                           "resourceVersion": 1, "resourceType": "vehicle"}]}
         body = TestTaskCreate(projectId="project", name="Frozen candidate",
             scenarioVersionId=self.version["id"], algorithmVersionId=self.algorithm["id"],
-            executionConfig={"executionTarget": "carla-gateway", "mode": mode, "resourceVersions": versions or []},
+            executionConfig=cfg,
             evaluationConfig={"ruleId": self.rule["id"], "ruleVersion": self.rule["version"]})
         created = (await main.create_test_task(None, body))["data"]
         self.assertNotIn("frozenInputs", created)
@@ -140,7 +153,8 @@ class SimulationSnapshotTests(chain.ActualGatewayChainTests):
             resource["history"] = []
             report = await self.preflight(task_id)
             frozen = report["binding"]["simulationSnapshot"]["components"]["resources"]["value"]
-            self.assertEqual(frozen[0]["value"], {"weather": "rain"})
+            self.assertEqual(next(r for r in frozen if r["kind"] == "environment")["value"],
+                             {"weather": "rain"})
             self.assertFalse(self.checks(report)["simulation_snapshot"]["passed"])
             with self.assertRaises(HTTPException):
                 await self.manager.create_run({"taskId": task_id})
@@ -180,6 +194,7 @@ class SimulationSnapshotTests(chain.ActualGatewayChainTests):
             self.store.save(replay)
             self.assertEqual(main._task_run_states(task)[0]["state"], "unknown")
             del replay["simulationSnapshot"], replay["recording"]["simulationSnapshotHash"]
+            replay["recording"].pop("dynamicsReceipts", None)
             self.store.save(replay)
             self.assertEqual(main._task_run_states(task)[0]["state"], "unknown")
             self.store.delete(record["runId"])
@@ -197,7 +212,19 @@ class SimulationSnapshotTests(chain.ActualGatewayChainTests):
         self.assertEqual(self.provider_calls, [])
 
     async def test_hidden_modes_and_missing_map_digest_fail_closed(self):
-        for mode in ("hil", "multi-vut"):
+        # multi-vut with a single-vehicle binding is rejected at creation.
+        body = TestTaskCreate(projectId="project", scenarioVersionId=self.version["id"],
+                              algorithmVersionId=self.algorithm["id"],
+                              executionConfig={"executionTarget": "carla-gateway", "mode": "multi-vut",
+                                               "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1",
+                                                                   "mode": "single", "vehicles": [
+                                                                       {"vehicleKey": "ego",
+                                                                        "resourceId": "dyn-fixture",
+                                                                        "resourceVersion": 1,
+                                                                        "resourceType": "vehicle"}]}})
+        rejected = await main.create_test_task(None, body)
+        self.assertEqual(rejected.status_code, 400)
+        for mode in ("hil",):
             task_id = await self.create_task(mode)
             report = await self.preflight(task_id)
             self.assertFalse(self.checks(report)["simulation_snapshot"]["passed"])
@@ -206,7 +233,7 @@ class SimulationSnapshotTests(chain.ActualGatewayChainTests):
         del self.version["snapshot"]["map"]["opendriveSha256"]
         report = await self.preflight(await self.create_task())
         self.assertIsNone(report["binding"]["simulationSnapshot"]["components"]["map"]["value"]["openDriveSha256"])
-        self.assertIn("OpenDRIVE", self.checks(report)["simulation_snapshot"]["detail"])
+        self.assertIn("地图摘要", self.checks(report)["simulation_snapshot"]["detail"])
         self.assertFalse(self.provider_calls)
 
     async def test_tampering_blocks_initialization_and_start_but_not_stop(self):

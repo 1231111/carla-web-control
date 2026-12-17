@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { api, type ManagedResource } from '../../../api'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
+import { perVehicleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 import { ElDialog } from 'element-plus'
 import { useCatalogue } from '../../../app/stores/catalogue'
 import type { CapabilityRegistry } from '../../requirements/models/capabilityRegistry'
@@ -8,8 +11,9 @@ import TrafficPlanEditor from '../../dashboard/views/TrafficPlanEditor.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import type { TrafficPlan } from '../../simulation/models/trafficPlan'
 import {
-  bounds, checkConfig, cloudVersion, conditions, evaluationId, injectionLabel, models, policyVersion, states, vehicles,
-  type Blueprint, type Condition, type Vut,
+  bounds, checkConfig, cloudVersion, conditions, evaluationId, expandUnifiedDynamicsBinding,
+  injectionLabel, models, policyVersion, states, vehicles,
+  type Blueprint, type Condition, type FleetDynamicsBinding, type Vut,
 } from '../models/fleet'
 
 const props = defineProps<{ registry?: CapabilityRegistry }>()
@@ -25,16 +29,40 @@ const trafficBlocked = computed(() => !allowed.value || !world.value?.ready || b
 const blank = () => ({
   project: '', name: '', steps: 40, models: vehicles.map((): Blueprint => 'vehicle.tesla.model3'),
   condition: '' as Condition | '', target: 'V1' as Vut, step: 3, value: '' as number | '',
+  dynamicsMode: 'unified' as 'unified' | 'per-vehicle',
+  unifiedBinding: null as DynamicsBinding | null,
+  perVehicleBindings: vehicles.map((): DynamicsBinding | null => null),
 })
+const resources = ref<ManagedResource[]>([])
+const resourcesLoading = ref(false)
+async function loadResources() {
+  resourcesLoading.value = true
+  try { resources.value = (await api.listResources('vehicle')).resources }
+  catch { resources.value = [] } finally { resourcesLoading.value = false }
+}
+const dynamicsBindings = computed<FleetDynamicsBinding[] | null>(() => {
+  if (draft.dynamicsMode === 'unified') {
+    return draft.unifiedBinding ? expandUnifiedDynamicsBinding(draft.unifiedBinding) : null
+  }
+  return draft.perVehicleBindings.every(Boolean)
+    ? vehicles.map((vutId, i) => ({ vutId, resourceVersion: draft.perVehicleBindings[i]! }))
+    : null
+})
+const unifiedBlueprintMismatch = computed(() => draft.dynamicsMode === 'unified'
+  && new Set(draft.models).size > 1)
 const draft = reactive(blank())
 watch(() => draft.condition, () => { draft.value = '' }, { flush: 'sync' })
 const limit = computed(() => draft.condition ? bounds[draft.condition] : undefined)
 const planned = computed(() => {
   try {
+    if (!task.value && unifiedBlueprintMismatch.value) {
+      throw new Error('统一动力学档案仅适用于四车车型一致时；当前车型不一致，请改用「每车绑定」为每辆车选对应蓝图的档案。')
+    }
     const config = checkConfig(task.value?.executionConfig ?? {
       mode: 'multi-vut', executionTarget: 'carla-gateway',
       cloudControl: { cloudVersion, policyVersion, steps: draft.steps, blueprints: [...draft.models] },
       bsm: draft.condition ? { kind: draft.condition, vutId: draft.target, step: draft.step, value: limit.value ? draft.value : 0 } : null,
+      dynamicsBinding: dynamicsBindings.value ? perVehicleDynamicsBinding(dynamicsBindings.value) : undefined,
       ...(traffic.value ? { trafficPlan: traffic.value } : {}),
     })
     return { config, issue: '' }
@@ -60,6 +88,7 @@ function open(index?: number, id?: string) {
   trafficOpen.value = index === 1 || index === 8
   preview.value = !!id
   fillDefaults()
+  void loadResources()
   if (allowed.value) void load(id)
 }
 function close() {
@@ -102,7 +131,7 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
           <p>网关 {{ world.gatewayId }} · OpenDRIVE SHA-256 {{ world.map.opendriveSha256 }}</p>
           <p>云控 {{ world.cloudVersion }} · 策略 {{ world.policyVersion }} · 固定评价 {{ evaluationId }}</p>
         </details>
-        <p>四辆 VUT 由仿真运行时统一创建和回收。动力学、传感器与环境沿用原生配置，不绑定单车算法。</p>
+        <p>四辆 VUT 由仿真运行时统一创建和回收。每辆车必须冻结绑定动力学档案（统一档案展开为四份，或每车各一份）；传感器与环境沿用原生配置，不绑定单车算法。</p>
       </template>
       <fieldset v-if="world?.ready && !preview && !active" :disabled="busy">
         <legend>协同调度 · 四车同场</legend>
@@ -119,6 +148,24 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
           <label>闭环步数（12–240，默认 40）
             <input v-model.number="draft.steps" type="number" aria-label="闭环步数" min="12" max="240" step="1" />
           </label>
+          <fieldset class="dynamics-mode">
+            <legend>动力学档案绑定（正式任务必须绑定）</legend>
+            <label><input v-model="draft.dynamicsMode" type="radio" value="unified" aria-label="统一动力学档案" />
+              统一档案：四车共用同一冻结版本（保存时展开为 V1–V4 四份相同绑定；四车车型须一致）</label>
+            <label><input v-model="draft.dynamicsMode" type="radio" value="per-vehicle" aria-label="每车动力学档案" />
+              每车绑定：V1–V4 各选一份档案版本（可不同车型/历史版复现）</label>
+            <DynamicsProfileSelect v-if="draft.dynamicsMode === 'unified'" :resources="resources"
+              :model-value="draft.unifiedBinding" label="统一动力学档案" :loading="resourcesLoading"
+              :blueprint-id="draft.models[0]"
+              @update:model-value="draft.unifiedBinding = $event" />
+            <template v-else>
+              <DynamicsProfileSelect v-for="(vut, i) in vehicles" :key="vut" :resources="resources"
+                :model-value="draft.perVehicleBindings[i]" :label="vut + ' 动力学档案'"
+                :loading="resourcesLoading" :blueprint-id="draft.models[i]"
+                @update:model-value="draft.perVehicleBindings[i] = $event" />
+            </template>
+            <p v-if="unifiedBlueprintMismatch" role="alert">统一动力学档案仅适用于四车车型一致时；当前车型不一致，请改用「每车绑定」。</p>
+          </fieldset>
           <label>BSM 测试工况<select v-model="draft.condition" aria-label="BSM 测试工况">
             <option value="">正常运行，无注入（默认）</option>
             <option v-for="(name, key) in conditions" :key="key" :value="key">{{ name }}</option>
@@ -143,7 +190,8 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
         <h3>{{ task?.name || draft.name }} · {{ task?.projectId || project?.name }}</h3>
         <p>{{ planned.config.cloudControl.steps }} 步 · {{ injectionLabel(planned.config.bsm) }}</p>
         <TrafficEvidence :plan="planned.config.trafficPlan" fleet />
-        <p v-for="(model, i) in planned.config.cloudControl.blueprints" :key="i">{{ vehicles[i] }} · {{ models[model] }}</p>
+        <p v-for="(model, i) in planned.config.cloudControl.blueprints" :key="i">{{ vehicles[i] }} · {{ models[model] }}
+          · 动力学档案冻结 v{{ planned.config.dynamicsBinding.vehicles[i]?.resourceVersion }}</p>
         <p v-if="!active">保存仅新建任务并自动只读预检，Run 绑定需单独确认。</p>
       </template>
       <p v-if="task">已回读任务确认</p>
@@ -187,6 +235,7 @@ defineExpose({ open, restoreTask: (id: string, _hash: string) => open(undefined,
 
 <style scoped>
 .fleet-composer { font-size: 13px; line-height: 1.6; max-height: 66vh; overflow: auto; overflow-wrap: anywhere; }
+.dynamics-mode { display: grid; gap: 8px; grid-column: 1 / -1; }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px,100%),1fr)); gap: 12px; }
 fieldset { border: 1px solid var(--aw-color-border); min-width: 0; padding: 14px; border-radius: 6px; }
 label { display: grid; gap: 5px; min-width: 0; }

@@ -50,7 +50,7 @@ const cards = computed(() => {
       { title: '算法模型', icon: 'cpu', value: '云端协同', detail: '调度策略版本' },
       { title: '传感器', icon: 'activity', value: '车辆状态', detail: '原生 BSM 数据源' },
       { title: '环境', icon: 'weather', value: '未接入实测', detail: '沿用世界设置' },
-      { title: '动力学', icon: 'bolt', value: '原生蓝图', detail: '四车沿用蓝图参数' },
+      { title: '动力学', icon: 'bolt', value: '每车绑定档案', detail: '四车各自冻结动力学版本' },
       { title: '评价目标', icon: 'shield', value: '协同回执', detail: '固定评价规则' },
       { title: '云控', icon: 'data', value: '自建云控', detail: 'BSM · 调度与告警' },
     ].map(row => ({ ...row, message: row.detail, to: 'cloud-control' }))
@@ -67,7 +67,7 @@ const cards = computed(() => {
     { title: '环境', icon: 'weather', value: '未接入实测', detail: '天气 · 路面 μ 配置',
       message: '在本弹层配置天气与路面摩擦 μ。当前会话未提供天气实测值。', to: 'environments' },
     { title: '动力学', icon: 'bolt', value: app.run?.dynamicsModel || '质量档案', detail: '工作站内配置 · 不跳页',
-      message: '在仿真工作站弹层内配置动力学参数：质量可写入并绑定任务，其余参数标注来源与生效方式。', to: 'vehicles', slot: 'dynamics' },
+      message: '在仿真工作站弹层内配置动力学参数并冻结绑定档案版本；正式任务必须绑定，参数标注来源与生效方式。', to: 'vehicles', slot: 'dynamics' },
     { title: '评价目标', icon: 'shield', value: '测评规则', detail: '指标 · 阈值',
       message: '选择测评规则版本，核对公式、阈值和数据来源。', to: 'evaluation-rules' },
   ]

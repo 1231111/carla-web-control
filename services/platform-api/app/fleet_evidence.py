@@ -3,6 +3,8 @@ from copy import deepcopy
 import math
 import re
 
+from .dynamics_binding import (UNBOUND_MESSAGE, binding_from_config,
+                               build_dynamics_report, validate_frozen_binding)
 from .execution_preflight import content_hash
 from . import run_traffic
 
@@ -29,7 +31,7 @@ def measured_speed(row):
 
 
 def validate_config(cfg):
-    require(type(cfg) is dict and set(cfg) - {"trafficPlan"} == {"mode", "executionTarget", "cloudControl", "bsm"}
+    require(type(cfg) is dict and set(cfg) - {"trafficPlan", "dynamicsBinding"} == {"mode", "executionTarget", "cloudControl", "bsm"}
             and cfg["mode"] == "multi-vut" and cfg["executionTarget"] == "carla-gateway", "需要独立四车任务配置")
     if "trafficPlan" in cfg:
         run_traffic.validate_plan(cfg["trafficPlan"])
@@ -65,14 +67,33 @@ def validate_source(source):
             and re.fullmatch("[a-f0-9-]{36}", source["gatewayId"]), "隔离世界、地图摘要或云控身份无效")
 
 
-def snapshot(task, source, registry):
+def snapshot(task, source, registry, dynamics=None):
+    """Freeze a fleet task. New snapshots must carry per-vehicle dynamics.
+
+    ``dynamics`` is {"binding": normalized, "resources": frozen rows}
+    resolved by the caller from the resource catalogue; when omitted it is
+    recovered from the task's already-frozen snapshot (preflight re-check),
+    never re-resolved from today's catalogue.
+    """
     validate_config(task["executionConfig"])
     validate_source(source)
     require(source["scenarioVersionId"] == task["scenarioVersionId"], "原生地图已改变")
+    if dynamics is None:
+        frozen = (task.get("frozenInputs") or {}).get("fleetSnapshot") or {}
+        if frozen.get("dynamicsBinding"):
+            dynamics = {"binding": frozen["dynamicsBinding"], "resources": frozen["dynamicsResources"]}
+    require(dynamics and dynamics.get("binding") and dynamics.get("resources"), UNBOUND_MESSAGE)
+    binding = binding_from_config(task["executionConfig"])
+    require(binding == dynamics["binding"], "四车动力学绑定与任务配置不一致")
+    blueprints = dict(zip(VUTS, task["executionConfig"]["cloudControl"]["blueprints"]))
+    validate_frozen_binding(binding, dynamics["resources"], blueprints)
     data = {"schemaVersion": "aw-hil.fleet-snapshot/1", "mode": "multi-vut", "taskId": task["id"],
             "projectId": task["projectId"], "scenarioVersionId": task["scenarioVersionId"],
             "worldId": source["worldId"], "gatewayId": source["gatewayId"], "map": source["map"],
             "executionConfig": task["executionConfig"], "evaluation": {"id": EVALUATION},
+            "dynamicsBinding": binding, "dynamicsResources": deepcopy(dynamics["resources"]),
+            "dynamicsApplication": {"status": "bound-not-applied",
+                                    "note": "初始化时逐车应用并回读，停止时逐车恢复；未应用前不宣称生效"},
             "capabilityRegistry": registry, "productionAccepted": False}
     if "trafficPlan" in task["executionConfig"]:
         data["trafficPlanHash"] = content_hash(task["executionConfig"]["trafficPlan"])
@@ -88,6 +109,13 @@ def verify_snapshot(snap, task):
             and content_hash(snap["executionConfig"]) == content_hash(task["executionConfig"]),
             "四车任务冻结快照已变化")
     validate_config(snap["executionConfig"])
+    if snap.get("dynamicsBinding") is not None:
+        # Historical snapshots without a binding stay readable; new formal
+        # creation/preflight gates reject them (see FleetRuns).
+        blueprints = dict(zip(VUTS, snap["executionConfig"]["cloudControl"]["blueprints"]))
+        validate_frozen_binding(snap["dynamicsBinding"], snap.get("dynamicsResources"), blueprints)
+        require(binding_from_config(snap["executionConfig"]) == snap["dynamicsBinding"],
+                "四车动力学绑定与冻结配置不一致")
     traffic = snap["executionConfig"].get("trafficPlan")
     require(snap.get("trafficPlanHash") == (content_hash(traffic) if traffic else None), "参与者摘要不一致")
 
@@ -197,6 +225,47 @@ def fleet_traffic_coverage(snap, receipt):
         expected_frames=len(frames) + extra, partial=bool(receipt["reason"]))
 
 
+def _dynamics_report(snap, receipt, frames):
+    """Validate per-vehicle apply/restore receipts against the frozen binding."""
+    binding, rows = snap.get("dynamicsBinding"), snap.get("dynamicsResources")
+    if not binding:
+        return build_dynamics_report(None, None, None), False
+    from .dynamics_evidence import validate_receipt
+    prep = receipt.get("preparation") or {}
+    cleanup = receipt.get("cleanup") or {}
+    applied = {row.get("vehicleKey"): row for row in prep.get("dynamicsReceipts") or []
+               if type(row) is dict}
+    restored_rows = {row.get("vehicleKey"): row for row in cleanup.get("dynamicsReceipts") or []
+                     if type(row) is dict}
+    receipts = {}
+    for row in rows:
+        key = row["vehicleKey"]
+        resource = {k: row[k] for k in ("kind", "id", "version", "sha256", "value")}
+        initialize = applied.get(key)
+        stop = restored_rows.get(key)
+        if initialize is not None:
+            body = {k: v for k, v in initialize.items() if k != "vehicleKey"}
+            validate_receipt(resource, body["beforeMassKg"], body, "applied")
+            require(body["preparationFrames"][-1]["frame"] <= prep["frame"],
+                    "四车动力学应用帧晚于准备完成帧")
+            initialize = body
+        if stop is not None:
+            require(initialize is not None, "四车动力学恢复回执缺少应用回执")
+            body = {k: v for k, v in stop.items() if k != "vehicleKey"}
+            validate_receipt(resource, initialize["beforeMassKg"], body, "restored",
+                             applied=initialize)
+            stop = body
+        receipts[key] = {"initialize": initialize, "stop": stop}
+    if frames:
+        require(all(receipts[v]["initialize"] for v in VUTS),
+                "四车 Run 缺少逐车动力学应用回读，禁止宣称档案已生效")
+        if receipt["restored"]:
+            require(all(receipts[v]["stop"] for v in VUTS),
+                    "四车 Run 缺少逐车动力学恢复回读")
+    report = build_dynamics_report(binding, rows, receipts)
+    return report, report["status"] in ("applied-and-restored", "legacy-mass-only")
+
+
 def evaluate(run_id, snap, receipt):
     """Recompute coverage on import and each sealed replay. Completeness is not a calibration verdict."""
     cfg = snap["executionConfig"]
@@ -299,11 +368,15 @@ def evaluate(run_id, snap, receipt):
                         trusted[v] = obs
         previous = inputs
         last_vehicles = {v["vutId"]: v for v in row["vehicles"]}
+    dynamics_report, dynamics_complete = _dynamics_report(snap, receipt, frames)
     complete = (restored and receipt["state"] == "STOPPED" and not receipt["reason"]
                 and (traffic is None or traffic["status"] == "verified")
-                and len(frames) == cloud["steps"] and (plan is None or changed))
+                and len(frames) == cloud["steps"] and (plan is None or changed)
+                and dynamics_complete)
     return {"steps": len(frames), "commands": len(frames)*4, "acknowledged": len(frames)*4,
             "alerts": alerts, "restored": restored, "complete": complete,
+            "dynamicsReport": dynamics_report,
+            "dynamicsApplication": {"status": dynamics_report["status"]},
             "injectionChanged": changed if plan else None, "anomalyDetected": detected if plan else None,
             "recovered": (changed and normal_tail >= RECOVERY_FRAMES) if plan else None,
             "framesSha256": receipt["framesSha256"],

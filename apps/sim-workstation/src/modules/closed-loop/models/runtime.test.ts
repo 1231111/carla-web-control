@@ -81,12 +81,18 @@ describe('独立闭环页面的控制安全与真实状态', () => {
   })
   it('创建前验证数值并检查运行占用，不自动开始新Run', async () => {
     const { monitor, methods, status } = setup(); await monitor.mount()
-    await monitor.createRun('sc-1', 4.5, 42); expect(methods.createRun).not.toHaveBeenCalled()
-    await monitor.createRun('sc-1', 4, 42); expect(methods.createRun).not.toHaveBeenCalled()
+    await monitor.createRun('sc-1', 4.5, 42, { type: 'vehicle', id: 'dyn-1', version: 2 }); expect(methods.createRun).not.toHaveBeenCalled()
+    await monitor.createRun('sc-1', 4, 42, null); expect(methods.createRun).not.toHaveBeenCalled()
+    expect(monitor.error.value).toContain('未绑定动力学档案')
+    await monitor.createRun('sc-1', 4, 42, { type: 'vehicle', id: 'dyn-1', version: 2 }); expect(methods.createRun).not.toHaveBeenCalled()
     methods.getEngineStatus.mockResolvedValue({ ...status, runRecord: null })
     methods.createRun.mockResolvedValue(fakeRunRecord({ state: 'READY' }))
-    await monitor.createRun('sc-1', 4, 42)
-    expect(methods.createRun).toHaveBeenCalledWith({ scenarioId: 'sc-1', npcCount: 4, seed: 42, timeScale: 1 })
+    await monitor.createRun('sc-1', 4, 42, { type: 'vehicle', id: 'dyn-1', version: 2 })
+    expect(methods.createRun).toHaveBeenCalledWith({ scenarioId: 'sc-1', npcCount: 4, seed: 42, timeScale: 1,
+      mode: 'single-ai',
+      resourceVersions: [{ type: 'vehicle', id: 'dyn-1', version: 2 }],
+      dynamicsBinding: { schemaVersion: 'aw-hil.dynamics-binding/1', mode: 'single',
+        vehicles: [{ vehicleKey: 'ego', resourceId: 'dyn-1', resourceVersion: 2, resourceType: 'vehicle' }] } })
     expect(methods.startRun).not.toHaveBeenCalled()
   })
   it('实时快照Run不匹配就清空，不把新Run数据贴旧记录', async () => {

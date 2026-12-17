@@ -328,6 +328,36 @@ class TransactionTests(unittest.TestCase):
     def test_no_resource_returns_none(self):
         self.assertIsNone(prepare_dynamics({}, {"snapshot": {}}, self.ego))
 
+    def test_target_version_and_capability_second_gate(self):
+        def row(target, params):
+            return resource({"schemaVersion": "aw-hil.native-dynamics/2",
+                             "blueprintId": "vehicle.tesla.model3", "source": "fixture",
+                             "targetCarlaVersion": target, "params": params})
+
+        def attempt(native, server):
+            snapshot = {"schemaVersion": NATIVE_SCHEMA, "map": {"opendriveSha256": "a" * 64},
+                        "ego": {"typeId": "vehicle.tesla.model3", "physics": {"massKg": 1500.0}}}
+            return prepare_dynamics({"dynamicsResourceHash": _hash(native)},
+                                    {"snapshot": snapshot, "dynamicsResource": native,
+                                     "dynamicsPreparation": "owned-braked-frames/v1"},
+                                    self.ego, server)
+
+        with self.assertRaises(ExecutionNotApplied) as raised:
+            attempt(row("0.9.16", {"massKg": 1600.0}), "1.0.0")
+        self.assertEqual(raised.exception.code, "dynamics_version_mismatch")
+        with self.assertRaises(ExecutionNotApplied) as raised:
+            attempt(row("0.9.16", {"dragCoefficient": 0.3}), "0.9.16")
+        self.assertEqual(raised.exception.code, "dynamics_capability_blocked")
+        self.assertIn("需真机核验", str(raised.exception))
+        with self.assertRaises(ExecutionNotApplied) as raised:
+            attempt(row("1.0", {"massKg": 1600.0}), None)
+        self.assertEqual(raised.exception.code, "dynamics_version_unverified")
+        tx = attempt(row("0.9.16", {"massKg": 1600.0}), "0.9.16")
+        receipt = tx.apply(self.ego, self.guard, self.advance)
+        self.assertEqual(receipt["targetCarlaVersion"], "0.9.16")
+        self.assertEqual(receipt["carlaServerVersion"], "0.9.16")
+        self.assertEqual(self.ego.writes[-1].mass, 1600.0)
+
 
 class ProviderDynamicsActor(fixtures.Ego):
     def __init__(self, world):

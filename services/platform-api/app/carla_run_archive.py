@@ -87,8 +87,10 @@ def _validate_traffic_header(snapshot, header):
     if plan is not None:
         if header.get("trafficPlanHash") != snapshot["components"]["traffic"]["sha256"]:
             raise ValueError("traffic plan hash differs from the frozen snapshot")
-        validate_preparation(plan, header.get("trafficPreparation"), header["start"]["frame"],
-                             header["gateway"]["source"]["egoId"])
+        prep = header.get("trafficPreparation") or {}
+        validate_preparation(plan, prep, header["start"]["frame"],
+                             header["gateway"]["source"]["egoId"],
+                             header["start"]["frame"] - prep.get("frame", header["start"]["frame"]))
     elif {"trafficPreparation", "trafficPlanHash"}.intersection(header):
         raise ValueError("unbound native traffic preparation")
     return plan
@@ -406,7 +408,8 @@ class CarlaRunArchive:
             if value is None:
                 raise ValueError("missing native ego frame for configured traffic")
             validate_frame(self.traffic_plan, self.header["trafficPreparation"], result.get("trafficFrame"),
-                           last_step["frame"] - self.header["start"]["frame"], last_step["frame"])
+                           last_step["frame"] - self.header["start"]["frame"], last_step["frame"],
+                           self.header["start"]["frame"] - self.header["trafficPreparation"]["frame"])
         elif "trafficFrame" in result:
             raise ValueError("unbound native traffic frame")
         if value is None:
@@ -487,7 +490,8 @@ class CarlaRunArchive:
         if not marker.exists():
             terminal = {"end": self.last_step, "truncated": self.truncated,
                         "terminalReason": terminal_reason, "createdAt": created_at}
-            if validate_receipts(self.snapshot, dynamics_receipts, start=self.header["start"], end=self.last_step):
+            if validate_receipts(self.snapshot, dynamics_receipts, start=self.header["start"],
+                                 end=self.last_step, traffic_cleanup=traffic_cleanup):
                 terminal["dynamicsReceipts"] = copy.deepcopy(dynamics_receipts)
             if self.traffic_plan is not None:
                 validate_cleanup(self.traffic_plan, self.header["trafficPreparation"], traffic_cleanup,
@@ -708,12 +712,13 @@ def _publish(store, directory: Path):
         raise ValueError("CARLA journal directory does not match its execution ID")
     terminal = _read(directory / "stop.json")
     start, end = _clock(header["start"]), _clock(terminal["end"])
-    dynamics = validate_receipts(snapshot, terminal.get("dynamicsReceipts"), start=start, end=end)
     traffic = _validate_traffic_header(snapshot, header)
     if traffic:
         validate_cleanup(traffic, header["trafficPreparation"], terminal.get("trafficCleanup"), end["frame"])
     elif "trafficCleanup" in terminal:
         raise ValueError("unbound native traffic cleanup")
+    dynamics = validate_receipts(snapshot, terminal.get("dynamicsReceipts"), start=start, end=end,
+                                 traffic_cleanup=terminal.get("trafficCleanup") if traffic else None)
     wal_rows = None
     if header.get("archiveMode") == WAL_MODE:
         seal = terminal.get("walSeal")
@@ -797,7 +802,8 @@ def _publish(store, directory: Path):
                 validate_recorded_frame(measurement, clock, header["gateway"]["source"]["egoId"])
                 if traffic:
                     validate_frame(traffic, header["trafficPreparation"], row.get("trafficFrame"),
-                                   clock["frame"] - start["frame"], clock["frame"])
+                                   clock["frame"] - start["frame"], clock["frame"],
+                                   start["frame"] - header["trafficPreparation"]["frame"])
                 elif "trafficFrame" in row:
                     raise ValueError("traffic frame outside the frozen plan")
                 _uuid(row["commandId"])

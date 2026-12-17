@@ -1,7 +1,7 @@
 import type { ExecutionPreflight, RunRecord, RunSimulationSnapshot, TestTask, TestTaskCreateInput } from '../../../api'
 import { sameGatewaySource, type GatewaySource } from '../../live-engine/services/engineGateway'
 import { validatePreflight } from '../../tasks/stores/tasks'
-import { readMass } from '../../resource-library/nativeMass'
+import { dynamicsBindingForVehicle, readDynamics, readMass } from '../../resource-library/nativeMass'
 import { faultChannel, readFault } from './sensorFault'
 import { checkTrafficDraws, readTrafficPlan, type TrafficDraw } from '../../simulation/models/trafficPlan'
 
@@ -17,10 +17,11 @@ export interface TaskSelection {
 
 const hash = (value: unknown) => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value)
 export function matchedResources(rows: unknown, refs: unknown, vehicle: unknown) {
-  if (!Array.isArray(rows) || !Array.isArray(refs) || rows.length !== refs.length || rows.length > 1) return false
-  if (!rows.length) return true
+  // 正式任务必须冻结绑定恰一份动力学档案；空绑定/多份都拒绝。
+  if (!Array.isArray(rows) || !Array.isArray(refs) || rows.length !== 1 || refs.length !== 1) return false
   const row = rows[0]
   const profile = readMass(row?.value)
+  if (!readDynamics(row?.value)) return false
   return !!profile && typeof vehicle === 'object' && vehicle !== null && 'typeId' in vehicle
     && profile.blueprintId === vehicle.typeId && row.kind === 'vehicle' && typeof row.id === 'string'
     && !!row.id && Number.isSafeInteger(row.version) && row.version > 0 && hash(row.sha256)
@@ -43,12 +44,17 @@ export function confirmTask(row: TestTask, id: string, selection: TaskSelection)
     throw new Error('任务版本、内容或状态与草稿不一致，请核对任务记录')
   }
   if ('faults' in row.executionConfig) readFault(row.executionConfig.faults)
+  if (!dynamicsBindingForVehicle(row.executionConfig as Record<string, unknown>)) {
+    throw new Error('未绑定动力学档案：正式任务必须冻结绑定动力学档案版本')
+  }
   if ('trafficPlan' in row.executionConfig) {
     const cfg = row.executionConfig
     readTrafficPlan(cfg.trafficPlan)
     if (cfg.mode !== 'single-ai' || cfg.executionTarget !== 'carla-gateway' || 'faults' in cfg
       || ('resourceIds' in cfg && !equal(cfg.resourceIds, []))
-      || !equal(cfg.resourceVersions, [])) throw new Error('同场交通不可与其他模式、附加资源或传感器故障混用')
+      || (cfg.resourceVersions as unknown[]).length !== 1) {
+      throw new Error('同场交通不可与其他模式、传感器/环境附加资源或传感器故障混用（动力学档案为必填绑定）')
+    }
   }
   return row
 }
@@ -73,8 +79,9 @@ function trafficBinding(task: TestTask, snapshot: RunSimulationSnapshot) {
   if (snapshot.mode !== 'single-ai' || !hash(parts.traffic?.sha256) || !hash(parts.behaviors?.sha256)
     || parts.traffic.version !== parts.scene?.version || parts.behaviors.version !== parts.scene?.version
     || !equal(recorded, plan) || !equal(saved?.executionConfig?.trafficPlan, plan)
-    || parts.faults?.value != null || !equal(parts.resources?.value, [])) {
-    throw new Error('同场交通快照与任务计划不一致')
+    || parts.faults?.value != null
+    || !matchedResources(parts.resources?.value, expected && task.executionConfig.resourceVersions, parts.vehicle?.value)) {
+    throw new Error('同场交通快照与任务计划或动力学绑定不一致')
   }
   return { trafficHash: parts.traffic.sha256, behaviorHash: parts.behaviors.sha256,
     trafficDecisions: checkTrafficDraws(plan, parts.behaviors.value) }

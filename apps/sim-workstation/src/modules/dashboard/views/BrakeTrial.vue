@@ -6,21 +6,24 @@ import BrakePad from './BrakePad.vue'
 import BrakeReport from './BrakeReport.vue'
 import { prepareTrial } from '../models/brakeTrial'
 import type { BrakeReportData } from '../models/brakeReport'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
+import DynamicsEvidence from '../../resource-library/views/DynamicsEvidence.vue'
+import { dynamicsProfileVersions, type DynamicsBinding } from '../../resource-library/nativeMass'
 
 const props = defineProps<{ locked?: boolean }>()
 const emit = defineEmits<{ busy: [value: boolean] }>()
 const route = useRoute()
 const projects = ref<Project[]>([]), resources = ref<ManagedResource[]>([])
-const selectedProject = ref(''), selectedResource = ref(''), ruleId = ref(''), ruleVersion = ref('')
+const selectedProject = ref(''), dynamicsBinding = ref<DynamicsBinding | null>(null), ruleId = ref(''), ruleVersion = ref('')
 const baseline = computed(() => typeof route.query.baselineRunId === 'string' ? route.query.baselineRunId : null)
 const run = ref<RunRecord | null>(null), report = ref<BrakeReportData | null>(null)
 const phase = ref('准备专用试验场'), error = ref(''), busy = ref(false), loaded = ref(false)
-const canStart = computed(() => loaded.value && !!selectedProject.value && !!ruleId.value && !busy.value && !props.locked)
+const canStart = computed(() => loaded.value && !!selectedProject.value && !!ruleId.value && !!dynamicsBinding.value && !busy.value && !props.locked)
 function setBusy(value: boolean) { busy.value = value; emit('busy', value) }
 async function loadCatalog() {
   try {
     const [p, r, rules] = await Promise.all([api.listProjects(), api.listResources('vehicle'), api.listEvaluationRules()])
-    projects.value = p.projects; resources.value = r.resources.filter(item => item.config?.nativePhysics)
+    projects.value = p.projects; resources.value = r.resources.filter(item => dynamicsProfileVersions(item).length)
     selectedProject.value ||= projects.value[0]?.id || ''
     const rule = rules.evaluationRules[0]
     ruleId.value = rule?.id || ''; ruleVersion.value = rule?.version || ''
@@ -33,7 +36,7 @@ async function createRun() {
   try {
     phase.value = '创建并冻结单车任务'
     run.value = await prepareTrial({ name: baseline.value ? 'Model 3 60 km/h 制动复测' : 'Model 3 60 km/h 紧急制动', projectId: selectedProject.value,
-      baseline: baseline.value, resource: resources.value.find(r => r.id === selectedResource.value), ruleId: ruleId.value, ruleVersion: ruleVersion.value }, (text) => { phase.value = text }, controller.signal)
+      baseline: baseline.value, dynamicsBinding: dynamicsBinding.value, ruleId: ruleId.value, ruleVersion: ruleVersion.value }, (text) => { phase.value = text }, controller.signal)
     phase.value = '初始化并核对动力学回读'
     run.value = await api.initializeGatewayRun(run.value.id)
     phase.value = '等待操作员明确启动'
@@ -67,7 +70,9 @@ onMounted(loadCatalog)
     <BrakePad :locked="props.locked || busy" @busy="setBusy" @loaded="loaded = true" />
     <div class="fields">
       <label>项目 <select v-model="selectedProject" :disabled="busy"><option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
-      <label>车辆档案 <select v-model="selectedResource" :disabled="busy"><option value="">使用当前原生参数</option><option v-for="r in resources" :key="r.id" :value="r.id">{{ r.name }} v{{ r.version }}</option></select></label>
+      <DynamicsProfileSelect :resources="resources" :model-value="dynamicsBinding"
+        label="动力学档案（Model 3）" blueprint-id="vehicle.tesla.model3" :disabled="busy"
+        @update:model-value="dynamicsBinding = $event" />
     </div>
     <p v-if="baseline" class="hint">将以 Run {{ baseline }} 作为复测基准。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -76,6 +81,9 @@ onMounted(loadCatalog)
       <button type="button" :disabled="!run || run.state !== 'READY' || busy" @click="start">明确启动制动测试</button>
       <button type="button" :disabled="!run || !['RUNNING','STOPPING'].includes(run.state) || busy" @click="abort">安全停止</button>
     </div>
+    <DynamicsEvidence v-if="run?.dynamicsReport || run?.gatewayExecution?.dynamicsReport || run?.dynamicsEvidence || run?.gatewayExecution?.dynamicsEvidence || run?.gatewayExecution?.dynamicsReceipts"
+      :evidence="run.dynamicsReport ?? run.gatewayExecution?.dynamicsReport ?? run.dynamicsEvidence ?? run.gatewayExecution?.dynamicsEvidence"
+      :legacy="run.gatewayExecution?.dynamicsReceipts" />
     <BrakeReport v-if="report" :report="report" />
   </details>
 </template>

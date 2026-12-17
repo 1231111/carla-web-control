@@ -1,5 +1,6 @@
 import { api, type TestTask, type RunRecord, type ManagedResource, type ExecutionPreflight } from '../../../api'
 import { fetchEngineGateway } from '../../live-engine/services/engineGateway'
+import { dynamicsBindingForVehicle, singleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 
 const pad = '956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914'
 const model = 'vehicle.tesla.model3'
@@ -35,9 +36,12 @@ export function checkTrial(report: ExecutionPreflight, taskId: string, baseline:
 }
 
 export async function prepareTrial(input: {
-  name: string; projectId: string; baseline: string | null; resource?: ManagedResource
+  name: string; projectId: string; baseline: string | null
+  /** 正式制动任务必须冻结绑定动力学档案（含历史版复现）。 */
+  dynamicsBinding: DynamicsBinding | null
   ruleId: string; ruleVersion: string
 }, progress: (text: string, taskId?: string) => void, signal: AbortSignal) {
+  if (!input.dynamicsBinding) throw new Error('未绑定动力学档案：正式制动任务必须绑定动力学档案（冻结版本）后才能创建')
   const { session } = await fetchEngineGateway(signal)
   if (!session.connected || !session.source.egoId) throw new Error('请先在驾驶画面创建 Model 3 并确认传感器')
   const expectedGateway = { gatewayId: session.gatewayId, source: session.source,
@@ -52,17 +56,18 @@ export async function prepareTrial(input: {
     Object.keys(a.params).length === 3 && Object.entries(params).every(([k, v]) => a.params[k] === v))
     ?? await api.createAlgorithm({ name: 'Model 3 · 60 km/h 制动诊断', type: 'control', protocol: 'none', params,
       contract: { input: { vehicleState: { type: 'object' } }, output: { control: { type: 'object' } } } }, signal)
-  const r = input.resource
+  const binding = input.dynamicsBinding
   const task = await api.createTestTask({ projectId: input.projectId, name: input.name,
     scenarioVersionId: scene.currentVersionId, algorithmVersionId: algorithm.id + '@v' + algorithm.version,
     evaluationConfig: { ruleId: input.ruleId, ruleVersion: input.ruleVersion },
     executionConfig: { executionTarget: 'carla-gateway', mode: 'single-ai',
-      resourceVersions: r ? [{ id: r.id, version: r.version, type: r.type }] : [],
+      dynamicsBinding: singleDynamicsBinding(binding), resourceVersions: [binding],
       brakeTest: { schemaVersion: 'aw-hil.stop-test/1', baselineRunId: input.baseline } } }, signal)
   progress('正在核对任务与网关预检', task.id)
   const stored = await api.getTestTask(task.id, signal)
   if (stored.id !== task.id || stored.projectId !== input.projectId || stored.scenarioVersionId !== scene.currentVersionId ||
-      stored.executionConfig.brakeTest?.baselineRunId !== input.baseline || stored.algorithmVersionId !== task.algorithmVersionId)
+      stored.executionConfig.brakeTest?.baselineRunId !== input.baseline || stored.algorithmVersionId !== task.algorithmVersionId ||
+      JSON.stringify(dynamicsBindingForVehicle(stored.executionConfig as Record<string, unknown>)) !== JSON.stringify(binding))
     throw new Error('已保存的任务绑定不一致')
   const hash = checkTrial(await api.getTestTaskPreflight(task.id, signal), task.id, input.baseline)
   progress('预检完成，正在绑定 Run', task.id)

@@ -30,7 +30,10 @@ class SensorFaultEvidenceTests(fixtures.SimulationSnapshotTests):
     async def create_request(self, config, *, mode="single-ai", algorithm=True):
         body = TestTaskCreate(projectId="project", name="Isolated receipt test",
             scenarioVersionId=self.version["id"], algorithmVersionId=self.algorithm["id"] if algorithm else None,
-            executionConfig={"executionTarget": "carla-gateway", "mode": mode, "faults": config},
+            executionConfig={"executionTarget": "carla-gateway", "mode": mode, "faults": config,
+                             "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                                                 "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                                               "resourceVersion": 1, "resourceType": "vehicle"}]}},
             evaluationConfig={"ruleId": self.rule["id"], "ruleVersion": self.rule["version"]})
         return await main.create_test_task(None, body)
 

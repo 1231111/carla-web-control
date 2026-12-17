@@ -73,6 +73,10 @@ class RunStart(BaseModel):
     durationSec: Optional[float] = None
     # Phase 4: "kinematic" (default, unchanged) or "bicycle" (3-DOF).
     dynamicsModel: Optional[str] = "carla"
+    # Formal direct Run: unified dynamics binding (see dynamics_binding).
+    dynamicsBinding: Optional[dict] = None
+    resourceVersions: Optional[list] = None
+    mode: Optional[str] = None
     # P09: traffic participants (pedestrians / cyclists) for this run.
     # Validated by EngineManager.start_run (validate_participant_configs);
     # kind 'vehicle' is rejected — vehicles are NPCs via npcCount.
@@ -99,6 +103,10 @@ class RunCreate(BaseModel):
     seed: Optional[int] = 42
     timeScale: Optional[float] = 1.0
     dynamicsModel: Optional[str] = None
+    # Formal direct Run (no taskId): mode + unified dynamics binding.
+    mode: Optional[str] = None
+    dynamicsBinding: Optional[dict] = None
+    resourceVersions: Optional[list] = None
     participants: Optional[list[dict[str, Any]]] = None
     # P14: planned duration in sim seconds (None = no auto-completion).
     # When set, RUNNING -> COMPLETED once sim time reaches it (A94).
@@ -113,6 +121,9 @@ class ExecutionPreflightRequest(BaseModel):
     algorithmVersionId: Optional[str] = None
     executionTarget: Optional[Literal["carla-gateway"]] = "carla-gateway"
     expectedGateway: Optional[dict] = None
+    mode: Optional[str] = None
+    dynamicsBinding: Optional[dict] = None
+    resourceVersions: Optional[list] = None
 
 
 class CaptureExistingScenarioRequest(BaseModel):
@@ -228,6 +239,17 @@ class TestTaskCreate(_StrictModel):
     testPlanId: Optional[str] = None
     executionConfig: Optional[dict] = None
     evaluationConfig: Optional[dict] = None
+
+
+class TestTaskUpdate(TestTaskCreate):
+    """Full-replacement edit of a draft task (same shape as create).
+
+    ``expectedUpdatedAt`` is the optimistic-concurrency guard: when the
+    caller sends the ``updatedAt`` it read, a task changed since then is
+    rejected with 409 instead of being silently overwritten.
+    """
+
+    expectedUpdatedAt: Optional[str] = None
 
 
 class MetricCreate(_StrictModel):

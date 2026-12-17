@@ -47,7 +47,7 @@ from .models import (
     MetricUpdate, ProjectCreate, ProjectUpdate, ResourceCreate,
     ResourceUpdate, RuleCreate, RunCreate, RunStart, ScenarioCreate,
     ScenarioUpdate, TestPlanCreate, TestPlanUpdate,
-    TestTaskCreate, UserCreate, UserUpdate, VehicleControl,
+    TestTaskCreate, TestTaskUpdate, UserCreate, UserUpdate, VehicleControl,
 )
 from .scene_models import (
     CLOCK_TIME_RE, LIGHTINGS, ROAD_STATES,
@@ -85,6 +85,10 @@ from .execution_preflight import (
     algorithm_binding, algorithm_configuration, content_hash, execution_target, preflight as execution_preflight, same_gateway,
 )
 from . import simulation_snapshot, emergency_stop
+from .dynamics_binding import (binding_from_config, build_dynamics_report,
+                               freeze_binding_resources, is_formal_config)
+from .dynamics_contract import capability_matrix, target_carla_version
+from .dynamics_contract import validate_profile as validate_dynamics_profile
 from .braking_plugin_contract import algorithm_response, validate_braking_registration
 from .algorithm_process_contract import (
     is_algorithm_process, trial_run as algorithm_process_trial,
@@ -1029,7 +1033,17 @@ def _resource_capabilities(res_type: str, config: dict) -> dict:
         if info.get("note"):
             caps["note"] = info["note"]
         if "nativePhysics" in config:
-            caps["nativePhysics"] = {"blueprintId": config["nativePhysics"]["blueprintId"],
+            profile = config["nativePhysics"]
+            target = target_carla_version(profile)
+            matrix = {row["key"]: row["versions"] for row in capability_matrix()["parameters"]}
+            params = {"massKg": profile["massKg"]} if "massKg" in profile else profile.get("params") or {}
+            keys = [key for key in params if key != "wheels"] + [
+                f"wheels.{field}" for wheel in params.get("wheels", [])
+                for field in wheel if field != "position"]
+            caps["nativePhysics"] = {"blueprintId": profile["blueprintId"],
+                "schemaVersion": profile["schemaVersion"], "targetCarlaVersion": target,
+                "parameterStatuses": {key: (matrix[key][target]["status"] if target else "legacy-undeclared")
+                                      for key in sorted(set(keys))},
                 "sha256": content_hash(config), "applied": False, "calibrationStatus": "not-verified"}
         if "physicsProfile" in config:
             profile = config["physicsProfile"]
@@ -1050,11 +1064,13 @@ def _verify_stored_vehicle(rec):
     history = rec.get("history") or []
     if ("nativePhysics" in config or "nativePhysics" in (rec.get("capabilities") or {})
             or any("nativePhysics" in item.get("config", {}) for item in history)):
-        latest = simulation_snapshot.validate_native_mass(config)
+        # Stored legacy profiles load even if a later matrix would reject
+        # re-saving them; binding/freezing enforces the matrix instead.
+        latest = validate_dynamics_profile(config, enforce_capability=False)
         if type(rec["version"]) is not int or rec["version"] < 1 or len(history) != min(rec["version"] - 1, RESOURCE_HISTORY_LIMIT):
             raise ValueError("invalid native mass history")
         for offset, item in enumerate(history, 1):
-            old = simulation_snapshot.validate_native_mass(item["config"])
+            old = validate_dynamics_profile(item["config"], enforce_capability=False)
             if (type(item["version"]) is not int or item["version"] != rec["version"] - offset
                     or old["blueprintId"] != latest["blueprintId"]):
                 raise ValueError("invalid native mass version or blueprint history")
@@ -1090,14 +1106,26 @@ def _resource_references(resource_id: str) -> list[dict]:
         if resource_id in (sc.get("resourceIds") or []):
             refs.append({"type": "scenario", "id": sc["id"],
                          "name": sc.get("name")})
+    def bound(cfg):
+        cfg = cfg or {}
+        binding = cfg.get("dynamicsBinding") or {}
+        if isinstance(binding, dict) and binding.get("id") == resource_id:
+            return True
+        if isinstance(binding, dict) and any(
+                row.get("resourceId") == resource_id
+                for row in binding.get("vehicles") or [] if isinstance(row, dict)):
+            return True
+        return any(ref.get("id") == resource_id
+                   for ref in cfg.get("resourceVersions") or [] if isinstance(ref, dict))
     for plan in test_plans.values():
         for i, case in enumerate(plan.get("cases") or []):
-            if resource_id in (case.get("resourceIds") or []):
+            if (resource_id in (case.get("resourceIds") or []) or bound(case)
+                    or bound(case.get("executionConfig"))):
                 refs.append({"type": "test-plan", "id": plan["id"],
                              "name": plan.get("name"), "case": i})
     for task in test_tasks.values():
         cfg = task.get("executionConfig") or {}
-        if (resource_id in (cfg.get("resourceIds") or [])
+        if (resource_id in (cfg.get("resourceIds") or []) or bound(cfg)
                 or any(r.get("id") == resource_id for r in (cfg.get("resourceVersions") or []) if isinstance(r, dict))):
             refs.append({"type": "test-task", "id": task["id"],
                          "name": task.get("name")})
@@ -1333,9 +1361,19 @@ def _task_view(task: dict) -> dict:
                "running": "running", "paused": "running",
                "cancelled": "cancelled"}.get(status, "incomplete")
     declared_target = (task.get("executionConfig") or {}).get("executionTarget")
+    try:
+        dynamics_binding = binding_from_config(task.get("executionConfig") or {}, required=False)
+        binding_error = None
+    except ValueError as exc:
+        dynamics_binding, binding_error = None, str(exc)
+    formal = is_formal_config(task.get("executionConfig") or {})
+    binding_status = ("bound" if dynamics_binding else
+                      "formal-unbound-blocked" if formal else "legacy-unbound")
     # The version bodies are available through explicit preflight and replay detail.
     summary = {k: v for k, v in task.items() if k != "frozenInputs"}
     return {**summary, "scenarioId": scenario_id, "status": status, "storedStatus": task.get("status"),
+            "dynamicsBinding": dynamics_binding, "dynamicsBindingStatus": binding_status,
+            **({"dynamicsBindingError": binding_error} if binding_error else {}),
             "executionTarget": declared_target,
             "targetOrigin": "explicit" if declared_target is not None else "legacy",
             "aggregation": {
@@ -1365,9 +1403,10 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
         issues.append("executionConfig.mode: unknown simulation mode")
     if "trafficPlan" in cfg:
         if (cfg.get("mode") != "single-ai" or cfg.get("executionTarget") != "carla-gateway"
-                or cfg.get("resourceVersions") or cfg.get("resourceIds") or "faults" in cfg
+                or cfg.get("resourceIds") or "faults" in cfg
                 or any(k in cfg for k in ("participants", "seed", "npcCount"))):
-            issues.append("executionConfig.trafficPlan: 需绑定原生任务，不可混用旧参与者、故障或额外资源")
+            issues.append("executionConfig.trafficPlan: 需绑定原生任务，不可混用旧参与者、故障或未版本化资源；"
+                          "动力学档案须用 dynamicsBinding 绑定")
         try:
             run_traffic.validate_plan(cfg["trafficPlan"])
         except ValueError as exc:
@@ -1407,10 +1446,14 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
     parts = cfg.get("participants")
     if parts is not None and not isinstance(parts, list):
         issues.append("executionConfig.participants: must be an array")
+    try:
+        binding_from_config(cfg)  # formal configs must bind dynamics profiles
+    except ValueError as exc:
+        issues.append(f"executionConfig.dynamicsBinding: {exc}")
     return issues
 
 
-def _freeze_task_inputs(task):
+def _freeze_task_inputs(task, execution_config=None):
     config = task.get("evaluationConfig") or {}
     if "ruleVersion" in config:
         rule = _rule_by_version(config["ruleVersion"])
@@ -1419,7 +1462,8 @@ def _freeze_task_inputs(task):
     else:
         rule = _latest_rule()
     return {"task": simulation_snapshot.task_configuration(task),
-            "resources": simulation_snapshot.freeze_resources(task.get("executionConfig") or {}, resources),
+            "resources": simulation_snapshot.freeze_resources(
+                execution_config if execution_config is not None else task.get("executionConfig") or {}, resources),
             "evaluation": simulation_snapshot.freeze_evaluation(config, rule, metric_latest)}
 
 
@@ -1437,7 +1481,8 @@ def _task_run_config(cfg):
     except HTTPException:
         requested.update(scenarioId="missing-task-scenario", versionId=task["scenarioVersionId"])
     requested.update(algorithmVersionId=task.get("algorithmVersionId"), taskId=task["id"])
-    for key in ("executionTarget", "scenarioId", "versionId", "algorithmVersionId", *simulation_snapshot.RUN_DEFAULTS):
+    for key in ("executionTarget", "scenarioId", "versionId", "algorithmVersionId", "mode",
+                "dynamicsBinding", "resourceVersions", *simulation_snapshot.RUN_DEFAULTS):
         if cfg.get(key) is not None and cfg[key] != requested.get(key, simulation_snapshot.RUN_DEFAULTS.get(key)):
             raise HTTPException(409, f"{key} differs from the saved task")
     if cfg.get("expectedGateway") is not None:
@@ -1465,6 +1510,38 @@ def _record_task_start(record):
     _mgmt_persist("test-tasks", task_id, previous)
 
 
+def _has_cloud_markers(cfg) -> bool:
+    cfg = cfg or {}
+    return cfg.get("mode") == "multi-vut" or "cloudControl" in cfg or "bsm" in cfg
+
+
+def _overlay_execution_config(cfg, overlay):
+    """Overlay one executionConfig layer on another (plan inheritance).
+
+    dynamicsBinding and the vehicle entry of resourceVersions are two
+    spellings of one declaration: a higher-precedence layer declaring
+    either replaces the lower layer's vehicle binding instead of
+    conflicting with it, while non-vehicle resourceVersions survive.
+    """
+    overlay = copy.deepcopy(overlay or {})
+    if "resourceVersions" in overlay and "dynamicsBinding" not in overlay:
+        refs = overlay["resourceVersions"]
+        if isinstance(refs, list) and any(
+                isinstance(ref, dict) and ref.get("type") == "vehicle" for ref in refs):
+            cfg.pop("dynamicsBinding", None)
+    if "dynamicsBinding" in overlay and "resourceVersions" not in overlay:
+        refs = cfg.get("resourceVersions")
+        if isinstance(refs, list):
+            kept = [ref for ref in refs
+                    if not (isinstance(ref, dict) and ref.get("type") == "vehicle")]
+            if kept:
+                cfg["resourceVersions"] = kept
+            else:
+                cfg.pop("resourceVersions", None)
+    cfg.update(overlay)
+    return cfg
+
+
 def _validate_plan_cases(cases: list | None) -> list[str]:
     """Validate test-plan cases (version + resource references exist)."""
     issues: list[str] = []
@@ -1488,6 +1565,25 @@ def _validate_plan_cases(cases: list | None) -> list[str]:
         rerr = _validate_resource_ids(case.get("resourceIds"))
         if rerr:
             issues.append(f"cases[{i}].{rerr}")
+        # A plan is a draft: cases may stay unbound here, but a declared
+        # binding must be well-formed and reference existing profiles.
+        # Generation enforces the binding for formal tasks.
+        case_cfg = case.get("executionConfig") or {}
+        if not isinstance(case_cfg, dict):
+            issues.append(f"cases[{i}].executionConfig: must be an object")
+            continue
+        if _has_cloud_markers(case_cfg):
+            issues.append(f"cases[{i}]: 计划用例不支持四车云控任务，请在云控入口逐车绑定动力学档案创建")
+        merged = _overlay_execution_config(
+            dict(case_cfg),
+            {key: case[key] for key in ("dynamicsBinding", "resourceVersions") if key in case})
+        if "dynamicsBinding" in merged or "resourceVersions" in merged:
+            try:
+                binding = binding_from_config(merged, required=False)
+                if binding is not None:
+                    freeze_binding_resources(binding, resources)
+            except ValueError as exc:
+                issues.append(f"cases[{i}].dynamicsBinding: {exc}")
     return issues
 
 
@@ -1645,7 +1741,7 @@ class EngineManager:
         binding = report["binding"]
         try:
             if bound is not None:
-                simulation_snapshot.verify_run(self.run_record)
+                simulation_snapshot.verify_run(self.run_record, enforce_dynamics_binding=True)
             else:
                 task = test_tasks.get(cfg.get("taskId"))
                 if task and ("frozenInputs" in task or "frozenInputsHash" in task):
@@ -1657,7 +1753,7 @@ class EngineManager:
                         if inputs[key + "Hash"] != (binding.get(key) or {}).get("snapshotHash"):
                             raise ValueError(f"{key}: task version unavailable or its content changed")
                 else:
-                    inputs = _freeze_task_inputs(task or {})
+                    inputs = _freeze_task_inputs(task or {}, cfg if task is None else None)
                 snapshot = simulation_snapshot.build_snapshot(
                     binding, cfg, task, inputs["resources"], inputs["evaluation"])
                 binding["simulationSnapshot"] = snapshot
@@ -1969,7 +2065,7 @@ class EngineManager:
             raise HTTPException(409, "gateway action result is unknown; use read-only reconciliation")
         if action in {"initialize", "start"}:
             try:
-                simulation_snapshot.verify_run(record)
+                simulation_snapshot.verify_run(record, enforce_dynamics_binding=True)
             except ValueError as exc:
                 raise HTTPException(409, f"simulation_snapshot: {exc}") from exc
         if record.get("taskLinkError") and action in {"step", "advance", "resume"}:
@@ -2552,7 +2648,8 @@ class EngineManager:
         if expected is not None and expected != (snapshot or {}).get("sha256"):
             raise HTTPException(409, "simulation snapshot changed since preflight")
         gate = next(row for row in report["checks"] if row["name"] == "simulation_snapshot")
-        if not snapshot or (cfg.get("mode") and not gate["passed"]):
+        if not snapshot or ((cfg.get("mode") or simulation_snapshot.dynamics_required(snapshot))
+                            and not gate["passed"]):
             raise HTTPException(409, f"simulation_snapshot: {gate['detail']}")
         binding = report["binding"]["scene"] or {
             "scenarioId": cfg.get("scenarioId"), "scenarioName": None,
@@ -2578,6 +2675,15 @@ class EngineManager:
         for key in ("executionTarget", "algorithmVersionId", "scenarioId", "versionId"):
             if cfg.get(key) is not None and cfg[key] != record.get(key):
                 raise HTTPException(409, f"{key} differs from the current Run binding")
+        if cfg.get("dynamicsBinding") is not None or cfg.get("resourceVersions"):
+            snapshot = record.get("simulationSnapshot") or {}
+            try:
+                declared = binding_from_config(cfg, required=False)
+                bound = simulation_snapshot.dynamics_binding(snapshot) if snapshot else None
+            except ValueError as exc:
+                raise HTTPException(409, f"动力学绑定无效：{exc}") from None
+            if declared != bound:
+                raise HTTPException(409, "动力学绑定与已创建 Run 的冻结绑定不一致，禁止临时替换档案")
         return await self.gateway_action("start")
 
     async def stop_run(self) -> dict:
@@ -2841,8 +2947,15 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
         notes.append("内置制动诊断工况，未提供独立实车参考，不能据此认定量产精度或外部 AI 通过。")
     dynamics = ((sources.get("replay") or {}).get("recording") or {}).get("dynamicsReceipts")
     if dynamics and dynamics["stop"]["driftDetected"]:
-        notes.append("车辆质量漂移，动力学证据不可用于标定或验收")
+        notes.append("车辆动力学参数漂移，动力学证据不可用于标定或验收")
         body["verdict"] = "failed"
+    dynamics_report = None
+    if snapshot:
+        binding = simulation_snapshot.dynamics_binding(snapshot)
+        rows = [{**row, "vehicleKey": row.get("vehicleKey", "ego")}
+                for row in snapshot["components"]["resources"]["value"]] if binding else []
+        dynamics_report = build_dynamics_report(
+            binding, rows, {"ego": dynamics} if dynamics else {})
     now = _now()
     record = {
         "id": str(uuid.uuid4()),
@@ -2862,6 +2975,7 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
         "capabilityEvidence": evidence,
         **({"emergencyStop": trial_report} if trial_report else {}),
         **({"dynamicsReceipts": copy.deepcopy(dynamics)} if dynamics else {}),
+        **({"dynamicsReport": dynamics_report} if dynamics_report else {}),
         **({"bodyVelocityAngle": body["bodyVelocityAngle"]} if "bodyVelocityAngle" in body else {}),
         **({"trafficCoverage": body["trafficCoverage"]} if "trafficCoverage" in body else {}),
         **({"sensorFaultCoverage": body["sensorFaultCoverage"]} if "sensorFaultCoverage" in body else {}),
@@ -3456,6 +3570,52 @@ async def capability_registry(response: Response):
     return ok(registry_snapshot())
 
 
+@app.get("/api/v1/dynamics/capability-matrix")
+async def dynamics_capability_matrix(response: Response):
+    """CARLA 1.0 / 0.9.16 parameter capability matrix (single source of truth)."""
+    response.headers["Cache-Control"] = "no-store"
+    return ok(capability_matrix())
+
+
+def _dynamics_report_for_run(run_id: str) -> dict | None:
+    """Multi-parameter dynamics report from the Run's own frozen evidence."""
+    task = _task_for_run(run_id)
+    if is_fleet(task):
+        try:
+            record = fleet_runs.load(task, run_id)
+        except HTTPException:
+            return None
+        report = record.get("report") or {}
+        if report.get("dynamicsReport"):
+            return report["dynamicsReport"]
+        snap = record["simulationSnapshot"]
+        return build_dynamics_report(snap.get("dynamicsBinding"),
+                                     snap.get("dynamicsResources"), {})
+    try:
+        replay = replay_store.load(run_id)
+    except (FileNotFoundError, ValueError):
+        replay = None
+    if replay and replay.get("simulationSnapshot"):
+        snap = replay["simulationSnapshot"]
+        binding = simulation_snapshot.dynamics_binding(snap)
+        rows = snap["components"]["resources"]["value"]
+        rows = [{**row, "vehicleKey": row.get("vehicleKey", "ego")} for row in rows] if binding else []
+        receipts = (replay.get("recording") or {}).get("dynamicsReceipts") or {}
+        return build_dynamics_report(binding, rows, {"ego": receipts} if receipts else {})
+    evaluation = next((e for e in evaluations.values() if e.get("runId") == run_id), None)
+    if evaluation and evaluation.get("dynamicsReport"):
+        return evaluation["dynamicsReport"]
+    return None
+
+
+@app.get("/api/v1/dynamics/report/{run_id}")
+async def dynamics_report(run_id: str):
+    report = _dynamics_report_for_run(run_id)
+    if report is None:
+        raise HTTPException(404, f"Run {run_id} 无动力学报告证据")
+    return ok({"runId": run_id, "dynamicsReport": report})
+
+
 @app.get("/api/v1/engine/capabilities")
 async def engine_capabilities():
     connected, capabilities, reason = await _engine_view()
@@ -3637,6 +3797,8 @@ async def run_start(request: Request, body: RunStart):
         "seed": body.seed, "timeScale": body.timeScale,
         "durationSec": body.durationSec,
         "dynamicsModel": body.dynamicsModel or "carla",
+        "mode": body.mode, "dynamicsBinding": body.dynamicsBinding,
+        "resourceVersions": body.resourceVersions,
         # P09: traffic participants (pedestrians / cyclists).
         "participants": body.participants,
     })
@@ -4240,6 +4402,68 @@ async def delete_test_plan(request: Request, plan_id: str):
     return ok({"deleted": plan_id})
 
 
+@app.post("/api/v1/test-plans/{plan_id}/generate-tasks")
+async def generate_tasks_from_plan(request: Request, plan_id: str, body: dict):
+    """Generate one task per plan case, inheriting the dynamics binding.
+
+    Inheritance order: generation-request executionConfig (template) <
+    case executionConfig < case-level dynamicsBinding/resourceVersions.
+    Formal generated tasks without an inherited binding are rejected
+    before any task is created; a later failure rolls back created tasks.
+    """
+    actor = _require_perm(request, "write")
+    plan = test_plans.get(plan_id)
+    if not plan:
+        raise HTTPException(404, f"test plan {plan_id} not found")
+    if plan.get("status") == "archived":
+        return err(400, "测试计划已归档，不能生成任务")
+    if set(body) - {"algorithmVersionId", "executionConfig", "evaluationConfig", "namePrefix"}:
+        return err(400, "生成参数只支持 algorithmVersionId、executionConfig、evaluationConfig、namePrefix")
+    cases = plan.get("cases") or []
+    if not cases:
+        return err(400, "测试计划没有用例，不能生成任务")
+    template = body.get("executionConfig") or {}
+    if not isinstance(template, dict):
+        return err(400, "executionConfig: must be an object")
+    bodies = []
+    for i, case in enumerate(cases):
+        if not isinstance(case, dict) or not isinstance(case.get("executionConfig") or {}, dict):
+            return err(400, f"cases[{i}].executionConfig: must be an object")
+        cfg = _overlay_execution_config(copy.deepcopy(template), case.get("executionConfig") or {})
+        _overlay_execution_config(
+            cfg, {key: case[key] for key in ("dynamicsBinding", "resourceVersions") if key in case})
+        if _has_cloud_markers(cfg):
+            return err(400, f"cases[{i}]: 计划生成暂不支持四车云控任务，请在云控入口逐车绑定动力学档案创建")
+        try:
+            binding = binding_from_config(cfg)
+            if binding is not None:
+                freeze_binding_resources(binding, resources)
+        except ValueError as exc:
+            return err(400, f"cases[{i}].dynamicsBinding: {exc}")
+        name = case.get("name") or f"{plan.get('name') or '测试计划'}-用例{i + 1}"
+        if body.get("namePrefix"):
+            name = f"{body['namePrefix']}{name}"
+        bodies.append(TestTaskCreate(
+            projectId=plan["projectId"], name=name,
+            scenarioVersionId=case.get("scenarioVersionId"),
+            algorithmVersionId=case.get("algorithmVersionId") or body.get("algorithmVersionId"),
+            testPlanId=plan_id, executionConfig=cfg,
+            evaluationConfig=case.get("evaluationConfig") or body.get("evaluationConfig")))
+    created = []
+    for i, task_body in enumerate(bodies):
+        result = await _create_test_task_record(actor, task_body)
+        if isinstance(result, JSONResponse):
+            for rec in created:  # roll back: generation is all-or-nothing
+                test_tasks.pop(rec["id"], None)
+                management_store.delete("test-tasks", rec["id"])
+            detail = json.loads(result.body)["message"]
+            return err(400, f"cases[{i}]: {detail}")
+        created.append(result)
+    _audit(actor, "generate", "test-plan", plan_id, f"{len(created)} task(s)")
+    return ok({"testPlanId": plan_id, "count": len(created),
+               "tasks": [_task_view(rec) for rec in created]})
+
+
 # --- test tasks ---------------------------------------------------------------
 
 @app.get("/api/v1/test-tasks")
@@ -4256,6 +4480,12 @@ async def list_test_tasks(projectId: str | None = Query(None),
 @app.post("/api/v1/test-tasks")
 async def create_test_task(request: Request, body: TestTaskCreate):
     actor = _require_perm(request, "write")
+    result = await _create_test_task_record(actor, body)
+    return result if isinstance(result, JSONResponse) else ok(_task_view(result))
+
+
+async def _create_test_task_record(actor, body: TestTaskCreate):
+    """Create one task (single or fleet); returns the record or an err response."""
     if not body.projectId or body.projectId not in projects:
         return err(400, f"projectId: project {body.projectId} not found")
     if projects[body.projectId].get("status") == "archived":
@@ -4263,29 +4493,65 @@ async def create_test_task(request: Request, body: TestTaskCreate):
     if not body.scenarioVersionId:
         return err(400, "scenarioVersionId: required")
     cfg = body.executionConfig or {}
-    if cfg.get("mode") == "multi-vut" and ("cloudControl" in cfg or "bsm" in cfg):
+    if _has_cloud_markers(cfg):
+        if cfg.get("mode") != "multi-vut" or "cloudControl" not in cfg or "bsm" not in cfg:
+            return err(400, "四车云控任务须同时声明 mode=multi-vut、cloudControl 与 bsm，"
+                            "并按 V1-V4 逐车绑定动力学档案；请在云控入口创建")
         if body.algorithmVersionId or body.testPlanId or body.evaluationConfig:
             return err(400, "四车任务使用固定协同策略和核验规则，不可混用单车算法或计划")
+        try:
+            binding = binding_from_config(cfg)
+            blueprints = dict(zip(("V1", "V2", "V3", "V4"),
+                                  (cfg.get("cloudControl") or {}).get("blueprints") or []))
+            dynamics = {"binding": binding,
+                        "resources": freeze_binding_resources(binding, resources, blueprints)}
+        except ValueError as exc:
+            return err(400, f"executionConfig.dynamicsBinding: {exc}")
+        # Store the expanded per-vehicle form (uniform is expanded at freeze).
+        cfg = {**copy.deepcopy(cfg), "dynamicsBinding": binding}
         now = _now()
         rec = {"id": str(uuid.uuid4()), "name": (body.name or "").strip() or "四车协同调度",
                "projectId": body.projectId, "scenarioVersionId": body.scenarioVersionId,
                "algorithmVersionId": None, "testPlanId": None, "executionConfig": cfg,
                "evaluationConfig": {"id": "aw-hil.fleet-evaluation/1"},
                "status": "draft", "runIds": [], "createdAt": now, "updatedAt": now}
-        rec["frozenInputs"] = {"fleetSnapshot": await fleet_runs.freeze(rec)}
+        rec["frozenInputs"] = {"fleetSnapshot": await fleet_runs.freeze(rec, dynamics)}
         rec["frozenInputsHash"] = content_hash(rec["frozenInputs"])
         if projects.get(body.projectId, {}).get("status") in (None, "archived"):
-            return err(409, "项目状态已变化")
+            return err(409, "项目状态已变化", status=409)
         test_tasks[rec["id"]] = rec
         _mgmt_persist("test-tasks", rec["id"], None)
         _audit(actor, "create", "test-task", rec["id"], rec["name"])
-        return ok(_task_view(rec))
+        return rec
+    result = _build_single_test_task_record(body)
+    if isinstance(result, JSONResponse):
+        return result
+    test_tasks[result["id"]] = result
+    _mgmt_persist("test-tasks", result["id"], None)
+    _audit(actor, "create", "test-task", result["id"], result["name"])
+    return result
+
+
+def _build_single_test_task_record(body, existing=None):
+    """Validate + freeze one single-vehicle task record (create or draft edit).
+
+    Shared by POST and PUT so an edited draft is held to exactly the create
+    contract: formal configs must bind dynamics profiles (Chinese error),
+    scenario/algorithm/plan/dynamics versions must still resolve, and the
+    frozen inputs are rebuilt from the new configuration. ``existing``
+    preserves id/createdAt/runIds for an edit; nothing is stored here.
+    """
+    if not body.projectId or body.projectId not in projects:
+        return err(400, f"projectId: project {body.projectId} not found")
+    if projects[body.projectId].get("status") == "archived":
+        return err(400, "projectId: project is archived")
+    if not body.scenarioVersionId:
+        return err(400, "scenarioVersionId: required")
     try:
         _, scene_version = _resolve_scenario_version(body.scenarioVersionId)
     except HTTPException:
         return err(400, f"scenarioVersionId: version {body.scenarioVersionId} not found")
-    algorithm_ref = body.algorithmVersionId
-    algorithm_hash = None
+    algorithm, algorithm_ref, algorithm_hash = None, body.algorithmVersionId or None, None
     if body.algorithmVersionId:
         try:
             algorithm, version = _resolve_algorithm_version(body.algorithmVersionId)
@@ -4297,7 +4563,7 @@ async def create_test_task(request: Request, body: TestTaskCreate):
             return err(400, f"algorithmVersionId: {exc}")
     if body.testPlanId and body.testPlanId not in test_plans:
         return err(400, f"testPlanId: test plan {body.testPlanId} not found")
-    exec_cfg = body.executionConfig or {}
+    exec_cfg = copy.deepcopy(body.executionConfig or {})
     issues = _validate_execution_config(exec_cfg)
     try:
         emergency_stop.validate_task(exec_cfg, algorithm if algorithm_ref else None, scene_version.get("snapshot") or {})
@@ -4326,26 +4592,69 @@ async def create_test_task(request: Request, body: TestTaskCreate):
             return err(400, f"executionConfig.faults: {exc}")
     if body.evaluationConfig is not None and not isinstance(body.evaluationConfig, dict):
         return err(400, "evaluationConfig: must be an object")
+    # Canonicalize the binding into the stored config (legacy
+    # resourceVersions-only declarations gain the unified shape).
+    binding = binding_from_config(exec_cfg, required=False)
+    if binding is not None:
+        exec_cfg["dynamicsBinding"] = binding
     now = _now()
-    rec = {"id": str(uuid.uuid4()), "projectId": body.projectId,
-           "name": (body.name or "").strip() or "Untitled Test Task",
-           "scenarioVersionId": body.scenarioVersionId,
-           "algorithmVersionId": algorithm_ref,
-           "testPlanId": body.testPlanId,
-           "executionConfig": exec_cfg,
-           "evaluationConfig": body.evaluationConfig or {},
-           "status": "draft", "runIds": [],
-           "createdAt": now, "updatedAt": now}
+    rec = copy.deepcopy(existing) if existing else {}
+    rec.update({"id": existing["id"] if existing else str(uuid.uuid4()),
+                "projectId": body.projectId,
+                "name": (body.name or "").strip() or "Untitled Test Task",
+                "scenarioVersionId": body.scenarioVersionId,
+                "algorithmVersionId": algorithm_ref,
+                "testPlanId": body.testPlanId or None,
+                "executionConfig": exec_cfg,
+                "evaluationConfig": copy.deepcopy(body.evaluationConfig or {}),
+                "status": "draft",
+                "runIds": list(existing.get("runIds") or []) if existing else [],
+                "createdAt": existing.get("createdAt") or now if existing else now,
+                "updatedAt": now})
+    if existing and not rec["runIds"]:
+        rec.pop("runSnapshotHashes", None)
     try:
         rec["frozenInputs"] = _freeze_task_inputs(rec)
         rec["frozenInputs"].update(sceneHash=content_hash(scene_version["snapshot"]), algorithmHash=algorithm_hash)
         rec["frozenInputsHash"] = content_hash(rec["frozenInputs"])
     except (ValueError, TypeError, KeyError) as exc:
-        return err(400, f"task configuration: {exc}")
-    test_tasks[rec["id"]] = rec
-    _mgmt_persist("test-tasks", rec["id"], None)
-    _audit(actor, "create", "test-task", rec["id"], rec["name"])
-    return ok(_task_view(rec))
+        return err(400, f"任务配置无效：{exc}")
+    return rec
+
+
+@app.put("/api/v1/test-tasks/{task_id}")
+async def update_test_task(request: Request, task_id: str, body: TestTaskUpdate):
+    """Edit a draft task (full replacement, same shape as create).
+
+    Only a draft that has never run may change: once submitted, the frozen
+    binding is history. Formal configs must (re)bind dynamics profiles —
+    this is also how a historical formal-unbound draft is repaired.
+    Four-VUT cloud tasks are not edited here; recreate them in the cloud
+    entrance so V1-V4 bindings and the fleet snapshot stay consistent.
+    """
+    actor = _require_perm(request, "write")
+    task = test_tasks.get(task_id)
+    if not task:
+        raise HTTPException(404, f"测试任务不存在：{task_id}")
+    if body.expectedUpdatedAt is not None and body.expectedUpdatedAt != task.get("updatedAt"):
+        return err(409, "任务已被其他操作更新（版本冲突），请刷新后核对再编辑", status=409)
+    status = _task_derived_status(task)
+    if (task.get("status") != "draft" or status != "draft"
+            or task.get("runIds") or task.get("runSnapshotHashes")):
+        return err(409, f"仅草稿且未运行的任务可编辑；已提交/运行/已产生 Run 的任务"
+                        f"绑定已冻结，请另建任务（当前状态：{status}）", status=409)
+    if (is_fleet(task) or _has_cloud_markers(task.get("executionConfig"))
+            or _has_cloud_markers(body.executionConfig)):
+        return err(409, "四车云控任务不在任务页编辑：逐车动力学绑定与冻结快照须一致，"
+                        "请在云控入口重新创建任务", status=409)
+    result = _build_single_test_task_record(body, existing=task)
+    if isinstance(result, JSONResponse):
+        return result
+    previous = copy.deepcopy(task)
+    test_tasks[task_id] = result
+    _mgmt_persist("test-tasks", task_id, previous)
+    _audit(actor, "update", "test-task", task_id, result["name"])
+    return ok(_task_view(result))
 
 
 @app.get("/api/v1/test-tasks/{task_id}")

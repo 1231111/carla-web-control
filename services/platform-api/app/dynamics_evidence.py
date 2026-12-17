@@ -57,9 +57,10 @@ def validate_receipt(resource, before, row, phase, *, applied=None):
     extended = fields | {"dynamicsSchemaVersion", "paramsApplied", "readbackParams"}
     if profile["schemaVersion"] == DYNAMICS_SCHEMA:
         extended.add("beforeParams")
-        allowed = (extended,)
+        allowed = (extended, extended | {"targetCarlaVersion", "carlaServerVersion"})
     else:
-        allowed = (fields, extended)  # historical V1 mass-only receipts and newer V1 gateways
+        allowed = (fields, extended,  # historical V1 mass-only receipts and newer V1 gateways
+                   extended | {"targetCarlaVersion", "carlaServerVersion"})
     if (type(row) is not dict or set(row) not in allowed
             or any(type(row[k]) is not type(v) or row[k] != v for k, v in expected.items())
             or type(row["driftDetected"]) is not bool or phase == "applied" and row["driftDetected"]):
@@ -70,7 +71,12 @@ def validate_receipt(resource, before, row, phase, *, applied=None):
                       ("readbackMassKg", target if phase == "applied" else before)):
         if not _measurement(row[key]) or row[key] <= 0 or not math.isclose(row[key], mass, rel_tol=1e-6):
             raise ValueError(f"unexpected native mass receipt {phase}.{key}")
-    if set(row) == extended:
+    if "targetCarlaVersion" in row and (
+            row["targetCarlaVersion"] != profile.get("targetCarlaVersion")
+            or row["carlaServerVersion"] is not None
+            and type(row["carlaServerVersion"]) is not str):
+        raise ValueError("native dynamics receipt version does not match the frozen profile")
+    if set(row) >= extended:
         _validate_params(resource["value"], row, applied, before, phase)
     frames = row["preparationFrames"]
     if phase == "rolled-back" and frames == []:
@@ -88,7 +94,7 @@ def validate_receipt(resource, before, row, phase, *, applied=None):
             raise ValueError("invalid native preparation frame evidence")
 
 
-def validate_receipts(snapshot, receipts, *, start=None, end=None):
+def validate_receipts(snapshot, receipts, *, start=None, end=None, traffic_cleanup=None):
     resource = dynamics_resource(snapshot) if snapshot else None
     if resource is None:
         if receipts is not None:
@@ -105,10 +111,18 @@ def validate_receipts(snapshot, receipts, *, start=None, end=None):
         if boundary is not None:
             offset = 0 if name == "initialize" else 1
             measured = frames[-1] if offset == 0 else frames[0]
+            # Stop restores dynamics after traffic cleanup ticks, so the
+            # first restore frame follows the cleanup frame, not end+1.
+            expected_frame = boundary["frame"] + offset
+            if name == "stop" and traffic_cleanup is not None:
+                if type(traffic_cleanup.get("frame")) is not int:
+                    raise ValueError("dynamics preparation clock conflicts with business frames")
+                expected_frame = traffic_cleanup["frame"] + 1
+                offset = expected_frame - boundary["frame"]
             if (not isinstance(boundary, dict) or type(boundary.get("frame")) is not int
                     or type(boundary.get("simulationTime")) not in (int, float)
                     or not 0 <= boundary["simulationTime"] < 2**53
-                    or measured["frame"] != boundary["frame"] + offset
+                    or measured["frame"] != expected_frame
                     or abs(measured["simulationTime"] - boundary["simulationTime"] - offset * .05) > 1e-6):
                 raise ValueError("dynamics preparation clock conflicts with business frames")
     return receipts
@@ -124,4 +138,5 @@ def validate_replay_dynamics(record):
     receipts = recording.get("dynamicsReceipts")
     if receipts is not None and (not recording.get("start") or not recording.get("end")):
         raise ValueError("missing dynamics boundaries")
-    validate_receipts(snapshot, receipts, start=recording.get("start"), end=recording.get("end"))
+    validate_receipts(snapshot, receipts, start=recording.get("start"), end=recording.get("end"),
+                      traffic_cleanup=recording.get("trafficCleanup"))

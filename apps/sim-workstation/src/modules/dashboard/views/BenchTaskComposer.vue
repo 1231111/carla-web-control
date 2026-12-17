@@ -5,7 +5,12 @@ import { api, type EvaluationRule, type ManagedResource, type ResourceType } fro
 import { useCatalogue } from '../../../app/stores/catalogue'
 import { type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { resourceCapabilitySummary } from '../../resource-library/stores/resourceLibrary'
-import { nativeDynamicsSettings, readDynamics, type DynamicsReadback, type NativeDynamicsParams } from '../../resource-library/nativeMass'
+import {
+  dynamicsBindingOf, singleDynamicsBinding, dynamicsProfileSummary, dynamicsProfileVersions, nativeDynamicsSettings,
+  readDynamics, type DynamicsBinding, type DynamicsReadback, type NativeDynamicsParams,
+  type TargetCarlaVersion,
+} from '../../resource-library/nativeMass'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import type { ScenarioVersion } from '../../simulation/models/scene'
 import { testModes, type TaskSelection } from '../models/benchTask'
@@ -39,7 +44,7 @@ const preview = ref(false)
 const current = computed(() => props.cards[tab.value] ?? props.cards[0])
 const status = computed(() => props.registry?.modes.find(item => item.id === props.mode))
 const allowed = computed(() => props.mode === 'single-ai' && ['partial', 'supported'].includes(status.value?.status ?? ''))
-const blank = () => ({ name: '', project: '', scene: '', version: '', algorithm: '', rule: '', vehicle: '', sensor: '', environment: '' })
+const blank = () => ({ name: '', project: '', scene: '', version: '', algorithm: '', rule: '', vehicle: '', vehicleVersion: 0, sensor: '', environment: '' })
 const draft = reactive(blank())
 const fault = reactive(blankFault())
 const firstFaultStep = computed(() => fault.effect === 'freeze' ? 2 : 1)
@@ -179,12 +184,24 @@ const plannedFault = computed(() => {
 const algorithm = computed(() => catalogue.algorithms.items?.find(row => row.id + '@' + row.detail === draft.algorithm))
 const rule = computed(() => rules.value.find(row => row.id === draft.rule))
 const params = computed(() => parameters(version.value, current.value.to, asset.value))
-const extra = computed(() => resources.value.filter(row => draft[row.type] === row.id))
-const dynamicsProfile = computed(() => readDynamics(assetFor('vehicle')?.config))
+const extra = computed(() => resources.value.filter(row => row.type !== 'vehicle' && draft[row.type] === row.id))
+const dynamicsBinding = computed<DynamicsBinding | null>(() => draft.vehicle && draft.vehicleVersion > 0
+  ? dynamicsBindingOf(draft.vehicle, draft.vehicleVersion) : null)
+const dynamicsVersioned = computed(() => {
+  const asset = assetFor('vehicle')
+  return asset && draft.vehicleVersion > 0
+    ? dynamicsProfileVersions(asset).find(row => row.version === draft.vehicleVersion) : undefined
+})
+const dynamicsProfile = computed(() => dynamicsVersioned.value?.profile ?? null)
 const dynamicsSummary = computed(() => dynamicsProfile.value
-  ? `${Object.keys(dynamicsProfile.value.params).length} 项参数`
-    + (dynamicsProfile.value.params.massKg != null ? ` · 质量 ${dynamicsProfile.value.params.massKg} kg` : '')
-  : '')
+  ? dynamicsProfileSummary(dynamicsProfile.value) : '')
+const dynamicsNotice = ref('')
+function bindDynamics(binding: DynamicsBinding | null) {
+  draft.vehicle = binding?.id ?? ''
+  draft.vehicleVersion = binding?.version ?? 0
+  dynamicsNotice.value = binding
+    ? `已冻结绑定动力学档案 v${binding.version}，档案后续升版不影响本次任务。` : ''
+}
 /** 引擎回读动力学真数（status.ego.geometry.dynamics），缺失时 DynamicsConfig 退回档案值/工程默认值。 */
 const dynamicsReadback = computed<DynamicsReadback | undefined>(() => {
   const geometry = live.status?.connected ? live.status.ego?.geometry : undefined
@@ -231,8 +248,9 @@ const sceneFriction = computed(() => {
   const value = asset ? asset.config.friction : info.value.environment.roadFriction
   return typeof value === 'number' ? value : undefined
 })
-async function applyDynamics(payload: { profileId: string; model: string; massKg: number; params: NativeDynamicsParams; source: string }) {
-  const config = nativeDynamicsSettings(payload.model, payload.params, payload.source)
+async function applyDynamics(payload: { profileId: string; profileVersion: number; model: string;
+  massKg: number; params: NativeDynamicsParams; source: string; targetCarlaVersion: TargetCarlaVersion }) {
+  const config = nativeDynamicsSettings(payload.model, payload.params, payload.source, payload.targetCarlaVersion)
   if (!config || dynamicsBusy.value) return
   dynamicsBusy.value = true
   dynamicsError.value = ''
@@ -243,6 +261,12 @@ async function applyDynamics(payload: { profileId: string; model: string; massKg
       : await api.createResource({ type: 'vehicle', name: `动力学档案 · ${payload.model.includes('patrol') ? '越野型多用途车' : '纯电轿车'} · ${Object.keys(payload.params).length}项参数`, config })
     resources.value = [...resources.value.filter(row => row.id !== saved.id), saved]
     draft.vehicle = saved.id
+    draft.vehicleVersion = saved.version
+    dynamicsNotice.value = existing
+      ? saved.version > existing.version
+        ? `动力学档案已保存并升版：v${existing.version} → v${saved.version}，本次任务冻结绑定 v${saved.version}。`
+        : `动力学档案已保存为 v${saved.version}（版本未递增，请核对后端回执），本次任务冻结绑定 v${saved.version}。`
+      : `动力学档案已新建为 v${saved.version}，本次任务冻结绑定 v${saved.version}。`
   } catch (e) {
     dynamicsError.value = e instanceof Error ? e.message : String(e)
   } finally { dynamicsBusy.value = false }
@@ -252,7 +276,7 @@ const trafficSceneBound = computed(() => info.value.native && typeof info.value.
 const trafficBlocked = computed(() => {
   if (!allowed.value || props.mode !== 'single-ai') return '当前模式或能力不可执行同场交通。'
   if (!trafficSceneBound.value) return '绑定带道路数据摘要的原生场景版本后可编辑。'
-  if (extra.value.length || fault.effect) return '同场交通暂不支持附加资源、动力学档案或传感器故障，请取消冲突配置。'
+  if (extra.value.length || fault.effect) return '同场交通暂不支持传感器/环境附加资源或传感器故障，请取消冲突配置；动力学档案为正式任务必填绑定。'
   return ''
 })
 const trafficError = computed(() => {
@@ -266,8 +290,9 @@ const warning = computed(() => {
   if (!version.value) return ''
   if (!info.value.native) return '当前仅可执行已采集的仿真引擎原生场景版本，编辑场景仅可保存为测试计划。'
   if (!info.value.digest) return '当前原生场景缺少道路数据摘要，请更新网关并重新采集。'
-  if (dynamicsProfile.value && dynamicsProfile.value.blueprintId !== info.value.ego.typeId) return '动力学档案与原生场景的车辆蓝图不一致，禁止创建 Run。'
-  if (extra.value.length > (dynamicsProfile.value ? 1 : 0)) return '外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
+  if (!dynamicsProfile.value) return '未绑定动力学档案：正式任务必须绑定动力学档案（冻结版本）后才能保存/创建 Run，请在「动力学」页签选择或新建。'
+  if (dynamicsProfile.value.blueprintId !== info.value.ego.typeId) return '动力学档案与原生场景的车辆蓝图不一致，禁止创建 Run。'
+  if (extra.value.length) return '传感器/环境外加资源版本仅可保存，当前网关无法应用和回读，禁止创建 Run。'
   return ''
 })
 
@@ -290,7 +315,10 @@ function displayName(name: string | undefined, fallback: string): string {
 const rows = computed(() => props.cards.map(card => {
   const type = slots[card.to]
   const chosen = type && assetFor(type)
-  const label = type ? chosen ? displayName(chosen.name, '已选资源档案') + ' · 第 ' + chosen.version + ' 版' : '沿用场景版本'
+  const label = type === 'vehicle' ? dynamicsProfile.value && chosen
+      ? displayName(chosen.name, '动力学档案') + ' · 冻结 v' + draft.vehicleVersion + ' · ' + dynamicsSummary.value
+      : '未绑定动力学档案（正式任务必须绑定）'
+    : type ? chosen ? displayName(chosen.name, '已选资源档案') + ' · 第 ' + chosen.version + ' 版' : '沿用场景版本'
     : card.to === 'scenarios' ? scenario.value && version.value && displayName(scenario.value.name, '已选测试场景') + ' · 第 ' + version.value.version + ' 版'
     : card.to === 'algorithms' ? algorithm.value && displayName(algorithm.value.name, '已选算法') + ' · ' + String(algorithm.value.detail).replace(/^v/, '第 ') + ' 版'
     : card.to === 'evaluation-rules' ? rule.value && '第 ' + rule.value.version + ' 版 · ' + rule.value.metrics.length + ' 项指标'
@@ -300,18 +328,22 @@ const rows = computed(() => props.cards.map(card => {
 const restoredRows = computed(() => {
   const row = task.value
   if (!row) return []
-  const refs = row.executionConfig.resourceVersions as { id: string; version: number; type: string }[]
+  const refs = (row.executionConfig.resourceVersions ?? []) as { id: string; version: number; type: string }[]
   const typeLabel: Record<string, string> = { vehicle: '车辆档案', sensor: '传感器档案', environment: '环境档案' }
   return [
     ['项目', '已绑定所属项目'], ['场景版本', '已绑定所选场景版本'], ['算法版本', '已绑定所选算法版本'],
     ['评价目标', '已绑定评价规则 · 第 ' + row.evaluationConfig.ruleVersion + ' 版'],
-    ['附加资源', refs.map(item => (typeLabel[item.type] || '资源档案') + ' · 第 ' + item.version + ' 版').join('、') || '沿用场景快照'],
+    ['动力学档案', refs.filter(item => item.type === 'vehicle')
+      .map(item => '冻结绑定 v' + item.version).join('、') || '未绑定（旧任务，正式任务必须绑定）'],
+    ['附加资源', refs.filter(item => item.type !== 'vehicle')
+      .map(item => (typeLabel[item.type] || '资源档案') + ' · 第 ' + item.version + ' 版').join('、') || '无'],
     ['传感器故障', describeFault(row.executionConfig.faults)],
   ]
 })
 const ready = computed(() => allowed.value && !trafficError.value && !plannedFault.value.error && draft.name.trim() && project.value && scenario.value && version.value
   && algorithm.value && rule.value && !loading.value && !reading.value && !loadError.value && !versionError.value
-  && (['vehicle', 'sensor', 'environment'] as const).every(type => !draft[type] || !!assetFor(type)))
+  && !!dynamicsProfile.value
+  && (['sensor', 'environment'] as const).every(type => !draft[type] || !!assetFor(type)))
 async function apply() {
   if (busy.value || !ready.value || !rule.value || !props.registry) return
   const selection: TaskSelection = {
@@ -320,7 +352,9 @@ async function apply() {
       executionConfig: { executionTarget: 'carla-gateway', mode: props.mode,
         ...(plannedFault.value.plan ? { faults: plannedFault.value.plan } : {}),
         ...(traffic.value ? { trafficPlan: readTrafficPlan(traffic.value) } : {}),
-        resourceVersions: extra.value.map(({ id, version, type }) => ({ id, version, type })) },
+        ...(dynamicsBinding.value ? { dynamicsBinding: singleDynamicsBinding(dynamicsBinding.value) } : {}),
+        resourceVersions: [...(dynamicsBinding.value ? [dynamicsBinding.value] : []),
+          ...extra.value.map(({ id, version, type }) => ({ id, version, type }))] },
       evaluationConfig: { ruleId: rule.value.id, ruleVersion: rule.value.version } },
   }
   preview.value = true
@@ -385,17 +419,25 @@ async function apply() {
             <p v-if="rule">{{ rule.metrics.length }} 项指标 · 必需 {{ rule.required.join('、') || '无' }}</p>
           </template>
           <template v-else-if="current.slot === 'dynamics'">
-            <DynamicsConfig :resources="resources" :selected-id="draft.vehicle" hide-preview
+            <DynamicsConfig :resources="resources" :selected-id="draft.vehicle"
+              :selected-version="draft.vehicleVersion || undefined" hide-preview
               :ego-type-id="typeof info.ego.typeId === 'string' ? info.ego.typeId : undefined"
               :native="info.native" :scene-mass-kg="sceneMassKg" :friction="sceneFriction"
               :readback="dynamicsReadback"
-              :busy="dynamicsBusy" @apply="applyDynamics" @clear="draft.vehicle = ''"
+              :busy="dynamicsBusy" @apply="applyDynamics" @bind="bindDynamics"
+              @clear="bindDynamics(null)"
               @preview-change="dynamicsPreview = $event" />
             <p v-if="dynamicsError" role="alert">动力学档案保存失败：{{ dynamicsError }}</p>
-            <p v-else-if="dynamicsProfile">已绑定动力学档案 {{ dynamicsSummary }} · {{ dynamicsProfile.source }}，随任务草稿冻结。</p>
+            <p v-else-if="dynamicsNotice" role="status">{{ dynamicsNotice }}</p>
+            <p v-else-if="dynamicsProfile">已冻结绑定动力学档案 v{{ draft.vehicleVersion }} · {{ dynamicsSummary }} · {{ dynamicsProfile.source }}，随任务草稿冻结。</p>
+            <p v-else role="alert">未绑定动力学档案：正式任务必须绑定后才能保存，请选择已有档案（含历史版复现）或新建保存。</p>
           </template>
           <template v-else-if="kind">
-            <label>{{ current.title }}来源<select v-model="draft[kind]" :aria-label="current.title + '来源'">
+            <DynamicsProfileSelect v-if="kind === 'vehicle'" :resources="resources"
+              :model-value="dynamicsBinding" label="动力学档案" :loading="loading"
+              :blueprint-id="info.native && typeof info.ego.typeId === 'string' ? info.ego.typeId : undefined"
+              @update:model-value="bindDynamics" />
+            <label v-else>{{ current.title }}来源<select v-model="draft[kind]" :aria-label="current.title + '来源'">
               <option value="">默认沿用场景快照</option>
               <option v-for="item in resources.filter(row => row.type === kind)" :key="item.id" :value="item.id">
                 {{ item.name }} · v{{ item.version }} · {{ readDynamics(item.config) ? '动力学档案' : '仅计划' }}
@@ -507,7 +549,8 @@ async function apply() {
       <p v-if="preview && (task?.executionConfig.faults || (!restoring && plannedFault.plan))">
         隔离软件测试 · 合成注入，非传感器实测故障。当前仅配置计划，实际触发以 Run 逐帧回执为准。
       </p>
-      <p v-if="dynamicsProfile">动力学目标 {{ dynamicsSummary }} · {{ dynamicsProfile.source }}。Run 初始化时写入引擎并回读核对，停止时恢复原值；未改参数沿用蓝图。</p>
+      <p v-if="dynamicsProfile">动力学档案冻结 v{{ draft.vehicleVersion }} · {{ dynamicsSummary }} · {{ dynamicsProfile.source }}。Run 初始化时写入引擎并回读核对，停止时恢复原值；未改参数沿用蓝图。</p>
+      <p v-else-if="!restoring" role="alert">未绑定动力学档案：正式任务必须绑定动力学档案后才能保存。</p>
       <p v-if="error" role="alert">{{ error }}</p>
       </aside>
     </div>

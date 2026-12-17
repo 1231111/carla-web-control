@@ -5,6 +5,7 @@ import { AwButton, AwPanel } from '../../../shared/components'
 import { checkReadiness, checkRun, fleetStartBlocker, injectionLabel, models, states, vehicles, type FleetRun, type Readiness } from '../models/fleet'
 import FleetReplay from './FleetReplay.vue'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
+import DynamicsEvidence from '../../resource-library/views/DynamicsEvidence.vue'
 
 const props = defineProps<{ runId?: string; reportOnly?: boolean }>()
 const world = shallowRef<Readiness>()
@@ -146,10 +147,13 @@ watch(() => props.runId, id => { void read(id, !props.reportOnly) }, { immediate
     <AwPanel v-if="run && config" :title="'四车 Run · ' + states[run.state]">
       <p>{{ run.id }} · 完成 {{ run.completedSteps }} / {{ config.cloudControl.steps }} 步 · {{ injectionLabel(config.bsm) }}</p>
       <div class="actions">
-        <span v-for="(v, i) in vehicles" :key="v">{{ v }} · {{ models[config.cloudControl.blueprints[i]] }}</span>
+        <span v-for="(v, i) in vehicles" :key="v">{{ v }} · {{ models[config.cloudControl.blueprints[i]] }}
+          · 动力学冻结 v{{ config.dynamicsBinding?.vehicles[i]?.resourceVersion ?? '未绑定' }}</span>
       </div>
       <p v-if="run.reason">{{ run.reason }}</p>
       <TrafficEvidence v-if="!terminal" :plan="config.trafficPlan" :pending="uncertain || !!error" fleet />
+      <DynamicsEvidence v-if="run.dynamicsReport || run.report?.dynamicsReport || run.dynamicsEvidence || run.report?.dynamicsEvidence"
+        :evidence="run.dynamicsReport ?? run.report?.dynamicsReport ?? run.dynamicsEvidence ?? run.report?.dynamicsEvidence" />
       <p v-if="uncertain" role="alert">执行结果未知，禁止重复下发，请只读对账。</p>
       <p v-else-if="(pendingStop || run.stopRequested) && !terminal">停止请求已送达，等待回收与世界恢复确认。</p>
       <p v-if="!reportOnly && run.state === 'CREATED'">启动后由仿真运行时独占世界，创建四车并自动执行至计划末步。离开页面不会停止运行。</p>

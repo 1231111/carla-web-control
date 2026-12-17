@@ -19,6 +19,7 @@ def make_chain(brake_plugin_factory=None):
     target = NS(transform=NS(location=NS(x=10., y=25., z=1.)), road_id=8, lane_id=-1)
     waypoint = NS(next=lambda distance: [target], transform=NS(rotation=NS(yaw=90.)))
     fixture.world.get_map = lambda: NS(name="/Game/Carla/Maps/Town10HD_Opt",
+        to_opendrive=lambda: "<OpenDRIVE/>",
         get_waypoint=lambda location, **kwargs: waypoint)
     fixture.world.get_actors = lambda: []
     fixture.ego.is_at_traffic_light = lambda: False

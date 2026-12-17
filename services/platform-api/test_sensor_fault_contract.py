@@ -116,7 +116,10 @@ class FaultBindingTests(fixtures.SimulationSnapshotTests):
         config = plan()
         body = TestTaskCreate(projectId="project", name="Isolated sensor test",
             scenarioVersionId=self.version["id"], algorithmVersionId=self.algorithm["id"],
-            executionConfig={"executionTarget": "carla-gateway", "mode": "single-ai", "faults": config},
+            executionConfig={"executionTarget": "carla-gateway", "mode": "single-ai", "faults": config,
+                             "dynamicsBinding": {"schemaVersion": "aw-hil.dynamics-binding/1", "mode": "single",
+                                                 "vehicles": [{"vehicleKey": "ego", "resourceId": "dyn-fixture",
+                                                               "resourceVersion": 1, "resourceType": "vehicle"}]}},
             evaluationConfig={"ruleId": self.rule["id"], "ruleVersion": self.rule["version"]})
         task_id = (await main.create_test_task(None, body))["data"]["id"]
         with patch.dict(os.environ, {"AW_HIL_ENABLE_ISOLATED_SENSOR_FAULTS": "0"}):

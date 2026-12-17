@@ -5,6 +5,7 @@ import {
   chart, completeReport, curveCsv, metrics, replayLink, reportLink, retestLink, series,
   type BrakeReportData, type CurveKey,
 } from '../models/brakeReport'
+import DynamicsEvidence from '../../resource-library/views/DynamicsEvidence.vue'
 
 const props = defineProps<{ report: BrakeReportData }>()
 const router = inject(routerKey, null)
@@ -116,6 +117,8 @@ function download(kind: 'csv' | 'json') {
         </div>
       </div>
     </div>
+    <DynamicsEvidence v-if="report.dynamicsReport || report.dynamicsEvidence || report.dynamicsReceipts"
+      :evidence="report.dynamicsReport ?? report.dynamicsEvidence" :legacy="report.dynamicsReceipts" />
     <p v-if="report.comparison && !comparison" class="warning" role="status">
       无法对比 · {{ !report.comparison.comparable ? report.comparison.reason : '基准或当前工况的对比数据不完整' }}
     </p>

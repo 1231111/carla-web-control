@@ -23,6 +23,7 @@ from types import SimpleNamespace
 
 from .execution_kernel import ExecutionError, ExecutionNotApplied
 from .native_scene import NATIVE_SCHEMA, _hash
+from .dynamics_capability import blocked_params, carla_family
 from .physics_fields import native_field
 
 
@@ -435,7 +436,14 @@ def _encode(physics, expected):
             physics.wheels = wheels
 
 
-def prepare_dynamics(binding, payload, ego):
+def prepare_dynamics(binding, payload, ego, server_version=None):
+    """Validate the frozen profile against the running engine before writing.
+
+    Second gate behind the platform capability matrix: a declared
+    ``targetCarlaVersion`` must match the running server family, and
+    parameters the matrix marks unsupported / needs-verification for the
+    running family are rejected before any SDK write.
+    """
     if "dynamicsResourceHash" not in binding and "dynamicsResource" not in payload:
         return None
     row = payload.get("dynamicsResource")
@@ -445,12 +453,15 @@ def prepare_dynamics(binding, payload, ego):
         target = config["nativePhysics"]
         blueprint = _MODELS[config["model"]]
         source = target["source"]
+        target_version = target.get("targetCarlaVersion")
+        if target_version not in (None, "1.0", "0.9.16"):
+            raise ValueError
         if target["schemaVersion"] == "aw-hil.native-mass/1":
-            if set(target) != {"schemaVersion", "blueprintId", "massKg", "source"}:
+            if set(target) - {"targetCarlaVersion"} != {"schemaVersion", "blueprintId", "massKg", "source"}:
                 raise ValueError
             params = validate_params({"massKg": target["massKg"]})
         elif target["schemaVersion"] == "aw-hil.native-dynamics/2":
-            if set(target) != {"schemaVersion", "blueprintId", "source", "params"}:
+            if set(target) - {"targetCarlaVersion"} != {"schemaVersion", "blueprintId", "source", "params"}:
                 raise ValueError
             params = validate_params(target["params"])
             if not params or any(len(wheel) < 2 or set(wheel) & _WHEEL_READ_ONLY
@@ -469,15 +480,35 @@ def prepare_dynamics(binding, payload, ego):
                 or target["blueprintId"] != blueprint or snapshot["ego"]["typeId"] != blueprint
                 or ego.type_id != blueprint or not callable(getattr(ego, "apply_physics_control", None))):
             raise ValueError
+        family = carla_family(server_version)
+        if target_version and family is None:
+            raise ExecutionNotApplied(
+                "dynamics_version_unverified",
+                f"档案声明目标 CARLA {target_version}，但无法确认运行服务端版本，禁止写入")
+        if target_version and family != target_version:
+            raise ExecutionNotApplied(
+                "dynamics_version_mismatch",
+                f"档案目标 CARLA {target_version} 与运行服务端 {server_version} 不一致，禁止写入")
+        blocked = blocked_params(params, family) if family else []
+        if blocked:
+            raise ExecutionNotApplied(
+                "dynamics_capability_blocked",
+                f"CARLA {family} 下以下参数不支持或需真机核验，禁止写入："
+                + "、".join(f"{name}（{status}）" for name, status in blocked))
         return NativeDynamics(row, snapshot["ego"]["physics"]["massKg"], params, blueprint,
-                              schema_version=target["schemaVersion"])
+                              schema_version=target["schemaVersion"],
+                              target_carla_version=target_version,
+                              server_version=server_version)
     except (KeyError, AttributeError, TypeError, ValueError, OverflowError) as exc:
         raise ExecutionNotApplied("invalid_dynamics_resource",
                                   "A matching native dynamics resource and actor are required") from exc
 
 
 class NativeDynamics:
-    def __init__(self, row, before, params, blueprint, *, schema_version="aw-hil.native-dynamics/2"):
+    def __init__(self, row, before, params, blueprint, *, schema_version="aw-hil.native-dynamics/2",
+                 target_carla_version=None, server_version=None):
+        self.target_carla_version = target_carla_version
+        self.server_version = server_version
         self.before, self.blueprint = before, blueprint
         self.params = params
         self.expected = _expected_params(params)
@@ -498,6 +529,8 @@ class NativeDynamics:
                 "readbackMassKg": observed_mass, "state": state, "driftDetected": self.drift,
                 "preparationFrames": list(self.frames),
                 "dynamicsSchemaVersion": self.schema_version,
+                "targetCarlaVersion": self.target_carla_version,
+                "carlaServerVersion": self.server_version,
                 "paramsApplied": [] if no_write else _applied_names(self.expected),
                 **({"beforeParams": {} if no_write else deepcopy(self._original_params)} if v2 else {}),
                 "readbackParams": {} if no_write else readback_params}
@@ -614,3 +647,58 @@ class NativeDynamics:
         expected_params = self._original_params if self._original_params is not None else {}
         observed_mass, readback = self._confirm(ego, self.before, expected_params, guard, advance)
         return self._receipt("rolled-back" if rollback else "restored", observed_mass, readback)
+
+
+def prepare_fleet_dynamics(row, actor, blueprint, server_version=None):
+    """Build a dynamics transaction for one spawned fleet vehicle.
+
+    ``row`` is a frozen binding row (with vehicleKey); the same profile,
+    blueprint, target-version and capability checks as the single-vehicle
+    path apply. The baseline is the actor's current engine readback.
+    """
+    try:
+        config = row["value"]
+        target = config["nativePhysics"]
+        target_version = target.get("targetCarlaVersion")
+        if target_version not in (None, "1.0", "0.9.16"):
+            raise ValueError
+        if target["schemaVersion"] == "aw-hil.native-mass/1":
+            if set(target) - {"targetCarlaVersion"} != {"schemaVersion", "blueprintId", "massKg", "source"}:
+                raise ValueError
+            params = validate_params({"massKg": target["massKg"]})
+        elif target["schemaVersion"] == "aw-hil.native-dynamics/2":
+            if set(target) - {"targetCarlaVersion"} != {"schemaVersion", "blueprintId", "source", "params"}:
+                raise ValueError
+            params = validate_params(target["params"])
+            if not params or any(len(wheel) < 2 or set(wheel) & _WHEEL_READ_ONLY
+                                 for wheel in target["params"].get("wheels", [])):
+                raise ValueError
+        else:
+            raise ValueError
+        plain = {k: row[k] for k in ("kind", "id", "version", "sha256", "value")}
+        if (row["kind"] != "vehicle" or _hash(config) != row["sha256"]
+                or set(config) != {"model", "nativePhysics"}
+                or _MODELS[config["model"]] != blueprint
+                or target["blueprintId"] != blueprint or actor.type_id != blueprint
+                or not callable(getattr(actor, "apply_physics_control", None))):
+            raise ValueError
+    except (KeyError, AttributeError, TypeError, ValueError, OverflowError) as exc:
+        raise ExecutionNotApplied("invalid_dynamics_resource",
+                                  "四车动力学档案与车辆蓝图不匹配，禁止写入") from exc
+    family = carla_family(server_version)
+    if target_version and family is None:
+        raise ExecutionNotApplied("dynamics_version_unverified",
+                                  f"档案声明目标 CARLA {target_version}，但无法确认运行服务端版本，禁止写入")
+    if target_version and family != target_version:
+        raise ExecutionNotApplied("dynamics_version_mismatch",
+                                  f"档案目标 CARLA {target_version} 与运行服务端 {server_version} 不一致，禁止写入")
+    blocked = blocked_params(params, family) if family else []
+    if blocked:
+        raise ExecutionNotApplied("dynamics_capability_blocked",
+                                  f"CARLA {family} 下以下参数不支持或需真机核验，禁止写入："
+                                  + "、".join(f"{name}（{status}）" for name, status in blocked))
+    before = actor.get_physics_control().mass
+    return NativeDynamics(plain, before, params, blueprint,
+                          schema_version=target["schemaVersion"],
+                          target_carla_version=target_version,
+                          server_version=server_version)

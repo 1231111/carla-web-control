@@ -10,7 +10,7 @@ import { api } from '../../../api'
 import { checkPreflight, type FleetSnapshot } from '../../cloud-control/models/fleet'
 import type {
   TestPlan, TestPlanCreateInput, TestPlanUpdateInput,
-  TestTask, TestTaskCreateInput, TestTaskRunEntry, TestTaskStatus, ExecutionPreflight,
+  TestTask, TestTaskCreateInput, TestTaskRunEntry, TestTaskStatus, TestTaskUpdateInput, ExecutionPreflight,
 } from '../../../api'
 
 export const TASK_TERMINAL_STATUSES: readonly TestTaskStatus[] = ['completed', 'failed', 'cancelled', 'incomplete']
@@ -181,6 +181,18 @@ export const useTasksStore = defineStore('tasks', () => {
     return created
   }
 
+  async function generateTasksFromPlan(id: string, input: Parameters<typeof api.generateTasksFromPlan>[1]) {
+    const result = await api.generateTasksFromPlan(id, input)
+    tasks.value = [...tasks.value, ...result.tasks]
+    return result
+  }
+
+  async function updateTask(id: string, input: TestTaskUpdateInput): Promise<TestTask> {
+    const updated = await api.updateTestTask(id, input)
+    tasks.value = tasks.value.map((t) => (t.id === id ? updated : t))
+    return updated
+  }
+
   async function refreshTask(id: string): Promise<TestTask> {
     if (selectedTaskId.value === id) clearPreflight()
     const fresh = await api.getTestTask(id)
@@ -272,7 +284,7 @@ export const useTasksStore = defineStore('tasks', () => {
     preflight, fleetSnapshot, preflightTaskId, preflightLoading, preflightError, preflightSelectedTask, clearPreflight,
     selectedPlan, selectedTask,
     loadPlans, loadTasks, loadAll, selectPlan, selectTask,
-    createPlan, updatePlan, deletePlan, createTask, refreshTask,
+    createPlan, updatePlan, deletePlan, createTask, generateTasksFromPlan, updateTask, refreshTask,
     submitTask, cancelTask, retryTask,
   }
 })

@@ -219,7 +219,10 @@ class GatewayExecutionAdapter:
             raise GatewayOutcomeUnknown()
         resource = self._state(record).get("dynamicsResource")
         if resource and pending["action"] in ("initialize", "stop"):
-            rollback = pending["action"] == "initialize" and value["status"] == "rejected" and value.get("code") == "dynamics_apply_rolled_back"
+            rollback = (pending["action"] == "initialize" and value["status"] == "rejected"
+                        and value.get("code") in ("dynamics_apply_rolled_back", "traffic_apply_rolled_back")
+                        and isinstance(value.get("result"), dict)
+                        and "dynamicsReceipt" in value["result"])
             if rollback or value["status"] == "succeeded":
                 data = value.get("result")
                 receipt = data.get("dynamicsReceipt") if isinstance(data, dict) else None
@@ -248,7 +251,8 @@ class GatewayExecutionAdapter:
                     raise ValueError("Traffic plan changed")
                 if action == "initialize":
                     own = self._flat(record)["source"]["egoId"]
-                    run_traffic.validate_preparation(plan, result[field], result["frame"], own)
+                    dyn_frames = len((result.get("dynamicsReceipt") or {}).get("preparationFrames") or [])
+                    run_traffic.validate_preparation(plan, result[field], result["frame"], own, dyn_frames)
                 elif action == "stop":
                     if result["frame"] != previous["frame"] or result["simulationTime"] != previous["simulationTime"]:
                         raise ValueError("Recovery ticks leaked into Run clock")
@@ -257,7 +261,9 @@ class GatewayExecutionAdapter:
                     if result["frame"] != previous["frame"] + 1:
                         raise ValueError("Traffic clock gap")
                     step = (state.get("trafficFrame") or {}).get("step", 0) + 1
-                    run_traffic.validate_frame(plan, state["trafficPreparation"], result[field], step, result["frame"])
+                    dyn = (state.get("dynamicsReceipts") or {}).get("initialize") or {}
+                    run_traffic.validate_frame(plan, state["trafficPreparation"], result[field], step,
+                                               result["frame"], len(dyn.get("preparationFrames") or []))
             except (ValueError, KeyError, TypeError, AttributeError) as error:
                 raise GatewayOutcomeUnknown() from error
         if resource and pending["action"] in ("initialize", "stop"):
@@ -269,7 +275,11 @@ class GatewayExecutionAdapter:
                 if (not previous or result["frame"] != previous["frame"]
                         or abs(result["simulationTime"] - previous["simulationTime"]) > 1e-6):
                     raise GatewayOutcomeUnknown()
-            if (boundary["frame"] != result["frame"] + delta
+            expected = result["frame"] + delta
+            if pending["action"] == "stop" and state.get("trafficPlanHash"):
+                expected = result["trafficCleanup"]["frame"] + 1
+                delta = expected - result["frame"]
+            if (boundary["frame"] != expected
                     or abs(boundary["simulationTime"] - result["simulationTime"] - delta * .05) > 1e-6):
                 raise GatewayOutcomeUnknown()
         if previous and (result["frame"] < previous["frame"] or result["simulationTime"] < previous["simulationTime"]
@@ -293,7 +303,8 @@ class GatewayExecutionAdapter:
             raise GatewayOutcomeUnknown()
         if (state.get("dynamicsResource") and pending["action"] in {"initialize", "stop"}
                 and (receipt["status"] == "succeeded" or pending["action"] == "initialize"
-                     and receipt.get("code") == "dynamics_apply_rolled_back")):
+                     and receipt.get("code") in ("dynamics_apply_rolled_back", "traffic_apply_rolled_back")
+                     and "dynamicsReceipt" in (receipt.get("result") or {}))):
             state.setdefault("dynamicsReceipts", {})[pending["action"]] = copy.deepcopy(receipt["result"]["dynamicsReceipt"])
         if receipt["status"] == "rejected":
             state["pending"] = None

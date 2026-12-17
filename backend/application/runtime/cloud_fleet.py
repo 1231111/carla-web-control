@@ -8,6 +8,7 @@ from __future__ import annotations
 from copy import deepcopy
 import math
 
+from .native_dynamics import prepare_fleet_dynamics
 from .simulation_runtime import SimulationRuntime, compile_scene
 from .cloud_fleet_client import CloudClient, CLOUD, IDS, POLICY
 
@@ -179,7 +180,18 @@ def _control(road, carla, actor, state, command, others):
 
 
 class CloudFleet:
-    def __init__(self, world, carla, config, run_id, *, check_owner, client=None, apply_batch=None, simulation=None):
+    def __init__(self, world, carla, config, run_id, *, check_owner, client=None, apply_batch=None,
+                 simulation=None, dynamics_resources=None, server_version=None):
+        # Per-vehicle frozen dynamics profiles (V1-V4). Formal fleet Runs
+        # always carry them; None only for legacy unit fixtures.
+        if dynamics_resources is not None and (
+                [row.get("vehicleKey") for row in dynamics_resources] != list(IDS)):
+            raise ValueError("四车动力学档案必须按 V1-V4 逐车绑定")
+        self._dynamics_resources = deepcopy(dynamics_resources)
+        self._server_version = server_version
+        self._dynamics = {}          # vut -> NativeDynamics transaction
+        self._dynamics_applied = []  # initialize receipts with vehicleKey
+        self._dynamics_restored = []
         self.world, self.carla, self.config = world, carla, validate_config(config)
         self._batch = apply_batch
         self._simulation = simulation or SimulationRuntime(compile_scene("multi-vut", run_id, None), world,
@@ -237,6 +249,46 @@ class CloudFleet:
             raise RuntimeError(f"Native VUT control readback did not match the command: {vut} {expected} -> {values}")
         return values
 
+    def _dynamics_advance(self):
+        for actor in self._actors.values():
+            self._apply(actor, _STOP)
+        snapshot = self._tick()
+        return snapshot.frame, snapshot.timestamp.elapsed_seconds
+
+    def _apply_dynamics(self):
+        """Apply each vehicle's frozen profile; roll back on any failure."""
+        applied = []
+        try:
+            for vut, row in zip(IDS, self._dynamics_resources):
+                actor = self._alive(vut)
+                txn = prepare_fleet_dynamics(
+                    row, actor, self.config["blueprints"][IDS.index(vut)], self._server_version)
+                self._dynamics[vut] = txn
+                receipt = txn.apply(actor, self._guard, self._dynamics_advance)
+                applied.append(vut)
+                self._dynamics_applied.append({"vehicleKey": vut, **receipt})
+        except Exception:
+            for vut in reversed(applied):
+                try:
+                    self._dynamics[vut].restore(self._actors[vut], self._guard,
+                                                 self._dynamics_advance, rollback=True)
+                except Exception:
+                    pass
+            self._dynamics_applied = []
+            raise
+
+    def _restore_dynamics(self, errors):
+        for vut in reversed(list(self._dynamics)):
+            txn = self._dynamics[vut]
+            if txn.original is None or any(r["vehicleKey"] == vut for r in self._dynamics_restored):
+                continue
+            try:
+                receipt = txn.restore(self._actors[vut], self._guard, self._dynamics_advance)
+                self._dynamics_restored.append({"vehicleKey": vut, **receipt})
+            except Exception:
+                errors.append(vut + "-dynamics-restore-unconfirmed")
+        self._dynamics_restored.sort(key=lambda r: IDS.index(r["vehicleKey"]))
+
     def prepare(self):
         if self._attempted or self._cleanup is not None:
             raise RuntimeError("Fleet preparation cannot be replayed")
@@ -285,6 +337,10 @@ class CloudFleet:
             if {a.id for a in self.world.get_actors() if a.type_id.startswith("vehicle.")} != {
                     a.id for a in self._actors.values()}:
                 raise RuntimeError("Unexpected vehicle in the isolated world")
+            if self._dynamics_resources:
+                self._apply_dynamics()
+                snapshot = self._snapshot()
+                states = {v: _observe(snapshot, a.id) for v, a in self._actors.items()}
             traffic = self._simulation.prepare_actors(list(self._actors.values()), self._tick)
             if traffic:
                 snapshot = self._snapshot()
@@ -293,6 +349,8 @@ class CloudFleet:
                          "control": self._read_control(v, _STOP)} for v, a in self._actors.items()]
             self._prepared = True
             return {**traffic, "vehicles": vehicles, "layout": layout, "frame": snapshot.frame,
+                    **({"dynamicsReceipts": deepcopy(self._dynamics_applied)}
+                       if self._dynamics_resources else {}),
                     "simulationTime": snapshot.timestamp.elapsed_seconds, "preparationTicks": snapshot.frame - start,
                     "coordinates": "CARLA world metres; +x forward, +y right at zero yaw; clockwise degrees",
                     "speed": "horizontal m/s", "productionAccepted": False}
@@ -459,6 +517,13 @@ class CloudFleet:
             self._cloud.close()
         except Exception as exc:
             errors.append("cloud-close-" + type(exc).__name__)
+        if self._dynamics:
+            # Traffic is already cleaned and VUTs braked by _stop; restore
+            # each profile and read back before destroying the actors.
+            self._restore_dynamics(errors)
+            if self._dynamics_restored:
+                result["dynamicsReceipts"] = deepcopy(self._dynamics_restored)
+                result["frame"] = self._dynamics_restored[-1]["preparationFrames"][-1]["frame"]
         for v, actor in reversed(self._actors.items()):
             try:
                 actor_id = self._alive(v).id

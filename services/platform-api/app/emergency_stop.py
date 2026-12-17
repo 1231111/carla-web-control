@@ -26,8 +26,11 @@ def validate_task(cfg, algorithm, scene):
     if (not isinstance(test, dict) or set(test) != {"schemaVersion", "baselineRunId"}
             or test["schemaVersion"] != "aw-hil.stop-test/1" or cfg.get("mode") != "single-ai"
             or cfg.get("executionTarget") != "carla-gateway"
-            or set(cfg) - {"mode", "executionTarget", "resourceVersions", "brakeTest"}):
+            or set(cfg) - {"mode", "executionTarget", "resourceVersions", "dynamicsBinding", "brakeTest"}):
         raise ValueError("专用制动试验需独立单车任务，禁止混用交通、故障或其他控制")
+    from .dynamics_binding import binding_from_config
+    if binding_from_config(cfg) is None:
+        raise ValueError("制动试验是正式任务，必须绑定车辆动力学档案（dynamicsBinding）后再创建")
     original = test["baselineRunId"]
     if original is not None and (not isinstance(original, str) or str(uuid.UUID(original)) != original):
         raise ValueError("基准 Run 编号无效")
@@ -143,7 +146,15 @@ def _metrics(replay, summary):
              and abs(p["triggerSpeedMps"] * 3.6 - data[trigger]["speedKmh"]) < .01,
              "制动距离、触发速度或停车帧回读不一致")
     receipts = replay["recording"].get("dynamicsReceipts") or {}
+    from .dynamics_binding import build_dynamics_report
+    from .simulation_snapshot import dynamics_binding
+    snapshot = replay["simulationSnapshot"]
+    binding = dynamics_binding(snapshot)
+    rows = [{**row, "vehicleKey": row.get("vehicleKey", "ego")}
+            for row in parts["resources"]["value"]] if binding else []
+    dynamics_report = build_dynamics_report(binding, rows, {"ego": receipts} if receipts else {})
     return {"status": "completed", "reason": None, "engine": version, "conditions": _conditions(parts),
+            "dynamicsReport": dynamics_report,
             "frames": len(data), "triggerFrame": data[trigger]["frame"], "stopFrame": data[stop]["frame"],
             "triggerSpeedKmh": data[trigger]["speedKmh"], "brakeDistanceM": braking,
             "brakeTimeS": (stop - trigger) * .05, "peakDecelMps2": -min(s["accel"] for s in data[trigger:stop+1]),

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { api, type Algorithm, type AlgorithmArchiveMode, type GatewayRunAction, type NativeScenarioCapture, type RunRecord } from '../../../api'
+import { api, type Algorithm, type AlgorithmArchiveMode, type GatewayRunAction, type ManagedResource, type NativeScenarioCapture, type RunRecord } from '../../../api'
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
 import { algorithmLoopTiming } from '../models/algorithmLoopTiming'
@@ -8,7 +8,9 @@ import { currentGatewaySource, fetchEngineGateway, gatewaySourceIdentity, sameGa
 import CarlaReplayViewer from './CarlaReplayViewer.vue'
 import BodyVelocityReadout from './BodyVelocityReadout.vue'
 import SensorFaultEvidence from './SensorFaultEvidence.vue'
-import MassEvidence from '../../resource-library/views/MassEvidence.vue'
+import DynamicsEvidence from '../../resource-library/views/DynamicsEvidence.vue'
+import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
+import { singleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 
 const props = defineProps<{ status: LiveObject | null; sensorFeed: LiveObject | null; statusReceivedAtMs: number;
@@ -17,6 +19,8 @@ const emit = defineEmits<{ (event: 'ownership', value: boolean): void }>()
 const session = shallowRef<EngineGatewaySession | null>(null), run = shallowRef<RunRecord | null>(null)
 const captured = shallowRef<NativeScenarioCapture | null>(null), algorithms = shallowRef<Algorithm[]>([])
 const selectedAlgorithm = ref<string | number | null>(null), sceneName = ref('当前CARLA场景快照')
+const dynamicsResources = shallowRef<ManagedResource[]>([]), dynamicsLoading = ref(false)
+const dynamicsBinding = ref<DynamicsBinding | null>(null)
 const algorithmSteps = ref('40')
 const busy = ref(false), error = ref(''), message = ref(''), uncertain = ref(false), sourceChanged = ref(false)
 const replayOpen = ref(false)
@@ -131,6 +135,7 @@ const stepLimit = computed(() => {
   return typeof steps === 'number' && Number.isInteger(steps) && steps >= 1 && steps <= 60 ? steps : 40
 })
 const canCreate = computed(() => !baseBlocked.value && !ownsWorld.value && !!captured.value?.currentVersionId && !!selected.value
+  && !!dynamicsBinding.value
   && (!run.value || ['CREATED', 'FAILED', 'STOPPED', 'COMPLETED'].includes(run.value.state)))
 const canInitialize = computed(() => !baseBlocked.value && !!run.value && run.value.state === 'CREATED')
 const canRelease = computed(() => !ownerBlocked.value && !loopRunning.value && !!run.value && !!lease.value
@@ -194,6 +199,12 @@ async function refresh() {
     const list = await api.listRunAlgorithms(signal)
     if (!current(signal, version)) return
     algorithms.value = list.algorithms
+    dynamicsLoading.value = true
+    try {
+      const resources = await api.listResources('vehicle', signal)
+      if (current(signal, version)) dynamicsResources.value = resources.resources
+    } catch { if (current(signal, version)) dynamicsResources.value = [] }
+    finally { if (current(signal, version)) dynamicsLoading.value = false }
     const state = await api.getGatewayEngineStatus(signal)
     if (!current(signal, version)) return
     if (state.runRecord?.executionTarget === 'carla-gateway') acceptRun(state.runRecord)
@@ -225,7 +236,10 @@ async function registerBaseline() {
 async function create() {
   if (!canCreate.value || !captured.value || typeof selectedAlgorithm.value !== 'string') return
   const version = generation, input = { scenarioId: captured.value.id, versionId: captured.value.currentVersionId!,
-    algorithmVersionId: selectedAlgorithm.value, expectedGateway: { gatewayId: session.value!.gatewayId,
+    algorithmVersionId: selectedAlgorithm.value,
+    mode: 'single-ai', resourceVersions: [dynamicsBinding.value!],
+    dynamicsBinding: singleDynamicsBinding(dynamicsBinding.value!),
+    expectedGateway: { gatewayId: session.value!.gatewayId,
       source: session.value!.source, sensors: session.value!.sensors.map(({ kind, sensorId, parentId, generation }) => ({ kind, sensorId, parentId, generation })) } }
   await perform(async signal => { const value = await api.createGatewayRun(input, signal); if (current(signal, version)) acceptRun(value) }, true)
 }
@@ -316,6 +330,9 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
       <div class="setup"><AwInput v-model="sceneName" aria-label="捕获场景名称" :disabled="busy || ownsWorld" /><AwButton :disabled="baseBlocked || ownsWorld" data-testid="run-capture" @click="capture">捕获并保存当前场景</AwButton><span data-testid="captured-scene">{{ captured ? `${captured.name} · ${captured.currentVersionId}` : '尚未捕获原生场景版本' }}</span></div>
       <div v-if="importedScene" class="setup"><AwButton :disabled="baseBlocked || ownsWorld || !importMatches" @click="selectImport">使用导入的原生版本</AwButton><span>{{ importedScene.name }} · {{ importMatches ? '来源一致' : '网关、世界或传感器身份尚未匹配' }}</span></div>
       <div class="setup"><AwSelect v-model="selectedAlgorithm" :options="options" :disabled="busy || ownsWorld" placeholder="明确选择算法版本" aria-label="真实Run算法版本" data-testid="run-algorithm" /><AwButton :disabled="busy || ownsWorld" data-testid="run-register-baseline" @click="registerBaseline">登记CARLA PID基准（非被测AI）</AwButton><AwButton :disabled="!canCreate" data-testid="run-create" @click="create">创建CARLA Run</AwButton></div>
+      <div class="setup"><DynamicsProfileSelect :resources="dynamicsResources" :model-value="dynamicsBinding"
+        label="动力学档案（直创 Run 必须绑定）" :loading="dynamicsLoading" :disabled="busy || ownsWorld"
+        @update:model-value="dynamicsBinding = $event" /></div>
       <p class="hint">在「制动算法」上传 WASM 文件或配置 REST、内置制动，再选择已保存的版本创建 Run。PID 的道路与参与者输入来自 CARLA 真值。</p>
       </fieldset>
       <dl v-if="run?.simulationSnapshot" data-testid="carla-run-snapshot">
@@ -327,9 +344,11 @@ onBeforeUnmount(() => { disposed = true; generation++; controller?.abort(); read
         <dt>插件返回 / 实际施加</dt><dd>{{ run.lastBrakeDecision.requested?.brake ?? '无外部输出' }} / {{ run.lastBrakeDecision.applied.brake }}</dd>
         <dt>控制策略</dt><dd>{{ run.lastBrakeDecision.policy.state }} · {{ run.lastBrakeDecision.policy.reason }}</dd></dl>
       <p v-if="Array.isArray(run?.simulationSnapshot?.components?.resources?.value) && run.simulationSnapshot.components.resources.value.length">
-        质量档案会在初始化与停止时全制动，各使用 2–4 个独占物理帧进行写入和恢复核对。
+        动力学档案会在初始化与停止时全制动，各使用 2–4 个独占物理帧进行写入和恢复核对。
       </p>
-      <MassEvidence v-if="run?.gatewayExecution?.dynamicsReceipts" :evidence="run.gatewayExecution.dynamicsReceipts" />
+      <DynamicsEvidence v-if="run?.dynamicsReport || run?.gatewayExecution?.dynamicsReport || run?.dynamicsEvidence || run?.gatewayExecution?.dynamicsEvidence || run?.gatewayExecution?.dynamicsReceipts || run?.dynamicsReceipts"
+        :evidence="run.dynamicsReport ?? run.gatewayExecution?.dynamicsReport ?? run.dynamicsEvidence ?? run.gatewayExecution?.dynamicsEvidence"
+        :legacy="run.gatewayExecution?.dynamicsReceipts ?? run.dynamicsReceipts" />
       <TrafficEvidence :plan="run?.simulationSnapshot?.components?.traffic?.value"
         :plan-hash="run?.simulationSnapshot?.components?.traffic?.sha256"
         :preparation="run?.gatewayExecution?.trafficPreparation" :measurement="run?.gatewayExecution?.trafficFrame"
