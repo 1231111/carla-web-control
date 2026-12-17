@@ -16,8 +16,9 @@ vi.mock('../../../api', () => ({ api: {
 async function show() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }] })
   await router.push('/')
-  const wrapper = mount(Dashboard, { global: { plugins: [createPinia(), router, ElementPlus] } })
+  const wrapper = mount(Dashboard, { global: { plugins: [createPinia(), router, ElementPlus], stubs: { Teleport: true } } })
   await flushPromises()
+  await wrapper.get('[data-testid=open-overview]').trigger('click')
   return wrapper
 }
 beforeEach(() => {

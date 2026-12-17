@@ -24,13 +24,7 @@ const app = useAppStore()
   position: relative;
   height: 100%;
   color: var(--aw-color-text-primary);
-  background:
-    radial-gradient(900px 520px at 18% -8%, rgb(53 208 127 / 22%), transparent 62%),
-    radial-gradient(820px 560px at 88% 4%, rgb(83 199 192 / 17%), transparent 60%),
-    radial-gradient(760px 620px at 62% 108%, rgb(53 208 127 / 13%), transparent 64%),
-    repeating-linear-gradient(0deg, rgb(255 255 255 / 1.6%) 0 1px, transparent 1px 56px),
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 1.6%) 0 1px, transparent 1px 56px),
-    linear-gradient(160deg, #0d1113, #090b0c 58%, #0b0f10);
+  background: var(--bench-canvas-bg);
   font: 13.5px/1.55 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
 }
 .admin-layout.sidebar-collapsed { --sidebar-w: 64px; }

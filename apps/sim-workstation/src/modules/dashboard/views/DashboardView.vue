@@ -36,7 +36,8 @@ const replayLink = computed(() => app.run?.runId ? { path: '/', query: { panel: 
 const reportLink = computed(() => sectionDestination('reports', undefined, replayId.value || app.run?.runId))
 const section = ref<ControlSection>('driving')
 const spawnTarget = ref<HTMLElement>()
-const trial = ref<HTMLElement>()
+const brakeOpen = ref(false)
+const overviewOpen = ref(false)
 const takeoverActive = ref(false), takeoverBlocked = ref(false), operationBlocked = ref(false), trialBusy = ref(false)
 const activeRun = computed(() => !!app.runState && ['INITIALIZING', 'READY', 'RUNNING', 'PAUSED', 'STOPPING'].includes(app.runState))
 const mode = ref<ExecutionMode>(route.query.mode === 'multi-vut' ? 'multi-vut' : 'single-ai')
@@ -49,10 +50,7 @@ watch([single, () => live.connected, controlling], ([enabled, connected, visible
 }, { immediate: true })
 async function showTrial() {
   if (document.fullscreenElement) await document.exitFullscreen()
-  const details = trial.value?.querySelector('details')
-  if (details) details.open = true
-  await nextTick()
-  trial.value?.scrollIntoView?.({ block: 'start' })
+  brakeOpen.value = true
 }
 const connLabel = computed(() => !live.status ? '连接中' : live.status?.connected ? '已连接' : '未连接')
 const error = computed(() => {
@@ -67,7 +65,7 @@ const map = computed(() => { const raw = String(live.status?.connected && live.s
 const vehicle = computed(() => {
   const type = live.status?.connected && live.status.ego?.type
   if (!type) return live.connected && live.status?.ego === null ? '尚未创建自车' : '车型待核验'
-  return type === 'vehicle.tesla.model3' ? 'Model 3' : type === 'vehicle.nissan.patrol' ? 'Patrol' : '仿真车辆'
+  return type === 'vehicle.tesla.model3' ? '纯电轿车' : type === 'vehicle.nissan.patrol' ? '越野型多用途车' : '仿真车辆'
 })
 const model = computed(() => {
   if (!app.run) return '暂无运行绑定'
@@ -84,7 +82,8 @@ function onShortcut(event: KeyboardEvent) {
   if (event.key.toLowerCase() === 'f') void viewport.value?.fullscreen()
   else if (event.key.toLowerCase() === 'r') void router.push(reportLink.value)
   else if (event.key === 'Escape' && !document.fullscreenElement) {
-    if (inspector.value) inspector.value = false
+    if (brakeOpen.value && !trialBusy.value) brakeOpen.value = false
+    else if (inspector.value) inspector.value = false
     else if (monitoring.value || controlling.value || replayId.value) void router.push('/')
     else sensors.value = false
   }
@@ -142,9 +141,20 @@ onBeforeUnmount(() => {
         </BenchViewport>
         <BenchInspector v-if="inspector" @collapse="inspector = false" />
       </div>
-      <div v-if="single" id="brake-trial" ref="trial">
-        <BrakeTrial :locked="takeoverActive || operationBlocked" @busy="trialBusy = $event" />
-      </div>
+      <Teleport to="body">
+        <div v-if="single && brakeOpen" id="brake-trial" class="brake-overlay" data-testid="brake-dialog"
+          @click.self="!trialBusy && (brakeOpen = false)">
+          <section class="brake-dialog" role="dialog" aria-modal="true" aria-label="单车制动测试">
+            <header>
+              <strong>单车制动测试</strong><span>60 km/h 紧急制动工况</span>
+              <button type="button" class="brake-close" :disabled="trialBusy" aria-label="关闭制动测试"
+                :title="trialBusy ? '工况运行中，完成后可关闭' : '关闭（Esc）'" @click="brakeOpen = false">×</button>
+            </header>
+            <BrakeTrial :locked="takeoverActive || operationBlocked" @busy="trialBusy = $event" />
+          </section>
+        </div>
+      </Teleport>
+      <div class="bottom-bar">
       <BenchStatusPanel :mode="mode" :vehicle="vehicle" />
       <div class="chain-wrap"><ParticipantChain :mode="mode" /></div>
       <nav class="session-info" aria-label="仿真工具">
@@ -153,8 +163,9 @@ onBeforeUnmount(() => {
         <RouterLink to="/scenario-editor"><BenchIcon name="scene" />场景编辑</RouterLink>
         <RouterLink :to="replayLink"><BenchIcon name="monitor" />回放分析</RouterLink>
         <RouterLink :to="reportLink"><BenchIcon name="data" />报告与证据</RouterLink>
-        <RouterLink to="/resources">资源监控 ↗</RouterLink>
+        <button type="button" class="tool-link" data-testid="open-overview" aria-haspopup="dialog" @click="overviewOpen = true"><BenchIcon name="data" />业务概览</button>
       </nav>
+      </div>
       <div ref="monitor">
         <div v-if="monitoring" class="monitor"><BenchMonitor /></div>
         <CarlaReplayViewer v-if="replayId" :key="replayId" :run-id="replayId" @close="router.push('/')" />
@@ -169,14 +180,22 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-    <section class="overview" aria-label="业务记录概览">
+    <Teleport to="body">
+    <div v-if="overviewOpen" class="brake-overlay" data-testid="overview-dialog" @click.self="overviewOpen = false">
+    <section class="brake-dialog overview-dialog" role="dialog" aria-modal="true" aria-label="业务记录概览">
+      <header><strong>业务记录概览</strong><span>点击条目进入对应页面</span>
+        <button type="button" class="brake-close" aria-label="关闭概览" @click="overviewOpen = false">×</button></header>
+      <div class="overview">
       <RouterLink v-for="key in counts" :key="key" :to="sectionDestination(key, undefined)" :data-testid="'overview-' + key">
         {{ recordLabels[key] }} <strong>{{ catalogue[key].items?.length ?? '—' }}</strong>
         <small v-if="catalogue[key].error" class="error">读取失败 · {{ catalogue[key].error }}</small>
         <small v-else-if="catalogue[key].loading">读取中…</small>
       </RouterLink>
       <button class="tool" data-testid="dashboard-refresh" :disabled="catalogue.loading" @click="catalogue.refresh()"><BenchIcon name="refresh" />刷新概览</button>
+      </div>
     </section>
+    </div>
+    </Teleport>
   </div>
 </template>
 
@@ -209,16 +228,45 @@ onBeforeUnmount(() => {
 .console-grid { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr); }
 .console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(280px, 20vw, 320px); }
 .bench-inspector { height: 100%; contain: size; background: transparent; }
-.session-info { margin: 12px 0 0; gap: 8px 24px; }
+.bottom-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: nowrap; overflow: hidden; margin-top: 6px;
+  padding: 4px 14px; border-radius: 14px; background: var(--glass-bg); backdrop-filter: var(--glass-blur-soft);
+  box-shadow: var(--glass-highlight), var(--glass-shadow); }
+.bottom-bar :deep(.status-panel), .bottom-bar .chain-wrap { margin: 0; }
+.bottom-bar :deep(.strip) { padding: 4px 0; }
+.bottom-bar :deep(.summary) { padding: 4px 0; }
+.bottom-bar :deep(.summary span) { display: none; }
+.session-info { margin: 0 0 0 auto; gap: 8px 12px; flex-wrap: nowrap; white-space: nowrap; }
+.bottom-bar :deep(.strip) { flex-wrap: nowrap; gap: 8px 22px; }
+.bottom-bar :deep(.seg i) { max-width: 210px; }
+.bottom-bar :deep(.summary) { flex-wrap: nowrap; white-space: nowrap; }
+.bottom-bar :deep(.summary b) { margin-left: 0; }
+.session-info a, .session-info .tool-link { flex-wrap: nowrap; white-space: nowrap; }
 .session-info a, .overview a { font-size: 12.5px; color: var(--aw-color-text-secondary); }
 .session-info a:last-child { margin-left: auto; }
 .monitor { margin: 14px 0 0; }
-.chain-wrap { margin: 10px 0 0; }
+.chain-wrap { margin: 0; }
 .session-info a:hover, .session-info a[aria-expanded=true], .overview a:hover { color: var(--aw-color-primary); }
 .error { margin: 0; color: var(--aw-color-danger); overflow-wrap: anywhere; font-size: 12px; }
 p.error { padding: 0 0 8px; }
-.overview { margin-top: 14px; gap: 10px 30px; }
+.overview { margin-top: 6px; gap: 14px 34px; }
+.overview-dialog { width: min(720px, 100%); }
+.tool-link { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; cursor: pointer;
+  font-size: 12.5px; color: var(--aw-color-text-secondary); padding: 0; }
+.tool-link:hover { color: var(--aw-color-primary); }
 .overview strong { color: var(--aw-color-text-primary); font: 600 15px var(--bench-mono); margin-left: 2px; }
+.brake-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center;
+  padding: 28px; background: rgb(6 10 9 / 55%); backdrop-filter: blur(10px) saturate(1.3); }
+.brake-dialog { width: min(880px, 100%); max-height: calc(100dvh - 56px); overflow: auto;
+  padding: 20px 26px 24px; border-radius: 22px; color: var(--aw-color-text-primary);
+  background: var(--glass-bg-strong); backdrop-filter: var(--glass-blur);
+  box-shadow: var(--glass-highlight), 0 32px 80px rgb(0 0 0 / 60%); }
+.brake-dialog header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+.brake-dialog header strong { font-size: 16px; letter-spacing: .04em; }
+.brake-dialog header span { font-size: 12px; color: var(--bench-muted); }
+.brake-close { margin-left: auto; border: 0; background: transparent; cursor: pointer;
+  color: var(--aw-color-text-secondary); font-size: 20px; line-height: 1; padding: 2px 6px; }
+.brake-close:hover:not(:disabled) { color: var(--aw-color-primary); }
+.brake-close:disabled { opacity: .35; cursor: not-allowed; }
 @media (max-width: 1150px) {
   .console-grid.inspect { grid-template-columns: minmax(0,1fr); }
   .bench-inspector { contain: none; max-height: 440px; grid-row: 1; }

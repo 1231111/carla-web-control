@@ -5,15 +5,17 @@ import BenchStatusPanel from './BenchStatusPanel.vue'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 
 describe('大屏常驻仪表区', () => {
-  it('几何/动力/运行状态三区齐全，未接入如实标注', () => {
+  it('几何/动力/运行状态三区齐全，未接入如实标注', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const live = useLiveEngineStore()
     live.status = { connected: true, frame_id: 42, ego: { id: 7, type: 'vehicle.tesla.model3', speed_kmh: 36 } }
     const wrapper = mount(BenchStatusPanel, {
       props: { mode: 'single-ai', vehicle: '纯电轿车' },
-      global: { plugins: [pinia] },
+      global: { plugins: [pinia], stubs: { Teleport: true } },
     })
+    expect(wrapper.get('[data-testid=status-strip]').text()).toContain('动力档案未绑定')
+    await wrapper.get('[data-testid=status-strip]').trigger('click')
     const text = wrapper.text()
     expect(text).toContain('车辆几何系数')
     expect(text).toContain('4.69 m × 1.85 m × 1.44 m')
@@ -24,9 +26,13 @@ describe('大屏常驻仪表区', () => {
     expect(text).toContain('单车 AI 在环')
     expect(text).toContain('#42')
     expect(text).toContain('36.0 km/h')
+    // 未接入值弱化（虚线列表中以 dim 区分真实回读）
+    const dimmed = wrapper.findAll('dd.dim').map(node => node.text())
+    expect(dimmed.length).toBeGreaterThan(0)
+    expect(dimmed.every(value => value.includes('未接入') || value.includes('待核验'))).toBe(true)
   })
 
-  it('有引擎回读时三区显示真数并标来源帧号', () => {
+  it('有引擎回读时三区显示真数并标来源帧号', async () => {
     const pinia = createPinia()
     setActivePinia(pinia)
     const live = useLiveEngineStore()
@@ -46,8 +52,9 @@ describe('大屏常驻仪表区', () => {
     }
     const wrapper = mount(BenchStatusPanel, {
       props: { mode: 'single-ai', vehicle: '纯电轿车' },
-      global: { plugins: [pinia] },
+      global: { plugins: [pinia], stubs: { Teleport: true } },
     })
+    await wrapper.get('[data-testid=status-strip]').trigger('click')
     const text = wrapper.text()
     expect(text).toContain('2.87 / 前 1.58 · 后 1.60 m')
     expect(text).toContain('0.50 m')

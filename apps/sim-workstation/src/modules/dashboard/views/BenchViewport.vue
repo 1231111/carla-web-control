@@ -61,7 +61,7 @@ defineExpose({ fullscreen })
 </template>
 <style scoped>
 /* 视口是绝对主角：占满内容区宽度，高度约 74vh（槽位条压成一行后相应增高）；槽位与传感器悬浮其内，不占纵向空间 */
-.viewport { position: relative; height: clamp(500px, 74vh, 920px); min-width: 0; container-type: inline-size; }
+.viewport { position: relative; height: clamp(520px, calc(100dvh - 178px), 980px); min-width: 0; container-type: inline-size; }
 .viewport:fullscreen { width: 100%; height: 100%; background: #0e1011; }
 .viewport :deep(.live-driving) { height: 100%; }
 .viewport .live-driving, .point-cloud, .sensor-strip :deep(.live-sensor-card) {

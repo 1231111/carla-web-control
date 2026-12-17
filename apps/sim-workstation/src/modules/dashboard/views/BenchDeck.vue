@@ -104,20 +104,20 @@ const cards = computed(() => {
 .deck { position: absolute; left: 14px; right: 14px; bottom: 12px; z-index: 6;
   display: flex; flex-wrap: nowrap; align-items: center; gap: 18px; height: 52px; padding: 0 16px;
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
-  border-radius: 14px; background: rgb(13 18 19 / 52%);
+  border-radius: 14px; background: var(--glass-bg-strong);
   backdrop-filter: blur(16px) saturate(1.45);
   box-shadow: var(--glass-highlight), 0 18px 44px rgb(0 0 0 / 48%); }
 .deck::-webkit-scrollbar { display: none; }
 @supports not (backdrop-filter: blur(1px)) {
-  .deck { background: rgb(13 18 19 / 92%); }
+  .deck { background: var(--glass-bg-strong); }
 }
 .mode { display: contents; }
 .mode select { order: -5; flex: none; }
-.mode .capability { order: -4; flex: none; color: #8fa398; font-size: 11px; white-space: nowrap; }
+.mode .capability { order: -4; flex: none; color: var(--bench-muted); font-size: 11px; white-space: nowrap; }
 .mode .refresh-link { order: -3; }
 .mode .traffic-link { order: -2; }
 .mode .config-link { order: -1; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.divider { order: 0; flex: none; width: 1px; height: 22px; background: rgb(255 255 255 / 14%); }
+.divider { order: 0; flex: none; width: 1px; height: 22px; background: var(--bench-surface-3); }
 .mode select, .mode button { flex: none; padding: 2px 0; border: 0; background: transparent; font-size: 12.5px;
   color: var(--aw-color-text-primary); cursor: pointer; white-space: nowrap; }
 .mode select { font-weight: 650; }
@@ -127,13 +127,13 @@ const cards = computed(() => {
 .mode .refresh-link { font-size: 11.5px; }
 .mode button:hover { text-decoration: underline; text-underline-offset: 4px; }
 .deck > button { order: 1; flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 0; cursor: pointer;
-  background: transparent; border: 0; color: #c3d2c8; font-size: 12.5px; }
+  background: transparent; border: 0; color: var(--aw-color-text-secondary); font-size: 12.5px; }
 .deck > button svg { align-self: center; color: var(--aw-color-primary); opacity: .85; }
-.deck > button .slot-title { color: #8fa398; font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
+.deck > button .slot-title { color: var(--bench-muted); font-size: 11px; letter-spacing: .06em; white-space: nowrap; }
 .deck > button strong { color: var(--aw-color-text-primary); font-size: 13px; font-weight: 650;
   white-space: nowrap; }
-.deck > button.muted strong { color: #8fa398; font-weight: 550; }
-.deck > button.muted svg { color: #8fa398; }
+.deck > button.muted strong { color: var(--bench-muted); font-weight: 550; }
+.deck > button.muted svg { color: var(--bench-muted); }
 .deck > button:hover strong, .deck > button:hover .slot-title { color: var(--aw-color-primary); }
 @media (prefers-reduced-motion: reduce) { .deck { scroll-behavior: auto; } }
 </style>

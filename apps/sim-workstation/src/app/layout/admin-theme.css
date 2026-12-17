@@ -2,7 +2,7 @@
    对标 aiMotive aiSim / 腾讯 TAD Sim / 51Sim / Applied Intuition 的共同结构：
    视口主导、工具轨、检查器、传感器子视图、底部时间轴与遥测、全局平台壳。
    分层只靠背景色阶（背景 < 面板 < 悬浮层）、间距、圆角和柔和阴影，不用描边框。 */
-html.dark:has(.admin-layout), .admin-layout, .ws {
+html.dark:has(.admin-layout), html.dark .admin-layout, html.dark .ws, html:not(.light) .admin-layout, html:not(.light) .ws {
   --aw-color-background: #0a0c0d;
   --aw-color-panel: #15191b;
   --aw-color-panel-secondary: #20262a;
@@ -16,6 +16,7 @@ html.dark:has(.admin-layout), .admin-layout, .ws {
   --aw-color-info: #53c7c0;
   --bench-muted: #8b958f;
   --bench-faint: #646e68;
+  --bench-dash: rgb(255 255 255 / 22%);
   --bench-line: transparent;
   --bench-edge: transparent;
   --bench-surface: #121517;
@@ -30,6 +31,13 @@ html.dark:has(.admin-layout), .admin-layout, .ws {
   --glass-blur-soft: blur(8px) saturate(1.3);
   --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 11%);
   --glass-shadow: 0 18px 44px rgb(0 0 0 / 42%);
+  --bench-canvas-bg:
+    radial-gradient(900px 520px at 18% -8%, rgb(53 208 127 / 22%), transparent 62%),
+    radial-gradient(820px 560px at 88% 4%, rgb(83 199 192 / 17%), transparent 60%),
+    radial-gradient(760px 620px at 62% 108%, rgb(53 208 127 / 13%), transparent 64%),
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 1.6%) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 1.6%) 0 1px, transparent 1px 56px),
+    linear-gradient(160deg, #0d1113, #090b0c 58%, #0b0f10);
   --bench-mono: "IBM Plex Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
   --bench-radius: 10px;
   --el-bg-color: var(--aw-color-panel);
@@ -180,4 +188,158 @@ html:has(.admin-layout) .el-dialog__footer { padding: 8px 20px 16px; }
     transition-duration: .01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ---- 亮色主题：浅灰白磨砂玻璃、深色文字、绿色强调（对比度达标） ---- */
+html.light:has(.admin-layout), html.light .admin-layout, html.light .ws {
+  --aw-color-background: #eef1ee;
+  --aw-color-panel: #ffffff;
+  --aw-color-panel-secondary: #e6ebe7;
+  --aw-color-border: transparent;
+  --aw-color-text-primary: #17211a;
+  --aw-color-text-secondary: #43524a;
+  --aw-color-primary: #0d7a43;
+  --aw-color-success: #0d7a43;
+  --aw-color-warning: #9a6206;
+  --aw-color-danger: #c0392b;
+  --aw-color-info: #0e7490;
+  --bench-muted: #52635a;
+  --bench-faint: #71837a;
+  --bench-dash: rgb(23 33 26 / 30%);
+  --bench-line: transparent;
+  --bench-edge: transparent;
+  --bench-surface: #ffffff;
+  --bench-surface-2: #f2f5f2;
+  --bench-surface-3: #e3eae4;
+  --bench-inset: #e8ede9;
+  --bench-accent-dim: rgb(13 122 67 / 12%);
+  --glass-bg: rgb(255 255 255 / 62%);
+  --glass-bg-strong: rgb(255 255 255 / 82%);
+  --glass-bg-soft: rgb(23 33 26 / 5%);
+  --glass-blur: blur(14px) saturate(1.25);
+  --glass-blur-soft: blur(8px) saturate(1.2);
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / 85%);
+  --glass-shadow: 0 18px 44px rgb(31 48 38 / 14%);
+  --bench-canvas-bg:
+    radial-gradient(900px 520px at 18% -8%, rgb(53 208 127 / 16%), transparent 62%),
+    radial-gradient(820px 560px at 88% 4%, rgb(83 199 192 / 14%), transparent 60%),
+    radial-gradient(760px 620px at 62% 108%, rgb(53 208 127 / 10%), transparent 64%),
+    repeating-linear-gradient(0deg, rgb(23 33 26 / 3%) 0 1px, transparent 1px 56px),
+    repeating-linear-gradient(90deg, rgb(23 33 26 / 3%) 0 1px, transparent 1px 56px),
+    linear-gradient(160deg, #f4f7f4, #e9eee9 58%, #eef2ee);
+  --bench-mono: "IBM Plex Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+  --bench-radius: 10px;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #eef1ee;
+  --el-bg-color-overlay: #ffffff;
+  --el-color-primary: #0d7a43;
+  --el-color-primary-light-3: #4da678;
+  --el-color-primary-light-5: #7fbf9e;
+  --el-color-primary-light-7: #b3d9c4;
+  --el-color-primary-light-8: #cfe7d9;
+  --el-color-primary-light-9: #e6f3ec;
+  --el-color-primary-dark-2: #0a6135;
+  --el-color-success: #0d7a43;
+  --el-color-success-light-9: #e6f3ec;
+  --el-color-success-light-8: #cfe7d9;
+  --el-color-warning: #9a6206;
+  --el-color-warning-light-9: #fbf0da;
+  --el-color-warning-light-8: #f3dfae;
+  --el-color-danger: #c0392b;
+  --el-color-danger-light-9: #fbe9e7;
+  --el-color-danger-light-8: #f4c7c1;
+  --el-color-info: #0e7490;
+  --el-color-info-light-9: #e2f2f6;
+  --el-color-info-light-8: #bfe0ea;
+  --el-text-color-primary: #17211a;
+  --el-text-color-regular: #243129;
+  --el-text-color-secondary: #43524a;
+  --el-text-color-placeholder: #71837a;
+  --el-text-color-disabled: #9aa79f;
+  --el-border-color: transparent;
+  --el-border-color-light: transparent;
+  --el-border-color-lighter: transparent;
+  --el-border-color-extra-light: transparent;
+  --el-border-color-dark: transparent;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color: #e8ede9;
+  --el-fill-color-light: #eef2ee;
+  --el-fill-color-lighter: #f4f7f4;
+  --el-fill-color-extra-light: #f8faf8;
+  --el-fill-color-dark: #dbe3dc;
+  --el-mask-color: rgb(23 33 26 / 38%);
+  --el-border-radius-base: 8px;
+  --el-border-radius-small: 6px;
+  --el-font-size-base: 13px;
+  color-scheme: light;
+}
+html.light .admin-layout *, html.light .ws * { scrollbar-color: #b9c6bc transparent; }
+html.light .admin-layout ::-webkit-scrollbar-thumb, html.light .ws ::-webkit-scrollbar-thumb { background: #b9c6bc; }
+html.light .admin-layout ::selection, html.light .ws ::selection { background: rgb(13 122 67 / 22%); }
+html.light .admin-layout :is(a,button,input,select,textarea):focus-visible,
+html.light .ws :is(a,button,input,select,textarea):focus-visible {
+  box-shadow: 0 0 0 2px rgb(13 122 67 / 45%), 0 0 18px rgb(13 122 67 / 18%); }
+html.light .admin-layout .aw-table {
+  --el-table-current-row-bg-color: #e2f1e7;
+  --el-table-row-hover-bg-color: #edf3ee;
+  --el-table-header-text-color: #43524a;
+  --el-table-text-color: #243129;
+}
+html.light .admin-layout .aw-table .el-table__body tr:nth-child(even) td { background: rgb(23 33 26 / 2.5%); }
+html.light .admin-layout .el-button { background: rgb(23 33 26 / 6%); color: var(--aw-color-text-primary); }
+html.light .admin-layout .el-button:hover { background: rgb(23 33 26 / 10%); color: var(--aw-color-text-primary); }
+html.light .admin-layout .aw-button.el-button--primary:not(.is-plain):not(.is-text),
+html.light:has(.admin-layout) .el-dialog .el-button--primary:not(.is-plain) {
+  --el-button-text-color: #ffffff;
+  --el-button-hover-text-color: #ffffff;
+  --el-button-active-text-color: #ffffff;
+  --el-button-disabled-text-color: #dcebe1;
+}
+html.light .admin-layout :is(.el-input__wrapper.is-focus, .el-select__wrapper.is-focused) {
+  background: #ffffff; box-shadow: 0 0 0 2px rgb(13 122 67 / 35%); }
+html.light:has(.admin-layout) .el-dialog { box-shadow: var(--glass-highlight), 0 30px 80px rgb(31 48 38 / 28%); }
+html.light .admin-layout .el-drawer { box-shadow: var(--glass-highlight), -24px 0 60px rgb(31 48 38 / 22%); }
+html.light .admin-layout .el-loading-mask:not(.is-fullscreen) { background: rgb(244 247 244 / 72%); }
+/* 3D 预览：亮色下舞台底色与标签适配（全景照片本身不变） */
+html.light .preview3d { background: linear-gradient(180deg, #e8efe9, #dfe8df); }
+html.light .preview3d :is(.hint, .fallback) { color: #43524a; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.light .admin-layout { --glass-bg: rgb(255 255 255 / 94%); --glass-bg-strong: rgb(255 255 255 / 97%); }
+}
+/* 页面层级优化：标题/正文/辅助字号与间距统一 */
+.admin-layout h2 { font-size: 16px; line-height: 1.35; letter-spacing: .02em; }
+.admin-layout .p16-toolbar { gap: 10px; }
+.admin-layout .aw-panel-body { line-height: 1.6; }
+
+/* ---- 详情列表：标签与值之间虚线引导，行高间距统一（亮/暗共用 --bench-dash） ----
+   覆盖详情弹框、对话框、抽屉与详情面板内的 dl 列表；HUD 指标/传感器读数不套用。 */
+:is(.detail-dialog, html:has(.admin-layout) .el-dialog, .admin-layout .el-drawer, .admin-layout .aw-panel)
+  dl:not(.driving-metrics):not(.pedal-metrics):not(.sensor-readings) > div {
+  display: flex; align-items: baseline; gap: 8px;
+  min-height: 26px; padding-block: 5px; box-sizing: border-box;
+}
+:is(.detail-dialog, html:has(.admin-layout) .el-dialog, .admin-layout .el-drawer, .admin-layout .aw-panel)
+  dl:not(.driving-metrics):not(.pedal-metrics):not(.sensor-readings) > div::after {
+  content: ''; order: 2; flex: 1 1 16px; min-width: 16px;
+  border-bottom: 1px dashed var(--bench-dash); transform: translateY(-3px);
+}
+:is(.detail-dialog, html:has(.admin-layout) .el-dialog, .admin-layout .el-drawer, .admin-layout .aw-panel)
+  dl:not(.driving-metrics):not(.pedal-metrics):not(.sensor-readings) > div > dt { order: 1; flex: none; }
+:is(.detail-dialog, html:has(.admin-layout) .el-dialog, .admin-layout .el-drawer, .admin-layout .aw-panel)
+  dl:not(.driving-metrics):not(.pedal-metrics):not(.sensor-readings) > div > dd {
+  order: 3; margin: 0; text-align: right; font-variant-numeric: tabular-nums;
+}
+/* dt/dd 直排的详情列表（无行容器）：虚线行分隔 */
+:is(.detail-dialog, html:has(.admin-layout) .el-dialog, .admin-layout .el-drawer, .admin-layout .aw-panel)
+  dl:not(:has(> div)) > :is(dt, dd) {
+  padding-block: 5px; border-bottom: 1px dashed var(--bench-dash); align-self: stretch;
+}
+:is(.detail-dialog, html:has(.admin-layout) .el-dialog, .admin-layout .el-drawer, .admin-layout .aw-panel)
+  dl:not(:has(> div)) > dd { font-variant-numeric: tabular-nums; }
+/* 算法详情抽屉契约行：标签—虚线—值 */
+.admin-layout .el-drawer .detail p:has(> label) { display: flex; align-items: baseline; gap: 8px; }
+.admin-layout .el-drawer .detail p:has(> label) > label { order: -2; flex: none; }
+.admin-layout .el-drawer .detail p:has(> label)::after {
+  content: ''; order: -1; flex: 1 1 16px; min-width: 16px;
+  border-bottom: 1px dashed var(--bench-dash); transform: translateY(-3px);
 }

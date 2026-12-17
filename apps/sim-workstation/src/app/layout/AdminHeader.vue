@@ -9,6 +9,7 @@ import LiveConnectionBadge from '../../modules/live-engine/components/LiveConnec
 import AdminBreadcrumb from './AdminBreadcrumb.vue'
 import RecordPicker from './RecordPicker.vue'
 import BenchIcon from './BenchIcon.vue'
+import { useTheme } from '../../shared/theme/theme'
 
 const route = useRoute()
 const app = useAppStore()
@@ -21,6 +22,7 @@ const searchButton = ref<HTMLButtonElement>()
 const avatar = ref<HTMLButtonElement>()
 const panel = ref<'search' | 'account' | 'keys' | null>(null)
 const soundOn = ref(false)
+const { resolved: theme, toggleTheme } = useTheme()
 let audioCtx: AudioContext | undefined
 function toggleSound() {
   soundOn.value = !soundOn.value
@@ -121,6 +123,9 @@ onBeforeUnmount(() => {
       <div v-if="panel === 'search'" id="header-search" class="lookup">
         <RecordPicker ref="search" />
       </div>
+      <button type="button" class="theme-toggle" data-testid="theme-toggle" :aria-pressed="theme === 'light'"
+        :aria-label="theme === 'dark' ? '切换到亮色主题' : '切换到暗色主题'"
+        :title="theme === 'dark' ? '切换到亮色' : '切换到暗色'" @click="toggleTheme">{{ theme === 'dark' ? '☀ 亮色' : '☾ 暗色' }}</button>
       <button type="button" class="sound-toggle" data-testid="sound-toggle" :aria-pressed="soundOn"
         :aria-label="soundOn ? '关闭界面提示音' : '开启界面提示音'" :title="soundOn ? '提示音已开' : '提示音已关（默认）'"
         @click="toggleSound">声音{{ soundOn ? '开' : '关' }}</button>
@@ -156,6 +161,8 @@ button, .account a { display: flex; align-items: center; gap: 9px; background: t
   transition: background .12s, color .12s; }
 .toggle { padding: 0 2px; }
 .toggle:hover, .search-toggle:is(:hover,[aria-expanded=true]) { color: var(--aw-color-primary); }
+.theme-toggle { font-size: 11.5px; height: 28px; padding: 0 6px; border-radius: 8px; background: var(--glass-bg-soft); }
+.theme-toggle:hover { color: var(--aw-color-primary); }
 .sound-toggle { background: transparent; font: 11px var(--bench-mono); letter-spacing: .05em; height: 28px; padding: 0 2px; }
 .sound-toggle[aria-pressed=true] { color: var(--aw-color-primary); }
 .avatar { justify-content: center; width: 32px; padding: 0; color: #0d1511; background: #cfe3d6;
@@ -173,7 +180,7 @@ button, .account a { display: flex; align-items: center; gap: 9px; background: t
 .account-note { margin: 0; padding: 4px 10px 8px; font-size: 11.5px; color: var(--bench-muted); }
 small { display: block; font-size: 11.5px; color: var(--bench-muted); margin-top: 3px; }
 .account button { width: 100%; }
-.account :is(a,button):hover, .account button[aria-expanded=true] { background: #242a2c; color: var(--aw-color-text-primary); }
+.account :is(a,button):hover, .account button[aria-expanded=true] { background: var(--bench-surface-3); color: var(--aw-color-text-primary); }
 section { margin-top: 6px; padding: 8px 10px; }
 section div { display: flex; align-items: center; font-size: 12px; line-height: 28px; }
 kbd { margin-left: auto; min-width: 22px; text-align: center; padding: 1px 4px; font: 11px/16px var(--bench-mono);
@@ -181,5 +188,7 @@ kbd { margin-left: auto; min-width: 22px; text-align: center; padding: 1px 4px; 
 :deep(.live-connection) { border: 0; background: transparent; font-size: 11.5px; padding: 2px 0; font-variant-numeric: tabular-nums; }
 :deep(.live-connection.online) { color: var(--aw-color-primary); }
 @media (max-width: 900px) { .admin-header { gap: 8px; padding: 0 10px; } p, :deep(.live-connection) { display: none; } }
-@media (max-width: 560px) { .sound-toggle { display: none; } }
+@media (max-width: 560px) { .theme-toggle { font-size: 11.5px; height: 28px; padding: 0 6px; border-radius: 8px; background: var(--glass-bg-soft); }
+.theme-toggle:hover { color: var(--aw-color-primary); }
+.sound-toggle { display: none; } }
 </style>

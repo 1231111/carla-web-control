@@ -38,7 +38,7 @@ async function setup(url = '/', initial: any = empty()) {
     ManualTakeover: { props: ['locked'], template: '<button data-testid="manual" :disabled="locked" @click="$emit(\'active\', true)" />' },
     BenchDeck: true, BenchStatusPanel: true, ParticipantChain: true, LiveConnectionBadge: true,
     CarlaCameraStream: true, CarlaRuntimePanel: true, EngineGatewayPanel: true,
-    BrakeTrial: { props: ['locked'], emits: ['busy'], template: '<details :data-locked="locked"><summary>制动</summary></details>' },
+    BrakeTrial: { props: ['locked'], emits: ['busy'], template: '<section :data-locked="locked">制动</section>' },
     CarlaRunPanel: { props: ['locked'], template: '<div data-testid="native-run" :data-locked="locked" />' },
     CarlaReplayViewer: { props: ['runId'], template: '<div data-testid="replay">{{runId}}</div>' },
   } } })
@@ -77,11 +77,12 @@ describe('新工作站单车准备与运行入口', () => {
     live.status = { ...car(), ego: { id: 67, type: 'vehicle.nissan.patrol' } }
     await flushPromises()
     expect(wrapper.get('[data-testid=manual]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('#brake-trial details').attributes('data-locked')).toBe('true')
+    await wrapper.get('[data-testid=open-brake-trial]').trigger('click')
+    expect(document.querySelector('#brake-trial section[data-locked]')?.getAttribute('data-locked')).toBe('true')
     finish(67)
     await flushPromises()
     expect(wrapper.find('[data-testid=live-create-ego]').exists()).toBe(false)
-    expect(wrapper.get('[data-testid=bench-ego-readback]').text()).toContain('Patrol · 自车 #67')
+    expect(wrapper.get('[data-testid=bench-ego-readback]').text()).toContain('越野型多用途车 · 自车 #67')
     expect(wrapper.get('[data-testid=manual]').attributes('disabled')).toBeUndefined()
     expect(live.acquire).not.toHaveBeenCalled()
     expect(liveEngineApi.manualControl).not.toHaveBeenCalled()
@@ -91,7 +92,8 @@ describe('新工作站单车准备与运行入口', () => {
     sessionStorage.setItem('aw-hil:ego-spawn:' + world, '{}')
     const { wrapper } = await setup('/', car())
     expect(wrapper.get('[data-testid=manual]').attributes('disabled')).toBeDefined()
-    expect(wrapper.get('#brake-trial details').attributes('data-locked')).toBe('true')
+    await wrapper.get('[data-testid=open-brake-trial]').trigger('click')
+    expect(document.querySelector('#brake-trial section[data-locked]')?.getAttribute('data-locked')).toBe('true')
     await wrapper.get('[data-testid=live-reconcile-ego]').trigger('click')
     await flushPromises()
     expect(wrapper.get('[data-testid=ego-preparation]').text()).toContain('缺少原始操作号')
@@ -111,10 +113,11 @@ describe('新工作站单车准备与运行入口', () => {
   })
   it('制动入口展开，人工接管禁用专用工况与普通运行，回放始终锁定所选执行 ID', async () => {
     const { wrapper, router, app } = await setup('/', car())
+    expect(document.querySelector('[data-testid=brake-dialog]')).toBeNull()
     await wrapper.get('[data-testid=open-brake-trial]').trigger('click')
-    expect(wrapper.get('details').attributes('open')).toBeDefined()
+    expect(document.querySelector('[data-testid=brake-dialog]')?.id).toBe('brake-trial')
     await wrapper.get('[data-testid=manual]').trigger('click')
-    expect(wrapper.get('details').attributes('data-locked')).toBe('true')
+    expect(document.querySelector('#brake-trial section[data-locked]')?.getAttribute('data-locked')).toBe('true')
     expect(wrapper.get('[data-testid=native-run]').attributes('data-locked')).toBe('true')
     app.run = { id: 'record-A', runId: 'run-A', engine: 'carla-gateway', dynamicsModel: 'native' }
     await flushPromises()

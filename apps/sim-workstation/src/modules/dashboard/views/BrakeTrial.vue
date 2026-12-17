@@ -35,7 +35,7 @@ async function createRun() {
   const controller = new AbortController()
   try {
     phase.value = '创建并冻结单车任务'
-    run.value = await prepareTrial({ name: baseline.value ? 'Model 3 60 km/h 制动复测' : 'Model 3 60 km/h 紧急制动', projectId: selectedProject.value,
+    run.value = await prepareTrial({ name: baseline.value ? '纯电轿车 60 km/h 制动复测' : '纯电轿车 60 km/h 紧急制动', projectId: selectedProject.value,
       baseline: baseline.value, dynamicsBinding: dynamicsBinding.value, ruleId: ruleId.value, ruleVersion: ruleVersion.value }, (text) => { phase.value = text }, controller.signal)
     phase.value = '初始化并核对动力学回读'
     run.value = await api.initializeGatewayRun(run.value.id)
@@ -65,13 +65,13 @@ async function abort() {
 onMounted(loadCatalog)
 </script>
 <template>
-  <details class="trial" open data-testid="brake-trial">
-    <summary>单车制动业务闭环 · {{ phase }}</summary>
+  <section class="trial" data-testid="brake-trial" :data-locked="props.locked || undefined">
+    <p class="phase">{{ phase }}</p>
     <BrakePad :locked="props.locked || busy" @busy="setBusy" @loaded="loaded = true" />
     <div class="fields">
       <label>项目 <select v-model="selectedProject" :disabled="busy"><option v-for="p in projects" :key="p.id" :value="p.id">{{ p.name }}</option></select></label>
       <DynamicsProfileSelect :resources="resources" :model-value="dynamicsBinding"
-        label="动力学档案（Model 3）" blueprint-id="vehicle.tesla.model3" :disabled="busy"
+        label="动力学档案（纯电轿车）" blueprint-id="vehicle.tesla.model3" :disabled="busy"
         @update:model-value="dynamicsBinding = $event" />
     </div>
     <p v-if="baseline" class="hint">将以 Run {{ baseline }} 作为复测基准。</p>
@@ -85,14 +85,14 @@ onMounted(loadCatalog)
       :evidence="run.dynamicsReport ?? run.gatewayExecution?.dynamicsReport ?? run.dynamicsEvidence ?? run.gatewayExecution?.dynamicsEvidence"
       :legacy="run.gatewayExecution?.dynamicsReceipts" />
     <BrakeReport v-if="report" :report="report" />
-  </details>
+  </section>
 </template>
 <style scoped>
-.trial { border: 1px solid var(--aw-color-border); padding: 10px; color: var(--aw-color-text-primary); }
-summary { cursor: pointer; font-weight: 600; }
+.trial { color: var(--aw-color-text-primary); }
+.phase { margin: 0 0 4px; font-size: 12.5px; color: var(--aw-color-primary); font-weight: 600; }
 .fields, .actions { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; align-items: center; }
 label { display: grid; gap: 3px; font-size: 12px; color: var(--aw-color-text-secondary); }
-select, button { font: inherit; padding: 5px 8px; background: var(--aw-color-panel-secondary); border: 1px solid var(--aw-color-border); color: inherit; }
-button:not(:disabled) { cursor: pointer; border-color: var(--aw-color-info); }
+select, button { font: inherit; padding: 6px 10px; border: 0; border-radius: 8px; background: rgb(255 255 255 / 7%); color: inherit; }
+button:not(:disabled) { cursor: pointer; } button:not(:disabled):hover { background: rgb(53 208 127 / 16%); } button:disabled { opacity: .45; }
 .error { color: var(--aw-color-danger); } .hint { color: var(--aw-color-warning); }
 </style>

@@ -85,7 +85,7 @@ const isOpen = (id: string) => id === currentModule.value || !collapsedModules.v
   box-shadow: 0 4px 14px rgb(53 208 127 / 28%), inset 0 1px 0 rgb(255 255 255 / 35%); }
 nav { flex: 1; padding: 8px 9px 12px; overflow: auto; scrollbar-width: thin; scrollbar-color: #2c3438 transparent; }
 nav::-webkit-scrollbar { width: 5px; }
-nav::-webkit-scrollbar-thumb { background: #2c3438; border-radius: 3px; }
+nav::-webkit-scrollbar-thumb { background: var(--bench-surface-3); border-radius: 3px; }
 .module { padding: 10px 2px 4px; }
 .module + .module { margin-top: 6px; }
 .module-toggle { display: flex; align-items: center; gap: 8px; width: 100%; padding: 3px 6px 7px;
@@ -113,7 +113,7 @@ nav::-webkit-scrollbar-thumb { background: #2c3438; border-radius: 3px; }
 .nav-item:hover { color: var(--aw-color-text-primary); transform: translateX(2px); }
 .nav-item:hover .icon-tile { color: var(--aw-color-text-primary); }
 .nav-item:active { transform: scale(.98); }
-.nav-item.active { color: #fff; font-weight: 650; }
+.nav-item.active { color: var(--aw-color-text-primary); background: var(--bench-accent-dim); font-weight: 650; }
 .nav-item.active .icon-tile { color: var(--aw-color-primary); }
 .nav-item small { margin-left: auto; font: 600 10.5px var(--bench-mono); color: var(--bench-muted); line-height: 16px; }
 .admin-sidebar :deep(.admin-status-bar) { margin: 6px 12px 10px; padding: 0; background: transparent; }
@@ -125,7 +125,7 @@ nav::-webkit-scrollbar-thumb { background: #2c3438; border-radius: 3px; }
 /* 折叠为图标轨，悬停浮出展开覆盖内容，不挤压右侧 */
 .collapsed { width: 64px; }
 .collapsed:hover { width: 212px; border-radius: 18px;
-  background: linear-gradient(180deg, rgb(42 52 57 / 55%), rgb(22 28 31 / 62%));
+  background: var(--glass-bg-strong);
   -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
   box-shadow: var(--glass-highlight), 0 28px 64px rgb(0 0 0 / 60%); }
 .collapsed .brand { display: flex; padding-inline: 0; justify-content: center; }
@@ -144,7 +144,7 @@ nav::-webkit-scrollbar-thumb { background: #2c3438; border-radius: 3px; }
   /* 窄屏自动图标轨，悬停浮出展开 */
   .admin-sidebar { width: 64px; left: 8px; top: 8px; bottom: 8px; }
   .admin-sidebar:hover { width: 212px; border-radius: 18px;
-    background: linear-gradient(180deg, rgb(42 52 57 / 55%), rgb(22 28 31 / 62%));
+    background: var(--glass-bg-strong);
     -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
     box-shadow: var(--glass-highlight), 0 28px 64px rgb(0 0 0 / 60%); }
   .admin-sidebar:not(:hover) .brand { display: flex; padding-inline: 0; justify-content: center; }
