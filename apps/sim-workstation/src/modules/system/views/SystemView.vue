@@ -1,16 +1,16 @@
 <!-- src/modules/system/views/SystemView.vue — P16 管理业务：系统真实页。
   用户、角色、审计；当前身份切换器（Pinia store 存 actorId，api.ts 的 setApiActor
-  在 request() 里带上 X-AW-User 头；默认不设置即种子 admin）。
+  在 request() 里带上 X-AW-User 头，正式运行还需服务端核验凭据）。
   注意：切换身份后，工作站的场景保存也会按该身份校验——这是权限模型的正常行为。 -->
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwTable,
   confirmDialog, toast,
 } from '../../../shared/components'
 import { useSystemStore, userRoleLabel } from '../stores/system'
-import type { UserRole } from '../../../api'
+import { api, type UserRole } from '../../../api'
 import type { TableColumnItem } from '../../../shared/components'
 
 const store = useSystemStore()
@@ -22,8 +22,23 @@ const userRows = computed(() => {
   return store.users.filter((u) => (!userRoleFilter.value || u.role === userRoleFilter.value)
     && (!q || [u.name, u.id, userRoleLabel(u.role)].some((v) => v.toLocaleLowerCase().includes(q))))
 })
-/** 后端规则：仅 admin 管用户；默认身份即种子 admin。前端禁用只是提前说明，后端仍校验。 */
-const canManageUsers = computed(() => !store.actor || store.actor.role === 'admin')
+const canManageUsers = computed(() => store.actor?.role === 'admin')
+const credentialDraft = ref('')
+watch(() => store.actorId, () => { credentialDraft.value = '' }, { flush: 'sync' })
+function applyCredential(): void {
+  try {
+    if (!store.actor) throw new Error('请先选择当前身份。')
+    api.setRunCredential(credentialDraft.value)
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : '运行凭据暂存失败。')
+  } finally {
+    credentialDraft.value = ''
+  }
+}
+function clearCredential(): void {
+  credentialDraft.value = ''
+  api.clearRunCredential()
+}
 
 const auditColumns: TableColumnItem[] = [
   { prop: 'createdAt', label: '时间', width: 200 },
@@ -126,7 +141,7 @@ function onActorChange(value: string | number | null): void {
   toast.info(
     store.actorId
       ? `当前身份已切换为 ${store.actor?.name ?? store.actorId}（${userRoleLabel(store.actor?.role ?? '')}）；管理写操作与工作站场景保存将按该身份走后端权限校验`
-      : '当前身份已切回默认（种子 admin）；管理写操作与工作站场景保存将按 admin 走后端权限校验',
+      : '已取消选择身份并清除运行凭据。',
   )
 }
 
@@ -141,15 +156,15 @@ onMounted(() => {
     <AwPanel title="当前身份" class="p16-identity" data-testid="system-actor">
       <p>
         当前身份：
-        <strong>{{ store.actor ? `${store.actor.name}（${userRoleLabel(store.actor.role)}）` : '默认（种子 admin）' }}</strong>
+        <strong>{{ store.actor ? `${store.actor.name}（${userRoleLabel(store.actor.role)}）` : '未选择' }}</strong>
       </p>
       <AwSelect
         :model-value="store.actorId ?? ''"
         :options="[
-          { label: '默认（种子 admin）', value: '' },
-          ...store.users.map((u) => ({ label: `${u.name}（${userRoleLabel(u.role)}）`, value: u.id })),
+          { label: '未选择身份', value: '' },
+          ...store.users.map((u) => ({ label: `${u.name}（${userRoleLabel(u.role)}） · ${u.id}`, value: u.id })),
         ]"
-        placeholder="默认（种子 admin）"
+        placeholder="请选择用户身份"
         aria-label="切换当前身份"
         @change="onActorChange"
       />
@@ -157,7 +172,23 @@ onMounted(() => {
         切换身份后，工作站的场景保存也会按该身份校验，管理写操作同样走后端权限校验（无权限返回 403）。
       </p>
       <p v-if="!canManageUsers" class="p16-hint" data-testid="system-no-manage">
-        当前身份无用户管理权限，下方新建/编辑/删除已禁用。下一步：切回默认（种子 admin）或联系管理员。
+        用户管理操作已禁用。原“切回默认（种子 admin）”已停用，请从列表明确选择管理员或联系管理员。
+      </p>
+      <div class="p16-toolbar">
+        <AwInput
+          v-model="credentialDraft" type="password" autocomplete="off" :disabled="!store.actor"
+          aria-label="运行凭据" placeholder="输入当前用户的运行凭据" @enter="applyCredential"
+        />
+        <AwButton data-testid="run-credential-apply" :disabled="!store.actor || !credentialDraft" @click="applyCredential">
+          暂存运行凭据
+        </AwButton>
+        <AwButton data-testid="run-credential-clear" :disabled="!api.hasRunCredential && !credentialDraft" @click="clearCredential">
+          清除凭据
+        </AwButton>
+        <span role="status">{{ api.hasRunCredential ? '已暂存，待服务端核验' : '未提供运行凭据' }}</span>
+      </div>
+      <p class="p16-hint">
+        运行凭据仅保存在当前标签页内存中，刷新或切换身份即清除。正式运行由服务端逐次校验，管理员最高具备操作员权限。
       </p>
     </AwPanel>
 

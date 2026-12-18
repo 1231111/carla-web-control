@@ -39,6 +39,77 @@ class PublicCoastdownTest(unittest.TestCase):
             self.assertEqual(audit.encoded(audit.fit(self.probe)), self.model)
         read.assert_called_once_with(audit.STREET)
 
+    def test_historical_fit_preserves_source_software_instead_of_running_version(self):
+        old = json.loads(self.probe)["plan"]["software"]
+        self.assertNotEqual(old, native.software())
+        self.assertEqual(audit.fit(self.probe)["software"], old)
+        with self.assertRaisesRegex(RuntimeError, "digest"):
+            audit.fit(self.probe + b" ")
+        with self.assertRaisesRegex(RuntimeError, "digest"):
+            audit.compare(self.probe, self.model, self.road + b" ")
+
+    def test_rehashed_historical_batch_or_model_is_not_a_trust_anchor(self):
+        for phase, raw in (("probe", self.probe), ("road", self.road)):
+            for field in ("bench", "runner", "track", None):
+                candidate = json.loads(raw)
+                if field:
+                    candidate["plan"]["software"][field] = "0" * 64
+                    candidate["frozenSha256"] = audit.digest(audit.encoded(candidate["plan"]))
+                else:
+                    candidate["runId"] += "altered"
+                with self.subTest(phase=phase, field=field), self.assertRaises(RuntimeError):
+                    audit.validate(candidate, phase, candidate["plan"]["model"])
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "model.json"
+            for changed in (self.model + b" ", audit.encoded(dict(json.loads(self.model), fitIntervals=1))):
+                path.write_bytes(changed)
+                with self.assertRaisesRegex(RuntimeError, "identity"):
+                    native.read_model(path, audit.digest(changed))
+
+    def test_historical_road_cannot_be_relabelled_as_current(self):
+        road = json.loads(self.road)
+        road["plan"]["software"] = native.software()
+        road["frozenSha256"] = audit.digest(audit.encoded(road["plan"]))
+        with self.assertRaises(RuntimeError):
+            audit.validate(road, "road", json.loads(self.model))
+
+    def test_batch_limit_applies_before_parsing_untrusted_bytes(self):
+        with self.assertRaisesRegex(RuntimeError, "size"):
+            audit.fit(b" " * (native.MAX_BATCH_BYTES + 1))
+
+    def test_frozen_archive_index_and_historical_model_checks_are_linked(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "index.json").write_bytes(b"{}")
+            with patch.object(native, "ARCHIVE", folder):
+                with self.assertRaisesRegex(RuntimeError, "index"):
+                    audit.archived()
+                with self.assertRaisesRegex(RuntimeError, "index"):
+                    native.read_model(audit.HERE / "native/model.json", audit.digest(self.model))
+
+    def test_historical_model_is_auditable_but_never_admitted_to_native_bench(self):
+        with TemporaryDirectory() as tmp:
+            path, out = Path(tmp) / "model.json", Path(tmp) / "out"
+            path.write_bytes(self.model)
+            args = ["neutral_coast_bench", "road", "--carla-root", tmp, "--out", str(out),
+                    "--model", str(path), "--model-sha256", audit.digest(self.model)]
+            with patch("sys.argv", args), patch.object(native.native, "isolated") as isolate:
+                with self.assertRaisesRegex(RuntimeError, "current software"):
+                    native.main()
+                self.assertFalse(out.exists())
+                isolate.assert_not_called()
+
+    def test_current_software_model_still_requires_exact_freeze(self):
+        # Synthetic metadata only. No native execution or new test evidence.
+        model = dict(json.loads(self.model), software=native.software(),
+                     probeSha256=audit.digest(b"current-probe-fixture"))
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "current.json"
+            path.write_bytes(audit.encoded(model))
+            self.assertEqual(native.read_model(path, audit.digest(path.read_bytes())), model)
+            with self.assertRaisesRegex(RuntimeError, "digest"):
+                native.read_model(path, audit.digest(self.model))
+
     def test_tampered_csv_and_index_rejected(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)

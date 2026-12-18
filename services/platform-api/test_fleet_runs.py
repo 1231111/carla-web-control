@@ -16,6 +16,7 @@ from app.fleet_evidence import CLOUD, POLICY, VEHICLES, VUTS, evaluate, validate
 from app.fleet_runs import FleetRuns
 from app.management_store import JsonFileManagementStore
 from app.run_repository import RunRepository
+from test_run_access import credentials
 
 
 STOP = {"throttle": 0., "brake": 1., "steer": 0.}
@@ -195,6 +196,9 @@ class FleetTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.gather(*watchers, return_exceptions=True)
 
     async def call(self, path, body=None, expected=200, role="operator"):
+        if not hasattr(self, "run_tokens"):
+            self.run_tokens, policy = credentials({"operator": "operator", "viewer": "viewer"})
+            self.enterContext(patch.dict("os.environ", AW_HIL_RUN_IDENTITIES=policy))
         route, _, query = ("/api/v1" + path).partition("?")
         raw = b"" if body is None else json.dumps(body, allow_nan=False).encode()
         sent = []
@@ -208,7 +212,8 @@ class FleetTests(unittest.IsolatedAsyncioTestCase):
         await main.app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
                         "method": "GET" if body is None else "POST", "scheme": "http", "path": route,
                         "raw_path": route.encode(), "query_string": query.encode(), "client": ("127.0.0.1", 1),
-                        "headers": [(b"content-type", b"application/json"), (b"x-aw-user", role.encode())]},
+                        "headers": [(b"content-type", b"application/json"), (b"x-aw-user", role.encode()),
+                                    (b"authorization", ("Bearer " + self.run_tokens[role]).encode())]},
                        receive, send)
         data = json.loads(b"".join(msg.get("body", b"") for msg in sent))
         self.assertIn(sent[0]["status"], expected if type(expected) is tuple else (expected,),
@@ -318,7 +323,20 @@ class FleetTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_failed_task_persistence_rolls_back_before_dispatch(self):
         await self.freeze()
+        # Exercise both boundaries. A failed audit must stop before task
+        # persistence, while a failed task write must still roll back binding.
         with patch.object(self.store, "save", side_effect=OSError("fixture write unavailable")):
+            await self.call("/engine/run", self.binding, 503)
+        self.assertEqual(self.tasks[self.task_id]["runIds"], [])
+        self.assertEqual(self.engine.writes, [])
+        save = self.store.save
+
+        def fail_task(kind, record):
+            if kind == "test-tasks":
+                raise OSError("fixture task write unavailable")
+            return save(kind, record)
+
+        with patch.object(self.store, "save", side_effect=fail_task):
             await self.call("/engine/run", self.binding, 500)
         self.assertEqual(self.tasks[self.task_id]["runIds"], [])
         self.assertEqual(self.store.load("test-tasks", self.task_id)["runIds"], [])

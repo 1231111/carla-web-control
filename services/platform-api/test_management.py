@@ -62,9 +62,15 @@ from app.main import (  # noqa: E402
 )
 from app.management_store import JsonFileManagementStore  # noqa: E402
 from app.vehicle_physics import SCHEMA, seal_profile  # noqa: E402
+from test_run_access import credentials  # noqa: E402
+
+_tokens, _policy = credentials({"admin": "operator"})
 
 TEST_PORT = int(os.environ.get("AW_HIL_TEST_MANAGEMENT_PORT", "8141"))
 BASE = f"http://127.0.0.1:{TEST_PORT}"
+# Never send loopback credentials through a host proxy. A proxy can also
+# turn connection refusal during restart into an unrelated empty HTTP 502.
+_local = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 SEED_SCENARIO = "8816be46-c978-52d7-9afa-9a48a9d7f58a"  # City Intersection Cruise
 
@@ -104,6 +110,8 @@ def _test_vehicle_config(*, frame=10, reference=False, blueprint="vehicle.test.s
 
 def http(method: str, path: str, body: dict | None = None,
          headers: dict | None = None):
+    if path.startswith("/api/v1/test-tasks") and headers is None:
+        headers = {"X-AW-User": "admin", "Authorization": "Bearer " + _tokens["admin"]}
     req = urllib.request.Request(
         BASE + path,
         method=method,
@@ -111,7 +119,7 @@ def http(method: str, path: str, body: dict | None = None,
         headers={"Content-Type": "application/json", **(headers or {})},
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with _local.open(req, timeout=15) as resp:
             return resp.status, json.loads(resp.read())
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read())
@@ -301,6 +309,7 @@ class TestHttpManagement(unittest.TestCase):
     @classmethod
     def _start_server(cls):
         env = dict(os.environ,
+                   AW_HIL_RUN_IDENTITIES=_policy,
                    AW_HIL_SCENARIO_DIR=cls.scen_dir.name,
                    AW_HIL_MANAGEMENT_DIR=cls.mgmt_dir.name)
         cls.proc = subprocess.Popen(
@@ -675,7 +684,7 @@ class TestHttpManagement(unittest.TestCase):
         # Export / import roundtrip: import always creates a new id.
         req = urllib.request.Request(
             BASE + f"/api/v1/resources/{rid}/export", method="GET")
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with _local.open(req, timeout=15) as resp:
             exported = json.loads(resp.read())
         self.assertEqual(exported["resource"]["id"], rid)
         code, imported = http("POST", "/api/v1/resources/import",

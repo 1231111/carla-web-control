@@ -16,7 +16,7 @@ if __package__:
 else:
     import neutral_coast_bench as bench
 
-HERE = Path(__file__).resolve().parents[2] / "docs/verification/public-dynamics-2026-12-15"
+HERE = bench.ARCHIVE.parent
 INDEX = "e3847446692c7e056d1e458ddfeb2104d8113e5b1cb1a20b9c4ef9b5ff16d605"
 STREET = "Tesla_Model3_Coastdown_Street.csv"
 DYNO = "Tesla_Model3_Coastdown_Dynamometer.csv"
@@ -71,15 +71,26 @@ def value(coefficients, v):
     return a + b * v + c * v * v
 
 
-def validate(run, phase, model=None):
+def validate(run, phase, model=None, *, raw=None):
     plan = run["plan"]
+    check(phase in ("probe", "road"), "unknown coastdown phase")
+    if plan["software"] != bench.software():
+        record = bench.frozen_index()[phase]
+        # Original batches were written with the canonical encoder. Reject
+        # trailing data or duplicate JSON keys even when decoded values match.
+        canonical = encoded(run)
+        check(record["diagnosticComplete"] is True and plan["software"] == record["software"]
+              and digest(canonical) == record["sha256"] and (raw is None or raw == canonical),
+              "historical batch digest or software mismatch")
+    check(model is None if phase == "probe" else
+          isinstance(model, dict) and model.get("software") == plan["software"], "model software mismatch")
     check(run["diagnosticComplete"] is True and run["productionAccepted"] is False
           and run["portsReleased"] and run["liveListenersUnchanged"] and not run.get("error")
           and run["weatherReadback"] == run["weatherRequested"] and run["weatherReadback"]["wetness"] == 0
           and run["engineVersion"] == "1.0" and plan["blueprintId"] == bench.BLUEPRINT
           and not run["resourceGuard"].get("aborted") and not run["roadPhysicsVerified"]
           and not plan["overrides"] and plan["profile"] is None
-          and plan["software"] == bench.software() and plan["model"] == model
+          and plan["model"] == model
           and plan["modelSha256"] == (digest(encoded(model)) if model else None)
           and plan["phase"] == phase and run["frozenSha256"] == digest(encoded(plan))
           and plan["cases"] == [r["case"] for r in run["trials"]] == bench.cases(phase), "invalid batch")
@@ -126,9 +137,15 @@ def validate(run, phase, model=None):
                       "bad gear, force command or speed")
 
 
+def _validated_batch(data, phase, model=None):
+    check(len(data) <= bench.MAX_BATCH_BYTES, "invalid native batch size")
+    run = json.loads(data)
+    validate(run, phase, model, raw=data)
+    return run
+
+
 def fit(data):
-    probe = json.loads(data)
-    validate(probe, "probe")
+    probe = _validated_batch(data, "probe")
     street = source(STREET)
     points = [(t, v / 3.6) for t, v in parse_coast(street) if 15 <= v <= 60]
     measured = [((x + y) / 2, (x - y) / (b - a)) for (a, x), (b, y) in zip(points, points[1:])]
@@ -144,7 +161,7 @@ def fit(data):
     gains = [(a - value(native, v)) / 400 for v, a in pairs("probe400N")]
     check(all(.00045 < k < .00060 for k in gains), "inconsistent force response")
     gain = fmean(gains)
-    return dict(blueprint=bench.BLUEPRINT, physicsSha256=bench.PHYSICS, software=bench.software(),
+    return dict(blueprint=bench.BLUEPRINT, physicsSha256=bench.PHYSICS, software=probe["plan"]["software"],
                 indexSha256=INDEX, streetSha256=digest(street), probeSha256=digest(data),
                 fitIntervals=len(measured), roadDeceleration=target, nativeDeceleration=native,
                 gainMps2PerN=gain, extraForceN=[(a - b) / gain for a, b in zip(target, native)],
@@ -192,8 +209,7 @@ def series(row):
 def compare(probe_bytes, model_bytes, road_bytes):
     model = fit(probe_bytes)
     check(encoded(model) == model_bytes, "fit does not reproduce frozen compensation")
-    probe, road = json.loads(probe_bytes), json.loads(road_bytes)
-    validate(road, "road", model)
+    probe, road = json.loads(probe_bytes), _validated_batch(road_bytes, "road", model)
     check(road["worldId"] != probe["worldId"] and road["runId"] != probe["runId"]
           and probe["endedAt"] < road["startedAt"], "missing batch separation")
     curves = {label: parse_coast(source(name)) for label, name in [("street", STREET), ("dyno", DYNO)]}
@@ -222,18 +238,10 @@ def compare(probe_bytes, model_bytes, road_bytes):
 
 
 def archived():
-    import lzma
-    folder = HERE / "native"
-    index = (folder / "index.json").read_bytes()
-    check(digest(index) == "c9f7cdf98d866722dbf38ed029ba46bcab69418977a36d539f9a7e60c1dc3bb2",
-          "unknown batch index")
-    batches = {}
-    for key, record in json.loads(index).items():
-        with lzma.open(folder / (key + ".json.xz")) as stream:
-            data = stream.read(3_000_000)
-        check(digest(data) == record["sha256"], "tampered native record: " + key)
-        batches[key] = data
-    return batches["probe"], (folder / "model.json").read_bytes(), batches["road"]
+    batches = {key: bench.frozen_batch(key) for key in bench.frozen_index()}
+    model = bench.read_input(bench.ARCHIVE / "model.json")
+    check(digest(model) == json.loads(batches["road"])["plan"]["modelSha256"], "archived model digest mismatch")
+    return batches["probe"], model, batches["road"]
 
 
 def main():
@@ -248,11 +256,11 @@ def main():
     sub.add_parser("check")
     args = parser.parse_args()
     if args.mode == "fit":
-        model = fit(args.probe.read_bytes())
+        model = fit(bench.read_input(args.probe))
         print(bench.cli.write(args.out, encoded(model)))
         return
     if args.mode == "compare":
-        result = compare(args.probe.read_bytes(), args.model.read_bytes(), args.road.read_bytes())
+        result = compare(bench.read_input(args.probe), bench.read_input(args.model), bench.read_input(args.road))
         print(json.dumps(result, indent=2, allow_nan=False))
         return
     result = compare(*archived())

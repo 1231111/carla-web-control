@@ -28,13 +28,14 @@ from functools import lru_cache
 from time import perf_counter, perf_counter_ns
 from typing import Literal, Optional
 
-from fastapi import FastAPI, HTTPException, Query, Request, WebSocket
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, WebSocket
+from starlette.requests import HTTPConnection
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
-from . import checkpoint_timing, vehicle_physics
+from . import checkpoint_timing, run_access, vehicle_physics
 from .capability_registry import registry_snapshot
 from .fleet_runs import FleetRuns, fleet_router, is_fleet
 from . import run_traffic
@@ -81,7 +82,7 @@ from .carla_versions import create_version_router, local_versions
 from .engine_gateway import gateway_client
 from .engine_gateway import EngineGatewayError, GatewayOutcomeUnknown, continuous_advance_batch, continuous_step_connection
 from .gateway_execution import (ALGORITHM_LOOP_MAX_STEPS, LEGACY_ALGORITHM_LOOP_MAX_STEPS,
-    GatewayExecutionAdapter, algorithm_loop_limit, enabled as gateway_execution_enabled)
+    GatewayExecutionAdapter, GatewayRecoveryBlocked, algorithm_loop_limit, enabled as gateway_execution_enabled)
 from .execution_preflight import (
     algorithm_binding, algorithm_configuration, content_hash, execution_target, preflight as execution_preflight, same_gateway,
 )
@@ -120,7 +121,51 @@ async def lifespan(app):
             await recovery
 
 
-app = FastAPI(title="AW-HIL Platform API", version="0.1.0", lifespan=lifespan)
+async def _run_authority(connection: HTTPConnection):
+    record = manager.run_record
+    access = run_access.authorize(connection, users, record)
+    if access is None:
+        yield
+        return
+    actor, path, write, safety = access
+    connection.state.run_actor = actor
+    ref = run_access.principal.set(actor["id"])
+    correlation = str(uuid.uuid4())
+    request_ref = run_access.request_id.set(correlation)
+    try:
+        if write:
+            target = connection.path_params.get("run_id") or connection.path_params.get("task_id")
+            if not target and path.startswith("/api/v1/engine/run/"):
+                target = (record or {}).get("id")
+            try:
+                _audit(actor, path, "run-request", target or correlation,
+                       correlation, required=True)
+            except OSError:
+                logger.error("run_audit_unavailable request=%s actor=%s action=%s", correlation, actor["id"], path)
+                if not safety or not record:
+                    raise HTTPException(503, "run_audit_unavailable: 审计写入失败，禁止新增驾驶操作") from None
+                record["auditIncomplete"] = True
+        yield
+    finally:
+        run_access.request_id.reset(request_ref)
+        run_access.principal.reset(ref)
+        if write:
+            current = record or {}
+            created = manager.run_record or {}
+            if created.get("creationRequestId") == correlation:
+                current = created
+            elif path == "/api/v1/engine/run":
+                current = {}
+            state = current.get("gatewayExecution") or {}
+            logging.getLogger("uvicorn.error").info(
+                        "run_request request=%s actor=%s action=%s task=%s record=%s run=%s state=%s fence=%s command=%s",
+                        correlation, actor["id"], path, current.get("taskId"), current.get("id"),
+                        current.get("runId"), current.get("state"), (state.get("lease") or {}).get("fence"),
+                        (state.get("lastReceipt") or {}).get("commandId"))
+
+
+app = FastAPI(title="AW-HIL Platform API", version="0.1.0", lifespan=lifespan,
+              dependencies=[Depends(_run_authority)])
 
 app.add_middleware(
     CORSMiddleware,
@@ -818,6 +863,9 @@ def _actor_from_request(request: Request) -> dict:
     runs locally for one user). A header naming an unknown user is a 403
     — silently falling back to admin would hide a misconfiguration.
     """
+    authenticated = getattr(request.state, "run_actor", None)
+    if authenticated is not None:
+        return authenticated
     user_id = request.headers.get("X-AW-User")
     if not user_id:
         return users["admin"]
@@ -846,19 +894,21 @@ def _require_perm(request: Request, action: str) -> dict:
 
 
 def _audit(actor: dict, action: str, entity_type: str, entity_id: str,
-           detail: str = "") -> None:
-    """Append an audit record (best effort — audit must never fail the op)."""
+           detail: str = "", *, required=False) -> None:
+    """Run admission requires evidence before any new control action."""
     entry = {"id": str(uuid.uuid4()), "actorId": actor.get("id"),
              "actorName": actor.get("name"), "action": action,
              "entityType": entity_type, "entityId": entity_id,
              "detail": detail, "createdAt": _now()}
-    audit_log_entries.append(entry)
-    if len(audit_log_entries) > AUDIT_MEMORY_LIMIT:
-        del audit_log_entries[:len(audit_log_entries) - AUDIT_MEMORY_LIMIT]
     try:
         management_store.save("audit-logs", entry)
     except OSError as exc:
+        if required:
+            raise
         logger.warning("P16 audit: could not persist entry: %s", exc)
+    audit_log_entries.append(entry)
+    if len(audit_log_entries) > AUDIT_MEMORY_LIMIT:
+        del audit_log_entries[:len(audit_log_entries) - AUDIT_MEMORY_LIMIT]
 
 
 run_repository = RunRepository()
@@ -1525,6 +1575,8 @@ def _gateway_error(record, exc):
               if pending else "核对原持有者并安全停止、释放，禁止继续驾驶"}
     if state.get("preparationFailure"):
         detail["preparation"] = state["preparationFailure"]
+    if isinstance(exc, GatewayRecoveryBlocked):
+        detail["nextAction"] = "保留控制锁，人工核对原世界、车辆与原生恢复记录，禁止重发或释放"
     record["gatewayError"] = detail
     return f"{exc}（请求 {detail['requestId']}，代次 {detail['fence']}）。{detail['nextAction']}"
 
@@ -2362,7 +2414,21 @@ class EngineManager:
         except EngineGatewayError as exc:
             reason = _gateway_error(record, exc)
             state = record["gatewayExecution"]
-            if not state.get("pending") and not state.get("recoveryOnly"):
+            if isinstance(exc, GatewayRecoveryBlocked):
+                # The business attempt has failed, but ownership and the original
+                # write intent remain quarantined until independently verified.
+                self._stop_lease_keepalive()
+                state["recoveryOnly"] = True
+                record["gatewayOutcomeUnknown"] = True
+                if record["state"] not in RUN_TERMINAL:
+                    self._transition(record, "FAILED", reason)
+                    _record_task_failure(record, "reconcile", reason)
+                elif record.get("failureReport"):
+                    record["failureReport"].update(recoveryRequired=True, leaseReleased=False,
+                        recoveryError=copy.deepcopy(record["gatewayError"]))
+                    _sync_task_failure(record)
+                gateway_recovery.checkpoint(replay_store, record)
+            elif not state.get("pending") and not state.get("recoveryOnly"):
                 self._apply_collision_rejection(record)
                 record["gatewayOutcomeUnknown"] = False
                 if record["state"] == "INITIALIZING":
@@ -2388,6 +2454,8 @@ class EngineManager:
         if not record or record.get("executionTarget") != "carla-gateway" or record["id"] != record_id:
             raise HTTPException(404, "CARLA gateway Run not found")
         leased = (record.get("gatewayExecution") or {}).get("lease") or {}
+        if record.get("gatewayOutcomeUnknown"):
+            raise HTTPException(409, "gateway_outcome_unknown: 原写入尚未核清，禁止释放，请先只读对账")
         if not leased and record.get("gatewayExecution", {}).get("released"):
             return record
         if record["state"] != "STOPPED" and leased.get("phase") not in ("LEASED", "STOPPED"):
@@ -2404,6 +2472,12 @@ class EngineManager:
 
     async def start_emergency_stop(self, record_id):
         record = self.run_record
+        if record and record["id"] == record_id and record["state"] == "FAILED":
+            # READY keepalive can observe expiry first. Retain its precise
+            # rejection even when the subsequent start arrives after failure.
+            failure = record.get("failureReport") or {}
+            if (failure.get("gatewayError") or {}).get("code") == "lease_expired":
+                raise HTTPException(409, failure["gatewayError"]["reason"])
         if not record or record["id"] != record_id or record["state"] != "READY":
             raise HTTPException(409, "需要已初始化并确认的当前工况")
         algorithm = record["executionBinding"]["algorithm"]["snapshot"]
@@ -2683,6 +2757,8 @@ class EngineManager:
         now = _now()
         return {
             "id": str(uuid.uuid4()), "runId": None,
+            "ownerId": run_access.principal.get(),
+            "creationRequestId": run_access.request_id.get(),
             "state": "CREATED", "stateReason": "run created",
             "scenarioId": binding["scenarioId"],
             "scenarioName": binding["scenarioName"],
@@ -3730,10 +3806,17 @@ async def _engine_view():
 
 
 @app.get("/api/v1/engine/status")
-async def engine_status():
+async def engine_status(request: Request = None):
     record = manager.run_record
-    execution = (record or {}).get("gatewayExecution") or {}
     connected, capabilities, reason = await _engine_view()
+    if request is not None and not getattr(request.state, "run_actor", None):
+        # The launcher's idle check must never confer access to a Run, including
+        # one that starts during the gateway observation.
+        if (record is not manager.run_record or manager._creating_run or manager._gateway_action_busy
+                or manager._active_gateway_loop() or record is not None and not run_access.released_terminal(record)):
+            raise HTTPException(409, "run_probe_busy: 管理端运行状态有变，禁止自动恢复车辆")
+        record = {"state": record["state"]} if record else None
+    execution = (record or {}).get("gatewayExecution") or {}
     return ok({"connected": connected, "adapter": "carla-gateway", "engine": "CARLAGateway",
                "status": record["state"].lower() if record else "idle", "capabilities": capabilities,
                "run": await manager.snapshot() if execution.get("clock") else None,

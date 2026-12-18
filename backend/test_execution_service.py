@@ -10,6 +10,7 @@ import threading
 from tempfile import TemporaryDirectory
 import time
 import unittest
+from unittest.mock import patch
 import uuid
 
 from fastapi import FastAPI
@@ -87,6 +88,19 @@ class ExecutionServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(value["status"], "succeeded", value)
         self.lease = value["lease"]
         return value
+
+    async def test_renew_copies_one_snapshot_and_keeps_immutable_replay(self):
+        await self.acquire()
+        body = {"requestId": str(uuid.uuid4()), "leaseId": self.lease["leaseId"],
+                "fence": self.lease["fence"], "ttl": 30.}
+        kernel = self.service.kernel
+        with patch.object(kernel, "snapshot", wraps=kernel.snapshot) as snapshot:
+            reply = self.service.renew(body)
+            self.assertEqual(reply["status"], "succeeded")
+            self.assertEqual(snapshot.call_count, 1)
+            reply["lease"]["binding"]["sensors"].clear()
+            self.assertEqual(self.service.renew(body)["lease"]["binding"], self.bound)
+            self.assertEqual(snapshot.call_count, 1)
 
     async def test_version_switch_cannot_interrupt_run_and_blocks_new_world_writes(self):
         body = {"requestId": str(uuid.uuid4())}

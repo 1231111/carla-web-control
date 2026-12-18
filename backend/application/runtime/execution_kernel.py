@@ -330,6 +330,14 @@ class ExecutionKernel:
             self._lease = None
             return {"released": True}
 
+    def admission_owner(self) -> tuple[str, int, str] | None:
+        """Capacity planning only. The actual operation revalidates identity and expiry."""
+        with self._lock:
+            lease = self._lease
+            if lease is None:
+                return None
+            return lease["leaseId"], lease["fence"], lease["phase"]
+
     def snapshot(self):
         with self._lock:
             lease = deepcopy(self._lease)

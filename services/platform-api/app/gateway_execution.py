@@ -53,6 +53,10 @@ class GatewayExecutionRejected(EngineGatewayError):
     pass
 
 
+class GatewayRecoveryBlocked(EngineGatewayError):
+    """The original owner is fenced and cannot prove native restoration."""
+
+
 def enabled():
     return os.environ.get("AW_HIL_ENABLE_GATEWAY_EXECUTION", "0") == "1"
 
@@ -206,8 +210,39 @@ class GatewayExecutionAdapter:
             exc.request_id = request.get("requestId") or request.get("commandId")
             raise
 
-    async def _status(self, record):
+    def _check_quarantined_owner(self, record, status):
+        """A restarted gateway may expose only the old owner, not its session.
+
+        This is evidence of an interrupted execution, never a lease that
+        can be reconstructed into an authorized writer.
+        """
+        if not isinstance(status, dict) or status.get("unreconciledOwner") is None:
+            return
+        owner = status["unreconciledOwner"]
+        if (status.get("enabled") is not False or status.get("inFlight") is not False
+                or "lease" not in status or status["lease"] is not None or not isinstance(owner, dict)
+                or not _uuid(owner.get("requestId")) or not _uuid(owner.get("leaseId"))
+                or type(owner.get("fence")) is not int or owner["fence"] < 1):
+            _fail("原网关持有记录不可核验，请人工核对，禁止重新发起控制")
+        state = self._state(record)
+        prior = state.get("lease")
+        pending = state.get("pending") or {}
+        if prior:
+            for key in ("leaseId", "fence"):
+                if prior[key] != owner[key] or type(prior[key]) is not type(owner[key]):
+                    _mismatch(key, prior[key], owner[key])
+        elif pending.get("kind") != "acquire" or pending["request"]["requestId"] != owner["requestId"]:
+            _fail("无法确认原申请身份，禁止将隔离记录归入本次运行")
+        expected, actual = content_hash(self._flat(record)), content_hash(owner.get("binding"))
+        if expected != actual:
+            _mismatch("binding", expected, actual)
+        raise GatewayRecoveryBlocked("gateway_owner_quarantined",
+            "原持有记录已隔离，网关无法证明原生恢复，请人工核查原世界、车辆参数与时钟，禁止重发")
+
+    async def _status(self, record, *, reconciling=False):
         value = await self.client.execute_request("GET", PREFIX + "/status")
+        if reconciling:
+            self._check_quarantined_owner(record, value)
         if not isinstance(value, dict) or value.get("enabled") is not True or type(value.get("inFlight")) is not bool:
             raise GatewayOutcomeUnknown()
         current = self._state(record).get("lease")
@@ -221,6 +256,12 @@ class GatewayExecutionAdapter:
         lease = self._lease(observed, record)
         state = self._state(record)
         state["lease"] = lease
+        if (reconciling and current and not value["inFlight"] and lease["phase"] == "UNKNOWN"
+                and lease.get("recoveryRequired") is True):
+            # A worker may still finish after the HTTP deadline. Only a
+            # completed worker with unknown native effects requires isolation.
+            raise GatewayRecoveryBlocked("gateway_write_unresolved",
+                "原生写入已结束但结果无法核验，请人工核查原车辆和时钟，禁止重发或释放")
         if _commands_confirm_lease(value):
             state["confirmedCommandLease"] = True
         return value
@@ -384,10 +425,11 @@ class GatewayExecutionAdapter:
                 _fail("expired lease recovery requires an initialized execution phase")
             state["recoveryStop"] = True
             return
+        if expired:
+            raise GatewayExecutionRejected("lease_expired",
+                f"原租约已过期，剩余 {lease['remainingMs']} ms，禁止恢复驾驶，请原持有者核验后安全停止")
         if lease.get("recoveryRequired") or lease.get("invalidReason"):
             _fail("gateway requires reconciliation before another command")
-        if lease["remainingMs"] <= 0:
-            _fail("world lease expired; it cannot be silently reacquired")
         if not renew:
             # Stop already has a valid lease and a reserved command receipt.
             # Requiring a new admission-ledger slot here could make that
@@ -640,9 +682,17 @@ class GatewayExecutionAdapter:
         state = self._state(record)
         try:
             pending = state["pending"]
-            await self._current(record, require_fresh=False)
+            try:
+                await self._current(record, require_fresh=False)
+            except EngineGatewayError:
+                # The new gateway cannot advertise the old live session. Its
+                # status may still prove that the prior owner is quarantined.
+                if enabled() and (state["lease"] or pending):
+                    observed = await self.client.execute_request("GET", PREFIX + "/status")
+                    self._check_quarantined_owner(record, observed)
+                raise
             if pending is None:
-                status = await self._status(record)
+                status = await self._status(record, reconciling=True)
                 if status["inFlight"]:
                     _mismatch("inFlight", False, True)
                 step = status.get("lastCommittedStep")
@@ -668,7 +718,7 @@ class GatewayExecutionAdapter:
                 except EngineGatewayError as exc:
                     if exc.reason != "receipt_not_found" or pending["kind"] != "renew":
                         raise
-                    status = await self._status(record)
+                    status = await self._status(record, reconciling=True)
                     if status["inFlight"]:
                         _mismatch("inFlight", False, True)
                     if "renewalHighWater" not in status:
@@ -692,13 +742,13 @@ class GatewayExecutionAdapter:
                             _mismatch(key, pending["request"][key], accepted[key])
                     state["recoveryOnly"] = True
                 state["lease"] = accepted
-                if (await self._status(record))["inFlight"]:
+                if (await self._status(record, reconciling=True))["inFlight"]:
                     _mismatch("inFlight", False, True)
                 state["pending"] = None
                 return {"action": None, "status": "lease_confirmed", "nextAction": "initialize-command" if pending["kind"] == "acquire" else "resubmit-explicit-action"}
             response = await self.client.execute_request("GET", PREFIX + "/receipt/" + pending["command"]["commandId"])
             receipt = self._receipt(response, record, pending)
-            status = await self._status(record)
+            status = await self._status(record, reconciling=True)
             if receipt["status"] == "succeeded" and (status["inFlight"]
                     or state["lease"].get("invalidReason") not in (None, "lease_expired" if pending["action"] == "stop" else None)
                     or state["lease"]["phase"] != TARGET_STATE[pending["action"]]):

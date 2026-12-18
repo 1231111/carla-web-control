@@ -41,6 +41,7 @@ class SharedWorld(NativeWorld, SettingsWorld):
         self.events = []
         self.fault = None
         self.sent_controls = []
+        self.physics_writes = []
         self.group_size = 3 if single else 6
 
     def try_spawn_actor(self, blueprint, pose):
@@ -48,7 +49,11 @@ class SharedWorld(NativeWorld, SettingsWorld):
         if actor.type_id.startswith("vehicle."):
             physics = Ego()
             actor.get_physics_control = physics.get_physics_control
-            actor.apply_physics_control = physics.apply_physics_control
+
+            def write(control):
+                self.physics_writes.append((actor.id, control.mass, self.frame))
+                physics.apply_physics_control(control)
+            actor.apply_physics_control = write
         return actor
 
     def get_snapshot(self):
@@ -59,6 +64,9 @@ class SharedWorld(NativeWorld, SettingsWorld):
         SettingsWorld.tick(self)
         for actor in self.get_actors():
             actor.update()
+        if ((self.fault == "prepare-tick-lost" and len(self.physics_writes) == 2)
+                or (self.fault == "restore-tick-lost" and len(self.physics_writes) == 5)):
+            raise TimeoutError("Lost physics confirmation tick after application")
         if self.fault == "tick-rpc-lost" and len(self.batches[-1]) == self.group_size:
             raise TimeoutError("native step applied before communication failure")
         return self.frame
@@ -226,6 +234,11 @@ class SharedRunTests(TestCase):
                          ["health"] + ["schedule", "ack"] * 12)
         cleanup = run["cleanup"]
         self.assertTrue(run["restored"] and cleanup["brakeConfirmed"])
+        self.assertEqual([row[0] for row in self.world.physics_writes], vuts + vuts[::-1])
+        self.assertEqual([r["vehicleKey"] for r in cleanup["dynamicsReceipts"]], list(cloud.VUTS))
+        self.assertEqual(cleanup["frame"], max(
+            r["preparationFrames"][-1]["frame"] for r in cleanup["dynamicsReceipts"]))
+        self.assertEqual(cleanup["cleanupChecks"][0]["frame"], cleanup["frame"] + 1)
         self.assert_clean(cleanup["trafficCleanup"], ids)
         self.assertEqual(set(cleanup["destroyedActorIds"]), set(vuts))
         self.assertEqual([r["inSnapshot"] for r in cleanup["cleanupChecks"][-2:]], [[], []])
@@ -281,6 +294,11 @@ class SharedRunTests(TestCase):
                 self.assertFalse(run["restored"])
                 self.assertTrue(self.engine.blocked)
                 ready = run["preparation"]
+                self.assertTrue(self.engine.gate.snapshot()["owned"])
+                self.assertEqual([r[0] for r in self.world.physics_writes],
+                                 [v["actorId"] for v in ready["vehicles"]])
+                self.assertNotIn("dynamicsReceipts", run["cleanup"])
+                self.assertIn("brake-unconfirmed", run["cleanup"]["cleanupErrors"])
                 self.assertEqual(self.world.ticks, ready["preparationTicks"] + int(fault not in ("lost-reply", "reassigned")))
                 traffic = run["cleanup"]["trafficCleanup"]
                 self.assertFalse(traffic["restored"] or traffic["brakeConfirmed"])
@@ -300,6 +318,62 @@ class SharedRunTests(TestCase):
                         self.assertEqual((safety[0].brake, safety[0].throttle), (1., 0.))
                     else:
                         self.assertEqual(safety[0].speed, 0.)
+
+    def test_fleet_partial_prepare_rolls_back_once_only_after_stop(self):
+        from backend.application.runtime.native_dynamics import prepare_fleet_dynamics
+
+        def reject_third(row, *args):
+            if row["vehicleKey"] == "V3":
+                raise ValueError("Profile rejected")
+            return prepare_fleet_dynamics(row, *args)
+
+        with patch("backend.application.runtime.cloud_fleet.prepare_fleet_dynamics", reject_third), \
+                self.assertLogs("backend.application.runtime.fleet_runtime", "ERROR"):
+            run = self.fleet()
+        self.assertEqual((run["state"], run["completedSteps"], run["restored"]), ("FAILED", 0, True))
+        self.assertFalse(self.engine.gate.snapshot()["owned"] or self.engine.blocked)
+        self.assertNotIn("dynamicsReceipts", run["cleanup"])
+        first, second, rollback2, rollback1 = self.world.physics_writes
+        self.assertEqual((first[0], second[0]), (rollback1[0], rollback2[0]))
+        self.assertGreater(rollback2[2], second[2] + 2)  # Two confirmation ticks, then stop.
+        self.assertEqual(run["cleanup"]["cleanupChecks"][0]["frame"], run["cleanup"]["frame"] + 1)
+
+    def test_fleet_confirmation_tick_loss_stops_all_further_physics_writes(self):
+        for fault, writes in (("prepare-tick-lost", 2), ("restore-tick-lost", 5)):
+            with self.subTest(fault=fault):
+                if fault == "prepare-tick-lost":
+                    with self.assertLogs("backend.application.runtime.fleet_runtime", "ERROR"):
+                        run = self.fleet(fault)
+                else:
+                    run = self.fleet(fault)
+                self.assertEqual((run["state"], run["restored"]), ("FAILED", False))
+                self.assertTrue(self.engine.blocked and self.engine.gate.snapshot()["owned"])
+                self.assertEqual(len(self.world.physics_writes), writes)
+                self.assertEqual(self.world.frame, self.world.physics_writes[-1][2] + 1)
+                self.assertEqual(run["cleanup"]["cleanupChecks"], [])
+                self.assertIn("unknown-native-write", run["cleanup"]["cleanupErrors"])
+                if fault == "restore-tick-lost":
+                    self.assertIn("V4-dynamics-restore-unconfirmed", run["cleanup"]["cleanupErrors"])
+
+    def test_fleet_unconfirmed_brake_blocks_restore_even_after_confirmed_traffic_removal(self):
+        original = cloud.CloudFleet._read_control
+
+        def unavailable(fleet, vut, expected):
+            if fleet._stopped is not None:
+                raise TimeoutError("Brake observation unavailable")
+            return original(fleet, vut, expected)
+
+        with patch.object(cloud.CloudFleet, "_read_control", unavailable):
+            run = self.fleet()
+        failed = run["cleanup"]
+        self.assertTrue(failed["trafficCleanup"]["restored"])
+        self.assertFalse(failed["brakeConfirmed"] or run["restored"])
+        self.assertEqual(run["state"], "FAILED")
+        self.assertTrue(self.engine.blocked and self.engine.gate.snapshot()["owned"])
+        self.assertEqual(len(self.world.physics_writes), 4)
+        self.assertEqual(self.world.frame, failed["trafficCleanup"]["frame"] + 1)
+        self.assertIn("brake-unconfirmed", failed["cleanupErrors"])
+        self.assertEqual(failed["cleanupChecks"], [])
 
     def test_emergency_brake_is_terminal_idempotent_and_never_ticks(self):
         world = SharedWorld(single=True)

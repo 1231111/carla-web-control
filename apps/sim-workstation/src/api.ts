@@ -2,6 +2,7 @@
 // Base: http://localhost:8000 (proxied as /api by Vite in dev/preview).
 // Envelope: { code: 0, message: "success", data: {...}, traceId: "..." }
 
+import { ref } from 'vue'
 import type {
   ParticipantEntity, SceneSnapshot, ScenarioVersion,
 } from './modules/simulation/models/scene'
@@ -517,32 +518,62 @@ export interface CatalogQuery {
 
 const BASE = '' // same-origin via Vite proxy (/api -> localhost:8000)
 
-/**
- * P16：当前身份（X-AW-User 请求头）。默认 null = 不带头，后端按种子 admin
- * 处理；SystemView 的切换器设置后，管理写操作与工作站场景保存都按该
- * 身份走后端权限校验（403 时透传原因）。只存 id，不存任何凭证。
- */
+// 身份选择只设置请求头。运行凭据不进 store、浏览器存储或网关客户端。
 let apiActor: string | null = null
-export function setApiActor(userId: string | null): void { apiActor = userId }
+let runCredential: { token: string } | null = null
+const credentialLoaded = ref(false)
+function clearRunCredential(): void {
+  runCredential = null
+  credentialLoaded.value = false
+}
+export function setApiActor(userId: string | null): void {
+  if (apiActor !== userId) clearRunCredential()
+  apiActor = userId
+}
+function setRunCredential(token: string): void {
+  clearRunCredential()
+  if (!apiActor || !/^[A-Za-z0-9_.@-]{1,128}$/.test(apiActor)) throw new Error('请先选择有效的用户身份。')
+  if (!/^[A-Za-z0-9_-]{43,128}$/.test(token)) throw new Error('运行凭据格式无效，请使用管理员签发的凭据。')
+  runCredential = { token }
+  credentialLoaded.value = true
+}
+function credentialFor(path: string, method = 'GET') {
+  if (!runCredential) return null
+  const url = new URL(BASE + path, document.baseURI)
+  if (url.origin !== window.location.origin) throw new Error('仅允许访问同源管理服务。')
+  const route = url.pathname
+  if (/^\/api\/v1\/engine\/run(?:\/|$)/.test(route)
+    || route === '/api/v1/engine/status'
+    || /^\/api\/v1\/dynamics\/report\/[^/]+$/.test(route)
+    || (!/^(GET|HEAD)$/i.test(method) && /^\/api\/v1\/test-tasks(?:\/|$)/.test(route))) return runCredential
+  return null
+}
 export function getApiActor(): string | null { return apiActor }
 export class ApiResponseError extends Error {
   constructor(message: string, public readonly status: number, public readonly code?: number) { super(message); this.name = 'ApiResponseError' }
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const bound = credentialFor(path, init?.method)
+  const redact = (message: string) => bound ? message.split(bound.token).join('[已隐藏]') : message
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(apiActor ? { 'X-AW-User': apiActor } : {}),
     ...(init?.headers as Record<string, string> | undefined ?? {}),
+    ...(bound ? { Authorization: 'Bearer ' + bound.token } : {}),
   }
   let res: Response
   try {
-    res = await fetch(`${BASE}${path}`, { ...init, headers })
+    res = await fetch(`${BASE}${path}`, {
+      ...init, headers, ...(bound ? { redirect: 'error', mode: 'same-origin' } as const : {}),
+    })
   } catch (cause) {
     if (init?.signal?.aborted || (cause instanceof Error && cause.name === 'AbortError')) throw cause
     throw new Error('管理业务服务不可达，请恢复服务连接后点击刷新。')
   }
   if (!res.ok) {
+    // A delayed 401 for a previous request must not revoke a replacement credential.
+    if (res.status === 401 && bound && runCredential === bound) clearRunCredential()
     // P13：透传后端信封里的字段级原因（如 409 状态机拒绝），而不是只
     // 剩 "HTTP 409 /path"，这样 toast 才能说明原因与所属状态。
     let message = `HTTP ${res.status} ${path}`
@@ -556,10 +587,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     if (res.status === 503 && body?.reason === 'management_service_unavailable') {
       message = '管理业务服务暂不可用，请恢复服务后点击刷新。'
     } else if (typeof body?.message === 'string' && body.message.trim()) message = body.message
-    throw new ApiResponseError(message, res.status)
+    throw new ApiResponseError(redact(message), res.status)
   }
   const json = (await res.json()) as Envelope<T>
-  if (json.code !== 0) throw new ApiResponseError(json.message || `API error ${json.code}`, res.status, json.code)
+  if (json.code !== 0) throw new ApiResponseError(redact(json.message || `API error ${json.code}`), res.status, json.code)
   return json.data
 }
 
@@ -573,6 +604,9 @@ async function boundedRequest<T>(path: string, init: RequestInit = {}, signal?: 
 }
 
 export const api = {
+  get hasRunCredential() { return credentialLoaded.value },
+  setRunCredential,
+  clearRunCredential,
   fleetReadiness: (signal?: AbortSignal) =>
     boundedRequest<Readiness>('/api/v1/cloud-control/readiness', { cache: 'no-store' }, signal),
   fleetPreflight: (taskId: string, signal?: AbortSignal) =>

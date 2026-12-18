@@ -250,43 +250,35 @@ class CloudFleet:
         return values
 
     def _dynamics_advance(self):
-        for actor in self._actors.values():
-            self._apply(actor, _STOP)
+        for vut in self._actors:
+            self._apply(self._alive(vut), _STOP)
         snapshot = self._tick()
         return snapshot.frame, snapshot.timestamp.elapsed_seconds
 
     def _apply_dynamics(self):
-        """Apply each vehicle's frozen profile; roll back on any failure."""
-        applied = []
-        try:
-            for vut, row in zip(IDS, self._dynamics_resources):
-                actor = self._alive(vut)
-                txn = prepare_fleet_dynamics(
-                    row, actor, self.config["blueprints"][IDS.index(vut)], self._server_version)
-                self._dynamics[vut] = txn
-                receipt = txn.apply(actor, self._guard, self._dynamics_advance)
-                applied.append(vut)
-                self._dynamics_applied.append({"vehicleKey": vut, **receipt})
-        except Exception:
-            for vut in reversed(applied):
-                try:
-                    self._dynamics[vut].restore(self._actors[vut], self._guard,
-                                                 self._dynamics_advance, rollback=True)
-                except Exception:
-                    pass
-            self._dynamics_applied = []
-            raise
+        """Register before writing. Only close() may roll back after a confirmed stop."""
+        for vut, row in zip(IDS, self._dynamics_resources):
+            actor = self._alive(vut)
+            txn = prepare_fleet_dynamics(
+                row, actor, self.config["blueprints"][IDS.index(vut)], self._server_version)
+            self._dynamics[vut] = txn
+            receipt = txn.apply(actor, self._guard, self._dynamics_advance)
+            self._dynamics_applied.append({"vehicleKey": vut, **receipt})
 
     def _restore_dynamics(self, errors):
-        for vut in reversed(list(self._dynamics)):
-            txn = self._dynamics[vut]
-            if txn.original is None or any(r["vehicleKey"] == vut for r in self._dynamics_restored):
+        for vut, txn in reversed(self._dynamics.items()):
+            if not txn.attempted:
                 continue
             try:
-                receipt = txn.restore(self._actors[vut], self._guard, self._dynamics_advance)
-                self._dynamics_restored.append({"vehicleKey": vut, **receipt})
+                receipt = txn.restore(self._alive(vut), self._guard, self._dynamics_advance,
+                                      rollback=not self._prepared)
+                if self._prepared:
+                    self._dynamics_restored.append({"vehicleKey": vut, **receipt})
             except Exception:
                 errors.append(vut + "-dynamics-restore-unconfirmed")
+                if self._unknown_tick:
+                    errors.append("unknown-native-write")
+                break
         self._dynamics_restored.sort(key=lambda r: IDS.index(r["vehicleKey"]))
 
     def prepare(self):
@@ -459,27 +451,24 @@ class CloudFleet:
         """Brake owned actors independently. Never replay an uncertain tick."""
         if self._stopped is not None:
             return
-        self._stopped = {"brakeConfirmed": not self._actors, "brakeTicks": 0, "vehicles": []}
+        self._stopped = {"brakeConfirmed": not self._actors, "brakeTicks": 0, "vehicles": [], "cleanupErrors": []}
         if not self._actors:
             return
         traffic = self._simulation.traffic
         sent = []
-        for v, actor in self._actors.items():
+        for v in self._actors:
             try:
-                if self._prepared or traffic:
-                    self._alive(v)
-                self._apply(actor, _STOP)
+                self._apply(self._alive(v), _STOP)
                 sent.append(v)
-            except Exception:
-                continue
+            except Exception as exc:
+                self._stopped["cleanupErrors"].append(v + "-brake-" + type(exc).__name__)
         uncertain_group = self._pending and self._pending["stage"] in ("control", "tick")
-        if traffic and (self._unknown_tick or len(sent) != len(self._actors) or uncertain_group):
+        if self._unknown_spawn or self._unknown_tick or len(sent) != len(self._actors) or (traffic and uncertain_group):
             # A mixed batch may have reached the server before its receipt
             # disappeared. Stop each still-owned NPC once. No further clock
             # admission, even if every destroy call returns True.
-            self._stopped.update(self._simulation.cleanup(None))
-            return
-        if not sent or self._unknown_tick:
+            if traffic:
+                self._stopped.update(self._simulation.cleanup(None))
             return
         try:
             # Stop all VUTs before the shared scheduler drains its NPCs. Never
@@ -497,18 +486,19 @@ class CloudFleet:
                 if all(row["speedMps"] < .1 for row in rows):
                     self._stopped["brakeConfirmed"] = len(sent) == len(self._actors)
                     return
-        except Exception:
-            return
+        except Exception as exc:
+            self._stopped["cleanupErrors"].append("brake-readback-" + type(exc).__name__)
 
     def close(self):
         if self._cleanup is not None:
             return deepcopy(self._cleanup)
         self._stop()
-        result = self._cleanup = {"restored": False, "destroyedActorIds": [], "cleanupChecks": [],
-                                  "cleanupErrors": [], **self._stopped}
+        result = self._cleanup = {"restored": False, "destroyedActorIds": [], "cleanupChecks": [], **self._stopped}
         if self._pending is not None:
             result["failedStep"] = self._pending
         errors = result["cleanupErrors"]
+        if not result["brakeConfirmed"]:
+            errors.append("brake-unconfirmed")
         if self._unknown_spawn or self._unknown_tick:
             errors.append("unknown-native-write")
         if self._simulation.traffic and not result.get("trafficCleanup", {}).get("restored"):
@@ -517,13 +507,13 @@ class CloudFleet:
             self._cloud.close()
         except Exception as exc:
             errors.append("cloud-close-" + type(exc).__name__)
-        if self._dynamics:
-            # Traffic is already cleaned and VUTs braked by _stop; restore
-            # each profile and read back before destroying the actors.
+        if self._dynamics and not errors:
+            # Restore writes physics before its first confirmation tick.
+            # Only admit it after all stop and traffic evidence is confirmed.
             self._restore_dynamics(errors)
+            result["frame"] = self._last_clock[0]
             if self._dynamics_restored:
                 result["dynamicsReceipts"] = deepcopy(self._dynamics_restored)
-                result["frame"] = self._dynamics_restored[-1]["preparationFrames"][-1]["frame"]
         for v, actor in reversed(self._actors.items()):
             try:
                 actor_id = self._alive(v).id

@@ -11,6 +11,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import unittest
 from threading import Event
 from unittest.mock import patch
 
@@ -111,6 +112,36 @@ def dynamics_receipt(row, baseline, params, phase, last_frame, last_sim):
 
 
 class ActualGatewayChainTests(GatewayExecutionTests):
+    def test_recovery_checkpoint_atomically_replaces_while_previous_reader_is_open(self):
+        from app import gateway_recovery
+        state = {"pending": {"requestId": "first"}}
+        row = {"gatewayExecution": state}
+        gateway_recovery.checkpoint(self.replay, row)
+        path = gateway_recovery._path(self.replay)
+        with open(path, "rb", opener=gateway_recovery._checkpoint_fd) as reader:
+            previous = path.read_bytes()
+            state["pending"]["requestId"] = "next"
+            gateway_recovery.checkpoint(self.replay, row)
+            current = gateway_recovery.load(self.replay)
+            self.assertEqual("next", current["gatewayExecution"]["pending"]["requestId"])
+            self.assertEqual(reader.read(), previous)
+        self.assertEqual(list(path.parent.iterdir()), [path])
+
+    @unittest.skipUnless(os.name == "nt", "Windows exclusive delete sharing")
+    def test_exclusive_windows_reader_blocks_publication_and_preserves_prior_proof(self):
+        from app import gateway_recovery
+        row = {"gatewayExecution": {"pending": {"requestId": "before"}}}
+        gateway_recovery.checkpoint(self.replay, row)
+        path = gateway_recovery._path(self.replay)
+        with path.open("rb") as reader:
+            before = reader.read()
+            row["gatewayExecution"]["pending"]["requestId"] = "after"
+            with self.assertRaises(PermissionError):
+                gateway_recovery.checkpoint(self.replay, row)
+        self.assertEqual(before, path.read_bytes())
+        self.assertEqual(list(path.parent.iterdir()), [path])
+        self.assertEqual(gateway_recovery.load(self.replay)["gatewayExecution"]["pending"]["requestId"], "before")
+
     async def asyncSetUp(self):
         await super().asyncSetUp()
         gate = MutationGate(lambda: self.session["source"])
@@ -312,10 +343,13 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.manager._stop_lease_keepalive()
         kernel = self.service.kernel
         kernel._lease["expiresMono"] = kernel._mono() - 1  # long evidence capture
-        with self.assertRaises(HTTPException):
+        with self.assertRaises(HTTPException) as refusal:
             await self.manager.start_run({})
         self.assertEqual(record["state"], "FAILED")
         self.assertIn("failureReport", record)
+        self.assertIn("lease_expired", str(refusal.exception.detail))
+        self.assertEqual(record["failureReport"]["gatewayError"]["code"], "lease_expired")
+        self.assertEqual(record["gatewayExecution"]["leaseRemainingMs"], 0)
         self.assertEqual(self.provider_calls, ["initialize"])  # no driving after expiry
         await self.manager.stop_run()  # restricted recovery: restore + release path
         self.assertEqual(record["state"], "FAILED")
@@ -326,6 +360,115 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertEqual(self.provider_calls, ["initialize", "stop"])
         await self.manager.release_gateway(record["id"])
         self.assertIsNone(kernel.snapshot()["lease"])
+
+    async def test_p03_unresolved_provider_stop_fails_business_and_preserves_original_intent(self):
+        record = await self.initialized()
+        await self.manager.start_run({})
+        with patch.object(self.service.provider, "execute", side_effect=RuntimeError("native write interrupted")):
+            with self.assertRaises(HTTPException):
+                await self.manager.stop_run()
+        status = self.service.status()
+        self.assertEqual(status["lease"]["phase"], "UNKNOWN")
+        self.assertFalse(status["inFlight"])
+        state = record["gatewayExecution"]
+        pending = copy.deepcopy(state["pending"])
+        posts = [row for row in self.wire.calls if row[0] == "POST"]
+        with patch.object(self.service, "status", return_value={**status, "inFlight": True}):
+            with self.assertRaises(HTTPException):
+                await self.manager.reconcile_gateway(record["id"])
+        self.assertEqual(record["state"], "RUNNING")
+        self.assertNotIn("failureReport", record)
+        with self.assertRaisesRegex(HTTPException, "gateway_write_unresolved"):
+            await self.manager.reconcile_gateway(record["id"])
+        self.assertEqual(record["state"], "FAILED")
+        self.assertEqual(state["pending"], pending)
+        self.assertTrue(record["gatewayOutcomeUnknown"] and state["recoveryOnly"])
+        report = record["failureReport"]
+        self.assertTrue(report["recoveryRequired"])
+        self.assertFalse(report["leaseReleased"] or report["productionAccepted"])
+        self.assertEqual(report["gatewayError"]["code"], "gateway_write_unresolved")
+        self.assertEqual(report["gatewayError"]["requestId"], pending["command"]["commandId"])
+        restored = main.EngineManager()
+        restored.restore_gateway_checkpoint()
+        self.assertEqual(restored.run_record["failureReport"], report)
+        self.assertEqual(restored.run_record["stateReason"], record["stateReason"])
+        self.assertEqual(restored.run_record["gatewayExecution"]["pending"], pending)
+        with self.assertRaisesRegex(HTTPException, "gateway_write_unresolved"):
+            await restored.reconcile_gateway(record["id"])
+        for action in (restored.stop_run(), restored.release_gateway(record["id"]), restored.gateway_action("advance")):
+            with self.assertRaises(HTTPException):
+                await action
+        self.assertEqual([row for row in self.wire.calls if row[0] == "POST"], posts)
+        self.assertTrue(self.service.status()["mutationGate"]["owned"])
+
+    async def test_p03_restart_requires_matching_quarantined_owner_without_restoring_authority(self):
+        owner_file = Path(self.replay.directory) / "execution-owner.json"
+        self.service._owner_file = owner_file
+        record = await self.initialized()
+        self.manager._stop_lease_keepalive()
+        self.wire.lose = "/api/engine/execution/lease/renew"
+        with self.assertRaises(HTTPException):
+            await self.manager.start_run({})
+        state = record["gatewayExecution"]
+        pending = copy.deepcopy(state["pending"])
+        posts = [row for row in self.wire.calls if row[0] == "POST"]
+        from uuid import uuid4
+        self.session["gatewayId"] = str(uuid4())
+        restarted = ExecutionService(lambda: copy.deepcopy(self.session), self.service.provider,
+            MutationGate(lambda: self.session["source"]), enabled=True, owner_file=owner_file)
+        owner = restarted.unreconciled_owner
+        self.assertEqual(owner["leaseId"], state["lease"]["leaseId"])
+        with patch.object(self.service, "status", side_effect=restarted.status):
+            for obj, field, wrong in ((owner, "fence", True), (owner, "leaseId", str(uuid4())),
+                                      (owner["binding"]["source"], "egoId", 999)):
+                with self.subTest(field=field), patch.dict(obj, {field: wrong}):
+                    with self.assertRaises(HTTPException) as refused:
+                        await self.manager.reconcile_gateway(record["id"])
+                    self.assertNotIn("gateway_owner_quarantined", str(refused.exception.detail))
+                    self.assertEqual(record["state"], "READY")
+                    self.assertEqual(state["pending"], pending)
+            with self.assertRaisesRegex(HTTPException, "gateway_owner_quarantined"):
+                await self.manager.reconcile_gateway(record["id"])
+            self.assertEqual(record["state"], "FAILED")
+            report = record["failureReport"]
+            self.assertEqual(report["gatewayError"]["code"], "gateway_owner_quarantined")
+            self.assertEqual(report["gatewayError"]["requestId"], pending["request"]["requestId"])
+            self.assertTrue(report["recoveryRequired"] and not report["leaseReleased"])
+            recovered = main.EngineManager()
+            recovered.restore_gateway_checkpoint()
+            self.assertEqual(recovered.run_record["state"], "FAILED")
+            self.assertEqual(recovered.run_record["gatewayExecution"]["pending"], pending)
+            with self.assertRaises(HTTPException):
+                await recovered.release_gateway(record["id"])
+        self.assertTrue(owner_file.exists() and restarted.status()["mutationGate"]["owned"])
+        self.assertEqual([row for row in self.wire.calls if row[0] == "POST"], posts)
+
+    async def test_p03_expired_keepalive_before_brake_start_preserves_failure_and_original_exit(self):
+        # The terminal admission guard runs before any algorithm-specific
+        # preparation check. Use the existing isolated lifecycle fixture.
+        record = await self.initialized()
+        self.manager._stop_lease_keepalive()
+        kernel = self.service.kernel
+        kernel._lease["expiresMono"] = kernel._mono() - 1
+        with patch("asyncio.sleep") as schedule:
+            self.manager._start_lease_keepalive(record)
+            await asyncio.wait_for(self.manager._lease_keepalive_task, timeout=2)
+        schedule.assert_awaited_once()
+        self.assertEqual(record["state"], "FAILED")
+        report = copy.deepcopy(record["failureReport"])
+        self.assertEqual(report["gatewayError"]["code"], "lease_expired")
+        with self.assertRaisesRegex(HTTPException, "lease_expired"):
+            await self.manager.start_emergency_stop(record["id"])
+        self.assertEqual(record["failureReport"], report)
+        self.assertEqual(self.provider_calls, ["initialize"])
+        await self.manager.stop_run()
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+        self.assertEqual(record["state"], "FAILED")
+        self.assertEqual(record["failureReport"]["recoveryStatus"], "restored")
+        self.assertTrue(record["failureReport"]["leaseReleased"])
+        self.assertIsNone(self.service.status()["lease"])
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
 
     async def test_lease_keepalive_renews_ready_lease_before_expiry(self):
         record = await self.initialized()

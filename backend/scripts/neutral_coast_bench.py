@@ -9,6 +9,7 @@ import argparse
 from contextlib import contextmanager
 from datetime import datetime, timezone
 import json
+import lzma
 import math
 from pathlib import Path
 import uuid
@@ -27,6 +28,9 @@ BLUEPRINT = "vehicle.tesla.model3"
 SPEEDS = (20, 40, 60)
 PHYSICS = "d5b64f9d401dda0106dda3c3abf1ff8a4f52cd14aa6d70a7c4915c5cb5822664"
 PORT = 27920
+ARCHIVE = Path(__file__).resolve().parents[2] / "docs/verification/public-dynamics-2026-12-15/native"
+ARCHIVE_INDEX_SHA256 = "c9f7cdf98d866722dbf38ed029ba46bcab69418977a36d539f9a7e60c1dc3bb2"
+MAX_BATCH_BYTES = 3_000_000
 
 
 def utc():
@@ -36,6 +40,32 @@ def utc():
 def software():
     return dict(runner=cli.digest(Path(__file__).read_bytes().replace(b"\r\n", b"\n")),
                 bench=cli._code_digest(), track=cli.digest(native.TRACK.encode()))
+
+
+def frozen_index():
+    """The original index authenticates both the recorded software and the batch bytes."""
+    raw = read_input(ARCHIVE / "index.json")
+    check(cli.digest(raw) == ARCHIVE_INDEX_SHA256, "unknown batch index")
+    return json.loads(raw)
+
+
+def read_input(path):
+    check(path.is_file() and not path.is_symlink(), "invalid input path")
+    with path.open("rb") as stream:
+        data = stream.read(MAX_BATCH_BYTES + 1)
+    check(len(data) <= MAX_BATCH_BYTES, "invalid input size")
+    return data
+
+
+def frozen_batch(key):
+    record = frozen_index()[key]
+    path = ARCHIVE / (key + ".json.xz")
+    check(not path.is_symlink(), "invalid native archive")
+    with lzma.open(path) as stream:
+        data = stream.read(MAX_BATCH_BYTES + 1)
+    check(len(data) <= MAX_BATCH_BYTES and cli.digest(data) == record["sha256"],
+          "tampered native record: " + key)
+    return data
 
 
 def cases(phase):
@@ -171,11 +201,22 @@ class NeutralBench(native.Bench):
             check(sample["gear"] == 0, "lost confirmed neutral gear")
 
 
-def read_model(path, expected):
-    raw = path.read_bytes()
+def read_model(path, expected, *, require_current=False):
+    """Inspect a frozen model. A live bench must require the running software."""
+    raw = read_input(path)
     check(cli.digest(raw) == expected, "frozen model digest mismatch")
     model = json.loads(raw)
-    check(model["software"] == software() and model["physicsSha256"] == PHYSICS
+    if model["software"] != software():
+        check(not require_current, "native execution requires current software")
+        # A caller-provided digest alone cannot attest to a past release.
+        # Derive the original model from the independently pinned road batch.
+        index = frozen_index()
+        plan = json.loads(frozen_batch("road"))["plan"]
+        check(model["software"] == plan["software"] == index["road"]["software"] == index["probe"]["software"]
+              and model["probeSha256"] == index["probe"]["sha256"]
+              and expected == plan["modelSha256"] and raw == cli.encoded(plan["model"]),
+              "unverified historical model identity")
+    check(model["physicsSha256"] == PHYSICS
           and model["blueprint"] == BLUEPRINT and model["productionAccepted"] is False, "model identity")
     coeff = model["extraForceN"]
     check(len(coeff) == len(model["nativeDeceleration"]) == 3 and
@@ -197,7 +238,7 @@ def main():
     args = parser.parse_args()
     if (bool(args.model) != (args.phase == "road")) or bool(args.model_sha256) != bool(args.model):
         parser.error("road requires a separately frozen model and SHA-256, probe accepts neither")
-    model = read_model(args.model, args.model_sha256) if args.model else None
+    model = read_model(args.model, args.model_sha256, require_current=True) if args.model else None
     plan = dict(blueprintId=BLUEPRINT, profile=None, overrides={}, cases=cases(args.phase),
                 software=software(), phase=args.phase, modelSha256=args.model_sha256, model=model)
     args.out.mkdir(exist_ok=False, parents=True)

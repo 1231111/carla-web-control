@@ -16,6 +16,7 @@ from app.execution_preflight import algorithm_binding, content_hash, same_gatewa
 from app.models import AlgorithmUpdate, EngineConnect
 from app.scene_models import default_snapshot
 from test_engine_gateway import descriptor
+from test_run_access import credentials
 
 
 class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
@@ -60,7 +61,13 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         manager = Mock(run_record={"id": "fixture", "state": "READY"}, snapshot=AsyncMock(return_value={"status": "ready"}))
         for method in routes.values():
             setattr(manager, method, AsyncMock(return_value={"state": "READY"}))
-        users = {"run-role-viewer": {"role": "viewer"}, "run-role-operator": {"role": "operator"}}
+        users = {"run-role-viewer": {"role": "viewer"}, "run-role-operator": {"role": "operator"},
+                 "run-role-limited-admin": {"role": "admin"}}
+        tokens, policy = credentials({"run-role-viewer": "viewer", "run-role-operator": "operator",
+                                      "admin": "operator", "run-role-limited-admin": "operator"})
+        self.enterContext(patch.dict("os.environ", AW_HIL_RUN_IDENTITIES=policy))
+        self.enterContext(patch.object(main, "management_store", Mock()))
+        self.enterContext(patch.object(main, "audit_log_entries", []))
 
         async def call(method, suffix, identity):
             sent = []
@@ -68,6 +75,8 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
             headers = [(b"content-type", b"application/json")]
             if identity is not None:
                 headers.append((b"x-aw-user", identity.encode()))
+                if identity in tokens:
+                    headers.append((b"authorization", ("Bearer " + tokens[identity]).encode()))
             async def receive():
                 return {"type": "http.request", "body": b"{}", "more_body": False}
             async def send(message):
@@ -81,10 +90,12 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
             for route, method in routes.items():
                 with self.subTest(route=route):
                     self.assertEqual(await call("POST", route, "run-role-viewer"), 403)
-                    self.assertEqual(await call("POST", route, "run-role-unknown"), 403)
+                    self.assertEqual(await call("POST", route, "run-role-unknown"), 401)
+                    self.assertEqual(await call("POST", route, None), 401)
                     dispatch = getattr(manager, method)
                     dispatch.assert_not_awaited()
-                    for authorized in ("run-role-operator", "admin", None):
+                    for authorized in ("run-role-limited-admin", "admin", "run-role-operator"):
+                        manager.run_record["ownerId"] = authorized
                         self.assertEqual(await call("POST", route, authorized), 200)
                     self.assertEqual(dispatch.await_count, 3)
             self.assertEqual(await call("GET", "/fixture", "run-role-viewer"), 200)
@@ -118,6 +129,22 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(self.manager.run_id)
         self.replay.save.assert_not_called(); self.auto_evaluate.assert_not_called()
 
+    async def retry_frozen(self, prior):
+        original = copy.deepcopy(prior)
+        fresh = await self.manager.retry_run(prior["id"])
+        self.assertEqual(prior, original)
+        self.assertEqual(prior["state"], "FAILED")
+        self.assertNotEqual(fresh["id"], prior["id"])
+        self.assertIs(self.manager.run_record, fresh)
+        self.assertEqual(fresh["state"], "CREATED")
+        self.assertIsNone(fresh["runId"])
+        self.assertFalse(fresh["executionReady"])
+        self.assertEqual(fresh["executionBinding"], prior["executionBinding"])
+        self.assertEqual(fresh["simulationSnapshot"], prior["simulationSnapshot"])
+        for name in ("gatewayExecution", "pendingRunId", "failureReport", "gatewayOutcomeUnknown"):
+            self.assertNotIn(name, fresh)
+        return fresh
+
     async def test_gateway_create_start_retry_restart_and_actions_never_call_demo(self):
         self.forbid_adapter()
         self.manager.run_id = "old-execution"
@@ -139,7 +166,7 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
                        self.manager.step_once):
             with self.assertRaises(HTTPException): await action()
         record["state"] = "FAILED"  # isolated failure fixture, not a real execution
-        self.assertEqual((await self.manager.retry_run(record["id"]))["state"], "CREATED")
+        self.assertEqual((await self.retry_frozen(record))["state"], "CREATED")
         self.replay.save.assert_not_called(); self.auto_evaluate.assert_not_called()
 
     async def test_retry_retains_scene_algorithm_and_identity_even_when_stores_change(self):
@@ -150,12 +177,12 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.algorithm["params"]["gain"] = 20
         self.session["clock"]["frame"] += 10
         record["state"] = "FAILED"
-        await self.manager.retry_run(record["id"])
+        record = await self.retry_frozen(record)
         self.assertTrue(self.checks(record["precheck"])["gateway_identity"]["passed"])
         self.assertEqual(record["executionBinding"], frozen)
         self.session["source"]["egoId"] = 50
         record["state"] = "FAILED"
-        await self.manager.retry_run(record["id"])
+        record = await self.retry_frozen(record)
         self.assertFalse(self.checks(record["precheck"])["gateway_identity"]["passed"])
         self.assertEqual(record["executionBinding"], frozen)
         self.assertEqual(record["state"], "CREATED")
@@ -169,7 +196,7 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(binding["gateway"])
         self.gateway.observe.side_effect = lambda: {"session": copy.deepcopy(self.session)}
         record["state"] = "FAILED"
-        await self.manager.retry_run(record["id"])
+        record = await self.retry_frozen(record)
         self.assertFalse(self.checks(record["precheck"])["gateway_identity"]["passed"])
         self.assertEqual(record["executionBinding"], binding)
 
@@ -179,7 +206,7 @@ class ExecutionPreflightTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(record["executionBinding"]["scene"])
         self.assertIsNone(record["executionBinding"]["algorithm"])
         record["state"] = "FAILED"
-        await self.manager.retry_run(record["id"])
+        record = await self.retry_frozen(record)
         self.assertIsNone(record["executionBinding"]["scene"])
         self.assertIsNone(record["executionBinding"]["algorithm"])
 

@@ -155,7 +155,7 @@ class ExecutionService:
         self._commands.clear()
 
     def _expired(self, request_id):
-        return request_id in self._legacy_claims or (_ordered(request_id) and request_id <= self._retired_id)
+        return request_id in self._legacy_claims or (request_id <= self._retired_id and _ordered(request_id))
 
     def _make_room(self, request_id, owner_release, owner_renew):
         limit = self._capacity - (not owner_release)
@@ -193,15 +193,17 @@ class ExecutionService:
                     raise ExecutionError("idempotency_conflict", "Request ID was used with different content", 409)
                 return deepcopy(old["result"])
             # Only the current owner's release may use the final slot.
-            if _ordered(request_id):
-                self.kernel.check_request_time((uuid.UUID(request_id).int >> 80) / 1000.)
-            lease = self.kernel.snapshot()["lease"]
+            parsed = uuid.UUID(request_id)
+            ordered = parsed.version == 7
+            if ordered:
+                self.kernel.check_request_time((parsed.int >> 80) / 1000.)
+            lease = self.kernel.admission_owner()
             if action == "lease" and lease is None and self._ticket is None:
                 self._retire_generation()
             fence = body.get("fence")
             if (self._expired(request_id) or type(fence) is int and 0 < fence <= self._retired_fence):
                 raise ExecutionError("receipt_expired", "Retired request ID or lease generation")
-            if action == "lease" and not _ordered(request_id) and len(self._legacy_claims) >= self._capacity:
+            if action == "lease" and not ordered and len(self._legacy_claims) >= self._capacity:
                 raise ExecutionError("request_capacity", "Legacy acquire history full; use ordered UUIDv7 IDs", 503)
             if (action == "release" and type(fence) is int
                     and self._last_release == (body["leaseId"], fence)):
@@ -210,13 +212,13 @@ class ExecutionService:
                 result = {"requestId": request_id, "status": "succeeded", "lease": None, "code": None}
                 self._ledger[request_id] = {"digest": digest, "result": result}
                 return deepcopy(result)
-            owner = (lease is not None and body.get("leaseId") == lease["leaseId"]
-                     and type(fence) is int and fence == lease["fence"])
-            owner_release = owner and action == "release" and lease["phase"] in {"LEASED", "STOPPED"}
+            owner = (lease is not None and body.get("leaseId") == lease[0]
+                     and type(fence) is int and fence == lease[1])
+            owner_release = owner and action == "release" and lease[2] in {"LEASED", "STOPPED"}
             self._make_room(request_id, owner_release, owner and action == "renew")
             result = {"requestId": request_id, "status": "pending", "lease": None, "code": None}
             self._ledger[request_id] = {"digest": digest, "result": result}
-            if action == "lease" and not _ordered(request_id):
+            if action == "lease" and not ordered:
                 self._legacy_claims.add(request_id)
             if len(self._ledger) == math.ceil(.8 * self._capacity):
                 logging.getLogger(__name__).warning("request ledger at 80%%: %d/%d fence=%s",
@@ -235,7 +237,7 @@ class ExecutionService:
                 # failure happened during coordination; never auto-reapply.
                 logging.getLogger(__name__).exception("Admission outcome unknown id=%s fence=%s", request_id, fence)
                 result.update(status="unknown", code="coordination_failed")
-            if action == "renew" and _ordered(request_id) and result["status"] == "succeeded":
+            if action == "renew" and ordered and result["status"] == "succeeded":
                 self._reclaimable.append(request_id)
             return deepcopy(result)
 

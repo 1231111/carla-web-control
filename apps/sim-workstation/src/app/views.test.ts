@@ -139,11 +139,14 @@ describe('DashboardView（管理首页）', () => {
     // 一体化画布：顶部横条（会话带/五步流程）已删除，入口在菜单与槽位行
     expect(wrapper.find('.steps').exists()).toBe(false)
     expect(wrapper.find('.console-bar').exists()).toBe(false)
+    await wrapper.get('[data-testid="open-overview"]').trigger('click')
     await settle()
-    expect(wrapper.text()).toContain('读取失败')
+    const overview = document.querySelector('[data-testid="overview-dialog"]')
+    expect(overview?.textContent).toContain('读取失败')
     expect(wrapper.find('[data-testid="dashboard-open-workstation"]').exists()).toBe(false) // 入口已去重删除
     // 不得出现任何业务计数类假数据。
     expect(wrapper.text()).not.toMatch(/\d+\s*(个项目|个场景|个任务|次运行)/)
+    expect(overview?.textContent).not.toMatch(/\d+\s*(个项目|个场景|个任务|次运行)/)
     wrapper.unmount()
   })
 })
