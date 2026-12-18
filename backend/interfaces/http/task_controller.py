@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from application.task_app_service import TaskAppService
 from application.runtime.brake_pad import TRACK
+from application.runtime.carla_runtime_provider import sensor_listener_state
 
 
 logger = logging.getLogger("aistar.backend.task_controller")
@@ -227,7 +228,7 @@ def _read_spawn(deps, world, before, ego, blueprint):
         attached = sensors[key]
         native = world.get_actor(attached.id) if attached is not None else None
         if (not native or not native.is_alive or native.id in ids or native.id != attached.id
-                or native.type_id != model or not attached.is_listening
+                or native.type_id != model or sensor_listener_state(attached) is not True
                 or not native.parent or native.parent.id != ego.id):
             raise RuntimeError(f"{key} 传感器身份、父级或监听状态回读失败")
         ids.add(native.id)

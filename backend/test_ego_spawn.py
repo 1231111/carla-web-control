@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from backend.test_lidar_lifecycle import load_functions
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from application.runtime.carla_runtime_provider import sensor_listener_state
 from application.runtime.mutation_gate import MutationGate, MutationDenied
 from interfaces.http import task_controller as api
 from infrastructure.carla.ego_preference import preferred_blueprint, remember_blueprint
@@ -46,6 +47,7 @@ class EgoCreation(TestCase):
         self.ns = {"state": self.state, "cleanup_actor": self.remove, "cleanup_camera": self.clear_camera,
                    "cleanup_sensor_actors": self.clear_sensors, "set_ego_vehicle": self.set_ego,
                    "checkpoint_session": lambda: None, "spawn_camera": self.camera,
+                   "sensor_listener_state": sensor_listener_state,
                    "sensor_blueprint_id": lambda k: "sensor.other." + k}
         load_functions(Path(__file__).with_name("bootstrap.py"),
                        {"rollback_ego_spawn", "read_ego_spawn_state"}, self.ns)
@@ -278,6 +280,63 @@ class EgoCreation(TestCase):
         self.assertEqual(api.spawn_verified(self.request.model_copy(update={"operation_id": uuid4()}))["state"],
                          "rolledBack")
         self.assertFalse(self.actors)
+
+    def check_imu_listener(self, answer, expected):
+        listener = Mock(side_effect=answer if isinstance(answer, Exception) else None, return_value=answer)
+
+        def attach():
+            self.imu()
+            self.state.sensor_actors["imu"].is_listening = listener
+
+        self.deps.reattach_runtime_sensors = attach
+        result = api.spawn_verified(self.request)
+        self.assertEqual(result["state"], expected)
+        listener.assert_called_once_with()
+        if expected == "rolledBack":
+            self.assertFalse(self.actors)
+
+    def test_native_listener_method_must_be_invoked_before_commit(self):
+        self.check_imu_listener(True, "committed")
+
+    def test_false_native_listener_rolls_back(self):
+        self.check_imu_listener(False, "rolledBack")
+
+    def test_unknown_native_listener_rolls_back(self):
+        self.check_imu_listener(None, "rolledBack")
+
+    def test_numeric_native_listener_rolls_back(self):
+        self.check_imu_listener(1, "rolledBack")
+
+    def test_string_native_listener_rolls_back(self):
+        self.check_imu_listener("true", "rolledBack")
+
+    def test_native_listener_error_rolls_back(self):
+        self.check_imu_listener(RuntimeError("listener unavailable"), "rolledBack")
+
+    def test_unconfirmed_spectator_listener_blocks_rollback_and_checkpoint(self):
+        self.camera(False)
+
+        def fail_attached(_):
+            self.clear_camera()
+            return False
+
+        listener = Mock(return_value=False)
+
+        def spectator(attached):
+            self.camera(attached)
+            self.state.camera.is_listening = listener
+            return True
+
+        self.deps.spawn_camera = fail_attached
+        self.deps.checkpoint_session = Mock()
+        self.ns["checkpoint_session"] = self.deps.checkpoint_session
+        self.ns["spawn_camera"] = spectator
+        receipt = api.spawn_verified(self.request)
+        self.assertEqual(receipt["state"], "unknown")
+        listener.assert_called_once_with()
+        self.deps.checkpoint_session.assert_not_called()
+        self.assertFalse(api.spawn_is_settled(self.world))
+        self.assertEqual(api.spawn_receipt(self.request.operation_id), receipt)
 
     def test_timeout_never_reposts_even_when_world_still_appears_empty(self):
         def timeout(bp, point):

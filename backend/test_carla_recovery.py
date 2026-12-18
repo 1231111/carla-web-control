@@ -12,6 +12,7 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock
 
+from backend.application.runtime.carla_runtime_provider import sensor_listener_state
 from backend.application.runtime.execution_kernel import ExecutionError
 from backend.application.runtime.opendrive_loads import replace_generated_world
 from backend.infrastructure.carla.connection_health import ConnectionHealth
@@ -59,6 +60,7 @@ class OpenDriveListenerHandoffTests(unittest.TestCase):
                          "sensors": [{"kind": "camera", "sensorId": None, "parentId": None, "generation": None}]}
         self.ns = load({"generate_opendrive_operation", "_owned_opendrive_streams", "sensor_blueprint_id"},
                        dict(state=self.state, keyboard_control=NS(active=False), mutation_gate=Mock(),
+                            sensor_listener_state=sensor_listener_state,
                             engine_session_service=NS(gateway_id="gateway"), ExecutionError=ExecutionError,
                             set_phase=Mock(), replace_generated_world=replace_generated_world,
                             discard_previous_world_session=Mock(side_effect=lambda: self.events.append("discard")),
@@ -138,6 +140,34 @@ class OpenDriveListenerHandoffTests(unittest.TestCase):
             self.load_map()
         self.assertEqual(self.events, [])
         self.client.generate_opendrive_world.assert_not_called()
+
+    def test_carla_method_listener_read_before_and_after_stop(self):
+        status = Mock(side_effect=[True, False])
+        self.camera.is_listening = status
+        self.camera.stop.side_effect = lambda: self.events.append(("stop", 27))
+        self.assertEqual(self.load_map()["worldId"], "11")
+        self.assertEqual(status.call_count, 2)
+        self.assertEqual(self.events, [("stop", 27), "generate", "discard"])
+
+    def test_carla_method_already_unsubscribed_does_not_stop(self):
+        self.camera.is_listening = Mock(return_value=False)
+        self.assertEqual(self.load_map()["worldId"], "11")
+        self.camera.stop.assert_not_called()
+
+    def test_carla_method_missing_readback_after_stop_quarantines(self):
+        self.camera.is_listening = Mock(side_effect=[True, RuntimeError("readback unavailable")])
+        self.camera.stop.side_effect = None
+        self.assertIsNone(self.load_map())
+        self.camera.stop.assert_called_once_with()
+        self.client.generate_opendrive_world.assert_not_called()
+        self.assertTrue(self.state.resume_failed)
+
+    def test_carla_method_integer_zero_is_not_unsubscribe_confirmation(self):
+        self.camera.is_listening = Mock(side_effect=[True, 0])
+        self.camera.stop.side_effect = None
+        self.assertIsNone(self.load_map())
+        self.client.generate_opendrive_world.assert_not_called()
+        self.assertTrue(self.state.resume_failed)
 
     def test_late_sync_takeover_fences_before_unsubscribe(self):
         self.old.get_settings = Mock(side_effect=[NS(synchronous_mode=False), NS(synchronous_mode=True)])

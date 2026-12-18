@@ -39,7 +39,7 @@ from application.runtime.keyboard_control import KeyboardControl
 from application.runtime.mutation_gate import MutationDenied, MutationGate
 from application.runtime.execution_kernel import ExecutionError
 from application.runtime.opendrive_loads import OpenDriveLoads, replace_generated_world
-from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
+from application.runtime.carla_runtime_provider import CarlaRuntimeProvider, sensor_listener_state
 from application.runtime.collision_evidence import CollisionEvidence
 from application.runtime.raw_sensor_archive import RawSensorArchive
 from application.runtime.sensor_algorithm import LiveSensorFrames
@@ -1834,7 +1834,7 @@ def rollback_ego_spawn(ego, before):
             raise RuntimeError("观察相机恢复失败")
     if before["camera"] is not None:
         camera = world.get_actor(state.camera.id)
-        if (camera is None or not camera.is_alive or not state.camera.is_listening
+        if (camera is None or not camera.is_alive or sensor_listener_state(state.camera) is not True
                 or not camera.parent or camera.parent.id != state.camera_anchor.id):
             raise RuntimeError("观察相机恢复回读失败")
     checkpoint_session()
@@ -4880,8 +4880,8 @@ def _owned_opendrive_streams(current):
                 or getattr(actor.parent, "id", None) != parent.id or getattr(native.parent, "id", None) != parent.id):
             raise ExecutionError("source_changed", f"Cannot verify {kind} subscription ownership before map change")
         seen.add(actor.id)
-        listening = actor.is_listening
-        if type(listening) is not bool:
+        listening = sensor_listener_state(actor)
+        if listening is None:
             raise ExecutionError("opendrive_native_precheck_failed", f"Cannot read {kind} subscription state")
         if listening:
             streams.append(actor)

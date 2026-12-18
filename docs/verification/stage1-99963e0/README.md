@@ -69,3 +69,11 @@ G3–G7 在各 round 目录保留请求、原始回读、回执、逐帧 CSV、�
 | 契约与报告 | PRODUCT_SPEC.md §78.4、docs/requirements-matrix.md、本目录设计和记录。未改控制协议、引擎设置、阈值、既有原始数据或能力分级。 |
 
 全量离线回归网关 975、管理 782、启动器 99、云控 9、前端 1114，共 2979 项通过。日志目录 gateway-full3、platform-full6、launcher-full2、cloud-full2，前端 workstation-full3.log、workstation-build3.log。vue-tsc 与构建通过，保留分块体积警告。首次管理全量 platform-full5 中独立 WASM 示例首帧在原 50 ms 插件截止时间内未收到有效结果，未有前帧，按保护策略制动。该例为 PID 外部插件路径，没有进入制动专项。保留单项 wasm-brake-review 及整套重跑记录。未放宽时限，现有日志无法区分 Node 处理、管道和线程调度的耗时。
+
+### 追加 A 组的 SDK 方法核验
+
+本地候选 c041e97 在 111053 批次完成 G0 和 100 步校验后，切图前收到 opendrive_native_precheck_failed，未创建车辆或执行 Run。关闭工具没有获得冻结快照，不能签发车辆清理证明。closed.json 记录本次进程退出且全部端口释放。失败批次已封存，清单 SHA-256 为 `e02a7ff3e544f3396d851479540f1196504bd1ea70b6343eb7c9218073ae1ab9`。该批次不计入五轮。
+
+按用户批准增补 backend/interfaces/http/task_controller.py 与 backend/test_ego_spawn.py，登记见 stream-sdk-readback.md。已有 A、B 组文件复用同一传感器状态读取。stream-sdk-1.log、stream-sdk-09.log 证明两套本机 SDK 均为方法，stream-sdk-red 和 stream-spawn-red 保留失败证据。覆盖监听成功、未监听、异常、非布尔、回滚失败与写后隔离。
+
+修复后重跑全量。网关 986 项、管理 782 项、启动器 99 项、云控 9 项、前端 1114 项，共 2990 项通过。记录为 gateway-full4、platform-full7、launcher-full3、cloud-full3、workstation-full4.log、workstation-build4.log。类型检查及构建通过，仍有大分块警告。

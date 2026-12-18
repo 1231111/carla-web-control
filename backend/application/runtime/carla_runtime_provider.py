@@ -63,10 +63,16 @@ def _number(value):
     return float(value) if _finite(value) else None
 
 
+def sensor_listener_state(actor) -> bool | None:
+    """Read the original CARLA handle once. Unknown cannot confirm either edge."""
+    state = getattr(actor, "is_listening", None)
+    value = state() if callable(state) else state
+    return value if type(value) is bool else None
+
+
 def _sensor_is_listening(actor):
     try:
-        state = getattr(actor, "is_listening", None)
-        return (state() if callable(state) else state) is True
+        return sensor_listener_state(actor) is True
     except RuntimeError:
         logger.exception("Cannot confirm the native sensor listener")
         return False

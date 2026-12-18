@@ -9,6 +9,7 @@ import re
 from threading import Lock
 import xml.etree.ElementTree as ET
 
+from .carla_runtime_provider import sensor_listener_state
 from .execution_kernel import ExecutionError, _identity
 from .execution_service import _uuid
 from .mutation_gate import MutationDenied
@@ -148,7 +149,7 @@ def replace_generated_world(client, previous_world, xml_text, raw_sha256, semant
         for sensor in streams:
             stage = "unsubscribe_sensor"
             sensor.stop()
-            if sensor.is_listening is not False:
+            if sensor_listener_state(sensor) is not False:
                 raise RuntimeError("Sensor did not confirm unsubscribe")
             stage = "verify_world_after_unsubscribe"
             verify_owner(old_id)
