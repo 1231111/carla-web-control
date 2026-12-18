@@ -197,6 +197,30 @@ class CarlaRuntimeProvider:
             logger.exception("Raw sensor archive %s failed", operation)
             return None
 
+    def _trial_archive_error(self, run_id):
+        if self._raw_archive_error or not self._raw_archive_armed:
+            return self._raw_archive_error
+        try:
+            observe = getattr(self._raw_sensor_archive, "advance_error", None)
+            if observe is None:  # Older recorders only implement begin/confirm/finish.
+                return None
+            issue = observe(run_id)
+            if issue is None or isinstance(issue, str) and issue:
+                return issue
+            raise ValueError("Invalid raw archive health result")
+        except Exception:
+            # Even if health observation fails after tick, retain the applied frame.
+            logger.exception("Cannot verify raw sensor archive for Run %s", run_id)
+            return "raw_sensor_archive_unavailable"
+
+    def _guard_trial_archive(self, trial, run_id):
+        if trial.terminal:
+            return  # Preserve a prior stop decision, including its safety command.
+        issue = self._trial_archive_error(run_id)
+        if issue:
+            trial.terminal = True
+            raise ExecutionNotApplied(issue, "原始传感器归档异常，已禁止继续推进，请停止制动试验并核查归档")
+
     def _check_algorithm_sensors(self, algorithm, runtime, binding):
         attached = {row["kind"] for row in binding["sensors"] if row["sensorId"] is not None
                     and row["parentId"] == binding["source"]["egoId"] and row["generation"] is not None}
@@ -756,6 +780,7 @@ class CarlaRuntimeProvider:
                     if frame != self._last_frame or abs(sim - self._last_sim) > 1e-6:
                         raise ExecutionNotApplied("foreign_tick", "Another world tick occurred outside this explicit execution")
                     if trial:
+                        self._guard_trial_archive(trial, binding["runId"])
                         advancing_trial = trial
                         algorithm_step = trial.step(frame, sim, _recorded_ego(before_tick, ego.id))
                         mark("algorithmMs")
@@ -811,6 +836,8 @@ class CarlaRuntimeProvider:
                         raise self._collision_stop_error()
                     if self._mass:
                         self._mass.verify(ego)
+                    if trial:
+                        self._guard_trial_archive(trial, binding["runId"])
                     if control is not None or simulation.traffic:
                         wrote = True  # Scheduler rechecks the current operation immediately before dispatch.
                         simulation.dispatch([(ego, control)] if control is not None else [])
@@ -865,6 +892,11 @@ class CarlaRuntimeProvider:
                             if not recorded_frame["ego"] and point["phase"] != "safe-stop":
                                 trial.terminal = True
                                 point.update(phase="safe-stop", reason="native-ego-unconfirmed")
+                            if not collision_stop_required and point["phase"] != "safe-stop":
+                                issue = self._trial_archive_error(binding["runId"])
+                                if issue:
+                                    trial.terminal = True
+                                    point.update(phase="safe-stop", reason=issue)
                             if point["phase"] == "safe-stop":
                                 self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
                             mark("readbackMs")

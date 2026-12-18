@@ -111,6 +111,11 @@ class _Run:
     pending_count: int = 0
     total_bytes: int = 0
     total_count: int = 0
+    writing_bytes: int = 0
+    peak_packets: int = 0
+    peak_bytes: int = 0
+    longest_write_ns: int = 0
+    first_fault: dict | None = None
     closing: bool = False
     sealed: bool = False
     failed: bool = False
@@ -119,7 +124,7 @@ class _Run:
 
 
 class RawSensorArchive:
-    """Callback admission performs no disk I/O. One worker owns archive writes."""
+    """One bounded queue, independent durable packets and one manifest publisher."""
 
     def __init__(self, directory, *, max_queue_bytes=96 * 1024 * 1024, max_run_bytes=1024**3,
                  max_queue_packets=48, max_samples=MAX_SAMPLES, disk_reserve_bytes=256 * 1024**2,
@@ -146,6 +151,28 @@ class RawSensorArchive:
     def active(self):
         run = self._run
         return run is not None and not (run.sealed or run.failed)
+
+    @staticmethod
+    def _fault(run, code, kind=None, frame=None):
+        # Caller holds the condition. Do not log or wait for I/O on a callback.
+        if run.first_fault is None:
+            run.first_fault = {"code": code, "kind": kind, "frame": frame,
+                               "pendingPackets": run.pending_count, "pendingBytes": run.pending_bytes}
+        return run.first_fault["code"]
+
+    def advance_error(self, run_id):
+        """Nonblocking storage health check for the bound producer, not a write receipt."""
+        with self._condition:
+            run = self._run
+            if run is None or run.binding["runId"] != run_id or run.closing or run.sealed:
+                return "raw_sensor_archive_unavailable"
+            if run.first_fault:
+                return run.first_fault["code"]
+            if run.failed:
+                return "raw_sensor_archive_unavailable"
+            if run.pending_count >= self._max_queue_packets or run.pending_bytes >= self._max_queue_bytes:
+                return self._fault(run, "raw_sensor_archive_overloaded", frame=run.end)
+            return None
 
     def begin(self, binding, start_frame, *, step_seconds=None, sensor_ticks=None):
         run_id = _uuid(binding["runId"])
@@ -199,6 +226,7 @@ class RawSensorArchive:
             if (sensor is None or sensor.identity != identity or frame <= run.start or
                     frame > run.end + (not run.closing) or frame in sensor.admitted):
                 return False
+            error = "raw_sensor_archive_invalid_sample"
             try:
                 raw = memoryview(payload)
                 size = raw.nbytes
@@ -213,13 +241,15 @@ class RawSensorArchive:
                     if (type(width) is not int or type(height) is not int or width <= 0 or height <= 0
                             or size != width * height * 4):
                         raise ValueError("Native camera payload does not match its dimensions")
-                if (run.pending_count >= self._max_queue_packets or
-                        run.pending_bytes + size > self._max_queue_bytes or
-                        run.total_bytes + size > self._max_run_bytes or
-                        run.total_count >= self._max_samples):
-                    raise ValueError("Native archive admission capacity exceeded")
+                if run.total_bytes + size > self._max_run_bytes or run.total_count >= self._max_samples:
+                    error = "raw_sensor_archive_capacity"
+                    raise ValueError("Native archive Run capacity exceeded")
+                if run.pending_count >= self._max_queue_packets or run.pending_bytes + size > self._max_queue_bytes:
+                    error = "raw_sensor_archive_overloaded"
+                    raise ValueError("Native archive queue capacity exceeded")
                 data = payload if isinstance(payload, bytes) else raw.tobytes()
             except (TypeError, ValueError, BufferError, OverflowError, RecursionError):
+                self._fault(run, error, kind, frame)
                 sensor.dropped += 1
                 self._condition.notify_all()
                 return False
@@ -227,6 +257,8 @@ class RawSensorArchive:
             run.pending.append(_Packet(kind, frame, float(timestamp), encoded, data))
             run.pending_count += 1
             run.pending_bytes += size
+            run.peak_bytes = max(run.peak_bytes, run.pending_bytes)
+            run.peak_packets = max(run.peak_packets, run.pending_count)
             run.total_count += 1
             run.total_bytes += size
             self._condition.notify_all()
@@ -274,6 +306,7 @@ class RawSensorArchive:
                 if remaining <= 0:
                     run.timed_out = True
                     run.failed = True
+                    self._fault(run, "raw_sensor_archive_finish_timeout", frame=run.end)
                     return self._summary(self._manifest(run, readable=False))
                 self._condition.wait(remaining)
             return run.reported
@@ -297,6 +330,46 @@ class RawSensorArchive:
         return any((run.end not in sensor.admitted if sensor.every_frame else not sensor.admitted)
                    for sensor in run.sensors.values())
 
+    def _drain_packets(self, directory, run):
+        while True:
+            with self._condition:
+                while not run.pending and not run.sealed:
+                    self._condition.wait()
+                if not run.pending:
+                    return
+                packet = run.pending.popleft()
+                # Each (kind, frame) is admitted once. Count in-flight writes
+                # against both queue limits until fsync and atomic rename finish.
+                skip = run.sealed and packet.frame > run.end
+                size = len(packet.data)
+                reservation = size + _PACKET_HEADER_MAX + _PACKET_LENGTH.size
+                run.writing_bytes += reservation
+                reserved = run.writing_bytes
+            started = time.perf_counter_ns()
+            try:
+                if not skip:
+                    if shutil.disk_usage(directory).free - reserved <= self._disk_reserve:
+                        raise OSError("Raw sensor archive disk reserve reached")
+                    self._write_packet(directory, run, packet)
+            except Exception:
+                # A dead writer must never leave a successful manifest behind.
+                with self._condition:
+                    run.failed = True
+                    run.sensors[packet.kind].dropped += 1
+                    self._fault(run, "raw_sensor_archive_write_failed", packet.kind, packet.frame)
+                _LOG.warning("Could not persist CARLA raw %s frame %s for %s", packet.kind,
+                             packet.frame, run.binding["runId"], exc_info=True)
+            finally:
+                elapsed = time.perf_counter_ns() - started
+                del packet
+                with self._condition:
+                    run.writing_bytes -= reservation
+                    run.pending_count -= 1
+                    run.pending_bytes -= size
+                    run.longest_write_ns = max(run.longest_write_ns, elapsed)
+                    if run.failed or not run.pending_count:
+                        self._condition.notify_all()
+
     def _write_run(self, run):
         directory = self.directory / run.binding["runId"]
         readable = False
@@ -307,36 +380,33 @@ class RawSensorArchive:
                 raise OSError("Raw sensor archive disk reserve reached")
             _write(directory / "pending.json", _json({"schemaVersion": RAW_SENSOR_SCHEMA,
                                                     **run.binding, "startFrame": run.start}))
-            while True:
+            # At most one writer per bound raw source, including this thread.
+            # No executor backlog. Only the coordinator can publish the index.
+            workers = []
+            try:
+                for index in range(1, len(run.sensors)):
+                    worker = Thread(target=self._drain_packets, args=(directory, run),
+                                    name=f"carla-raw-packet-{index}", daemon=True)
+                    worker.start()
+                    workers.append(worker)
+                self._drain_packets(directory, run)
+            except Exception:
                 with self._condition:
-                    while not run.pending and not run.sealed:
-                        self._condition.wait()
-                    if not run.pending:
-                        break
-                    packet = run.pending.popleft()
-                    skip = run.sealed and packet.frame > run.end
-                try:
-                    if not skip:
-                        if shutil.disk_usage(directory).free - len(packet.data) <= self._disk_reserve:
-                            raise OSError("Raw sensor archive disk reserve reached")
-                        self._write_packet(directory, run, packet)
-                except (OSError, ValueError):
-                    with self._condition:
-                        run.failed = True
-                        run.sensors[packet.kind].dropped += 1
-                    _LOG.warning("Could not persist CARLA raw %s frame %s", packet.kind,
-                                 packet.frame, exc_info=True)
-                finally:
-                    with self._condition:
-                        run.pending_count -= 1
-                        run.pending_bytes -= len(packet.data)
+                    run.failed = True
+                    self._fault(run, "raw_sensor_archive_write_failed")
+                    self._condition.notify_all()
+                raise
+            finally:
+                for worker in workers:
+                    worker.join()
             self._discard_unconfirmed(directory, run)
             with self._condition:
                 document = self._manifest(run)
             readable = self._publish(directory, run, document)
-        except (OSError, ValueError):
+        except Exception:
             with self._condition:
                 run.failed = True
+                self._fault(run, "raw_sensor_archive_write_failed")
                 # Keep reporting failures through the same Run. A disk failure
                 # before the first sample must not look like a disabled recorder.
                 while not run.sealed:
@@ -349,6 +419,13 @@ class RawSensorArchive:
                 if self._run is run:
                     self._run = None
                 self._condition.notify_all()
+            _LOG.log(logging.WARNING if run.first_fault else logging.INFO,
+                     "CARLA_RAW_ARCHIVE %s", _json({"runId": run.binding["runId"],
+                         "recordId": run.binding["recordId"], "peakPackets": run.peak_packets,
+                         "peakBytes": run.peak_bytes, "packetLimit": self._max_queue_packets,
+                         "byteLimit": self._max_queue_bytes, "maxWriteMs": round(run.longest_write_ns / 1e6, 3),
+                         "status": run.reported["status"], "firstFault": run.first_fault,
+                         "timedOut": run.timed_out}).decode("ascii"))
 
     def _write_packet(self, directory, run, packet):
         row = {"frame": packet.frame, "timestamp": packet.timestamp, "bytes": len(packet.data),

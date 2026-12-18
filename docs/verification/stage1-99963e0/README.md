@@ -77,3 +77,13 @@ G3–G7 在各 round 目录保留请求、原始回读、回执、逐帧 CSV、�
 按用户批准增补 backend/interfaces/http/task_controller.py 与 backend/test_ego_spawn.py，登记见 stream-sdk-readback.md。已有 A、B 组文件复用同一传感器状态读取。stream-sdk-1.log、stream-sdk-09.log 证明两套本机 SDK 均为方法，stream-sdk-red 和 stream-spawn-red 保留失败证据。覆盖监听成功、未监听、异常、非布尔、回滚失败与写后隔离。
 
 修复后重跑全量。网关 986 项、管理 782 项、启动器 99 项、云控 9 项、前端 1114 项，共 2990 项通过。记录为 gateway-full4、platform-full7、launcher-full3、cloud-full3、workstation-full4.log、workstation-build4.log。类型检查及构建通过，仍有大分块警告。
+
+### 原始传感器归档与释放时序
+
+候选 6214af5 的 111951 批次完成前三轮，在第四轮复测失败。该批全部作废，原始清单 SHA-256 为 `f0c82133aee4ee0391b46932e9716d66f49d0e74920b051871785ab388fc6faa`，10348 个文件。至中止时无效会话 0 次。失败 Run 为 42a66dff-7904-4ceb-93fc-9ab2ace05b43，原生停止成功、物理与时钟恢复，管理端因证据缺失进入 FAILED。
+
+未发布的 .manifest.json 与 306 个包显示相机、激光雷达和毫米波雷达分别缺 54、56、40 份，丢弃计数分别为 54、57、40。计数含回调拒收，不能直接用作缺帧数。文件修改时间相邻间隔 P95 从前 11 次的最高 67.6 ms 增至 130.3 ms，不能据此单独量化刷盘用时。原始归档收尾超时后未发布清单，对外可验证样本数为零。脚本在 brakeLoop 仍为 running 时由业务 FAILED 提前结束轮询，释放请求被 409 拒绝。未重复提交，不能记为释放。进程和端口已清理。
+
+用户批准增补 backend/application/runtime/raw_sensor_archive.py、backend/test_raw_sensor_archive.py 及外部 five_rounds.py。复用已登记 carla_runtime_provider.py 和 test_emergency_stop.py、规格、矩阵及本目录文档。设计与取证见 raw-archive-plan.md、stream-raw-red、stream-raw-final、raw-trial-red.log、raw-trial-regression.log、release-state-check.log。单线程阻塞、写入中计数、首次异常锁存、跨 Run 隔离、磁盘预留、超时不迟发和写后保护停车均有直接测试。
+
+本次全量回归共 3005 项通过、0 失败、0 跳过。网关 1001、管理端 782、启动器 99、云控 9、前端 1114。对应记录 gateway-full5、platform-full8、launcher-full4、cloud-full4、workstation-full5.log、workstation-build5.log。vue-tsc 通过，Vite 成功构建并报告大分块警告。

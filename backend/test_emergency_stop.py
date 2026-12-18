@@ -3,7 +3,7 @@ from contextlib import ExitStack
 from copy import deepcopy
 from types import SimpleNamespace as NS
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from backend import test_native_scene as fixtures
 from backend import test_native_dynamics as dynamics
@@ -90,6 +90,114 @@ def with_dynamics(env=None):
 
 
 class EmergencyStopTests(unittest.TestCase):
+    def archive_trial(self, version="1.0"):
+        archive = NS(begin=Mock(return_value=True), confirm=Mock(), issue=None,
+                     finish=Mock(return_value={"status": "partial"}))
+        archive.advance_error = Mock(side_effect=lambda run_id: archive.issue)
+        return with_dynamics(fixture(version, raw_sensor_archive=archive)), archive
+
+    def test_known_archive_fault_blocks_braking_advance_before_write_and_allows_restore(self):
+        for code in ("raw_sensor_archive_overloaded", "raw_sensor_archive_capacity",
+                     "raw_sensor_archive_write_failed", "raw_sensor_archive_invalid_sample",
+                     "raw_sensor_archive_unavailable"):
+            with self.subTest(code=code):
+                env, archive = self.archive_trial()
+                archive.issue = code
+                before = list(env.batches)
+                with self.assertRaises(ExecutionNotApplied) as rejected:
+                    env.action("advance")
+                self.assertEqual(rejected.exception.code, code)
+                archive.advance_error.assert_called_once_with(env.binding["runId"])
+                self.assertTrue(env.provider.algorithm_stop_required)
+                self.assertEqual(env.world.frame, env.start["frame"])
+                self.assertEqual(env.batches, before)
+                archive.confirm.assert_not_called()
+                self.assertEqual(env.action("stop")["dynamicsReceipt"]["state"], "restored")
+                archive.finish.assert_called_once_with(timeout=.75)
+
+    def test_archive_failure_during_algorithm_is_checked_again_before_dispatch(self):
+        env, archive = self.archive_trial()
+        def actors():
+            archive.issue = "raw_sensor_archive_capacity"
+            return list(env.actors)
+        env.world.get_actors = actors
+        before = list(env.batches)
+        with self.assertRaises(ExecutionNotApplied) as rejected:
+            env.action("advance")
+        self.assertEqual(rejected.exception.code, archive.issue)
+        self.assertEqual((env.world.frame, env.batches), (env.start["frame"], before))
+        self.assertTrue(env.provider.algorithm_stop_required)
+        self.assertEqual(env.action("stop")["state"], "STOPPED")
+
+    def test_brake_trial_cannot_drive_or_finish_another_runs_unarmed_writer(self):
+        archive = Mock()
+        archive.begin.return_value = False
+        env = with_dynamics(fixture("1.0", raw_sensor_archive=archive))
+        self.assertFalse(env.start["rawSensorArchiveArmed"])
+        with self.assertRaises(ExecutionNotApplied) as rejected:
+            env.action("advance")
+        self.assertEqual(rejected.exception.code, "raw_sensor_begin_failed")
+        self.assertEqual(env.world.frame, env.start["frame"])
+        self.assertEqual(env.action("stop")["rawSensorArchiveError"], "raw_sensor_begin_failed")
+        archive.advance_error.assert_not_called()
+        archive.confirm.assert_not_called()
+        archive.finish.assert_not_called()
+
+    def test_archive_observation_exception_after_tick_never_loses_native_receipt(self):
+        for operation, code in (("confirm", "raw_sensor_confirm_failed"),
+                                ("advance_error", "raw_sensor_archive_unavailable")):
+            with self.subTest(operation=operation):
+                env, archive = self.archive_trial()
+                def fail_after_tick(*args, **kwargs):
+                    if env.world.frame > env.start["frame"]:
+                        raise OSError("unavailable")
+                getattr(archive, operation).side_effect = fail_after_tick
+                with self.assertLogs("backend.application.runtime.carla_runtime_provider", "ERROR"):
+                    result = env.action("advance")
+                point = result["algorithmStep"]["observation"]["emergencyStop"]
+                self.assertEqual((point["phase"], point["reason"]), ("safe-stop", code))
+                self.assertEqual(result["recordedFrame"]["frame"], env.start["frame"] + 1)
+                self.assertEqual(env.ego.controls[-1].brake, 1.)
+                self.assertEqual(env.action("stop")["state"], "STOPPED")
+                archive.finish.assert_called_once_with(timeout=.75)
+
+    def test_archive_overload_after_tick_keeps_actual_frame_and_blocks_retry(self):
+        for version in ("0.9.16", "1.0"):
+            with self.subTest(version=version):
+                env, archive = self.archive_trial(version)
+                archive.confirm.side_effect = lambda *a, **kw: setattr(archive, "issue", "raw_sensor_archive_overloaded")
+                start = env.world.frame
+                result = env.action("advance")
+                point = result["algorithmStep"]["observation"]["emergencyStop"]
+                self.assertEqual((point["phase"], point["reason"]), ("safe-stop", archive.issue))
+                requested = result["algorithmStep"]["control"]
+                self.assertGreater(requested["throttle"], 0.)
+                self.assertEqual(point["confirmedControl"], requested)
+                self.assertEqual(result["recordedFrame"]["control"], {"source": "algorithm", **requested})
+                self.assertEqual(result["recordedFrame"]["frame"], start + 1)
+                archive.confirm.assert_called_once_with(start + 1, simulation_time=result["simulationTime"])
+                self.assertEqual(env.batches[-2:], [start, start + 1])
+                self.assertEqual(env.ego.controls[-1].brake, 1.)
+                self.assertTrue(env.provider.algorithm_stop_required)
+                before = list(env.batches)
+                with self.assertRaises(ExecutionNotApplied):
+                    env.action("advance")
+                self.assertEqual((env.world.frame, env.batches), (start + 1, before))
+                stop = env.action("stop")
+                self.assertEqual((stop["state"], stop["frame"]), ("STOPPED", start + 1))
+                self.assertEqual(stop["rawSensorArchive"], archive.finish.return_value)
+                archive.finish.assert_called_once_with(timeout=.75)
+
+    def test_archive_fault_does_not_replace_prior_control_mismatch(self):
+        env, archive = self.archive_trial()
+        archive.confirm.side_effect = lambda *a, **kw: setattr(archive, "issue", "raw_sensor_archive_write_failed")
+        original = env.ego.get_control
+        with patch.object(env.ego, "get_control", side_effect=lambda: NS(**{**vars(original()), "brake": .5})):
+            result = env.action("advance")
+        point = result["algorithmStep"]["observation"]["emergencyStop"]
+        self.assertEqual((point["phase"], point["reason"]), ("safe-stop", "native-control-unconfirmed"))
+        self.assertEqual(env.action("stop")["state"], "STOPPED")
+
     def test_provider_timing_accounts_for_each_brake_stage_without_repeating_native_io(self):
         for version in ("1.0", "0.9.16"):
             with self.subTest(version=version):
