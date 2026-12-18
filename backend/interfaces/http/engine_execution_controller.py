@@ -71,12 +71,20 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
             payload.extend(chunk)
         return decode_object(payload)
 
-    def failure(exc):
+    def failure(exc, envelope=None):
+        if exc.code in ("request_capacity", "command_capacity", "receipt_expired") and isinstance(envelope, dict):
+            return JSONResponse(status_code=exc.status, content={
+                "status": "rejected", "code": exc.code,
+                "requestId": envelope.get("commandId") or envelope.get("requestId"),
+                "fence": envelope.get("fence"),
+                "reason": "请求已超出保留窗口" if exc.code == "receipt_expired" else "执行账本无可用位置，请求未受理",
+                "nextAction": "核对原租约与回执，禁止重放旧请求，仅允许原持有者安全退出"})
         return JSONResponse(status_code=exc.status, content={"status": "rejected", "code": exc.code})
 
     def post(path, operation, asynchronous=False, native_read=False):
         async def endpoint(request: Request):
             nonlocal native_read_task
+            value = None
             try:
                 value = await body(request)
                 if native_read:
@@ -91,7 +99,7 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
                         raise ExecutionError("native_capture_timeout", "Native capture exceeded the response deadline; its read slot remains held until it finishes", 503)
                 return await operation(value) if asynchronous else operation(value)
             except ExecutionError as exc:
-                return failure(exc)
+                return failure(exc, value)
             except MutationDenied as exc:
                 return JSONResponse(status_code=409, content={"status": "rejected", "code": exc.code})
         endpoint.__name__ = "execution_" + path.strip("/").replace("/", "_")
@@ -129,12 +137,18 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
         except ExecutionError as exc:
             return failure(exc)
 
+    def missing_receipt(identifier):
+        # Absence is a read result. It is never evidence that a delayed write cannot arrive.
+        return JSONResponse(status_code=404, content={"code": "receipt_not_found", "requestId": identifier,
+            "fence": None, "reason": "未找到该请求的回执，不能据此推断未执行",
+            "nextAction": "核对持有者、代次和在途命令，禁止重发"})
+
     @router.get("/lease-request/{request_id}")
     async def lease_request(request_id: str, request: Request):
         try:
             authorize(request)
             value = service.lease_request(request_id)
-            return value if value is not None else JSONResponse(status_code=404, content={"code": "receipt_not_found"})
+            return value if value is not None else missing_receipt(request_id)
         except ExecutionError as exc:
             return failure(exc)
 
@@ -143,7 +157,7 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
         try:
             authorize(request)
             value = service.receipt(command_id)
-            return value if value is not None else JSONResponse(status_code=404, content={"code": "receipt_not_found"})
+            return value if value is not None else missing_receipt(command_id)
         except ExecutionError as exc:
             return failure(exc)
 

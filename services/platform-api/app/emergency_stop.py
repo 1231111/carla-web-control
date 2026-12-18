@@ -162,6 +162,45 @@ def _metrics(replay, summary):
             "curve": data}
 
 
+def termination(record, operator_stop):
+    """Capture why driving ended before publishing the gateway's physical stop."""
+    if not plan(record.get("simulationSnapshot")):
+        return None
+    error = ((record.get("failureReport") or {}).get("reason")
+             or (record.get("brakeLoop") or {}).get("lastError"))
+    if (error or record.get("collisionStopRequired") or record["state"] == "FAILED"
+            or (record.get("gatewayExecution") or {}).get("recoveryOnly")):
+        return {"intent": "failure", "reason": error or "制动保护停止"}
+    if operator_stop:
+        return {"intent": "abort", "reason": "操作员中止制动工况"}
+    if (record.get("brakeProgress") or {}).get("phase") == "stopped":
+        return {"intent": "finish", "reason": None}
+    return {"intent": "failure", "reason": "未确认制动工况正常结束"}
+
+
+def _outcome(replay, summary):
+    marker = replay["recording"].get("brakeTermination")
+    if marker is not None:
+        _require(isinstance(marker, dict) and marker.get("intent") in ("finish", "abort", "failure"),
+                 "制动结束原因无效")
+        if marker["intent"] != "finish":
+            _require(isinstance(marker.get("reason"), str) and marker["reason"], "缺少中止原因")
+            return {"status": "cancelled" if marker["intent"] == "abort" else "failed",
+                    "reason": marker["reason"], "curve": []}
+    try:
+        return _metrics(replay, summary)
+    except (ValueError, KeyError, AttributeError, TypeError, IndexError, OverflowError) as exc:
+        reason = str(exc) if isinstance(exc, ValueError) else "工况缺少有效原生帧或控制回读"
+        # Older archives do not record operator intent. Do not invent a reason for them.
+        return {"status": "failed" if marker else "incomplete", "reason": reason, "curve": []}
+
+
+def terminal_state(replay, summary):
+    """One decision for the archived Run, live record and task, independent of comfort rules."""
+    status = _outcome(replay, summary)["status"]
+    return {"completed": "COMPLETED", "cancelled": "STOPPED", "failed": "FAILED"}[status]
+
+
 def report(replay):
     from .carla_run_archive import task_replay_summary
     base = {"productionAccepted": False, "accuracy": "missing-independent-reference",
@@ -169,10 +208,17 @@ def report(replay):
     try:
         summary = task_replay_summary(replay)
         _require(plan(replay["simulationSnapshot"]) is not None, "缺少工况绑定")
-        return {**base, **_metrics(replay, summary)}
+        return {**base, **_outcome(replay, summary)}
     except (ValueError, KeyError, AttributeError, TypeError, IndexError, OverflowError) as exc:
         reason = str(exc) if isinstance(exc, ValueError) else "工况缺少有效原生帧或控制回读"
         return {**base, "status": "incomplete", "reason": reason, "curve": []}
+
+
+def general_assessment(evaluation):
+    """Carry the original rule failures into the standalone trial report and JSON export."""
+    return {"applicability": "reference-only", "verdict": evaluation["verdict"],
+            "ruleVersion": evaluation["ruleVersion"],
+            "violations": [row for row in evaluation["metrics"] if row["result"] == "failed"]}
 
 
 def compare(current, original):

@@ -45,15 +45,35 @@ def _motion(row):
             "speedMps": speed, "longitudinalAccelerationMps2": longitudinal}
 
 
-def _in_bounds(row, *, at_start=False):
-    # The dedicated, flat 1.2 km pad must retain a generous stopping margin.
-    if not row or not (10 <= row["x"] <= 380 and abs(row["y"] - START_Y) <= 3
-                       and abs(row["z"]) <= .5 and abs(row["yaw"]) <= 3
-                       and abs(row["pitch"]) <= 5 and abs(row["roll"]) <= 5
-                       and row["vx"] >= -.1 and abs(row["vy"]) <= 1 and abs(row["vz"]) <= 1):
-        return False
-    return not at_start or (abs(row["x"] - START_X) <= .05 and abs(row["y"] - START_Y) <= .05
-                            and abs(row["yaw"]) <= .2)
+# Keep the same bounds in preflight, reposition, rollback and every business tick.
+_PAD_BOUNDS = {"x": (10, 380), "y": (START_Y - 3, START_Y + 3), "z": (-.5, .5),
+               "yaw": (-3, 3), "pitch": (-5, 5), "roll": (-5, 5), "vx": (-.1, None),
+               "vy": (-1, 1), "vz": (-1, 1)}
+_START_POSE = {"x": (START_X, .05), "y": (START_Y, .05), "yaw": (0., .2)}
+
+
+def _bounds_issue(row, *, at_start=False):
+    for field, (low, high) in _PAD_BOUNDS.items():
+        if row[field] < low or high is not None and row[field] > high:
+            return field, {"min": low, "max": high}, row[field], "核对直道边界、车身姿态与速度"
+    if at_start:
+        for field, (target, tolerance) in _START_POSE.items():
+            if abs(row[field] - target) > tolerance:
+                return field, {"target": target, "tolerance": tolerance}, row[field], "核对起点复位回读和场地"
+    return None
+
+
+def preparation_detail(field, requested, observed, reason):
+    """Use the existing native preparation evidence contract on rejected commands."""
+    check = {"field": field, "status": "missing" if observed is None else "mismatch",
+             "requested": requested, "observed": observed, "reason": reason}
+    return {"mode": "bind-existing", "preparationReady": False, "checks": [check], "operations": []}
+
+
+def _not_ready(field, requested, observed, reason):
+    error = ExecutionNotApplied("brake_pad_not_ready", f"{field} 期望 {requested}，实测 {observed}，请{reason}")
+    error.preparation = preparation_detail(field, requested, observed, reason)
+    return error
 
 
 class EmergencyStop:
@@ -83,40 +103,57 @@ class EmergencyStop:
         if sdk != server or sdk not in {"1.0", "0.9.16"}:
             raise ExecutionNotApplied("brake_sdk_mismatch", "The CARLA server and SDK must be 1.0 or 0.9.16")
         self.versions = {"clientVersion": sdk, "serverVersion": server}
+        # CARLA 1.0 can lose traction when rebuilding an already driven
+        # drivetrain. Only this trial owns stationary, braked preparation ticks.
+        self.neutral_before_write = server == "1.0" and "dynamicsResourceHash" in binding
+        self._neutral_pending = False
         self._world, self._ego = runtime["world"], runtime["ego"]
         self._collision_ready = collision_ready
         self._original = None
         self._last_position = None
         self._distance = self._integral = 0.
         self._steps = 0
+        self._launch_frames = 0
+        self._launched = False
+        self._last_control = None
         self._stable_since = self._trigger = self._low_since = None
         self._actuators = Actuators()
         self.terminal = False
 
-    def _clear(self):
+    def _pad_issue(self):
         # get_actors() has already enumerated the world, including non-ego
         # actors not maintained by this gateway's local participant registry.
+        active = getattr(self._ego, "is_active", None)
+        if active is not True:
+            return "is_active", True, active, "确认自车处于活跃状态"
         vehicles = []
         for actor in self._world.get_actors():
             if actor.type_id.startswith("vehicle."):
                 vehicles.append(actor.id)
             elif actor.type_id.startswith(("walker.", "controller.", "static.prop.", "dynamic.", "traffic.")):
-                return False
-        return vehicles == [self._ego.id] and self._collision_ready()
+                return "actor", "empty", actor.type_id, "清理试验场内额外对象"
+        if vehicles != [self._ego.id]:
+            return "vehicleIds", [self._ego.id], vehicles[:8], "确认试验场只有绑定的自车"
+        if not self._collision_ready():
+            return "collisionMonitor", True, False, "确认自车碰撞传感器已绑定并监听"
+        return None
 
     def check_parked(self, row, *, at_start=False):
         motion = _motion(row)
-        if (not motion or not _in_bounds(row, at_start=at_start) or motion["speedMps"] >= STOP_SPEED
-                or not self._clear()):
-            raise ExecutionNotApplied("brake_pad_not_ready",
-                "Require a stationary, aligned, collision-monitored single Model 3 on a clear brake pad")
+        if not motion:
+            raise _not_ready("ego", "finite", None, "确认自车快照完整")
+        if motion["speedMps"] >= STOP_SPEED:
+            raise _not_ready("speedMps", {"below": STOP_SPEED}, motion["speedMps"], "确认制动保持和车身停稳")
+        issue = _bounds_issue(row, at_start=at_start) or self._pad_issue()
+        if issue:
+            raise _not_ready(*issue)
         return motion
 
     def prepare(self, guard, advance, read):
         """Only under the provider's synchronous mutation ticket, before mass writes."""
         _, _, row = read()
         motion = self.check_parked(row)
-        if not _in_bounds(row, at_start=True):
+        if _bounds_issue(row, at_start=True):
             self._original = self._ego.get_transform()
             target = self._ego.get_transform()
             if target is self._original:
@@ -128,19 +165,27 @@ class EmergencyStop:
             guard()
             self._ego.set_transform(target)
         frames = []
-        for _ in range(2):
-            frame, sim = advance()
+        for index in range(2):
+            # First confirm a stationary hold at the new pose. Use the second
+            # existing preparation tick to confirm neutral before touching physics.
+            self._neutral_pending = self.neutral_before_write and index == 1
+            frame, sim = advance(neutral=self._neutral_pending)
             frames.append(frame)
             current, _, row = read()
             if frame != current:
                 raise ExecutionError("foreign_tick", "Brake preparation frame changed")
             motion = self.check_parked(row, at_start=True)
         return {**self.versions, **motion, "frame": frame, "simulationTime": sim,
+                **({"neutralHoldFrame": frame} if self._neutral_pending else {}),
                 "preparationFrames": frames}
 
     def rollback(self, guard, advance, read):
         self.check_parked(read()[2])
         if self._original is None:
+            # Encoding can fail before the first automatic post-write tick.
+            if self._neutral_pending:
+                advance()
+                self.check_parked(read()[2])
             return
         guard()
         self._ego.set_transform(self._original)
@@ -185,11 +230,11 @@ class EmergencyStop:
         motion = _motion(row)
         reason = None
         try:
-            if not self._clear():
+            if self._pad_issue():
                 reason = "pad-or-collision-source-changed"
         except (RuntimeError, AttributeError, TypeError):
             reason = "pad-observation-failed"
-        if not motion or not _in_bounds(row, at_start=not self._steps):
+        if not motion or _bounds_issue(row, at_start=not self._steps):
             reason = "invalid-ego-or-out-of-bounds"
         elif (not self._steps and motion["speedMps"] >= STOP_SPEED) or motion["speedMps"] > 66 / 3.6:
             reason = "speed-out-of-bounds"
@@ -202,6 +247,18 @@ class EmergencyStop:
                 else:
                     self._distance += segment
             self._last_position = point
+        # The pad points along +X. A vertical settling transient or a reported
+        # gear number cannot prove traction. Use the same 0.5 s observation
+        # window and standstill tolerance as the trial, counting only confirmed
+        # throttle frames. The F+1 observation precedes any new throttle command.
+        start_check = None
+        if not reason and not self._launched:
+            self._launched = row["vx"] > STOP_SPEED
+            if not self._launched and self._launch_frames >= HOLD_INTERVALS:
+                start_check = {"requested": {"vxMpsAbove": STOP_SPEED}, "observed": row["vx"],
+                               "throttleFrames": self._launch_frames, "lastControl": self._last_control}
+                reason = (f"起步失败，已确认 {self._launch_frames} 帧油门，前向速度 {row['vx']:.6g} m/s "
+                          f"未超过 {STOP_SPEED} m/s，请核查动力传递、物理激活和制动释放")
         acquired = time.perf_counter()
         phase, throttle = self._plan(frame, motion) if not reason else ("safe-stop", 0.)
         if self._steps + 1 >= MAX_STEPS and phase != "stopped":
@@ -221,27 +278,52 @@ class EmergencyStop:
             "brakeDistanceM": (stop[1] if stop else self._distance) - self._trigger[2] if self._trigger else None,
             "stopFrame": stop[0] if stop else None, "requestedBrake": demand,
             "modelPressureKPa": modeled["modelPressureKPa"] if modeled else None, "confirmedControl": None}
+        if start_check:
+            observation["startCheck"] = start_check
         end = time.perf_counter()
         return {"control": control, "observation": {"frame": frame, "simulationTime": sim,
                 "emergencyStop": observation}, "timing": {"acquisitionMs": (acquired-start)*1000,
                 "decisionMs": (end-acquired)*1000, "totalMs": (end-start)*1000}}
 
-    def control_readback(self, requested):
+    def control_readback(self, requested, *, neutral=False):
+        self._last_control = None
         try:
             native = self._ego.get_control()
             actual = {key: getattr(native, key) for key in ("throttle", "brake", "steer")}
             if all(_finite(v) for v in actual.values()):
+                self._last_control = {**actual, **{k: getattr(native, k, None) for k in
+                                      ("gear", "reverse", "hand_brake", "manual_gear_shift")}}
                 return actual, (native.reverse is False and native.hand_brake is False
+                                and self._last_control["manual_gear_shift"] is neutral
+                                and (not neutral or self._last_control["gear"] == 0)
                                 and all(abs(actual[k] - v) <= 1e-5 for k, v in requested.items()))
         except (RuntimeError, AttributeError):
-            pass
+            return None, False
         return None, False
+
+    def require_holding_brake(self, requested, *, neutral=False):
+        if not self.control_readback(requested, neutral=neutral)[1]:
+            error = ExecutionError("brake_control_unconfirmed", "准备阶段的制动保持回读未确认")
+            error.preparation = preparation_detail(
+                "neutralControl" if neutral else "holdingControl",
+                {**requested, "hand_brake": False, "manual_gear_shift": neutral, "reverse": False,
+                 **({"gear": 0} if neutral else {})},
+                self._last_control, "核对行车制动、驻车制动、换挡模式和倒挡控制回读")
+            raise error
+        self._neutral_pending = neutral
+
+    def can_request_neutral(self, row, brake):
+        motion = _motion(row)
+        return (self.neutral_before_write and motion is not None and motion["speedMps"] < STOP_SPEED
+                and self._ego.is_active is True and self.control_readback(brake)[1])
 
     def confirm_control(self, step):
         """Match the native F+1 control to F without manufacturing missing data."""
         row = step["observation"]["emergencyStop"]
         row["confirmedControl"], matched = self.control_readback(step["control"])
         if matched:
+            if not self._launched and row["confirmedControl"]["throttle"] > 0:
+                self._launch_frames += 1
             return
         self.terminal = True
-        row.update(phase="safe-stop", reason="native-control-unconfirmed")
+        row.update(phase="safe-stop", reason="native-control-unconfirmed", controlMismatch=self._last_control)

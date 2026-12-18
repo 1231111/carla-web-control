@@ -17,7 +17,7 @@ import threading
 import time
 
 from .execution_kernel import ExecutionError, ExecutionNotApplied, ExecutionRolledBack
-from .emergency_stop import EmergencyStop, RUNTIME as BRAKE_TRIAL_RUNTIME
+from .emergency_stop import EmergencyStop, RUNTIME as BRAKE_TRIAL_RUNTIME, preparation_detail
 from .native_dynamics import prepare_dynamics
 from .simulation_runtime import SimulationRuntime, compile_scene
 from .sensor_fault import prepare_fault
@@ -38,6 +38,7 @@ DT = .05
 RECORDED_FRAME_SCHEMA = "aw-hil.carla-run-frame/1"
 RAW_ARCHIVE_STOP_BUDGET_SECONDS = .75
 FULL_BRAKE = {"throttle": 0., "steer": 0., "brake": 1.}
+NEUTRAL_BRAKE = {**FULL_BRAKE, "gear": 0, "manual_gear_shift": True}
 logger = logging.getLogger(__name__)
 
 
@@ -490,10 +491,11 @@ class CarlaRuntimeProvider:
                     self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
                     return self._simulation.clock.advance(*_clock(before_snap))
 
-                def preparation_frame():
+                def preparation_frame(*, neutral=False):
                     old_frame, old_sim = _clock(world.get_snapshot())
                     mass_guard()
-                    self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
+                    control = NEUTRAL_BRAKE if neutral else FULL_BRAKE
+                    self._simulation.scheduler.dispatch([(ego, self._control_factory(**control))])
                     mass_guard()
                     snapshot = self._simulation.clock.advance(old_frame, old_sim)
                     advanced = snapshot.frame
@@ -501,8 +503,8 @@ class CarlaRuntimeProvider:
                     if (type(advanced) is not int or advanced != now_frame or old_frame + 1 != now_frame
                             or abs(now_sim - old_sim - DT) > 1e-6 or snapshot.find(ego.id) is None):
                         raise ExecutionError("invalid_preparation_tick", "Unexpected native preparation frame")
-                    if trial and not trial.control_readback(FULL_BRAKE)[1]:
-                        raise ExecutionError("brake_control_unconfirmed", "Native holding brake not confirmed")
+                    if trial:
+                        trial.require_holding_brake(FULL_BRAKE, neutral=neutral)
                     return now_frame, now_sim
                 if action == "initialize":
                     required = {"mode", "snapshot", "snapshotHash", "algorithmSnapshot", "controlPolicy"}
@@ -617,7 +619,8 @@ class CarlaRuntimeProvider:
                             result["emergencyStopPreparation"] = trial.prepare(mass_guard, preparation_frame, read_ego)
                         if mass:
                             mass_guard()
-                            self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
+                            if not trial or not trial.neutral_before_write:
+                                self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
                             result["dynamicsReceipt"] = mass.apply(ego, mass_guard, preparation_frame)
                         if trial:
                             trial.check_parked(read_ego()[2], at_start=True)
@@ -654,8 +657,7 @@ class CarlaRuntimeProvider:
                                 restored = mass.restore(ego, mass_guard, preparation_frame, rollback=True)
                             if trial:
                                 trial.rollback(mass_guard, preparation_frame, read_ego)
-                                if not trial.control_readback(FULL_BRAKE)[1]:
-                                    raise RuntimeError("Cannot release without confirming the holding brake")
+                                trial.require_holding_brake(FULL_BRAKE)
                             if self._participants is not None:
                                 self._participants.traffic_clock(world, False, lambda: self._guard(binding, guard, ticket))
                             mass_guard()
@@ -667,10 +669,20 @@ class CarlaRuntimeProvider:
                             raise ExecutionError("dynamics_restore_unconfirmed", "Vehicle or world rollback is unconfirmed") from recovery
                         self._saved_settings = self._world = self._ego = self._binding = self._simulation = None
                         wrote = False
-                        if restored is None:
-                            raise ExecutionNotApplied("brake_preparation_rolled_back",
-                                                      "Brake trial failed its guarded preparation checks") from failure
-                        raise ExecutionRolledBack(restored) from failure
+                        if not trial:
+                            raise ExecutionRolledBack(restored) from failure
+                        # Compensation proves the prior state, not why admission
+                        # failed. Preserve both facts for the command receipt.
+                        detail = getattr(failure, "preparation", None)
+                        if not detail:
+                            detail = preparation_detail(
+                                "preparation", "confirmed", getattr(failure, "code", type(failure).__name__),
+                                "核对准备帧、制动回读及动力学应用回执")
+                        rejection = (ExecutionRolledBack(restored) if restored is not None else
+                                     ExecutionNotApplied("brake_preparation_rolled_back",
+                                                         "制动试验准备失败，原车与时钟已回滚"))
+                        rejection.preparation = detail
+                        raise rejection from failure
                     self._mass = mass
                     self._last_frame, self._last_sim, self._phase = frame, sim, "READY"
                     self._baseline = baseline
@@ -870,6 +882,13 @@ class CarlaRuntimeProvider:
                         try:
                             if self._collision_evidence is not None:
                                 self._collision_evidence.restore_async()
+                            # A stop may interrupt a moving vehicle. Never request
+                            # neutral unless already stationary with confirmed brakes.
+                            # No extra tick is permitted here: only the two automatic
+                            # post-write controls are confirmed during restoration.
+                            if trial and trial.can_request_neutral(read_ego()[2], FULL_BRAKE):
+                                mass_guard()
+                                simulation.scheduler.dispatch([(ego, self._control_factory(**NEUTRAL_BRAKE))])
                             restored = self._mass.restore(ego, mass_guard, preparation_frame)
                             # ApplyPhysicsControl may recreate a drivetrain.
                             self._guard(binding, guard, ticket)

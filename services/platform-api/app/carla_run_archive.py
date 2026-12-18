@@ -18,6 +18,7 @@ from .sensor_fault_evidence import bound_fault_plan, fault_coverage
 from .run_traffic import (bound_traffic_plan, participant_view, traffic_coverage, validate_cleanup,
                           validate_frame, validate_preparation)
 from .carla_wal import FrameWal, read_wal
+from . import emergency_stop
 from .carla_adapter import carla_to_sim_xy, carla_yaw_to_sim_deg
 from .carla_collision_evidence import native_collision_count, project_collision_evidence, valid_collision_sensor_id, validate_collision_evidence
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage, raw_sensor_samples, validate_raw_sensor_summary
@@ -460,13 +461,14 @@ class CarlaRunArchive:
         checkpoint_timing.mark("appendComplete")
 
     def finish(self, terminal_reason, created_at, *, raw_sensor_archive=None, raw_sensor_archive_error=None,
-               collision_evidence=None, dynamics_receipts=None, traffic_cleanup=None):
+               collision_evidence=None, dynamics_receipts=None, traffic_cleanup=None, brake_termination=None):
         checkpoint_timing.mark_stop("archiveDispatch")
         if self.setup_failed:
             raise OSError("CARLA WAL was never bound to this Run")
         try:
             result = self._record_stop(terminal_reason, created_at, raw_sensor_archive,
-                                       raw_sensor_archive_error, collision_evidence, dynamics_receipts, traffic_cleanup)
+                                       raw_sensor_archive_error, collision_evidence, dynamics_receipts, traffic_cleanup,
+                                       brake_termination)
         finally:
             # Record the confirmed stop independently, even if the last
             # background sync fails. Never publish ahead of the final sync.
@@ -477,7 +479,7 @@ class CarlaRunArchive:
         return result
 
     def _record_stop(self, terminal_reason, created_at, raw_sensor_archive, raw_sensor_archive_error,
-                     collision_evidence, dynamics_receipts, traffic_cleanup):
+                     collision_evidence, dynamics_receipts, traffic_cleanup, brake_termination=None):
         manifest = self.directory / "manifest.json"
         manifest_exists = manifest.exists()
         if not manifest_exists and self._manifest_bound:
@@ -490,6 +492,8 @@ class CarlaRunArchive:
         if not marker.exists():
             terminal = {"end": self.last_step, "truncated": self.truncated,
                         "terminalReason": terminal_reason, "createdAt": created_at}
+            if brake_termination is not None:
+                terminal["brakeTermination"] = brake_termination
             if validate_receipts(self.snapshot, dynamics_receipts, start=self.header["start"],
                                  end=self.last_step, traffic_cleanup=traffic_cleanup):
                 terminal["dynamicsReceipts"] = copy.deepcopy(dynamics_receipts)
@@ -577,7 +581,12 @@ def _verify_existing_archive(archive, header, end):
     if not isinstance(recording, dict):
         raise ValueError("CARLA replay recording is invalid")
     collision = recording.get("collisionEvidence")
-    if (archive.get("engine") != "carla" or archive.get("terminalState") != "STOPPED"
+    terminal_states = ("STOPPED",)
+    if "brakeTermination" in recording:
+        if not emergency_stop.plan(archive.get("simulationSnapshot")) or not isinstance(recording["brakeTermination"], dict):
+            raise ValueError("unbound brake termination")
+        terminal_states = ("COMPLETED", "FAILED", "STOPPED")
+    if (archive.get("engine") != "carla" or archive.get("terminalState") not in terminal_states
             or recording.get("schemaVersion") != FRAME_SCHEMA or recording.get("source") != "carla-gateway"
             or any(archive.get(k) != header[k] for k in ("runId", "recordId", "snapshotHash"))
             or any(recording.get(k) != header[k] for k in (
@@ -635,7 +644,7 @@ def _verify_existing_archive(archive, header, end):
     return evidence
 
 
-def task_replay_summary(archive):
+def _evidence_summary(archive):
     """Recover a confirmed stop. A valid partial replay is never full task evidence."""
     snapshot = archive["simulationSnapshot"]
     components = snapshot["components"]
@@ -680,6 +689,14 @@ def task_replay_summary(archive):
             "runId": archive["runId"], "state": archive["terminalState"], "scenarioId": archive["scenarioId"],
             "dataStatus": "complete" if complete else "incomplete", "frames": archive["frameCount"],
             "simulationTime": duration, "collisions": collisions, "nearMisses": None}
+
+
+def task_replay_summary(archive):
+    summary = _evidence_summary(archive)
+    if ("brakeTermination" in archive["recording"]
+            and emergency_stop.terminal_state(archive, summary) != summary["state"]):
+        raise ValueError("brake terminal state differs from recorded evidence")
+    return summary
 
 
 def _wal_records(directory, header, seal):
@@ -767,6 +784,7 @@ def _publish(store, directory: Path):
             clocks = {frame: row["recordedFrame"]["simulationTime"] for frame, row in evidence.items()}
             collision, events = project_collision_evidence(collision_summary, clocks, start)
         if (any(archive.get(k) != terminal[k] for k in ("createdAt", "terminalReason", "truncated"))
+                or recording.get("brakeTermination") != terminal.get("brakeTermination")
                 or recording.get("walSeal") != terminal.get("walSeal")
                 or recording.get("dynamicsReceipts") != dynamics
                 or recording.get("trafficCleanup") != terminal.get("trafficCleanup")
@@ -775,6 +793,8 @@ def _publish(store, directory: Path):
                 or recording.get("collisionEvidence") != collision or archive.get("events") != events
                 or recording.get("collisionEvidenceError") != collision_error):
             raise ValueError("CARLA replay differs from durable stop evidence")
+        if "brakeTermination" in recording:
+            task_replay_summary(archive)
         # A crash during cleanup may leave only part of the journal. Never
         # discard a surviving receipt in favour of a conflicting public file.
         paths = sorted(directory.glob("frame-*.json"))
@@ -877,6 +897,9 @@ def _publish(store, directory: Path):
             recording["rawSensorArchiveError"] = raw_error
         if raw_summary is not None or raw_error:
             recording["rawSensorCoverage"] = raw_sensor_coverage(recording)
+        if "brakeTermination" in terminal:
+            recording["brakeTermination"] = terminal["brakeTermination"]
+            archive["terminalState"] = emergency_stop.terminal_state(archive, _evidence_summary(archive))
         checkpoint_timing.mark_stop("assembleReplay")
         store.save(archive)
         published = store.load(run_id)

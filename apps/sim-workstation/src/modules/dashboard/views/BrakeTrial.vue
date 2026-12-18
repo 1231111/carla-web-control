@@ -18,8 +18,38 @@ const selectedProject = ref(''), dynamicsBinding = ref<DynamicsBinding | null>(n
 const baseline = computed(() => typeof route.query.baselineRunId === 'string' ? route.query.baselineRunId : null)
 const run = ref<RunRecord | null>(null), report = ref<BrakeReportData | null>(null)
 const phase = ref('准备专用试验场'), error = ref(''), busy = ref(false), loaded = ref(false)
-const canStart = computed(() => loaded.value && !!selectedProject.value && !!ruleId.value && !!dynamicsBinding.value && !busy.value && !props.locked)
+const polling = ref(false)
+let operation = 0
+const uncertain = computed(() => !!(run.value?.gatewayOutcomeUnknown || run.value?.gatewayExecution?.pending))
+const lease = computed(() => run.value?.gatewayExecution?.lease)
+const releasable = computed(() => !uncertain.value && ['LEASED', 'STOPPED'].includes(lease.value?.phase ?? ''))
+const canStop = computed(() => !uncertain.value && !releasable.value && !!lease.value &&
+  ['READY', 'RUNNING', 'PAUSED', 'FAILED', 'STOPPING'].includes(run.value?.state ?? ''))
+const canStart = computed(() => loaded.value && !!selectedProject.value && !!ruleId.value && !!dynamicsBinding.value &&
+  !busy.value && !props.locked && !lease.value && !uncertain.value)
 function setBusy(value: boolean) { busy.value = value; emit('busy', value) }
+async function refreshFailure(cause: unknown) {
+  error.value = cause instanceof Error ? cause.message : String(cause)
+  if (!run.value) return
+  try { run.value = await api.getGatewayRun(run.value.id) }
+  catch (e) {
+    run.value.gatewayOutcomeUnknown = true
+    error.value += '。运行记录暂不可读，禁止重发。' + String(e)
+  }
+}
+async function previousTrial() {
+  try {
+    const { runRecord } = await api.getGatewayEngineStatus()
+    const task = runRecord?.simulationSnapshot?.components.task?.value as
+      { executionConfig?: { brakeTest?: { schemaVersion?: string } } } | undefined
+    const planned = task?.executionConfig?.brakeTest?.schemaVersion === 'aw-hil.stop-test/1'
+    if (!run.value && runRecord && (planned || runRecord.brakeLoop || runRecord.emergencyStopPreparation) &&
+        (runRecord.gatewayOutcomeUnknown || runRecord.gatewayExecution?.lease)) {
+      run.value = runRecord
+      phase.value = '已找到未释放的制动试验，请核对原运行记录'
+    }
+  } catch (e) { error.value = '无法核对原运行记录。' + String(e) }
+}
 async function loadCatalog() {
   try {
     const [p, r, rules] = await Promise.all([api.listProjects(), api.listResources('vehicle'), api.listEvaluationRules()])
@@ -40,29 +70,56 @@ async function createRun() {
     phase.value = '初始化并核对动力学回读'
     run.value = await api.initializeGatewayRun(run.value.id)
     phase.value = '等待操作员明确启动'
-  } catch (e) { error.value = e instanceof Error ? e.message : String(e) } finally { setBusy(false) }
+  } catch (e) { await refreshFailure(e) } finally { setBusy(false) }
 }
 async function start() {
-  if (!run.value || run.value.state !== 'READY' || props.locked) return
+  if (!run.value || run.value.state !== 'READY' || props.locked || uncertain.value || run.value.gatewayExecution?.recoveryOnly) return
+  const current = ++operation
   setBusy(true); error.value = ''; phase.value = '制动工况运行中'
   try {
     run.value = await api.brakeTrialAction(run.value.id, 'emergency-stop')
+    polling.value = true
     for (let i = 0; i < 180; i++) {
-      await new Promise(resolve => setTimeout(resolve, 500)); run.value = await api.getGatewayRun(run.value.id)
-      if (run.value.brakeLoop?.finishedAt || ['STOPPED', 'FAILED'].includes(run.value.state)) break
+      await new Promise(resolve => setTimeout(resolve, 500))
+      if (current !== operation) return
+      const observed = await api.getGatewayRun(run.value.id)
+      if (current !== operation) return
+      run.value = observed
+      if (run.value.brakeLoop ? run.value.brakeLoop.finishedAt : ['STOPPED', 'COMPLETED', 'FAILED'].includes(run.value.state)) break
     }
+    polling.value = false
+    if (uncertain.value || !releasable.value) throw new Error(run.value.brakeLoop?.lastError || '制动结束未确认，请核对回执')
     const evaluations = (await api.listEvaluations({ runId: run.value.runId || undefined })).evaluations
     report.value = evaluations.find(item => item.runId === run.value?.runId)?.emergencyStop || null
     if (!report.value) throw new Error('运行结束但未找到制动报告')
-    phase.value = '工况完成，报告已生成'
-    await api.releaseGatewayRun(run.value.id)
-  } catch (e) { error.value = e instanceof Error ? e.message : String(e) } finally { setBusy(false) }
+    phase.value = report.value.status === 'completed' ? '工况完成，报告已生成' : '工况未完成，请查看报告中的原因'
+    run.value = await api.releaseGatewayRun(run.value.id)
+  } catch (e) {
+    if (current === operation) {
+      polling.value = false
+      await refreshFailure(e)
+    }
+  } finally {
+    if (current === operation) setBusy(false)
+  }
 }
-async function abort() {
-  if (!run.value || !['RUNNING', 'STOPPING'].includes(run.value.state)) return
-  setBusy(true); try { run.value = await api.brakeTrialAction(run.value.id, 'abort-stop-test') } catch (e) { error.value = e instanceof Error ? e.message : String(e) } finally { setBusy(false) }
+async function recover(action: 'reconcile' | 'stop' | 'release') {
+  if (!run.value || props.locked || (busy.value && !(polling.value && action === 'stop' && canStop.value))) return
+  // A stop supersedes observation. A late GET must not overwrite its receipt.
+  operation++
+  polling.value = false
+  const id = run.value.id
+  setBusy(true)
+  error.value = ''
+  try {
+    if (action === 'reconcile' && uncertain.value) run.value = await api.reconcileGatewayRun(id)
+    else if (action === 'stop' && canStop.value) run.value = await api.brakeTrialAction(id, 'abort-stop-test')
+    else if (action === 'release' && releasable.value) run.value = await api.releaseGatewayRun(id)
+    phase.value = lease.value ? '请核对当前控制权状态' : '本次控制权已释放'
+  } catch (e) { await refreshFailure(e) } finally { setBusy(false) }
 }
 onMounted(loadCatalog)
+onMounted(previousTrial)
 </script>
 <template>
   <section class="trial" data-testid="brake-trial" :data-locked="props.locked || undefined">
@@ -76,10 +133,13 @@ onMounted(loadCatalog)
     </div>
     <p v-if="baseline" class="hint">将以 Run {{ baseline }} 作为复测基准。</p>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="run?.gatewayError" class="error" role="alert">{{ run.gatewayError.reason }} · 请求 {{ run.gatewayError.requestId }} · 代次 {{ run.gatewayError.fence }} · {{ run.gatewayError.nextAction }}</p>
     <div class="actions">
       <button type="button" :disabled="!canStart" @click="createRun">{{ run ? '重新创建任务' : '创建并初始化' }}</button>
-      <button type="button" :disabled="!run || run.state !== 'READY' || busy" @click="start">明确启动制动测试</button>
-      <button type="button" :disabled="!run || !['RUNNING','STOPPING'].includes(run.state) || busy" @click="abort">安全停止</button>
+      <button type="button" :disabled="!run || run.state !== 'READY' || busy || locked || uncertain || run.gatewayExecution?.recoveryOnly" @click="start">明确启动制动测试</button>
+      <button v-if="uncertain" type="button" data-testid="trial-reconcile" :disabled="busy || locked" @click="recover('reconcile')">只读对账</button>
+      <button type="button" data-testid="trial-stop" :disabled="!canStop || (busy && !polling) || locked" @click="recover('stop')">安全停止</button>
+      <button v-if="releasable" type="button" data-testid="trial-release" :disabled="busy || locked" @click="recover('release')">释放控制权</button>
     </div>
     <DynamicsEvidence v-if="run?.dynamicsReport || run?.gatewayExecution?.dynamicsReport || run?.dynamicsEvidence || run?.gatewayExecution?.dynamicsEvidence || run?.gatewayExecution?.dynamicsReceipts"
       :evidence="run.dynamicsReport ?? run.gatewayExecution?.dynamicsReport ?? run.dynamicsEvidence ?? run.gatewayExecution?.dynamicsEvidence"

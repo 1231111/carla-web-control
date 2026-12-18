@@ -57,6 +57,7 @@ export interface AlgorithmWalStatus {
 
 /** P13：Run 记录（绑定不可变快照；供 P14/P15 复用状态历史）。 */
 export interface RunRecord {
+  gatewayError?: { code: string; reason: string; requestId: string | null; fence: number | null; nextAction: string }
   emergencyStopPreparation?: Record<string, unknown>
   brakeLoop?: { state: string; completedSteps: number; maxSteps: number; finishedAt: number | null; lastError?: string | null }
   brakeProgress?: { phase: string; reason?: string | null; speedMps?: number; distanceM?: number }
@@ -79,6 +80,7 @@ export interface RunRecord {
   dynamicsReport?: DynamicsReport;
   dynamicsReceipts?: MassReceipts;
   gatewayExecution?: {
+    recoveryOnly?: boolean
     trafficPreparation?: TrafficPreparation
     trafficFrame?: TrafficFrame
     trafficCleanup?: TrafficCleanup
@@ -425,6 +427,7 @@ export interface EvaluateInput { ruleVersion?: string; required?: string[]; eval
 export interface TaskEvaluationSummary {
   taskId: string; verdict: EvaluationVerdict;
   runs: { runId: string; evaluationId: string | null; verdict: EvaluationVerdict;
+    brakeStatus?: import('./modules/dashboard/models/brakeReport').BrakeReportData['status'];
     counts: { passed: number; failed: number; inconclusive: number } | null;
     ruleVersion: string | null; createdAt: string | null }[];
   evaluatedRuns: number; totalRuns: number;

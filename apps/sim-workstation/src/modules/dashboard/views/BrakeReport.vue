@@ -6,6 +6,8 @@ import {
   type BrakeReportData, type CurveKey,
 } from '../models/brakeReport'
 import DynamicsEvidence from '../../resource-library/views/DynamicsEvidence.vue'
+import { brakeStatusLabel } from '../models/brakeReport'
+import { ruleText, verdictLabel } from '../../evaluation/stores/evaluation'
 
 const props = defineProps<{ report: BrakeReportData }>()
 const router = inject(routerKey, null)
@@ -55,8 +57,23 @@ function download(kind: 'csv' | 'json') {
     <header>
       <strong>60 km/h 紧急制动</strong>
       <span v-if="record" class="done">仿真工况已完成 · CARLA {{ record.engine }} · {{ record.frames }} 帧</span>
+      <span v-else-if="report.status === 'failed' || report.status === 'cancelled'" class="warning" role="alert">
+        {{ brakeStatusLabel[report.status] }} · {{ report.reason }}
+      </span>
       <span v-else class="warning" role="alert">工况未完成 · {{ report.reason || '缺少有效帧或控制回读' }}</span>
     </header>
+    <div v-if="report.generalAssessment?.applicability === 'reference-only'" class="values">
+      <p>通用评测仅供参考 · {{ report.generalAssessment.ruleVersion }} · {{ verdictLabel(report.generalAssessment.verdict) }}</p>
+      <table v-if="report.generalAssessment.violations.length">
+        <thead><tr><th>通用规则未通过项</th><th>实测值</th><th>规则要求</th></tr></thead>
+        <tbody>
+          <tr v-for="m in report.generalAssessment.violations" :key="m.metricId">
+            <td>{{ m.name }}</td><td>{{ m.value ?? '—' }} {{ m.unit }}</td>
+            <td>{{ ruleText(m.rule, m.threshold, m.unit) }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <p class="warning">缺少独立实车对照数据，无法判定实车精度。内置控制器的结果仅用于仿真诊断。</p>
     <div v-if="record && plot" class="analysis">
       <div class="values">

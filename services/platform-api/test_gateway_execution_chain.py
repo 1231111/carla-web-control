@@ -219,6 +219,94 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertFalse(record["executionReady"])
 
 
+    async def test_p01_advance_reuses_verified_lease_without_per_frame_renewals(self):
+        record = await self.initialized()
+        await self.manager.start_run({})
+        for _ in range(8):
+            await self.manager.gateway_action("advance")
+        self.assertEqual(self.service.status()["requestCount"], 2)  # acquire + start
+        self.service.kernel._lease["expiresMono"] = self.service.kernel._mono() + 4
+        await self.manager.gateway_action("advance")
+        self.assertEqual(self.service.status()["requestCount"], 3)
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+
+    async def test_p02_lease_capacity_is_a_definite_refusal_not_an_unknown_write(self):
+        record = await self.initialized()
+        self.service._capacity = 2  # acquire already consumed the only non-release slot
+        with self.assertRaises(HTTPException) as error:
+            await self.manager.start_run({})
+        self.assertIn("request_capacity", str(error.exception.detail))
+        self.assertIn("未受理", str(error.exception.detail))
+        self.assertIsNone(record["gatewayExecution"]["pending"])
+        self.assertFalse(record.get("gatewayOutcomeUnknown"))
+        self.assertEqual(record["state"], "FAILED")
+        self.assertTrue(record["failureReport"]["gatewayError"]["requestId"])
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
+        self.assertIsNone(self.service.status()["lease"])
+
+    async def test_p02_receipt_absence_is_not_protocol_failure(self):
+        from app.engine_gateway import EngineGatewayError
+        from uuid import uuid4
+        for query in ("lease-request", "receipt"):
+            ident = str(uuid4())
+            with self.assertRaises(EngineGatewayError) as error:
+                await self.client.execute_request("GET", f"/api/engine/execution/{query}/{ident}")
+            self.assertEqual(error.exception.reason, "receipt_not_found")
+            self.assertIn(ident, str(error.exception))
+            self.assertIn("回执", str(error.exception))
+
+    async def test_p03_unknown_renewal_missing_receipt_requires_guarded_stop_only(self):
+        record = await self.initialized()
+        await self.manager.start_run({})
+        self.service.kernel._lease["expiresMono"] = self.service.kernel._mono() + 4
+        dispatch = self.wire.dispatch
+        async def disconnect_before_admission(payload, reader):
+            if payload.startswith(b"POST /api/engine/execution/lease/renew "):
+                reader.feed_eof()
+                return
+            await dispatch(payload, reader)
+        with patch.object(self.wire, "dispatch", side_effect=disconnect_before_admission):
+            with self.assertRaises(HTTPException) as error:
+                await self.manager.gateway_action("advance")
+        self.assertIn("gateway_outcome_unknown", str(error.exception.detail))
+        self.assertTrue(record["gatewayOutcomeUnknown"])
+        pending = record["gatewayExecution"]["pending"]["request"]["requestId"]
+        with self.assertRaises(HTTPException):
+            await self.manager.stop_run()
+        await self.manager.reconcile_gateway(record["id"])
+        self.assertTrue(record["gatewayExecution"]["recoveryOnly"])
+        self.assertEqual(record["gatewayExecution"]["reconcileRenewId"], pending)
+        self.assertEqual(record["state"], "FAILED")
+        with self.assertRaises(HTTPException):
+            await self.manager.gateway_action("advance")
+        await self.manager.stop_run()
+        await self.manager.stop_run()
+        self.assertEqual(record["state"], "FAILED")
+        self.assertEqual(record["failureReport"]["recoveryStatus"], "restored")
+        self.assertFalse(record["failureReport"]["productionAccepted"])
+        await self.manager.release_gateway(record["id"])
+        await self.manager.release_gateway(record["id"])
+        self.assertIsNone(self.service.status()["lease"])
+        self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+
+    async def test_p03_renewal_response_loss_reconciles_once_and_does_not_grant_drive(self):
+        record = await self.initialized()
+        self.wire.lose = "/api/engine/execution/lease/renew"
+        with self.assertRaises(HTTPException):
+            await self.manager.start_run({})
+        self.assertTrue(record["gatewayOutcomeUnknown"])
+        await self.manager.reconcile_gateway(record["id"])
+        self.assertEqual(record["state"], "FAILED")
+        self.assertEqual(self.service.status()["requestCount"], 2)
+        self.assertFalse(record["gatewayOutcomeUnknown"])
+        self.assertEqual(self.provider_calls, ["initialize"])
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
+
     async def test_expired_lease_after_initialize_recovers_stop_release_and_terminal_report(self):
         record = await self.initialized()
         self.manager._stop_lease_keepalive()
@@ -230,7 +318,8 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertIn("failureReport", record)
         self.assertEqual(self.provider_calls, ["initialize"])  # no driving after expiry
         await self.manager.stop_run()  # restricted recovery: restore + release path
-        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(record["state"], "FAILED")
+        self.assertEqual(kernel.snapshot()["lease"]["phase"], "STOPPED")
         self.assertEqual(record["failureReport"]["recoveryStatus"], "restored")
         self.assertEqual(self.provider_calls, ["initialize", "stop"])
         await self.manager.stop_run()  # idempotent retry, no second provider write
@@ -276,8 +365,155 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         self.assertIn("failureReport", record)
         self.assertEqual(self.provider_calls, ["initialize", "start"])
         await self.manager.stop_run()
-        self.assertEqual(record["state"], "STOPPED")
+        self.assertEqual(record["state"], "FAILED")
+        self.assertEqual(record["failureReport"]["recoveryStatus"], "restored")
+        self.assertEqual(self.service.kernel.snapshot()["lease"]["phase"], "STOPPED")
         self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+
+    async def test_p03_missing_renewal_never_bypasses_identity_or_inflight_guards(self):
+        record = await self.initialized()
+        state = record["gatewayExecution"]
+        state["recoveryOnly"] = True
+        lease = state["lease"]
+        source = self.session["source"]
+        for obj, key, wrong in ((lease, "leaseId", record["id"]), (lease, "fence", lease["fence"] + 1),
+                                (source, "worldId", "999"), (source, "egoId", source["egoId"] + 1)):
+            with self.subTest(key=key), patch.dict(obj, {key: wrong}):
+                with self.assertRaises(HTTPException) as exc:
+                    await self.manager.stop_run()
+                self.assertIn(key, str(exc.exception.detail))
+                self.assertIn("期望", str(exc.exception.detail))
+                self.assertIn("实测", str(exc.exception.detail))
+                self.assertEqual(self.provider_calls, ["initialize"])
+        status = self.service.status()
+        with patch.object(self.service, "status", return_value={**status, "inFlight": True}):
+            with self.assertRaisesRegex(HTTPException, "inFlight"):
+                await self.manager.stop_run()
+        self.assertEqual(self.provider_calls, ["initialize"])
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+
+    async def test_p03_management_restart_during_renew_and_stop_is_recovery_only(self):
+        record = await self.initialized()
+        self.manager._stop_lease_keepalive()
+        self.wire.lose = "/api/engine/execution/lease/renew"
+        with self.assertRaises(HTTPException):
+            await self.manager.start_run({})
+        recovered = main.EngineManager()
+        recovered.restore_gateway_checkpoint()
+        self.assertEqual(recovered.run_record["id"], record["id"])
+        with self.assertRaises(HTTPException):
+            await recovered.start_run({})
+        await recovered.reconcile_gateway(record["id"])
+        self.wire.lose = "/api/engine/execution/command"
+        with self.assertRaises(HTTPException):
+            await recovered.stop_run()
+        final = main.EngineManager()
+        final.restore_gateway_checkpoint()
+        await final.reconcile_gateway(record["id"])
+        self.assertEqual(final.run_record["state"], "FAILED")
+        self.assertEqual(final.run_record["failureReport"]["recoveryStatus"], "restored")
+        self.assertFalse(final.run_record["failureReport"]["leaseReleased"])
+        self.wire.lose = "/api/engine/execution/lease/release"
+        with self.assertRaises(HTTPException):
+            await final.release_gateway(record["id"])
+        self.assertFalse(final.run_record["failureReport"]["leaseReleased"])
+        await final.reconcile_gateway(record["id"])
+        self.assertTrue(final.run_record["failureReport"]["leaseReleased"])
+        await final.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
+        check = main.EngineManager()
+        check.restore_gateway_checkpoint()
+        self.assertIsNone(check.run_record)
+
+    async def test_p03_checkpoint_write_error_rejects_acquisition_before_send(self):
+        record = await self.candidate()
+        with patch("app.gateway_recovery.checkpoint", side_effect=OSError("full")):
+            with self.assertRaisesRegex(HTTPException, "checkpoint_failed"):
+                await self.manager.gateway_action("initialize")
+        self.assertEqual(record["state"], "FAILED")
+        self.assertFalse(record["failureReport"]["recoveryRequired"])
+        self.assertEqual(self.provider_calls, [])
+        self.assertIsNone(self.service.status()["lease"])
+
+    async def test_p03_restart_between_steps_recovers_clock_from_last_gateway_receipt(self):
+        record = await self.initialized()
+        await self.manager.start_run({})
+        for _ in range(3):
+            await self.manager.gateway_action("advance")
+        state = record["gatewayExecution"]
+        recovered = main.EngineManager()
+        recovered.restore_gateway_checkpoint()
+        self.assertNotEqual(recovered.run_record["gatewayExecution"]["clock"], state["clock"])
+        status = self.service.status()
+        with patch.object(self.service, "status", return_value={**status, "inFlight": True}):
+            with self.assertRaisesRegex(HTTPException, "inFlight"):
+                await recovered.reconcile_gateway(record["id"])
+        self.assertTrue(recovered.run_record["gatewayOutcomeUnknown"])
+        result = await recovered.reconcile_gateway(record["id"])
+        self.assertEqual(result["gatewayExecution"]["clock"], state["clock"])
+        self.assertEqual(result["gatewayExecution"]["lastReceipt"], state["lastReceipt"])
+        self.assertEqual(result["state"], "FAILED")
+        await recovered.stop_run()
+        await recovered.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "advance", "stop"])
+
+    async def test_p03_restart_after_lost_start_cannot_reopen_terminal_or_start_loop(self):
+        record = await self.initialized()
+        self.manager._stop_lease_keepalive()
+        self.wire.lose = "/api/engine/execution/command"
+        with self.assertRaises(HTTPException):
+            await self.manager.start_run({})
+        recovered = main.EngineManager()
+        recovered.restore_gateway_checkpoint()
+        result = await recovered.reconcile_gateway(record["id"])
+        self.assertEqual(result["state"], "FAILED")
+        self.assertEqual(result["gatewayExecution"]["confirmedPhase"], "RUNNING")
+        self.assertFalse(result["executionReady"])
+        self.assertIsNone(recovered._active_gateway_loop())
+        with self.assertRaises(HTTPException):
+            await recovered.gateway_action("advance")
+        await recovered.stop_run()
+        await recovered.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "start", "stop"])
+
+    async def test_p03_release_response_loss_reconciles_to_idempotent_release(self):
+        record = await self.initialized()
+        await self.manager.stop_run()
+        self.wire.lose = "/api/engine/execution/lease/release"
+        with self.assertRaises(HTTPException):
+            await self.manager.release_gateway(record["id"])
+        self.assertTrue(record["gatewayOutcomeUnknown"])
+        await self.manager.reconcile_gateway(record["id"])
+        self.assertTrue(record["gatewayExecution"]["released"])
+        await self.manager.release_gateway(record["id"])
+        self.assertIsNone(self.service.status()["lease"])
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
+
+    async def test_p03_late_renewal_returns_to_original_receipt_before_safe_stop(self):
+        record = await self.initialized()
+        dispatch = self.wire.dispatch
+        async def disconnect(payload, reader):
+            if payload.startswith(b"POST /api/engine/execution/lease/renew "):
+                reader.feed_eof()
+                return
+            await dispatch(payload, reader)
+        with patch.object(self.wire, "dispatch", side_effect=disconnect):
+            with self.assertRaises(HTTPException):
+                await self.manager.start_run({})
+        state = record["gatewayExecution"]
+        request = state["pending"]["request"]
+        await self.manager.reconcile_gateway(record["id"])
+        await self.client.execute_request("POST", "/api/engine/execution/lease/renew", request)
+        with self.assertRaisesRegex(HTTPException, "renew_receipt_exists"):
+            await self.manager.stop_run()
+        self.assertTrue(record["gatewayOutcomeUnknown"])
+        self.assertEqual(state["pending"]["request"], request)
+        await self.manager.reconcile_gateway(record["id"])
+        self.assertNotIn("reconcileRenewId", state)
+        await self.manager.stop_run()
+        await self.manager.release_gateway(record["id"])
+        self.assertEqual(self.provider_calls, ["initialize", "stop"])
 
     async def test_chain_lease_loss_reconciles_actual_admission_ledger(self):
         record = await self.candidate()

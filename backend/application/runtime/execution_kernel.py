@@ -160,6 +160,8 @@ class ExecutionKernel:
         self._lock = threading.RLock()
         self._lease, self._inflight, self._fence = None, None, 0
         self._receipts = {}
+        self._last_step = None
+        self._receipt_evictions = 0
         self._advances = SerialWorker("engine-execution-command")
         self._idle_deadline = None
 
@@ -218,6 +220,21 @@ class ExecutionKernel:
             _fail("invalid_ttl", "Lease TTL is outside its bounded range", 400)
         return value
 
+    def check_request_time(self, timestamp):
+        # Bound a client's contribution to the UUIDv7 replay high-water
+        # mark by the same clock-skew window as command admission.
+        if timestamp > self._wall() + self._max_deadline:
+            _fail("invalid_request", "Request ID exceeds the gateway admission clock window", 400)
+
+    def same_stop(self, previous, requested):
+        if (set(previous) != set(requested) or type(requested["fence"]) is not int
+                or requested["leaseId"] != previous["leaseId"] or requested["fence"] != previous["fence"]
+                or requested["binding"] != previous["binding"]):
+            return False
+        binding = _binding(requested["binding"])
+        _, actual = self._session()
+        return actual == {k: binding[k] for k in ("gatewayId", "source", "sensors")}
+
     def _authorized(self, lease_id, fence, *, expiry=True, action=None, invalidate_unsupported=True,
                     recovery_stop=False):
         lease = self._lease
@@ -271,7 +288,9 @@ class ExecutionKernel:
             if self._lease is not None:
                 _fail("lease_conflict", "Release the existing lease before acquiring another")
             self._fence += 1
+            self._receipt_evictions += len(self._receipts)
             self._receipts.clear()
+            self._last_step = None
             self._lease = {"leaseId": str(uuid.uuid4()), "fence": self._fence, "binding": binding,
                 "expiresMono": self._mono() + ttl, "phase": "LEASED", "invalidReason": None,
                 "lastFrame": None, "lastSimTime": None, "startSimTime": None}
@@ -281,6 +300,13 @@ class ExecutionKernel:
         ttl = self._ttl(ttl)
         with self._lock:
             lease = self._authorized(lease_id, fence)
+            # A stop submitted under the admission lock is also a barrier for
+            # renewals arriving after reconciliation. Never extend a terminal
+            # lease, or grant time to a writer whose outcome is unresolved.
+            if self._inflight is not None:
+                _fail("busy", "A command is still in flight")
+            if lease["phase"] in {"STOPPED", "UNKNOWN"}:
+                _fail("illegal_state", "Stopped or uncertain execution cannot renew")
             lease["expiresMono"] = self._mono() + ttl
             if self._idle_deadline is not None:
                 self._arm_expiry()
@@ -296,6 +322,9 @@ class ExecutionKernel:
             if lease["phase"] not in {"LEASED", "READY", "STOPPED"}:
                 _fail("stop_required", "A running or unknown execution cannot relinquish world ownership")
             if release_owner is not None:
+                _, actual = self._session()
+                if actual != {key: lease["binding"][key] for key in ("gatewayId", "source", "sensors")}:
+                    _fail("source_changed", "World or Actor identity changed before ownership release")
                 release_owner()
             self._retire_workers()
             self._lease = None
@@ -312,7 +341,9 @@ class ExecutionKernel:
                     self._inflight is not None and any(entry["receipt"]["status"] == "unknown" for entry in self._receipts.values()) or
                     (lease["remainingMs"] == 0 or lease["invalidReason"]) and lease["phase"] not in {"LEASED", "STOPPED"})
             return {"lease": lease, "inFlight": self._inflight is not None,
-                    "receiptCount": len(self._receipts), "receiptCapacity": self._capacity}
+                    "lastCommittedStep": dict(self._last_step) if lease and self._last_step else None,
+                    "receiptCount": len(self._receipts), "receiptCapacity": self._capacity,
+                    "receiptEvictions": self._receipt_evictions}
 
     def receipt(self, command_id):
         with self._lock:
@@ -396,6 +427,10 @@ class ExecutionKernel:
                                 "fence": lease["fence"], "restored": True}
                             lease["invalidReason"] = None
                         receipt.update(status="succeeded", result=deepcopy(result), code=None, completedAfterDeadline=late)
+                        # This pointer and the successful receipt share the lease lock.
+                        # A management restart must not infer steps from wall time.
+                        self._last_step = ({"commandId": body["commandId"], "action": action}
+                                           if action in ("advance", "step") else None)
                         self._inflight = None
                         if ("leaseConfirmation" not in receipt or result.get("collisionStopRequired") is True
                                 or getattr(self._provider, "algorithm_stop_required", False) is True):
@@ -422,12 +457,13 @@ class ExecutionKernel:
                         entry["receipt"].update(status="unknown" if uncertain else "rejected",
                             code=exc.code if isinstance(exc, ExecutionError) else "provider_failed")
                         preparation = getattr(exc, "preparation", None)
-                        if isinstance(exc, ExecutionNotApplied) and isinstance(preparation, dict):
+                        if isinstance(exc, (ExecutionNotApplied, ExecutionRolledBack)) and isinstance(preparation, dict):
                             try:
-                                _canonical(preparation)
-                                entry["receipt"]["result"] = {"preparation": deepcopy(preparation)}
+                                combined = {**(entry["receipt"]["result"] or {}), "preparation": deepcopy(preparation)}
+                                _canonical(combined)
+                                entry["receipt"]["result"] = combined
                             except ExecutionError:
-                                pass
+                                logging.getLogger(__name__).exception("Invalid preparation diagnostic for %s", body["commandId"])
                         if uncertain:
                             lease["phase"] = "UNKNOWN"
                         self._inflight = None
@@ -451,6 +487,9 @@ class ExecutionKernel:
             # The worker's first guard also takes this lock. Publish before it
             # can write, but never spend the stop reserve on a failed start.
             self._receipts[body["commandId"]] = entry
+            if len(self._receipts) == math.ceil(.8 * self._capacity):
+                logging.getLogger(__name__).warning("receipt ledger at 80%%: %d/%d fence=%d",
+                                                    len(self._receipts), self._capacity, self._fence)
         return self._wait(future, entry)
 
     async def _wait(self, future, entry, *, replay=None):

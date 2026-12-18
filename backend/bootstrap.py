@@ -1736,6 +1736,9 @@ async def mutation_denied_response(request, exc):
 def startup_auto_start_carla():
     global _reconnect_thread
     runtime_host.open()
+    if engine_execution_service.unreconciled_owner is not None:
+        logger.error("网关异常退出后仍有未对账的世界持有记录，禁止自动接管。请核对执行状态。")
+        return
     keyboard_control.start()
     manual_traffic_monitor.start()
     _camera_detector.start()
@@ -1904,8 +1907,13 @@ carla_runtime_provider = CarlaRuntimeProvider(
     collision_evidence=collision_evidence,
     read_collision_source=collision_source,
 )
+# One world, one active lease. A 240-step batch plus setup/stop fits
+# 256 entries, with a second batch in the 512 native receipts. Both
+# admission and command ledgers share the existing 2048 bound (4 × 512)
+# for refusals and reconciliation. Completed generations are retired.
 engine_execution_service = ExecutionService(engine_session_service.snapshot, carla_runtime_provider,
-    mutation_gate, enabled=_execution_enabled, command_capacity=2048, kernel_options={"receipt_capacity": 512})
+    mutation_gate, enabled=_execution_enabled, command_capacity=2048, kernel_options={"receipt_capacity": 512},
+    owner_file=DATA_DIR / "execution-owner.json")
 runtime_host = RuntimeHost(app, carla, mutation_gate, engine_session_service.gateway_id, CARLA_HOST, CARLA_PORT,
                            AUTO_START_CARLA, AUTO_CONNECT_CARLA)
 opendrive_loads = OpenDriveLoads(engine_session_service.snapshot,

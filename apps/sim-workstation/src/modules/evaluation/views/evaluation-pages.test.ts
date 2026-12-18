@@ -24,6 +24,29 @@ beforeEach(() => {
 afterEach(() => { document.body.innerHTML = '' })
 
 describe('测评独立页面', () => {
+  it('P1-2 紧急制动专项状态与通用规则超限并列显示，保留原阈值', async () => {
+    const item = fakeEvaluation({ verdict: 'failed', runId: 'trial', emergencyStop: {
+      runId: 'trial', controller: 'carla-emergency-stop/v1', productionAccepted: false,
+      accuracy: 'missing-independent-reference', status: 'failed', reason: '起步自检失败', curve: [],
+      generalAssessment: { applicability: 'reference-only', verdict: 'failed', ruleVersion: 'v1',
+        violations: [{ metricId: 'control.max_accel', name: '最大加速度', threshold: 3.5,
+          rule: 'le', value: 8.698, unit: 'm/s²' }] },
+    } })
+    vi.mocked(api.listEvaluations).mockResolvedValueOnce({ evaluations: [item] })
+    const wrapper = mount(ReportsView, { global: { plugins: [createPinia(), ElementPlus] } })
+    await flushPromises()
+    useEvaluationStore().selectEvaluation(item.id)
+    await flushPromises()
+    const text = wrapper.get('[data-testid="brake-report"]').text()
+    expect(text).toContain('制动专项失败')
+    expect(text).toContain('起步自检失败')
+    expect(text).toContain('通用评测仅供参考')
+    expect(text).toContain('最大加速度')
+    expect(text).toContain('8.698 m/s²')
+    expect(text).toContain('≤ 3.5 m/s²')
+    wrapper.unmount()
+  })
+
   it('保留总体结论并隔离不属于所选 Run 的制动报告', async () => {
     const item = fakeEvaluation({ runId: 'run-A', emergencyStop: {
       runId: 'run-A', controller: 'carla-emergency-stop/v1', productionAccepted: false,

@@ -1,4 +1,5 @@
 import type { DynamicsEvidenceInput, DynamicsReport, MassReceipts } from '../../resource-library/nativeMass'
+import type { EvaluationMetricResult, EvaluationVerdict } from '../../../api'
 export type BrakeSample = {
   frame: number
   t: number
@@ -38,9 +39,19 @@ export type BrakeReportData = {
   productionAccepted: false
   accuracy: 'missing-independent-reference'
   controller: 'carla-emergency-stop/v1'
+  generalAssessment?: {
+    applicability: 'reference-only'
+    verdict: Exclude<EvaluationVerdict, 'not_evaluated'>
+    ruleVersion: string
+    violations: Pick<EvaluationMetricResult, 'metricId' | 'name' | 'value' | 'unit' | 'rule' | 'threshold'>[]
+  }
   comparison?: Comparison
   curve: BrakeSample[]
-} & (Complete | { status: 'incomplete'; reason: string })
+} & (Complete | { status: 'incomplete' | 'failed' | 'cancelled'; reason: string })
+
+export const brakeStatusLabel: Record<BrakeReportData['status'], string> = {
+  completed: '制动专项完成', cancelled: '制动专项已中止', failed: '制动专项失败', incomplete: '制动专项证据不足',
+}
 
 export const retestLink = (runId: string) => ({
   path: '/', query: { baselineRunId: runId }, hash: '#brake-trial',

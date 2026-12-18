@@ -26,10 +26,12 @@ def fixture(version="0.9.16", x=20.):
     world.get_map = lambda: NS(name="OpenDriveMap", to_opendrive=lambda: TRACK)
     world.get_actors = lambda: list(env.actors)
     ego.pose = NS(location=NS(x=x, y=.5, z=.01), rotation=NS(yaw=0., pitch=0., roll=0.))
+    ego.is_active = True
     ego.speed = ego.accel = 0.
     ego.get_transform = lambda: deepcopy(ego.pose)
     ego.set_transform = lambda p: setattr(ego, "pose", deepcopy(p))
-    ego.get_control = lambda: NS(**vars(ego.controls[-1]), reverse=False, hand_brake=False)
+    ego.get_control = lambda: NS(**{"reverse": False, "hand_brake": False, "manual_gear_shift": False,
+                                    "gear": 0, **vars(ego.controls[-1])})
     native = NS(command=NS(ApplyVehicleControl=lambda actor_id, ctrl: (actor_id, ctrl)))
     env.batches = []
     def batch(commands, tick):
@@ -65,13 +67,16 @@ def running(**kwargs):
     return env
 
 
-def with_dynamics():
-    env = fixture(version="1.0", x=100.)
+def with_dynamics(env=None):
+    env = env or fixture(version="1.0", x=100.)
     env.physics = dynamics.DynamicsActor()
     env.ego.get_physics_control = env.physics.get_physics_control
     env.ego.apply_physics_control = env.physics.apply_physics_control
     scene = env.captured()["snapshot"]
-    resource = dynamics.v2_resource({"massKg": 1620., "dragCoefficient": .28})
+    params = {"massKg": 1620., "dragCoefficient": .28}
+    if env.runtime["client"].get_server_version() == "0.9.16":
+        del params["dragCoefficient"]
+    resource = dynamics.v2_resource(params)
     env.binding = {**env.bound(scene), "dynamicsResourceHash": fixtures._hash(resource)}
     env.ticket = env.gate.claim("native-platform-record")
     env.ready = env.action("initialize", {
@@ -99,6 +104,52 @@ class EmergencyStopTests(unittest.TestCase):
         self.assertEqual([r["frame"] for r in dynamics_end["preparationFrames"]], [106, 107])
         self.assertEqual((stop["frame"], stop["collisionEvidence"]["endFrame"]), (105, 105))
         self.assertFalse(env.world.settings.synchronous_mode)
+
+    def test_dynamics_write_is_armed_by_stationary_neutral_hold(self):
+        env = with_dynamics()
+        self.assertEqual(env.ready["emergencyStopPreparation"]["preparationFrames"], [101, 102])
+        neutral = vars(env.ego.controls[1])
+        self.assertEqual((neutral["brake"], neutral["gear"], neutral["manual_gear_shift"]), (1., 0, True))
+        self.assertFalse(env.ego.get_control().manual_gear_shift)
+        self.assertEqual(env.ego.get_control().brake, 1.)
+        self.assertEqual(env.ready["emergencyStopPreparation"]["neutralHoldFrame"], 102)
+        self.assertEqual(env.action("advance")["frame"], 105)
+        at_stop = len(env.ego.controls)
+        self.assertGreater(env.ego.speed, .1)
+        env.action("stop")
+        self.assertFalse(any(getattr(c, "manual_gear_shift", False) for c in env.ego.controls[at_stop:]))
+
+    def test_no_neutral_without_dynamics_or_with_legacy_engine(self):
+        for env in (running(version="1.0"), with_dynamics(fixture(version="0.9.16"))):
+            self.assertFalse(any(getattr(c, "manual_gear_shift", False) for c in env.ego.controls))
+            env.action("stop")
+
+    def test_wrong_neutral_readback_rolls_back_before_dynamics_write(self):
+        env = fixture(version="1.0")
+        native = env.ego.get_control
+        def mismatch():
+            actual = native()
+            if actual.manual_gear_shift:
+                actual.gear = 1
+            return actual
+        env.ego.get_control = mismatch
+        with self.assertRaises(ExecutionNotApplied) as failure:
+            with_dynamics(env)
+        self.assertEqual(failure.exception.preparation["checks"][0]["field"], "neutralControl")
+        self.assertFalse(env.physics.writes)
+        self.assertFalse(env.ego.get_control().manual_gear_shift)
+        self.assertFalse(env.provider.has_active_settings)
+
+    def test_stopped_restore_does_not_rely_on_unticked_control_readback(self):
+        env = with_dynamics()
+        get = env.ego.get_control
+        env.ego.get_control = lambda: NS(**{**vars(get()), "manual_gear_shift": False})
+        frame = env.world.frame
+        env.action("stop")
+        self.assertEqual(env.world.frame, frame + 2)
+        self.assertTrue(env.ego.controls[-4].manual_gear_shift)
+        self.assertFalse(env.ego.get_control().manual_gear_shift)
+        self.assertFalse(env.provider.has_active_settings)
 
     def test_drift_after_a_decision_prevents_retry_and_remains_restorable(self):
         env = with_dynamics()
@@ -255,7 +306,13 @@ class EmergencyStopTests(unittest.TestCase):
 
     def test_no_progress_is_bounded(self):
         env = running()
-        env.world.tick = lambda: fixtures.World.tick(env.world)
+        # Isolate the overall trial deadline from the earlier launch guard.
+        # The car starts moving but never attains the requested 60 km/h.
+        def crawl():
+            env.ego.speed = .2
+            env.ego.pose.location.x += DT * env.ego.speed
+            return fixtures.World.tick(env.world)
+        env.world.tick = crawl
         for _ in range(MAX_STEPS):
             point = env.action("advance")["algorithmStep"]["observation"]["emergencyStop"]
         self.assertEqual((point["phase"], point["reason"]), ("safe-stop", "step-limit"))
@@ -263,6 +320,104 @@ class EmergencyStopTests(unittest.TestCase):
         self.assertTrue(env.provider.algorithm_stop_required)
         self.assertEqual(env.ego.controls[-1].brake, 1.)
         env.action("stop")
+
+    def test_launch_requires_forward_motion_after_confirmed_throttle(self):
+        for version in ("1.0", "0.9.16"):
+            with self.subTest(sdk=version):
+                env = running(version=version, x=90.)
+                env.world.tick = lambda: fixtures.World.tick(env.world)
+                for _ in range(round(.5 / DT)):
+                    point = env.action("advance")["algorithmStep"]["observation"]["emergencyStop"]
+                    self.assertGreater(point["confirmedControl"]["throttle"], 0.)
+                    self.assertEqual(point["confirmedControl"]["brake"], 0.)
+                step = env.action("advance")["algorithmStep"]
+                point = step["observation"]["emergencyStop"]
+                self.assertEqual(point["phase"], "safe-stop")
+                self.assertIn("起步", point["reason"])
+                self.assertEqual(point["startCheck"]["observed"], 0.)
+                self.assertEqual(point["startCheck"]["requested"], {"vxMpsAbove": .1})
+                self.assertEqual(point["startCheck"]["throttleFrames"], 10)
+                self.assertEqual(point["startCheck"]["lastControl"]["throttle"], .85)
+                self.assertEqual(point["confirmedControl"], {"throttle": 0., "steer": 0., "brake": 1.})
+                self.assertIsNone(point["modelPressureKPa"])
+                self.assertTrue(env.provider.algorithm_stop_required)
+                with self.assertRaises(ExecutionNotApplied):
+                    env.action("advance")
+                env.action("stop")
+                self.assertFalse(env.provider.has_active_settings)
+                self.assertFalse(env.world.settings.synchronous_mode)
+
+    def test_launch_allows_delayed_motion_and_reuses_same_actor_for_two_trials(self):
+        env = fixture(version="1.0")
+        actor = env.ego
+        tick = env.world.tick
+        snapshot = env.captured()["snapshot"]
+        for _ in range(2):
+            env.session["clock"].update(frame=env.world.frame, simulationTime=env.world.sim)
+            env.initialize(snapshot)
+            env.action("start")
+            self.assertEqual(actor.controls[-1].brake, 1.)
+            self.assertEqual(actor.pose.location.x, 20.)
+            for index in range(MAX_STEPS):
+                env.world.tick = (lambda: fixtures.World.tick(env.world)) if index < 9 else tick
+                point = env.action("advance")["algorithmStep"]["observation"]["emergencyStop"]
+                self.assertNotEqual(point["phase"], "safe-stop")
+                if point["phase"] == "stopped":
+                    break
+            self.assertEqual(point["phase"], "stopped")
+            self.assertGreater(point["triggerSpeedMps"], 16.)
+            self.assertGreater(actor.pose.location.x, 20.)
+            env.action("stop")
+            env.gate.release(env.ticket)
+            self.assertIs(env.ego, actor)
+            self.assertFalse(env.provider.has_active_settings)
+
+    def test_preparation_diagnostic_rejects_motion_or_inactive_actor_before_writes(self):
+        for field, observed, mutate in (
+            ("speedMps", .3, lambda e: setattr(e.ego, "speed", .3)),
+            ("is_active", False, lambda e: setattr(e.ego, "is_active", False)),
+            ("collisionMonitor", False, lambda e: setattr(e.sensor, "is_listening", False)),
+        ):
+            with self.subTest(field=field):
+                env = fixture()
+                snapshot = env.captured()["snapshot"]
+                mutate(env)
+                with self.assertRaises(ExecutionNotApplied) as error:
+                    env.initialize(snapshot)
+                check = error.exception.preparation["checks"][0]
+                self.assertEqual((check["field"], check["observed"]), (field, observed))
+                self.assertTrue(check["reason"])
+                self.assertIsNotNone(check["requested"])
+                self.assertEqual((env.world.ticks, env.ego.controls, env.world.applied), (0, [], []))
+
+    def test_manual_shift_after_native_step_forces_stop_even_when_pedals_match(self):
+        env = running()
+        get = env.ego.get_control
+        env.ego.get_control = lambda: NS(**{**vars(get()), "manual_gear_shift": True})
+        point = env.action("advance")["algorithmStep"]["observation"]["emergencyStop"]
+        self.assertEqual(point["phase"], "safe-stop")
+        self.assertTrue(point["controlMismatch"]["manual_gear_shift"])
+        self.assertTrue(env.provider.algorithm_stop_required)
+        self.assertEqual(env.ego.controls[-1].brake, 1.)
+        env.action("stop")
+
+    def test_preparation_brake_mismatch_preserved_after_compensation(self):
+        env = fixture()
+        native = env.ego.get_control
+        def wrong_brake_once():
+            env.ego.get_control = native
+            return NS(**{**vars(native()), "brake": .4})
+        env.ego.get_control = wrong_brake_once
+        with self.assertRaises(ExecutionNotApplied) as failure:
+            env.initialize(env.captured()["snapshot"])
+        self.assertEqual(failure.exception.code, "brake_preparation_rolled_back")
+        detail = failure.exception.preparation["checks"][0]
+        self.assertEqual(detail["field"], "holdingControl")
+        self.assertEqual(detail["observed"]["brake"], .4)
+        self.assertEqual(detail["requested"]["brake"], 1.)
+        self.assertIn("制动", detail["reason"])
+        self.assertFalse(env.provider.has_active_settings)
+        self.assertFalse(env.world.settings.synchronous_mode)
 
     def test_rejected_reposition_restores_pose_and_existing_clock_mode(self):
         env = fixture(x=100.)
@@ -277,6 +432,11 @@ class EmergencyStopTests(unittest.TestCase):
         with self.assertRaises(ExecutionNotApplied) as failure:
             env.initialize(initial)
         self.assertEqual(failure.exception.code, "brake_preparation_rolled_back")
+        detail = failure.exception.preparation["checks"][0]
+        self.assertEqual(detail["field"], "x")
+        self.assertEqual(detail["observed"], 20.25)
+        self.assertEqual(detail["requested"], {"target": 20., "tolerance": .05})
+        self.assertIn("复位", detail["reason"])
         self.assertEqual(env.world.ticks, 3)
         self.assertEqual(env.ego.pose.location.x, 100.)
         self.assertFalse(env.provider.has_active_settings)

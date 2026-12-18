@@ -44,14 +44,18 @@ class GatewayOutcomeUnknown(EngineGatewayError):
     """An execution write may have reached its owner; never retry it blindly."""
 
     def __init__(self):
-        super().__init__("gateway_outcome_unknown", "execution request was sent but no trustworthy receipt was confirmed; use read-only reconciliation")
+        super().__init__("gateway_outcome_unknown", "写请求已发送但无可信回执，禁止重发，请先只读对账")
 
 
-class GatewayCommandCapacity(EngineGatewayError):
+class GatewayAdmissionRefused(EngineGatewayError):
+    """Only a validated response from the admission boundary can prove refusal."""
+
+
+class GatewayCommandCapacity(GatewayAdmissionRefused):
     """The command was refused before the gateway allocated an ID."""
 
     def __init__(self):
-        super().__init__("command_capacity", "gateway command ledger refused admission")
+        super().__init__("command_capacity", "命令账本已满，请求未受理，请安全停止并释放")
 
 
 class GatewayMapRejected(EngineGatewayError):
@@ -404,12 +408,16 @@ class EngineGatewayClient:
             if len(status_line) < 2 or status_line[0] not in ("HTTP/1.0", "HTTP/1.1") or not re.fullmatch(r"[0-9]{3}", status_line[1]):
                 _invalid("invalid HTTP status")
             status = int(status_line[1])
-            if status == 404 and not map_operation:
-                raise EngineGatewayError("gateway_unsupported_contract", f"gateway has no {path}; deployed backend may be older")
+            receipt_query = method == "GET" and path.startswith((
+                "/api/engine/execution/lease-request/", "/api/engine/execution/receipt/"))
+            if status == 404 and not map_operation and not receipt_query:
+                raise EngineGatewayError("gateway_unsupported_contract", f"网关未提供 {path}，请检查部署版本和契约")
             capture_rejection = path == NATIVE_CAPTURE_PATH and status in {400, 401, 409, 413, 503}
             map_rejection = map_operation and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
-            capacity_response = status == 503 and method == "POST" and path == "/api/engine/execution/command"
-            if status != 200 and not (capture_rejection or map_rejection or capacity_response):
+            admission_error = (status in (409, 503) and method == "POST" and path in {
+                "/api/engine/execution/command", "/api/engine/execution/lease",
+                "/api/engine/execution/lease/renew", "/api/engine/execution/lease/release"})
+            if status != 200 and not (capture_rejection or map_rejection or admission_error or receipt_query and status == 404):
                 raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
             headers = {}
             for line in lines[1:-2]:
@@ -428,10 +436,30 @@ class EngineGatewayClient:
                     parse_constant=lambda _: _invalid("nonfinite JSON number"))
             except (ValueError, UnicodeError, RecursionError):
                 _invalid("response is not valid bounded UTF-8 JSON")
-            if capacity_response:
-                if value == {"status": "rejected", "code": "command_capacity"}:
+            if receipt_query and status == 404:
+                identifier = path.rsplit("/", 1)[1]
+                if (isinstance(value, dict) and value.get("code") == "receipt_not_found"
+                        and value.get("requestId", identifier) == identifier):
+                    raise EngineGatewayError("receipt_not_found", f"未找到请求 {identifier} 的回执，请核对租约代次，禁止盲目重发")
+                raise EngineGatewayError("gateway_receipt_unavailable", f"请求 {identifier} 的查询响应无法核验，请人工核对网关")
+            if admission_error:
+                code = value.get("code") if isinstance(value, dict) else None
+                expected = "command_capacity" if path.endswith("/command") else "request_capacity"
+                envelope = json.loads(payload)
+                if (not isinstance(value, dict) or value.get("status") != "rejected" or
+                        not (set(value) == {"code", "status"} or
+                             set(value) == {"code", "status", "requestId", "fence", "reason", "nextAction"}
+                             and value["requestId"] == (envelope.get("commandId") or envelope.get("requestId"))
+                             and value["fence"] == envelope.get("fence")
+                             and type(value["fence"]) is type(envelope.get("fence")))):
+                    _invalid("unconfirmed gateway refusal")
+                if status == 409 and code == "receipt_expired":
+                    raise GatewayAdmissionRefused(code, "回执已超出保留窗口，禁止重放，请核对当前持有者")
+                if status != 503 or code != expected:
+                    _invalid("unconfirmed gateway refusal")
+                if expected == "command_capacity":
                     raise GatewayCommandCapacity()
-                _invalid("unconfirmed gateway command refusal")
+                raise GatewayAdmissionRefused(code, "租约账本已满，请求未受理，请安全停止并释放")
             if capture_rejection or map_rejection:
                 if (isinstance(value, dict) and set(value) == {"status", "code"} and value["status"] == "rejected"
                         and isinstance(value.get("code"), str) and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
@@ -540,7 +568,7 @@ class EngineGatewayClient:
                         execution=True, sent=sent, map_identity=map_identity, map_operation=True)
                 return await self._request(scheme, host, port, method=method, path=path, body=body, execution=True, sent=sent)
         except BaseException as exc:
-            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected, GatewayCommandCapacity)):
+            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected, GatewayAdmissionRefused)):
                 raise
             if sent["value"]:
                 raise GatewayOutcomeUnknown() from None

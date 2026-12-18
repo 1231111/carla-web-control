@@ -14,7 +14,7 @@ import uuid
 
 from fastapi import FastAPI
 
-from backend.application.runtime.execution_kernel import ExecutionError, ExecutionNotApplied, TRANSITIONS
+from backend.application.runtime.execution_kernel import ExecutionError, ExecutionNotApplied, ExecutionRolledBack, TRANSITIONS
 from backend.application.runtime.execution_service import ExecutionService
 from backend.application.runtime.mutation_gate import MutationDenied, MutationGate
 from backend.application.runtime.raw_sensor_archive import RawSensorArchive
@@ -393,6 +393,335 @@ class ExecutionServiceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(self.service.status()["receiptCount"], 1)
         self.assertEqual((await self.post("/command", self.command("stop")))["status"], "succeeded")
         self.assertEqual(self.provider.calls, ["initialize", "stop"])
+
+
+class LeaseLedgerRegressionTests(unittest.IsolatedAsyncioTestCase):
+    """Real gate, execution ledger and worker with an isolated synchronous provider."""
+    setUp = ExecutionServiceTests.setUp
+    acquire = ExecutionServiceTests.acquire
+    command = ExecutionServiceTests.command
+    post = ExecutionServiceTests.post
+
+    def ordered_id(self):
+        # Distinct RFC 9562 timestamps, independent of wall-clock resolution.
+        self.sequence = getattr(self, "sequence", 0) + 1
+        return str(uuid.UUID(int=(self.sequence << 80) | (7 << 76) | (2 << 62)))
+
+    def owner(self, **kw):
+        return {"requestId": self.ordered_id(), "leaseId": self.lease["leaseId"],
+                "fence": self.lease["fence"], **kw}
+
+    async def test_p01_first_152_failed_preparation_and_repeated_240_step_generations(self):
+        self.service.kernel._capacity = 512
+        completed = []
+        for run, steps in enumerate((152, 0, 240, 240, 240, 240, 240)):
+            self.bound["runId"] = str(uuid.uuid4())
+            claim = {"requestId": self.ordered_id(), "binding": self.bound, "ttl": 30.}
+            self.lease = self.service.lease(claim)["lease"]
+            if not steps:
+                self.provider.failure = ExecutionNotApplied("brake_preparation_rolled_back", "injected")
+                refused = await self.service.command(self.command("initialize"))
+                self.assertEqual(refused["code"], "brake_preparation_rolled_back")
+                self.provider.failure = None
+            else:
+                for stage in ("initialize", "start"):
+                    self.assertEqual((await self.service.command(self.command(stage)))["status"], "succeeded")
+                    self.assertEqual(self.service.renew(self.owner(ttl=30.))["status"], "succeeded")
+                for index in range(steps):
+                    renewal = self.owner(ttl=30.)
+                    status, receipt = await request(self.app, "POST", self.prefix + "/lease/renew", renewal)
+                    self.assertEqual(status, 200, (run, index, self.service.status()["requestCount"], receipt))
+                    self.assertEqual(receipt["status"], "succeeded")
+                    self.assertEqual((await self.service.command(self.command("advance")))["status"], "succeeded")
+                self.assertEqual((await self.service.command(self.command("stop")))["status"], "succeeded")
+            self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+            state = self.service.status()
+            self.assertIsNone(state["lease"])
+            self.assertFalse(state["mutationGate"]["owned"])
+            self.assertFalse(state["inFlight"])
+            completed.append((state["requestCount"], state["commandCount"], state["receiptCount"]))
+        self.assertEqual(completed[-5:], [(244, 243, 243)] * 5)
+        self.assertEqual(state["requestEvictions"], sum(i[0] for i in completed[:-1]))
+        self.assertEqual(state["commandEvictions"], sum(i[1] for i in completed[:-1]))
+        self.assertEqual(state["legacyAcquireCount"], 0)
+
+    async def test_p01_far_future_id_cannot_poison_replay_window(self):
+        await self.acquire()
+        forged = self.owner(ttl=30., requestId="ffffffff-ffff-7000-8000-000000000000")
+        with self.assertRaises(ExecutionError) as caught:
+            self.service.renew(forged)
+        self.assertEqual(caught.exception.code, "invalid_request")
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+        claim = {**self.claim, "requestId": self.ordered_id()}
+        self.assertEqual(self.service.lease(claim)["status"], "succeeded")
+
+    async def test_p03_stop_and_release_repeated_intent_never_writes_twice(self):
+        await self.acquire()
+        await self.service.command(self.command("initialize"))
+        stop = self.command("stop")
+        done = await self.service.command(stop)
+        for released in (False, True):
+            if released:
+                self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+                repeated = self.owner()
+                second = self.service.release(repeated)
+                self.assertEqual(second["status"], "succeeded")
+                self.assertEqual(self.service.lease_request(repeated["requestId"]), second)
+            again = await self.service.command({**stop, "commandId": str(uuid.uuid4())})
+            self.assertTrue(again["replayed"])
+            self.assertEqual(again["result"], done["result"])
+            self.assertEqual(self.service.receipt(again["commandId"]), again)
+            forbidden = await self.service.command({**stop, "commandId": str(uuid.uuid4()), "fence": 99})
+            self.assertEqual(forbidden["status"], "rejected")
+        self.assertEqual(self.provider.calls, ["initialize", "stop"])
+
+    async def test_p03_restart_during_renew_and_restore_quarantines_owner_across_processes(self):
+        with TemporaryDirectory() as directory:
+            owner = Path(directory) / "owner.json"
+            self.service = ExecutionService(lambda: self.data, self.provider, self.gate, enabled=True,
+                                            owner_file=owner)
+            claim = {"requestId": self.ordered_id(), "binding": self.bound, "ttl": 30.}
+            self.lease = self.service.lease(claim)["lease"]
+            self.assertTrue(owner.is_file())
+            await self.service.command(self.command("initialize"))
+            renewal = self.owner(ttl=30.)
+            self.service.renew(renewal)  # lose the response before the manager receives it
+            for event in ("renew", "restore"):
+                if event == "restore":
+                    self.provider.entered.clear()
+                    self.provider.block = True
+                    task = asyncio.create_task(self.service.command(self.command("stop")))
+                    self.assertTrue(await asyncio.to_thread(self.provider.entered.wait, 1.))
+                try:
+                    fresh_gate = MutationGate(lambda: self.source)
+                    restarted = ExecutionService(lambda: self.data, Provider(), fresh_gate,
+                                                 enabled=True, owner_file=owner)
+                    report = restarted.status()["unreconciledOwner"]
+                    self.assertEqual(report["leaseId"], self.lease["leaseId"])
+                    self.assertEqual(report["fence"], self.lease["fence"])
+                    self.assertEqual(report["binding"]["source"], self.bound["source"])
+                    self.assertIsNone(restarted.status()["lease"])
+                    with self.assertRaises(ExecutionError) as blocked:
+                        restarted.lease({**claim, "requestId": self.ordered_id()})
+                    self.assertEqual(blocked.exception.code, "reconciliation_required")
+                    with self.assertRaises(MutationDenied):
+                        with fresh_gate.legacy():
+                            self.fail("No legacy write may replace unfinished ownership")
+                finally:
+                    if event == "restore":
+                        self.provider.resume.set()
+                        await task
+            self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+            self.assertFalse(owner.exists())
+            clean = ExecutionService(lambda: self.data, Provider(), MutationGate(lambda: self.source),
+                                     enabled=True, owner_file=owner)
+            self.assertIsNone(clean.status()["unreconciledOwner"])
+
+    async def test_p01_failed_release_cannot_consume_reserve_or_reexecute_on_replay(self):
+        self.service._capacity = 3
+        await self.acquire()
+        self.service.renew(self.owner(ttl=30.))
+        release = self.owner()
+        original = self.gate.release
+        def deny(ticket):
+            raise MutationDenied("mutation_busy", "simulated active writer")
+        self.gate.release = deny
+        first = self.service.release(release)
+        self.gate.release = original
+        self.assertEqual(first["status"], "rejected")
+        self.assertEqual(first, self.service.release(release))
+        self.assertTrue(self.gate.snapshot()["owned"])
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+        self.assertLessEqual(self.service.status()["requestCount"], 3)
+
+    async def test_p01_rejected_invalid_owner_does_not_poison_the_next_claim(self):
+        bad = {"requestId": self.ordered_id(), "binding": {}, "ttl": 30.}
+        self.assertEqual(self.service.lease(bad)["code"], "invalid_binding")
+        await self.acquire()
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p03_corrupt_or_replaced_marker_never_grants_or_releases_ownership(self):
+        with TemporaryDirectory() as directory:
+            owner = Path(directory) / "owner.json"
+            self.service = ExecutionService(lambda: self.data, self.provider, self.gate, enabled=True,
+                                            owner_file=owner)
+            claim = {"requestId": self.ordered_id(), "binding": self.bound, "ttl": 30.}
+            self.lease = self.service.lease(claim)["lease"]
+            original = owner.read_bytes()
+            invalid = {"requestId": "x", "leaseId": "x", "binding": {}, "fence": -1}
+            owner.write_text(json.dumps(invalid))
+            self.assertEqual(self.service.release(self.owner())["code"], "owner_record_changed")
+            self.assertTrue(self.gate.snapshot()["owned"])
+            with self.assertLogs(level="ERROR"):
+                restarted = ExecutionService(lambda: self.data, Provider(), MutationGate(lambda: self.source),
+                                             enabled=True, owner_file=owner)
+            self.assertEqual(restarted.status()["unreconciledOwner"], {"code": "invalid_owner_record"})
+            owner.write_bytes(original)
+            self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p01_legacy_claim_budget_does_not_block_ordered_acquire_or_release(self):
+        self.service._capacity = 3
+        for _ in range(3):
+            await self.acquire()
+            self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+        with self.assertRaises(ExecutionError) as caught:
+            self.service.lease({**self.claim, "requestId": str(uuid.uuid4())})
+        self.assertEqual(caught.exception.code, "request_capacity")
+        self.lease = self.service.lease({**self.claim, "requestId": self.ordered_id()})["lease"]
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+        self.assertEqual(self.service.status()["legacyAcquireCount"], 3)
+
+    async def test_p03_changed_source_blocks_release_without_deleting_owner(self):
+        await self.acquire()
+        self.data["source"]["worldId"] = "321"
+        self.assertEqual(self.service.release(self.owner())["code"], "source_changed")
+        self.assertTrue(self.gate.snapshot()["owned"])
+        self.data["source"]["worldId"] = self.source["worldId"]
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p03_evicted_renewal_cannot_claim_missing_and_trigger_stop(self):
+        self.service._capacity = 4
+        await self.acquire()
+        await self.service.command(self.command("initialize"))
+        old = self.owner(ttl=30.)
+        self.service.renew(old)
+        for _ in range(4):
+            self.service.renew(self.owner(ttl=30.))
+        stop = self.command("stop")
+        stop["payload"] = {"reconcileRenewId": old["requestId"]}
+        result = await self.service.command(stop)
+        self.assertEqual(result["code"], "receipt_expired")
+        self.assertEqual(self.provider.calls, ["initialize"])
+        await self.service.command(self.command("stop"))
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p01_unauthorized_traffic_cannot_retire_a_renewal_or_hide_a_known_outcome(self):
+        self.service._capacity = 3
+        self.service._command_capacity = 2
+        await self.acquire()
+        await self.service.command(self.command("initialize"))
+        known = self.owner(ttl=30.)
+        confirmed = self.service.renew(known)
+        with self.assertRaises(ExecutionError) as refused:
+            self.service.renew(self.owner(ttl=30., fence=99))
+        self.assertEqual(refused.exception.code, "request_capacity")
+        self.assertEqual(self.service.lease_request(known["requestId"]), confirmed)
+        stop = self.command("stop")
+        stop["payload"] = {"reconcileRenewId": known["requestId"]}
+        result = await self.service.command(stop)
+        self.assertEqual(result["code"], "renew_receipt_exists")
+        self.assertEqual(self.service.status()["commandCount"], 1)
+        self.assertEqual((await self.service.command(self.command("stop")))["status"], "succeeded")
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p01_ordered_renewals_reclaim_only_settled_ids_and_reject_replay(self):
+        self.service._capacity = 6
+        await self.acquire()
+        first = self.owner(ttl=30.)
+        with self.assertLogs(level="WARNING") as messages:
+            self.service.renew(first)
+            for _ in range(16):
+                last = self.owner(ttl=30.)
+                result = self.service.renew(last)
+                self.assertEqual(result["status"], "succeeded")
+        self.assertIn("request", " ".join(messages.output))
+        self.assertGreater(self.service.status()["requestEvictions"], 0)
+        self.assertLess(self.service.status()["requestCount"], 6)
+        self.assertEqual(self.service.renew(last), result)
+        with self.assertRaises(ExecutionError) as caught:
+            self.service.renew(first)
+        self.assertEqual(caught.exception.code, "receipt_expired")
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p01_released_generation_cannot_be_resurrected_by_reordered_requests(self):
+        for ordered in (False, True):
+            claim = {"requestId": self.ordered_id() if ordered else str(uuid.uuid4()),
+                     "binding": self.bound, "ttl": 30.}
+            self.lease = self.service.lease(claim)["lease"]
+            old = self.owner(ttl=30.)
+            self.service.renew(old)
+            old_init = self.command("initialize")
+            await self.service.command(old_init)
+            await self.service.command(self.command("stop"))
+            released = self.owner()
+            result = self.service.release(released)
+            self.assertEqual(self.service.release(released), result)
+            await self.acquire()
+            self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+            for f, body in ((self.service.lease, claim), (self.service.renew, old),
+                            (self.service.release, released)):
+                with self.assertRaises(ExecutionError) as caught:
+                    f(body)
+                self.assertEqual(caught.exception.code, "receipt_expired")
+            retired = await self.service.command(old_init)
+            self.assertEqual(retired["status"], "rejected")
+            self.assertEqual(retired["code"], "receipt_expired")
+            self.assertFalse(self.service.status()["mutationGate"]["owned"])
+
+    async def test_p03_missing_renew_barrier_preserves_command_identity_and_stop_ownership(self):
+        await self.acquire()
+        await self.service.command(self.command("initialize"))
+        known = self.owner(ttl=30.)
+        self.service.renew(known)
+        collision = self.command("stop")
+        collision["payload"] = {"reconcileRenewId": known["requestId"]}
+        self.assertEqual((await self.service.command(collision))["code"], "renew_receipt_exists")
+        renewal = self.owner(ttl=30.)
+        stop = self.command("stop")
+        stop["payload"] = {"reconcileRenewId": renewal["requestId"]}
+        for field, bad in (("fence", stop["fence"] + 1), ("leaseId", str(uuid.uuid4())),
+                           ("binding", {**self.bound, "runId": "forged"})):
+            refused = await self.service.command({**stop, field: bad, "commandId": str(uuid.uuid4())})
+            self.assertEqual(refused["code"], "binding_mismatch")
+        self.provider.entered.clear()
+        self.provider.block = True
+        task = asyncio.create_task(self.service.command(stop))
+        try:
+            self.assertTrue(await asyncio.to_thread(self.provider.entered.wait, 1.))
+            self.assertEqual(self.service.renew(renewal)["status"], "rejected")
+            self.assertEqual(self.service.lease({**self.claim, "requestId": str(uuid.uuid4())})["code"],
+                             "lease_conflict")
+            self.assertEqual((await self.service.command(stop))["status"], "pending")
+            raced = await self.service.command({**stop, "commandId": str(uuid.uuid4()), "payload": {}})
+            self.assertEqual(raced["code"], "busy")
+        finally:
+            self.provider.resume.set()
+            result = await task
+        self.assertEqual(result["status"], "succeeded")
+        self.assertTrue((await self.service.command(stop))["replayed"])
+        with self.assertRaises(ExecutionError):
+            await self.service.command({**stop, "payload": {}})
+        self.assertEqual(self.service.renew(self.owner(ttl=30.))["status"], "rejected")
+        self.assertEqual(self.provider.calls, ["initialize", "stop"])
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p01_concurrent_duplicates_are_linearizable_and_restart_rejects_old_identity(self):
+        await self.acquire()
+        renew = self.owner(ttl=30.)
+        calls = [asyncio.to_thread(self.service.renew, renew) for _ in range(12)]
+        results = await asyncio.gather(*calls)
+        self.assertEqual(results, [results[0]] * 12)
+        self.assertEqual(self.service.status()["requestCount"], 2)
+        old_gateway = self.data["gatewayId"]
+        self.data["gatewayId"] = str(uuid.uuid4())
+        fresh = ExecutionService(lambda: self.data, self.provider, self.gate, enabled=True)
+        self.assertEqual(fresh.renew(renew)["status"], "rejected")
+        self.assertEqual(fresh.lease(self.claim)["status"], "rejected")
+        self.data["gatewayId"] = old_gateway
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
+
+    async def test_p04_preparation_details_survive_compensated_dynamics_receipt(self):
+        await self.acquire()
+        failure = ExecutionRolledBack({"state": "restored"})
+        failure.preparation = {"checks": [{"field": "speed", "expected": 0, "actual": 3}]}
+        self.provider.failure = failure
+        cmd = self.command("initialize")
+        result = await self.service.command(cmd)
+        self.assertEqual(result["status"], "rejected")
+        self.assertEqual(result["result"]["dynamicsReceipt"], failure.receipt)
+        self.assertEqual(result["result"]["preparation"], failure.preparation)
+        self.assertEqual(self.service.receipt(cmd["commandId"]), result)
+        self.assertEqual(self.service.release(self.owner())["status"], "succeeded")
 
 
 if __name__ == "__main__":

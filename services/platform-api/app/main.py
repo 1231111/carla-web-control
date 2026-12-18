@@ -64,6 +64,7 @@ from .carla_run_archive import (WAL_MODE, CarlaRunArchive, body_velocity_angle, 
                                 recover_carla_archives, replay_velocity_angles, task_replay_summary, validate_recorded_frame)
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage
 from .management_store import JsonFileManagementStore
+from . import gateway_recovery
 from .evaluation import (
     DEFAULT_METRICS, DEFAULT_RULE_METRICS, DEFAULT_RULE_REQUIRED,
     evaluate as _evaluate_engine,
@@ -105,6 +106,7 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app):
+    manager.restore_gateway_checkpoint()
     # Snapshot previous journals before accepting a new Run. Recovery must
     # never treat this process's active, unsealed WAL as a crashed recorder.
     previous = await asyncio.to_thread(pending_journals, replay_store)
@@ -1510,21 +1512,50 @@ def _record_task_start(record):
     _mgmt_persist("test-tasks", task_id, previous)
 
 
-def _record_task_failure(record, action, reason):
+def _gateway_error(record, exc):
+    state = record.get("gatewayExecution") or {}
+    pending = state.get("pending") or {}
+    request = pending.get("request") or pending.get("command") or {}
+    lease = state.get("lease") or {}
+    last = state.get("lastReceipt") or {}
+    detail = {"code": exc.reason, "reason": str(exc),
+              "requestId": getattr(exc, "request_id", None) or request.get("requestId")
+              or request.get("commandId") or state.get("reconcileRenewId") or last.get("commandId"),
+              "fence": lease.get("fence"), "nextAction": "只读对账，仍无法核验请人工检查原网关，禁止重发"
+              if pending else "核对原持有者并安全停止、释放，禁止继续驾驶"}
+    if state.get("preparationFailure"):
+        detail["preparation"] = state["preparationFailure"]
+    record["gatewayError"] = detail
+    return f"{exc}（请求 {detail['requestId']}，代次 {detail['fence']}）。{detail['nextAction']}"
+
+
+def _record_task_failure(record, action, reason, *, restored=False):
     """Terminal failure bookkeeping: failure report + task link.
 
     A pre-start failure still belongs to the task: the reserved pending
     Run ID is linked so the task derives failed instead of staying draft.
     """
+    state = record.get("gatewayExecution") or {}
     report = {"schemaVersion": "aw-hil.failure-report/1", "action": action,
               "reason": str(reason), "state": record.get("state"),
               "runRecordId": record.get("id"),
               "runId": record.get("runId") or record.get("pendingRunId"),
               "taskId": record.get("taskId"), "at": _now(),
-              "recoveryRequired": bool((record.get("gatewayExecution") or {}).get("recoveryStop"))
-              or record.get("state") in ("READY", "RUNNING", "PAUSED", "FAILED"),
+              "recoveryRequired": bool(state.get("pending") or state.get("recoveryStop")
+                                       or (state.get("lease") or {}).get("phase") not in (None, "LEASED", "STOPPED")),
+              "leaseReleased": state.get("released") is True,
               "productionAccepted": False}
+    if restored:
+        report.update(recoveryStatus="restored", recoveryRequired=False)
+    if record.get("gatewayError"):
+        report["gatewayError"] = copy.deepcopy(record["gatewayError"])
     record["failureReport"] = report
+    _sync_task_failure(record)
+    return report
+
+
+def _sync_task_failure(record):
+    report = record["failureReport"]
     task_id = record.get("taskId")
     task = test_tasks.get(task_id) if task_id else None
     if task is not None:
@@ -1532,13 +1563,11 @@ def _record_task_failure(record, action, reason):
         run_id = report["runId"]
         if run_id and run_id not in task.get("runIds", []):
             task.setdefault("runIds", []).append(run_id)
-        task.setdefault("failureReports", []).append(copy.deepcopy(report))
+        reports = task.setdefault("failureReports", [])
+        reports[:] = [r for r in reports if r.get("runRecordId") != report["runRecordId"]]
+        reports.append(copy.deepcopy(report))
         task.update(status="failed", updatedAt=_now())
-        try:
-            _mgmt_persist("test-tasks", task_id, previous)
-        except HTTPException:
-            logger.exception("Could not persist failure for task %s", task_id)
-    return report
+        _mgmt_persist("test-tasks", task_id, previous)
 
 
 def _has_cloud_markers(cfg) -> bool:
@@ -1680,13 +1709,13 @@ RUN_TRANSITIONS: dict[str, tuple[str, ...]] = {
     "READY": ("RUNNING", "STOPPING", "FAILED"),
     "RUNNING": ("PAUSED", "COMPLETED", "STOPPING", "FAILED"),
     "PAUSED": ("RUNNING", "STOPPING", "FAILED"),
-    "COMPLETED": ("VALIDATING",),            # restart re-enters validation
-    "STOPPING": ("STOPPED", "FAILED"),
-    "STOPPED": ("VALIDATING",),              # restart re-enters validation
-    "FAILED": ("VALIDATING", "STOPPING"),    # retry, or restricted recovery stop
+    "COMPLETED": (),
+    "STOPPING": ("STOPPED", "COMPLETED", "FAILED"),
+    "STOPPED": (),
+    "FAILED": (),  # recovery updates the physical stop receipt, never the business terminal
 }
 # Terminal states: the Run record is kept, a new Run must be created to
-# run again (restart reuses the binding, see restart_run).
+# run again. Physical stop and lease release do not reopen a terminal Run.
 RUN_TERMINAL = ("COMPLETED", "STOPPED", "FAILED")
 
 
@@ -1796,9 +1825,14 @@ class EngineManager:
         report["checks"].append({"name": "simulation_snapshot", **check})
         return report
 
+    def restore_gateway_checkpoint(self):
+        if self.run_record is None:
+            self.run_record = gateway_recovery.load(replay_store)
+
     def _gateway_adapter(self):
         if self._gateway_executor is None:
-            self._gateway_executor = GatewayExecutionAdapter(gateway_client)
+            self._gateway_executor = GatewayExecutionAdapter(gateway_client,
+                checkpoint=lambda record: gateway_recovery.checkpoint(replay_store, record))
         return self._gateway_executor
 
     async def _gateway_confirmed(self, record, result):
@@ -1807,14 +1841,25 @@ class EngineManager:
         # corresponding checkpoint is being written.
         committed = asyncio.create_task(self._apply_gateway_confirmation(record, result))
         try:
-            return await asyncio.shield(committed)
+            confirmed = await asyncio.shield(committed)
+            if result.get("action") not in ("advance", "step"):
+                gateway_recovery.checkpoint(replay_store, record)
+            return confirmed
         except asyncio.CancelledError:
             await committed
             raise
 
     async def _apply_gateway_confirmation(self, record, result):
         action = result.get("action")
-        if not action:
+        state = record["gatewayExecution"]
+        if action == "release":
+            state["released"] = True
+            if record.get("failureReport"):
+                record["failureReport"]["leaseReleased"] = True
+                _sync_task_failure(record)
+        # A recovered receipt updates the physical phase only. Never restart
+        # a driving loop or restore authority after an interrupted session.
+        if not action or (state.get("recoveryOnly") and action != "stop"):
             return record
         receipt = result.get("receipt") or {}
         evidence = receipt.get("result") or {}
@@ -1957,18 +2002,30 @@ class EngineManager:
             if record.get("failureReport"):
                 record["failureReport"]["recoveryStatus"] = "restored"
                 record["failureReport"]["recoveryRequired"] = False
+                _sync_task_failure(record)
             checkpoint_timing.mark_stop("gatewayStop")
             record["gatewayExecution"]["algorithmRuntimeConnected"] = False
-            if record["state"] == "STOPPED":
+            if record["state"] in ("STOPPED", "COMPLETED") or result.get("idempotent"):
                 return record  # idempotent recovery retry already confirmed
-            if record["state"] != "STOPPING":
+            termination = emergency_stop.termination(record, self._gateway_loop_requested_action == "stop")
+            if record["state"] not in ("STOPPING", "FAILED"):
                 self._transition(record, "STOPPING", "provider confirmed stop requested")
-            self.status = "stopped"; self._transition(record, "STOPPED", "provider confirmed stop")
+            self.status = "stopped"
+            # Physical STOPPED is the gateway lease phase. A brake trial cannot
+            # commit its business outcome before verification of the sealed replay.
+            if not termination and record["state"] != "FAILED":
+                if record.get("failureReport") or record["gatewayExecution"].get("recoveryOnly"):
+                    self._transition(record, "FAILED", "受限安全恢复已确认，原运行失败")
+                    if not record.get("failureReport"):
+                        _record_task_failure(record, "stop", record["stateReason"], restored=True)
+                else:
+                    self._transition(record, "STOPPED", "provider confirmed stop")
             archive, self._gateway_archive = self._gateway_archive, None
             replay = None
             if archive is not None:
                 try:
-                    replay = await asyncio.to_thread(archive.finish, record["stateReason"], _now(),
+                    replay = await asyncio.to_thread(archive.finish, (termination or {}).get("reason") or "provider confirmed stop", _now(),
+                        **({"brake_termination": termination} if termination else {}),
                         raw_sensor_archive=evidence.get("rawSensorArchive"),
                         raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
                         collision_evidence=evidence.get("collisionEvidence"),
@@ -1987,6 +2044,13 @@ class EngineManager:
                     if archive.wal is not None:
                         self._wal_progress(record, archive, published=replay is not None)
                     if replay is not None:
+                        if termination and record["state"] != "FAILED":
+                            outcome = replay["terminalState"]
+                            reason = termination["reason"] or ("制动工况已完成" if outcome == "COMPLETED"
+                                else emergency_stop.report(replay)["reason"])
+                            self._transition(record, outcome, reason)
+                            if outcome == "FAILED":
+                                _record_task_failure(record, "brake-test", reason, restored=True)
                         recording = replay["recording"]
                         if "trafficCoverage" in recording:
                             record["trafficCoverage"] = copy.deepcopy(recording["trafficCoverage"])
@@ -2021,6 +2085,10 @@ class EngineManager:
                         checkpoint_timing.mark_stop("autoEvaluate")
                     elif record.get("replayNote") is None:
                         record["replayNote"] = "No native step evidence was received for this Run"
+            if termination and replay is None and record["state"] != "FAILED":
+                reason = record.get("replayNote") or termination.get("reason") or "制动工况缺少可核验的归档"
+                self._transition(record, "FAILED", reason)
+                _record_task_failure(record, "brake-test", reason, restored=True)
             loop = record.get("algorithmLoop") or {}
             if loop.get("checkpointFailures"):
                 record["replayNote"] = "CARLA replay evidence incomplete after a confirmed advance; check replay gaps and coverage"
@@ -2064,12 +2132,19 @@ class EngineManager:
                 await asyncio.sleep(10)
                 if record.get("state") != "READY" or self._gateway_action_busy:
                     continue
+                self._gateway_action_busy = True
                 try:
                     await self._gateway_adapter().keepalive(record)
-                except Exception:
-                    logger.warning("Lease keepalive failed; recovery stop remains available",
-                                   exc_info=True)
+                except EngineGatewayError as exc:
+                    reason = _gateway_error(record, exc)
+                    record["gatewayOutcomeUnknown"] = bool(record["gatewayExecution"]["pending"])
+                    record["gatewayExecution"]["recoveryOnly"] = True
+                    self._transition(record, "FAILED", reason)
+                    _record_task_failure(record, "keepalive", reason)
+                    gateway_recovery.checkpoint(replay_store, record)
                     return
+                finally:
+                    self._gateway_action_busy = False
         self._lease_keepalive_task = asyncio.create_task(loop(), name="carla-lease-keepalive")
 
     def _stop_lease_keepalive(self):
@@ -2118,11 +2193,13 @@ class EngineManager:
             self._guard_gateway_execution(record, action)
         allowed = {"initialize": {"CREATED", "INITIALIZING"}, "start": {"READY"},
             "pause": {"RUNNING"}, "resume": {"PAUSED"}, "step": {"PAUSED"},
-            "advance": {"RUNNING"}, "stop": {"READY", "RUNNING", "PAUSED", "STOPPING", "FAILED", "STOPPED"}}
+            "advance": {"RUNNING"}, "stop": {"READY", "RUNNING", "PAUSED", "STOPPING", "FAILED", "STOPPED", "COMPLETED"}}
         if action not in allowed or record["state"] not in allowed[action]:
             raise _run_illegal(record, action, ", ".join(sorted(allowed.get(action, set()))))
         if record.get("gatewayOutcomeUnknown"):
-            raise HTTPException(409, "gateway action result is unknown; use read-only reconciliation")
+            raise HTTPException(409, _gateway_error(record, GatewayOutcomeUnknown()))
+        if action == "stop" and (record.get("gatewayExecution") or {}).get("confirmedPhase") == "STOPPED":
+            return record
         if action in {"initialize", "start"}:
             try:
                 simulation_snapshot.verify_run(record, enforce_dynamics_binding=True)
@@ -2227,18 +2304,25 @@ class EngineManager:
             return record
         except GatewayOutcomeUnknown as exc:
             record["gatewayOutcomeUnknown"] = True
-            record["stateReason"] = str(exc)
-            raise HTTPException(409, str(exc)) from None
+            record["stateReason"] = _gateway_error(record, exc)
+            gateway_recovery.checkpoint(replay_store, record)
+            raise HTTPException(409, record["stateReason"]) from None
         except EngineGatewayError as exc:
+            reason = _gateway_error(record, exc)
             self._apply_collision_rejection(record)
-            if not record.get("gatewayExecution", {}).get("pending"):
+            if record.get("gatewayExecution", {}).get("pending"):
+                record["gatewayOutcomeUnknown"] = True
+            else:
                 if action in ("initialize", "start", "stop") and record["state"] in ("INITIALIZING", "READY", "RUNNING", "PAUSED"):
                     self._stop_lease_keepalive()
                     self._transition(record, "FAILED", str(exc))
                     _record_task_failure(record, action, exc)
-                elif action in ("initialize", "start", "stop") and record["state"] == "FAILED":
-                    _record_task_failure(record, action, exc)
-            raise HTTPException(409, str(exc)) from None
+                elif record["state"] == "FAILED" and record.get("failureReport"):
+                    record["failureReport"]["recoveryError"] = record["gatewayError"]
+                    _sync_task_failure(record)
+            if exc.reason != "checkpoint_failed" and record.get("gatewayExecution"):
+                gateway_recovery.checkpoint(replay_store, record)
+            raise HTTPException(409, reason) from None
 
     @staticmethod
     def _apply_collision_rejection(record):
@@ -2264,18 +2348,27 @@ class EngineManager:
             raise HTTPException(404, "CARLA gateway Run not found")
         try:
             result = await self._gateway_adapter().reconcile(record)
+            state = record["gatewayExecution"]
+            if state.get("recoveryOnly") and record["state"] not in RUN_TERMINAL:
+                self._stop_lease_keepalive()
+                reason = "执行已中断，对账后仅允许原持有者停止和释放"
+                self._transition(record, "FAILED", reason)
+                _record_task_failure(record, "reconcile", reason)
             loop = record.get("algorithmLoop")
             if result.get("action") == "advance" and loop and loop["state"] == "unknown":
                 result["continuousSensorLoop"] = True
             record["gatewayOutcomeUnknown"] = False
             return await self._gateway_confirmed(record, result)
         except EngineGatewayError as exc:
-            if not record.get("gatewayExecution", {}).get("pending"):
+            reason = _gateway_error(record, exc)
+            state = record["gatewayExecution"]
+            if not state.get("pending") and not state.get("recoveryOnly"):
                 self._apply_collision_rejection(record)
                 record["gatewayOutcomeUnknown"] = False
                 if record["state"] == "INITIALIZING":
                     self._transition(record, "FAILED", "gateway reconciliation confirmed rejection: " + str(exc))
-            raise HTTPException(409, str(exc)) from None
+                    _record_task_failure(record, "reconcile", reason)
+            raise HTTPException(409, reason) from None
         finally:
             loop = record.get("algorithmLoop")
             if loop and loop["state"] == "unknown" and not record.get("gatewayOutcomeUnknown"):
@@ -2295,17 +2388,19 @@ class EngineManager:
         if not record or record.get("executionTarget") != "carla-gateway" or record["id"] != record_id:
             raise HTTPException(404, "CARLA gateway Run not found")
         leased = (record.get("gatewayExecution") or {}).get("lease") or {}
+        if not leased and record.get("gatewayExecution", {}).get("released"):
+            return record
         if record["state"] != "STOPPED" and leased.get("phase") not in ("LEASED", "STOPPED"):
             raise _run_illegal(record, "release world lease", "STOPPED or a confirmed uninitialized lease")
         try:
-            await self._gateway_adapter().release(record)
+            result = await self._gateway_adapter().release(record)
             record["gatewayOutcomeUnknown"] = False
-            return record
+            return await self._gateway_confirmed(record, result)
         except GatewayOutcomeUnknown as exc:
             record["gatewayOutcomeUnknown"] = True
-            raise HTTPException(409, str(exc)) from None
+            raise HTTPException(409, _gateway_error(record, exc)) from None
         except EngineGatewayError as exc:
-            raise HTTPException(409, str(exc)) from None
+            raise HTTPException(409, _gateway_error(record, exc)) from None
 
     async def start_emergency_stop(self, record_id):
         record = self.run_record
@@ -2511,8 +2606,8 @@ class EngineManager:
                 # The original write may have committed. Read its receipt once.
                 try:
                     await self.reconcile_gateway(record["id"])
-                except Exception:
-                    pass
+                except (HTTPException, EngineGatewayError) as reconciliation_error:
+                    loop["lastError"] += f"；对账未完成，请人工核对原网关。{reconciliation_error}"
                 if not record.get("gatewayOutcomeUnknown"):
                     loop["state"] = {"STOPPED": "stopped", "PAUSED": "paused"}.get(record["state"], "reconciled-stop-required")
                     if (external and action == "advance" and before_frame is not None
@@ -2554,7 +2649,7 @@ class EngineManager:
         if action == "stop" or self._gateway_loop_requested_action != "stop":
             self._gateway_loop_requested_action = action
         await asyncio.shield(task)
-        states = {"STOPPED", "PAUSED"} if action == "pause" else {"STOPPED"}
+        states = {"STOPPED", "PAUSED"} if action == "pause" else {"STOPPED", "COMPLETED"}
         if self.run_record is not record or record["state"] not in states or record.get("gatewayOutcomeUnknown"):
             raise HTTPException(409, f"gateway loop could not confirm {action}; check the Run status")
         return True
@@ -2567,11 +2662,6 @@ class EngineManager:
         self._transition(record, "CREATED", "precheck failed: " + "; ".join(
             row["name"] for row in report["checks"] if not row["passed"]))
         return record
-
-    async def _gateway_precheck(self, record):
-        report = await self.execution_preflight({"executionTarget": "carla-gateway"},
-                                               bound=record["executionBinding"])
-        return self._apply_gateway_precheck(record, report)
 
     def _transition(self, record: dict, to: str, reason: str) -> dict:
         """Move a Run record to `to`, enforcing the transition table.
@@ -2778,7 +2868,26 @@ class EngineManager:
             raise HTTPException(404, f"run {run_id} not found")
         if record["state"] != "FAILED":
             raise _run_illegal(record, "retry a run", "FAILED")
-        return await self._gateway_precheck(record)
+        prior = record.get("gatewayExecution") or {}
+        if (self._creating_run or self._gateway_action_busy or self._active_gateway_loop()
+                or local_versions.switching() or record.get("gatewayOutcomeUnknown")
+                or prior.get("pending") or prior.get("lease")):
+            raise HTTPException(409, "必须先完成原运行对账与释放，禁止并发重试")
+        self._creating_run = True
+        try:
+            report = await self.execution_preflight({"executionTarget": "carla-gateway"},
+                                                   bound=record["executionBinding"])
+            # Retry references the same immutable inputs, never the terminal
+            # record's ID, pending writes, receipts or execution authority.
+            fresh = self._new_run_record(record, record)
+            for key in ("executionBinding", "simulationSnapshot", "taskId", "boundEnvironment",
+                        "boundParticipants", "boundDynamicsParams", "participants"):
+                fresh[key] = copy.deepcopy(record.get(key))
+            self.run_record = self._apply_gateway_precheck(fresh, report)
+            self.run_id, self.status = None, "idle"
+            return self.run_record
+        finally:
+            self._creating_run = False
 
 
 manager = EngineManager()
@@ -3014,6 +3123,8 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
     if dynamics and dynamics["stop"]["driftDetected"]:
         notes.append("车辆动力学参数漂移，动力学证据不可用于标定或验收")
         body["verdict"] = "failed"
+    if trial_report:
+        trial_report["generalAssessment"] = emergency_stop.general_assessment(body)
     dynamics_report = None
     if snapshot:
         binding = simulation_snapshot.dynamics_binding(snapshot)
@@ -5028,6 +5139,8 @@ async def get_task_evaluation(task_id: str):
         per_run.append({
             "runId": run_id,
             "evaluationId": latest.get("id") if latest else None,
+            **({"brakeStatus": latest["emergencyStop"]["status"]}
+               if latest and (latest.get("emergencyStop") or {}).get("runId") == run_id else {}),
             "verdict": latest.get("verdict") if latest else "not_evaluated",
             "counts": latest.get("counts") if latest else None,
             "ruleVersion": latest.get("ruleVersion") if latest else None,

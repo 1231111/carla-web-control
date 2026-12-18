@@ -11,6 +11,7 @@ import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import RunTimeline from '../../simulation/components/RunTimeline.vue'
 import FleetControl from '../../cloud-control/views/FleetControl.vue'
 import BrakeReport from '../../dashboard/views/BrakeReport.vue'
+import { brakeStatusLabel, type BrakeReportData } from '../../dashboard/models/brakeReport'
 import { angleText, centerOfMassNote } from '../../simulation/models/bodyVelocity'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
@@ -99,10 +100,12 @@ async function readResults() {
 }
 
 // ---- 测评结果 ----
+const assessmentLabel = (verdict: string, trial?: BrakeReportData['status']) => trial
+  ? `${brakeStatusLabel[trial]} · 通用参考${verdictLabel(verdict)}` : verdictLabel(verdict)
 const evaluationColumns: TableColumnItem[] = [
   { prop: 'runId', label: 'Run' },
   { prop: 'ruleVersion', label: '规则版本', width: 90 },
-  { prop: 'verdictLabel', label: '总体结论', width: 100 },
+  { prop: 'verdictLabel', label: '总体结论', width: 240 },
   { prop: 'counts', label: '通过 / 不通过 / 无法判定', width: 190 },
   { prop: 'createdAt', label: '测评时间', width: 180 },
 ]
@@ -114,7 +117,7 @@ const evaluationRows = computed(() =>
     id: e.id,
     runId: e.runId,
     ruleVersion: e.ruleVersion,
-    verdictLabel: verdictLabel(e.verdict),
+    verdictLabel: assessmentLabel(e.verdict, e.emergencyStop?.runId === e.runId ? e.emergencyStop.status : undefined),
     counts: `${e.counts.passed} / ${e.counts.failed} / ${e.counts.inconclusive}`,
     createdAt: e.createdAt,
   })),
@@ -454,7 +457,7 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
           <p v-if="props.reportMode" class="p17-hint">导出按 Run 范围读取归档数据与测评记录；不是单条测评版本的导出。</p>
           <p v-if="exportNotice" role="status" class="p17-warn" data-testid="report-export-notice">{{ exportNotice }}</p>
           <p>
-            总体结论：
+            {{ store.selectedEvaluation.emergencyStop?.runId === store.selectedEvaluation.runId ? '通用评测仅供参考' : '总体结论' }}
             <AwStatusTag :status="verdictStatus(store.selectedEvaluation.verdict)" :label="verdictLabel(store.selectedEvaluation.verdict)" />
             <span class="p17-hint">（规则版本 {{ store.selectedEvaluation.ruleVersion }}；通过 {{ store.selectedEvaluation.counts.passed }} · 不通过 {{ store.selectedEvaluation.counts.failed }} · 无法判定 {{ store.selectedEvaluation.counts.inconclusive }}）</span>
           </p>
@@ -523,14 +526,14 @@ watch([() => props.section, () => props.reportMode, currentSection, reportRunId,
             >查当前报告所属任务 {{ store.selectedEvaluation.taskId }}</AwButton>
           </div>
           <p v-if="store.taskSummary">
-            总体结论：
+            {{ store.taskSummary.runs.some(r => r.brakeStatus) ? '通用评测仅供参考' : '总体结论' }}
             <AwStatusTag :status="verdictStatus(store.taskSummary.verdict)" :label="verdictLabel(store.taskSummary.verdict)" />
             <span class="p17-hint">（已测评 {{ store.taskSummary.evaluatedRuns }} / 共 {{ store.taskSummary.totalRuns }} 个 Run）</span>
           </p>
           <AwTable
             v-if="store.taskSummary"
-            :columns="[{ prop: 'runId', label: 'Run' }, { prop: 'verdict', label: '结论', width: 100 }, { prop: 'ruleVersion', label: '规则版本', width: 100 }, { prop: 'createdAt', label: '测评时间', width: 180 }]"
-            :data="store.taskSummary.runs.map((r) => ({ id: r.runId, runId: r.runId, verdict: verdictLabel(r.verdict), ruleVersion: r.ruleVersion ?? '—', createdAt: r.createdAt ?? '—' }))"
+            :columns="[{ prop: 'runId', label: 'Run' }, { prop: 'verdict', label: '结论', width: 240 }, { prop: 'ruleVersion', label: '规则版本', width: 100 }, { prop: 'createdAt', label: '测评时间', width: 180 }]"
+            :data="store.taskSummary.runs.map((r) => ({ id: r.runId, runId: r.runId, verdict: assessmentLabel(r.verdict, r.brakeStatus), ruleVersion: r.ruleVersion ?? '—', createdAt: r.createdAt ?? '—' }))"
             row-key="id"
           />
           <ul v-if="router && store.taskSummary?.runs.length" class="p17-run-links">

@@ -43,6 +43,14 @@ class SharedWorld(NativeWorld, SettingsWorld):
         self.sent_controls = []
         self.group_size = 3 if single else 6
 
+    def try_spawn_actor(self, blueprint, pose):
+        actor = super().try_spawn_actor(blueprint, pose)
+        if actor.type_id.startswith("vehicle."):
+            physics = Ego()
+            actor.get_physics_control = physics.get_physics_control
+            actor.apply_physics_control = physics.apply_physics_control
+        return actor
+
     def get_snapshot(self):
         return NS(frame=self.frame, timestamp=NS(elapsed_seconds=self.sim), find=self.get_actor)
 
@@ -127,11 +135,30 @@ class SharedRunTests(TestCase):
         source = self.engine.ready()
         config = {"cloudVersion": cloud.CLOUD, "policyVersion": cloud.POLICY, "steps": 12,
                   "blueprints": ["vehicle.tesla.model3", "vehicle.nissan.patrol"] * 2}
+        # Formal fleet Runs require a frozen per-VUT dynamics contract. Keep
+        # this fixture self-contained and deterministic, as a production
+        # snapshot would be after catalogue resolution.
+        dynamics_binding = {
+            "schemaVersion": "aw-hil.dynamics-binding/1", "mode": "per-vehicle",
+            "vehicles": [{"vehicleKey": vut, "resourceType": "vehicle",
+                          "resourceId": "fixture-" + vut.lower(), "resourceVersion": 1}
+                         for vut in cloud.VUTS]}
+        dynamics_resources = []
+        for vut, blueprint in zip(cloud.VUTS, config["blueprints"]):
+            model = "tesla-model3" if blueprint.endswith("model3") else "nissan-patrol"
+            value = {"model": model, "nativePhysics": {
+                "schemaVersion": "aw-hil.native-dynamics/2", "blueprintId": blueprint,
+                "targetCarlaVersion": "1.0", "source": "fixture",
+                "params": {"massKg": 1600.0 if model == "tesla-model3" else 2600.0}}}
+            dynamics_resources.append({"vehicleKey": vut, "kind": "vehicle",
+                                       "id": "fixture-" + vut.lower(), "version": 1,
+                                       "sha256": digest(value), "value": value})
         self.snapshot = {key: source[key] for key in ("gatewayId", "worldId", "map", "scenarioVersionId")}
         self.snapshot.update(schemaVersion="aw-hil.fleet-snapshot/1", mode="multi-vut", productionAccepted=False,
                              trafficPlanHash=digest(self.plan), executionConfig={"mode": "multi-vut",
                              "executionTarget": "carla-gateway", "cloudControl": config, "bsm": None,
-                             "trafficPlan": self.plan})
+                             "trafficPlan": self.plan, "dynamicsBinding": dynamics_binding})
+        self.snapshot.update(dynamicsBinding=dynamics_binding, dynamicsResources=dynamics_resources)
         self.snapshot["sha256"] = digest(self.snapshot)
         self.engine.start(self.run_id, self.snapshot)
         self.engine.thread.join(10)

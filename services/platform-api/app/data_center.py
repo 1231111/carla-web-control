@@ -450,13 +450,16 @@ def build_lineage(run_id: str, ctx: dict) -> dict | None:
     if evals:
         latest = max(evals, key=lambda e: e.get("createdAt") or "")
         metrics = latest.get("metrics") or []
+        trial = latest.get("emergencyStop") or {}
+        conclusion = (f"制动专项 {trial['status']} · 通用评测仅供参考 {latest.get('verdict')}"
+                      if trial.get("runId") == run_id and trial.get("status") else f"结论 {latest.get('verdict')}")
         link("metrics", "指标", "present", latest.get("id"),
              f"{len(metrics)} 项指标（规则 {latest.get('ruleVersion')}）")
         link("evaluation", "测评", "present", latest.get("id"),
-             f"结论 {latest.get('verdict')}（{latest.get('createdAt') or ''}）")
+             f"{conclusion}（{latest.get('createdAt') or ''}）")
         link("report", "报告", "present", latest.get("id"),
              f"测评报告（规则 {latest.get('ruleVersion')}，"
-             f"结论 {latest.get('verdict')}）")
+             f"{conclusion}）")
     else:
         link("metrics", "指标", "missing", None, "该 Run 尚未测评")
         link("evaluation", "测评", "missing", None, "该 Run 尚未测评")
@@ -724,12 +727,17 @@ def build_export(scope: dict, fmt: str, ctx: dict,
         ]))
     for v in evaluated[:10]:
         latest = v["evaluations"][-1]
+        trial = latest.get("emergencyStop") or {}
+        verdicts = ([f"Emergency stop: {trial['status']}", f"General rules, reference only: {latest.get('verdict')}",
+                     "Production acceptance: false"]
+                    if trial.get("runId") == v["runId"] and trial.get("status")
+                    else [f"Verdict: {latest.get('verdict')}"])
         lines = [
             f"Run: {v['runId']}",
             f"Task: {(v['task'] or {}).get('id') or 'none'}",
             f"Scenario: {v['scenarioId'] or 'missing'}",
             f"Rule version: {latest.get('ruleVersion')}",
-            f"Verdict: {latest.get('verdict')}",
+            *verdicts,
             f"Evaluated at: {latest.get('createdAt')}",
             "",
             "Metrics (metricId | value | threshold | result | data):",
