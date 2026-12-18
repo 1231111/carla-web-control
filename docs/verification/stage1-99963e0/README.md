@@ -1,6 +1,6 @@
 # 阶段一 · 单车制动复测
 
-**五轮制动专项通过，阶段一性能与日志问题仍待解决。** productionAccepted=false。基线 99963e00e6f4b4339ea27a9e7c6d58d258c40d9d，开发时 master 与 origin/master 另有 a4794f4030238fad583638e6b4c23014c44f25e7，含原 32 项与用户状态文件。本次不改动该文件。原始 SHA-256 为 `105D3FDAD969556A3D085BAD0A395882AD5E0571F7A86EF01627CB0D3719D673`。
+**最新候选 943349f 第四轮因原始归档过载保护停止，五轮门禁未通过。** 旧版通过记录仅用于追溯。productionAccepted=false。基线 99963e00e6f4b4339ea27a9e7c6d58d258c40d9d，开发时 master 与 origin/master 另有 a4794f4030238fad583638e6b4c23014c44f25e7，含原 32 项与用户状态文件。本次不改动该文件。原始 SHA-256 为 `105D3FDAD969556A3D085BAD0A395882AD5E0571F7A86EF01627CB0D3719D673`。
 
 ## 预登记对照
 
@@ -87,3 +87,11 @@ G3–G7 在各 round 目录保留请求、原始回读、回执、逐帧 CSV、�
 用户批准增补 backend/application/runtime/raw_sensor_archive.py、backend/test_raw_sensor_archive.py 及外部 five_rounds.py。复用已登记 carla_runtime_provider.py 和 test_emergency_stop.py、规格、矩阵及本目录文档。设计与取证见 raw-archive-plan.md、stream-raw-red、stream-raw-final、raw-trial-red.log、raw-trial-regression.log、release-state-check.log。单线程阻塞、写入中计数、首次异常锁存、跨 Run 隔离、磁盘预留、超时不迟发和写后保护停车均有直接测试。
 
 本次全量回归共 3005 项通过、0 失败、0 跳过。网关 1001、管理端 782、启动器 99、云控 9、前端 1114。对应记录 gateway-full5、platform-full8、launcher-full4、cloud-full4、workstation-full5.log、workstation-build5.log。vue-tsc 通过，Vite 成功构建并报告大分块警告。
+
+### 943349f 真机复验 · 未通过
+
+被测机记录目录 `D:\dynamics-real-machine-20261218-114735`。原始清单 SHA-256 为 `d54b81853d70756493e319a0fc5a9ddb94e571aea3a157983601ee35caa170f0`，8725 文件，5364550616 字节，已同盘恢复并核对。-report 下 report.md、check.json、raw-integrity.json 包含本批结果。G0、100 步时钟、G1 切图与空场探测通过，未修改原画质、采样和保护上限。与 102632 相同的引擎、SDK 和场地，本批原生日志 3537 字节，Invalid session 为零。取流 ID 失败 24 次、空网格错误 6 次、默认投影警告 4 次，不能证明所有流异常已清除。由于本批提前终止，不能视为等时长对照。
+
+前三轮 9 次制动和 3 次过期专项通过，行为最大相对差 0.000534%，停车位置最大偏差 1.376 mm。共 1302 步，三路 3906 份样本已核对原生时间戳、帧号、元数据、长度及 SHA-256。第四轮首测 Run 6bd38322-8ec8-4791-8197-6e2c6ebfada0 在第 69 步、原生帧 18039 检测到 48 包在途，原始归档首错 raw_sensor_archive_overloaded，单包最长写入 557.557 ms。三路各 69 个包在未发布目录内可核验，归档收尾超过 0.75 秒，公开可用样本仍为零。不得用未发布文件替代正式证据。恢复读回无差异，单次安全释放成功，closure/closed.json 已核对车辆及设备清理，closed.json 确认全部端口空闲。
+
+本批 1371 步含失败段，均值 67.418 ms，P95 109.487 ms，P99 189.100 ms，最大 455.124 ms。1129 步超过内部 50 ms 目标，其中 973 步最长分段为准入与设置检查。该段还包括身份和持有权，不能只归因于设置读取。物理内存最低 5.48 GiB。保护机制按预期阻止继续推进，持续归档吞吐与实时性仍未达标。第五轮未执行，不合并前批结果，暂不推送或进入下一阶段。
