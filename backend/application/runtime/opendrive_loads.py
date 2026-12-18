@@ -97,8 +97,21 @@ def inspect_opendrive(raw):
         raise ExecutionError("invalid_opendrive", str(exc), 400) from exc
 
 
-def replace_generated_world(client, previous_world, xml_text, raw_sha256, semantic_sha256, adopt_world, *, guard=None):
-    """Generate once and confirm the new map from the server before adoption."""
+def replace_generated_world(client, previous_world, xml_text, raw_sha256, semantic_sha256, adopt_world, *,
+                            guard=None, prepare_streams=None):
+    """Preflight without writes, then retire local subscriptions and replace once.
+
+    The first attempted unsubscribe begins the uncertain-outcome region. A
+    partially retired world cannot be advertised as the original live session.
+    """
+    def verify_owner(world_id):
+        active = client.get_world()
+        if active.id != world_id:
+            raise ExecutionError("source_changed", "World changed during OpenDRIVE handoff")
+        if active.get_settings().synchronous_mode is not False:
+            raise ExecutionError("opendrive_world_busy", "World must remain idle and asynchronous")
+        guard()
+
     stage = "resolve_generation_api"
     try:
         native_generate = getattr(client, "generate_opendrive_world", None)
@@ -106,7 +119,8 @@ def replace_generated_world(client, previous_world, xml_text, raw_sha256, semant
             raise ExecutionError("opendrive_generation_unavailable", "CARLA OpenDRIVE generation is unavailable", 503)
         stage = "read_current_world"
         current = client.get_world()
-        if current.id != previous_world.id:
+        old_id = current.id
+        if old_id != previous_world.id:
             raise ExecutionError("source_changed", "Native world changed before OpenDRIVE generation")
         stage = "read_current_settings"
         if current.get_settings().synchronous_mode is not False:
@@ -114,6 +128,13 @@ def replace_generated_world(client, previous_world, xml_text, raw_sha256, semant
         if guard is not None:
             stage = "verify_world_owner"
             guard()
+        streams = ()
+        if prepare_streams is not None:
+            stage = "verify_streams"
+            if guard is None:
+                raise ExecutionError("source_changed", "Stream retirement requires the current world owner")
+            streams = tuple(prepare_streams(current))
+            verify_owner(old_id)
     except (ExecutionError, MutationDenied):
         raise
     except Exception as exc:
@@ -121,11 +142,23 @@ def replace_generated_world(client, previous_world, xml_text, raw_sha256, semant
         raise ExecutionError("opendrive_native_precheck_failed", "Could not verify the current native world") from exc
 
     try:
+        # Stop the subscribing proxies, never freshly looked-up sensor objects.
+        # A native world replacement invalidates stream tokens; afterwards even
+        # a seemingly identical actor ID is no longer safe to address.
+        for sensor in streams:
+            stage = "unsubscribe_sensor"
+            sensor.stop()
+            if sensor.is_listening is not False:
+                raise RuntimeError("Sensor did not confirm unsubscribe")
+            stage = "verify_world_after_unsubscribe"
+            verify_owner(old_id)
+        stage = "generate_world"
         created = native_generate(xml_text)
+        stage = "verify_generated_world"
         observed = client.get_world()
         world_id = observed.id
         if (type(world_id) is not int or not 0 <= world_id < (1 << 64)
-                or world_id == previous_world.id or world_id != created.id):
+                or world_id == old_id or world_id != created.id):
             raise RuntimeError("CARLA returned no matching replacement world")
         native_map = observed.get_map()
         name = native_map.name
@@ -147,7 +180,7 @@ def replace_generated_world(client, previous_world, xml_text, raw_sha256, semant
     except Exception as exc:
         # The native request may have replaced the world even when its reply
         # was lost. Never reuse the pre-operation actor handles on uncertainty.
-        logger.warning("Could not confirm generated CARLA world (%s)", type(exc).__name__)
+        logger.warning("OpenDRIVE handoff unconfirmed at %s (%s)", stage, type(exc).__name__)
         adopt_world(None, None)
         return None
 

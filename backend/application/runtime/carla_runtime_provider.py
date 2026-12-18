@@ -438,7 +438,8 @@ class CarlaRuntimeProvider:
         initializing_baseline = None
         advancing_trial = None
         sensor_algorithm_step = self._sensor_algorithm is not None and action in {"step", "advance"}
-        stages = {} if sensor_algorithm_step else None
+        brake_trial_step = action == "advance" and isinstance(self._baseline, EmergencyStop)
+        stages = {} if sensor_algorithm_step or brake_trial_step else None
         started = previous_stage = time.perf_counter() if stages is not None else None
 
         def mark(stage):
@@ -751,6 +752,7 @@ class CarlaRuntimeProvider:
                     if trial:
                         advancing_trial = trial
                         algorithm_step = trial.step(frame, sim, _recorded_ego(before_tick, ego.id))
+                        mark("algorithmMs")
                         self._owned_settings(world)
                         current_frame, current_sim = _clock(world.get_snapshot())
                         if current_frame != frame or abs(current_sim - sim) > 1e-6:
@@ -842,6 +844,10 @@ class CarlaRuntimeProvider:
                         collision_stop_required = self._collision_evidence.confirm_tick(frame)
                     if self._raw_archive_armed:
                         self._archive_call("confirm", frame, simulation_time=sim)
+                    if trial:
+                        # The clock, collision and raw archive confirmations precede
+                        # the F+1 state and control reads. Keep sensor AI's existing split.
+                        mark("sensorConfirmationMs")
                     recorded_frame = {"schemaVersion": RECORDED_FRAME_SCHEMA, "frame": frame,
                         "simulationTime": sim, "wallStepMs": wall_step_ms,
                         "ego": _recorded_ego(snapshot, binding["source"]["egoId"]), "control": command}
@@ -855,6 +861,7 @@ class CarlaRuntimeProvider:
                                 point.update(phase="safe-stop", reason="native-ego-unconfirmed")
                             if point["phase"] == "safe-stop":
                                 self._simulation.scheduler.dispatch([(ego, self._control_factory(**FULL_BRAKE))])
+                            mark("readbackMs")
                         policy = algorithm_step["observation"].get("brakePluginPolicy") or {}
                         if policy.get("state") == "safe-stop":
                             self._brake_fault = policy

@@ -4855,12 +4855,46 @@ def load_map_sync(command: LegacyLoadMapRequest):
         return {"ok": False, "error": str(exc)}
 
 
+def _owned_opendrive_streams(current):
+    """Collect only subscriptions created or explicitly resumed by this gateway.
+
+    The spectator camera listens even when the ego-bound telemetry is empty.
+    Its GNSS mount is just an anchor, never a subscription to retire.
+    """
+    camera_parent = state.ego if state.ego is not None else state.camera_anchor
+    candidates = [("camera", state.camera, camera_parent, "sensor.camera.rgb")]
+    candidates.extend((kind, actor, state.ego, sensor_blueprint_id(kind))
+                      for kind, actor in state.sensor_actors.items())
+    candidates.append(("collision", state.collision_sensor, state.ego, "sensor.other.collision"))
+    registered = {id(actor) for actor in state.actors}
+    streams, seen = [], set()
+    for kind, actor, parent, model in candidates:
+        if actor is None:
+            continue
+        # Membership by ID alone is insufficient: stop() operates on the
+        # client subscription owned by the original Python sensor handle.
+        native = current.get_actor(actor.id)
+        if (not model or parent is None or id(actor) not in registered or id(parent) not in registered
+                or actor.id in seen or actor.type_id != model or not actor.is_alive
+                or native is None or not native.is_alive or native.id != actor.id or native.type_id != model
+                or getattr(actor.parent, "id", None) != parent.id or getattr(native.parent, "id", None) != parent.id):
+            raise ExecutionError("source_changed", f"Cannot verify {kind} subscription ownership before map change")
+        seen.add(actor.id)
+        listening = actor.is_listening
+        if type(listening) is not bool:
+            raise ExecutionError("opendrive_native_precheck_failed", f"Cannot read {kind} subscription state")
+        if listening:
+            streams.append(actor)
+    return streams
+
+
 def generate_opendrive_operation(expected, text, raw_sha, semantic_sha):
     """Called only by the exclusive world operation queue slot."""
     with state.connection_lock:
         world, client = state.world, state.client
         source = expected["source"]
-        if (world is None or client is None or str(getattr(world, "id", None)) != source["worldId"]
+        if (expected["gatewayId"] != engine_session_service.gateway_id
+                or world is None or client is None or str(getattr(world, "id", None)) != source["worldId"]
                 or getattr(state.ego, "id", None) != source["egoId"]
                 or getattr(state.camera, "id", None) != source["cameraId"]):
             raise ExecutionError("source_changed", "Native world or actor source changed")
@@ -4888,7 +4922,8 @@ def generate_opendrive_operation(expected, text, raw_sha, semantic_sha):
 
         set_phase("地图加载中", "正在生成 OpenDRIVE 路网")
         result = replace_generated_world(client, world, text, raw_sha, semantic_sha, adopt,
-                                         guard=mutation_gate.check_legacy_owner)
+                                         guard=mutation_gate.check_legacy_owner,
+                                         prepare_streams=_owned_opendrive_streams)
         if result is not None:
             try:
                 spawn_camera(attached=False)

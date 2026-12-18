@@ -56,3 +56,16 @@ G3–G7 在各 round 目录保留请求、原始回读、回执、逐帧 CSV、�
 - 2170 步的管理端 stepWallMs 均值 69.518 ms，P95 103.409 ms，P99 156.793 ms，最大 302.712 ms。1814 步超过内部 50 ms 目标。该指标覆盖推进请求到确认，含严格归档，不含停止、发布和最终测评。没有证据归因给单一环节。可用物理内存最低 4.43 GiB。
 - logs/carla.log 按原始字节匹配到 2332565 次 Invalid session，另有 9 次取流 ID 错误、6 次空网格错误。主要涉及流 ID 3。原生日志没有逐条时间和完整流归属，不能据此归因到某一设备。需单独验证切图前后订阅注销、旧流重连和日志增长。不要通过屏蔽日志判定修复。
 - 功能门禁与生产性能门禁分开。性能、日志、长期稳定性仍未通过，不进入阶段二。0.9.16 保留能力矩阵，本轮未实跑。未取得实车留出验证、逐轮路面附着、真实 ECU 或跨机安全证据。
+
+## 追加复验 · 基线 c2d74ab
+
+用户同意补充以下两组，在同一 master 复测。原始设计与红绿记录见工作站记录目录的 stream-fix-plan.md、brake-timing-plan.md、provider-timing-plan.md、stream-timing-integration.md。已登记与实际修改一致。
+
+| 分组 | 变更对照 |
+| --- | --- |
+| A · 切图前退订 | backend 下 bootstrap.py、application/runtime/opendrive_loads.py、test_carla_recovery.py、test_opendrive_loads.py。复现原订阅遗漏、门禁与父级变化、部分失败，相关回归 212 项。 |
+| B · 网关分段 | backend 下 application/runtime/carla_runtime_provider.py、test_emergency_stop.py。1.0 与 0.9.16 夹具验证原生调用次数和分段，不改制动策略。 |
+| B · 管理端 | services/platform-api 下 app/main.py、app/gateway_execution.py、test_brake_outcome.py、test_gateway_execution_chain.py。连接复用、前后查验、归档失败、响应丢失、超时、边界舍入、只读计时。 |
+| 契约与报告 | PRODUCT_SPEC.md §78.4、docs/requirements-matrix.md、本目录设计和记录。未改控制协议、引擎设置、阈值、既有原始数据或能力分级。 |
+
+全量离线回归网关 975、管理 782、启动器 99、云控 9、前端 1114，共 2979 项通过。日志目录 gateway-full3、platform-full6、launcher-full2、cloud-full2，前端 workstation-full3.log、workstation-build3.log。vue-tsc 与构建通过，保留分块体积警告。首次管理全量 platform-full5 中独立 WASM 示例首帧在原 50 ms 插件截止时间内未收到有效结果，未有前帧，按保护策略制动。该例为 PID 外部插件路径，没有进入制动专项。保留单项 wasm-brake-review 及整套重跑记录。未放宽时限，现有日志无法区分 Node 处理、管道和线程调度的耗时。

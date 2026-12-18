@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
 
-from app import carla_run_archive, data_center, emergency_stop as trial, main
+from app import carla_run_archive, data_center, emergency_stop as trial, gateway_execution, main
 
 
 def fixture():
@@ -37,6 +37,35 @@ def fixture():
 
 
 class BrakeOutcomeTests(unittest.IsolatedAsyncioTestCase):
+    def test_brake_step_at_deadline_and_one_nanosecond_over_are_distinct(self):
+        loop = {"timingSchemaVersion": "1.0", "completedSteps": 0, "stepWallMs": []}
+        with patch.object(main, "perf_counter_ns", side_effect=[50_000_000, 100_000_001]):
+            for anchor in (0, 50_000_000):
+                main.EngineManager._record_gateway_loop_step(loop, {}, anchor, 0., external=False)
+        self.assertEqual(loop["stepWallMs"], [50., 50.001])
+
+    def test_brake_timing_only_accepts_consistent_optional_provider_stages(self):
+        parts = dict.fromkeys(("admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs",
+            "preWriteChecksMs", "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs",
+            "sensorConfirmationMs", "readbackMs", "resultMs"), .1)
+        valid = dict(parts, totalMs=1.)
+        for sample, status in ((valid, "available"), (dict(valid, totalMs=1.005), "available"),
+                (None, "missing"), ([], "invalid"), ({}, "invalid"), (parts, "invalid"),
+                (dict(valid, unexpected=1), "invalid"), (dict(valid, totalMs=1.007), "invalid"),
+                (dict(valid, totalMs=float("inf")), "invalid"), (dict(valid, resultMs=True), "invalid"),
+                (dict(valid, resultMs=float("nan")), "invalid"), (dict(valid, algorithmMs=-1), "invalid"),
+                (dict(valid, tickAndSnapshotMs=10**500), "invalid"), (dict(valid, algorithmMs=10., totalMs=10.9), "invalid")):
+            with self.subTest(sample=sample):
+                row = {"commandMs": 2.}
+                gateway_execution.add_brake_provider_timing(row, sample)
+                self.assertEqual(row["providerStatus"], status)
+                if status == "available":
+                    self.assertEqual(row["provider"], sample)
+                    self.assertAlmostEqual(row["transferWaitMs"] + sample["totalMs"], 2.)
+                else:
+                    self.assertNotIn("provider", row)
+                    self.assertNotIn("transferWaitMs", row)
+
     def test_p1_2_export_and_lineage_do_not_label_reference_as_trial_result(self):
         report = {"id": "ev", "runId": "run", "verdict": "failed", "emergencyStop": {
             "runId": "run", "status": "completed", "productionAccepted": False}}

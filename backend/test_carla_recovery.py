@@ -12,9 +12,12 @@ from types import SimpleNamespace as NS
 import unittest
 from unittest.mock import Mock
 
+from backend.application.runtime.execution_kernel import ExecutionError
+from backend.application.runtime.opendrive_loads import replace_generated_world
 from backend.infrastructure.carla.connection_health import ConnectionHealth
 from backend.infrastructure.carla.existing_session import resolve_existing_session
 from backend.test_connection_preservation import namespace
+from backend.test_opendrive_loads import MAP, SHA
 
 
 def stream_presets():
@@ -33,6 +36,133 @@ def load(names, ns):
         node.decorator_list = []
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(path), "exec"), ns)
     return ns
+
+
+class OpenDriveListenerHandoffTests(unittest.TestCase):
+    """Use the actual bootstrap handoff, without native clients or worker startup."""
+
+    def setUp(self):
+        self.events = []
+        settings = lambda: NS(synchronous_mode=False)
+        self.old = NS(id=10, get_settings=settings, get_actor=lambda actor_id: self.actors.get(actor_id))
+        self.new = NS(id=11, get_settings=settings, get_map=lambda: NS(name="pad", to_opendrive=MAP.decode))
+        self.client = NS(get_world=Mock(return_value=self.old), generate_opendrive_world=Mock(side_effect=self.generate))
+        self.anchor = NS(id=26, type_id="sensor.other.gnss", is_alive=True, is_listening=False,
+                         stop=Mock(), destroy=Mock())
+        self.actors = {26: self.anchor}
+        self.camera = self.sensor(27, "sensor.camera.rgb", self.anchor)
+        self.state = NS(world=self.old, client=self.client, connection_lock=threading.Lock(),
+                        camera=self.camera, camera_anchor=self.anchor, ego=None, collision_sensor=None,
+                        actors=[self.anchor, self.camera], sensor_actors={}, autopilot_enabled=False,
+                        ai_loop={"enabled": False}, connected_at=1.)
+        self.expected = {"gatewayId": "gateway", "source": {"worldId": "10", "cameraId": 27, "egoId": None},
+                         "sensors": [{"kind": "camera", "sensorId": None, "parentId": None, "generation": None}]}
+        self.ns = load({"generate_opendrive_operation", "_owned_opendrive_streams", "sensor_blueprint_id"},
+                       dict(state=self.state, keyboard_control=NS(active=False), mutation_gate=Mock(),
+                            engine_session_service=NS(gateway_id="gateway"), ExecutionError=ExecutionError,
+                            set_phase=Mock(), replace_generated_world=replace_generated_world,
+                            discard_previous_world_session=Mock(side_effect=lambda: self.events.append("discard")),
+                            _connection_health=Mock(), time=NS(time=lambda: 2.), spawn_camera=Mock(return_value=True)))
+
+    def sensor(self, actor_id, model, parent):
+        def stop():
+            self.events.append(("stop", actor_id))
+            actor.is_listening = False
+        actor = NS(id=actor_id, type_id=model, is_alive=True, is_listening=True, parent=parent,
+                   stop=Mock(side_effect=stop), destroy=Mock())
+        self.actors[actor_id] = actor
+        return actor
+
+    def generate(self, _text):
+        self.events.append("generate")
+        self.client.get_world.return_value = self.new
+        return self.new
+
+    def load_map(self):
+        return self.ns["generate_opendrive_operation"](self.expected, MAP.decode(), SHA, "unused")
+
+    def test_spectator_camera_stops_before_replacement_not_anchor_or_foreign_listener(self):
+        other = self.sensor(41, "sensor.camera.rgb", self.anchor)
+        self.assertEqual(self.load_map()["worldId"], "11")
+        self.assertEqual(self.events, [("stop", 27), "generate", "discard"])
+        self.ns["spawn_camera"].assert_called_once_with(attached=False)
+        other.stop.assert_not_called()
+        self.anchor.stop.assert_not_called()
+        for actor in self.actors.values():
+            actor.destroy.assert_not_called()
+
+    def test_owned_vehicle_streams_only_stop_once_before_generation(self):
+        ego = NS(id=31, type_id="vehicle.tesla.model3", is_alive=True)
+        self.actors[ego.id] = self.state.ego = self.camera.parent = ego
+        self.state.camera_anchor = None
+        radar = self.sensor(32, "sensor.other.radar", ego)
+        collision = self.sensor(33, "sensor.other.collision", ego)
+        self.state.actors = [ego, self.camera, radar, collision]
+        self.state.collision_sensor = collision
+        self.state.sensor_actors = {"radar": radar}
+        self.expected["source"]["egoId"] = ego.id
+        self.expected["sensors"] = [dict(kind=k, sensorId=i, parentId=ego.id, generation=3)
+                                    for k, i in (("camera", 27), ("radar", 32))]
+        self.load_map()
+        self.assertCountEqual(self.events[:-2], [("stop", i) for i in (27, 32, 33)])
+        self.assertEqual(self.events[-2:], ["generate", "discard"])
+        for sensor in (self.camera, radar, collision):
+            sensor.stop.assert_called_once_with()
+            sensor.destroy.assert_not_called()
+
+    def test_unregistered_proxy_with_same_id_cannot_stop_or_generate(self):
+        self.state.camera = self.sensor(self.camera.id, self.camera.type_id, self.anchor)
+        with self.assertRaises(ExecutionError):
+            self.load_map()
+        self.assertEqual(self.events, [])
+        self.client.generate_opendrive_world.assert_not_called()
+
+    def test_native_parent_change_rejects_before_stop(self):
+        self.actors[27] = NS(id=27, type_id=self.camera.type_id, parent=NS(id=999), is_alive=True)
+        with self.assertRaises(ExecutionError):
+            self.load_map()
+        self.assertEqual(self.events, [])
+
+    def test_stalled_listener_quarantines_old_handles_without_generation(self):
+        self.camera.stop.side_effect = None
+        self.assertIsNone(self.load_map())
+        self.camera.stop.assert_called_once_with()
+        self.client.generate_opendrive_world.assert_not_called()
+        self.assertIsNone(self.state.world)
+        self.assertTrue(self.state.resume_failed)
+        self.ns["spawn_camera"].assert_not_called()
+
+    def test_unknown_subscription_state_rejects_without_writing(self):
+        self.camera.is_listening = None
+        with self.assertRaises(ExecutionError):
+            self.load_map()
+        self.assertEqual(self.events, [])
+        self.client.generate_opendrive_world.assert_not_called()
+
+    def test_late_sync_takeover_fences_before_unsubscribe(self):
+        self.old.get_settings = Mock(side_effect=[NS(synchronous_mode=False), NS(synchronous_mode=True)])
+        with self.assertRaises(ExecutionError):
+            self.load_map()
+        self.assertEqual(self.events, [])
+        self.client.generate_opendrive_world.assert_not_called()
+
+    def test_sync_takeover_during_retirement_blocks_generation(self):
+        def takeover():
+            self.camera.is_listening = False
+            self.old.get_settings = lambda: NS(synchronous_mode=True)
+        self.camera.stop.side_effect = takeover
+        self.assertIsNone(self.load_map())
+        self.camera.stop.assert_called_once_with()
+        self.client.generate_opendrive_world.assert_not_called()
+        self.assertTrue(self.state.resume_failed)
+
+    def test_generation_timeout_never_stops_a_reused_sensor_id_again(self):
+        self.client.generate_opendrive_world.side_effect = TimeoutError
+        self.assertIsNone(self.load_map())
+        self.assertEqual(self.events, [("stop", 27), "discard"])
+        self.camera.destroy.assert_not_called()
+        self.assertIsNone(self.state.client)
+        self.ns["spawn_camera"].assert_not_called()
 
 
 class HealthTests(unittest.TestCase):

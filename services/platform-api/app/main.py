@@ -22,7 +22,7 @@ import os
 import re
 import subprocess
 import uuid
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import asynccontextmanager, contextmanager, nullcontext
 from datetime import datetime, timezone
 from functools import lru_cache
 from time import perf_counter, perf_counter_ns
@@ -1804,6 +1804,20 @@ def _loop_wall_ms(elapsed_ns: int, *, budget_steps: int | None = None) -> float:
     return rounded
 
 
+@contextmanager
+def _brake_stage(result, key):
+    """Measured subsets of platform confirmation, never an additional checkpoint."""
+    row = result.get("brakeTimingMs")
+    if row is None:
+        yield
+        return
+    start = perf_counter_ns()
+    try:
+        yield
+    finally:
+        row[key] = _loop_wall_ms(perf_counter_ns() - start)
+
+
 class EngineManager:
     def __init__(self):
         self.status = "idle"          # idle | running | paused | stopped
@@ -1895,7 +1909,8 @@ class EngineManager:
         try:
             confirmed = await asyncio.shield(committed)
             if result.get("action") not in ("advance", "step"):
-                gateway_recovery.checkpoint(replay_store, record)
+                with _brake_stage(result, "checkpointMs"):
+                    gateway_recovery.checkpoint(replay_store, record)
             return confirmed
         except asyncio.CancelledError:
             await committed
@@ -1964,8 +1979,9 @@ class EngineManager:
             if archive is not None:
                 try:
                     checkpoint_timing.mark("dispatchAndValidation")
-                    await asyncio.to_thread(archive.append, receipt,
-                        include_algorithm_step=not sensor_rest or decision is not None)
+                    with _brake_stage(result, "archiveMs"):
+                        await asyncio.to_thread(archive.append, receipt,
+                            include_algorithm_step=not sensor_rest or decision is not None)
                     if wal is not None and not continuous:
                         await asyncio.to_thread(wal.drain)
                     checkpoint_timing.mark("resume")
@@ -1977,10 +1993,11 @@ class EngineManager:
                 self._wal_progress(record, archive)
             if emergency_stop.selected(algorithm):
                 try:
-                    if archive is None or archive.frames_written != before_checkpoints + 1:
-                        raise ValueError("未确认本步归档")
-                    point = emergency_stop.decision(evidence["algorithmStep"], evidence["recordedFrame"])
-                    record["brakeProgress"] = copy.deepcopy(point)
+                    with _brake_stage(result, "decisionMs"):
+                        if archive is None or archive.frames_written != before_checkpoints + 1:
+                            raise ValueError("未确认本步归档")
+                        point = emergency_stop.decision(evidence["algorithmStep"], evidence["recordedFrame"])
+                        record["brakeProgress"] = copy.deepcopy(point)
                 except (TypeError, ValueError, KeyError, AttributeError, OverflowError):
                     record["brakeProgress"] = {"phase": "safe-stop", "reason": "制动试验控制回读或归档未确认"}
             if (continuous or wal is not None) and (archive is None or archive.frames_written != before_checkpoints + 1
@@ -2076,13 +2093,14 @@ class EngineManager:
             replay = None
             if archive is not None:
                 try:
-                    replay = await asyncio.to_thread(archive.finish, (termination or {}).get("reason") or "provider confirmed stop", _now(),
-                        **({"brake_termination": termination} if termination else {}),
-                        raw_sensor_archive=evidence.get("rawSensorArchive"),
-                        raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
-                        collision_evidence=evidence.get("collisionEvidence"),
-                        dynamics_receipts=(record.get("gatewayExecution") or {}).get("dynamicsReceipts"),
-                        **({"traffic_cleanup": evidence["trafficCleanup"]} if "trafficCleanup" in evidence else {}))
+                    with _brake_stage(result, "archiveFinishMs"):
+                        replay = await asyncio.to_thread(archive.finish, (termination or {}).get("reason") or "provider confirmed stop", _now(),
+                            **({"brake_termination": termination} if termination else {}),
+                            raw_sensor_archive=evidence.get("rawSensorArchive"),
+                            raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
+                            collision_evidence=evidence.get("collisionEvidence"),
+                            dynamics_receipts=(record.get("gatewayExecution") or {}).get("dynamicsReceipts"),
+                            **({"traffic_cleanup": evidence["trafficCleanup"]} if "trafficCleanup" in evidence else {}))
                 except (OSError, ValueError, KeyError, TypeError):
                     record["replayNote"] = "CARLA replay publication failed; durable checkpoints retained"
                     if archive.wal is not None:
@@ -2108,7 +2126,8 @@ class EngineManager:
                             record["trafficCoverage"] = copy.deepcopy(recording["trafficCoverage"])
                         if "simulationSnapshot" in replay:
                             try:
-                                await asyncio.to_thread(run_repository.ingest_single, replay, task=_task_for_run(replay["runId"]))
+                                with _brake_stage(result, "indexMs"):
+                                    await asyncio.to_thread(run_repository.ingest_single, replay, task=_task_for_run(replay["runId"]))
                             except (KeyError, TypeError, ValueError, OSError):
                                 record["repositoryError"] = "统一证据索引写入失败，源归档保留，须按 Run 核验回填"
                                 logger.exception("Run index publication failed for %s", self.run_id)
@@ -2133,7 +2152,8 @@ class EngineManager:
                         if recording.get("collisionEvidenceError"):
                             record["collisionEvidenceError"] = recording["collisionEvidenceError"]
                         record["replayNote"] = note
-                        await _auto_evaluate_run(record)
+                        with _brake_stage(result, "evaluationMs"):
+                            await _auto_evaluate_run(record)
                         checkpoint_timing.mark_stop("autoEvaluate")
                     elif record.get("replayNote") is None:
                         record["replayNote"] = "No native step evidence was received for this Run"
@@ -2325,26 +2345,44 @@ class EngineManager:
                 self._transition(record, "VALIDATING", "explicit gateway initialization requested")
                 self._transition(record, "INITIALIZING", "acquiring existing-world lease and preparing bound scene")
             adapter = self._gateway_adapter()
-            if not continuous:
-                # A rejected advance or a pending pause can also lead here.
-                # Measure only the stop request through its confirmation.
-                if action == "stop":
-                    checkpoint_timing.begin_stop()
+            if action == "stop":
+                checkpoint_timing.begin_stop()
+            brake = record.get("brakeLoop")
+            trial = (action in ("advance", "stop") and brake and brake.get("state") == "running"
+                     and self._active_gateway_loop() is asyncio.current_task())
+            if not continuous and not trial:
                 return await self._gateway_confirmed(record, await adapter.perform(record, action, payload))
             started = perf_counter()
-            with continuous_step_connection(binding=record["gatewayExecution"]["lease"]["binding"]):
-                result = await adapter.perform(record, action, payload, continuous=True)
+            # A bound brake advance reuses the stream, never the sensor loop's
+            # lease shortcut or WAL semantics. Stop runs outside the batch.
+            with (continuous_step_connection(binding=record["gatewayExecution"]["lease"]["binding"])
+                  if action == "advance" else nullcontext()):
+                result = await adapter.perform(record, action, payload, continuous=continuous)
             received = perf_counter()
-            result["continuousSensorLoop"] = True
-            checkpoint_timing.begin_frame((result.get("receipt", {}).get("result") or {}).get("frame"))
+            receipt = result.get("receipt") or {}
+            frame = (receipt.get("result") or {}).get("frame")
+            if continuous:
+                result["continuousSensorLoop"] = True
+            if trial:
+                result["brakeTimingMs"] = {"frame": frame, "commandId": receipt.get("commandId")}
+            if action == "advance":
+                checkpoint_timing.begin_frame(frame)
             try:
                 await self._gateway_confirmed(record, result)
             finally:
-                checkpoint_timing.end_frame()
+                if action == "advance":
+                    checkpoint_timing.end_frame()
             finished = perf_counter()
             timing = {**result.get("adapterTimingMs", {}),
                 "platformConfirmationMs": round((finished - received) * 1000, 3),
                 "totalMs": round((finished - started) * 1000, 3)}
+            if trial:
+                timing.update(result["brakeTimingMs"])
+                if action == "stop":
+                    brake["stopTimingsMs"] = timing
+                else:
+                    brake["stageTimingsMs"].append(timing)
+                return record
             provider = result["receipt"]["result"].get("providerTimingMs")
             if (isinstance(provider, dict) and 0 < len(provider) <= 12
                     and all(type(key) is str and len(key) <= 40 and type(value) in (int, float)
@@ -2599,6 +2637,8 @@ class EngineManager:
             loop["archiveMode"] = archive_mode
             if loop["archiveMode"] == WAL_MODE:
                 loop.update(walStepWallMs=[], wal={**self._gateway_archive.wal.stats(), "published": False})
+        elif loop_name == "brakeLoop":
+            loop.update(timingSchemaVersion="1.0", stageTimingsMs=[], stopTimingsMs=None)
         record[loop_name] = loop
         self._gateway_loop_requested_action = None
         self._gateway_loop_task = asyncio.create_task(
@@ -2609,14 +2649,15 @@ class EngineManager:
         loop = record[loop_name]
         external = loop_name == "algorithmLoop"
         initial_time = record["gatewayExecution"]["clock"]["simulationTime"]
-        profile = checkpoint_timing.begin_batch() if external else None
+        timed = external or loop_name == "brakeLoop"
+        profile = checkpoint_timing.begin_batch() if timed else None
         began_ns = admitted_ns if admitted_ns is not None else perf_counter_ns()
         anchor_ns = began_ns
         action = "advance"
         before_frame = None
         try:
             # End stream ownership before pause, stop or read-only reconciliation.
-            with continuous_advance_batch(record["gatewayExecution"]["lease"]["binding"]) if external else nullcontext():
+            with continuous_advance_batch(record["gatewayExecution"]["lease"]["binding"]) if timed else nullcontext():
                 for _ in range(loop["maxSteps"]):
                     if self.run_record is not record:
                         raise HTTPException(409, "Run ownership changed while the gateway loop was active")
@@ -2698,7 +2739,7 @@ class EngineManager:
                     self._wal_failure(record, "CARLA WAL flush failed after interrupted batch")
                 self._wal_progress(record, archive)
             loop["totalWallMs"] = _loop_wall_ms(perf_counter_ns() - began_ns,
-                budget_steps=loop["completedSteps"] if external else None)
+                budget_steps=loop["completedSteps"] if timed else None)
             loop["finishedAt"] = _now()
             self._gateway_loop_requested_action = None
             checkpoint_timing.finish_batch(profile, record.get("runId"))
@@ -2708,7 +2749,8 @@ class EngineManager:
         confirmed_ns = perf_counter_ns()
         loop["completedSteps"] += 1
         intervals = loop["walStepWallMs"] if loop.get("archiveMode") == WAL_MODE else loop["stepWallMs"]
-        intervals.append(_loop_wall_ms(confirmed_ns - anchor_ns, budget_steps=1 if external else None))
+        timed = external or "timingSchemaVersion" in loop
+        intervals.append(_loop_wall_ms(confirmed_ns - anchor_ns, budget_steps=1 if timed else None))
         if external:
             elapsed = sorted(intervals)
             loop["stepP95Ms"] = elapsed[math.ceil(len(elapsed) * .95) - 1]
@@ -3959,16 +4001,17 @@ async def run_detail_http(run_id: str):
     """P13: Run detail with binding, state history and precheck result."""
     envelope = await run_detail(run_id)
     record = envelope["data"]
-    loop = record.get("algorithmLoop")
+    loop_name = "brakeLoop" if record.get("brakeLoop") else "algorithmLoop"
+    loop = record.get(loop_name)
     if not loop or not loop.get("stageTimingsMs"):
         return envelope
     # Polling shares the loop that resumes the durable checkpoint worker.
-    # Only the server-built numeric series are already JSON-ready. Leave
+    # Only the server-built, validated timing series are JSON-ready. Leave
     # all binding, scenario, receipt and user fields to FastAPI's encoder.
     series = {key: loop[key] for key in ("stepWallMs", "stageTimingsMs", "walStepWallMs") if key in loop}
     stripped = {**loop, **{key: [] for key in series}}
-    encoded = jsonable_encoder({**envelope, "data": {**record, "algorithmLoop": stripped}})
-    encoded["data"]["algorithmLoop"].update(series)
+    encoded = jsonable_encoder({**envelope, "data": {**record, loop_name: stripped}})
+    encoded["data"][loop_name].update(series)
     return JSONResponse(encoded)
 
 

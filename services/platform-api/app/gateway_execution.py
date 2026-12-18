@@ -31,6 +31,25 @@ LEGACY_ALGORITHM_LOOP_MAX_STEPS = 60
 ALGORITHM_LOOP_MAX_STEPS = 240
 _LEASE_CONFIRMATION_FIELDS = {"leaseId", "fence", "binding", "phase", "remainingMs", "invalidReason", "recoveryRequired"}
 _CAPACITY_FIELDS = {"receiptCount", "receiptCapacity", "commandCount", "commandCapacity"}
+_BRAKE_PROVIDER_STAGES = ("admissionAndSettingsMs", "inputSnapshotMs", "algorithmMs",
+    "preWriteChecksMs", "applyControlAndGuardMs", "beforeTickMs", "tickAndSnapshotMs",
+    "sensorConfirmationMs", "readbackMs", "resultMs")
+
+
+def add_brake_provider_timing(row, provider):
+    """Telemetry can be absent on older gateways. It never authorizes or rejects a command."""
+    row["providerStatus"] = "missing" if provider is None else "invalid"
+    if (not isinstance(provider, dict) or set(provider) != {*_BRAKE_PROVIDER_STAGES, "totalMs"}
+            or any(type(value) not in (int, float) or not 0 <= value <= MAX_SAFE_INTEGER
+                   or not math.isfinite(value) for value in provider.values())):
+        return
+    total = provider["totalMs"]
+    # Ten exclusive durations and one independently rounded total, in 0.001 ms.
+    if (total > row["commandMs"]
+            or abs(math.fsum(provider[key] for key in _BRAKE_PROVIDER_STAGES) - total) > .006):
+        return
+    row.update(providerStatus="available", provider=dict(provider),
+               transferWaitMs=round(row["commandMs"] - total, 3))
 
 _id_lock = threading.Lock()
 _last_id_ms = 0
@@ -483,7 +502,7 @@ class GatewayExecutionAdapter:
             "binding": self._flat(record), "action": action, "expectedState": lease["phase"],
             "deadlineAt": self.clock() + COMMAND_DEADLINE_SEC, "payload": payload}
 
-    async def _command(self, record, action, payload, timing):
+    async def _command(self, record, action, payload, timing, *, continuous):
         state = self._state(record)
         command = self._command_envelope(record, action, copy.deepcopy(payload), state["lease"])
         pending = {"kind": "command", "action": action, "command": command,
@@ -496,7 +515,8 @@ class GatewayExecutionAdapter:
             timing["commandMs"] = round(elapsed * 1000, 3)
         receipt = self._receipt(response, record, pending)
         started = time.perf_counter()
-        if timing is not None and state.get("confirmedCommandLease") is True and receipt["status"] == "succeeded":
+        # Profiling a brake trial must not change its post-command lease verification.
+        if continuous and state.get("confirmedCommandLease") is True and receipt["status"] == "succeeded":
             state["lease"] = self._lease_confirmation(record, receipt, command, elapsed)
         else:
             # Legacy gateways and other actions use a separate lease read.
@@ -525,7 +545,8 @@ class GatewayExecutionAdapter:
                 _fail("原租约已锁定为仅恢复，禁止重新取得驾驶权限")
             if continuous and (action != "advance" or payload not in (None, {})):
                 _fail("continuous mode accepts only bound algorithm advances")
-            timing = {} if continuous else None
+            brake = action in ("advance", "stop") and (record.get("brakeLoop") or {}).get("state") == "running"
+            timing = {} if continuous or brake else None
             if action in {"step", "advance"}:
                 payload = _control_payload(payload)
             elif payload not in (None, {}):
@@ -617,7 +638,10 @@ class GatewayExecutionAdapter:
                     payload = {"reconcileRenewId": state["reconcileRenewId"]}
                 if timing is not None:
                     timing["leaseMs"] = round((time.perf_counter() - started) * 1000, 3)
-            return await self._command(record, action, payload or {}, timing)
+            result = await self._command(record, action, payload or {}, timing, continuous=continuous)
+            if brake and action == "advance":
+                add_brake_provider_timing(timing, result["receipt"]["result"].get("providerTimingMs"))
+            return result
         except GatewayOutcomeUnknown:
             raise
         except GatewayExecutionRejected:

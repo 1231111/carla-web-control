@@ -41,9 +41,14 @@ class AsgiWire:
         self.application = application
         self.calls = []
         self.lose = None
+        self.persistent = False
+        self.block_command_response = False
+        self.writers = []
     async def open(self, *args, **kwargs):
         reader = asyncio.StreamReader(limit=kwargs.get("limit", 16384))
-        return reader, AsgiWriter(self, reader)
+        writer = AsgiWriter(self, reader)
+        self.writers.append(writer)
+        return reader, writer
     async def dispatch(self, payload, reader):
         raw_header, body = payload.split(b"\r\n\r\n", 1)
         lines = raw_header.split(b"\r\n")
@@ -63,6 +68,9 @@ class AsgiWire:
         await self.application({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
             "method": method, "scheme": "http", "path": path, "raw_path": path.encode(), "query_string": b"",
             "headers": headers, "client": ("isolated-fixture", 1), "server": ("fixture", 80)}, receive, send)
+        if self.block_command_response and path == "/api/engine/execution/command":
+            self.block_command_response = False
+            await asyncio.Event().wait()  # the client's actual deadline must cancel this drain
         if lose_response:
             # Simulate a disconnect after the provider has handled the request.
             reader.feed_eof()
@@ -70,17 +78,20 @@ class AsgiWire:
         response = b"".join(row.get("body", b"") for row in sent[1:])
         status = sent[0]["status"]
         reader.feed_data(f"HTTP/1.1 {status} Fixture\r\nContent-Type: application/json\r\nContent-Length: {len(response)}\r\n\r\n".encode() + response)
-        reader.feed_eof()
+        if not self.persistent or b"Connection: keep-alive" not in raw_header:
+            reader.feed_eof()
 
 
 class AsgiWriter:
     def __init__(self, wire, reader):
         self.wire, self.reader, self.transport = wire, reader, self
         self.task = None
+        self.closed = False
     def write(self, value): self.task = asyncio.create_task(self.wire.dispatch(value, self.reader))
     async def drain(self): await self.task
-    def close(self): pass
-    def abort(self): pass
+    def is_closing(self): return self.closed
+    def close(self): self.closed = True
+    def abort(self): self.closed = True
 
 
 def dynamics_receipt(row, baseline, params, phase, last_frame, last_sim):
@@ -843,6 +854,124 @@ class ActualGatewayChainTests(GatewayExecutionTests):
         record = await self.initialized()
         await self.manager.start_run({})
         return record
+
+    async def _run_brake_transport(self, *, lose=False, drift=False, timeout=False, disk_full=False):
+        """Exercise actual lease, strict replay, confirmation and transport with synthetic trial frames."""
+        record = await self.initialized()
+        await self.manager.start_run({})
+        self.sensor_evidence = ["priming", "applied"]
+        self.wire.persistent = True
+        self.wire.block_command_response = timeout
+        self.wire.writers.clear()
+        self.wire.calls.clear()
+        if lose:
+            self.wire.lose = "/api/engine/execution/command"
+        def brake_receipt(result):
+            step = result["algorithmStep"]
+            step["observation"].pop("sensorAlgorithm")
+            step["observation"]["emergencyStop"] = dict(
+                phase="accelerate" if self.sensor_evidence else "stopped", clientVersion="1.0", serverVersion="1.0",
+                speedMps=0., longitudinalAccelerationMps2=0., distanceM=0., x=0., y=0., z=0., yaw=0.,
+                requestedBrake=step["control"]["brake"], reason=None, confirmedControl=step["control"])
+            if self.sensor_evidence:
+                result["providerTimingMs"] = dict.fromkeys(("admissionAndSettingsMs", "inputSnapshotMs",
+                    "algorithmMs", "preWriteChecksMs", "applyControlAndGuardMs", "beforeTickMs",
+                    "tickAndSnapshotMs", "sensorConfirmationMs", "readbackMs", "resultMs", "totalMs"), 0.)
+        self.sensor_receipt_mutation = brake_receipt
+        archive = self.manager._gateway_archive
+        original = archive.append
+        def checkpoint(*args, **kwargs):
+            if disk_full:
+                raise OSError("disk full")
+            original(*args, **kwargs)
+            if drift:
+                self.session["source"]["egoId"] += 1
+        with patch.object(main.emergency_stop, "selected", return_value=True), \
+                patch.object(archive, "append", side_effect=checkpoint):
+            self.manager._start_gateway_loop(record, 2, "brakeLoop", "offline transport fixture")
+            await self.manager._gateway_loop_task
+        return record, archive
+
+    async def test_brake_bound_stream_times_strict_frames_and_closes_before_stop(self):
+        with patch.dict(os.environ, AW_HIL_TRACE_CHECKPOINTS="1"), \
+                self.assertLogs("app.checkpoint_timing", level="WARNING") as logs:
+            record, archive = await self._run_brake_transport()
+        loop = record["brakeLoop"]
+        self.assertEqual(loop["timingSchemaVersion"], "1.0")
+        self.assertEqual((loop["state"], loop["lastError"], loop["completedSteps"]), ("stopped", None, 2))
+        self.assertNotIn("algorithmLoop", record)
+        self.assertEqual((archive.mode, archive.frames_written), ("strict", 2))
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "advance", "stop"])
+        self.assertEqual(len(self.wire.writers), 5)  # one stream, four independent stop requests
+        self.assertTrue(all(w.closed for w in self.wire.writers))
+        self.assertEqual([path.rsplit("/", 1)[-1] for _, path, _ in self.wire.calls],
+                         ["session", "status", "command", "status"] * 3)
+        trace = json.loads(logs.records[0].getMessage().split(" ", 1)[1])
+        self.assertEqual(len(trace["rows"]), 2)
+        self.assertIn("gatewayStop", trace["stopMs"])
+        self.assertTrue(all("fileSync" in item["stagesMs"] for item in trace["rows"]))
+        self.assertEqual([row["providerStatus"] for row in loop["stageTimingsMs"]], ["available", "missing"])
+        self.assertIn("transferWaitMs", loop["stageTimingsMs"][0])
+        self.assertNotIn("transferWaitMs", loop["stageTimingsMs"][1])
+        for row, wall, entry in zip(loop["stageTimingsMs"], loop["stepWallMs"], trace["rows"], strict=True):
+            self.assertEqual(row["frame"], entry["frame"])
+            self.assertTrue(row["commandId"])
+            self.assertLessEqual(row["totalMs"], wall)
+            self.assertLessEqual(row["archiveMs"] + row["decisionMs"], row["platformConfirmationMs"] + .002)
+        stop = loop["stopTimingsMs"]
+        self.assertTrue({"archiveFinishMs", "checkpointMs", "evaluationMs"} <= stop.keys())
+        self.assertLessEqual(sum(loop["stepWallMs"]) + stop["totalMs"], loop["totalWallMs"] + .002)
+        for row in [*loop["stageTimingsMs"], stop]:
+            components = ("observationMs", "leaseMs", "commandMs", "confirmationMs", "platformConfirmationMs")
+            self.assertTrue(all(row[key] >= 0 for key in components))
+            self.assertLessEqual(sum(row[key] for key in components), row["totalMs"] + .003)
+
+    async def test_brake_stream_lost_response_closes_before_reconciliation_without_resend(self):
+        record, _ = await self._run_brake_transport(lose=True)
+        self.assertEqual(self.provider_calls.count("advance"), 1)
+        self.assertTrue(all(w.closed for w in self.wire.writers))
+        self.assertTrue(any("/receipt/" in path for _, path, _ in self.wire.calls))
+        self.assertEqual(record["brakeLoop"]["stageTimingsMs"], [])
+        self.assertTrue(record["brakeLoop"]["lastError"])
+
+    async def test_brake_stream_timeout_reconciles_original_command_and_never_resends(self):
+        record, _ = await self._run_brake_transport(timeout=True)
+        posted = [body for method, path, body in self.wire.calls if path.endswith("/command")]
+        self.assertEqual(len(posted), 1)
+        self.assertEqual(self.provider_calls.count("advance"), 1)
+        self.assertIn(("GET", "/api/engine/execution/receipt/" + posted[0]["commandId"], None), self.wire.calls)
+        self.assertEqual(record["brakeLoop"]["stageTimingsMs"], [])
+        self.assertTrue(record["brakeLoop"]["lastError"])
+        self.assertTrue(all(w.closed for w in self.wire.writers))
+
+    async def test_brake_strict_append_failure_stops_before_another_advance(self):
+        with self.assertLogs("app.main", level="WARNING"):
+            record, archive = await self._run_brake_transport(disk_full=True)
+        self.assertEqual(self.provider_calls, ["initialize", "start", "advance", "stop"])
+        self.assertEqual(archive.frames_written, 0)
+        self.assertEqual(record["brakeProgress"]["phase"], "safe-stop")
+        self.assertTrue(record["brakeLoop"]["lastError"])
+        self.assertTrue(all(w.closed for w in self.wire.writers))
+
+    async def test_brake_detail_reuses_validated_series_without_bypassing_record_filter(self):
+        record, _ = await self._run_brake_transport()
+        record["_sa_private"] = "should not be encoded"
+        with patch.object(main, "manager", self.manager), \
+                patch.object(main, "jsonable_encoder", wraps=jsonable_encoder) as encode:
+            response = await main.run_detail_http(record["id"])
+        self.assertIsInstance(response, JSONResponse)
+        self.assertEqual(encode.call_args.args[0]["data"]["brakeLoop"]["stageTimingsMs"], [])
+        body = json.loads(response.body)["data"]
+        self.assertNotIn("_sa_private", body)
+        self.assertEqual(body["brakeLoop"], record["brakeLoop"])
+
+    async def test_brake_stream_rechecks_current_identity_before_next_command(self):
+        record, archive = await self._run_brake_transport(drift=True)
+        self.assertEqual(self.provider_calls.count("advance"), 1)
+        self.assertEqual(archive.frames_written, 1)
+        self.assertEqual(len(record["brakeLoop"]["stageTimingsMs"]), 1)
+        self.assertTrue(record["brakeLoop"]["lastError"])
+        self.assertTrue(all(w.closed for w in self.wire.writers))
 
     async def _timed_sensor_batch(self, *, dispatch_ns=0, gap_ns=0, stop_ns=0, reconcile_ns=0):
         """Use the isolated gateway with a controlled clock for §73 measurements only."""

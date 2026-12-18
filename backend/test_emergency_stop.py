@@ -1,7 +1,9 @@
 """Isolated gateway tests with synthetic kinematics. No native accuracy claim."""
+from contextlib import ExitStack
 from copy import deepcopy
 from types import SimpleNamespace as NS
 import unittest
+from unittest.mock import patch
 
 from backend import test_native_scene as fixtures
 from backend import test_native_dynamics as dynamics
@@ -11,7 +13,7 @@ from backend.application.runtime.emergency_stop import RUNTIME, MAX_STEPS, DT
 from backend.application.runtime.execution_kernel import ExecutionError, ExecutionNotApplied
 
 
-def fixture(version="0.9.16", x=20.):
+def fixture(version="0.9.16", x=20., **provider_options):
     env = fixtures.NativeSceneTests()
     env.setUp()
     ego, world = env.ego, env.world
@@ -41,7 +43,7 @@ def fixture(version="0.9.16", x=20.):
         ego.apply_control(commands[0][1])
         return [NS(error="")]
     env.provider = env.make_provider(collision_evidence=env.collision, read_collision_source=lambda: env.source,
-                                     traffic_backend=lambda: (native, batch))
+                                     traffic_backend=lambda: (native, batch), **provider_options)
     def snapshot():
         pose, v, a = ego.get_transform(), ego.speed, ego.accel
         actor = NS(id=ego.id, get_transform=lambda: pose, get_velocity=lambda: NS(x=v, y=0., z=0.),
@@ -88,6 +90,50 @@ def with_dynamics(env=None):
 
 
 class EmergencyStopTests(unittest.TestCase):
+    def test_provider_timing_accounts_for_each_brake_stage_without_repeating_native_io(self):
+        for version in ("1.0", "0.9.16"):
+            with self.subTest(version=version):
+                # Only the named operations move this test clock. Their distinct
+                # costs detect misplaced marks even when the total is correct.
+                elapsed_ms = 0
+                clock = NS(perf_counter=lambda: elapsed_ms / 1000)
+                archive = NS(begin=lambda *a, **kw: True, confirm=lambda *a, **kw: None,
+                             finish=lambda **kw: {})
+                env = with_dynamics(fixture(version, raw_sensor_archive=archive, monotonic=clock.perf_counter))
+                for receipt in (env.ready, env.start):
+                    self.assertNotIn("providerTimingMs", receipt)
+                costs = [(env.world, "get_settings", 1), (env.world, "get_snapshot", 2),
+                         (env.world, "get_actors", 3), (env.ego, "apply_control", 4),
+                         (env.collision, "admit_tick", 5), (env.world, "tick", 6),
+                         (env.collision, "confirm_tick", 7), (archive, "confirm", 8),
+                         (env.ego, "get_control", 9), (env.provider._simulation, "observe", 10)]
+
+                def measured(operation, cost):
+                    def run(*args, **kwargs):
+                        nonlocal elapsed_ms
+                        elapsed_ms += cost
+                        return operation(*args, **kwargs)
+                    return run
+
+                before = len(env.batches)
+                with ExitStack() as stack:
+                    stack.enter_context(patch("backend.application.runtime.carla_runtime_provider.time", clock))
+                    calls = [stack.enter_context(patch.object(obj, key, side_effect=measured(getattr(obj, key), cost)))
+                             for obj, key, cost in costs]
+                    result = env.action("advance")
+                self.assertEqual([call.call_count for call in calls], [2, 3, 1, 1, 1, 1, 1, 1, 1, 1])
+                self.assertEqual(env.batches[before:], [env.start["frame"]])
+                calls[7].assert_called_once_with(result["frame"], simulation_time=result["simulationTime"])
+                self.assertAlmostEqual(result["recordedFrame"]["wallStepMs"], 8.)
+                self.assertNotIn("providerTimingMs", result["recordedFrame"])
+                self.assertEqual(set(result["algorithmStep"]["timing"]), {"acquisitionMs", "decisionMs", "totalMs"})
+                self.assertNotIn("providerTimingMs", env.action("stop"))
+                self.assertEqual(result["providerTimingMs"], {
+                    "admissionAndSettingsMs": 1., "inputSnapshotMs": 2., "algorithmMs": 3.,
+                    "preWriteChecksMs": 3., "applyControlAndGuardMs": 4., "beforeTickMs": 5.,
+                    "tickAndSnapshotMs": 8., "sensorConfirmationMs": 15., "readbackMs": 9.,
+                    "resultMs": 10., "totalMs": 60.})
+
     def test_v2_preparation_and_restore_are_outside_business_steps(self):
         env = with_dynamics()
         self.assertEqual(env.ready["emergencyStopPreparation"]["preparationFrames"], [101, 102])

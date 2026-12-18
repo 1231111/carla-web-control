@@ -134,6 +134,43 @@ class OpenDriveLoadTests(unittest.TestCase):
         self.assertIsNone(replace_generated_world(client, old, xml, SHA, semantic, adopted))
         adopted.assert_called_once_with(None, None)
 
+    def test_unsubscribe_not_attempted_until_all_native_prechecks_succeed(self):
+        for mode in ("synchronous", "new-world", "lost-owner"):
+            with self.subTest(mode=mode):
+                old = SimpleNamespace(id=1, get_settings=lambda: SimpleNamespace(synchronous_mode=mode == "synchronous"))
+                current = SimpleNamespace(id=2) if mode == "new-world" else old
+                client = SimpleNamespace(get_world=Mock(return_value=current), generate_opendrive_world=Mock())
+                prepare, adopt = Mock(), Mock()
+                guard = Mock(side_effect=ExecutionError("source_changed", "lost") if mode == "lost-owner" else None)
+                with self.assertRaises(ExecutionError):
+                    replace_generated_world(client, old, MAP.decode(), SHA, "unused", adopt,
+                                            guard=guard, prepare_streams=prepare)
+                prepare.assert_not_called()
+                client.generate_opendrive_world.assert_not_called()
+                adopt.assert_not_called()
+
+    def test_partial_unsubscribe_cannot_generate_or_retry(self):
+        for mode in ("timeout", "ownership", "native-world"):
+            with self.subTest(mode=mode):
+                old = SimpleNamespace(id=1, get_settings=lambda: SimpleNamespace(synchronous_mode=False))
+                client = SimpleNamespace(get_world=Mock(return_value=old), generate_opendrive_world=Mock())
+                first, second, guard, adopt = Mock(is_listening=True), Mock(is_listening=True), Mock(), Mock()
+                def stop():
+                    first.is_listening = False
+                    if mode == "timeout":
+                        raise TimeoutError()
+                    if mode == "ownership":
+                        guard.side_effect = ExecutionError("source_changed", "lost")
+                    if mode == "native-world":
+                        client.get_world.return_value = SimpleNamespace(id=2)
+                first.stop.side_effect = stop
+                self.assertIsNone(replace_generated_world(client, old, MAP.decode(), SHA, "unused", adopt,
+                                  guard=guard, prepare_streams=lambda current: [first, second]))
+                first.stop.assert_called_once_with()
+                second.stop.assert_not_called()
+                client.generate_opendrive_world.assert_not_called()
+                adopt.assert_called_once_with(None, None)
+
     def test_http_uses_service_auth_and_bounded_raw_body(self):
         app = FastAPI()
         app.include_router(create_engine_execution_router(Mock(), execution_key=KEY, enabled=True,
