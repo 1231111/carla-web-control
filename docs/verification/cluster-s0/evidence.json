@@ -1,0 +1,726 @@
+{
+  "commit": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "strategy": "A",
+  "stage": 0,
+  "productionAccepted": false,
+  "stage1Started": false,
+  "gatePassed": false,
+  "evidenceRoot": "D:\\cluster-s0-ud8ce8_0",
+  "hash": "SHA-256",
+  "web": {
+    "logs-worldoverlay-56aeb8": {
+      "unit_total": 1246,
+      "unit_passed": 1246,
+      "vue_total": 1114,
+      "react_lidar_total": 34,
+      "react_telemetry_total": 98,
+      "browser_commands": 21,
+      "browser_passes": 7,
+      "browser_failures": [
+        "REACT-LIDAR-PRESENTATION",
+        "REACT-CONNECTION-PRESERVATION",
+        "REACT-DRIVING-DETECTION",
+        "REACT-DRIVING-HUD",
+        "REACT-SENSOR-TELEMETRY",
+        "REACT-RESEARCH-SUV",
+        "REACT-POINTCLOUD-PRESENTATION",
+        "REACT-LIDAR-OVERLAY",
+        "REACT-SENSOR-COMPLETION-RETRY",
+        "VUE-BINARY",
+        "VUE-COMPONENT",
+        "VUE-NAV",
+        "VUE-TENDER",
+        "VUE-REMOUNT"
+      ],
+      "live_excluded": [
+        "apps/sim-workstation/scripts/verify-live-platform.cjs",
+        "frontend/scripts/verify-lidar.cjs",
+        "frontend/scripts/verify-live-delay.cjs",
+        "frontend/scripts/verify-live-pointcloud.cjs",
+        "frontend/scripts/verify-live-stability.cjs"
+      ],
+      "inventoryFilesVerified": 52,
+      "index": "web/logs-worldoverlay-56aeb8/index.json",
+      "indexSha256": "4daad9efb709567c34644ac3495a0023d54fbd80a1f8e676bc19703add2b57ad",
+      "inventorySha256": "8a73311386dcc590721fde2b2845f604aea1c480222ffa770802d5ef5096c040",
+      "unitIdsSha256": "823f9f766bbc18ba3ad9176a3b9872a53c08bd74ff5be97ffaeb203180f605e7",
+      "builds": {
+        "REACT-BUILD": 0,
+        "VUE-BUILD": 0
+      }
+    },
+    "logs-fix02": {
+      "unit_total": 1259,
+      "unit_passed": 1259,
+      "vue_total": 1127,
+      "react_lidar_total": 34,
+      "react_telemetry_total": 98,
+      "browser_commands": 21,
+      "browser_passes": 7,
+      "browser_failures": [
+        "REACT-LIDAR-PRESENTATION",
+        "REACT-CONNECTION-PRESERVATION",
+        "REACT-DRIVING-DETECTION",
+        "REACT-DRIVING-HUD",
+        "REACT-SENSOR-COMPLETION",
+        "REACT-SENSOR-TELEMETRY",
+        "REACT-RESEARCH-SUV",
+        "REACT-POINTCLOUD-PRESENTATION",
+        "REACT-LIDAR-OVERLAY",
+        "VUE-COMPONENT",
+        "VUE-NAV",
+        "VUE-TENDER",
+        "VUE-REMOUNT",
+        "VUE-BINARY"
+      ],
+      "live_excluded": [
+        "apps/sim-workstation/scripts/verify-live-platform.cjs",
+        "frontend/scripts/verify-lidar.cjs",
+        "frontend/scripts/verify-live-delay.cjs",
+        "frontend/scripts/verify-live-pointcloud.cjs",
+        "frontend/scripts/verify-live-stability.cjs"
+      ],
+      "inventoryFilesVerified": 58,
+      "index": "web/logs-fix02/index.json",
+      "indexSha256": "186aeeabcf7d519685b92f2ad00753dd16b86bebbc21c7d0ba350089195e9964",
+      "inventorySha256": "46a7add719b080000ff1044b573a424bb522efd4af7dec51f2b7a2b126546ed7",
+      "unitIdsSha256": "b85f3741859af7052740362231c374adc82c0d3b9c270921622eda8839d2fb63",
+      "builds": {
+        "REACT-BUILD": 0,
+        "VUE-BUILD": 0
+      }
+    },
+    "logs-fix03": {
+      "unit_total": 1259,
+      "unit_passed": 1259,
+      "vue_total": 1127,
+      "react_lidar_total": 34,
+      "react_telemetry_total": 98,
+      "browser_commands": 21,
+      "browser_passes": 8,
+      "browser_failures": [
+        "REACT-LIDAR-PRESENTATION",
+        "REACT-CONNECTION-PRESERVATION",
+        "REACT-DRIVING-DETECTION",
+        "REACT-DRIVING-HUD",
+        "REACT-SENSOR-COMPLETION",
+        "REACT-SENSOR-TELEMETRY",
+        "REACT-RESEARCH-SUV",
+        "REACT-POINTCLOUD-PRESENTATION",
+        "REACT-LIDAR-OVERLAY",
+        "VUE-COMPONENT",
+        "VUE-NAV",
+        "VUE-TENDER",
+        "VUE-REMOUNT"
+      ],
+      "live_excluded": [
+        "apps/sim-workstation/scripts/verify-live-platform.cjs",
+        "frontend/scripts/verify-lidar.cjs",
+        "frontend/scripts/verify-live-delay.cjs",
+        "frontend/scripts/verify-live-pointcloud.cjs",
+        "frontend/scripts/verify-live-stability.cjs"
+      ],
+      "inventoryFilesVerified": 61,
+      "index": "web/logs-fix03/index.json",
+      "indexSha256": "de22828858c6c5610f4334d5f81497db7dc5267c156a8fa4273e87a4813c363d",
+      "inventorySha256": "585b016873ec217a704df66a49fe206f91fae491c5da6c47daed161724eb2576",
+      "unitIdsSha256": "e4ee5454bd5e14791fb87f79c8b21c579ef1a61c94a24571717aad0cd81999ba",
+      "builds": {
+        "REACT-BUILD": 0,
+        "VUE-BUILD": 0
+      }
+    }
+  },
+  "binary": {
+    "TRIAL": {
+      "report": "web/logs-fix03/TRIAL/browser-performance.json",
+      "sha256": "2afc715411803151e4428898f74e97f6457dd70f47c7e8e58305986cd8806234",
+      "sequence": [
+        1,
+        120
+      ],
+      "pointsEach": 126842,
+      "growth": {
+        "pointCount": 250000,
+        "capacity": 400000,
+        "replaced": true
+      },
+      "acknowledged": 121,
+      "lostOrRejected": 0,
+      "browserOrGlErrors": 0
+    },
+    "RESTORE": {
+      "report": "web/logs-fix03/RESTORE/browser-performance.json",
+      "sha256": "9845bd79224e072e4ce022f48de523cabf69c0123d34072977dd95c29c2b9925",
+      "sequence": [
+        1,
+        120
+      ],
+      "pointsEach": 126842,
+      "growth": {
+        "pointCount": 250000,
+        "capacity": 400000,
+        "replaced": true
+      },
+      "acknowledged": 121,
+      "lostOrRejected": 0,
+      "browserOrGlErrors": 0
+    },
+    "FULL": {
+      "report": "web/logs-fix03/FULL/browser-performance.json",
+      "sha256": "196d3995f0da75643ee7e2a8f1b564b31852e5756ebca1efd27112f03c89fccc",
+      "sequence": [
+        1,
+        120
+      ],
+      "pointsEach": 126842,
+      "growth": {
+        "pointCount": 250000,
+        "capacity": 400000,
+        "replaced": true
+      },
+      "acknowledged": 121,
+      "lostOrRejected": 0,
+      "browserOrGlErrors": 0
+    }
+  },
+  "python": {
+    "baseline": [
+      {
+        "suite": "backend",
+        "exit": 1,
+        "log": "backend.log",
+        "sha256": "862ea653bcd483082e7bf17fc54e7f3fc0ba5374bc29927ddca125fff8dbc305",
+        "start": "2026-12-18T16:08:59.1359503+08:00",
+        "end": "2026-12-18T16:09:26.0902785+08:00",
+        "discovered": 383,
+        "ids": "test-ids/baseline-backend.json",
+        "idsSha256": "48596c8687c790f9638d322380186615b7930154cc918902f34ae649c7e5bbdb",
+        "distinctNames": 383,
+        "skipped": 0,
+        "failures": [],
+        "errors": 48
+      },
+      {
+        "suite": "services/platform-api",
+        "exit": 1,
+        "log": "services-platform-api.log",
+        "sha256": "b877d42d636158aa2e68b987728e8fc5075529461ccb82aaa730e7eadcbad718",
+        "start": "2026-12-18T16:09:26.1444914+08:00",
+        "end": "2026-12-18T16:11:39.9541132+08:00",
+        "discovered": 782,
+        "ids": "test-ids/baseline-services-platform-api.json",
+        "idsSha256": "6a66b674750b88b28effb9966a5676766c033f4eb128486394f6054e1ef19d1c",
+        "distinctNames": 655,
+        "skipped": 0,
+        "failures": [
+          "test_uploaded_example_file_reaches_frozen_run_and_applies_brake (test_baseline_loop.BaselineLoopTests.test_uploaded_example_file_reaches_frozen_run_and_applies_brake)"
+        ],
+        "errors": 0
+      },
+      {
+        "suite": "deploy/windows",
+        "exit": 1,
+        "log": "deploy-windows.log",
+        "sha256": "43c563837b9778a2d32bf3d46fcf395efdee422b51ad756335329e43df141a14",
+        "start": "2026-12-18T16:11:39.9664387+08:00",
+        "end": "2026-12-18T16:11:44.9861529+08:00",
+        "discovered": 91,
+        "ids": "test-ids/baseline-deploy-windows.json",
+        "idsSha256": "8072cf33c0d30c3bdd8f1b7b52f10c32ae0ef9cd7b679ab21747c14c1a331545",
+        "distinctNames": 91,
+        "skipped": 0,
+        "failures": [
+          "test_batch_entrypoint_from_another_directory (test_start_all.OneClickTests.test_batch_entrypoint_from_another_directory)"
+        ],
+        "errors": 1
+      },
+      {
+        "suite": "services/cloud-control-service",
+        "exit": 0,
+        "log": "services-cloud-control-service.log",
+        "sha256": "cb8fcb46dba3e31a4445900e6decfe44ee954efb5a912a92c6c09f0f1184517c",
+        "start": "2026-12-18T16:11:44.9957508+08:00",
+        "end": "2026-12-18T16:11:46.5480672+08:00",
+        "discovered": 9,
+        "ids": "test-ids/baseline-services-cloud-control-service.json",
+        "idsSha256": "97cc6c309d2529a74b093e73a292eceacfbf8f79ca4579c7c395cd1af374780f",
+        "distinctNames": 9,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "backend/engine/chaos/tests",
+        "exit": 0,
+        "log": "backend-engine-chaos-tests.log",
+        "sha256": "ac1dc72dbf5285f5bde6d26097ff04cbef4acb32345e05c6717242efacc0d1c6",
+        "start": "2026-12-18T16:11:46.5585965+08:00",
+        "end": "2026-12-18T16:11:56.9258783+08:00"
+      }
+    ],
+    "baseline-sdk": [
+      {
+        "suite": "backend",
+        "exit": 0,
+        "log": "backend-02.log",
+        "sha256": "1bd0d9570b1b02b0ba30d404b2d7553f094e998a20af94fbfb94dca3078ce127",
+        "start": "2026-12-18T16:10:21.5012436+08:00",
+        "end": "2026-12-18T16:11:56.5022045+08:00",
+        "discovered": 1001,
+        "ids": "test-ids/baseline-sdk-backend.json",
+        "idsSha256": "8769c049cbfa49fbe0c3af31a6f40e28abc8bd85319dd47ef7bc11b76c11f15c",
+        "distinctNames": 1001,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      }
+    ],
+    "baseline-corrected": [
+      {
+        "suite": "deploy/windows",
+        "exit": 0,
+        "log": "deploy-windows-02.log",
+        "sha256": "5b28590bc585d02c2bf7f3e61cb972a3802526f00200a09dba36c947092ad40f",
+        "start": "2026-12-18T16:12:41.5891743+08:00",
+        "end": "2026-12-18T16:12:46.8763392+08:00",
+        "discovered": 99,
+        "ids": "test-ids/baseline-corrected-deploy-windows.json",
+        "idsSha256": "57e6425178a75bf91c6c3a9c3519496ca95dd714798298e1fc7dd6dd8228cec6",
+        "distinctNames": 99,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "services/platform-api",
+        "exit": 1,
+        "log": "services-platform-api-02.log",
+        "sha256": "4f42eeae9941262b4039795e2341aa2b76b4b645d9e96cc7b7cb170850e1af9e",
+        "start": "2026-12-18T16:12:46.9270787+08:00",
+        "end": "2026-12-18T16:14:30.8532837+08:00",
+        "discovered": 782,
+        "ids": "test-ids/baseline-corrected-services-platform-api.json",
+        "idsSha256": "6a66b674750b88b28effb9966a5676766c033f4eb128486394f6054e1ef19d1c",
+        "distinctNames": 655,
+        "skipped": 0,
+        "failures": [
+          "test_uploaded_example_file_reaches_frozen_run_and_applies_brake (test_baseline_loop.BaselineLoopTests.test_uploaded_example_file_reaches_frozen_run_and_applies_brake)"
+        ],
+        "errors": 0
+      }
+    ],
+    "after": [
+      {
+        "suite": "backend",
+        "exit": 0,
+        "log": "after/backend.log",
+        "sha256": "4d5116b352d9a70d3e788640c3058af58348ec3171dd2398b2c697169f211ff0",
+        "start": "2026-12-18T16:17:26.1074713+08:00",
+        "end": "2026-12-18T16:19:19.0728831+08:00",
+        "discovered": 1001,
+        "ids": "test-ids/after-backend.json",
+        "idsSha256": "8769c049cbfa49fbe0c3af31a6f40e28abc8bd85319dd47ef7bc11b76c11f15c",
+        "distinctNames": 1001,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "deploy/windows",
+        "exit": 0,
+        "log": "after/deploy-windows.log",
+        "sha256": "c3e8fa5fca932fe525549287cf935a2d47c79e29207e942223591b4aaf0cbd1e",
+        "start": "2026-12-18T16:19:19.1304878+08:00",
+        "end": "2026-12-18T16:19:25.5542936+08:00",
+        "discovered": 99,
+        "ids": "test-ids/after-deploy-windows.json",
+        "idsSha256": "57e6425178a75bf91c6c3a9c3519496ca95dd714798298e1fc7dd6dd8228cec6",
+        "distinctNames": 99,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "services/cloud-control-service",
+        "exit": 0,
+        "log": "after/services-cloud-control-service.log",
+        "sha256": "febdd1c5ea7ff0b19978871de0b4b8f6ca2f9140d3409adf20fe40f9458098a2",
+        "start": "2026-12-18T16:19:25.5671167+08:00",
+        "end": "2026-12-18T16:19:27.0867535+08:00",
+        "discovered": 9,
+        "ids": "test-ids/after-services-cloud-control-service.json",
+        "idsSha256": "97cc6c309d2529a74b093e73a292eceacfbf8f79ca4579c7c395cd1af374780f",
+        "distinctNames": 9,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "backend/engine/chaos/tests",
+        "exit": 0,
+        "log": "after/backend-engine-chaos-tests.log",
+        "sha256": "ac1dc72dbf5285f5bde6d26097ff04cbef4acb32345e05c6717242efacc0d1c6",
+        "start": "2026-12-18T16:19:27.0965385+08:00",
+        "end": "2026-12-18T16:19:31.5640434+08:00"
+      },
+      {
+        "suite": "services/platform-api",
+        "exit": 0,
+        "log": "after/services-platform-api.log",
+        "sha256": "84ff091c371c73da5a556c036643693b88b1f3cfcefd2f09d1588d291757b7a6",
+        "start": "2026-12-18T16:19:31.5739340+08:00",
+        "end": "2026-12-18T16:21:20.3255737+08:00",
+        "discovered": 782,
+        "ids": "test-ids/after-services-platform-api.json",
+        "idsSha256": "6a66b674750b88b28effb9966a5676766c033f4eb128486394f6054e1ef19d1c",
+        "distinctNames": 655,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      }
+    ],
+    "after02": [
+      {
+        "suite": "backend",
+        "exit": 1,
+        "log": "after02/backend.log",
+        "sha256": "e5d71b2558e008c12ea0f91955deac17a6963b0fac6d5c27708167eeae1fa684",
+        "start": "2026-12-18T16:26:49.4654487+08:00",
+        "end": "2026-12-18T16:28:54.0254240+08:00",
+        "discovered": 1001,
+        "ids": "test-ids/after02-backend.json",
+        "idsSha256": "8769c049cbfa49fbe0c3af31a6f40e28abc8bd85319dd47ef7bc11b76c11f15c",
+        "distinctNames": 1001,
+        "skipped": 0,
+        "failures": [
+          "test_unknown_native_operation_keeps_ownership_until_actual_completion (test_execution_service.ExecutionServiceTests.test_unknown_native_operation_keeps_ownership_until_actual_completion)"
+        ],
+        "errors": 0
+      },
+      {
+        "suite": "deploy/windows",
+        "exit": 0,
+        "log": "after02/deploy-windows.log",
+        "sha256": "0a929f274eb116aaa9e611a196c89b3e757fc5df5fd08aa8e9a3af45d56d375d",
+        "start": "2026-12-18T16:28:54.0949226+08:00",
+        "end": "2026-12-18T16:29:00.8793889+08:00",
+        "discovered": 99,
+        "ids": "test-ids/after02-deploy-windows.json",
+        "idsSha256": "57e6425178a75bf91c6c3a9c3519496ca95dd714798298e1fc7dd6dd8228cec6",
+        "distinctNames": 99,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "services/cloud-control-service",
+        "exit": 0,
+        "log": "after02/services-cloud-control-service.log",
+        "sha256": "b5b37d1eb828977a30e6ba406fba9a0b58fe9fe3aad76f1197b8d2c850aedbf4",
+        "start": "2026-12-18T16:29:00.8948149+08:00",
+        "end": "2026-12-18T16:29:03.2741006+08:00",
+        "discovered": 9,
+        "ids": "test-ids/after02-services-cloud-control-service.json",
+        "idsSha256": "97cc6c309d2529a74b093e73a292eceacfbf8f79ca4579c7c395cd1af374780f",
+        "distinctNames": 9,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "backend/engine/chaos/tests",
+        "exit": 0,
+        "log": "after02/backend-engine-chaos-tests.log",
+        "sha256": "ac1dc72dbf5285f5bde6d26097ff04cbef4acb32345e05c6717242efacc0d1c6",
+        "start": "2026-12-18T16:29:03.2898909+08:00",
+        "end": "2026-12-18T16:29:07.6069959+08:00"
+      },
+      {
+        "suite": "services/platform-api",
+        "exit": 0,
+        "log": "after02/services-platform-api.log",
+        "sha256": "e07f1ff4de88fe047256d97d7fddad4f2e7fa393fb86066f5156f3667d85d197",
+        "start": "2026-12-18T16:29:07.6154058+08:00",
+        "end": "2026-12-18T16:31:42.3098527+08:00",
+        "discovered": 782,
+        "ids": "test-ids/after02-services-platform-api.json",
+        "idsSha256": "6a66b674750b88b28effb9966a5676766c033f4eb128486394f6054e1ef19d1c",
+        "distinctNames": 655,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      }
+    ],
+    "after03": [
+      {
+        "suite": "backend",
+        "exit": 1,
+        "log": "after03/backend.log",
+        "sha256": "0963ec53fcc9684c7af94a0e3cf62cdba0687bc5088559621d9d776495ecd76a",
+        "start": "2026-12-18T16:32:04.1429991+08:00",
+        "end": "2026-12-18T16:34:11.6410246+08:00",
+        "discovered": 1001,
+        "ids": "test-ids/after03-backend.json",
+        "idsSha256": "8769c049cbfa49fbe0c3af31a6f40e28abc8bd85319dd47ef7bc11b76c11f15c",
+        "distinctNames": 1001,
+        "skipped": 0,
+        "failures": [
+          "test_installed_official_pid_and_two_real_http_brake_outputs (test_brake_service_client.RemoteBrakeHttpTests.test_installed_official_pid_and_two_real_http_brake_outputs)"
+        ],
+        "errors": 0
+      },
+      {
+        "suite": "deploy/windows",
+        "exit": 0,
+        "log": "after03/deploy-windows.log",
+        "sha256": "50ca0fcf8ca7a6f92aceed6b4c9adff3f40b6228d8fddbfab7756ffe213198bf",
+        "start": "2026-12-18T16:34:11.7157953+08:00",
+        "end": "2026-12-18T16:34:19.1070389+08:00",
+        "discovered": 99,
+        "ids": "test-ids/after03-deploy-windows.json",
+        "idsSha256": "57e6425178a75bf91c6c3a9c3519496ca95dd714798298e1fc7dd6dd8228cec6",
+        "distinctNames": 99,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "services/cloud-control-service",
+        "exit": 0,
+        "log": "after03/services-cloud-control-service.log",
+        "sha256": "a1ff2639e6d14835e20cb9393129d297725da39db752ea9f842758adbce54975",
+        "start": "2026-12-18T16:34:19.1222530+08:00",
+        "end": "2026-12-18T16:34:20.6336357+08:00",
+        "discovered": 9,
+        "ids": "test-ids/after03-services-cloud-control-service.json",
+        "idsSha256": "97cc6c309d2529a74b093e73a292eceacfbf8f79ca4579c7c395cd1af374780f",
+        "distinctNames": 9,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "backend/engine/chaos/tests",
+        "exit": 0,
+        "log": "after03/backend-engine-chaos-tests.log",
+        "sha256": "ac1dc72dbf5285f5bde6d26097ff04cbef4acb32345e05c6717242efacc0d1c6",
+        "start": "2026-12-18T16:34:20.6432076+08:00",
+        "end": "2026-12-18T16:34:25.2594091+08:00"
+      },
+      {
+        "suite": "services/platform-api",
+        "exit": 1,
+        "log": "after03/services-platform-api.log",
+        "sha256": "ffef7e8fcf9b227702468cf84e8ecaec81fa850804af7ee29ad217bb76e94055",
+        "start": "2026-12-18T16:34:25.2759515+08:00",
+        "end": "2026-12-18T16:36:03.8739163+08:00",
+        "discovered": 782,
+        "ids": "test-ids/after03-services-platform-api.json",
+        "idsSha256": "6a66b674750b88b28effb9966a5676766c033f4eb128486394f6054e1ef19d1c",
+        "distinctNames": 655,
+        "skipped": 0,
+        "failures": [
+          "test_uploaded_example_file_reaches_frozen_run_and_applies_brake (test_baseline_loop.BaselineLoopTests.test_uploaded_example_file_reaches_frozen_run_and_applies_brake)"
+        ],
+        "errors": 0
+      }
+    ],
+    "serial03": [
+      {
+        "suite": "backend",
+        "exit": 0,
+        "log": "serial03/backend.log",
+        "sha256": "66841d593e35bd8974e117585210feb1d8fd38a4c1b2a7f18877d310f35f45b4",
+        "start": "2026-12-18T16:37:18.3198231+08:00",
+        "end": "2026-12-18T16:38:12.5296034+08:00",
+        "discovered": 1001,
+        "ids": "test-ids/serial03-backend.json",
+        "idsSha256": "8769c049cbfa49fbe0c3af31a6f40e28abc8bd85319dd47ef7bc11b76c11f15c",
+        "distinctNames": 1001,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "deploy/windows",
+        "exit": 0,
+        "log": "serial03/deploy-windows.log",
+        "sha256": "ebc73535b40c11255b6db1279bba56bc1646b6bb72caa0fa5c16aa460256d716",
+        "start": "2026-12-18T16:38:12.5711369+08:00",
+        "end": "2026-12-18T16:38:17.4507833+08:00",
+        "discovered": 99,
+        "ids": "test-ids/serial03-deploy-windows.json",
+        "idsSha256": "57e6425178a75bf91c6c3a9c3519496ca95dd714798298e1fc7dd6dd8228cec6",
+        "distinctNames": 99,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "services/cloud-control-service",
+        "exit": 0,
+        "log": "serial03/services-cloud-control-service.log",
+        "sha256": "b263b23688d7c647f706f20f9c255b2a312b733055523c1ba82207abe2cd5b02",
+        "start": "2026-12-18T16:38:17.4622967+08:00",
+        "end": "2026-12-18T16:38:18.7925500+08:00",
+        "discovered": 9,
+        "ids": "test-ids/serial03-services-cloud-control-service.json",
+        "idsSha256": "97cc6c309d2529a74b093e73a292eceacfbf8f79ca4579c7c395cd1af374780f",
+        "distinctNames": 9,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      },
+      {
+        "suite": "backend/engine/chaos/tests",
+        "exit": 0,
+        "log": "serial03/backend-engine-chaos-tests.log",
+        "sha256": "ac1dc72dbf5285f5bde6d26097ff04cbef4acb32345e05c6717242efacc0d1c6",
+        "start": "2026-12-18T16:38:18.8012952+08:00",
+        "end": "2026-12-18T16:38:22.2573266+08:00"
+      },
+      {
+        "suite": "services/platform-api",
+        "exit": 0,
+        "log": "serial03/services-platform-api.log",
+        "sha256": "97854cf889277606a6966d3b620d2d7e69c69173ccc68da0aa5805a73c9bec81",
+        "start": "2026-12-18T16:38:22.2620345+08:00",
+        "end": "2026-12-18T16:39:49.2379895+08:00",
+        "discovered": 782,
+        "ids": "test-ids/serial03-services-platform-api.json",
+        "idsSha256": "6a66b674750b88b28effb9966a5676766c033f4eb128486394f6054e1ef19d1c",
+        "distinctNames": 655,
+        "skipped": 0,
+        "failures": [],
+        "errors": 0
+      }
+    ]
+  },
+  "frontEndIds": {
+    "all01RetainedIn02And03": true,
+    "addedInBinaryClient": 13,
+    "removed": 0,
+    "delta02To03": 0
+  },
+  "historicalReact": {
+    "comparison/compare-through-03.json": "b8989c1ae7c1560edc5c73edf31546b09d55baed2395cd05ec6ac3718f964fd9",
+    "comparison/compare-through-03.tsv": "66b7a626c10dc6abe690e380067b7d693a21b656d0b422a8ec2a15c50220e5fe",
+    "comparison/react-91ac9ef-compare-03.zip": "3814030bf9b8125977d6013faf29f87ba2b40dfa8180d47ae5d80d36512fcc3a",
+    "comparison/source-comparison.json": "e03c2f433d35fc743850cea63033b9b8a9b0912fc8848fce880f39dbbdb1b31c"
+  },
+  "openapi": {
+    "gateway": {
+      "paths": 115,
+      "samples": 3,
+      "perProcessAndRequestFields": [
+        [
+          0,
+          "gatewayId"
+        ],
+        [
+          0,
+          "observedAt"
+        ]
+      ],
+      "businessDelta": []
+    },
+    "management": {
+      "paths": 108,
+      "samples": 10,
+      "perProcessAndRequestFields": [
+        [
+          1,
+          "traceId"
+        ],
+        [
+          2,
+          "traceId"
+        ],
+        [
+          3,
+          "traceId"
+        ],
+        [
+          4,
+          "traceId"
+        ],
+        [
+          5,
+          "traceId"
+        ],
+        [
+          6,
+          "traceId"
+        ],
+        [
+          7,
+          "traceId"
+        ],
+        [
+          8,
+          "traceId"
+        ],
+        [
+          9,
+          "traceId"
+        ]
+      ],
+      "businessDelta": []
+    },
+    "cloud": {
+      "paths": 3,
+      "samples": 1,
+      "perProcessAndRequestFields": [],
+      "businessDelta": []
+    }
+  },
+  "protocolAndRollback": {
+    "frozen/cloud.json": "4e045c17cb01a3fbef8b6e8a5ab260487e36fa0da28d01de3300285827946a49",
+    "frozen/gateway.json": "602820578ac68bb2b52aca8227ce349a96fb67cff9b2f66cf63be5e1accc0d7c",
+    "frozen/management.json": "48c34531006947f4770ac7dbbaaa32c84e9a2bb5ed3461c611c9ed3080ff168a",
+    "frozen/wire-fixtures.json": "3d7e9254919a509918a0f12b2b36de1524c1ec5cef74d648395e349273ae6fd0",
+    "candidate/cloud.json": "4e045c17cb01a3fbef8b6e8a5ab260487e36fa0da28d01de3300285827946a49",
+    "candidate/delta.json": "23b81fc99d0a200b29431ab4601b30299f6939e729f7606a37cbe87ff6b06532",
+    "candidate/gateway.json": "64fad74f23e2579cf84de4a142564f23867792b7f0827c7db54f2a944ed7d12d",
+    "candidate/management.json": "a67776858dd341962663ddc7caf463f5fc06ed844b582e1e6fc0ad0edd1d114e",
+    "seeded/checked.json": "1fc9bd71083a9b32d7576518a64c568dc9c227bff22968ff480897b0cc2a2c53",
+    "seeded/cloud.json": "4e045c17cb01a3fbef8b6e8a5ab260487e36fa0da28d01de3300285827946a49",
+    "seeded/gateway.json": "999203f4921c6b6a5711893bdc5b2a4720601c72275d4006db9c4e34b64ff410",
+    "seeded/management.json": "afd5fb74c95c764711dc596fadf5d5380e16ee9653e2e6f85cc670649cc3acdd",
+    "rollback/check.json": "2475614519eef2c01b504dd523707abaca7fac5a2fea79dabf3ccd2f6ac7fc9d",
+    "doc-rollback.json": "6878d60a7c5622d59510c05fb5eac736197916bb7ee0ea6d2a10bbca8e371558"
+  },
+  "pythonIdComparison": "Same ID multiset across all complete discoveries. Initial environment errors are indexed separately.",
+  "headAtClose": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "remoteAtClose": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "files": {
+    "PRODUCT_SPEC.md": "d9163e46491f8b54a9446f79d4b905bce0f3df1ff797985b9890c19d4a0b189a",
+    "apps/sim-workstation/scripts/verify-lidar-binary.cjs": "04b00769cca0bcd441b43539179afe83d80d8423bc2cae869234d9919c1b9f20",
+    "apps/sim-workstation/src/modules/live-engine/renderer/WorldOverlay.js": "56aeb8bb8a27753beb8ebb8410b876d37407e456d2a791c9ed607fc6c11882d8",
+    "apps/sim-workstation/src/modules/simulation/runtime/lidarBinary.test.ts": "a689d5063bcb77243082f824d5ca32aa5c4d793ed1859908e25052c582f07318",
+    "apps/sim-workstation/src/modules/simulation/runtime/lidarBinary.ts": "9ab226290edce514544bd7d8dccb2aada23d120fb88f918616c6f5fdcc01d440",
+    "docs/progress.md": "a13fb6dd5a291de85e443a2358c9e9083749124815365955461607f79276291e",
+    "frontend/src/modules/simulation/lidar/WorldOverlay.js": "56aeb8bb8a27753beb8ebb8410b876d37407e456d2a791c9ed607fc6c11882d8",
+    "docs/verification/cluster-s0/report.md": "22a40f50aacf910f42031a3074cfa1a86eec782c7630bc91b553994da1ac6166",
+    "docs/verification/cluster-s0/rollback.md": "cd1ba4fc53af9004cc263747ee54546507031eadd22f310caba3cce2b91686a6",
+    "docs/verification/cluster-s0/scope.md": "3e30cf3e31b8e355cf29451fe16a9f543b01c1eca1614d8c3e538350e0e5cccd"
+  },
+  "frozenDesign": {
+    "baseline.json": "2343a1d8bbbcdf5808ade2bc8882fed27253c421832e69629659c2b9bf0fd922",
+    "baseline.md": "7b5481a493cb60746aadbfca5b9a7b0de266e61a3cbaab8fac022b3fecf352a5",
+    "contracts.md": "1d7eb2d23df36833be4c40aad2dd3b5c77bd388810899a7639a5841378a82fa6",
+    "migration.md": "bf230757c61395178f5da689cb2ddebc7e6b66f2165033febed46d32e18fb4a1",
+    "README.md": "f57b860be808ff7ed37f189d193a552c6e544db355599d9dcdc826a92c9edb22",
+    "review.json": "d8eaf0ba489d5d1111bdbc2317686cad6e91e60d46f52b37274bfe7337c33f0c"
+  },
+  "unrelatedChangedFiles": [],
+  "unexecutedLiveChecks": [
+    "apps/sim-workstation/scripts/verify-live-platform.cjs",
+    "frontend/scripts/verify-lidar.cjs",
+    "frontend/scripts/verify-live-delay.cjs",
+    "frontend/scripts/verify-live-pointcloud.cjs",
+    "frontend/scripts/verify-live-stability.cjs"
+  ],
+  "changeListCheck": "No changes to backend, services, deploy or React verification scripts."
+}

@@ -1,0 +1,46 @@
+{
+  "scope": "stage-0 design documents only",
+  "checkedAt": "2026-12-18T15:44:35+08:00",
+  "commit": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "productionAccepted": false,
+  "userApproval": "pending",
+  "checked": {
+    "gitBlobIds": 126,
+    "astLiteralRoutes": 259,
+    "lineRangesInBounds": 292,
+    "sourceFilesReferenced": 94,
+    "relativeLinksInDocumentSet": 19,
+    "markdownTables": "consistent column counts",
+    "trackedDiff": [],
+    "stagedDiff": [],
+    "expectedDesignFiles": [
+      "baseline.json",
+      "README.md",
+      "baseline.md",
+      "migration.md",
+      "contracts.md",
+      "review.json"
+    ],
+    "nonDesignChanges": [],
+    "evidenceTotalsMatch": true,
+    "errors": []
+  },
+  "sha256ExcludingThisReport": {
+    "baseline.md": "7b5481a493cb60746aadbfca5b9a7b0de266e61a3cbaab8fac022b3fecf352a5",
+    "contracts.md": "1d7eb2d23df36833be4c40aad2dd3b5c77bd388810899a7639a5841378a82fa6",
+    "migration.md": "bf230757c61395178f5da689cb2ddebc7e6b66f2165033febed46d32e18fb4a1",
+    "README.md": "f57b860be808ff7ed37f189d193a552c6e544db355599d9dcdc826a92c9edb22",
+    "baseline.json": "2343a1d8bbbcdf5808ade2bc8882fed27253c421832e69629659c2b9bf0fd922"
+  },
+  "notExecuted": [
+    "service deployment",
+    "contract tests",
+    "fault injection",
+    "full regression",
+    "type checking",
+    "build",
+    "new CARLA runs",
+    "rollback drill",
+    "cluster acceptance"
+  ]
+}

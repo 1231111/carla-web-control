@@ -1,0 +1,2409 @@
+{
+  "kind": "Design review only / read-only historical verification",
+  "productionAccepted": false,
+  "commit": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "tree": "39571ab3b137172fe9956fa07f835d595a33275e",
+  "origin/master": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "remoteQuery": "git ls-remote --exit-code origin refs/heads/master",
+  "remoteMaster": "91ac9eff76fa04d70524cb4a0fcd11f083a81918",
+  "aheadBehind": [
+    "0",
+    "0"
+  ],
+  "initialStatusPorcelain": [],
+  "sampleTime": "2026-12-18T15:11:11+08:00",
+  "sample": "Local Get-NetTCPConnection -State Listen and Get-NetUDPEndpoint",
+  "portsChecked": [
+    443,
+    2000,
+    2001,
+    2002,
+    4173,
+    4174,
+    5173,
+    5174,
+    8000,
+    8001,
+    9000,
+    18085,
+    319,
+    320,
+    8100,
+    8101,
+    8102,
+    8103,
+    8104,
+    8105,
+    8106,
+    8107,
+    8108,
+    8109,
+    8110,
+    8111,
+    8112,
+    8113,
+    8114,
+    8115,
+    8116,
+    8117,
+    8118,
+    8119,
+    18101,
+    18102,
+    18103,
+    18104,
+    18105,
+    18106,
+    18107,
+    18108,
+    18109,
+    18110,
+    18111,
+    18112
+  ],
+  "matchingTcpListeners": [],
+  "matchingUdpEndpoints": [],
+  "historicalEvidence": [
+    {
+      "evidenceRoot": "D:\\dynamics-real-machine-20261218-102632",
+      "rootManifestSha256": "15997e662b943468cd4dc53e8d6fb7d182fb92fd7880ec1dae84ce290b27695c",
+      "verifiedFiles": 12870,
+      "verifiedBytes": 8587919973,
+      "g7": [
+        {
+          "round": 1,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        },
+        {
+          "round": 2,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        },
+        {
+          "round": 3,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        },
+        {
+          "round": 4,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        },
+        {
+          "round": 5,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        }
+      ],
+      "archives": [
+        {
+          "runId": "184fc171-e8e9-486a-a5c6-22eb99b8e3fd",
+          "startFrame": 20353,
+          "endFrame": 20505,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "1293264c8a6b83ff9143e9aef531a793a117906c10c8ae64edd508abe0b1a236",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "346299f9-406b-4bf2-83e2-afb77902063b",
+          "startFrame": 14226,
+          "endFrame": 14378,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "a53cb0c51db75cc3108e973a100d5ddb27bb5219e8c971baae4e2171e603af16",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "3523562d-4764-4db7-9200-d21a851c1ef5",
+          "startFrame": 25998,
+          "endFrame": 26150,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "b8966c8582b128da6ef93a1e527fb201af3bf97b46326ffd1a8b3b452bc01a5a",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "39d2dbda-04e5-40be-b9bb-f2a59435c6b5",
+          "startFrame": 16774,
+          "endFrame": 16904,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "1fb4a084466ae4cb93a5eb48e3db680f8ec4f79c07df0f66e30e8a63365f6384",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "418466a1-f49a-49e6-a5e6-226cc89a06a6",
+          "startFrame": 25445,
+          "endFrame": 25575,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "611d0a460e2d552624234a080d79682853f44eb9f984b8441ca53b7f52a060b9",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "5e444899-232f-4424-a504-6e9682bb735c",
+          "startFrame": 18990,
+          "endFrame": 19142,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "6ae2bf4cdad58dcf333652021b1788760488e3d6ea3944bf92f58915e4938d73",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "6277a464-fc85-4d9e-9253-a1722db88ebf",
+          "startFrame": 22693,
+          "endFrame": 22823,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "c870d74e133f5b7465602ba96b879926fbb663c7fad913bcc586bfa8c8b8230e",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "85eab779-092d-41a5-8b76-3eb3fd37ffe8",
+          "startFrame": 15380,
+          "endFrame": 15532,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "5d89c0d8e9788b00433e25cf841f34ad7f3aa96e803152bd007dee6dfedda4bf",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "8fe47ccd-e680-406a-b2d9-0dd87926aae4",
+          "startFrame": 22077,
+          "endFrame": 22229,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "cb46b0602a36bb6f09af0dcb07ddbf7dd25165de535c0ffd44df7cef06ce8d76",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "984a090b-c4c1-4978-82e1-4f9fbac48875",
+          "startFrame": 24712,
+          "endFrame": 24864,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "5f62e2972a3eaaf9041ced5bcc0d5e4ef3505591b44bba30adb5c830626e2b96",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "9e94f4c2-44b9-4ece-ba47-14fd175bfeb4",
+          "startFrame": 14901,
+          "endFrame": 15031,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "1270e96ed1330171a39fe61b1384892712f7a2fdf4d1527830b8c84636ad5ea4",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "a93f7385-ff8e-4d8a-b2f8-c964833a2513",
+          "startFrame": 16324,
+          "endFrame": 16476,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "351bcef735a6089aeaf3455f80d70ef073e7fb47cbe91420e58c59c3da360be9",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "b8040987-0536-49d7-aecc-149b78f83733",
+          "startFrame": 19684,
+          "endFrame": 19814,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "fdb34ce547c03fbdd665050cc824c0d463ac88928a91f155062a3bd510e32ff9",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "c00d6849-b653-48e1-823c-33f9d514f91b",
+          "startFrame": 17490,
+          "endFrame": 17642,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "e8648d47ba279089920e9298cd68f1eb653af7aa9d4cc8582c75790ace1c40a2",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "c901fa4e-cf26-428c-9c47-4b0399e67899",
+          "startFrame": 23293,
+          "endFrame": 23445,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "b91c57a1fe5628fe32ca2379062bd0a6bd9290088262f4b3c0dd0b6ffc308376",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        }
+      ],
+      "publishedPackets": 6510,
+      "quarantinedPackets": 0
+    },
+    {
+      "evidenceRoot": "D:\\dynamics-real-machine-20261218-114735",
+      "rootManifestSha256": "d54b81853d70756493e319a0fc5a9ddb94e571aea3a157983601ee35caa170f0",
+      "verifiedFiles": 8725,
+      "verifiedBytes": 5364550616,
+      "g7": [
+        {
+          "round": 1,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        },
+        {
+          "round": 2,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        },
+        {
+          "round": 3,
+          "actorId": 40,
+          "passed": true,
+          "productionAccepted": false
+        }
+      ],
+      "archives": [
+        {
+          "runId": "05f85c71-3a4a-46c0-882d-a0dac04c58ab",
+          "startFrame": 17391,
+          "endFrame": 17543,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "40896f012e010a582d489fff9c190661139f5142a34c226dafed63e7e099aab5",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "1b8bbe8c-fef6-45e3-8ab7-94c10dfc72ae",
+          "startFrame": 16742,
+          "endFrame": 16894,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "f945be5c683203cd0b14ec4b9eb71050b9d7729d9529d0c13a7ded53ca105f34",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "1d981aaa-083f-4c7a-91a7-80d94bf0b074",
+          "startFrame": 17087,
+          "endFrame": 17217,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "c860e26ef5b0c839ede919a114cbba302e354a2ba206a235ccf7f4c2b3ebea49",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "218384eb-f843-4edb-98c9-5f798fa87118",
+          "startFrame": 15837,
+          "endFrame": 15967,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "12002934b8d5dd98d6421a3065b32ea3bc6c4cd877e36375ddf0b4c3ff46645d",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        },
+        {
+          "runId": "34443b45-4833-4e37-947c-8efe8e0b7ad9",
+          "startFrame": 16146,
+          "endFrame": 16298,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "57b32f6a127e1e3565b7e41c1af2ff8d608c598a6a90af4889ff8e3d345e2cf3",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "5d4ab071-99a9-4db8-a194-0a77978be1a5",
+          "startFrame": 14904,
+          "endFrame": 15056,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "9ccce9edb14e0304cf3731527fdfaaf0db3b153d6833231b8a356e3b31011e4e",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "6b235fb2-3744-41ed-9df4-02508417a95e",
+          "startFrame": 14259,
+          "endFrame": 14411,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "b778ca7088097458209fa4459929effe3fb5cbe3dc97d93680773bbd64ebccc2",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "6bd38322-8ec8-4791-8197-6e2c6ebfada0",
+          "startFrame": 17970,
+          "endFrame": 18039,
+          "status": "failed",
+          "manifest": ".manifest.json",
+          "manifestSha256": "8ee7a266718cdf9ffb1d9ac24198e54875a66b4a5087e88c08bdf8da4f65fec0",
+          "verifiedPayloads": {
+            "camera": 69,
+            "lidar": 69,
+            "radar": 69
+          }
+        },
+        {
+          "runId": "cbb6fc2c-5c92-4d54-a2c7-86180c8b9c61",
+          "startFrame": 15492,
+          "endFrame": 15644,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "b9109b5c1ddae2963166f72c68e9e9a556f7da43e8411daad9db1c63bbcdf178",
+          "verifiedPayloads": {
+            "camera": 152,
+            "lidar": 152,
+            "radar": 152
+          }
+        },
+        {
+          "runId": "d3e05de9-68f8-4716-adba-cbbd50c3a7cf",
+          "startFrame": 14598,
+          "endFrame": 14728,
+          "status": "complete",
+          "manifest": "manifest.json",
+          "manifestSha256": "b4905835aaaf24ac3ba355aa7d6f94a39d49b33f9ec15ac02ecfeae8a3a30102",
+          "verifiedPayloads": {
+            "camera": 130,
+            "lidar": 130,
+            "radar": 130
+          }
+        }
+      ],
+      "publishedPackets": 3906,
+      "quarantinedPackets": 207
+    }
+  ],
+  "gitBlobs": {
+    "PRODUCT_SPEC.md": "5ffba21fc1ebbfadb830d81a101fe85a13910364",
+    "apps/sim-workstation/public/contracts/aw-hil-braking-1.0.schema.json": "d478a501cf895a8d2b7fcf4464da40fdc46607d6",
+    "apps/sim-workstation/src/api.ts": "b8d7ae828c30612a804201cf61af8f155b0a94e9",
+    "apps/sim-workstation/src/router.ts": "cd1bfd1b0e8e06740d9899b0b10b44311c456c45",
+    "apps/sim-workstation/vite.platform.config.ts": "05c8e7472f03815778dd07c9782ea3f54c1cc0f0",
+    "backend/application/runtime/__init__.py": "327328caffb646445708303a07363eb4e9b10c34",
+    "backend/application/runtime/actor_scheduler.py": "6090cd153456e1f43d1f0c6585d2683754525e6d",
+    "backend/application/runtime/algorithm_process.py": "7ac4343055c00050e34cbf8661cb5a9784697c70",
+    "backend/application/runtime/brake_pad.py": "4c9ec5b1569d4876a79192bff38873c609d15692",
+    "backend/application/runtime/brake_service_client.py": "465d895bc6a1adf1e262c00e9715cc1f5fe12cad",
+    "backend/application/runtime/braking_contract.py": "0aafb1e61fb0bffb975cf2db65f3e8c862755f9e",
+    "backend/application/runtime/carla_runtime_provider.py": "25cf9391d9ed7f3ed395a122aec8e8c549bc4b41",
+    "backend/application/runtime/cloud_fleet.py": "f207869e36485a9a6c79f4bbd0bf83ddd82e9ff8",
+    "backend/application/runtime/cloud_fleet_client.py": "1f35b515085473c45c03232a57e0e54c3b5a4b75",
+    "backend/application/runtime/collision_evidence.py": "5bb0177e418899962bbe7002f362bc20177f262a",
+    "backend/application/runtime/dynamics_capability.py": "3a7e5898fb6c12a2617e510fe17987f9b00231ce",
+    "backend/application/runtime/emergency_stop.py": "047731d167dc01c33f2459adc1ea789a449b471f",
+    "backend/application/runtime/engine_session.py": "6aff5aa6155da6019c0226372f61c39060f6d882",
+    "backend/application/runtime/execution_kernel.py": "24c17427d8b50e052d987f264a36aa1311517be2",
+    "backend/application/runtime/execution_service.py": "ce3f52c443b5e6c7714f821fa6baf4069d3f61ec",
+    "backend/application/runtime/fleet_runtime.py": "c4bcc29677cac8558431070cc3fc4037cdf102d8",
+    "backend/application/runtime/hil_controller.py": "be49dda505b455c6638a96f414b3111d4f2636c0",
+    "backend/application/runtime/keyboard_control.py": "02e7c3ac79be7678171ceaef09fed032f378bf90",
+    "backend/application/runtime/mutation_gate.py": "088aea907e484621c75aa53d55ee5e3f6471fe01",
+    "backend/application/runtime/native_dynamics.py": "59747d7ad8307128505f78ebb00b383875cfb007",
+    "backend/application/runtime/native_mass.py": "80328c76643934fd72f6f7468c5acd1999636e8b",
+    "backend/application/runtime/native_scene.py": "3ca8a38a8c2b303b6432da846397a9b772830265",
+    "backend/application/runtime/opendrive_loads.py": "f911608e8bb2c266d3816d03bd96e197f6889feb",
+    "backend/application/runtime/participant_plans.py": "e775a3f6ec406b46fd8a2a82f94aab32fc4eb4e5",
+    "backend/application/runtime/physics_fields.py": "d95d413fd7f2122887bb55a4cd08cee29e7691b1",
+    "backend/application/runtime/pid_baseline.py": "e42597dbdc6b3aa809fc2342e5180d172fbf7e6e",
+    "backend/application/runtime/raw_sensor_archive.py": "f5e870de8f8c0d55b17782fd6b3b4a26a198cd1b",
+    "backend/application/runtime/run_traffic.py": "5c58ef52e4cda24fed01cfa962522465e141f679",
+    "backend/application/runtime/scene_preparation.py": "d1333f94665cc9a6fe09d2f0fed13b2400b90a17",
+    "backend/application/runtime/sensor_algorithm.py": "e185f496a9f196a0d8cf6d58899c9d3fc82b6562",
+    "backend/application/runtime/sensor_fault.py": "afecf0936efdce5f1936f5e11c2e020249b806b0",
+    "backend/application/runtime/serial_worker.py": "4c80996e808aa94a543dca1d82012716e148659f",
+    "backend/application/runtime/simulation_runtime.py": "daf31bfe28e2840cc07044dc4526a10d131143ca",
+    "backend/application/runtime/vehicle_geometry.py": "5507c54c23b001c09252789c5d1a1245bfab27ff",
+    "backend/application/runtime/wasm_brake_plugin.py": "b4375bea3161fb7e3d301e6c8f2a17f8faa1de26",
+    "backend/bootstrap.py": "1294aa949a45b6c001cbe675b4933bd2934dcb2f",
+    "backend/fleet_gateway.py": "38e9a953fe9c9a4ec63a6a1313653f1e97e8f262",
+    "backend/infrastructure/carla/traffic_manager_adapter.py": "f62fb5de23b70db8a1cfb2c3b2a56e5109b4aa0e",
+    "backend/interfaces/__init__.py": "c65238fb38a1938a8e8c4396432f1092cc79e8f1",
+    "backend/interfaces/http/__init__.py": "c65238fb38a1938a8e8c4396432f1092cc79e8f1",
+    "backend/interfaces/http/ego_vehicle_controller.py": "4910c145fcb08472dfbcaf56db26867b18c4967d",
+    "backend/interfaces/http/engine_execution_controller.py": "d37cb7243dfd4f17dda41ee7393fcd92569668c1",
+    "backend/interfaces/http/engine_session_controller.py": "600771ff6043688f6ff2b63da0be82e0c4242520",
+    "backend/interfaces/http/map_controller.py": "3b0e62fcb175fd21786d6aa7baf015e578fe8709",
+    "backend/interfaces/http/participant_controller.py": "ca5d64a7341d15c6201366a2d247fc50ae04405d",
+    "backend/interfaces/http/peripheral_controller.py": "2f8403391d353a7986cb2cfbd2595053e90b414d",
+    "backend/interfaces/http/platform_controller.py": "cf9ea469fa0e0b8e1a9a2345c016399a25f18bdc",
+    "backend/interfaces/http/result_controller.py": "c2db46fe7de0dd06cfd9c4a94edeaa4fb732afad",
+    "backend/interfaces/http/runtime_controller.py": "b80247c0d64886d50a741076461f7a1e532d7768",
+    "backend/interfaces/http/task_controller.py": "015e980fe9aa2ef4337e75e72bb7a419034bd29f",
+    "backend/interfaces/websocket/__init__.py": "c65238fb38a1938a8e8c4396432f1092cc79e8f1",
+    "backend/interfaces/websocket/realtime_delivery.py": "7e13ccfb1151600991bb7ef70ee08afe09b578cd",
+    "backend/interfaces/websocket/realtime_gateway.py": "37c0115a58e9bd648591e3fa1c7eb605f8b1280d",
+    "backend/main.py": "c33d8cd77c42149bff1e3005b4180ed439988557",
+    "backend/scripts/index_run_sensors.py": "a8debbeb64ed8904e514e0e0e813b84997f42def",
+    "backend/shared/config.py": "a4dd4cfd235562da7868467e4cca470bce33f00c",
+    "deploy/carla/docker-compose.carla.yml": "c5d55781358374619d33be73a3fbca5eef426980",
+    "deploy/docker-compose.yml": "1c1c3972d18a890fafec1e9a551352f9ac26dab5",
+    "deploy/windows/carla_gateway.py": "1a80ea22856353a23985f28bd5a72a16b8a5e319",
+    "deploy/windows/carla_version_switch.py": "e5c1fbd32023b629564c52596c6963a8be965ad4",
+    "deploy/windows/ego_readiness.py": "51fb2f5a7689e5703f067e2e3ae2ad658d34f8be",
+    "deploy/windows/ego_restore.py": "6259cfc0a1a0b3e4ca1dc9422a0e3f0b556bdc90",
+    "deploy/windows/launcher_runtime.py": "49c1d6ccf5aa2abf7a21c9878033784af21cb523",
+    "deploy/windows/platform_services.py": "584b0d9f3b3f91b9d6265e7fb184458cd789fbe0",
+    "deploy/windows/start_all.py": "9aa2314b9f46e566ddb19a844d40bf49198a32f9",
+    "services/cloud-control-service/aw_cloud_control/__init__.py": "f033bb772fcabc1d0dfbfe8760c212c7e228e640",
+    "services/cloud-control-service/aw_cloud_control/__main__.py": "c71908e6049a12d00918770ebf5583724962a8ab",
+    "services/cloud-control-service/aw_cloud_control/api.py": "f7553134585061ef86a8a60161462c6609fadb52",
+    "services/cloud-control-service/aw_cloud_control/isolated.py": "44679fafdd135e8472435f960d5881b92f0ba0b0",
+    "services/cloud-control-service/aw_cloud_control/journal.py": "af4365bd7556b7a1f20ad455ea27ae9728bda8ec",
+    "services/cloud-control-service/aw_cloud_control/policy.py": "07345685c1199a2d3e341b03b551b8f654155517",
+    "services/cloud-control-service/aw_cloud_control/protocol.py": "95430d239edcdc4b289c7edcc45522472c3cd4f9",
+    "services/cloud-control-service/aw_cloud_control/service.py": "e470cb8f51278bb83ec140e7c4f69e709ff83c8a",
+    "services/platform-api/app/__init__.py": "c0dc64cc10f19196119797e73ae6bfca01cbb7ee",
+    "services/platform-api/app/algorithm_process_contract.py": "ba13401a1576e05bbab8c279c2ff9d1ec209c71e",
+    "services/platform-api/app/braking_plugin_contract.py": "117e8940b4d86b28e2fc02a127fc36d61e003a9f",
+    "services/platform-api/app/capability_registry.py": "79b88aed3efcf66ad2a005d6f8abb1a61c54a760",
+    "services/platform-api/app/carla_adapter.py": "511ea369a471e014bda30caba5505495b6d26873",
+    "services/platform-api/app/carla_collision_evidence.py": "27a98bf778439f436c551c93eb2a5de03f8fc9c6",
+    "services/platform-api/app/carla_raw_sensors.py": "2c66d3da03d9969cbfea749b7d95c185a9d1d670",
+    "services/platform-api/app/carla_run_archive.py": "49dfbe51a4dad582dc4d259792128baecbbb273e",
+    "services/platform-api/app/carla_versions.py": "292045da3fcee50b38e2ec4b1a68066795c1a999",
+    "services/platform-api/app/carla_wal.py": "217b7c03a3587958a9e97f48a4ef74c54a382a41",
+    "services/platform-api/app/checkpoint_timing.py": "b27beb76aee62929ba279a709dea86f36d946d4d",
+    "services/platform-api/app/data_center.py": "c6514cf97ff91bce3f89873a02a047b2ca0dbd22",
+    "services/platform-api/app/data_center_store.py": "7f1e0ba535c523da3b96073952d2d08f8529cd2e",
+    "services/platform-api/app/dynamics_binding.py": "a76703c77c99176310eba71a860e07876d7bcd60",
+    "services/platform-api/app/dynamics_contract.py": "14b05027d4b7c8bbe368f552cb62fcede66c6de8",
+    "services/platform-api/app/dynamics_evidence.py": "c25fda66125072f784d97af7907ef0a48a477257",
+    "services/platform-api/app/emergency_stop.py": "e5997750653f240185141e0c253ddb7807e76ca0",
+    "services/platform-api/app/engine_gateway.py": "a57fdac597772acd9e335a9ef2e59eccb6d9fbc5",
+    "services/platform-api/app/engine_gateway_controller.py": "f96004c82dc307a8b116e172f4ad9d1b9cfa7d88",
+    "services/platform-api/app/evaluation.py": "175bc7a6311cd404a1fb06a38dc7f5b7afe9a271",
+    "services/platform-api/app/evaluation_store.py": "d394d316fe1d638f22449ad144466cf74490845e",
+    "services/platform-api/app/execution_preflight.py": "7e779895b96dcc0c1035f1f23567d70771daa574",
+    "services/platform-api/app/fleet_evidence.py": "e9d9406aa5757a0556a04af969fd3e8ccd893c74",
+    "services/platform-api/app/fleet_runs.py": "813b49a31b2fd708b599ab88c3c1f3f38bb917d7",
+    "services/platform-api/app/gateway_execution.py": "26199356240ba8b4a4eebbae4f351340473419f5",
+    "services/platform-api/app/gateway_recovery.py": "275d9f9cf0c8b4a5139e793c50b0446682234b00",
+    "services/platform-api/app/lidar_stream.py": "53c87f9f046faa2731ac700a2d24044a30b30f35",
+    "services/platform-api/app/main.py": "3a30844cb577f6b8f8cb4e54ef3c29929548fb3b",
+    "services/platform-api/app/management_store.py": "f300b8fbd1a41057e2916070ceefc38769325a1c",
+    "services/platform-api/app/models.py": "0d8c223f684a39507326359f6ce80ab2523ea5b9",
+    "services/platform-api/app/native_scene_models.py": "d5b807fb4d63ebbab15f9fae6cecbd6b3b4e3d0c",
+    "services/platform-api/app/replay_store.py": "9c20b741c89ad3d42496d9d44ac02371faf83082",
+    "services/platform-api/app/run_access.py": "8db8b5b64fe5980876c82c23d7cc00e75e31dc49",
+    "services/platform-api/app/run_catalog.py": "dc4d8f2e81e7f31c8184c0eb06a5d7bc5a71621d",
+    "services/platform-api/app/run_repository.py": "d73676efc6b6fb19a656d5786f4aef55b360359d",
+    "services/platform-api/app/run_traffic.py": "5b442c466902ad0fb0b32040ba20e427a60e5983",
+    "services/platform-api/app/scene_models.py": "02c3f8e791d5958699ce42bd4f60cff308262fb7",
+    "services/platform-api/app/sensor_fault_evidence.py": "2a81668c33247f01f83ba282be2d56891724435d",
+    "services/platform-api/app/sensor_objects.py": "83309818c14a80bc21331641e76e32f770726572",
+    "services/platform-api/app/sensor_rest_contract.py": "d3060d52fd9fd5f0e6e009af34b5eed3b0004618",
+    "services/platform-api/app/simulation.py": "63342cff9f69cd82480fb56fa3b5aca7c4086abe",
+    "services/platform-api/app/simulation_snapshot.py": "5407f1321f4e452fbb72aa536a677600cd60183d",
+    "services/platform-api/app/standard_scene_files.py": "84200c9c2176a51f6e333597992cd0549522c992",
+    "services/platform-api/app/storage.py": "ecab9299c229910a3e5b4bc8e1b448374926a1e8",
+    "services/platform-api/app/vehicle_physics.py": "df7335f01ba58ac6c008915016d6c1ec64eb086e",
+    "services/platform-api/app/wasm_brake_validation.py": "8f602cd878c80646c20ba743fdd61be5210e9870",
+    "services/platform-api/app/workstation_bridge.py": "3bb691976b00c1f908cced18ca6d1f19aa812188",
+    "start_all.bat": "1041835490242ba4c177a31bab6da2e80bb7e3e4"
+  },
+  "literalRoutes": [
+    [
+      "backend/bootstrap.py",
+      3813,
+      "GET",
+      "/api/legacy/status",
+      "status"
+    ],
+    [
+      "backend/bootstrap.py",
+      3818,
+      "GET",
+      "/health",
+      "business_health"
+    ],
+    [
+      "backend/bootstrap.py",
+      3825,
+      "GET",
+      "/api/diagnostics/realtime",
+      "realtime_diagnostics"
+    ],
+    [
+      "backend/bootstrap.py",
+      3837,
+      "GET",
+      "/api/legacy/status/full",
+      "status_full"
+    ],
+    [
+      "backend/bootstrap.py",
+      3929,
+      "GET",
+      "/api/lidar",
+      "lidar_points_response"
+    ],
+    [
+      "backend/bootstrap.py",
+      3939,
+      "GET",
+      "/api/sensors/telemetry",
+      "sensors_telemetry"
+    ],
+    [
+      "backend/bootstrap.py",
+      3944,
+      "GET",
+      "/api/camera/detection",
+      "camera_detection"
+    ],
+    [
+      "backend/bootstrap.py",
+      3949,
+      "GET",
+      "/api/camera/frame.jpg",
+      "camera_observer_frame"
+    ],
+    [
+      "backend/bootstrap.py",
+      3973,
+      "GET",
+      "/api/camera/detection/frame.jpg",
+      "camera_detection_frame"
+    ],
+    [
+      "backend/bootstrap.py",
+      4057,
+      "GET",
+      "/api/lidar/road",
+      "lidar_road_response"
+    ],
+    [
+      "backend/bootstrap.py",
+      4062,
+      "GET",
+      "/api/manual-driving/traffic-review",
+      "manual_traffic_review"
+    ],
+    [
+      "backend/bootstrap.py",
+      4067,
+      "POST",
+      "/api/scenario/run",
+      "run_scenario_from_visual_editor"
+    ],
+    [
+      "backend/bootstrap.py",
+      4074,
+      "POST",
+      "/api/scenario/entity",
+      "add_single_entity_from_visual_editor"
+    ],
+    [
+      "backend/bootstrap.py",
+      4081,
+      "DELETE",
+      "/api/scenario/entity/{actor_id}",
+      "remove_single_entity_from_visual_editor"
+    ],
+    [
+      "backend/bootstrap.py",
+      4088,
+      "POST",
+      "/api/ai/loop/start",
+      "start_ai_loop"
+    ],
+    [
+      "backend/bootstrap.py",
+      4095,
+      "POST",
+      "/api/ai/loop/stop",
+      "stop_ai_loop"
+    ],
+    [
+      "backend/bootstrap.py",
+      4102,
+      "GET",
+      "/api/operations",
+      "operations"
+    ],
+    [
+      "backend/bootstrap.py",
+      4109,
+      "POST",
+      "/api/assets/pedestrian",
+      "upload_pedestrian_asset"
+    ],
+    [
+      "backend/bootstrap.py",
+      4152,
+      "GET",
+      "/api/assets/pedestrian",
+      "list_pedestrian_assets"
+    ],
+    [
+      "backend/bootstrap.py",
+      4159,
+      "POST",
+      "/api/assets/entity-model",
+      "upload_entity_model_asset"
+    ],
+    [
+      "backend/bootstrap.py",
+      4215,
+      "GET",
+      "/api/assets/entity-model",
+      "list_entity_model_assets"
+    ],
+    [
+      "backend/bootstrap.py",
+      4252,
+      "GET",
+      "/api/jsonp/status",
+      "jsonp_status"
+    ],
+    [
+      "backend/bootstrap.py",
+      4257,
+      "GET",
+      "/api/jsonp/platform",
+      "jsonp_platform"
+    ],
+    [
+      "backend/bootstrap.py",
+      4262,
+      "GET",
+      "/api/jsonp/connect",
+      "jsonp_connect"
+    ],
+    [
+      "backend/bootstrap.py",
+      4267,
+      "GET",
+      "/api/jsonp/spawn",
+      "jsonp_spawn"
+    ],
+    [
+      "backend/bootstrap.py",
+      4272,
+      "GET",
+      "/api/jsonp/map",
+      "jsonp_map"
+    ],
+    [
+      "backend/bootstrap.py",
+      4277,
+      "GET",
+      "/api/jsonp/reset",
+      "jsonp_reset"
+    ],
+    [
+      "backend/bootstrap.py",
+      4282,
+      "GET",
+      "/api/jsonp/weather",
+      "jsonp_weather"
+    ],
+    [
+      "backend/bootstrap.py",
+      4287,
+      "GET",
+      "/api/jsonp/autopilot",
+      "jsonp_autopilot"
+    ],
+    [
+      "backend/bootstrap.py",
+      4292,
+      "GET",
+      "/api/jsonp/control",
+      "jsonp_control"
+    ],
+    [
+      "backend/bootstrap.py",
+      4309,
+      "GET",
+      "/api/jsonp/bsm",
+      "jsonp_bsm"
+    ],
+    [
+      "backend/bootstrap.py",
+      4321,
+      "GET",
+      "/api/jsonp/ai",
+      "jsonp_ai"
+    ],
+    [
+      "backend/bootstrap.py",
+      4333,
+      "GET",
+      "/api/jsonp/sensor",
+      "jsonp_sensor"
+    ],
+    [
+      "backend/bootstrap.py",
+      4345,
+      "GET",
+      "/api/jsonp/task",
+      "jsonp_task"
+    ],
+    [
+      "backend/bootstrap.py",
+      4356,
+      "GET",
+      "/api/jsonp/scenario",
+      "jsonp_scenario"
+    ],
+    [
+      "backend/bootstrap.py",
+      4368,
+      "GET",
+      "/api/jsonp/user",
+      "jsonp_user"
+    ],
+    [
+      "backend/bootstrap.py",
+      4373,
+      "GET",
+      "/api/jsonp/stream",
+      "jsonp_stream"
+    ],
+    [
+      "backend/bootstrap.py",
+      4378,
+      "GET",
+      "/api/jsonp/runtime_status",
+      "jsonp_runtime_status"
+    ],
+    [
+      "backend/bootstrap.py",
+      4383,
+      "GET",
+      "/api/jsonp/runtime_start",
+      "jsonp_runtime_start"
+    ],
+    [
+      "backend/bootstrap.py",
+      4388,
+      "GET",
+      "/api/jsonp/runtime_stop",
+      "jsonp_runtime_stop"
+    ],
+    [
+      "backend/bootstrap.py",
+      4393,
+      "GET",
+      "/api/jsonp/runtime_restart",
+      "jsonp_runtime_restart"
+    ],
+    [
+      "backend/bootstrap.py",
+      4415,
+      "WEBSOCKET",
+      "/legacy/ws",
+      "websocket_endpoint"
+    ],
+    [
+      "backend/bootstrap.py",
+      4422,
+      "GET",
+      "/api/legacy/runtime/status",
+      "api_runtime_status"
+    ],
+    [
+      "backend/bootstrap.py",
+      4427,
+      "POST",
+      "/api/legacy/runtime/start",
+      "api_runtime_start"
+    ],
+    [
+      "backend/bootstrap.py",
+      4432,
+      "POST",
+      "/api/legacy/runtime/stop",
+      "api_runtime_stop"
+    ],
+    [
+      "backend/bootstrap.py",
+      4437,
+      "POST",
+      "/api/legacy/runtime/restart",
+      "api_runtime_restart"
+    ],
+    [
+      "backend/bootstrap.py",
+      4442,
+      "GET",
+      "/api/legacy/maps",
+      "maps"
+    ],
+    [
+      "backend/bootstrap.py",
+      4450,
+      "POST",
+      "/api/legacy/stream",
+      "configure_stream"
+    ],
+    [
+      "backend/bootstrap.py",
+      4456,
+      "POST",
+      "/api/legacy/bsm",
+      "inject_bsm"
+    ],
+    [
+      "backend/bootstrap.py",
+      4468,
+      "POST",
+      "/api/legacy/ai",
+      "upsert_ai_endpoint"
+    ],
+    [
+      "backend/bootstrap.py",
+      4473,
+      "POST",
+      "/api/legacy/sensor",
+      "configure_sensor"
+    ],
+    [
+      "backend/bootstrap.py",
+      4478,
+      "POST",
+      "/api/legacy/task",
+      "create_task"
+    ],
+    [
+      "backend/bootstrap.py",
+      4497,
+      "POST",
+      "/api/legacy/scenario",
+      "save_scenario"
+    ],
+    [
+      "backend/bootstrap.py",
+      4508,
+      "POST",
+      "/api/legacy/user",
+      "add_user"
+    ],
+    [
+      "backend/bootstrap.py",
+      4518,
+      "GET",
+      "/api/legacy/report.json",
+      "report_json"
+    ],
+    [
+      "backend/bootstrap.py",
+      4527,
+      "GET",
+      "/api/legacy/report.csv",
+      "report_csv"
+    ],
+    [
+      "backend/bootstrap.py",
+      4537,
+      "GET",
+      "/api/legacy/camera.mjpg",
+      "camera_stream"
+    ],
+    [
+      "backend/bootstrap.py",
+      4543,
+      "POST",
+      "/api/legacy/connect",
+      "api_connect"
+    ],
+    [
+      "backend/bootstrap.py",
+      4616,
+      "POST",
+      "/api/legacy/spawn",
+      "spawn_vehicle"
+    ],
+    [
+      "backend/bootstrap.py",
+      4673,
+      "POST",
+      "/api/legacy/scenario/standard-road",
+      "create_legacy_standard_road_scenario"
+    ],
+    [
+      "backend/bootstrap.py",
+      4742,
+      "POST",
+      "/api/legacy/control",
+      "control_vehicle"
+    ],
+    [
+      "backend/bootstrap.py",
+      4766,
+      "POST",
+      "/api/legacy/autopilot_v2/{enabled}",
+      "autopilot_v2"
+    ],
+    [
+      "backend/bootstrap.py",
+      4789,
+      "POST",
+      "/api/legacy/autopilot/{enabled}",
+      "autopilot"
+    ],
+    [
+      "backend/bootstrap.py",
+      4816,
+      "POST",
+      "/api/legacy/weather",
+      "set_weather"
+    ],
+    [
+      "backend/bootstrap.py",
+      4834,
+      "POST",
+      "/api/legacy/map",
+      "load_map"
+    ],
+    [
+      "backend/bootstrap.py",
+      4935,
+      "POST",
+      "/api/legacy/reset",
+      "reset_world"
+    ],
+    [
+      "backend/bootstrap.py",
+      4947,
+      "POST",
+      "/api/safety/reset",
+      "clear_ego_safety_stop"
+    ],
+    [
+      "backend/bootstrap.py",
+      5003,
+      "GET",
+      "/api/legacy/blueprints",
+      "blueprints"
+    ],
+    [
+      "backend/fleet_gateway.py",
+      43,
+      "GET",
+      "/api/engine/fleet/readiness",
+      "ready"
+    ],
+    [
+      "backend/fleet_gateway.py",
+      51,
+      "GET",
+      "/api/engine/fleet/{run_id}",
+      "read"
+    ],
+    [
+      "backend/fleet_gateway.py",
+      61,
+      "POST",
+      "/api/engine/fleet/{run_id}/{action}",
+      "write"
+    ],
+    [
+      "backend/interfaces/http/ego_vehicle_controller.py",
+      70,
+      "POST",
+      "/control",
+      "control_ego_vehicle_manually"
+    ],
+    [
+      "backend/interfaces/http/ego_vehicle_controller.py",
+      105,
+      "POST",
+      "/keyboard-control",
+      "control_keyboard"
+    ],
+    [
+      "backend/interfaces/http/ego_vehicle_controller.py",
+      125,
+      "POST",
+      "/autopilot/{enabled}",
+      "set_ego_vehicle_autopilot"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      132,
+      "GET",
+      "/status",
+      "status"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      146,
+      "GET",
+      "/lease-request/{request_id}",
+      "lease_request"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      155,
+      "GET",
+      "/receipt/{command_id}",
+      "receipt"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      164,
+      "POST",
+      "/maps/opendrive/{sha256}/{request_id}",
+      "load_opendrive"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      187,
+      "GET",
+      "/maps/opendrive/{sha256}/{request_id}",
+      "opendrive_receipt"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      226,
+      "GET",
+      "/raw-sensors/{run_id}/{kind}",
+      "raw_index"
+    ],
+    [
+      "backend/interfaces/http/engine_execution_controller.py",
+      243,
+      "GET",
+      "/raw-sensors/{run_id}/{kind}/{frame}",
+      "raw_sample"
+    ],
+    [
+      "backend/interfaces/http/engine_session_controller.py",
+      29,
+      "GET",
+      "/session",
+      "engine_session"
+    ],
+    [
+      "backend/interfaces/http/map_controller.py",
+      54,
+      "GET",
+      "/maps",
+      "maps"
+    ],
+    [
+      "backend/interfaces/http/map_controller.py",
+      64,
+      "POST",
+      "/map",
+      "load_map"
+    ],
+    [
+      "backend/interfaces/http/map_controller.py",
+      69,
+      "POST",
+      "/weather",
+      "set_weather"
+    ],
+    [
+      "backend/interfaces/http/map_controller.py",
+      74,
+      "POST",
+      "/reset",
+      "reset_world"
+    ],
+    [
+      "backend/interfaces/http/map_controller.py",
+      79,
+      "GET",
+      "/blueprints",
+      "blueprints"
+    ],
+    [
+      "backend/interfaces/http/participant_controller.py",
+      8,
+      "GET",
+      "",
+      "status"
+    ],
+    [
+      "backend/interfaces/http/participant_controller.py",
+      12,
+      "GET",
+      "/blueprints",
+      "blueprints"
+    ],
+    [
+      "backend/interfaces/http/participant_controller.py",
+      16,
+      "POST",
+      "/apply",
+      "apply"
+    ],
+    [
+      "backend/interfaces/http/participant_controller.py",
+      20,
+      "POST",
+      "/stop",
+      "stop"
+    ],
+    [
+      "backend/interfaces/http/peripheral_controller.py",
+      76,
+      "POST",
+      "/stream",
+      "configure_video_stream"
+    ],
+    [
+      "backend/interfaces/http/peripheral_controller.py",
+      81,
+      "POST",
+      "/sensor",
+      "configure_sensor"
+    ],
+    [
+      "backend/interfaces/http/peripheral_controller.py",
+      86,
+      "GET",
+      "/camera.mjpg",
+      "camera_stream"
+    ],
+    [
+      "backend/interfaces/http/peripheral_controller.py",
+      110,
+      "GET",
+      "/camera.h264",
+      "camera_h264_stream"
+    ],
+    [
+      "backend/interfaces/http/platform_controller.py",
+      80,
+      "POST",
+      "/bsm",
+      "inject_bsm"
+    ],
+    [
+      "backend/interfaces/http/platform_controller.py",
+      85,
+      "POST",
+      "/ai",
+      "upsert_ai_endpoint"
+    ],
+    [
+      "backend/interfaces/http/platform_controller.py",
+      90,
+      "POST",
+      "/task",
+      "create_task"
+    ],
+    [
+      "backend/interfaces/http/platform_controller.py",
+      95,
+      "POST",
+      "/scenario",
+      "save_scenario"
+    ],
+    [
+      "backend/interfaces/http/platform_controller.py",
+      100,
+      "POST",
+      "/user",
+      "add_user"
+    ],
+    [
+      "backend/interfaces/http/result_controller.py",
+      39,
+      "GET",
+      "/report.json",
+      "report_json"
+    ],
+    [
+      "backend/interfaces/http/result_controller.py",
+      44,
+      "GET",
+      "/report.csv",
+      "report_csv"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      45,
+      "GET",
+      "/status",
+      "status"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      50,
+      "GET",
+      "/status/full",
+      "status_full"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      55,
+      "GET",
+      "/runtime/status",
+      "api_runtime_status"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      60,
+      "GET",
+      "/runtime/version",
+      "api_runtime_version"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      70,
+      "POST",
+      "/runtime/start",
+      "api_runtime_start"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      75,
+      "POST",
+      "/runtime/stop",
+      "api_runtime_stop"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      80,
+      "POST",
+      "/runtime/restart",
+      "api_runtime_restart"
+    ],
+    [
+      "backend/interfaces/http/runtime_controller.py",
+      85,
+      "POST",
+      "/connect",
+      "api_connect"
+    ],
+    [
+      "backend/interfaces/http/task_controller.py",
+      147,
+      "GET",
+      "/spawn/if-empty/operations/{operation_id}",
+      "spawn_receipt"
+    ],
+    [
+      "backend/interfaces/http/task_controller.py",
+      192,
+      "GET",
+      "/spawn/if-empty/check",
+      "check_empty_spawn"
+    ],
+    [
+      "backend/interfaces/http/task_controller.py",
+      304,
+      "POST",
+      "/spawn/if-empty/verified",
+      "spawn_verified"
+    ],
+    [
+      "backend/interfaces/http/task_controller.py",
+      309,
+      "POST",
+      "/spawn/if-empty",
+      "spawn_in_empty_world"
+    ],
+    [
+      "backend/interfaces/http/task_controller.py",
+      330,
+      "POST",
+      "/spawn",
+      "spawn_ego_vehicle"
+    ],
+    [
+      "backend/interfaces/http/task_controller.py",
+      384,
+      "POST",
+      "/scenario/standard-road",
+      "create_standard_road_test_scenario"
+    ],
+    [
+      "backend/interfaces/websocket/realtime_gateway.py",
+      245,
+      "WEBSOCKET",
+      "/ws",
+      "websocket_endpoint"
+    ],
+    [
+      "services/cloud-control-service/aw_cloud_control/api.py",
+      81,
+      "GET",
+      "/health",
+      "health"
+    ],
+    [
+      "services/cloud-control-service/aw_cloud_control/api.py",
+      105,
+      "GET",
+      "/v1/runs/{run_id}",
+      "query"
+    ],
+    [
+      "services/cloud-control-service/aw_cloud_control/api.py",
+      109,
+      "POST",
+      "/v1/runs/{run_id}/{operation}",
+      "dispatch"
+    ],
+    [
+      "services/platform-api/app/carla_versions.py",
+      114,
+      "GET",
+      "",
+      "status"
+    ],
+    [
+      "services/platform-api/app/carla_versions.py",
+      121,
+      "POST",
+      "/select",
+      "select"
+    ],
+    [
+      "services/platform-api/app/engine_gateway_controller.py",
+      11,
+      "GET",
+      "/gateway",
+      "observe_gateway"
+    ],
+    [
+      "services/platform-api/app/fleet_runs.py",
+      318,
+      "GET",
+      "/readiness",
+      "ready"
+    ],
+    [
+      "services/platform-api/app/fleet_runs.py",
+      322,
+      "GET",
+      "/runs",
+      "runs"
+    ],
+    [
+      "services/platform-api/app/fleet_runs.py",
+      328,
+      "GET",
+      "/runs/{run_id}",
+      "detail"
+    ],
+    [
+      "services/platform-api/app/fleet_runs.py",
+      332,
+      "GET",
+      "/runs/{run_id}/replay",
+      "replay"
+    ],
+    [
+      "services/platform-api/app/fleet_runs.py",
+      344,
+      "POST",
+      "/runs/{run_id}/{action}",
+      "command"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3329,
+      "GET",
+      "/health",
+      "health"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3334,
+      "GET",
+      "/",
+      "root"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3370,
+      "GET",
+      "/api/v1/scenarios",
+      "list_scenarios"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3383,
+      "POST",
+      "/api/v1/scenarios",
+      "create_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3454,
+      "POST",
+      "/api/v1/scenarios/capture-existing",
+      "capture_existing_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3503,
+      "POST",
+      "/api/v1/scenarios/import",
+      "import_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3652,
+      "GET",
+      "/api/v1/scenarios/{scenario_id}/export",
+      "export_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3679,
+      "GET",
+      "/api/v1/scenarios/{scenario_id}",
+      "get_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3687,
+      "PUT",
+      "/api/v1/scenarios/{scenario_id}",
+      "update_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3762,
+      "POST",
+      "/api/v1/scenarios/{scenario_id}/validate",
+      "validate_scenario"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3787,
+      "GET",
+      "/api/v1/scenarios/{scenario_id}/versions",
+      "list_scenario_versions"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3794,
+      "GET",
+      "/api/v1/scenarios/{scenario_id}/versions/{version_id}",
+      "get_scenario_version"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3804,
+      "POST",
+      "/api/v1/scenarios/{scenario_id}/versions",
+      "publish_version"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3850,
+      "GET",
+      "/api/v1/engine/status",
+      "engine_status"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3868,
+      "GET",
+      "/api/v1/capability-registry",
+      "capability_registry"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3874,
+      "GET",
+      "/api/v1/dynamics/capability-matrix",
+      "dynamics_capability_matrix"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3912,
+      "GET",
+      "/api/v1/dynamics/report/{run_id}",
+      "dynamics_report"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3920,
+      "GET",
+      "/api/v1/engine/capabilities",
+      "engine_capabilities"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3927,
+      "POST",
+      "/api/v1/engine/connect",
+      "engine_connect"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3939,
+      "POST",
+      "/api/v1/engine/disconnect",
+      "engine_disconnect"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3944,
+      "GET",
+      "/api/v1/engine/maps",
+      "list_maps"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3949,
+      "POST",
+      "/api/v1/engine/maps/load",
+      "load_map"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3954,
+      "GET",
+      "/api/v1/engine/run/state",
+      "run_state"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3959,
+      "POST",
+      "/api/v1/engine/preflight",
+      "engine_execution_preflight"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3964,
+      "POST",
+      "/api/v1/engine/run",
+      "run_create"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      3999,
+      "GET",
+      "/api/v1/engine/run/{run_id}",
+      "run_detail_http"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4018,
+      "POST",
+      "/api/v1/engine/run/{run_id}/initialize",
+      "run_gateway_initialize"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4024,
+      "GET",
+      "/api/v1/engine/run/{run_id}/reconcile",
+      "run_gateway_reconcile"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4029,
+      "POST",
+      "/api/v1/engine/run/{run_id}/advance",
+      "run_gateway_advance"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4035,
+      "POST",
+      "/api/v1/engine/run/{run_id}/release",
+      "run_gateway_release"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4041,
+      "POST",
+      "/api/v1/engine/run/{run_id}/emergency-stop",
+      "run_emergency_stop"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4049,
+      "POST",
+      "/api/v1/engine/run/{run_id}/abort-stop-test",
+      "abort_stop_test"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4060,
+      "POST",
+      "/api/v1/engine/run/{run_id}/baseline-loop",
+      "run_gateway_baseline_loop"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4068,
+      "POST",
+      "/api/v1/engine/run/{run_id}/algorithm-loop",
+      "run_gateway_algorithm_loop"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4076,
+      "POST",
+      "/api/v1/engine/run/{run_id}/retry",
+      "run_retry"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4084,
+      "POST",
+      "/api/v1/engine/run/participants/{participant_id}/trigger",
+      "run_trigger_participant"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4091,
+      "POST",
+      "/api/v1/engine/run/start",
+      "run_start"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4110,
+      "POST",
+      "/api/v1/engine/run/pause",
+      "run_pause"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4116,
+      "POST",
+      "/api/v1/engine/run/resume",
+      "run_resume"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4122,
+      "POST",
+      "/api/v1/engine/run/stop",
+      "run_stop"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4128,
+      "POST",
+      "/api/v1/engine/run/step",
+      "run_step"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4134,
+      "POST",
+      "/api/v1/engine/run/restart",
+      "run_restart"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4144,
+      "GET",
+      "/api/v1/replays",
+      "list_replays"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4150,
+      "GET",
+      "/api/v1/replays/{run_id}",
+      "get_replay"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4193,
+      "DELETE",
+      "/api/v1/replays/{run_id}",
+      "delete_replay"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4201,
+      "PUT",
+      "/api/v1/engine/environment",
+      "set_environment"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4206,
+      "PUT",
+      "/api/v1/engine/vehicle/control",
+      "set_vehicle_control"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4238,
+      "GET",
+      "/api/v1/projects",
+      "list_projects"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4246,
+      "POST",
+      "/api/v1/projects",
+      "create_project"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4264,
+      "GET",
+      "/api/v1/projects/{project_id}",
+      "get_project"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4272,
+      "PUT",
+      "/api/v1/projects/{project_id}",
+      "update_project"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4289,
+      "POST",
+      "/api/v1/projects/{project_id}/archive",
+      "archive_project"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4305,
+      "DELETE",
+      "/api/v1/projects/{project_id}",
+      "delete_project"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4325,
+      "GET",
+      "/api/v1/resources/monitoring",
+      "resources_monitoring"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4344,
+      "GET",
+      "/api/v1/resources",
+      "list_resources"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4352,
+      "POST",
+      "/api/v1/resources",
+      "create_resource"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4374,
+      "GET",
+      "/api/v1/resources/{resource_id}",
+      "get_resource"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4383,
+      "GET",
+      "/api/v1/resources/{resource_id}/export",
+      "export_resource"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4397,
+      "POST",
+      "/api/v1/resources/import",
+      "import_resource"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4435,
+      "PUT",
+      "/api/v1/resources/{resource_id}",
+      "update_resource"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4476,
+      "DELETE",
+      "/api/v1/resources/{resource_id}",
+      "delete_resource"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4495,
+      "GET",
+      "/api/v1/algorithms",
+      "list_algorithms"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4500,
+      "POST",
+      "/api/v1/algorithms",
+      "create_algorithm"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4538,
+      "GET",
+      "/api/v1/algorithms/{algorithm_id}",
+      "get_algorithm"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4546,
+      "PUT",
+      "/api/v1/algorithms/{algorithm_id}",
+      "update_algorithm"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4595,
+      "POST",
+      "/api/v1/algorithms/{algorithm_id}/health-check",
+      "health_check_algorithm"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4623,
+      "GET",
+      "/api/v1/test-plans",
+      "list_test_plans"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4634,
+      "POST",
+      "/api/v1/test-plans",
+      "create_test_plan"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4656,
+      "GET",
+      "/api/v1/test-plans/{plan_id}",
+      "get_test_plan"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4664,
+      "PUT",
+      "/api/v1/test-plans/{plan_id}",
+      "update_test_plan"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4691,
+      "DELETE",
+      "/api/v1/test-plans/{plan_id}",
+      "delete_test_plan"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4707,
+      "POST",
+      "/api/v1/test-plans/{plan_id}/generate-tasks",
+      "generate_tasks_from_plan"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4771,
+      "GET",
+      "/api/v1/test-tasks",
+      "list_test_tasks"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4782,
+      "POST",
+      "/api/v1/test-tasks",
+      "create_test_task"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4927,
+      "PUT",
+      "/api/v1/test-tasks/{task_id}",
+      "update_test_task"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4962,
+      "GET",
+      "/api/v1/test-tasks/{task_id}",
+      "get_test_task"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4970,
+      "GET",
+      "/api/v1/test-tasks/{task_id}/preflight",
+      "test_task_execution_preflight"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4977,
+      "POST",
+      "/api/v1/test-tasks/{task_id}/submit",
+      "submit_test_task"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      4994,
+      "POST",
+      "/api/v1/test-tasks/{task_id}/cancel",
+      "cancel_test_task"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5019,
+      "POST",
+      "/api/v1/test-tasks/{task_id}/retry",
+      "retry_test_task"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5053,
+      "GET",
+      "/api/v1/metrics",
+      "list_metrics"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5059,
+      "POST",
+      "/api/v1/metrics",
+      "create_metric"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5095,
+      "GET",
+      "/api/v1/metrics/{metric_id}",
+      "get_metric"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5109,
+      "PUT",
+      "/api/v1/metrics/{metric_id}",
+      "update_metric"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5145,
+      "GET",
+      "/api/v1/evaluation-rules",
+      "list_evaluation_rules"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5152,
+      "POST",
+      "/api/v1/evaluation-rules",
+      "create_evaluation_rule"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5187,
+      "GET",
+      "/api/v1/evaluation-rules/{rule_id}",
+      "get_evaluation_rule"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5195,
+      "POST",
+      "/api/v1/runs/{run_id}/evaluate",
+      "evaluate_run_endpoint"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5213,
+      "GET",
+      "/api/v1/evaluations/{evaluation_id}",
+      "get_evaluation"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5221,
+      "GET",
+      "/api/v1/evaluations",
+      "list_evaluations"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5254,
+      "GET",
+      "/api/v1/test-tasks/{task_id}/evaluation",
+      "get_task_evaluation"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5288,
+      "GET",
+      "/api/v1/users",
+      "list_users"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5293,
+      "POST",
+      "/api/v1/users",
+      "create_user"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5308,
+      "GET",
+      "/api/v1/users/{user_id}",
+      "get_user"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5316,
+      "PUT",
+      "/api/v1/users/{user_id}",
+      "update_user"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5337,
+      "DELETE",
+      "/api/v1/users/{user_id}",
+      "delete_user"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5351,
+      "GET",
+      "/api/v1/audit-logs",
+      "list_audit_logs"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5368,
+      "GET",
+      "/api/v1/data-center/overview",
+      "data_center_overview"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5379,
+      "GET",
+      "/api/v1/data-center/catalog",
+      "data_center_catalog"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5404,
+      "GET",
+      "/api/v1/data-center/lineage/{run_id}",
+      "data_center_lineage"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5413,
+      "GET",
+      "/api/v1/data-center/archive-policies",
+      "list_archive_policies"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5421,
+      "POST",
+      "/api/v1/data-center/archive-policies",
+      "create_archive_policy"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5449,
+      "DELETE",
+      "/api/v1/data-center/archive-policies/{policy_id}",
+      "delete_archive_policy"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5466,
+      "GET",
+      "/api/v1/data-center/archives",
+      "list_archives"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5477,
+      "POST",
+      "/api/v1/data-center/archive",
+      "archive_run"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5520,
+      "DELETE",
+      "/api/v1/data-center/archives/{archive_id}",
+      "delete_archive"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5537,
+      "GET",
+      "/api/v1/data-center/exports",
+      "list_exports"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5548,
+      "POST",
+      "/api/v1/data-center/exports",
+      "create_export"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5592,
+      "GET",
+      "/api/v1/data-center/exports/{job_id}",
+      "get_export"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5616,
+      "DELETE",
+      "/api/v1/data-center/exports/{job_id}",
+      "delete_export"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5634,
+      "POST",
+      "/api/v1/data-center/cleanup",
+      "cleanup_data_center"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5695,
+      "GET",
+      "/api/v1/precision/sensors/config",
+      "get_sensor_config"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5700,
+      "POST",
+      "/api/v1/precision/sensors/config",
+      "set_sensor_config"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5705,
+      "POST",
+      "/api/v1/precision/sensors/scan",
+      "sensor_scan"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5710,
+      "GET",
+      "/api/v1/precision/determinism",
+      "determinism"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5715,
+      "GET",
+      "/api/v1/precision/bsm",
+      "bsm_list"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5720,
+      "GET",
+      "/api/v1/precision/bsm/export",
+      "bsm_export"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5762,
+      "GET",
+      "/api/v1/precision/report",
+      "precision_report"
+    ],
+    [
+      "services/platform-api/app/main.py",
+      5780,
+      "WEBSOCKET",
+      "/ws/v1/run/{run_id}",
+      "ws_run"
+    ],
+    [
+      "services/platform-api/app/run_catalog.py",
+      144,
+      "GET",
+      "",
+      "runs"
+    ],
+    [
+      "services/platform-api/app/run_catalog.py",
+      154,
+      "GET",
+      "/{run_id}/summary",
+      "summary"
+    ],
+    [
+      "services/platform-api/app/run_catalog.py",
+      158,
+      "GET",
+      "/{run_id}/timeline",
+      "timeline"
+    ],
+    [
+      "services/platform-api/app/run_catalog.py",
+      163,
+      "GET",
+      "/{run_id}/frames/{frame}",
+      "frame_detail"
+    ],
+    [
+      "services/platform-api/app/run_catalog.py",
+      172,
+      "POST",
+      "/backfill",
+      "backfill"
+    ],
+    [
+      "services/platform-api/app/standard_scene_files.py",
+      242,
+      "GET",
+      "",
+      "list_sources"
+    ],
+    [
+      "services/platform-api/app/standard_scene_files.py",
+      246,
+      "POST",
+      "",
+      "import_source"
+    ],
+    [
+      "services/platform-api/app/standard_scene_files.py",
+      261,
+      "GET",
+      "/{source_id}/original",
+      "download"
+    ],
+    [
+      "services/platform-api/app/standard_scene_files.py",
+      297,
+      "POST",
+      "/{source_id}/load-opendrive",
+      "load_open_drive"
+    ],
+    [
+      "services/platform-api/app/standard_scene_files.py",
+      325,
+      "GET",
+      "/{source_id}/load-opendrive/{request_id}",
+      "open_drive_load_status"
+    ],
+    [
+      "services/platform-api/app/workstation_bridge.py",
+      279,
+      "API_ROUTE",
+      "/engine-api/{path:path}",
+      "bridge"
+    ],
+    [
+      "services/platform-api/app/workstation_bridge.py",
+      297,
+      "WEBSOCKET",
+      "/engine-ws",
+      "realtime"
+    ]
+  ],
+  "verifiedAt": "2026-12-18T15:14:49+08:00"
+}

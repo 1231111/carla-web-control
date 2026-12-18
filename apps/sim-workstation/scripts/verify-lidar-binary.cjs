@@ -64,6 +64,14 @@ async function main() {
           window.qa={received:[],submitted:[],buffers:[],errors:[],statuses:[],growth:null};
           const initialBuffer=view.externalData;
           let firstVersion=null;
+          // §71 retired the demo cloud. Capacity is not the number of points drawn.
+          function cloudState() {
+            const clouds = [];
+            view.scene.traverse(object => { if (object.isPoints) clouds.push(object); });
+            return { externalOnly: clouds.length === 1 && clouds[0] === view.externalCloud,
+              drawCount: view.externalCloud.geometry.drawRange.count };
+          }
+          window.qa.beforeSource = cloudState();
           view.setExternalMode(true);
           client.onFrame=frame=>{
             const now=performance.now();
@@ -77,14 +85,15 @@ async function main() {
             const gl=view.renderer.getContext(), glError=gl.getError();
             window.qa.submitted.push({sequence,at:performance.now(),cpuSubmitMs:stats.cpuSubmitMs,fps:stats.fps,pointCount,
               reused:sequence<=${targetFrames}?view.externalData===initialBuffer:true,glError,capacity:stats.capacity,
-              version:view.externalData.version});
+              version:view.externalData.version,externalOnly:cloudState().externalOnly});
             document.getElementById('stats').textContent='测试数据 '+pointCount.toLocaleString()+' 点 | 接收 '+client.stats.received+' 帧 | 渲染提交 '+stats.uploaded+' 帧 | FPS '+stats.fps.toFixed(1)+' | CPU enqueue '+stats.cpuSubmitMs.toFixed(2)+' ms（非GPU完成）';
             client.acknowledge(sequence);
             if(sequence>${targetFrames})window.qa.growth={pointCount,capacity:stats.capacity,replaced:view.externalData!==initialBuffer};
           });
           window.snapshot=()=>({qa:window.qa,client:{...client.stats},renderer:view.getExternalStats(),
             context:{vendor:view.renderer.getContext().getParameter(view.renderer.getContext().VENDOR),renderer:view.renderer.getContext().getParameter(view.renderer.getContext().RENDERER)},
-            memory:{...view.renderer.info.memory},demoCount:view.points.geometry.getAttribute('position').count});
+            memory:{...view.renderer.info.memory}});
+          window.clearSource=()=>{client.close();return cloudState();};
           window.finish=()=>{client.close();view.dispose()};client.connect();
           </script></body></html>`);
       });
@@ -137,7 +146,10 @@ async function main() {
     await page.waitForFunction(() => window.qa?.growth?.pointCount === 250000, {}, { timeout: 10000 });
     const final = await page.evaluate(() => window.snapshot());
     assert.ok(final.qa.growth.replaced && final.qa.growth.capacity >= 250000);
-    assert.equal(final.demoCount, 4000); assert.equal(final.renderer.droppedPending, 0);
+    assert.deepEqual(final.qa.beforeSource, { externalOnly: true, drawCount: 0 });
+    assert.ok(final.qa.submitted.every(frame => frame.externalOnly), 'only the external point cloud may be present');
+    assert.deepEqual(await page.evaluate(() => window.clearSource()), { externalOnly: true, drawCount: 0 });
+    assert.equal(final.renderer.droppedPending, 0);
     assert.ok(final.qa.submitted.every(frame => frame.glError === 0)); assert.deepEqual(browserErrors, []);
     const first=normal.qa.received[0],last=normal.qa.received.at(-1);
     const receivedHz=(normal.qa.received.length-1)*1000/(last.at-first.at);

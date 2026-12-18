@@ -1,5 +1,5 @@
 # 自动驾驶 AI 在环测试平台 Vibe Coding 开发总规格书
-版本：V1.2.50（制动专项原始归档过载保护） | 用途：Cursor、Claude Code、Codex 等开发工具的统一约束依据
+版本：V1.2.53（同步退役 Demo 后的点云验证契约） | 用途：Cursor、Claude Code、Codex 等开发工具的统一约束依据
 
 > 原始招标DOCX已于2026-12-03按用户最新授权读取，第五章技术条款及段落定位见 `docs/tender/2026-12-03/`。旧阶段完成记录仅表示对应软件验证，不代表招标全项验收。用户原文件SHA256为 `699af97455ca7164903bb181cdd26e5231c29b341f01f39b400ef906847ecc9a`。
 
@@ -353,6 +353,8 @@ P04提示词：仅实现Three.js Scene、Renderer、Camera、Controls、Light、
 
 ## 23. Vue 工作站 LiDAR 全量管线专项（2026-12-02）
 
+V1.2.52 独立恢复本节二进制兼容客户端与生命周期测试。客户端仅在显式连接后使用同源 WS，建立连接与连续失败重连有界，关闭和切源清除待确认帧。恢复不改变 §43 之后的实际工作站数据源、采样、服务端时限或渲染提交后的确认协议。保留本节原 120 帧验证。范围见[预登记](docs/verification/cluster-s0/scope.md)。
+
 授权依据：用户指出 `simulation.ts` 的500ms JSON轮询、`lidarView.ts` 的4000点上限和CPU重复着色，提出二进制推送、平面typed buffer、GPU着色、最新帧策略及性能显示，并明确不通过降采样、降低点数/分辨率/源帧率解决。本节仅对应 `apps/sim-workstation/` + `services/platform-api/` 的Vue链路；§21–22的React页面及8001服务为独立链路，保留既有实现。
 
 - 数据传输：新增 `/ws/v1/engine/carla/lidar`，不挤占现有文本Run状态WS。CARLA回调保存完整原始float32 XYZI与采集时传感器世界位姿，不逐点创建Python列表。二进制v1使用little-endian 48字节 `<4Id6f>` 头：uint32 magic=0x314C4841/version=1/测量sequence/count，float64 capturedAt（仿真秒），六个float32 sensor world x/y/z/pitch/yaw/roll（CARLA左手世界坐标，角度为度），随后count×16字节原始XYZI。sequence按测量递增，与世界tick不同，切换源时不复用旧sequence。保留旧JSON端点兼容，只有旧端点被调用时才生成其历史4000点样本；正常工作站改走全量WS。
@@ -552,6 +554,8 @@ P04提示词：仅实现Three.js Scene、Renderer、Camera、Controls、Light、
 - 原文B1206验收表“VSOC等5个平台”与本项目名称存在模板疑义，作为待澄清条目记录，不据此自行增加五个平台；其余明确技术条款继续实现和追踪。
 
 ## 43. Vue管理平台与真实仿真工作站融合（2026-12-04）
+
+V1.2.51 独立修复。Vue 与历史 React 同源渲染器中的参与者真值包围盒共用半透明线框样式，行人以原有类别颜色、点阵和人体线框区分。保留原始点云、真值标识、深度行为和既有渲染验收条件。范围见[预登记](docs/verification/cluster-s0/scope.md)。
 
 用户指出新Vue入口使用Demo、没有融合昨天的真实CARLA工作站，明确要求作为同一个仿真平台。本节批准Vue原生集成既有真实会话，覆盖§42仅交付独立Demo工作站的边界；保留当前地图/Actor/传感器和既有引擎进程，不用Vue旧CARLAAdapter接管、load_world或修改同步模式。
 
@@ -773,6 +777,8 @@ CARLA 工作站右侧 LiDAR 复用现有地图真值开关叠加导向箭头。`
 管理端直连雷达保持 CARLA 原生速度符号，坐标使用采集时刻传感器位姿。传感器代次或帧号不匹配的数据不写入当前缓存。测量年龄使用同世界仿真时间，缺证据时为空。原有雷达误差接口仅提供明确标注的同帧几何诊断，与标定后的传感器精度分开。该直连链路不参与 8001 真实网关的世界控制或采集。
 
 ## 71. 退役 Demo 仿真执行（2026-12-11）
+
+V1.2.53 按本节同步 §23 二进制浏览器验证。退役后不再保留 4000 点 Demo 图层。首帧前及清源后可绘制点数为零，外部数据提交时不混入演示点云。其余协议、全帧、点数、确认、扩容和时限要求沿用原判据。范围见[预登记](docs/verification/cluster-s0/scope.md)。
 
 用户明确批准删除 Demo 适配器、仿真模型、接口和专属测试。此前保留显式 Demo 模式的历史约定由本节替代。新任务和 Run 仅支持 `carla-gateway`，管理服务从 8001 观察与调度。真实 CARLA 网关继续独占原生世界。不发布合成传感器精度、合成 BSM 或确定性扫描。真实精度无有效标定对照时维持「未实测」。
 

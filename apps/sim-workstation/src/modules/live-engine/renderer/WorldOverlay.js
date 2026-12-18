@@ -212,7 +212,7 @@ export class WorldOverlay {
     const box = new THREE.BoxGeometry(1, 1, 1);
     const geometry = new THREE.EdgesGeometry(box); box.dispose();
     const edges = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: placement.style.color,
-      transparent: true, opacity: placement.kind === 'pedestrian' ? 0.62 : 0.58, depthWrite: false }));
+      transparent: true, opacity: 0.58, depthWrite: false }));
     edges.name = 'truth-extent'; group.add(edges);
     this.addOutlineDots(edges, placement);
     // Pedestrian glyph remains visible even when a sparse scan misses the silhouette.
