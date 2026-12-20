@@ -1,0 +1,23 @@
+{
+  "service": "archive",
+  "host": "L1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "data_http",
+    "packet_files",
+    "raw",
+    "raw_contracts",
+    "transport"
+  ],
+  "files": [
+    "README.md",
+    "cold_archive/__init__.py",
+    "cold_archive/api.py",
+    "cold_archive/application.py",
+    "cold_archive/infrastructure.py",
+    "config/service.env.example",
+    "main.py",
+    "requirements.txt"
+  ]
+}

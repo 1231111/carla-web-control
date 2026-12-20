@@ -1804,3 +1804,22 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 设计选 A，HEAD、本地远程跟踪和实时 master 均为 91ac9ef。保留原六份设计快照。先登记后分别处理同源真值线框、二进制兼容客户端及退役 Demo 后的验证契约。未开始阶段 1。
 - 前端 1259 次单测、类型检查与两套构建通过。二进制 120 帧加扩容帧共 121 次 ACK，回切和恢复已验证。后端独立串行复跑 1891 次及 C++ 合成测试通过。其他批次有 WASM、HTTP 制动和命令超时相关失败，保留原始记录，原因待查。
 - 离线浏览器 8/21 通过。React 9 个历史失败入口仅提交逐项兼容建议与基线证据。Vue 4 个失败保留。5 个现场脚本未执行。阶段 0 门禁未过，未开展真机与集群验收。productionAccepted=false。见[报告与对照方案](verification/cluster-s0/report.md)、[范围](verification/cluster-s0/scope.md)、[回退](verification/cluster-s0/rollback.md)及[证据索引](verification/cluster-s0/evidence.json)。
+
+## 2026-12-20 至 21 · 方案 A 归档首批拆分
+
+- 阶段 0 按用户决定保留现行导航，逐项验证旧链接。修复 React 点云滑块初值和 Vue 的 JSON 附件下载。前端 1263 项、离线浏览器 21/21、类型检查和两端构建通过。后端仍有失败，C++17 与五项现场验证未执行。历史四车原件仍缺动力学绑定，隔离夹具只用于验证回放界面。见[阶段 0 复验](verification/cluster-s0-2026-12-20/report.md)。
+- 依据用户追加授权，保留上线门禁并先拆 8001 原始归档。记录器、存储和只读下载已分离，保留旧构造方式、唯一写者和 v1 字节格式。124 项针对性检查通过，新旧写入双向互读一致。8000 与独立数据服务尚未迁移，现场未切换。见[拆分报告](verification/cluster-s1-archive/report.md)与[回退记录](verification/cluster-s1-archive/rollback.md)。
+
+## 2026-12-21 · 方案 A 四台设备的独立服务
+
+- 根据用户补充的配置单和分机要求，形成 S1 平台、网关及静态站点，I1 制动决策和四车云控，C1 摄入、回放及复制作业，L1 独立归档，共九份制品。通过双向 TLS、分权凭据、Run 授权、限额及冷热回读明确边界。没有新增集中启动命令。
+- 定向验证 250 项通过，覆盖本机独立进程通信和故障拒绝。未动现场服务或历史数据。平台主状态、严格帧与 WAL 等仍由原模块持有，存储设备的进程支持与现场性能待确认。见[架构与部署](../deploy/cluster/README.md)、[验证报告](verification/cluster-four-hosts/report.md)和[对账与回退](verification/cluster-four-hosts/rollback.md)。生产放行保持关闭。
+
+## 2026-12-21 · 方案 A 四台设备的独立源码工程与制品
+
+- V1.2.58 §78.8。业务源码拆入[八个独立工程](../services/README.md)，分别维护入口、配置、依赖、发布清单与测试。另交付工作站静态站点，共九个独立 ZIP。仿真网关不携带模型，I1 持有 YOLOX-S、Nano、推理进程和制动决策。C1 摄入、回放、复制作业及 L1 归档均已分开。
+- Python 定向回归 575 项通过。六项回环双向 TLS 场景在解压包复跑通过，含真实 ONNX 离线图片检测、三类传感器冷热读回、制动及四车云控。未更改现场、历史数据或全量放行条件。见[验证报告](verification/cluster-service-projects/report.md)、[制品摘要](verification/cluster-service-projects/packages.json)和[分机部署](../deploy/cluster/README.md)。
+
+## 2026-12-21 · 四个平级 Git 工程
+
+- 用户确认分仓与推送后，按四台设备建立独立私有 GitHub 仓库。各 main 提交与本地一致，四条远程流水线均通过。原公开仓库不接收分仓源码。工作站 1131 项、Python 定向 73 项及解压包回环通信 6 项通过。见[仓库索引与结果](verification/cluster-independent-repos/report.md)。现场未部署。

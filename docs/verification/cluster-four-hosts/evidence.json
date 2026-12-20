@@ -1,0 +1,76 @@
+{
+  "spec": "1.2.57",
+  "baseline": "85bf3629f80dbc42780454a14dd22c2da351a23d",
+  "date": "2026-12-21",
+  "productionAccepted": false,
+  "deploymentChanged": false,
+  "realCarlaTested": false,
+  "network": "loopback mTLS only",
+  "hardwareReference": {
+    "workbook": "项目3.xlsx",
+    "worksheet": "配置单",
+    "rows": {
+      "S1": 5,
+      "I1": 14,
+      "C1": 21,
+      "L1": 25
+    }
+  },
+  "runtime": {
+    "python": "3.12.3",
+    "fastapi": "0.165.0",
+    "uvicorn": "0.34.0"
+  },
+  "tests": [
+    {
+      "group": "gateway",
+      "passed": 125,
+      "seconds": 15.391,
+      "logSha256": "809a3263869bcadebf9e2a948c619c20de997a78b455c57fc805cd0eae8c61a5",
+      "command": "python -B -m unittest -v backend.test_raw_sensor_archive backend.test_raw_archive_storage backend.test_raw_archive_recorder backend.test_execution_service backend.test_carla_runtime_provider backend.test_live_video backend.test_gateway_bootstrap"
+    },
+    {
+      "group": "controls",
+      "passed": 66,
+      "seconds": 2.328,
+      "logSha256": "1ef5c76405eb7ba4928065d0705e96a4129dd6704f933cccd3d76ce423221eaa",
+      "command": "python -B -m unittest -v backend.test_pid_baseline backend.test_pid_baseline_chain backend.test_brake_service_client backend.test_braking_contract backend.test_cloud_fleet backend.test_fleet_runtime"
+    },
+    {
+      "group": "algorithm",
+      "passed": 5,
+      "seconds": 0.127,
+      "logSha256": "462b5a58766ff7b59aa8246c24c16bfd5017c01dbe8f8e962df4f609924522c9",
+      "command": "python -B -m unittest discover -s services/algorithm-runtime -v"
+    },
+    {
+      "group": "cloud",
+      "passed": 10,
+      "seconds": 1.183,
+      "logSha256": "c4497aad5fc48b8f320e3f31e0ff3287f5b53f9d32968d2041245e2ec7af7d97",
+      "command": "python -B -m unittest discover -s services/cloud-control-service -v"
+    },
+    {
+      "group": "data",
+      "passed": 34,
+      "seconds": 1.287,
+      "logSha256": "5fe2bd60aa5fbb64adbaae4aa24ad00482096ee80c77b85fb99c6784b7d35917",
+      "command": "python -B -m unittest discover -s services/data-service -v"
+    },
+    {
+      "group": "deployment",
+      "passed": 10,
+      "seconds": 24.614,
+      "logSha256": "a3f3a71ab36281cd5836166e1d2aa1a6481deceee641b904bbe5a0f4440402eb",
+      "command": "python -B -m unittest discover -s deploy/cluster -v"
+    }
+  ],
+  "passed": 250,
+  "packageManifest": "packages.json",
+  "asgiImportRoutes": {
+    "platform-api": 129,
+    "gateway": 83
+  },
+  "logLocation": "Temporary local test directory, raw logs are not committed.",
+  "earlierGate": "../cluster-s0-2026-12-20/report.md"
+}

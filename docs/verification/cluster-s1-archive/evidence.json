@@ -1,0 +1,111 @@
+{
+  "date": "2026-12-21",
+  "spec": "V1.2.56",
+  "baseline": "85bf3629f80dbc42780454a14dd22c2da351a23d",
+  "scope": "8001 in-process raw archive separation only",
+  "productionAccepted": false,
+  "cutover": false,
+  "files": {
+    "backend/application/runtime/raw_sensor_archive.py": {
+      "baselineGitBlobSha256": "3535b56ac044b297802d2304c68e94751b50297f6e5f5ebc72b3fc2de3f2f44c",
+      "candidateSha256": "c4b77d103b7e634a5cfbb2d77d3d061824523c7942fc579793a72ebef4f1f369"
+    },
+    "backend/application/runtime/raw_archive_contracts.py": {
+      "baselineGitBlobSha256": null,
+      "candidateSha256": "b582a6129a971fe24b095dd64c446c9ac0e88ff982a815c1e94722760d158187"
+    },
+    "backend/application/runtime/carla_runtime_provider.py": {
+      "baselineGitBlobSha256": "055d717654fda3d68cca100cf3f3daa4b6f28f9bab45c6b9fc13bb554722d674",
+      "candidateSha256": "8637a92cc4a13ad3e1c26d1d9e5ba71939d276bf4f639f9dc8b4baf5accc209e"
+    },
+    "backend/bootstrap.py": {
+      "baselineGitBlobSha256": "a3eef7258b408352f262ae5b590faf9b1917d8f45369a1d5b3545f899c2225e6",
+      "candidateSha256": "d5ce55e45ff6f11cdf33fe56dacdefb80032208b641f3ca21dc56d9691fe69dd"
+    },
+    "backend/interfaces/http/engine_execution_controller.py": {
+      "baselineGitBlobSha256": "581f46999770df26971ebcfc5543a513e9188270485d2d27a57c01515484d2a2",
+      "candidateSha256": "337a6bfec8ae564fe477f508a31f9e9e19ba1f68153aa06193a9575312aeb44b"
+    },
+    "backend/infrastructure/raw_archive_storage.py": {
+      "baselineGitBlobSha256": null,
+      "candidateSha256": "01b01277b50e374ccb06d0138e29e80d9f614d1b2fa0cdfb207bd90f42605d4c"
+    },
+    "backend/test_raw_archive_storage.py": {
+      "baselineGitBlobSha256": null,
+      "candidateSha256": "cd68f5ceffb46b9d0ce9077832140742ec1e4c4cb35e59d7142d5b92f7ce90b9"
+    },
+    "backend/test_raw_archive_recorder.py": {
+      "baselineGitBlobSha256": null,
+      "candidateSha256": "a32c796459e5e855e47756c55a4cf06a76694f27d2d8f96c75ae2f75181464db"
+    },
+    "PRODUCT_SPEC.md": {
+      "baselineGitBlobSha256": "5a6792014fbe123a49af9edf95e1f57fd98e67d1029f11a26aecb872875593b1",
+      "candidateSha256": "3147c4ff07fec5d578a91758b3b89160bc8cf5bcc2bec270c519d6de688d61c0"
+    },
+    "docs/progress.md": {
+      "baselineGitBlobSha256": "f7af1e63f317718c4e66e1b3755f5e9e3281f8ea6ee1113c3a748f2830bac6b8",
+      "candidateSha256": "54d2508f500e1cc1ac64a9ba7092794c664eaddcb872ed9b09d2d8adf2250cbb"
+    },
+    "docs/assumptions.md": {
+      "baselineGitBlobSha256": "fcbdc19c608f3cf4112a54867d4f3f69261fa5f5b4d0f2a77d34930255b2d86d",
+      "candidateSha256": "fc8c1383830134b44086655e935b46b9d077784cb85110a0b50c324a053055ab"
+    },
+    "docs/requirements-matrix.md": {
+      "baselineGitBlobSha256": "4e64a3cbd776d2fb729509ddf1e2871ebb8a107683492be54386641690cd2ac4",
+      "candidateSha256": "1037cfe373e721b9b695dcc05572692b26b14e73b9879873b43e22b93d0742ed"
+    }
+  },
+  "isolated": {
+    "python": "3.12.3",
+    "log": "%TEMP%\\aw-s0-d3ff3ec2\\s1-targeted.log",
+    "logSha256": "82aef8e4020fc48f603f040453ed3a8c56c2d3f5132bb33b8fb2afa5f0c8949f",
+    "passed": 124,
+    "skipped": 0,
+    "exit": 0,
+    "counts": {
+      "test_raw_sensor_archive": 24,
+      "test_raw_archive_storage": 3,
+      "test_raw_archive_recorder": 3,
+      "test_execution_service": 33,
+      "test_carla_runtime_provider": 37,
+      "test_live_video": 23,
+      "test_gateway_bootstrap": 1
+    },
+    "testIdMultisetSha256": "7b1739d11277b9c01f50e9b9b4f2f66a4107a398ad2a25f7b2216ccf8bdd6724"
+  },
+  "compatibility": {
+    "fixture": "Offline 1x1 BGRA v1 packet, no real-world claim",
+    "files": {
+      "camera-0000000000000101.packet": {
+        "bytes": 188,
+        "sha256": "1fe580fb3038a0a7bb22a39a7ca0f46f8ed5a4aa339ded1e44fa3a9629d47327"
+      },
+      "manifest.json": {
+        "bytes": 639,
+        "sha256": "aff0a696f4a925cd32071548a2ac926326a3c5b1ff930bbc32c6341baa690cac"
+      },
+      "pending.json": {
+        "bytes": 280,
+        "sha256": "89dd24979073a9db2bed375759343fceeb82f8f5ac0ab7fa45243f68d4922e2d"
+      }
+    },
+    "oldWritesNewReads": true,
+    "newWritesOldReads": true,
+    "rawOpenApiPathsSha256": "3c8e780d6b001f0cf10ab71729a8dcc937564568cbc6bbcc1e554cccb30da64a",
+    "httpStatus": [
+      401,
+      200,
+      200
+    ],
+    "headers": {
+      "cache-control": "no-store",
+      "content-length": "4",
+      "content-type": "application/octet-stream",
+      "x-aistar-raw-format": "carla-camera-bgra8",
+      "x-aistar-sha256": "89273d2f70b93285bb7ddb4bcee86a5347ca7159352e3cbdd20c23e9d1e507d3",
+      "x-aistar-simulation-time": "9.05"
+    },
+    "probeSha256": "532b4f6080f6374f48ee9ea475ba8d3abdd2e7385fa039236649727e9b465278",
+    "probeDirectory": "%TEMP%\\aw-s0-d3ff3ec2\\s1-boundary"
+  }
+}

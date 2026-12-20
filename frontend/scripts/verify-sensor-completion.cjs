@@ -55,9 +55,10 @@ async function main() {
     server: { host: '127.0.0.1', port: 5189, strictPort: true, hmr: false } });
   let browser, fastTimer, worldTimer;
   const results = [], layouts = [], calls = [], unexpected = [], errors = [];
-  const state = { value: worldFixture(), sockets: [], cameraId: 32, generation: 1, sequence: 600,
+  const state = { value: worldFixture(), sockets: [], cameraId: 32, generation: 1, sequence: 600, egoId: 26,
     active: true, detectorStatus: 'live', detections: inference.detections, frozen: new Map(), allowed: new Map(),
-    previewRequests: new Map(), rejectPreview: false, holdNextPreview: false, previewGate: null };
+    previewRequests: new Map(), rejectPreview: false, holdNextPreview: false, previewGate: null,
+    mismatch: null, mismatchedReplies: 0 };
   function sendWorld() {
     for (const socket of state.sockets) socket.send(JSON.stringify({ type: 'state', status: state.value }));
   }
@@ -65,19 +66,19 @@ async function main() {
     const next = telemetry(), now = Date.now() / 1000, frame = ++state.sequence;
     for (const [kind, value] of Object.entries(next.sensors)) {
       const frozen = state.frozen.get(kind);
-      Object.assign(value, { received_at: frozen?.at ?? now, age_ms: frozen ? (now - frozen.at) * 1000 : 10,
+      Object.assign(value, { parent_id: state.egoId, received_at: frozen?.at ?? now, age_ms: frozen ? (now - frozen.at) * 1000 : 10,
         frame: frozen?.frame ?? frame });
     }
     next.sensors.camera.sensor_id = state.cameraId;
     const detection = { status: state.detectorStatus, source: 'onnx', model: inference.model, received_at: now,
-      age_ms: 10, image_frame: frame, measurement_time: 30, camera_id: state.cameraId, parent_id: 26,
+      age_ms: 10, image_frame: frame, measurement_time: 30, camera_id: state.cameraId, parent_id: state.egoId,
       generation: state.generation, image_width: 2560, image_height: 1440, preview_width: 1280, preview_height: 720,
       configured_hz: 5, inference_ms: inference.inference_ms, measured_hz: 4.2, dropped: 0,
       detections: state.detections, preview_available: true, preview_frame: frame };
     const key = `${state.cameraId}:${state.generation}:${frame}`;
-    state.allowed.set(key, true); while (state.allowed.size > 2) state.allowed.delete(state.allowed.keys().next().value);
+    state.allowed.set(key, detection); while (state.allowed.size > 2) state.allowed.delete(state.allowed.keys().next().value);
     const message = { type: 'sensor_telemetry', sensor_telemetry: next, camera_detection: detection,
-      sensor_session: { active: state.active, world_id: 12345, ego_id: state.active ? 26 : null, camera_id: state.active ? state.cameraId : null } };
+      sensor_session: { active: state.active, world_id: 12345, ego_id: state.active ? state.egoId : null, camera_id: state.active ? state.cameraId : null } };
     for (const socket of state.sockets) socket.send(JSON.stringify(message));
   }
   try {
@@ -85,6 +86,11 @@ async function main() {
     browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
       headless: true, args: ['--disable-gpu'] });
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+    await page.addInitScript(() => {
+      const revoke = URL.revokeObjectURL.bind(URL);
+      window.releasedImages = [];
+      URL.revokeObjectURL = url => { window.releasedImages.push(url); revoke(url); };
+    });
     page.on('pageerror', error => errors.push(error.message));
     await page.routeWebSocket('**/ws', socket => { state.sockets.push(socket); socket.onMessage(() => {}); });
     await page.route('**/*', async route => {
@@ -97,13 +103,26 @@ async function main() {
         if (url.pathname === '/api/camera/detection/frame.jpg') {
           const key = `${url.searchParams.get('camera_id')}:${url.searchParams.get('generation')}:${url.searchParams.get('frame')}`;
           state.previewRequests.set(key, (state.previewRequests.get(key) || 0) + 1);
+          const sample = state.allowed.get(key);
+          if (!sample || state.rejectPreview) return route.fulfill({ status: 404, body: 'fixture exact frame is not retained' });
+          if (url.searchParams.get('parent_id') !== String(sample.parent_id) || url.searchParams.get('latest') !== '1') {
+            unexpected.push({ ...row, key, message: 'missing camera parent or paired-frame request' });
+            return route.fulfill({ status: 400 });
+          }
+          const paired = { ...sample };
+          if (state.mismatch) {
+            state.mismatchedReplies++;
+            if (state.mismatch === 'frame') paired.preview_frame--;
+            else paired.parent_id++;
+          }
+          const response = { contentType: 'image/jpeg', body: preview,
+            headers: { 'X-AIStar-Detection': Buffer.from(JSON.stringify(paired)).toString('base64') } };
           if (state.holdNextPreview) {
             state.holdNextPreview = false;
             await new Promise(resolve => { state.previewGate = { key, release: resolve }; });
-            return route.fulfill({ contentType: 'image/jpeg', body: preview }).catch(() => {});
+            return route.fulfill(response).catch(() => {});
           }
-          return state.allowed.has(key) && !state.rejectPreview ? route.fulfill({ contentType: 'image/jpeg', body: preview })
-            : route.fulfill({ status: 404, body: 'fixture exact frame is not retained' });
+          return route.fulfill(response);
         }
         if (url.pathname.startsWith('/api/camera.')) return route.fulfill({ status: 404, body: 'fixture live video disabled' });
         unexpected.push(row); return route.fulfill({ status: 400, json: { error: 'unexpected fixture API request' } });
@@ -120,9 +139,11 @@ async function main() {
       document.body.appendChild(banner);
     });
     sendFast(); fastTimer = setInterval(sendFast, 250); worldTimer = setInterval(sendWorld, 2000);
-    const panel = page.locator('.sensor-telemetry-panel'), detectionPreview = page.locator('.camera-detection-preview');
+    const panel = page.locator('.sensor-telemetry-panel'), detectionPreview = page.locator('.left-screen .driving-detection-view');
+    const boxes = detectionPreview.locator('.driving-detection-box'), image = detectionPreview.locator('img');
+    const camera = panel.locator('[data-sensor="camera"]');
     await panel.getByText('126,842').waitFor();
-    await page.locator('.camera-detection-box').first().waitFor();
+    await boxes.first().waitFor();
     assert.equal(await panel.locator('[data-sensor]').count(), 6);
     assert.match(await panel.locator('[data-sensor="radar"]').innerText(), /35\.2/);
     assert.match(await panel.locator('[data-sensor="imu"]').innerText(), /9\.81/);
@@ -131,28 +152,40 @@ async function main() {
     assert.match(await panel.locator('[data-sensor="ultrasonic"]').innerText(), /<0\.2 m/);
     assert.match(await panel.locator('[data-sensor="ultrasonic"]').innerText(), /测量受阻/);
     results.push({ check: 'six connected types render real-contract values, including proximity hit/clear/blind-zone/blocked semantics', passed: true });
-    assert.equal(await page.locator('.camera-detection-box').count(), inference.detections.length);
-    assert.match(await detectionPreview.innerText(), /同帧检测预览/);
-    assert.match(await panel.locator('[data-sensor="camera"]').innerText(), /77\.2%/);
-    const bounds = await page.locator('.camera-detection-box').first().evaluate(element => {
-      const box = element.getBoundingClientRect(), image = element.closest('.camera-detection-image').getBoundingClientRect();
-      return { left: box.left - image.left, top: box.top - image.top, width: box.width, height: box.height, imageWidth: image.width, imageHeight: image.height };
+    assert.equal(await boxes.count(), inference.detections.length);
+    assert.equal(await page.locator('.camera-detection-preview').count(), 0);
+    assert.equal(await image.getAttribute('alt'), '道路目标检测画面');
+    assert.match(await camera.innerText(), /77\.2%/);
+    assert.match(await camera.getAttribute('title'), /传感器 ID：32 · 父实体 ID：26[\s\S]*帧：[\d,]+/);
+    const bounds = await boxes.first().evaluate(element => {
+      const view = element.closest('.driving-detection-view');
+      const box = element.getBoundingClientRect(), image = view.getBoundingClientRect();
+      return { left: box.left - image.left, top: box.top - image.top, width: box.width, height: box.height,
+        imageWidth: image.width, imageHeight: image.height, camera: view.dataset.cameraId, generation: view.dataset.generation,
+        frame: view.dataset.frame, decoded: [view.querySelector('img').naturalWidth, view.querySelector('img').naturalHeight] };
     });
+    assert.deepEqual(bounds.decoded, [1280, 720]);
+    assert.equal(bounds.camera, '32'); assert.equal(bounds.generation, '1');
+    assert.equal(state.previewRequests.get(`${bounds.camera}:${bounds.generation}:${bounds.frame}`), 1);
     const expected = inference.detections[0].bbox;
-    assert.ok(Math.abs(bounds.left - expected[0] / 2560 * bounds.imageWidth) < 1);
-    assert.ok(Math.abs(bounds.top - expected[1] / 1440 * bounds.imageHeight) < 1);
+    const scale = Math.max(bounds.imageWidth / 2560, bounds.imageHeight / 1440);
+    assert.ok(Math.abs(bounds.left - (expected[0] * scale + (bounds.imageWidth - 2560 * scale) / 2)) < 1);
+    assert.ok(Math.abs(bounds.top - (expected[1] * scale + (bounds.imageHeight - 1440 * scale) / 2)) < 1);
+    assert.ok(Math.abs(bounds.width - (expected[2] - expected[0]) * scale) < 1);
+    assert.ok(Math.abs(bounds.height - (expected[3] - expected[1]) * scale) < 1);
     results.push({ check: 'same-frame JPEG preview validates camera/generation/frame and uses original-pixel detection coordinates after resize', passed: true });
     for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }]) {
       await page.setViewportSize(viewport); await wait(180);
       const layout = await page.evaluate(() => {
         const rect = selector => { const box = document.querySelector(selector).getBoundingClientRect(); return { x: box.x, y: box.y, width: box.width, height: box.height, bottom: box.bottom }; };
         return { viewport: { width: innerWidth, height: innerHeight }, document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
-          panel: rect('.sensor-telemetry-panel'), stage: rect('.dual-stage'), preview: rect('.camera-detection-preview'),
+          panel: rect('.sensor-telemetry-panel'), stage: rect('.dual-stage'), preview: rect('.driving-detection-view'), left: rect('.left-screen'),
           bodyClipped: [...document.querySelectorAll('.sensor-card-body')].some(element => element.scrollHeight > element.clientHeight + 1) };
       });
       layouts.push(layout); assert.equal(layout.document.width, viewport.width); assert.equal(layout.document.height, viewport.height);
       assert.equal(layout.bodyClipped, false); assert.ok(layout.stage.height > layout.panel.height);
-      assert.ok(layout.preview.bottom < layout.stage.bottom);
+      assert.deepEqual(layout.preview, layout.left);
+      assert.ok(layout.preview.bottom <= layout.stage.bottom && layout.stage.bottom <= layout.panel.y);
       await page.screenshot({ path: path.join(output, `complete-sensors-${viewport.width}x${viewport.height}-fixture.png`) });
       results.push({ check: `${viewport.width}x${viewport.height} keeps six cards and preview visible without page overflow or clipped readings`, passed: true });
     }
@@ -171,35 +204,61 @@ async function main() {
     results.push({ check: 'camera-only callback stop becomes delayed then stopped on its configured period while five other types continue', passed: true });
     state.frozen.delete('camera'); state.detections = []; sendFast();
     await panel.locator('[data-sensor="camera"]').getByText('本帧未检出目标').waitFor();
-    assert.equal(await page.locator('.camera-detection-box').count(), 0);
+    assert.equal(await boxes.count(), 0);
     results.push({ check: 'valid model inference with zero targets is distinct from missing or disabled detector', passed: true });
     state.cameraId = 33; state.generation = 2; state.detectorStatus = 'waiting'; sendFast(); await wait(150);
-    assert.equal(await page.locator('.camera-detection-box').count(), 0); assert.equal(await detectionPreview.locator('img').count(), 0);
+    assert.equal(await boxes.count(), 0); assert.equal(await image.count(), 0);
     results.push({ check: 'camera source/generation replacement clears old preview and boxes before the new model result arrives', passed: true });
     state.detectorStatus = 'live'; state.detections = inference.detections; sendFast();
-    await page.locator('.camera-detection-box').first().waitFor();
+    await boxes.first().waitFor();
     state.rejectPreview = true; sendFast();
-    await detectionPreview.getByText('对应检测帧已释放，等待下一帧').waitFor();
-    assert.equal(await page.locator('.camera-detection-box').count(), 0);
-    state.rejectPreview = false; sendFast(); await page.locator('.camera-detection-box').first().waitFor();
+    await detectionPreview.getByText('画面暂未更新').waitFor();
+    assert.equal(await boxes.count(), 0); assert.equal(await image.count(), 1);
+    state.rejectPreview = false; sendFast(); await boxes.first().waitFor();
     results.push({ check: 'a released 404 preview clears boxes and recovers on the next retained frame', passed: true });
+    for (const mismatch of ['frame', 'parent']) {
+      const before = state.mismatchedReplies;
+      state.mismatch = mismatch; sendFast();
+      await detectionPreview.getByText('画面暂未更新').waitFor();
+      assert.ok(state.mismatchedReplies > before);
+      assert.equal(await boxes.count(), 0);
+      const lastFrame = Number(await detectionPreview.getAttribute('data-frame'));
+      state.mismatch = null; sendFast(); await boxes.first().waitFor();
+      assert.ok(Number(await detectionPreview.getAttribute('data-frame')) > lastFrame);
+    }
+    results.push({ check: 'wrong-frame and foreign-parent paired headers cannot refresh old boxes; only a valid successor restores them', passed: true });
     state.holdNextPreview = true; sendFast();
     const gateDeadline = Date.now() + 2000;
     while (!state.previewGate && Date.now() < gateDeadline) await wait(10);
     assert.ok(state.previewGate, 'one exact preview reply is deliberately held');
     state.cameraId = 34; state.generation = 3; state.detectorStatus = 'waiting'; sendFast();
     state.previewGate.release(); await wait(180);
-    assert.equal(await page.locator('.camera-detection-box').count(), 0);
+    assert.equal(await boxes.count(), 0);
     assert.equal(await detectionPreview.locator('img').count(), 0);
-    state.detectorStatus = 'live'; sendFast(); await page.locator('.camera-detection-box').first().waitFor();
+    state.detectorStatus = 'live'; sendFast(); await boxes.first().waitFor();
     results.push({ check: 'a late previous-camera preview response cannot replace a new-source waiting state', passed: true });
-    await detectionPreview.getByRole('button', { name: '收起检测预览' }).click();
-    assert.equal(await detectionPreview.locator('img').count(), 0);
-    await detectionPreview.getByRole('button', { name: '展开检测预览' }).click();
-    await page.locator('.camera-detection-box').first().waitFor();
-    results.push({ check: 'same-frame preview collapses and resumes using the current camera source', passed: true });
+    await panel.getByRole('button', { name: '收起', exact: true }).click();
+    assert.equal(await panel.locator('[data-sensor]').count(), 0);
+    assert.equal(await image.count(), 1, 'collapsing the panel must not detach the main image');
+    await panel.getByRole('button', { name: '展开', exact: true }).click();
+    await camera.waitFor();
+    const previous = await image.getAttribute('src');
+    state.detectorStatus = 'disabled'; sendFast();
+    await image.waitFor({ state: 'detached' });
+    await page.waitForFunction(url => window.releasedImages.includes(url), previous);
+    assert.equal(await boxes.count(), 0);
+    state.detectorStatus = 'live'; sendFast(); await boxes.first().waitFor();
+    assert.notEqual(await image.getAttribute('src'), previous);
+    assert.equal(await detectionPreview.getAttribute('data-camera-id'), '34');
+    results.push({ check: 'panel collapse/reopen keeps the main view; explicit detection disable releases its Blob; re-enable restores the current source', passed: true });
+    state.egoId = 27; state.detectorStatus = 'waiting'; sendFast();
+    await image.waitFor({ state: 'detached' });
+    assert.equal(await boxes.count(), 0);
+    state.detectorStatus = 'live'; sendFast(); await boxes.first().waitFor();
+    assert.match(await camera.getAttribute('title'), /传感器 ID：34 · 父实体 ID：27/);
+    results.push({ check: 'ego replacement clears old boxes and only resumes paired detection for the current parent', passed: true });
     state.active = false; sendFast(); await wait(180);
-    assert.equal(await panel.locator('[data-status="live"]').count(), 0); assert.equal(await page.locator('.camera-detection-box').count(), 0);
+    assert.equal(await panel.locator('[data-status="live"]').count(), 0); assert.equal(await boxes.count(), 0);
     results.push({ check: 'fast-channel inactive session invalidates measurements and detection boxes even if an older world still said connected', passed: true });
     assert.equal(calls.filter(row => row.method !== 'GET').length, 0);
     assert.equal(calls.filter(row => row.path === '/api/sensors/telemetry').length, 0);

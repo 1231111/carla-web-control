@@ -153,7 +153,7 @@ class CaptureTests(unittest.TestCase):
         detector=CameraDetector(); detector.set_source(SOURCE)
         ns={'state':NS(ego=ego,camera=camera,world=world),'_camera_detector':detector,
             'project_ego':project_ego,'pose_dict':pose_dict,'relative_camera_mount':relative_camera_mount}
-        tree=ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree=ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         nodes=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='cache_camera_ego_exclusion']
         exec(compile(ast.Module(body=nodes,type_ignores=[]),'isolated-capture','exec'),ns)
         return ns,ego,camera,detector
@@ -185,7 +185,7 @@ class CaptureTests(unittest.TestCase):
         state.frame_lock=threading.Lock()
         ns['cleanup_actor']=lambda actor: None
         ns['_sensor_telemetry']=NS(invalidate=lambda kind:None)
-        tree=ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree=ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         node=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='cleanup_camera')
         # This test isolates cleanup geometry; shared-gate wiring is covered by
         # test_mutation_gate against the registered production wrapper.

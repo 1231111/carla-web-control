@@ -241,7 +241,7 @@ class AdmissionTests(unittest.TestCase):
 
     def test_bootstrap_callback_shares_one_lazy_raw_read_with_existing_detector(self):
         from backend.infrastructure.perception.camera_detector import CameraDetector
-        tree=ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree=ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         nodes=[n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name in ('camera_callback','record_raw_sensor')]
         detector=CameraDetector(monotonic=lambda:self.now[0])
         token=self.encoder.subscribe('mjpg')
@@ -274,7 +274,7 @@ class AdmissionTests(unittest.TestCase):
             detector.stop()
 
     def test_native_radar_fans_out_the_same_callback_bytes_only_for_current_source(self):
-        tree = ast.parse(Path(__file__).with_name("bootstrap.py").read_text(encoding="utf-8-sig"))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding="utf-8-sig"))
         nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                  and node.name in {"record_raw_sensor", "sensor_telemetry_callback"}]
         live, archive = [], []

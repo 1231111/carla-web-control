@@ -1,0 +1,528 @@
+{
+  "stage": 0,
+  "plan": "A",
+  "collectionDate": "2026-12-20",
+  "specification": "V1.2.55",
+  "baselineCommit": "85bf3629f80dbc42780454a14dd22c2da351a23d",
+  "stagePassed": false,
+  "productionAccepted": false,
+  "writerSwitched": false,
+  "decision": "First archive-code extraction permitted separately. No production cutover or waiver of acceptance gates.",
+  "localEvidenceRoots": {
+    "frontend": "%TEMP%\\aw-s0-d3ff3ec2",
+    "pythonRecheck": "%TEMP%\\aw-s0-recheck-cb6d2637",
+    "pythonInitial": "%TEMP%\\aw-s0-python-logs-f293ab31"
+  },
+  "hashScope": "SHA-256 of Git blob bytes, Windows baseline.tar file bytes, and exact candidate bytes independently matched to the isolated copy. Only phase-0 changes under apps/sim-workstation and frontend. Excludes ongoing specifications, tracking documents and local runtime state.",
+  "files": [
+    {
+      "path": "apps/sim-workstation/scripts/verify-navigation.cjs",
+      "baselineGitSha256": "b8989427e76550e81957d744cb38042b001e053fc422205d587d37ede0af96c6",
+      "baselineArchiveSha256": "01cb0f3cd35f521c63804e5614a76693f8e6f338aec1276188130afb754947e6",
+      "candidateSha256": "9cb99b7958aea04296d02d1229324d0f2a80099e7a3b66704f15c34e5e8c2ddc"
+    },
+    {
+      "path": "apps/sim-workstation/scripts/verify-tender-platform.cjs",
+      "baselineGitSha256": "d1fa1ce79d32722d78bc302418bce5935ed8d796c41e24088ae697a7891bd987",
+      "baselineArchiveSha256": "3a03d991adea13b750d1f319662ff063bfb89eb322f890a2e54123632e67052b",
+      "candidateSha256": "cbdcefa129804ad10b216029dea58478c4d527e1525258442a4a111a6a799deb"
+    },
+    {
+      "path": "apps/sim-workstation/src/api-error.test.ts",
+      "baselineGitSha256": "24d266bee4b50de0b4cee1a143f34432afc9eaa3427cba7fcc99ae5a06d96703",
+      "baselineArchiveSha256": "285b367f848b3d848af84e299515fe6a30b84cecd1db27fa620ec3219cf4f1cb",
+      "candidateSha256": "e00dbf8fbb1336deaccafb8accc7d7ecf24f5cc118e05cdd139e7f5a380a9c46"
+    },
+    {
+      "path": "apps/sim-workstation/src/api.ts",
+      "baselineGitSha256": "34ef956f88af45beed83c9405b3f7605ec5175db6715c067cf0f980b644b4902",
+      "baselineArchiveSha256": "8ab05247251512496aeb3eb50c20e540b8d826ad758ee6b98b9b7e128b7580c6",
+      "candidateSha256": "3e92640a443481d3b23490ccc5f07521e93c3bfbbdd94f33e4b9d453666f2bd3"
+    },
+    {
+      "path": "apps/sim-workstation/src/modules/live-engine/renderer/verify-component.cjs",
+      "baselineGitSha256": "2bd2555458a36e7ba0fef2e3102f07bdcb8f0ff5a670e9a4439a17ce2659cc89",
+      "baselineArchiveSha256": "530307d9cb210e90cdda81e77e362596ea6d4f7202363bff8a664bda805977db",
+      "candidateSha256": "7f3883104aa14943a2a0d5aade2ec95f29a908aaec86908ddbfc6766ba242443"
+    },
+    {
+      "path": "frontend/scripts/verify-connection-preservation.cjs",
+      "baselineGitSha256": "e4535bac2867b532c0c65a82a1ae4050b77927d62de38dcbc8fd24bf4ad4ea7c",
+      "baselineArchiveSha256": "dd0bb405d162ca52c6182ef78ac86b7bc582113578bc54815ef7439326088bb3",
+      "candidateSha256": "f0674c59589e8f3c57672a43e1055c77299a5142472d54e04814726df8a15c75"
+    },
+    {
+      "path": "frontend/scripts/verify-driving-detection.cjs",
+      "baselineGitSha256": "6972e342040b1581a9add7da2a7ad293e52dc3b7825c896c80cd396ce2e69c78",
+      "baselineArchiveSha256": "1f4a0ccbefa57e406ce992024d4f3fd137525cd6edc661e07af769fefc4e028a",
+      "candidateSha256": "ccb396261e0ed678bf768e4604cde18541e63fcda2cbd74db265609e53843050"
+    },
+    {
+      "path": "frontend/scripts/verify-driving-hud.cjs",
+      "baselineGitSha256": "d700dc17ce824a32f0d90ba1b3c2bbc14b909c2c42e7b5077f8c8e72dfb987e8",
+      "baselineArchiveSha256": "c10f23a90556e15504fabe5186cc322791d3ad3a8778d66699c76a096ef77a11",
+      "candidateSha256": "70f794f23151cce412d261f569faf7812b5b90eba60a170975a281117bb57da0"
+    },
+    {
+      "path": "frontend/scripts/verify-lidar-overlay.cjs",
+      "baselineGitSha256": "368bd9393a2a929b110c3b060569c11f5a56a68c2a02fc9c30491574276fee77",
+      "baselineArchiveSha256": "ac8aa72873b55112a90e82a3809cb5182b1e34e186deb93af9ed619d639a6a5f",
+      "candidateSha256": "5dbea83f8272da1ca75c0f193cac298cf5dc089552b0ec1a1f1413ec0042335f"
+    },
+    {
+      "path": "frontend/scripts/verify-pointcloud-presentation.cjs",
+      "baselineGitSha256": "273e40ff4453e8ea8faa5c8d0631aa77ae1100d0394a3f2656b09950e0754881",
+      "baselineArchiveSha256": "3b0fcce251637cbd317de9978c867aa15debd45c10af39f399b9eb97147859e1",
+      "candidateSha256": "1b8f989f762f8a927905dee7d9be28e9495e8d0061f012cefb09ff60fc3b9078"
+    },
+    {
+      "path": "frontend/scripts/verify-research-suv.cjs",
+      "baselineGitSha256": "0e03ca063da8673f253ad92601129a0d503e6ec78cb8f37940cf4eadb8ffc8a9",
+      "baselineArchiveSha256": "43f42fefe6e7817d0d7691656faa154096b54afa5d13af8d80973a32ce640e26",
+      "candidateSha256": "ca74e0852736437681dae62fd7c26e96dfebab172cb6e6058285ca9f55857e65"
+    },
+    {
+      "path": "frontend/scripts/verify-sensor-completion.cjs",
+      "baselineGitSha256": "14c5614fe8cf0794b8bfcbcdff1af896fdeb94d384e5b5d06548187ba5346088",
+      "baselineArchiveSha256": "780554161e5d1f4eda3baf7eec86d78694ad34a9612bfded6c5bb501f41fe72e",
+      "candidateSha256": "10e6331fa649a157000ac414d1422f98d06f00107bc93ac6fc5656485ebe0946"
+    },
+    {
+      "path": "frontend/scripts/verify-sensor-telemetry.cjs",
+      "baselineGitSha256": "134786751be980979bf1073137484a5cbecea4420700d1526ca18ce702af03b8",
+      "baselineArchiveSha256": "4111401e5ca3ae132d836a617e984774dee0911512b5f4fed8c2ad5af1ff5fbf",
+      "candidateSha256": "4507669fc095164643081f24931005113d81106d74d015668771d5e4aced92e9"
+    },
+    {
+      "path": "frontend/src/modules/simulation/lidar/LidarViewport.jsx",
+      "baselineGitSha256": "284590709af4cc5906650b9c949866aa18a6485e74e5a7e35bdfb5e9f16f0e79",
+      "baselineArchiveSha256": "6ef22145eb0fb68956c944b8f834c59ebc9672596cd4ba3b064577f778b12932",
+      "candidateSha256": "525d8e1a9ce90804d55a0f023af545cb4136ef2a7fde35b2965885cb871337de"
+    }
+  ],
+  "frontend": {
+    "batch": "full02",
+    "manifestSha256": "402101583eaf4cf174d043f402e9d3d2cb0ca9620cce335d41a7c8b53f532850",
+    "ignoredNonJsonLines": [
+      "react test:lidar 0"
+    ],
+    "validCommands": 26,
+    "browser": {
+      "vue": 6,
+      "react": 15,
+      "passed": 21
+    },
+    "unit": {
+      "vueFiles": 105,
+      "vue": 1131,
+      "reactLidar": 34,
+      "reactTelemetry": 98,
+      "passed": 1263
+    },
+    "builds": {
+      "vueTypecheckAndBuild": true,
+      "reactBuild": true,
+      "largeChunkWarnings": true
+    },
+    "commands": [
+      {
+        "id": "vue-tender",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "node scripts/verify-tender-platform.cjs",
+        "started": "2026-12-20T23:27:17+08:00",
+        "seconds": 85.83,
+        "exit": 0,
+        "logSha256": "5fbe18c8d444d324bfa14917c299543f40e08516f487c5076aae92d7c7da1f7c",
+        "scriptSha256": "cbdcefa129804ad10b216029dea58478c4d527e1525258442a4a111a6a799deb",
+        "log": "full02/vue-tender.log"
+      },
+      {
+        "id": "vue-remount",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "node scripts/verify-tender-platform.cjs --mount-only",
+        "started": "2026-12-20T23:28:43+08:00",
+        "seconds": 25.22,
+        "exit": 0,
+        "logSha256": "5927cd726abf27f8cfcdbd335bc629551c898ab41628aea21fde32df7052f3dd",
+        "scriptSha256": "cbdcefa129804ad10b216029dea58478c4d527e1525258442a4a111a6a799deb",
+        "log": "full02/vue-remount.log"
+      },
+      {
+        "id": "react-connection-preservation",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-connection-preservation.cjs",
+        "started": "2026-12-20T23:44:46+08:00",
+        "seconds": 16.59,
+        "exit": 0,
+        "logSha256": "fffaf8d72a11ec58ac298e8bf75b36a4240165bab5dff36621bbad69e505449a",
+        "scriptSha256": "f0674c59589e8f3c57672a43e1055c77299a5142472d54e04814726df8a15c75",
+        "log": "full02/react-connection-preservation.log"
+      },
+      {
+        "id": "react-driving-blackout",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-driving-blackout.cjs",
+        "started": "2026-12-20T23:45:02+08:00",
+        "seconds": 13.22,
+        "exit": 0,
+        "logSha256": "0d16d7475a745e08e088e01b935ed87a5c456d6820967488afde0e8a80efb75d",
+        "scriptSha256": "a79c182bba0bcf3cfa1b4f049a890d2660b572c148569e895d4daf4e3bd31e4f",
+        "log": "full02/react-driving-blackout.log"
+      },
+      {
+        "id": "react-driving-detection",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-driving-detection.cjs",
+        "started": "2026-12-20T23:45:16+08:00",
+        "seconds": 15.58,
+        "exit": 0,
+        "logSha256": "f80162132964bf3993f983562f93a01968186889968132b7b6aa2ce1967ba31f",
+        "scriptSha256": "ccb396261e0ed678bf768e4604cde18541e63fcda2cbd74db265609e53843050",
+        "log": "full02/react-driving-detection.log"
+      },
+      {
+        "id": "react-driving-hud",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-driving-hud.cjs",
+        "started": "2026-12-20T23:45:31+08:00",
+        "seconds": 16.25,
+        "exit": 0,
+        "logSha256": "7072827a8bde5958af250b67875de973878743f2c95bac20eff846500b7f0f34",
+        "scriptSha256": "70f794f23151cce412d261f569faf7812b5b90eba60a170975a281117bb57da0",
+        "log": "full02/react-driving-hud.log"
+      },
+      {
+        "id": "react-lidar-alignment",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-lidar-alignment.cjs",
+        "started": "2026-12-20T23:45:47+08:00",
+        "seconds": 6.19,
+        "exit": 0,
+        "logSha256": "557259138c5f7be06185c531dda4c41ad1e97bc661f360d67f109071f19337a1",
+        "scriptSha256": "f34ac9da1d38016ce50254d4e0f9bc620db59527f73f40702ad558e6c2efdd53",
+        "log": "full02/react-lidar-alignment.log"
+      },
+      {
+        "id": "react-lidar-overlay",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-lidar-overlay.cjs",
+        "started": "2026-12-20T23:45:54+08:00",
+        "seconds": 7.25,
+        "exit": 0,
+        "logSha256": "d72a9d105f283ba99cfa457646b674556e22508cbe976854093d76fbba41cd2b",
+        "scriptSha256": "5dbea83f8272da1ca75c0f193cac298cf5dc089552b0ec1a1f1413ec0042335f",
+        "log": "full02/react-lidar-overlay.log"
+      },
+      {
+        "id": "react-lidar-presentation",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-lidar-presentation.cjs",
+        "started": "2026-12-20T23:46:01+08:00",
+        "seconds": 8.06,
+        "exit": 0,
+        "logSha256": "04356352f9d6a275bfb0ec7f36d5114b866a39d20628b48152283b46a76a9f0e",
+        "scriptSha256": "c83d004ab271031af7f4c88079010f889a9536ac87493b2bb1c5eea1dc8773be",
+        "log": "full02/react-lidar-presentation.log"
+      },
+      {
+        "id": "react-lidar-world",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-lidar-world.cjs",
+        "started": "2026-12-20T23:46:09+08:00",
+        "seconds": 5.11,
+        "exit": 0,
+        "logSha256": "db810e2812f22fc3779c5452ca520937a1a4b8209e5171f5a0623acfc15575f0",
+        "scriptSha256": "c3be7298ff49c88689397aaab2cf96fce1447aaad6ecb8af3cab4f840df0ce60",
+        "log": "full02/react-lidar-world.log"
+      },
+      {
+        "id": "react-pointcloud-presentation",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-pointcloud-presentation.cjs",
+        "started": "2026-12-20T23:46:14+08:00",
+        "seconds": 16.83,
+        "exit": 0,
+        "logSha256": "aa8ea3d6f5853e6a6dd2e91ed760fc3397963bafceccbdeb0bd44cc7d975fbdc",
+        "scriptSha256": "1b8f989f762f8a927905dee7d9be28e9495e8d0061f012cefb09ff60fc3b9078",
+        "log": "full02/react-pointcloud-presentation.log"
+      },
+      {
+        "id": "react-test-lidar",
+        "workingDirectory": "frontend",
+        "command": "npm.cmd run test:lidar",
+        "started": "2026-12-20T23:46:39+08:00",
+        "seconds": 3.88,
+        "exit": 0,
+        "logSha256": "1570b21057bd5ed91e9d15294cf4d3a48db4226179c4d30e78e8ee59aee72924",
+        "log": "full02/react-test-lidar.log"
+      },
+      {
+        "id": "react-test-telemetry",
+        "workingDirectory": "frontend",
+        "command": "npm.cmd run test:telemetry",
+        "started": "2026-12-20T23:46:43+08:00",
+        "seconds": 4.14,
+        "exit": 0,
+        "logSha256": "f013ccb1eacc564c3f2cd117038e3000d7cf432b3ec7773e83edff96ff4b34c6",
+        "log": "full02/react-test-telemetry.log"
+      },
+      {
+        "id": "react-readable-sensors",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-readable-sensors.cjs",
+        "started": "2026-12-20T23:46:31+08:00",
+        "seconds": 18.08,
+        "exit": 0,
+        "logSha256": "8a42984df4592ed96aa020781257850ef78eadb8cdfcdad2456f7fd75fffebd8",
+        "scriptSha256": "d9bf8a7bb615008f973f0292b21f85055bae1e9a168a8c42975310359be9cf8c",
+        "log": "full02/react-readable-sensors.log"
+      },
+      {
+        "id": "react-build",
+        "workingDirectory": "frontend",
+        "command": "npm.cmd run build",
+        "started": "2026-12-20T23:46:47+08:00",
+        "seconds": 17.33,
+        "exit": 0,
+        "logSha256": "c735832e9ae392992e66e7af9df216c076e898064e7a24ad7e5a50052c5e8895",
+        "log": "full02/react-build.log"
+      },
+      {
+        "id": "react-readable-sensors-branding",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-readable-sensors.cjs --branding",
+        "started": "2026-12-20T23:46:49+08:00",
+        "seconds": 20.41,
+        "exit": 0,
+        "logSha256": "22026423ddbafffeaf3adacb54ca4122f5ac9c91cb47b7ff63f7efa743805667",
+        "scriptSha256": "d9bf8a7bb615008f973f0292b21f85055bae1e9a168a8c42975310359be9cf8c",
+        "log": "full02/react-readable-sensors-branding.log"
+      },
+      {
+        "id": "react-readable-sensors-delay",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-readable-sensors.cjs --delay",
+        "started": "2026-12-20T23:47:09+08:00",
+        "seconds": 26.33,
+        "exit": 0,
+        "logSha256": "514c8df306456fb0f43b680776ac809bda36c1cf2cc0b08b6c066461e81cf044",
+        "scriptSha256": "d9bf8a7bb615008f973f0292b21f85055bae1e9a168a8c42975310359be9cf8c",
+        "log": "full02/react-readable-sensors-delay.log"
+      },
+      {
+        "id": "react-research-suv",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-research-suv.cjs",
+        "started": "2026-12-20T23:47:36+08:00",
+        "seconds": 8.95,
+        "exit": 0,
+        "logSha256": "04356352f9d6a275bfb0ec7f36d5114b866a39d20628b48152283b46a76a9f0e",
+        "scriptSha256": "ca74e0852736437681dae62fd7c26e96dfebab172cb6e6058285ca9f55857e65",
+        "log": "full02/react-research-suv.log"
+      },
+      {
+        "id": "react-sensor-completion",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-sensor-completion.cjs",
+        "started": "2026-12-20T23:47:45+08:00",
+        "seconds": 20.72,
+        "exit": 0,
+        "logSha256": "75d6b40c3391be3c26fcdda7d69ee88db0863d83ecd54c26de124f38ccf95aac",
+        "scriptSha256": "10e6331fa649a157000ac414d1422f98d06f00107bc93ac6fc5656485ebe0946",
+        "log": "full02/react-sensor-completion.log"
+      },
+      {
+        "id": "react-sensor-telemetry",
+        "workingDirectory": "frontend",
+        "command": "node scripts/verify-sensor-telemetry.cjs",
+        "started": "2026-12-20T23:48:05+08:00",
+        "seconds": 11.31,
+        "exit": 0,
+        "logSha256": "4032908a344c4722d2acf1b9277871bbbc72779e345fcbb475f9db0ff5058896",
+        "scriptSha256": "4507669fc095164643081f24931005113d81106d74d015668771d5e4aced92e9",
+        "log": "full02/react-sensor-telemetry.log"
+      },
+      {
+        "id": "vue-renderer",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "node src/modules/live-engine/renderer/verify-renderer.cjs",
+        "started": "2026-12-20T23:48:17+08:00",
+        "seconds": 12.92,
+        "exit": 0,
+        "logSha256": "2be21a2c8d18186fe6f5a38f5c87baa0e4fbe8fb0d15992fcef5f08bcea04bcc",
+        "scriptSha256": "753ff540bd72dde03ce8bbef8a3c19e27c55304840f5bb013f1482e72dc69a51",
+        "log": "full02/vue-renderer.log"
+      },
+      {
+        "id": "vue-component",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "node src/modules/live-engine/renderer/verify-component.cjs",
+        "started": "2026-12-20T23:48:30+08:00",
+        "seconds": 14.78,
+        "exit": 0,
+        "logSha256": "d2b9cd94d0149d6392bbccf9e490e3ca0ac0f927ccf5c99a8e51dce53ebeb96a",
+        "scriptSha256": "7f3883104aa14943a2a0d5aade2ec95f29a908aaec86908ddbfc6766ba242443",
+        "log": "full02/vue-component.log"
+      },
+      {
+        "id": "vue-lidar-binary",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "node scripts/verify-lidar-binary.cjs",
+        "started": "2026-12-20T23:48:44+08:00",
+        "seconds": 20.58,
+        "exit": 0,
+        "logSha256": "e8dbbe254b4ad3f01cd6f06c1e51a068c957fe83f1287c970a970728cbf85310",
+        "scriptSha256": "df36a3fff755c9d5cfe6b2073c788054675ca79c74879e30a009ea72e9dbd71c",
+        "log": "full02/vue-lidar-binary.log"
+      },
+      {
+        "id": "vue-navigation",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "node scripts/verify-navigation.cjs",
+        "started": "2026-12-20T23:49:05+08:00",
+        "seconds": 80.34,
+        "exit": 0,
+        "logSha256": "f563585e302d1f6332f752290d33ded865f5fef042e620f4006011b3c7bfebd3",
+        "scriptSha256": "9cb99b7958aea04296d02d1229324d0f2a80099e7a3b66704f15c34e5e8c2ddc",
+        "log": "full02/vue-navigation.log"
+      },
+      {
+        "id": "vue-test",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "npm.cmd test -- --maxWorkers=2 --minWorkers=1 --no-cache --reporter=verbose",
+        "started": "2026-12-20T23:47:04+08:00",
+        "seconds": 291.31,
+        "exit": 0,
+        "logSha256": "f2b7be827b8fd7cfd9682cc143021f80a8c0c34daa7446327a7f06be9c180c9d",
+        "log": "full02/vue-test.log"
+      },
+      {
+        "id": "vue-build",
+        "workingDirectory": "apps/sim-workstation",
+        "command": "npm.cmd run build",
+        "started": "2026-12-20T23:51:55+08:00",
+        "seconds": 64.67,
+        "exit": 0,
+        "logSha256": "ead92360da60b65e35bcde19f713204ffda76254d53028317d2a33fb49d5bdd4",
+        "log": "full02/vue-build.log"
+      }
+    ],
+    "artifactsSha256": {
+      "full02/vue-tender/browser-results.json": "38c736c844072af1873e4276485ea723d013dcae2558d506b5e759ebb9152d64",
+      "full02/vue-tender/cleanup.json": "d4341bcfdce004d89c797f8276805d1022a31fe6e87eafaee2e0811866ff20f3",
+      "full02/vue-remount/workstation-readonly-results.json": "d85c77d114c225313d3ca828ca045f8f15f6fcc54ccaa26b02ee8ff45ef93475",
+      "full02/vue-remount/cleanup-remount.json": "d4341bcfdce004d89c797f8276805d1022a31fe6e87eafaee2e0811866ff20f3",
+      "tender-02/failure.json": "36977f5a6be4b1ea4404adc13334f74e7111275de9b48cb94f3b60090b726fd7",
+      "tender-03/failure.json": "b2daff9555a41d40d2205cd1f94a79bb4d99db1d045f898dbd4fede74a2ef11f"
+    },
+    "tender": {
+      "routes": 23,
+      "remountCycles": 3,
+      "isolatedIncompleteFixture": true,
+      "pdfBytes": 1323,
+      "jsonBytes": 1169,
+      "engineWrites": 0
+    },
+    "fleet": {
+      "historicalFile": "docs/verification/cloud-fleet-2026-12-15/extended/conflict.json",
+      "historicalGitSha256": "fa2f9353c6301b8cc09e6e3873a39b56b9232fc8f0bcc39b3e87a18dc81c91d2",
+      "historicalSnapshotSha256": "6a9f707229efb3378da126af8cee47657b0b6ab31c076794d8c6686f69d5cc70",
+      "historicalRejected": true,
+      "reason": "Missing mandatory dynamics bindings",
+      "separateInMemoryBoundFixture": true,
+      "productionAccepted": false
+    }
+  },
+  "rollback": [
+    {
+      "path": "apps/sim-workstation/src/api.ts",
+      "baselineExit": 1,
+      "candidateExit": 0,
+      "artifactsSha256": {
+        "rollback/compare.json": "7481b085795ae85953e7402580740c2b4ba9fea9671e3e2952e537af698237f3",
+        "rollback/old.log": "21fcd4e2582b6f8768801f6d7927ce2ed89d5bc2bfa28cd44bfa1cf9098587a2",
+        "rollback/new.log": "6f35b57a2cd21080471ab2810e69a525e2ead8e80be3b451bd26b3665ad3c4bd"
+      }
+    },
+    {
+      "path": "frontend/src/modules/simulation/lidar/LidarViewport.jsx",
+      "baselineExit": 1,
+      "candidateExit": 0,
+      "artifactsSha256": {
+        "rollback/react-compare.json": "2ee985ba4dd4ae3e1837d2ac9e3d3632968ca552b24dbad5dc652b43351de981",
+        "rollback/react-old.log": "adb9ad51f7fc069630744feeaf2cf95c7bef5d93bd0191600a9e4f10f3d65195",
+        "rollback/react-new.log": "395289bb2c7da4411155aba09b60182f69c524aeff2cbb10244d7ef5771aa1f6"
+      }
+    }
+  ],
+  "python": {
+    "initial": {
+      "counts": {
+        "gateway": 1001,
+        "platform": 782,
+        "windows": 99,
+        "cloud": 9
+      },
+      "total": 1891,
+      "passed": 1889,
+      "failures": 1,
+      "errors": 1,
+      "retainedLogsSha256": {
+        "backend.log": "14749521f1f954e1e0f9875efac19464c09c6bc2272e2fe975c7fdb6f218894c"
+      },
+      "retention": "Only the gateway log was retained for this initial batch. Other totals are observations from that run."
+    },
+    "recheck": {
+      "platform": {
+        "total": 782,
+        "failures": 2,
+        "errors": 0,
+        "failedTests": [
+          "test_brake_contract_to_http_plugin_and_acknowledged_controls_across_runs",
+          "test_audit_log_and_monitoring"
+        ]
+      },
+      "targetedRetry": {
+        "brakePassed": 5,
+        "brakeTotal": 5,
+        "gpuFailed": 1,
+        "gpuTotal": 1
+      },
+      "coastdown": {
+        "test": "test_archived_outcomes_and_exclusions",
+        "interpreters": [
+          "3.12.3",
+          "3.12.14"
+        ],
+        "sampleCount": 3339,
+        "mismatchCount": 5,
+        "maxAbsoluteDeltaN": 1.4210854715202004e-14,
+        "accepted": false
+      },
+      "artifactsSha256": {
+        "head.txt": "b7de766e5bd88dbacaa43601efc32d3c860a078481719918270a0307d701f90c",
+        "platform.log": "8b256b9a9d020f3290ccbb0d68239cef42326216ffbb5f8f756d0186e5559a77",
+        "platform.stdout.log": "1c2be6c55ddf1fe244387d7b37cf3b960ef704744c4a1eb0d87c47a617f737a1",
+        "exit.txt": "f1b2f662800122bed0ff255693df89c4487fbdcf453d3524a42d4ec20c3d9c04",
+        "gpu.log": "5929244b5b1ead5c8ede0f54ad9646b7880076ef700d982b485b156310851d63",
+        "retry-brake-and-gpu.log": "c9ccda358891e1face9fd551ad1313f886a908296f97570d7e1715ffe61e4ac3",
+        "coastdown-diagnostic.log": "4ce736269f2317256a78436dfad893b9a0649e33b336c62261cdd4d834bf74c3",
+        "coastdown-31214.log": "b9fc8ae2769d807b85952f2a5c437ee850d8666228c37278d97f24132d92c7ae",
+        "coastdown-31214-diagnostic.log": "7798c7779a70dc3c97b209f6efe8bb35f2c8f62464f5e43fd3922965e90ad3a5",
+        "coastdown-31214-interpreter.log": "a9b7271177ea6a2fe39a9ae9e2124d67b1699f520a187712b8924a735d49d60e",
+        "interpreter.log": "aceb61d03a98dd4096b15fcc8a2e9064cf8c740f4e11e76ff92dec2d6ea21f75"
+      }
+    }
+  },
+  "nativeRecorder": {
+    "executed": false,
+    "reason": "C++17 toolchain unavailable in this run"
+  },
+  "unexecutedLiveChecks": [
+    "apps/sim-workstation/scripts/verify-live-platform.cjs",
+    "frontend/scripts/verify-lidar.cjs",
+    "frontend/scripts/verify-live-delay.cjs",
+    "frontend/scripts/verify-live-pointcloud.cjs",
+    "frontend/scripts/verify-live-stability.cjs"
+  ]
+}

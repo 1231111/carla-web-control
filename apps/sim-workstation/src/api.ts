@@ -971,14 +971,16 @@ export const api = {
       } catch { /* 非 JSON 响应：保留默认提示。 */ }
       throw new Error(message)
     }
+    // JSON is also an export format. Only the attachment header distinguishes it from a job envelope.
+    const disposition = res.headers.get('content-disposition') ?? ''
+    const isAttachment = disposition.split(';', 1)[0].trim().toLowerCase() === 'attachment'
     const ctype = res.headers.get('content-type') ?? ''
-    if (ctype.includes('application/json')) {
+    if (!isAttachment && ctype.toLowerCase().includes('application/json')) {
       const body = (await res.json()) as Envelope<ExportJob>
       const failed = body.data
       throw new Error(failed?.reason ? `导出失败：${failed.reason}` : '导出未就绪')
     }
     const blob = await res.blob()
-    const disposition = res.headers.get('content-disposition') ?? ''
     const nameMatch = /filename="?([^";]+)"?/.exec(disposition)
     const fileName = nameMatch?.[1] ?? job.fileName ?? `${job.id}.bin`
     const url = URL.createObjectURL(blob)

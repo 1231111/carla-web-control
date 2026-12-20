@@ -1,5 +1,6 @@
 // Browser checks for isolated Vue and CARLA management with temporary business records.
 const assert = require('node:assert/strict');
+const { randomBytes, createHash } = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -12,15 +13,42 @@ const appRoot = path.join(workspace, 'apps/sim-workstation');
 const output = process.env.AW_HIL_TENDER_OUTPUT || fs.mkdtempSync(path.join(os.tmpdir(), 'aw-hil-tender-results-'));
 const front = 'http://127.0.0.1:15173', back = 'http://127.0.0.1:18080';
 const businessWrite = /^\/api\/v1\/(projects|resources|scenarios|test-plans|test-tasks)(?:\/|$)/;
-const pages = [
-  ['/', '管理首页'], ['/projects', '项目'], ['/scenarios', '场景库'], ['/vehicles', '车辆资源'],
-  ['/sensors', '传感器资源'], ['/environments', '环境资源'], ['/algorithms', '算法'],
-  ['/test-plans', '测试计划'], ['/tasks', '测试任务'], ['/closed-loop', '车辆运行'],
-  ['/cloud-control', '云控协同'], ['/evaluation', '测评结果'], ['/metrics', '测评指标'],
-  ['/evaluation-rules', '测评规则'], ['/reports', '测试报告'], ['/data-center', '数据中心'],
-  ['/resources', '资源'], ['/system', '系统'], ['/requirements', '技术需求追踪'],
-  ['/resource-library', '资源库'],
-];
+// Keep expected destinations and rendered sections independent of the application router.
+const pages = {
+  '/': ['dashboard-view'],
+  '/projects': ['projects-panel', '项目'],
+  '/scenarios': ['scenarios-panel', '场景库'],
+  '/vehicles': ['resources-panel', '车辆与环境', '/resource-library?tab=vehicle', '车辆'],
+  '/sensors': ['resources-panel', '车辆与环境', '/resource-library?tab=sensor', '传感器'],
+  '/environments': ['resources-panel', '车辆与环境', '/resource-library?tab=environment', '环境'],
+  '/algorithms': ['algorithms-panel', '算法中心'],
+  '/test-plans': ['plans-panel', '测试计划', '/tasks?tab=plans', '测试计划'],
+  '/tasks': ['tasks-panel', '测试任务', '/tasks', '测试任务'],
+  '/closed-loop': ['live-carla-controls', undefined, '/?panel=control'],
+  '/cloud-control': ['cloud-control-view', '云控协同'],
+  '/evaluation': ['evaluation-list-panel', '测评报告', '/reports?tab=results', '测评结果'],
+  '/metrics': ['metrics-panel', '测评报告', '/reports?tab=metrics', '指标定义'],
+  '/evaluation-rules': ['rules-panel', '测评报告', '/reports?tab=rules', '规则版本'],
+  '/reports': ['evaluation-list-panel', '测评报告', '/reports', '测评结果'],
+  '/data-center': ['data-center-catalog', '数据中心'],
+  '/resources': ['monitoring-refresh', '资源'],
+  '/system': ['system-actor', '系统'],
+  '/requirements': ['tender-requirements-view', '能力注册表'],
+  '/resource-library': ['resources-panel', '车辆与环境', '/resource-library', '全部'],
+  '/simulation?view=lidar#monitor': ['bench-monitor', undefined, '/?view=lidar&panel=monitor#monitor'],
+  '/sim-workstation': ['dashboard-view', undefined, '/'],
+  '/scenario-editor': ['workstation'],
+};
+const operatorToken = randomBytes(32).toString('base64url');
+// Exercise the export pipeline with an incomplete archived assessment only.
+// No simulated vehicle data, Run, replay, measurements or passing verdict are created.
+const exportFixture = {
+  id: 'offline-export-fixture', runId: 'offline-missing-run', ruleVersion: 'offline-fixture',
+  verdict: 'incomplete', createdAt: new Date().toISOString(), taskId: null,
+  configNotes: ['离线导出测试样本，无实际运行或测评结论'], metrics: [],
+  completeness: { runRecord: { status: 'missing', detail: 'Offline export fixture: no Run' } },
+  counts: { passed: 0, failed: 0, inconclusive: 0 },
+};
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 async function waitUntil(callback, message, timeout = 20000) {
   const start = Date.now(); let last;
@@ -54,7 +82,9 @@ async function api(route, options = {}) {
     assert.match(route, businessWrite);
   }
   requests.push({ phase, via: 'node', method, path: route });
-  const response = await fetch(back + route, { ...options, headers: { 'Content-Type': 'application/json', ...options.headers } });
+  const auth = method === 'POST' && route === '/api/v1/test-tasks'
+    ? { 'X-AW-User': 'admin', Authorization: 'Bearer ' + operatorToken } : {};
+  const response = await fetch(back + route, { ...options, redirect: 'error', headers: { 'Content-Type': 'application/json', ...auth, ...options.headers } });
   const envelope = await response.json();
   assert.equal(response.ok, true, `${method} ${route}: HTTP ${response.status} ${JSON.stringify(envelope)}`);
   assert.equal(envelope.code, 0, `${method} ${route}: ${JSON.stringify(envelope)}`);
@@ -72,18 +102,61 @@ async function checkLayout(page, pagePath, viewport) {
   assert.ok(layout.scrollHeight <= viewport.height + 1, `${pagePath} document vertically overflows at ${viewport.height}: ${layout.scrollHeight}`);
   layouts.push({ path: pagePath, ...layout }); return layout;
 }
-async function go(page, route, title) {
-  const response = await page.goto(front + route, { waitUntil: 'domcontentloaded' });
-  assert.equal(response.status(), 200);
-  await page.locator('.page-title').filter({ hasText: title }).waitFor();
-  await page.waitForFunction(expected => document.querySelector('.page-title')?.textContent?.trim() === expected, title);
-  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
+async function checkSection(page, route) {
+  const [marker, title, , tab] = pages[route];
+  await page.getByTestId(marker).waitFor();
+  if (title) assert.equal(await page.locator('.page-title').textContent(), title, route);
+  if (!tab) return;
+  const tabs = page.locator('.page-content .el-tabs');
+  assert.equal(await tabs.count(), 1, route);
+  const items = tabs.getByRole('tab');
+  const expected = marker === 'resources-panel' ? ['全部', '车辆', '传感器', '环境']
+    : ['tasks-panel', 'plans-panel'].includes(marker) ? ['测试任务', '测试计划'] : ['测评结果', '指标定义', '规则版本'];
+  assert.deepEqual(await items.allTextContents(), expected, route);
+  assert.equal(await tabs.getByRole('tab', { selected: true }).textContent(), tab, route);
+  if (marker === 'resources-panel') {
+    assert.equal(await page.getByTestId('vehicle-readonly-note').count(), Number(tab === '车辆'));
+    assert.equal(await page.getByTestId('resources-new').count(), Number(tab !== '车辆'));
+  }
+  for (const id of ['tasks-panel', 'plans-panel', 'evaluation-list-panel', 'metrics-panel', 'rules-panel']) {
+    assert.equal(await page.getByTestId(id).count(), Number(id === marker), route + ' ' + id);
+  }
+  // Report actions and the task summary belong exclusively to the results tab.
+  for (const id of ['evaluation-evaluate', 'evaluation-task-panel']) {
+    assert.equal(await page.getByTestId(id).count(), Number(marker === 'evaluation-list-panel'), route + ' ' + id);
+  }
+  assert.equal(await page.getByTestId('data-center-overview').count(), 0);
+  assert.equal(await page.getByText('数据总览', { exact: true }).count(), 0);
+}
+async function checkDestination(page, route) {
+  const [, , destination = route] = pages[route];
+  await page.waitForURL(front + destination);
+  await checkSection(page, route);
+  const standalone = route === '/scenario-editor';
+  for (const id of ['admin-layout', 'admin-sidebar']) {
+    assert.equal(await page.getByTestId(id).count(), Number(!standalone), route + ' ' + id);
+  }
+  if (standalone) await page.getByTestId('workstation').locator('canvas').first().waitFor();
+  else if (destination.startsWith('/?') || destination === '/') await page.getByTestId('dashboard-view').waitFor();
+}
+async function go(page, route, reload = false) {
+  const response = reload ? await page.reload({ waitUntil: 'domcontentloaded' })
+    : await page.goto(front + route, { waitUntil: 'domcontentloaded' });
+  assert.equal(response.status(), 200, route);
+  await checkDestination(page, route);
 }
 async function startServices() {
   await assertUnused(15173); await assertUnused(18080);
   temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'aw-hil-tender-browser-'));
   const storage = Object.fromEntries(['SCENARIO', 'REPLAY', 'MANAGEMENT', 'EVALUATION', 'DATA_CENTER', 'CARLA_VERSION_STATE']
     .map(key => [`AW_HIL_${key}_DIR`, path.join(temporary, key.toLowerCase())]));
+  if (!mountOnly) {
+    const folder = path.join(storage.AW_HIL_EVALUATION_DIR, 'evaluations');
+    fs.mkdirSync(folder, { recursive: true });
+    fs.writeFileSync(path.join(folder, exportFixture.id + '.json'), JSON.stringify({
+      format: 'aw-hil-evaluation-file', formatVersion: 1, kind: 'evaluations', record: exportFixture,
+    }));
+  }
   // Own the disconnected endpoint so an inherited gateway URL or an unrelated
   // process cannot forward either service to a real simulator.
   unavailableGateway = http.createServer((_request, response) => {
@@ -95,10 +168,14 @@ async function startServices() {
     unavailableGateway.once('error', reject).listen(0, '127.0.0.1', resolve);
   });
   const gateway = `http://127.0.0.1:${unavailableGateway.address().port}`;
-  const env = { ...process.env, ...storage, AW_HIL_ADAPTER: 'carla', AW_HIL_CARLA_GATEWAY_URL: gateway,
+  const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(AW_HIL_|VITE_)/i.test(key)));
+  const env = { ...inherited, ...storage, AW_HIL_ADAPTER: 'carla', AW_HIL_CARLA_GATEWAY_URL: gateway,
+    AW_HIL_ENABLE_FLEET: '0', AW_HIL_WORKSTATION_ORIGINS: front,
     AW_HIL_ENABLE_GATEWAY_EXECUTION: '0', AW_HIL_CARLA_EXECUTION_KEY: '',
     PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', VITE_BACKEND_URL: back };
-  launch(path.join(workspace, '.venv312/Scripts/python.exe'), ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18080'], path.join(workspace, 'services/platform-api'), env);
+  launch(path.join(workspace, '.venv312/Scripts/python.exe'), ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18080'], path.join(workspace, 'services/platform-api'), {
+    ...env, AW_HIL_RUN_IDENTITIES: JSON.stringify({ admin: { role: 'operator', sha256: createHash('sha256').update(operatorToken).digest('hex') } }),
+  });
   launch(process.execPath, [path.join(appRoot, 'node_modules/vite/bin/vite.js'), '--config', 'vite.platform.config.ts',
     '--host', '127.0.0.1', '--port', '15173', '--strictPort'], appRoot, env);
   await waitUntil(async () => (await fetch(back + '/health')).ok && (await fetch(front)).ok, 'Isolated services failed to start', 30000);
@@ -107,6 +184,39 @@ async function startServices() {
   assert.equal(engine.connected, false);
   assert.equal(engine.runRecord, null);
   return storage;
+}
+
+async function checkReportDownloads(page) {
+  await go(page, '/reports');
+  await page.getByTestId('evaluation-list-panel').getByText(exportFixture.runId, { exact: true }).click();
+  await page.getByTestId('evaluation-detail').filter({ hasText: exportFixture.configNotes[0] }).waitFor();
+  for (const format of ['pdf', 'json']) {
+    const [download] = await Promise.all([
+      page.waitForEvent('download'), page.getByTestId('report-export-' + format).click(),
+    ]);
+    assert.equal(await download.failure(), null);
+    assert.equal(path.extname(download.suggestedFilename()), '.' + format);
+    const content = fs.readFileSync(await download.path());
+    if (format === 'json') {
+      const bundle = JSON.parse(content.toString('utf8'));
+      assert.equal(bundle.format, 'aw-hil-data-export');
+      assert.deepEqual(bundle.scope, { runId: exportFixture.runId });
+      assert.equal(bundle.runs.length, 1);
+      const [entry] = bundle.runs;
+      assert.equal(entry.runId, exportFixture.runId);
+      assert.deepEqual(entry.evaluations, [exportFixture]);
+      assert.equal(entry.record, null);
+      assert.equal(entry.history, null);
+      assert.equal(entry.replaySummary, null);
+    } else {
+      const source = content.toString('latin1');
+      assert.match(source, /^%PDF-/);
+      assert.ok(source.includes('Run: ' + exportFixture.runId));
+      assert.ok(source.includes('Verdict: incomplete'));
+      assert.match(source, /%%EOF\s*$/);
+    }
+    checks.push({ check: 'Offline incomplete assessment downloaded through the real export API', format, bytes: content.length, passed: true });
+  }
 }
 
 async function main() {
@@ -123,10 +233,10 @@ async function main() {
     const request = route.request(), url = new URL(request.url()), method = request.method();
     if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
     if (![front, back].includes(url.origin)) { forbidden.push({ phase, url: request.url(), method }); return route.abort(); }
-    if (url.pathname.startsWith('/api/')) requests.push({ phase, via: 'browser', method, path: url.pathname });
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/engine-api/')) requests.push({ phase, via: 'browser', method, path: url.pathname });
     if (!['GET', 'HEAD'].includes(method)) {
       mutations.push({ phase, url: request.url(), method });
-      if (phase !== 'isolated-carla-business' || !businessWrite.test(url.pathname)) return route.abort();
+      if (phase !== 'isolated-carla-business' || method !== 'POST' || url.pathname !== '/api/v1/data-center/exports') return route.abort();
     }
     return route.continue();
   });
@@ -141,44 +251,40 @@ async function main() {
   page.on('pageerror', error => errors.push({ phase, message: error.message }));
   const websocketWrites = [];
   page.on('websocket', socket => socket.on('framesent', frame => {
-    if (socket.url().includes('/ws/v1/')) websocketWrites.push({ phase, url: socket.url(), payload: String(frame.payload).slice(0, 200) });
+    if (socket.url().includes('/ws/v1/') || new URL(socket.url()).pathname === '/engine-ws') websocketWrites.push({ phase, url: socket.url(), payload: String(frame.payload).slice(0, 200) });
   }));
-  console.log('Read-only navigation: 18 modules, dashboard, compatibility resource route, standalone workstation');
-  for (const [route, title] of pages) {
-    await go(page, route, title);
-    const before = await page.locator('.page-title').innerText();
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(expected => document.querySelector('.page-title')?.textContent?.trim() === expected, title);
-    assert.equal(before, title);
+  console.log('Read-only navigation: merged routes, legacy bookmarks, standalone scene editor');
+  for (const [route, [marker, title, destination = route, tab]] of Object.entries(pages)) {
+    await go(page, route);
+    await go(page, route, true);
     await checkLayout(page, route, { width: 1920, height: 1080 });
-    if (['/vehicles', '/sensors', '/environments', '/test-plans', '/tasks', '/evaluation', '/metrics', '/evaluation-rules', '/reports'].includes(route)) {
-      assert.equal(await page.locator('.page-content .el-tabs').count(), 0, `${route} must own its responsibility instead of retaining unrelated tabs`);
-    }
-    if (route === '/reports') {
-      assert.equal(await page.getByTestId('evaluation-evaluate').count(), 0);
-      assert.equal(await page.getByTestId('evaluation-task-panel').count(), 0);
-      assert.equal(await page.getByText('数据总览', { exact: true }).count(), 0);
-    }
-    routeResults.push({ route, title, directStatus: 200, refresh: true });
-    console.log(`Read-only route passed: ${route}`);
+    routeResults.push({ route, destination, marker, title, tab, directStatus: 200, refresh: true });
+    console.log('Read-only route passed: ' + route);
   }
-  await page.goto(front + '/sim-workstation', { waitUntil: 'domcontentloaded' });
-  await page.getByTestId('live-workstation').waitFor();
-  assert.equal(await page.getByTestId('admin-sidebar').count(), 0);
-  await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-  await checkLayout(page, '/sim-workstation', { width: 1920, height: 1080 });
-  await page.reload({ waitUntil: 'domcontentloaded' }); await page.getByTestId('live-workstation').waitFor();
+  for (const [first, ...others] of [
+    ['/resource-library', '/vehicles', '/sensors', '/environments', '/resource-library'],
+    ['/tasks', '/test-plans', '/tasks'],
+    ['/reports', '/metrics', '/evaluation-rules', '/evaluation'],
+  ]) {
+    await go(page, first);
+    for (const route of others) {
+      await page.getByRole('tab', { name: pages[route][3], exact: true }).click();
+      await checkSection(page, route);
+    }
+  }
   assert.equal(mutations.length, 0, 'Opening/reloading pages must not connect, initialize or run the engine');
   assert.deepEqual(websocketWrites, []);
   const stillDisconnected = await api('/api/v1/engine/status'); assert.equal(stillDisconnected.connected, false); assert.equal(stillDisconnected.runRecord, null);
-  checks.push({ check: '18 direct module routes plus dashboard/legacy and standalone reloads only read state; no engine auto-connect/start or browser writes', passed: true });
+  checks.push({ check: 'Direct routes, reloads and tab changes only read state; no engine auto-connect/start or browser writes', passed: true });
 
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport);
-    for (const [route, title, name] of [['/', '管理首页', 'dashboard'], ['/vehicles', '车辆资源', 'vehicles'], ['/closed-loop', '车辆运行', 'closed-loop-empty'], ['/requirements', '技术需求追踪', 'requirements'], ['/data-center', '数据中心', 'data-center-empty']]) {
-      await go(page, route, title); await checkLayout(page, route, viewport);
+    for (const [route, name] of [['/', 'dashboard'], ['/vehicles', 'vehicles'], ['/closed-loop', 'closed-loop-empty'], ['/requirements', 'requirements'], ['/data-center', 'data-center-empty']]) {
+      await go(page, route); await checkLayout(page, route, viewport);
       await screenshot(page, `${name}-${viewport.width}x${viewport.height}`);
     }
+    const system = page.getByTestId('module-toggle-system');
+    if (await system.getAttribute('aria-expanded') === 'false') await system.click();
     const last = page.getByTestId('nav-requirements'); await last.scrollIntoViewIfNeeded();
     assert.equal(await last.isVisible(), true);
     const reachable = await last.evaluate(link => {
@@ -188,15 +294,15 @@ async function main() {
     });
     assert.equal(reachable, true);
   }
-  for (const [route, title] of pages) {
-    await go(page, route, title); await checkLayout(page, route, { width: 1366, height: 768 });
+  for (const route of Object.keys(pages)) {
+    await go(page, route); await checkLayout(page, route, { width: 1366, height: 768 });
   }
-  await go(page, '/requirements', '技术需求追踪');
+  await go(page, '/requirements');
   const icons = await page.locator('.el-select__caret').evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
   assert.ok(icons.length >= 3 && icons.every(height => height > 0 && height < 30), 'Element Plus base CSS must bound select icons');
   checks.push({ check: 'Required pages fit both desktop sizes with internal content/menu scrolling and reachable last navigation item', passed: true });
 
-  await go(page, '/projects', '项目'); assert.ok((await page.getByTestId('projects-panel').innerText()).includes('暂无'));
+  await go(page, '/projects'); await page.getByTestId('projects-panel').getByText('暂无项目', { exact: true }).waitFor();
   await page.route('**/api/v1/projects', route => route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ code: 503, message: '隔离验收：项目读取失败', data: null }) }));
   await page.getByTestId('projects-refresh').click();
   await page.getByTestId('projects-error').filter({ hasText: '隔离验收' }).waitFor();
@@ -204,7 +310,7 @@ async function main() {
   await page.unroute('**/api/v1/projects');
   await page.getByTestId('projects-refresh').click();
   await page.waitForFunction(() => !document.querySelector('[data-testid="projects-error"]'));
-  await go(page, '/requirements', '技术需求追踪');
+  await go(page, '/requirements');
   await page.getByRole('textbox', { name: '搜索技术需求' }).fill('不存在条款_QA_987654');
   await page.getByText('没有符合筛选条件的技术条款', { exact: true }).waitFor();
   await page.getByTestId('requirements-reset').click();
@@ -225,13 +331,13 @@ async function main() {
   const environment = await api('/api/v1/resources', { method: 'POST', body: JSON.stringify({ type: 'environment', name: '验收数据 雨天', config: { weather: 'rain', friction: 0.5 } }) });
   const unused = await api('/api/v1/resources', { method: 'POST', body: JSON.stringify({ type: 'vehicle', name: '验收数据 可删除', config: { model: 'sedan' } }) });
   await api(`/api/v1/resources/${unused.id}`, { method: 'DELETE' });
-  const resources = [[vehicle, '/vehicles', '车辆资源'], [sensor, '/sensors', '传感器资源'], [environment, '/environments', '环境资源']];
-  for (const [resource, route, title] of resources) {
-    await go(page, route, title);
+  const resources = [[vehicle, '/vehicles'], [sensor, '/sensors'], [environment, '/environments']];
+  for (const [resource, route] of resources) {
+    await go(page, route);
     const table = page.getByTestId('resources-panel'); await table.getByText(resource.name, { exact: true }).first().waitFor();
     for (const [other] of resources) if (other.id !== resource.id) assert.equal(await table.getByText(other.name, { exact: true }).count(), 0);
   }
-  await go(page, '/projects', '项目'); await page.getByTestId('projects-panel').getByText(updatedProject.name, { exact: true }).first().waitFor();
+  await go(page, '/projects'); await page.getByTestId('projects-panel').getByText(updatedProject.name, { exact: true }).first().waitFor();
   const scenario = await api('/api/v1/scenarios', { method: 'POST', body: JSON.stringify({ name: '验收数据 固定城市场景', engine: 'CARLA', projectId: project.id, resourceIds: [vehicle.id, sensor.id, environment.id] }) });
   const published = await api(`/api/v1/scenarios/${scenario.id}/versions`, { method: 'POST', body: '{}' });
   const versions = await api(`/api/v1/scenarios/${scenario.id}/versions`);
@@ -249,8 +355,9 @@ async function main() {
   assert.equal(preflight.executionTarget, 'carla-gateway');
   assert.equal(preflight.executionReady, false);
   assert.ok(preflight.checks.some(value => value.name === 'gateway_available' && value.passed === false));
-  await go(page, '/tasks', '测试任务');
+  await go(page, '/tasks');
   await page.getByTestId('tasks-panel').getByText(task.name, { exact: true }).waitFor();
+  await checkReportDownloads(page);
   const finalEngine = await api('/api/v1/engine/status');
   assert.equal(finalEngine.connected, false);
   assert.equal(finalEngine.runRecord, null);
@@ -258,12 +365,15 @@ async function main() {
 
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport);
-    for (const [route, title, name] of [['/', '管理首页', 'dashboard-data'], ['/vehicles', '车辆资源', 'vehicles-data'], ['/data-center', '数据中心', 'data-center-data']]) {
-      await go(page, route, title); await checkLayout(page, route, viewport); await screenshot(page, `${name}-${viewport.width}x${viewport.height}`);
+    for (const [route, name] of [['/', 'dashboard-data'], ['/vehicles', 'vehicles-data'], ['/data-center', 'data-center-data']]) {
+      await go(page, route); await checkLayout(page, route, viewport); await screenshot(page, `${name}-${viewport.width}x${viewport.height}`);
     }
   }
   assert.deepEqual(forbidden, []); assert.deepEqual(errors, []);
-  assert.equal(mutations.filter(value => value.phase !== 'isolated-carla-business').length, 0);
+  assert.deepEqual(websocketWrites, []);
+  assert.deepEqual(mutations, ['pdf', 'json'].map(() => ({
+    phase: 'isolated-carla-business', url: front + '/api/v1/data-center/exports', method: 'POST',
+  })));
   assert.equal(requests.filter(value => /\/engine(?:\/|$)/.test(value.path) && value.method !== 'GET').length, 0);
   const report = { mode: 'Isolated Vue + CARLA management API on ports 15173/18080 with temporary stores and an unavailable gateway',
     temporaryStorage: storage, verifiedRoutes: routeResults, checks, layouts, requests, mutations, websocketWrites, forbidden, errors,
@@ -282,7 +392,7 @@ async function verifyRemountOnly() {
     if (!['http:', 'https:'].includes(url.protocol)) return route.continue();
     if (![front, back].includes(url.origin)) { forbidden.push({ phase, method, url: request.url() }); return route.abort(); }
     if (!['GET', 'HEAD'].includes(method)) { mutations.push({ phase, method, url: request.url() }); return route.abort(); }
-    if (url.pathname.startsWith('/api/')) requests.push({ phase, via: 'browser', method, path: url.pathname });
+    if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/engine-api/')) requests.push({ phase, via: 'browser', method, path: url.pathname });
     return route.continue();
   });
   await context.addInitScript(() => addEventListener('DOMContentLoaded', () => {
@@ -293,26 +403,25 @@ async function verifyRemountOnly() {
   page.on('pageerror', error => errors.push({ phase, message: error.message }));
   const wsWrites = [];
   page.on('websocket', socket => socket.on('framesent', frame => {
-    if (socket.url().includes('/ws/v1/')) wsWrites.push({ url: socket.url(), payload: String(frame.payload).slice(0, 200) });
+    if (socket.url().includes('/ws/v1/') || new URL(socket.url()).pathname === '/engine-ws') wsWrites.push({ url: socket.url(), payload: String(frame.payload).slice(0, 200) });
   }));
-  await page.goto(front + '/sim-workstation', { waitUntil: 'domcontentloaded' });
+  await go(page, '/sim-workstation');
   for (let cycle = 0; cycle < 3; cycle++) {
-    await page.getByTestId('live-workstation').waitFor();
-    await page.waitForLoadState('networkidle', { timeout: 5000 }).catch(() => {});
-    assert.equal(await page.getByTestId('admin-layout').count(), 0);
+    await page.getByTestId('nav-scenario-editor').click();
+    await checkDestination(page, '/scenario-editor');
     const canvasCount = await page.locator('canvas').count();
+    assert.ok(canvasCount > 0);
     await page.evaluate(() => { window.__readonlyPreviousCanvases = [...document.querySelectorAll('canvas')]; });
-    await page.getByRole('link', { name: '返回管理平台', exact: true }).click();
-    await page.waitForURL(front + '/'); await page.getByTestId('dashboard-view').waitFor();
-    assert.equal(await page.getByTestId('live-workstation').count(), 0);
+    await page.getByRole('button', { name: '退出工作站', exact: true }).click();
+    await checkDestination(page, '/');
+    assert.equal(await page.getByTestId('workstation').count(), 0);
     assert.equal(await page.evaluate(() => window.__readonlyPreviousCanvases.every(canvas => !canvas.isConnected)), true);
-    checks.push({ check: `Workstation mount/UI exit cycle ${cycle + 1} has independent layout and removes old canvases`, passed: true, canvasCount });
-    if (cycle < 2) await page.evaluate(async () => { const { router } = await import('/src/router.ts'); await router.push('/sim-workstation'); });
+    checks.push({ check: 'Scene editor mount/UI exit cycle ' + (cycle + 1) + ' has independent layout and removes old canvases', passed: true, canvasCount });
   }
   for (const viewport of [{ width: 1920, height: 1080 }, { width: 1366, height: 768 }]) {
     await page.setViewportSize(viewport);
-    for (const [route, title, name] of [['/', '管理首页', 'dashboard'], ['/requirements', '技术需求追踪', 'requirements']]) {
-      await go(page, route, title); await checkLayout(page, route, viewport); await screenshot(page, `${name}-${viewport.width}x${viewport.height}`);
+    for (const [route, name] of [['/', 'dashboard'], ['/requirements', 'requirements']]) {
+      await go(page, route); await checkLayout(page, route, viewport); await screenshot(page, `${name}-${viewport.width}x${viewport.height}`);
     }
   }
   const final = await api('/api/v1/engine/status'); assert.equal(final.connected, false); assert.equal(final.runRecord, null);

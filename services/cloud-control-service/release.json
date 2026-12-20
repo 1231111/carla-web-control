@@ -1,0 +1,22 @@
+{
+  "service": "cloud-control",
+  "host": "I1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "transport"
+  ],
+  "files": [
+    "DEPLOY.md",
+    "aw_cloud_control/__init__.py",
+    "aw_cloud_control/api.py",
+    "aw_cloud_control/cluster_api.py",
+    "aw_cloud_control/journal.py",
+    "aw_cloud_control/policy.py",
+    "aw_cloud_control/protocol.py",
+    "aw_cloud_control/service.py",
+    "config/service.env.example",
+    "main.py",
+    "requirements.txt"
+  ]
+}

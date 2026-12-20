@@ -1,0 +1,147 @@
+{
+  "version": "1.2.58",
+  "date": "2026-12-21",
+  "spec": "78.8",
+  "productionAccepted": false,
+  "onSiteDeployment": false,
+  "realCARLA": false,
+  "realHIL": false,
+  "network": "Ephemeral loopback mTLS with temporary certificates and offline inputs only",
+  "pythonEnvironment": {
+    "python": "3.12.3",
+    "fastapi": "0.165.0",
+    "uvicorn": "0.34.0",
+    "cleanInstallPerRole": false
+  },
+  "packageIndex": "packages.json",
+  "packageIndexSha256": "9f8cda975a87be42d5eb564cf3f39e9e63f2a8b82f049cfdeb28704363ac0d55",
+  "pythonTests": {
+    "passedBeforeExtractedRepeat": 575,
+    "passedIncludingExtractedRepeat": 581,
+    "note": "remote and extracted-tls exercise the same scenarios. Excludes intermediate probes. Log hashes identify isolated runs.",
+    "groups": [
+      {
+        "group": "gateway",
+        "passed": 125,
+        "seconds": 17.317,
+        "logSha256": "e16facf19b642010c855b284a75dd7f196ee4b43a1aea3633010d54fa9937d93"
+      },
+      {
+        "group": "controls",
+        "passed": 80,
+        "seconds": 2.036,
+        "logSha256": "62c15174efad6c2b446e96e6406f22fc0ddc7b2bc865d37c311b0bb6463afd25"
+      },
+      {
+        "group": "paths",
+        "passed": 245,
+        "seconds": 32.527,
+        "logSha256": "04fa2dfc84f93c4bedc41c3361540af82ca56dc53ac0ecc4293201ce0640fc2f"
+      },
+      {
+        "group": "perception",
+        "passed": 46,
+        "seconds": 3.438,
+        "logSha256": "fc221b0621847f291be7fceacdedd13392333e196dd51a3920307a49abc9b043"
+      },
+      {
+        "group": "simulation",
+        "passed": 3,
+        "seconds": 1.688,
+        "logSha256": "09af8c5eb61fd006706179294c9c4c149c0fbaeafafac132513781659c81167e"
+      },
+      {
+        "group": "platform",
+        "passed": 2,
+        "seconds": 2.053,
+        "logSha256": "882120a3fde576f96731e4767bd8eeced05b1656eeac87684a5c6e1f077acdcd"
+      },
+      {
+        "group": "platform-versions",
+        "passed": 3,
+        "seconds": 0.153,
+        "logSha256": "6225b2ba4204525c628e250b8e71b262000f1228d191ef1b448e506ce2f60c85"
+      },
+      {
+        "group": "algorithm",
+        "passed": 11,
+        "seconds": 0.489,
+        "logSha256": "73d6026f82099f5dfffcb212d3e480aba756f4bbf643e04203ac114979542ea2"
+      },
+      {
+        "group": "cloud",
+        "passed": 10,
+        "seconds": 1.416,
+        "logSha256": "533f55d5496e280d880552603b57281256e985195db4f67c64d5b9b46d99d86f"
+      },
+      {
+        "group": "ingest",
+        "passed": 20,
+        "seconds": 1.088,
+        "logSha256": "18330ed6de61da32e77ede57771a15319e00c1e0411827d28eecccfc517df5d3"
+      },
+      {
+        "group": "replay",
+        "passed": 2,
+        "seconds": 0.08,
+        "logSha256": "edc260e58ab943beac1cd02134aa9b5dd21de3094259186b62ea3c72377986f6"
+      },
+      {
+        "group": "replicate",
+        "passed": 2,
+        "seconds": 0.007,
+        "logSha256": "8037d73ba7c78836d14255063ea15936433949e052bc5a69c0bae87541be5f51"
+      },
+      {
+        "group": "archive",
+        "passed": 14,
+        "seconds": 0.504,
+        "logSha256": "187ec7b174f85900306b1a2dc274658b8e20b5b3149baea00325a12b9c3f1e7d"
+      },
+      {
+        "group": "package",
+        "passed": 6,
+        "seconds": 16.433,
+        "logSha256": "8e279465a75ca368613e6e8e1e897d89721231c3a7738a8d4b51e2bf316ec510"
+      },
+      {
+        "group": "remote",
+        "passed": 6,
+        "seconds": 12.114,
+        "logSha256": "191851f265a022eddb1de9a3c03afd7e62db8778f8c3f07bfb25846000ba9238"
+      },
+      {
+        "group": "extracted-tls",
+        "passed": 6,
+        "seconds": 14.592,
+        "logSha256": "1a747257382669f53c48d9f0892b6ba040bb3c9087c4e5ec453633dde38b7090"
+      }
+    ]
+  },
+  "vitest": {
+    "file": "apps/sim-workstation/src/modules/live-engine/services/brakeWasm.test.ts",
+    "passed": 5,
+    "logSha256": "183fe387f7e635250a9bcd637ff2b2ab30518744e28ca003f23f8103f3a62ff5"
+  },
+  "node": {
+    "file": "services/simulation-service/application/runtime/wasm/brake-wasm.test.mjs",
+    "passed": true,
+    "stdoutSha256": "087f1363c310fbd7404e1e6c0b7471fd9a2a0658c62f04414abaef3dc02ee8b8"
+  },
+  "camera": {
+    "file": "docs/verification/pedestrian-detection-2026-12-04/live-input.jpg",
+    "inputSha256": "646b1dc7b927ebd0c50ceabdcabdf725ff773dab2558bfc38fc553f75ffaa7ee",
+    "provider": "CPUExecutionProvider",
+    "model": "yolox_s",
+    "dimensions": [
+      2560,
+      1440
+    ],
+    "assertions": [
+      "person in reference region",
+      "same-frame JPEG",
+      "no local S1 inference",
+      "wrong credentials and wrong profile rejected"
+    ]
+  }
+}

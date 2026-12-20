@@ -1,0 +1,22 @@
+{
+  "service": "replay",
+  "host": "C1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "archive_reader",
+    "data_http",
+    "raw",
+    "raw_contracts",
+    "transport"
+  ],
+  "files": [
+    "README.md",
+    "config/service.env.example",
+    "main.py",
+    "replay/__init__.py",
+    "replay/api.py",
+    "replay/application.py",
+    "requirements.txt"
+  ]
+}

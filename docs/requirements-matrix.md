@@ -384,3 +384,8 @@
 | §78 / B1138 | 制动复测、同车复位、续租回收、原持有者受限恢复、专项与通用评测分列 | 部分满足，生产未签收 | [阶段一门禁和证据](verification/stage1-99963e0/README.md)。身份限已登记运行链路，无法证实的原生写入仍隔离。实车精度及 HIL 待验证。 |
 | §78.4 / B1138、B1139 | 制动场 OpenDRIVE 切换前退订、严格归档下的制动分段计时 | 部分满足 | [计时范围和失败边界](verification/stage1-99963e0/design.md)与[实测记录](verification/stage1-99963e0/README.md)。单场制动结果不能外推为任意地图或集群实时性达标。 |
 | §78.5 / B1137、B1138 | 原始数据包限额、并行持久化与制动过载保护 | 部分满足 | [同机复验和失败记录](verification/stage1-99963e0/README.md)。仅制动专项接入推进保护，缺少长期满载和跨机存储证据。 |
+| §76.1 / V1.2.54、V1.2.55 | 保持导航与旧书签、离线浏览器兼容及 JSON 附件识别 | 离线通过 | [21 项浏览器、1263 项前端单测与构建](verification/cluster-s0-2026-12-20/report.md)。现场和后端全量门禁仍有缺口。 |
+| §78.6 / V1.2.56 | 方案 A 的 8001 原始采集、写入与只读下载分离 | 首批代码完成，未放行 | [124 项定向验证](verification/cluster-s1-archive/report.md)及[新旧版本交叉读取](verification/cluster-s1-archive/rollback.md)。未切换服务，未迁移 8000。 |
+| §78.7 / V1.2.57 | 方案 A 四台设备独立部署、跨机身份与权限隔离、真实回执和故障对账 | 首批通信与制品完成，未放行 | [服务边界及配置](../deploy/cluster/README.md)、[250 项定向检查与九份制品](verification/cluster-four-hosts/report.md)。现场设备、全量状态迁移和性能未验收。 |
+| §78.8 / V1.2.58 | 仿真、算法、缓存及归档源码独立，逐服务分发，模型与推理落位 I1 | 八个后端工程、九个独立制品完成，生产未放行 | [源码与发布入口](../services/README.md)、[打包与解压通信验证](verification/cluster-service-projects/report.md)。未进行全新设备安装、现场性能与 HIL 验收。 |
+| §78.9 / V1.2.59 | 四个平级仓库独立克隆、构建、测试和发布，按版本使用通信协议 | 四仓 main 均已推送，GitHub Actions 通过 | [提交、构建及验证](verification/cluster-independent-repos/report.md)。未现场部署，未作生产签收。 |

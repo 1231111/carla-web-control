@@ -23,7 +23,7 @@ async function main() {
   let browser, fastTimer, worldTimer;
   const results = [], errors = [], calls = [], layouts = [], requests = new Map(), boxes = new Map();
   const state = { sockets: [], frame: 700, cameraId: 32, generation: 1, active: true, reject: false,
-    delayMs: 350, targets: true, mediaRequests: 0, pending: 0, maxPending: 0 };
+    delayMs: 350, targets: true, disabled: false, mediaRequests: 0, pending: 0, maxPending: 0 };
   const telemetry = () => ({ received_at: Date.now() / 1000, sensors: {
     imu: { status: 'live', source: 'carla', parent_id: 26, sensor_id: 31, age_ms: 10,
       frame: state.frame, received_at: Date.now() / 1000, config: { configured_hz: 20 },
@@ -46,7 +46,7 @@ async function main() {
     const frame = ++state.frame;
     const bbox = frame % 2 ? [1050, 660, 1508, 1113] : [1010, 620, 1490, 1080];
     boxes.set(`${state.cameraId}:${state.generation}:${frame}`, bbox);
-    const detection = { status: 'live', source: 'onnx', model: 'YOLOX Nano COCO', received_at: Date.now() / 1000,
+    const detection = { status: state.disabled ? 'disabled' : 'live', source: 'onnx', model: 'YOLOX Nano COCO', received_at: Date.now() / 1000,
       age_ms: 10, image_frame: frame, measurement_time: 30, camera_id: state.cameraId, parent_id: 26,
       generation: state.generation, image_width: 2560, image_height: 1440, preview_width: 2560, preview_height: 1440,
       configured_hz: 5, inference_ms: 70, measured_hz: 4.2, preview_available: true, preview_frame: frame,
@@ -96,6 +96,9 @@ async function main() {
     const view = page.locator('.driving-detection-view');
     await view.locator('img').waitFor({ timeout: 8000 });
     await view.locator('.driving-detection-box').waitFor();
+    const decoded = await view.locator('img').evaluate(image => [image.naturalWidth, image.naturalHeight]);
+    assert.deepEqual(decoded, [2560, 1440], 'main detection image must retain the full decoded camera resolution');
+    results.push({ check: 'main view decodes the saved 2560 × 1440 camera JPEG at its original resolution', passed: true });
     const firstFrame = Number(await view.getAttribute('data-frame')); await wait(900);
     assert.ok(Number(await view.getAttribute('data-frame')) > firstFrame);
     assert.equal(await view.locator('.driving-detection-box').count(), 1);
@@ -107,11 +110,18 @@ async function main() {
     assert.equal(await page.locator('.camera-feed').count(), 0);
     assert.equal(state.mediaRequests, mediaBefore);
     results.push({ check: 'decoded detection image replaces main live consumer with no duplicate ongoing CameraFeed', passed: true });
-    assert.equal(await page.locator('.camera-detection-preview,.sensor-telemetry-panel,.bottombar,.hud-top-left,.quick-dock').count(), 0);
+    assert.equal(await page.locator('.dual-stage').count(), 1);
+    assert.equal(await page.locator('.dual-stage > .screen').count(), 2);
+    assert.equal(await page.locator('.dual-stage > .left-screen .driving-detection-view > img').count(), 1);
+    assert.equal(await page.locator('.dual-stage > .right-screen').count(), 1);
+    assert.equal(await page.locator('.sensor-telemetry-panel').count(), 1);
+    assert.deepEqual(await page.locator('.sensor-telemetry-panel [data-sensor]').evaluateAll(cards => cards.map(card => card.dataset.sensor)),
+      ['lidar', 'camera', 'radar', 'gnss', 'imu', 'ultrasonic']);
+    assert.equal(await page.locator('.camera-detection-preview,.sensor-event-timeline,.bottombar,.hud-top-left,.quick-dock').count(), 0);
     assert.equal(await page.locator('.driving-hud [data-driving-metric]').count(), 3);
     assert.equal(await page.locator('.steering-gauge').count(), 1);
     assert.equal(await page.getByText('后端接收距今').count(), 0);
-    results.push({ check: 'bottom cards, time line, receiving age, preview card and surplus left HUD are removed; steering and three driving readings remain', passed: true });
+    results.push({ check: 'one dual stage and six-card panel, no extra preview, time line or bottom bar; steering and three driving readings remain', passed: true });
     await page.evaluate(() => {
       const banner = document.createElement('div'); banner.textContent = '隔离测试：图像为已保存真实输入，检测框/遥测/时间戳为夹具；未连接实时 CARLA';
       Object.assign(banner.style, { position: 'fixed', top: '52px', left: '14px', zIndex: 9999,
@@ -161,10 +171,14 @@ async function main() {
     assert.equal(await page.locator('.camera-feed').count(), 0);
     results.push({ check: 'WS detector stops: local clock removes stale boxes while retaining the visible image without restarting live video', passed: true });
     state.active = false; sendFast(); await wait(100);
+    assert.equal(await view.locator('.driving-detection-box').count(), 0);
+    assert.equal(await view.getByText('连接中断 · 保留末次画面').count(), 1);
+    state.active = true; state.disabled = true; sendFast();
+    await view.locator('img').waitFor({ state: 'detached' });
     assert.equal(await view.locator('img').count(), 0);
     assert.deepEqual(errors, []);
     assert.equal(calls.filter(call => call.method !== 'GET').length, 0);
-    results.push({ check: 'inactive session clears detection; zero JS errors and zero mutation requests', passed: true });
+    results.push({ check: 'inactive session clears boxes, labels the retained image; explicit disable removes it; zero JS errors and zero mutation requests', passed: true });
     const report = { source: 'Isolated fixtures only; saved real image, synthetic detector boxes and telemetry, all APIs/WS intercepted',
       results, layouts, requestCount: requests.size, maxConcurrentSameSourceFetches: 1, errors,
       mutatingRequests: calls.filter(call => call.method !== 'GET') };

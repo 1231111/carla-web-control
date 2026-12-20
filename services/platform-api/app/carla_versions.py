@@ -15,7 +15,8 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict
 
-ROOT = Path(__file__).resolve().parents[3]
+from . import SOURCE_ROOT as ROOT
+
 FAMILIES = ("1.0", "0.9")
 LOCAL = {"127.0.0.1", "::1", "localhost"}
 
@@ -33,13 +34,13 @@ def _local_only(request):
 
 
 def _manifest():
-    if os.name != "nt" or not (ROOT / "deploy/windows/start_all.py").is_file():
+    if ROOT is None or os.name != "nt" or not (ROOT / "deploy/windows/start_all.py").is_file():
         raise HTTPException(503, "This management service has no local Windows CARLA launcher")
     if str(ROOT) not in sys.path:
         sys.path.append(str(ROOT))
-    from backend.shared.config import discover_carla_installations, selected_carla_version
-    state = Path(os.environ["LOCALAPPDATA"]) / "AI-STAR/runtime"
-    return discover_carla_installations(), selected_carla_version(state), state
+    # This optional adapter exists only in the local Windows checkout.
+    from deploy.windows.local_carla_versions import installed_versions
+    return installed_versions()
 
 
 def running_version():
@@ -86,6 +87,8 @@ class LocalCarlaVersions:
 
     @staticmethod
     def _launch(version, state):
+        if ROOT is None:
+            raise RuntimeError("The standalone management service cannot launch CARLA")
         log = state / "logs/version-switch.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         argv = [sys.executable, str(ROOT / "deploy/windows/start_all.py"), "carla", "--no-browser",

@@ -1,0 +1,65 @@
+[
+  {
+    "node": "S1",
+    "package": "platform-api",
+    "files": 48,
+    "bytes": 280925,
+    "sha256": "70e787f811206bdd910b575e30d69ab1ee55ec0fd194c861bfab503bdfff7d09"
+  },
+  {
+    "node": "S1",
+    "package": "gateway",
+    "files": 118,
+    "bytes": 37109466,
+    "sha256": "865cc5c345a9118fda1048510d6c2177ab59c0a805ced7af2cb2b612bc63912f"
+  },
+  {
+    "node": "S1",
+    "package": "workstation",
+    "files": 83,
+    "bytes": 7501264,
+    "sha256": "a771add8363fb7b04dc01bec417a462a26879adcd921a357e2bc1378ef1e54be"
+  },
+  {
+    "node": "I1",
+    "package": "algorithm-runtime",
+    "files": 11,
+    "bytes": 22175,
+    "sha256": "6d4a68e65b2da7acd439afebfe56713780d26c9608c67e3caf57bbadb7b8c74e"
+  },
+  {
+    "node": "I1",
+    "package": "cloud-control",
+    "files": 10,
+    "bytes": 15457,
+    "sha256": "09ea06f6c8a8f9b0126c0fdc8dd594c7513629bd87e1e1c9a559f3f45ec030d4"
+  },
+  {
+    "node": "C1",
+    "package": "ingest",
+    "files": 12,
+    "bytes": 18626,
+    "sha256": "17385cae1402d923a134c73ec1014c5ba29045faeb24f21b80b342799c0dc6de"
+  },
+  {
+    "node": "C1",
+    "package": "replay",
+    "files": 10,
+    "bytes": 12905,
+    "sha256": "e260f94724608a1137c2b033aa9b36d0fe05bb73277d30a2461c1fb47e24599f"
+  },
+  {
+    "node": "C1",
+    "package": "replicate",
+    "files": 10,
+    "bytes": 14142,
+    "sha256": "81b256fb46cfb3c6c373fa0a3a3d44c9a8be138cb9b845ec88c468af83927353"
+  },
+  {
+    "node": "L1",
+    "package": "archive",
+    "files": 11,
+    "bytes": 15617,
+    "sha256": "743bb5adf115e2361c42ce5fe172902fdc098eb11520429875a5f7183079e33f"
+  }
+]

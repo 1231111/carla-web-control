@@ -238,7 +238,7 @@ class SessionContractTests(unittest.TestCase):
             EngineSessionService(channel, execution_status=fail).snapshot()
 
     def test_existing_local_sensor_channel_path_does_not_invoke_engine_getters(self):
-        path = Path(__file__).with_name("bootstrap.py")
+        path = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
         tree = ast.parse(path.read_text(encoding="utf-8-sig"))
         node = next(item for item in tree.body if isinstance(item, ast.FunctionDef) and item.name == "sensor_channel_snapshot")
         class LocalWorld:
@@ -301,7 +301,7 @@ class SessionContractTests(unittest.TestCase):
 
 def session_fixture():
     """Local cache and real session readers. No gateway process, device or socket."""
-    path = Path(__file__).with_name("bootstrap.py")
+    path = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
     names = {"sensor_channel_snapshot", "sensor_telemetry_snapshot", "latest_sensor_telemetry_snapshot"}
     nodes = [node for node in ast.parse(path.read_text(encoding="utf-8-sig")).body
              if isinstance(node, ast.FunctionDef) and node.name in names]

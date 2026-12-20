@@ -38,7 +38,7 @@ describe('portable file trial', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('ships the same WASM interpreter interface on the gateway and workstation', () => {
-    const shared = readFileSync(resolve('../../backend/application/runtime/wasm/brake-wasm.mjs'), 'utf8')
+    const shared = readFileSync(resolve('../../services/simulation-service/application/runtime/wasm/brake-wasm.mjs'), 'utf8')
     expect(readFileSync(publicFile('brake-wasm.mjs'), 'utf8').replace(/\r\n/g, '\n')).toBe(shared.replace(/\r\n/g, '\n'))
   })
   it('runs the compiled downloadable file against edited input and preserves frame identity', async () => {

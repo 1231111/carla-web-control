@@ -1,0 +1,74 @@
+[
+  {
+    "host": "S1",
+    "service": "gateway",
+    "path": "S1/simulation-service.zip",
+    "files": 125,
+    "bytes": 353308,
+    "sha256": "4013c0f837977c58652594721e4c89677d04764eb589d879b550bb87292b28c8"
+  },
+  {
+    "host": "S1",
+    "service": "platform-api",
+    "path": "S1/platform-api.zip",
+    "files": 52,
+    "bytes": 281663,
+    "sha256": "627f79e55cbf0ad3660228044c2c95f80529d2cce7343b6449afa119f701a348"
+  },
+  {
+    "host": "I1",
+    "service": "algorithm-runtime",
+    "path": "I1/algorithm-service.zip",
+    "files": 30,
+    "bytes": 36788964,
+    "sha256": "5158d4524d9a23dd38a601d5725fe684416ab0bc60730d7499b85f6f5682bdec"
+  },
+  {
+    "host": "I1",
+    "service": "cloud-control",
+    "path": "I1/cloud-control-service.zip",
+    "files": 14,
+    "bytes": 17107,
+    "sha256": "2eb020bbc856a2e5d55bddb5ed5f0dca213d4e447225a341bd5760aad04a1e65"
+  },
+  {
+    "host": "C1",
+    "service": "ingest",
+    "path": "C1/ingestion-service.zip",
+    "files": 16,
+    "bytes": 22052,
+    "sha256": "e77c8397d48663f8a39b388c2438e75bf84fb46b9a81fa4cbb7d28e3e23d94a0"
+  },
+  {
+    "host": "C1",
+    "service": "replay",
+    "path": "C1/replay-service.zip",
+    "files": 14,
+    "bytes": 13000,
+    "sha256": "79bb6ba40cb20a3d2e99e4e696f5043cf9b3908d8aa9fa301dde1536ff202fd2"
+  },
+  {
+    "host": "C1",
+    "service": "replicate",
+    "path": "C1/replication-service.zip",
+    "files": 14,
+    "bytes": 12982,
+    "sha256": "de17f31250665a7944b785fbaf885eba8c5613af72ef4a99d3933310637de419"
+  },
+  {
+    "host": "L1",
+    "service": "archive",
+    "path": "L1/archive-service.zip",
+    "files": 15,
+    "bytes": 19093,
+    "sha256": "6c9e6ede99fcb83dbb7565d46abb4a018dfe55920a07a1dda115d254f985657f"
+  },
+  {
+    "host": "S1",
+    "service": "workstation",
+    "path": "S1/workstation.zip",
+    "files": 83,
+    "bytes": 7496948,
+    "sha256": "5a1cac4a12ee6806977d4520bf20e7fe043cc2511cdf171c02a5b0bc924832cb"
+  }
+]

@@ -1,0 +1,38 @@
+{
+  "service": "algorithm-runtime",
+  "host": "I1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "braking_contract",
+    "braking_policy",
+    "camera_geometry",
+    "camera_ipc",
+    "camera_profiles",
+    "camera_wire",
+    "transport"
+  ],
+  "files": [
+    "README.md",
+    "api/__init__.py",
+    "api/braking.py",
+    "api/camera.py",
+    "application/__init__.py",
+    "application/inference/__init__.py",
+    "application/inference/braking.py",
+    "application/inference/camera.py",
+    "config/service.env.example",
+    "domain/__init__.py",
+    "domain/control/__init__.py",
+    "domain/control/braking.py",
+    "domain/perception/__init__.py",
+    "domain/perception/camera_worker.py",
+    "domain/perception/models/yolox_nano.onnx",
+    "domain/perception/models/yolox_s.onnx",
+    "domain/perception/yolox.py",
+    "infrastructure/__init__.py",
+    "infrastructure/camera_process.py",
+    "main.py",
+    "requirements.txt"
+  ]
+}

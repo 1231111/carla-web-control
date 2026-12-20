@@ -5,10 +5,69 @@ const { createHash } = require('node:crypto')
 const path = require('node:path')
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright')
 const origin = 'https://navigation.test'
-const labels = ['仿真工作站', '实时仿真视口', '车辆与动力学', '传感器', '道路与环境', 'AI 算法接入', '云控调度', '车辆运行控制', '场景库', '场景编辑器', '项目', '测试计划', '测试任务', '测评报告', '测评结果', '指标定义', '测评规则', '数据中心', '资源监控', '权限与审计', '能力注册表']
+// Independent expectations: changing the router must not silently change this contract.
+const groups = [
+  ['准备考题', [['场景库', '/scenarios'], ['场景编辑', '/scenario-editor']]],
+  ['接入考生', [['算法中心', '/algorithms'], ['云控调度', '/cloud-control']]],
+  ['配置考场', [['车辆与环境', '/resource-library']]],
+  ['开始测试', [['仿真工作站', '/'], ['测试任务', '/tasks']]],
+  ['查看成绩', [['测评报告', '/reports'], ['数据中心', '/data-center']]],
+  ['平台管理', [['项目', '/projects'], ['资源监控', '/resources'], ['权限审计', '/system'], ['能力注册', '/requirements']]],
+]
+// All 21 historical entries, plus the standalone workstation bookmark.
+// Each has an independent page/content assertion, including the selected merged tab.
+const bookmarks = [
+  ['仿真工作站', '/', '/', 'dashboard-view'],
+  ['实时仿真视口', '/simulation?view=lidar', '/?view=lidar&panel=monitor', 'bench-monitor'],
+  ['车辆与动力学', '/vehicles', '/resource-library?tab=vehicle', 'vehicle-readonly-note', '车辆'],
+  ['传感器', '/sensors', '/resource-library?tab=sensor', 'resources-new', '传感器'],
+  ['道路与环境', '/environments', '/resource-library?tab=environment', 'resources-new', '环境'],
+  ['AI 算法接入', '/algorithms', '/algorithms', 'algorithms-panel'],
+  ['云控调度', '/cloud-control', '/cloud-control', 'cloud-control-view'],
+  ['车辆运行控制', '/closed-loop?runId=fixture-run', '/?runId=fixture-run&panel=control', 'live-carla-controls'],
+  ['场景库', '/scenarios', '/scenarios', 'scenarios-panel'],
+  ['场景编辑器', '/scenario-editor', '/scenario-editor', 'workstation'],
+  ['项目', '/projects', '/projects', 'projects-panel'],
+  ['测试计划', '/test-plans?projectId=fixture-project', '/tasks?projectId=fixture-project&tab=plans', 'plans-panel'],
+  ['测试任务', '/tasks?projectId=fixture-project', '/tasks?projectId=fixture-project', 'tasks-panel'],
+  ['测评报告', '/reports', '/reports', 'evaluation-list-panel'],
+  ['测评结果', '/evaluation?runId=fixture-run', '/reports?runId=fixture-run&tab=results', 'evaluation-detail'],
+  ['指标定义', '/metrics', '/reports?tab=metrics', 'metrics-panel'],
+  ['测评规则', '/evaluation-rules', '/reports?tab=rules', 'rules-panel'],
+  ['数据中心', '/data-center?runId=fixture-run', '/data-center?runId=fixture-run', 'data-center-catalog'],
+  ['资源监控', '/resources', '/resources', 'monitoring-refresh'],
+  ['权限与审计', '/system', '/system', 'system-actor'],
+  ['能力注册表', '/requirements', '/requirements', 'tender-requirements-view'],
+  ['独立工作站书签', '/sim-workstation?panel=control', '/?panel=control', 'live-carla-controls'],
+]
 // Render a recorded four-VUT Run offline. No browser operation reaches a real gateway.
 const archive = require('../../../docs/verification/cloud-fleet-2026-12-15/extended/conflict.json')
 const fleetRoute = '/api/v1/cloud-control/runs/' + archive.runId
+// Match execution_preflight.content_hash for this snapshot's sorted, ASCII-escaped JSON.
+function snapshotDigest(snapshot) {
+  const json = JSON.stringify(snapshot, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]])) : value)
+  const ascii = json.replace(/[^\x00-\x7e]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0'))
+  return createHash('sha256').update(ascii).digest('hex')
+}
+// The historical Run predates mandatory bindings. Test its rejection first.
+// For read-only UI coverage, reuse its frames with a separate test-only snapshot.
+// These fixture IDs do not represent historical dynamics or production acceptance.
+function boundFixtureSnapshot() {
+  const { sha256, executionConfig, ...rest } = archive.simulationSnapshot
+  assert.equal(snapshotDigest({ ...rest, executionConfig }), sha256, 'historical snapshot checksum')
+  const dynamicsBinding = {
+    schemaVersion: 'aw-hil.dynamics-binding/1', mode: 'per-vehicle',
+    vehicles: ['V1', 'V2', 'V3', 'V4'].map(vehicleKey => ({
+      vehicleKey, resourceId: 'fixture-' + vehicleKey, resourceType: 'vehicle', resourceVersion: 1,
+    })),
+  }
+  const snapshot = { ...rest, productionAccepted: false, executionConfig: { ...executionConfig, dynamicsBinding } }
+  const digest = snapshotDigest(snapshot)
+  assert.notEqual(digest, sha256)
+  return { ...snapshot, sha256: digest }
+}
+const boundSnapshot = boundFixtureSnapshot()
 // Test-only API responses. No timeline record is saved to the platform.
 const singleRunId = 'fixture-run'
 function timelineFixture(url, fleet) {
@@ -23,7 +82,7 @@ function timelineFixture(url, fleet) {
     })) }
 }
 
-function fixture(url) {
+function fixture(url, simulationSnapshot) {
   if (url.pathname === '/api/v1/runs/' + archive.runId + '/timeline') return timelineFixture(url, true)
   if (url.pathname === '/api/v1/runs/' + singleRunId + '/timeline') return timelineFixture(url, false)
   if (url.pathname === '/api/v1/runs/' + singleRunId + '/frames/101') {
@@ -36,13 +95,13 @@ function fixture(url) {
     return { frame, step, inputFrame, simulationTime, status, alerts, vehicles }
   }
   if (url.pathname === fleetRoute) {
-    const { runId, report, simulationSnapshot, total } = archive
+    const { runId, report, total } = archive
     return { id: runId, runId, simulationSnapshot, taskId: simulationSnapshot.taskId, report,
       state: 'STOPPED', reason: '', completedSteps: total, productionAccepted: false }
   }
   if (url.pathname === fleetRoute + '/replay') {
     const start = Number(url.searchParams.get('offset')), count = Number(url.searchParams.get('limit'))
-    return { ...archive, frames: archive.frames.slice(start, start + count) }
+    return { ...archive, simulationSnapshot, frames: archive.frames.slice(start, start + count) }
   }
   const projectId = 'fixture-project'
   const runId = singleRunId
@@ -56,12 +115,16 @@ function fixture(url) {
   const records = {
     'capability-registry': archive.simulationSnapshot.capabilityRegistry,
     'cloud-control/readiness': { ready: false, reason: '离线演练，未接入四车服务' },
+    // The composer now preselects the first scene. Start it on an unbound draft
+    // so both the blocked state and the explicit native-version selection are exercised.
+    'scenarios/unbound-scene/versions': { versions: [] },
     'scenarios/fixture-scene/versions': { versions: [{ id: 'fixture-version', scenarioId: 'fixture-scene',
       version: 'v1', validationStatus: 'valid', snapshot: { schemaVersion: 'carla-native-bind-existing/1.0',
         map: archive.simulationSnapshot.map } }] },
     projects: { projects: [project] }, 'projects/fixture-project': { ...project, testTaskCount: 1, testPlanCount: 0, scenarioCount: 1 },
     'test-plans': { testPlans: [] }, 'test-tasks': { testTasks: [task] },
-    scenarios: { scenarios: [{ id: 'fixture-scene', name: '离线场景测试', code: 'fixture' }] },
+    scenarios: { scenarios: [{ id: 'unbound-scene', name: '未绑定原生场景', code: 'draft' },
+      { id: 'fixture-scene', name: '离线场景测试', code: 'fixture' }] },
     algorithms: { algorithms: [] }, resources: { resources: [] },
     'evaluation-rules': { evaluationRules: [] }, metrics: { metrics: [] },
     evaluations: { evaluations: url.searchParams.get('runId') !== singleRunId ? [] : [{
@@ -84,6 +147,7 @@ async function main() {
   const files = new Map(built.output.map(file => ['/' + file.fileName, file.code ?? file.source]))
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true })
   const reads = [], failures = []
+  let fleetSnapshot = archive.simulationSnapshot
   try {
     const context = await browser.newContext({ serviceWorkers: 'block' })
     await context.routeWebSocket('**/*', ws => {
@@ -100,7 +164,7 @@ async function main() {
       const asset = files.get(url.pathname)
       if (asset) return route.fulfill({ contentType: url.pathname.endsWith('.css') ? 'text/css' : 'text/javascript', body: asset })
       reads.push(url.pathname + url.search)
-      const data = fixture(url)
+      const data = fixture(url, fleetSnapshot)
       if (data) return route.fulfill({ json: { code: 0, message: 'isolated fixture', data } })
       return route.fulfill({ status: 503, json: { code: 503, message: '隔离测试，未连接服务' } })
     })
@@ -109,7 +173,40 @@ async function main() {
     page.on('pageerror', error => failures.push(error.message))
     const sidebar = page.getByTestId('admin-sidebar')
     const tab = name => sidebar.getByRole('link', { name, exact: true })
-    const secondary = page.getByRole('navigation', { name: '相关页面' })
+    async function menu(expanded) {
+      const actual = await sidebar.locator('nav section').evaluateAll(sections => sections.map(section => [
+        section.querySelector('header strong').textContent,
+        section.querySelector('header button').getAttribute('aria-expanded'),
+        [...section.querySelectorAll('a')].map(link => [link.ariaLabel, link.getAttribute('href')]),
+      ]))
+      assert.deepEqual(actual, groups.map(([title, links]) => {
+        const open = title !== '平台管理' || expanded
+        return [title, String(open), open ? links : []]
+      }))
+    }
+    async function checkBookmarks() {
+      assert.equal(new Set(bookmarks.map(([, from]) => new URL(from, origin).pathname)).size, 22)
+      for (const [name, from, to, marker, selected] of bookmarks) {
+        const input = new URL(from, origin), expected = new URL(to, origin)
+        for (const url of [input, expected]) {
+          url.searchParams.set('bookmark', 'stage-0')
+          url.hash = '#preserved'
+        }
+        await page.goto(input.href)
+        await page.getByTestId(marker).waitFor()
+        const actual = new URL(page.url())
+        assert.equal(actual.origin + actual.pathname, origin + expected.pathname, name)
+        assert.deepEqual([...actual.searchParams].sort(), [...expected.searchParams].sort(), name)
+        assert.equal(actual.hash, expected.hash, name)
+        if (selected) await page.getByRole('tab', { name: selected, exact: true, selected: true }).waitFor()
+        if (expected.pathname === '/scenario-editor') {
+          assert.equal(await sidebar.count(), 0)
+        } else {
+          const [title] = groups.flatMap(([, links]) => links).find(([, href]) => href === expected.pathname)
+          await layout(title)
+        }
+      }
+    }
     async function trafficMenu(fleet) {
       const deck = page.getByTestId('bench-deck')
       await deck.getByLabel('测试模式').selectOption(fleet ? 'multi-vut' : 'single-ai')
@@ -186,7 +283,7 @@ async function main() {
         const root = document.documentElement
         return {
           x: root.scrollWidth - root.clientWidth, y: root.scrollHeight - root.clientHeight,
-          hidden: [...document.querySelectorAll('.nav-item, .admin-header button, nav[aria-label="相关页面"] a')]
+          hidden: [...document.querySelectorAll('.nav-item, .admin-header button, .module-toggle')]
             .filter(element => element.getBoundingClientRect().right > root.clientWidth + 1)
             .map(element => element.textContent),
         }
@@ -197,11 +294,16 @@ async function main() {
       await page.setViewportSize({ width, height })
       await page.goto(origin)
       await page.getByTestId('dashboard-view').waitFor()
-      assert.deepEqual(await sidebar.locator('nav a').evaluateAll(nodes => nodes.map(a => a.ariaLabel)), labels)
-      await layout(labels[0])
+      const system = sidebar.getByTestId('module-toggle-system')
+      await menu(false)
+      await system.click()
+      await menu(true)
+      await system.click()
+      await menu(false)
+      await layout('仿真工作站')
       await trafficMenu(false)
       await trafficMenu(true)
-      await layout(labels[0])
+      await layout('仿真工作站')
       await tab('测试任务').click()
       await page.getByTestId('tasks-panel').waitFor()
       await layout('测试任务')
@@ -210,30 +312,47 @@ async function main() {
       await page.getByTestId('project-tasks').click()
       await page.waitForURL('**/tasks?projectId=fixture-project')
       await page.getByTestId('tasks-panel').getByText('隔离测试任务', { exact: true }).click()
-      assert.equal(await page.getByRole('link', { name: '原始数据' }).getAttribute('href'), '/data-center?runId=fixture-run')
-      assert.equal(await page.locator('a[href="/reports?runId=fixture-run"]').count(), 1)
-      await page.getByRole('link', { name: '原始数据' }).click()
+      const detail = page.getByTestId('tasks-detail')
+      const raw = detail.getByRole('link', { name: '原始数据', exact: true })
+      assert.equal(await raw.getAttribute('href'), '/data-center?runId=fixture-run')
+      assert.equal(await detail.getByRole('link', { name: '测评报告', exact: true }).getAttribute('href'), '/reports?runId=fixture-run')
+      await raw.click()
       await page.getByTestId('data-center-catalog').waitFor()
-      assert.equal(await secondary.locator('a[href="/reports?runId=fixture-run"]').count(), 1)
+      assert.equal(await page.getByTestId('data-next-report').getAttribute('href'), '/reports?runId=fixture-run')
       await layout('数据中心')
+      await page.getByTestId('data-next-report').click()
+      await page.getByTestId('evaluation-detail').waitFor()
+      await layout('测评报告')
       await tab('场景库').click()
-      await secondary.getByRole('link', { name: '场景编辑器' }).waitFor()
+      await tab('场景编辑').waitFor()
       await layout('场景库')
-      await tab('AI 算法接入').click()
-      await secondary.getByRole('link', { name: '云控调度' }).click()
+      await tab('算法中心').click()
+      await layout('算法中心')
+      await tab('云控调度').click()
       await page.getByTestId('cloud-control-view').waitFor()
       await layout('云控调度')
       await tab('测评报告').click()
-      await secondary.getByRole('link', { name: '能力注册表' }).waitFor()
       await layout('测评报告')
-      await tab('权限与审计').click()
+      await system.click()
+      await tab('能力注册').waitFor()
+      await tab('权限审计').click()
       await page.waitForURL('**/system')
-      await layout('权限与审计')
+      await layout('权限审计')
+      await system.click()
       await page.goto(origin + '/reports?runId=' + singleRunId)
       await readTimeline(page.getByTestId('evaluation-detail'), false)
       await layout('测评报告')
+      fleetSnapshot = archive.simulationSnapshot
+      const beforeRead = reads.length
       await page.goto(origin + '/reports?mode=multi-vut&runId=' + archive.runId)
       const report = page.getByTestId('fleet-report')
+      const rejected = page.getByTestId('fleet-control').getByRole('alert').filter({ hasText: '未绑定动力学档案' })
+      await rejected.waitFor()
+      assert.equal(await report.count(), 0)
+      assert.equal(await page.getByTestId('fleet-start').count(), 0)
+      assert.deepEqual(reads.slice(beforeRead).filter(url => url.startsWith(fleetRoute)), [fleetRoute])
+      fleetSnapshot = boundSnapshot
+      await rejected.getByRole('button', { name: '重读记录' }).click()
       const steps = report.getByLabel('回放执行步')
       await steps.selectOption('5')
       await report.getByText(/本步告警.*V1\.V2\.conflict/).waitFor()
@@ -245,13 +364,11 @@ async function main() {
       await steps.locator('option').first().filter({ hasText: /^26 · 帧/ }).waitFor({ state: 'attached' })
       assert.equal(await page.getByTestId('fleet-start').count(), 0)
       await layout('测评报告')
-      await page.goto(origin + '/closed-loop?runId=fixture-run')
-      await page.getByTestId('live-controls-drawer').waitFor()
-      assert.equal(new URL(page.url()).pathname, '/sim-workstation')
-      assert.equal(await sidebar.count(), 0)
-      await page.getByTestId('live-controls-close').click()
-      await page.getByTestId('live-controls-drawer').waitFor({ state: 'hidden' })
-      console.log('PASS navigation, traffic templates, both Run timelines and frame controls', width, height)
+      await checkBookmarks()
+      await page.getByRole('link', { name: '收起运行控制', exact: true }).click()
+      await page.getByTestId('live-carla-controls').waitFor({ state: 'hidden' })
+      assert.equal(new URL(page.url()).searchParams.has('panel'), false)
+      console.log('PASS 21 historical entries + workstation bookmark, traffic templates, legacy Run rejection, offline bound replay, both Run timelines and frame controls', width, height)
     }
     assert.ok(reads.includes('/api/v1/test-tasks?projectId=fixture-project'))
     assert.ok(reads.some(raw => raw.includes('/data-center/catalog?') && raw.includes('runId=fixture-run')))

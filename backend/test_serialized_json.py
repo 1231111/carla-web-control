@@ -29,7 +29,7 @@ class SerializedJsonTests(unittest.TestCase):
             json_response({'invalid': float('nan')})
 
     def test_large_routes_wrap_existing_payload_functions_in_worker_response(self):
-        tree = ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
         for name, payload in [('lidar_points_response', 'lidar_points'), ('lidar_road_response', 'lidar_road_geometry')]:
             node = functions[name]

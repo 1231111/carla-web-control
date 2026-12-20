@@ -1,5 +1,12 @@
 # AW-HIL 自动驾驶人工智能在环测试平台
 
+## 分机部署入口
+
+[八个服务源码工程](services/README.md) · [四台设备的通信与安装说明](deploy/cluster/README.md) · [独立制品清单](docs/verification/cluster-service-projects/packages.json)
+
+S1 分别发布管理 API、仿真网关和工作站静态站点。I1 独立发布算法和云控，YOLOX 模型与推理进程随算法包交付。C1 独立发布摄入、回放、复制作业。L1 单独发布归档。每个服务只安装自己的制品。根目录的旧 Windows 启动器和 backend 入口仅供已有本机工作流使用。
+
+
 > 当前依据为根目录 `PRODUCT_SPEC.md`、原始招标需求及技术评分设计。按 CARLA、引擎网关、平台服务、算法插件分阶段交付。
 > 工作站是独立全屏窗口（`/sim-workstation`），不是管理端里的普通页面。
 > **工作站只访问平台。平台转发实时请求并管理 Run。引擎离线时显示未连接。**
@@ -25,7 +32,7 @@ Windows 请双击仓库根目录的 `start_all.bat`。下方手工命令供单�
 
 相机检测默认`YOLOX-S/640`、CPU4线程（`AISTAR_CAMERA_MODEL=yolox_s`、`AISTAR_CAMERA_INTRA_THREADS=4`）；可显式选`yolox_nano`基线，缺模型/校验失败不会静默回退。官方权重下载：`.venv312\Scripts\python.exe backend\infrastructure\perception\download_model.py --model yolox_s`。此前用户授权重启后已真实观察到S640检出车前行人；本轮维护停止后的恢复状态需重新核对，不能把历史在线结果当作当前已运行。
 
-模型对照、实测耗时和运行边界见`docs/verification/model-upgrade-2026-12-04/repair-report.md`。微调尚缺审核数据/训练权重/训练环境；离线数据门禁及模板在`backend/infrastructure/perception/training/`，不使用检测预测冒充训练真值。
+模型对照、实测耗时和运行边界见`docs/verification/model-upgrade-2026-12-04/repair-report.md`。微调尚缺审核数据/训练权重/训练环境；离线数据门禁及模板在`services/algorithm-service/domain/perception/training/`，不使用检测预测冒充训练真值。
 
 前置：Python 3.12、Node 24 / npm 10。本仓库已在 `~/workspace/aw-hil/.venv` 建好 Python 虚拟环境（含 fastapi 0.165.0、uvicorn、websockets）。
 
@@ -61,7 +68,7 @@ start_all.bat carla-only
 
 ### 画质档位（可配置）
 
-引擎渲染画质不再写死在代码里，档位表在 `backend/shared/config.py` 的 `RENDER_PROFILES`，三个启动入口（一键启动器、执行网关、后端自带启动）共用同一份参数。
+引擎渲染画质不再写死在代码里，档位表在 `services/simulation-service/shared/config.py` 的 `RENDER_PROFILES`，三个启动入口（一键启动器、执行网关、后端自带启动）共用同一份参数。
 
 ```bat
 :: 启动时选档位，覆盖环境变量；改档位会重启引擎

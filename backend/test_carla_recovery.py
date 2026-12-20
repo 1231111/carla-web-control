@@ -22,7 +22,7 @@ from backend.test_opendrive_loads import MAP, SHA
 
 
 def stream_presets():
-    path = Path(__file__).with_name("bootstrap.py")
+    path = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
     tree = ast.parse(path.read_text(encoding="utf-8-sig"))
     node = next(n for n in tree.body if isinstance(n, ast.AnnAssign)
                 and isinstance(n.target, ast.Name) and n.target.id == "STREAM_PRESETS")
@@ -30,7 +30,7 @@ def stream_presets():
 
 
 def load(names, ns):
-    path = Path(__file__).with_name("bootstrap.py")
+    path = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
     tree = ast.parse(path.read_text(encoding="utf-8-sig"))
     nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
     for node in nodes:

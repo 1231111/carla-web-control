@@ -26,7 +26,7 @@ from backend.infrastructure.serialized_json import json_response
 
 
 def load_lidar_functions():
-    source = Path(__file__).with_name("bootstrap.py")
+    source = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
     module = ast.parse(source.read_text(encoding="utf-8-sig"), filename=str(source))
     selected = []
     for node in module.body:

@@ -49,7 +49,7 @@ class EgoCreation(TestCase):
                    "checkpoint_session": lambda: None, "spawn_camera": self.camera,
                    "sensor_listener_state": sensor_listener_state,
                    "sensor_blueprint_id": lambda k: "sensor.other." + k}
-        load_functions(Path(__file__).with_name("bootstrap.py"),
+        load_functions((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py"),
                        {"rollback_ego_spawn", "read_ego_spawn_state"}, self.ns)
         self.deps = NS(mutation_gate=self.gate, get_ego_vehicle=lambda: self.state.ego,
             current_world=lambda: self.state.world, set_ego_vehicle=self.set_ego,
@@ -129,7 +129,7 @@ class EgoCreation(TestCase):
         self.state.stream_config = {"width": 1280, "height": 720, "fps": 20, "fov": 86}
         checkpoint = SessionCheckpoint(str(root / "session-resume.json"), can_publish=api.spawn_is_settled)
         self.ns.update(_launcher_checkpoint=checkpoint, logger=Mock())
-        load_functions(Path(__file__).with_name("bootstrap.py"), {"checkpoint_session"}, self.ns)
+        load_functions((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py"), {"checkpoint_session"}, self.ns)
         self.deps.checkpoint_session = self.ns["checkpoint_session"]
 
         def camera(attached):

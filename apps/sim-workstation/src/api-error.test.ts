@@ -1,11 +1,53 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from './api'
+import { fakeExportJob } from './test-helpers'
 
 const response = (value: unknown, status = 200) => new Response(JSON.stringify(value), {
   status, headers: { 'Content-Type': 'application/json' },
 })
 const offline = () => response({ code: 503, reason: 'management_service_unavailable', message: 'proxy transport failed', data: null }, 503)
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+describe('数据中心导出附件与作业信封', () => {
+  const job = fakeExportJob({ format: 'json', fileName: 'fallback.json', mediaType: 'application/json' })
+
+  it('成功 JSON 附件按原内容和响应文件名下载并释放对象 URL', async () => {
+    const content = JSON.stringify({ format: 'aw-hil-data-export', runs: [] })
+    const res = new Response(content, { headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': 'Attachment; filename="data-export.json"',
+    } })
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    const create = vi.fn((_blob: Blob) => 'blob:test-export'), revoke = vi.fn()
+    vi.stubGlobal('URL', class extends URL {
+      static createObjectURL = create
+      static revokeObjectURL = revoke
+    })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    await api.downloadExport(job)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(await create.mock.calls[0][0].text()).toBe(content)
+    expect(click).toHaveBeenCalledTimes(1)
+    const link = click.mock.instances[0] as unknown as HTMLAnchorElement
+    expect(link.download).toBe('data-export.json')
+    expect(link.href).toBe('blob:test-export')
+    expect(link.isConnected).toBe(false)
+    expect(revoke).toHaveBeenCalledWith('blob:test-export')
+  })
+
+  it.each([
+    [200, '', { data: { reason: '缺少原始证据' } }, '导出失败：缺少原始证据'],
+    [200, 'inline; filename="attachment.json"', { data: null }, '导出未就绪'],
+    [403, 'attachment; filename="denied.json"', { message: '无权读取' }, '无权读取'],
+  ] as const)('不下载作业信封或错误响应，保留提示 %s %s', async (status, disposition, body, message) => {
+    const res = response(body, status)
+    if (disposition) res.headers.set('Content-Disposition', disposition)
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res))
+    const blob = vi.spyOn(res, 'blob')
+    await expect(api.downloadExport(job)).rejects.toThrow(message)
+    expect(blob).not.toHaveBeenCalled()
+  })
+})
 
 describe('管理API错误分类与显式恢复', () => {
   it.each([

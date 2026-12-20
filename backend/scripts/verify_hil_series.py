@@ -48,7 +48,7 @@ def _write(path, data):
 
 def _fingerprint():
     digest = hashlib.sha256()
-    for folder in ("backend", "services/platform-api/app"):
+    for folder in ("backend", "services/simulation-service", "cluster_runtime", "services/platform-api/app"):
         for path in sorted((ROOT / folder).rglob("*.py")):
             if path.name.startswith("test_") or any(p in {".venv", "__pycache__"} for p in path.parts):
                 continue

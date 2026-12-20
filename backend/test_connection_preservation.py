@@ -17,7 +17,7 @@ from backend.shared.config import require_carla_version
 
 
 def load_functions(namespace):
-    source = Path(__file__).with_name("bootstrap.py")
+    source = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
     tree = ast.parse(source.read_text(encoding="utf-8-sig"), filename=str(source))
     selected = [node for node in tree.body if isinstance(node, ast.FunctionDef)
                 and node.name in {"connect", "connect_sync"}]

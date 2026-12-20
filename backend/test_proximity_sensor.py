@@ -391,7 +391,7 @@ class BoundedPoolTests(unittest.TestCase):
 class ProximityProcessIsolationTests(unittest.TestCase):
     def setUp(self):
         self.workers = []
-        self.worker_script = Path(__file__).parent / "infrastructure" / "carla" / "proximity_worker.py"
+        self.worker_script = Path(__file__).resolve().parents[1] / "services/simulation-service/infrastructure/carla/proximity_worker.py"
 
     def tearDown(self):
         for worker in self.workers:

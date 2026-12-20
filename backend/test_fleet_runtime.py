@@ -243,6 +243,17 @@ class FleetRuntimeTests(TestCase):
         self.assertFalse(self.http("readiness")[1]["ready"])
         self.assertFalse(self.world.writes)
 
+    def test_cluster_rejects_bsm_injection_before_world_or_archive_changes(self):
+        cfg = self.snapshot["executionConfig"]
+        cfg["bsm"] = {"kind": "conflict", "vutId": "V2", "step": 3, "value": 0}
+        self.snapshot["sha256"] = runtime.digest({k: v for k, v in self.snapshot.items() if k != "sha256"})
+        with patch.dict(os.environ, {"AW_CLOUD_URL": "https://i1.example.test:18102"}):
+            with self.assertRaisesRegex(ValueError, "forbids BSM injection"):
+                self.engine.start(self.run_id, self.snapshot)
+        self.assertFalse(self.world.writes)
+        self.assertFalse((self.root / self.run_id).exists())
+        self.assertFalse(self.engine.gate.snapshot()["owned"])
+
     def test_cloud_health_refuses_production_remote_and_reused_credentials_without_network(self):
         env = {"AW_CLOUD_MODE": "isolated", "AW_CLOUD_URL": "http://127.0.0.1:18085",
                **{"AW_CLOUD_" + k + "_KEY": secrets.token_hex(20) for k in ("ADMIN", "TEST", "V1", "V2", "V3", "V4")}}

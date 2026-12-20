@@ -1,0 +1,100 @@
+{
+  "version": "1.2.59",
+  "productionAccepted": false,
+  "onSiteDeployment": false,
+  "repositories": [
+    {
+      "host": "S1",
+      "repository": "https://github.com/1231111/aw-hil-simulation",
+      "private": true,
+      "branch": "main",
+      "commit": "007ffde163b480427a2ce09541d04f7f1d9e2f4b",
+      "actionsRun": 50671304460,
+      "conclusion": "success",
+      "localArtifacts": [
+        {
+          "file": "platform-api.zip",
+          "bytes": 280524,
+          "sha256": "73ab9de6ed406f4ad1b5d308f0f8b53688a99bd3151d3c07ba247a5baefe7d3d"
+        },
+        {
+          "file": "simulation-service.zip",
+          "bytes": 352255,
+          "sha256": "0c6798741dc2451a6cda012e584b6ba6e2835ddb216a3d70b0a6cbcbaf36a8d9"
+        },
+        {
+          "file": "workstation.zip",
+          "bytes": 7496948,
+          "sha256": "5a1cac4a12ee6806977d4520bf20e7fe043cc2511cdf171c02a5b0bc924832cb"
+        }
+      ]
+    },
+    {
+      "host": "I1",
+      "repository": "https://github.com/1231111/aw-hil-algorithm",
+      "private": true,
+      "branch": "main",
+      "commit": "617a866fb9fb603cec9e78c8e43526fe332a239a",
+      "actionsRun": 50671472525,
+      "conclusion": "success",
+      "localArtifacts": [
+        {
+          "file": "algorithm-service.zip",
+          "bytes": 36788756,
+          "sha256": "98a0f00b77472a4756f740e10ac1135a3b2b898fecad152aa1630172df1b8889"
+        },
+        {
+          "file": "cloud-control-service.zip",
+          "bytes": 17189,
+          "sha256": "b9d363b7403dac601467e8e5a098e7456c9db2df9308f7c975799db83413cd3c"
+        }
+      ]
+    },
+    {
+      "host": "C1",
+      "repository": "https://github.com/1231111/aw-hil-cache",
+      "private": true,
+      "branch": "main",
+      "commit": "53a477997c1f458a9d8463df5df11c0dd3ce51cc",
+      "actionsRun": 50671003216,
+      "conclusion": "success",
+      "localArtifacts": [
+        {
+          "file": "ingestion-service.zip",
+          "bytes": 21931,
+          "sha256": "e2f142a76ff344eb15e8746044f98a1801088d9c57db71fb5824c709c44078a3"
+        },
+        {
+          "file": "replay-service.zip",
+          "bytes": 13055,
+          "sha256": "ab661a0fe36436d0a08c871b23cb492b9ba034a6c01040ea642ed624230d6bb2"
+        },
+        {
+          "file": "replication-service.zip",
+          "bytes": 13070,
+          "sha256": "d0baaa84125bdf54c146ecdcc44fafff68fd0f25f24e088b5dfa5e03f2500220"
+        }
+      ]
+    },
+    {
+      "host": "L1",
+      "repository": "https://github.com/1231111/aw-hil-archive",
+      "private": true,
+      "branch": "main",
+      "commit": "9d969574f2caf993c6a90db9ca4d7bc983ba3f76",
+      "actionsRun": 50671002625,
+      "conclusion": "success",
+      "localArtifacts": [
+        {
+          "file": "archive-service.zip",
+          "bytes": 19014,
+          "sha256": "4a57e3439d25e30584b727b22b8730421e55ea72706c01090a5cc926f936cd09"
+        }
+      ]
+    }
+  ],
+  "workstationTests": 1131,
+  "pythonTargetedTests": 73,
+  "extractedLoopbackMTLS": 6,
+  "tlsLogSha256": "8ccd52c15b904ac2409efe6b8a9cb4bad35e274b4cff3be8495d9654c297ba13"
+}

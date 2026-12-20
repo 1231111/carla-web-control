@@ -26,7 +26,7 @@ def pose(x=0, y=0, z=0, pitch=0, yaw=0, roll=0):
 
 
 def load_functions(namespace):
-    path = Path(__file__).with_name("bootstrap.py")
+    path = (Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py")
     tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
     names = {"actor_snapshot", "truth_frame_snapshot", "truth_frame_metadata", "truth_actor_snapshot",
              "camera_geometry_snapshot", "actor_box_geometry", "actor_box_size", "detection_snapshot",

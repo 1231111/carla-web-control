@@ -47,7 +47,7 @@ def ack(reply, failed=None):
     return {"frame": reply["frame"], "messages": batch}
 
 
-async def request(app, op="", body=None, *, key=ADMIN, run="r", peer="127.0.0.1", headers=()):
+async def request(app, op="", body=None, *, key=ADMIN, run="r", peer="127.0.0.1", headers=(), scheme="http"):
     path = "/health" if op == "health" else "/v1/runs/" + run + ("/" + op if op else "")
     payload = body if isinstance(body, bytes) else json.dumps(body).encode()
     sent = []
@@ -59,7 +59,7 @@ async def request(app, op="", body=None, *, key=ADMIN, run="r", peer="127.0.0.1"
         sent.append(data)
 
     await app({"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1",
-               "method": "GET" if body is None else "POST", "scheme": "http", "path": path,
+               "method": "GET" if body is None else "POST", "scheme": scheme, "path": path,
                "raw_path": path.encode(), "query_string": b"", "client": (peer, 8000),
                "headers": [(b"content-type", b"application/json"),
                            (b"authorization", ("Bearer " + key).encode()), *headers]}, receive, send)
@@ -106,6 +106,24 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(wait["commands"][1]["routeOffsetM"], 0)
         self.assertEqual(wait["commands"][1]["targetSpeedMps"], 0)
         self.assertEqual(wait["commands"][0]["action"], "proceed")
+
+    async def test_cluster_only_accepts_direct_https_and_authenticated_non_test_requests(self):
+        with self.assertRaises(ValueError):
+            create_app(self.cfg, cluster=True)
+        cfg = replace(self.cfg, mode="production", test_key="", data_dir=self.cfg.data_dir / "cluster")
+        app = create_app(cfg, cluster=True)
+        await self.enterAsyncContext(app.router.lifespan_context(app))
+        tls = {"scheme": "https", "peer": "192.0.2.2"}
+        status, health = await request(app, "health", **tls)
+        self.assertEqual((status, health["mode"], health["productionAccepted"]), (200, "production", False))
+        for change, code in [({"scheme": "http"}, 403), ({"key": TEST}, 401), ({"key": ""}, 401),
+                             ({"headers": [(b"forwarded", b"proto=https")]}, 403),
+                             ({"headers": [(b"x-forwarded-for", b"127.0.0.1")]}, 403),
+                             ({"headers": [(b"authorization", b"Bearer duplicate")]}, 401)]:
+            self.assertEqual((await request(app, "health", **(tls | change)))[0], code)
+            self.assertEqual((await request(app, "schedule", schedule(), **(tls | change)))[0], code)
+        self.assertEqual((await request(app, "inject", {}, **tls))[0], 403)
+        self.assertEqual((await request(app, "schedule", schedule(), run="other", **tls))[0], 401)
 
     async def test_independent_hmac_strict_schema_and_cross_run(self):
         self.assertEqual((await request(self.app, "schedule", schedule(), key=TEST))[0], 401)

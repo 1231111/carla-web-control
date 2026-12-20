@@ -36,7 +36,9 @@ function telemetryFixture() {
   } };
 }
 function statusFixture() {
-  return { connected: true, current_map: 'Town10HD_Opt', maps: ['Town10HD_Opt'],
+  return { connected: true, world_id: 'telemetry-a', current_map: 'Town10HD_Opt', maps: ['Town10HD_Opt'],
+    connection_health: { world_id: 'telemetry-a', status: 'healthy', connected: true, transport_open: true,
+      last_rpc_ok: true, consecutive_failures: 0, rpc_observation_sequence: 1, rpc_age_ms: 15, frame_age_ms: 15 },
     phase: '隔离传感器界面测试', camera_online: false, has_frame: false,
     frame_id: 300, simulation_time: 15,
     ego: { id: 99, type: 'vehicle.tesla.model3', location: { x: 100, y: -6, z: 0 },
@@ -97,12 +99,13 @@ async function setup(context) {
 async function layout(page) {
   return page.evaluate(() => {
     const rect = selector => {
-      const element = document.querySelector(selector), box = element?.getBoundingClientRect();
-      return box ? { x: box.x, y: box.y, width: box.width, height: box.height, bottom: box.bottom } : null;
+      const box = document.querySelector(selector).getBoundingClientRect();
+      return { x: box.x, y: box.y, width: box.width, height: box.height, bottom: box.bottom };
     };
     return { viewport: { width: innerWidth, height: innerHeight },
       document: { width: document.documentElement.scrollWidth, height: document.documentElement.scrollHeight },
-      stage: rect('.dual-stage'), panel: rect('.sensor-telemetry-panel'), footer: rect('.bottombar') };
+      workspace: rect('.app'), stage: rect('.dual-stage'), panel: rect('.sensor-telemetry-panel'),
+      legacyFooters: document.querySelectorAll('.bottombar').length };
   });
 }
 
@@ -137,14 +140,20 @@ async function main() {
       assert.equal(metrics.document.height, viewport.height, 'no vertical document overflow');
       assert.ok(metrics.stage.height > metrics.panel.height, 'dual views remain the largest region');
       assert.ok(metrics.panel.height <= viewport.height * 0.34, 'sensor panel stays compact');
-      assert.ok(metrics.footer.bottom <= viewport.height + 1, 'footer remains visible');
+      assert.equal(metrics.legacyFooters, 0, 'retired bottom bar stays absent');
+      assert.ok(Math.abs(metrics.stage.bottom - metrics.panel.y) <= 1, 'panel starts at the dual-stage boundary');
+      assert.ok(Math.abs(metrics.workspace.bottom - viewport.height) <= 1);
+      assert.ok(Math.abs(metrics.panel.bottom - metrics.workspace.bottom) <= 1, 'panel fits the usable lower edge');
       const cards = await panel.locator('[data-sensor]').evaluateAll(elements => elements.map(element => {
-        const box = element.getBoundingClientRect(); return { width: box.width, x: box.x, right: box.right, bottom: box.bottom,
+        const box = element.getBoundingClientRect(); return { width: box.width, x: box.x, y: box.y, right: box.right, bottom: box.bottom,
           clippedX: element.scrollWidth > element.clientWidth + 1,
           bodyClippedY: element.querySelector('.sensor-card-body').scrollHeight > element.querySelector('.sensor-card-body').clientHeight + 1 };
       }));
       assert.ok(cards.every(card => card.width > 100 && card.x >= 0 && card.right <= viewport.width + 1), 'cards remain in viewport');
-      assert.ok(cards.every(card => !card.bodyClippedY), 'sensor values and histogram labels remain vertically visible');
+      assert.equal(cards.length, 6);
+      assert.ok(cards.every((card, i) => card.y >= metrics.panel.y && card.bottom <= metrics.panel.bottom + 1 &&
+        (!i || cards[i - 1].right <= card.x) && !card.clippedX && !card.bodyClippedY), 'six non-overlapping, unclipped cards');
+      assert.equal(await panel.locator('.sensor-histogram svg rect').count(), 16);
       const histogramBounds = await panel.locator('.sensor-histogram').evaluate(element => {
         const caption = element.querySelector('div').getBoundingClientRect();
         const body = element.closest('.sensor-card-body').getBoundingClientRect();
@@ -154,7 +163,7 @@ async function main() {
         'full distance histogram caption remains inside the visible card body');
       await page.screenshot({ path: path.join(output, `sensor-panel-${viewport.width}x${viewport.height}-fixture.png`) });
       if (viewport.width === 1920) {
-        await panel.locator('h2').evaluate(element => { element.dataset.originalTitle = element.textContent; element.textContent = '隔离测试数据 · 传感器数据与事件时间轴'; });
+        await panel.locator('h2').evaluate(element => { element.dataset.originalTitle = element.textContent; element.textContent = '隔离测试数据 · 传感器数据'; });
         await panel.screenshot({ path: path.join(output, 'sensor-panel-closeup-fixture.png') });
         await panel.locator('h2').evaluate(element => { element.textContent = element.dataset.originalTitle; });
       }
@@ -165,8 +174,11 @@ async function main() {
     await panel.getByRole('button', { name: '收起', exact: true }).click();
     const collapsed = await layout(page);
     assert.ok(collapsed.stage.height > expanded + 100, 'collapse gives space back to views');
+    assert.equal(await panel.locator('[data-sensor]').count(), 0);
     await page.screenshot({ path: path.join(output, 'sensor-panel-collapsed-fixture.png') });
     await panel.getByRole('button', { name: '展开', exact: true }).click();
+    assert.equal(await panel.locator('[data-sensor]').count(), 6);
+    assert.equal((await layout(page)).stage.height, expanded);
     results.push({ check: 'panel collapses and restores view space, then expands without reconnecting or fetching telemetry', passed: true });
     const gnss = panel.locator('[data-sensor="gnss"]'), imu = panel.locator('[data-sensor="imu"]');
     assert.match(await gnss.innerText(), /0\.0/);
@@ -181,11 +193,12 @@ async function main() {
     // Deliberately carry old values in a disabled row: the UI must hide them.
     swapped.sensor_telemetry.sensors.imu = sensor('disabled', { accelerometer_mps2: { x: 88, y: 88, z: 88 } }, {}, { received_at: null, message: '传感器未启用' });
     state.push(swapped);
-    await radar.getByText('等待数据', { exact: false }).waitFor();
+    await panel.locator('[data-sensor="radar"][data-status="waiting"]').waitFor();
+    assert.match(await radar.getAttribute('title'), /等待数据/);
     assert.doesNotMatch(await radar.innerText(), /34\.2/);
-    assert.match(await imu.innerText(), /已关闭/);
+    assert.match(await imu.getAttribute('title'), /已关闭/);
     assert.doesNotMatch(await imu.innerText(), /88/);
-    assert.match(await panel.locator('[data-sensor="ultrasonic"]').innerText(), /未接入/);
+    assert.match(await panel.locator('[data-sensor="ultrasonic"]').getAttribute('title'), /未接入/);
     results.push({ check: 'source replacement clears old Radar targets; disabled and unsupported sensors stay explicit', passed: true });
 
     const stale = structuredClone(state.value);
@@ -194,47 +207,74 @@ async function main() {
       { received_at: Date.now() / 1000 - 5, age_ms: 5000, message: '超过 3 秒未收到新测量' });
     state.push(stale);
     await panel.locator('[data-sensor="camera"][data-status="stale"]').waitFor();
-    assert.match(await panel.locator('[data-sensor="camera"]').innerText(), /已停止更新/);
+    assert.match(await panel.locator('[data-sensor="camera"]').getAttribute('title'), /已停止更新/);
     results.push({ check: 'stale measurement is visibly labelled and cannot remain live', passed: true });
 
     const almostStale = statusFixture();
-    almostStale.sensor_telemetry.sensors.camera.age_ms = 1400;
+    almostStale.sensor_telemetry.sensors.camera.age_ms = 100;
     state.push(almostStale);
     await panel.locator('[data-sensor="camera"][data-status="live"]').waitFor();
+    await panel.locator('[data-sensor="camera"][data-status="delayed"]').waitFor({ timeout: 600 });
+    await panel.locator('[data-sensor="camera"][data-status="stale"]').waitFor({ timeout: 1800 });
+    const edge = statusFixture();
+    edge.sensor_telemetry.sensors.camera.age_ms = 1400;
+    state.push(edge);
+    await panel.locator('[data-sensor="camera"][data-status="delayed"]').waitFor({ timeout: 600 });
     await panel.locator('[data-sensor="camera"][data-status="stale"]').waitFor({ timeout: 1800 });
     results.push({ check: 'local elapsed-time timer marks a frozen live snapshot stale without another backend message', passed: true });
 
     const fault = structuredClone(state.value);
     fault.sensor_telemetry.sensors.gnss = sensor('fault', {}, {}, { message: '隔离测试：GNSS 回调错误' });
     state.push(fault);
-    await gnss.getByText('故障', { exact: false }).waitFor();
-    results.push({ check: 'callback error is explicit and missing values are not rendered as zeros', passed: true });
+    await panel.locator('[data-sensor="gnss"][data-status="fault"]').waitFor();
+    assert.match(await gnss.getAttribute('title'), /传感器故障/);
+    assert.doesNotMatch(await gnss.innerText(), /0\.000000/);
+    results.push({ check: 'callback error is explicit and new-source missing values are not rendered as zeros', passed: true });
 
     const disconnected = structuredClone(state.value); disconnected.connected = false; disconnected.ego = null;
+    disconnected.connection_health = { ...disconnected.connection_health, transport_open: false, connected: false,
+      status: 'disconnected', consecutive_failures: 3, last_rpc_ok: false, rpc_observation_sequence: 4 };
     state.push(disconnected);
     await page.locator('.topbar-status .conn.offline').waitFor();
     assert.equal(await panel.locator('[data-status="live"]').count(), 0);
     assert.doesNotMatch(await gnss.innerText(), /0\.000000/);
-    results.push({ check: 'disconnect invalidates live labels and old measurements across the panel', passed: true });
+    assert.equal(await panel.locator('[data-status="not_connected"]').count(), 6);
+    results.push({ check: 'disconnect invalidates live labels and detached-ego measurements across the panel', passed: true });
 
-    const missing = statusFixture(); delete missing.sensor_telemetry; state.push(missing);
-    await wait(100);
+    // Recover on this same socket first. A reload alone would clear the sensor
+    // cache and miss readings resurrected by an unrelated healthy RPC sample.
+    const missing = statusFixture(); delete missing.sensor_telemetry;
+    missing.connection_health.rpc_observation_sequence = 5;
+    const socketCount = state.sockets.length;
+    state.push(missing);
+    await page.locator('.topbar-status .conn.online[title*="观测序号 5"]').waitFor();
+    assert.equal(state.sockets.length, socketCount);
+    assert.equal(await panel.locator('[data-status="live"]').count(), 0);
     assert.doesNotMatch(await panel.innerText(), /126,842|34\.2/);
-    results.push({ check: 'older backend without telemetry is explicit and does not synthesize measurements', passed: true });
+    results.push({ check: 'healthy RPC recovery on the original socket cannot revive detached sensor readings without new telemetry', passed: true });
 
-    state.push(statusFixture()); await wait(100);
-    const timeline = panel.locator('[data-testid="sensor-event-timeline"]');
-    assert.equal(await timeline.locator('li').count(), 3, 'duplicate event IDs are shown only once');
-    assert.deepEqual(await timeline.locator('time').allTextContents(), ['17:04:01', '17:04:02', '17:04:03'], 'events are in timestamp order');
-    await timeline.getByRole('button', { name: '展开事件详情' }).click();
-    assert.match(await timeline.getAttribute('class'), /is-expanded/);
-    assert.match(await timeline.innerText(), /测试事件：安全状态已记录/);
-    await page.screenshot({ path: path.join(output, 'sensor-event-details-fixture.png') });
-    await timeline.getByRole('button', { name: '收起事件详情' }).click();
-    results.push({ check: 'event timeline reuses supplied time/category/message, sorts and deduplicates records, and expands details', passed: true });
+    // Also check a clean first load from a legacy backend with no telemetry.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await panel.getByText('等待后端遥测').waitFor();
+    assert.equal(await panel.locator('[data-status="live"]').count(), 0);
+    assert.doesNotMatch(await panel.innerText(), /126,842|34\.2/);
+    results.push({ check: 'first load from an older backend without telemetry is explicit and does not synthesize measurements', passed: true });
+
+    state.push(statusFixture()); await panel.getByText('126,842').waitFor();
+    // §31 retires the event strip. Check its surviving data contract and
+    // exercise the actual compact/expanded sensor detail surface separately.
+    const { normalizeEvents } = await import(pathToFileURL(path.join(root, 'src/modules/simulation/telemetry/telemetry.mjs')).href);
+    const events = normalizeEvents(state.value.platform.events);
+    assert.equal(events.length, 3, 'duplicate event IDs are shown only once');
+    assert.deepEqual(events.map(row => row.shortTime), ['17:04:01', '17:04:02', '17:04:03']);
+    assert.equal(events[1].category, '安全');
+    assert.equal(events[1].message, '测试事件：安全状态已记录');
+    assert.equal(await page.locator('.sensor-event-timeline,[data-testid="sensor-event-timeline"]').count(), 0);
+    results.push({ check: 'retired event strip stays absent; event normalization preserves timestamp order, deduplicated IDs, categories and details', passed: true });
     const emptyEvents = statusFixture(); emptyEvents.platform.events = []; state.push(emptyEvents);
-    await timeline.getByText('暂无运行事件').waitFor();
-    results.push({ check: 'empty timeline remains empty and never creates reference-image events', passed: true });
+    assert.deepEqual(normalizeEvents(emptyEvents.platform.events), []);
+    assert.doesNotMatch(await panel.innerText(), /测试事件/);
+    results.push({ check: 'empty event input stays empty without synthesizing messages', passed: true });
 
     state.push(statusFixture()); await wait(50);
     assert.equal(state.calls.filter(call => call.path === '/api/sensors/telemetry').length, 0, 'no telemetry polling is added');

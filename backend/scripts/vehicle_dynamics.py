@@ -72,9 +72,9 @@ def write(path, data):
 
 
 def _code_digest():
-    files = [*HERE.glob("dynamics_*.py"), Path(__file__), HERE / "actuator_models.py",
+    files = [*HERE.glob("dynamics_*.py"), Path(__file__), HERE.parents[1] / "services/simulation-service/application/runtime/actuator_models.py",
              HERE / "verify_world_dynamics.py", HERE / "vehicle_physics_profile.py",
-             HERE.parent / "application/runtime/brake_pad.py",
+             HERE.parents[1] / "services/simulation-service/application/runtime/brake_pad.py",
              HERE.parents[1] / "services/platform-api/app/vehicle_physics.py"]
     return digest(encoded({f.name: digest(f.read_bytes().replace(b"\r\n", b"\n")) for f in files}))
 

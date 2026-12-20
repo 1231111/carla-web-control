@@ -11,7 +11,7 @@ export default function LidarViewport({ connected, actors = EMPTY_ACTORS, ego = 
   const settingsRef = useRef({ color: 'height', range: 80 });
   const [color, setColor] = useState('height');
   const [range, setRange] = useState(80);
-  const [size, setSize] = useState(1.6);
+  const [size, setSize] = useState(2.0);
   const [meta, setMeta] = useState({ count: 0, frame: null, intensity: false });
   const [feed, setFeed] = useState({ state: 'waiting', message: '等待 仿真引擎 点云', received: 0 });
   const [error, setError] = useState('');

@@ -3,15 +3,19 @@ import asyncio
 from contextlib import nullcontext
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import secrets
 import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as NS
 from unittest import TestCase
+from unittest.mock import patch
 from uuid import uuid4
 
 from backend.application.runtime.cloud_fleet import CloudClient, CloudFleet, validate_config
+from backend.application.runtime import cloud_fleet_client as transport
+from backend.application.runtime.fleet_runtime import cloud_health
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "services/cloud-control-service"))
 from aw_cloud_control.api import create_app
@@ -21,7 +25,8 @@ from aw_cloud_control.service import ControlService
 
 class Transport:
     """Deliver the exact client HTTP request to the shipped ASGI endpoint in process."""
-    def __init__(self, app):
+    def __init__(self, app, *, scheme="http"):
+        self.scheme = scheme
         self.app, self.calls, self.override = app, [], None
 
     def request(self, method, path, body, headers):
@@ -33,7 +38,7 @@ class Transport:
             self.raw.append(message)
         asyncio.run(self.app({"type": "http", "method": method, "path": path, "query_string": b"",
             "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
-            "scheme": "http", "client": ("127.0.0.1", 100)}, receive, send))
+            "scheme": self.scheme, "client": ("127.0.0.1" if self.scheme == "http" else "192.0.2.2", 100)}, receive, send))
 
     def getresponse(self):
         body = self.raw[1]["body"]
@@ -140,6 +145,56 @@ class CloudFleetTests(TestCase):
         self.config = {"cloudVersion": CLOUD, "policyVersion": POLICY, "steps": 12,
             "blueprints": ["vehicle.tesla.model3", "vehicle.nissan.patrol"] * 2, "injection": None}
         self.owned = True
+
+    def cluster_env(self):
+        env = {**self.environment, "AW_CLOUD_URL": "https://i1.example.test:18102",
+               "AW_HIL_CLOUD_CA_FILE": "ca", "AW_HIL_CLOUD_CERT_FILE": "cert", "AW_HIL_CLOUD_KEY_FILE": "key"}
+        del env["AW_CLOUD_TEST_KEY"]
+        return env
+
+    def test_cluster_identity_health_signed_schedule_and_ack_without_injection(self):
+        env = self.cluster_env()
+        cfg = Settings(Path(self.enterContext(TemporaryDirectory())), "production", env["AW_CLOUD_ADMIN_KEY"],
+                       {v: env[f"AW_CLOUD_{v}_KEY"] for v in VUTS})
+        control = self.enterContext(ControlService(cfg).running())
+        wire = Transport(create_app(service=control, cluster=True), scheme="https")
+        with patch.object(transport.ssl, "create_default_context") as tls, \
+                patch.object(transport, "HTTPSConnection", return_value=wire) as https, \
+                patch.dict(os.environ, env, clear=True):
+            cloud_health()
+            https.assert_called_once_with("i1.example.test", 18102, timeout=2., context=tls.return_value)
+            run = str(uuid4())
+            client = CloudClient(run)
+            self.addCleanup(client.close)
+            https.assert_called_with("i1.example.test", 18102, timeout=3, context=tls.return_value)
+            tls.assert_called_with(cafile="ca")
+            tls.return_value.load_cert_chain.assert_called_with("cert", "key")
+            client.verify()
+            with self.assertRaises(ValueError):
+                client.schedule(100, 1050, [], {"kind": "conflict"})
+            messages = [{"vutId": v, "frame": 100, "timestampMs": 1050, "seq": 1,
+                         "x": i * 30, "y": 1., "speedMps": 0., "yawDeg": 0} for i, v in enumerate(VUTS)]
+            result = client.schedule(100, 1050, messages, None)
+            self.assertIsNone(result["injection"])
+            acks = [{k: cmd[k] for k in ("vutId", "frame", "commandId")} | {"applied": True, "speedMps": 0.}
+                    for cmd in result["commands"]]
+            client.acknowledge(100, acks)
+            self.assertEqual(wire.calls, ["/health", "/health", f"/v1/runs/{run}/schedule", f"/v1/runs/{run}/ack"])
+            wire.override = lambda path, body: {**body, "mode": "isolated"}
+            with self.assertRaises(RuntimeError):
+                client.verify()
+
+    def test_cluster_incomplete_tls_or_injector_credentials_fail_closed(self):
+        env = self.cluster_env()
+        with patch.object(transport, "HTTPSConnection") as https, patch.object(transport, "HTTPConnection") as http:
+            for change in ({"AW_CLOUD_URL": "http://127.0.0.1:18085"}, {"AW_CLOUD_URL": "http://i1:18102"},
+                           {"AW_CLOUD_MODE": "production"}, {"AW_CLOUD_TEST_KEY": "x" * 32},
+                           {"AW_HIL_FLEET_KEY": env["AW_CLOUD_ADMIN_KEY"]},
+                           *({key: ""} for key in transport.TLS_SETTINGS)):
+                with self.subTest(change=list(change)), self.assertRaises(ValueError):
+                    CloudClient(str(uuid4()), env={**env, **change})
+            https.assert_not_called()
+            http.assert_not_called()
 
     def make(self, plan=None, *, apply_batch=None):
         self.run_id = str(uuid4())

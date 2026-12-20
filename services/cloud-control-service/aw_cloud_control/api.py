@@ -41,18 +41,21 @@ async def decode_body(request):
         raise HTTPException(400, "invalid_json") from exc
 
 
-def local_peer(request):
-    if any(h in {"forwarded", "via", "x-real-ip"} or h.startswith("x-forwarded-") for h in request.headers):
-        return False
+def direct_peer(request):
+    if any(h in {"forwarded", "via", "x-real-ip", "x-client-cert", "x-ssl-client-cert"}
+           or h.startswith("x-forwarded-") for h in request.headers):
+        return None
     try:
-        return request.client and ipaddress.ip_address(request.client.host).is_loopback
+        return request.client and ipaddress.ip_address(request.client.host)
     except ValueError:
-        return False
+        return None
 
 
-def create_app(settings=None, *, service=None):
+def create_app(settings=None, *, service=None, cluster=False):
     control = service or ControlService(settings or Settings.load())
     cfg = control.settings
+    if cluster and (cfg.mode != "production" or cfg.test_key):
+        raise ValueError("Cross-host cloud control forbids isolated mode and injector credentials")
 
     async def watchdog():
         try:
@@ -78,8 +81,19 @@ def create_app(settings=None, *, service=None):
     app = FastAPI(title="AW-HIL Cloud Control", lifespan=lifespan, docs_url=None,
                   redoc_url=None, openapi_url=None, redirect_slashes=False)
 
+    def authorize(request, key):
+        if cluster:
+            # The cluster entry point requires a client certificate at the TLS
+            # listener and disables proxy headers. Never infer HTTPS from headers.
+            check(request.scope.get("scheme") == "https" and direct_peer(request), "direct_tls_required", 403)
+        credentials = request.headers.getlist("authorization")
+        check(len(credentials) == 1 and hmac.compare_digest(credentials[0].encode("latin1"),
+                                                           b"Bearer " + key.encode()), "unauthorized", 401)
+
     @app.get("/health")
-    async def health():
+    async def health(request: Request):
+        if cluster:
+            authorize(request, cfg.admin_key)
         check(control.ready and not control.journal.failed, "audit_unavailable", 503)
         return {"status": "ok", "mode": cfg.mode, "cloudVersion": CLOUD,
                 "policyVersion": POLICY, "productionAccepted": False}
@@ -88,11 +102,9 @@ def create_app(settings=None, *, service=None):
         check(re.fullmatch(r"[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,127}", run_id), "invalid_run_id")
         injection = operation == "inject"
         if injection:
-            check(cfg.mode == "isolated" and local_peer(request), "injection_disabled", 403)
-        key = cfg.test_key if injection else cfg.admin_key
-        credentials = request.headers.getlist("authorization")
-        check(len(credentials) == 1 and hmac.compare_digest(credentials[0].encode("latin1"),
-                                                           b"Bearer " + key.encode()), "unauthorized", 401)
+            peer = direct_peer(request)
+            check(not cluster and cfg.mode == "isolated" and peer and peer.is_loopback, "injection_disabled", 403)
+        authorize(request, cfg.test_key if injection else cfg.admin_key)
         check(control.ready and not control.journal.failed, "audit_unavailable", 503)
         body = None if operation == "query" else await decode_body(request)
         try:

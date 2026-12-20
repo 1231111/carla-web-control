@@ -97,7 +97,7 @@ class LidarMountingTests(unittest.TestCase):
                 self.configured.append((sensor_type, deepcopy(config))),
             "spawn_camera": lambda **_kwargs: self.fail("mount helper must not rebuild camera"),
         })
-        load_functions(Path(__file__).with_name("bootstrap.py"), {
+        load_functions((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py"), {
             "apply_sensor_configuration", "reattach_runtime_sensors",
             "cleanup_actor", "cleanup_sensor_actor", "cleanup_sensor_actors",
         }, self.ns)
@@ -210,7 +210,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
               "_receipt_lock": threading.Lock(), "_receipts": {}, "_publish": lambda _: None,
               "_empty_world": lambda *_: ({"connectedAt": 100}, blueprint, [1]),
               "_read_spawn": lambda deps, world, before, ego, model: ({"id": ego.id}, {})}
-        load_functions(Path(__file__).parent / "interfaces/http/task_controller.py",
+        load_functions(Path(__file__).resolve().parents[1] / "services/simulation-service/interfaces/http/task_controller.py",
                        {"spawn_in_empty_world", "_spawn_transaction"}, ns)
         create = ns["spawn_in_empty_world"]
         request = SimpleNamespace(expected_world_id="123", operation_id="op")
@@ -272,7 +272,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
             "require_task_controller_dependencies": lambda: deps, "time": time,
             "require_settled_spawn": lambda _world: None,
         }
-        load_functions(Path(__file__).parent / "interfaces/http/task_controller.py", {"spawn_ego_vehicle"}, ns)
+        load_functions(Path(__file__).resolve().parents[1] / "services/simulation-service/interfaces/http/task_controller.py", {"spawn_ego_vehicle"}, ns)
         result = ns["spawn_ego_vehicle"](SimpleNamespace(blueprint_filter="vehicle.tesla.model3", autopilot=False))
         self.assertTrue(result["ok"])
         self.assertEqual(events, ["clear", "ego", "collision", "sensors", "camera"])
@@ -303,7 +303,7 @@ class SpawnEntryWiringTests(unittest.TestCase):
             "spawn_camera": lambda **_kwargs: events.append("camera"),
             "actor_snapshot": lambda actor: {"id": actor.id},
         }
-        load_functions(Path(__file__).with_name("bootstrap.py"), {"spawn_vehicle"}, ns)
+        load_functions((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py"), {"spawn_vehicle"}, ns)
         result = ns["spawn_vehicle"](SimpleNamespace(blueprint_filter="vehicle.tesla.model3", autopilot=False))
         self.assertTrue(result["ok"])
         self.assertEqual(events, ["collision", "sensors", "camera"])

@@ -1,0 +1,22 @@
+{
+  "service": "replicate",
+  "host": "C1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "archive_reader",
+    "raw",
+    "raw_contracts",
+    "transport"
+  ],
+  "files": [
+    "README.md",
+    "config/service.env.example",
+    "main.py",
+    "replication/__init__.py",
+    "replication/application.py",
+    "replication/domain.py",
+    "replication/infrastructure.py",
+    "requirements.txt"
+  ]
+}

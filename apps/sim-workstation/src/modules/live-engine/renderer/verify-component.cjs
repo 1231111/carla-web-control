@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { createHash } = require('node:crypto');
-const { chromium } = require('C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const repo=path.resolve(__dirname,'../../../../../..'),appRoot=path.join(repo,'apps/sim-workstation');
 const output=path.join(repo,'docs/verification/vue-live-lidar-2026-12-04'),base='http://127.0.0.1:5196';
 const source=path.join(repo,'docs/verification/lidar-presentation-2026-12-03/recorded-lidar.json');
@@ -16,7 +16,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function start(){const child=spawn(process.execPath,[path.join(appRoot,'node_modules/vite/bin/vite.js'),'--config','vite.platform.config.ts','--host','127.0.0.1','--port','5196','--strictPort'],{cwd:appRoot,stdio:['ignore','pipe','pipe'],windowsHide:true});let logs='';child.stdout.on('data',v=>logs+=v);child.stderr.on('data',v=>logs+=v);const until=Date.now()+15000;while(Date.now()<until&&child.exitCode===null){try{if((await fetch(base)).ok)return child;}catch{}await wait(50);}child.kill();throw Error(logs);}
 async function main(){fs.mkdirSync(output,{recursive:true});const server=await start();let browser;const errors=[],calls=[],unexpected=[],results=[];
 try{
- browser=await chromium.launch({executablePath:'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const page=await browser.newPage({viewport:{width:1920,height:1080}});
+ browser=await chromium.launch({executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',headless:true});const page=await browser.newPage({viewport:{width:1920,height:1080}});
  page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/WebGL|shader|THREE|GL_INVALID/i.test(m.text()))errors.push(m.text());});
  await page.route('**/*',async route=>{const req=route.request(),u=new URL(req.url());if(u.origin!==base){unexpected.push(req.url());return route.abort();}if(!['GET','HEAD'].includes(req.method())){unexpected.push(req.method()+' '+u.pathname);return route.abort();}
   if(u.pathname==='/engine-api/lidar'){calls.push(u.pathname);return route.fulfill({contentType:'application/json',body:raw});}
@@ -40,7 +40,9 @@ try{
  results.push({check:'view presets/actual camera geometry/range/color/truth overlay controls change renderer state without engine mutations',passed:true});
  await page.waitForFunction(()=>document.querySelector('[data-testid="live-lidar-viewport"]').dataset.feedState==='stale');assert.equal(await page.evaluate(()=>Number(window.liveScene().renderer.domElement.dataset.pointCount)),37087);
  results.push({check:'repeated frozen response retains the measured last cloud and explicitly labels it stale',passed:true});
- await page.evaluate(()=>{window.context.value={...window.context.value,currentMap:'Town03',ego:{...window.fixtureEgo,id:999}};});await page.waitForFunction(()=>Number(window.liveScene().renderer.domElement.dataset.pointCount)===0);assert.match(await page.locator('.lidar-empty').innerText(),/等待场景就绪/);
+ await page.evaluate(()=>{window.context.value={...window.context.value,currentMap:'Town03',ego:{...window.fixtureEgo,id:999}};});
+ await page.waitForFunction(()=>window.liveScene().renderer.domElement.dataset.pointCount==='0'
+   && document.querySelector('.lidar-empty strong')?.textContent.trim()==='点云车辆与当前自车不一致 · 等待正确来源');
  await page.evaluate(()=>{window.context.value={...window.context.value,currentMap:'Town10HD_Opt',ego:window.fixtureEgo};});await page.waitForFunction(()=>Number(window.liveScene().renderer.domElement.dataset.pointCount)===37087);
  results.push({check:'ego/map switch clears wrong source data and recovers when the matching real recorded source returns',passed:true});
  const disposal=await page.evaluate(()=>{const s=window.liveScene(),gs=new Set(),ms=new Set(),ts=new Set();s.scene.traverse(o=>{if(o.geometry&&!o.isSprite)gs.add(o.geometry);for(const m of(Array.isArray(o.material)?o.material:o.material?[o.material]:[])){ms.add(m);for(const v of Object.values(m))if(v?.isTexture)ts.add(v)}});const c={geometries:gs.size,materials:ms.size,textures:ts.size,disposedGeometries:0,disposedMaterials:0,disposedTextures:0};gs.forEach(o=>o.addEventListener('dispose',()=>c.disposedGeometries++));ms.forEach(o=>o.addEventListener('dispose',()=>c.disposedMaterials++));ts.forEach(o=>o.addEventListener('dispose',()=>c.disposedTextures++));window.nativeApp.unmount();return {...c,disposed:s.disposed,canvasAttached:s.renderer.domElement.isConnected};});

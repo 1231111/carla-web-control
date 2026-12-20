@@ -1,0 +1,24 @@
+{
+  "service": "ingest",
+  "host": "C1",
+  "entry": "main.py",
+  "shared": [
+    "__init__",
+    "data_http",
+    "packet_files",
+    "raw",
+    "raw_contracts",
+    "transport"
+  ],
+  "files": [
+    "README.md",
+    "config/service.env.example",
+    "ingestion/__init__.py",
+    "ingestion/api.py",
+    "ingestion/application.py",
+    "ingestion/domain.py",
+    "ingestion/infrastructure.py",
+    "main.py",
+    "requirements.txt"
+  ]
+}

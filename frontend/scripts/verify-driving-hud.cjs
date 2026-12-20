@@ -21,11 +21,14 @@ async function main() {
     server: { host: '127.0.0.1', port: 5193, strictPort: true, hmr: false } });
   let browser, timer;
   const sockets = [], checks = [], layouts = [], errors = [], requests = [];
-  const state = { speed: 12.34, yaw: 90.39, acceleration: -1.234, steer: 0, controlAvailable: true, egoId: 26, generation: 1,
+  const state = { speed: 12.34, yaw: 90.39, acceleration: -1.234, motion: null, steer: 0, controlAvailable: true, egoId: 26, generation: 1,
     active: true, frame: 600, sendWorld: true, sendImu: true, animateValues: false };
   function world() { return { connected: true, current_map: 'Town10HD_Opt', maps: ['Town10HD_Opt'],
     status_freshness: { state: 'live', age_ms: 10 }, phase: '隔离UI夹具', camera_online: false, has_frame: false,
     ego: { id: state.egoId, speed_kmh: state.speed, location: { x: 99, y: -6, z: 0 }, rotation: { yaw: state.yaw, pitch: 0, roll: 0 },
+      ...(state.motion && { acceleration_source: 'carla_actor_snapshot',
+        longitudinal_acceleration_mps2: state.motion.x * Math.cos(state.yaw * Math.PI / 180)
+          + state.motion.y * Math.sin(state.yaw * Math.PI / 180) }),
       control: state.controlAvailable ? { steer: state.steer } : null, control_source: state.controlAvailable ? 'carla_vehicle_control' : null },
     actors: [], runtime: { running: true, rpc_port_open: true }, camera_geometry: { camera_id: 32 },
     platform: { events: [], entity_model_assets: [] }, stream: { preset: '2k' }, operation_queue: { history: [], waiting: [] } }; }
@@ -79,9 +82,17 @@ async function main() {
     assert.equal(await page.locator('.driving-detection-box').count(), inference.detections.length);
     assert.equal(await page.locator('.sensor-card-footer,.sensor-event-timeline,.bottombar,.quick-dock,.hud-top-left,.hud-vehicle-card,.camera-detection-preview').count(), 0);
     assert.equal(await page.locator('.sensor-telemetry-panel [data-sensor]').count(), 6);
-    assert.match(await page.locator('[data-driving-metric="acceleration"]').innerText(), /-1\.23/);
+    const acceleration = page.locator('[data-driving-metric="acceleration"] dd');
+    assert.equal(await acceleration.textContent(), '--m/s²', 'IMU x alone cannot supply body acceleration');
+    state.yaw = 90; state.motion = { x: -4, y: 2.3456 }; send();
+    await acceleration.filter({ hasText: /^2\.35m\/s²$/ }).waitFor();
+    state.yaw = 270; send();
+    await acceleration.filter({ hasText: /^-2\.35m\/s²$/ }).waitFor();
+    state.yaw = 90.39; state.motion = { x: 0, y: -1.234 }; state.acceleration = 7.8; send();
+    await acceleration.filter({ hasText: /^-1\.23m\/s²$/ }).waitFor();
+    assert.equal(await page.locator('[data-driving-metric="speed"] dd').textContent(), '12.3km/h');
     assert.match(await page.locator('[data-driving-metric="heading"]').innerText(), /90\.4/);
-    checks.push({ check: 'HUD retains real-contract speed, signed IMU x and ego yaw; six cards remain and removed bars stay absent', passed: true });
+    checks.push({ check: 'HUD uses same-ego signed ActorSnapshot longitudinal projection at opposite headings, never isolated IMU x; speed, yaw, units and six cards verified', passed: true });
     const wheel = page.locator('.steering-wheel-rotation');
     const observeRotation = value => page.evaluate(async value => {
       const element = document.querySelector('.steering-wheel-rotation');

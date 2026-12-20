@@ -43,6 +43,7 @@ def gateway(directory, args):
     }
     require(not any(directory.iterdir()), "Gateway data directory must be empty before import")
     with patch.dict(os.environ, environment):
+        import main  # Resolve the original data owner through the local compatibility entry.
         import bootstrap
 
         require(bootstrap.DATA_DIR == directory.resolve() and bootstrap.CARLA_PORT == args.port

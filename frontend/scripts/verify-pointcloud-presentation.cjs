@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { pathToFileURL } = require('node:url');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'C:/Program Files/WindowsApps/OpenAI.CodexPrimaryRuntime.v26-1123-915-0_26.1123.915.0_x64__3k8sg7r9htsxt/dependencies/node/node_modules/playwright');
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(__dirname, '..'), base = 'http://127.0.0.1:5198';
 const recordingDirectory = path.resolve(root, '../docs/verification/pointcloud-presentation-2026-12-03');
 const output = path.resolve(root, '../docs/verification/research-suv-2026-12-03');
@@ -66,6 +66,16 @@ window.__qaSnapshot = () => {
   const hash = values => { const words = new Uint32Array(values.buffer, values.byteOffset, count * 3);
     let h = 2166136261; for(const word of words) h = Math.imul(h ^ word, 16777619); return (h >>> 0).toString(16); };
   s.scene.updateMatrixWorld(true); s.camera.updateMatrixWorld(true); s.renderer.render(s.scene, s.camera);
+  // WebGLInfo includes point primitives from the truth overlay as well as returns.
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().multiplyMatrices(s.camera.projectionMatrix, s.camera.matrixWorldInverse));
+  let truthPoints = 0;
+  s.overlay.root.traverseVisible(node => {
+    if (!node.isPoints || !node.material.visible || !node.layers.test(s.camera.layers)) return;
+    if (node.frustumCulled && !frustum.intersectsObject(node)) return;
+    const g = node.geometry, available = g.index?.count ?? g.getAttribute('position').count;
+    truthPoints += Math.max(0, Math.min(g.drawRange.count, available - g.drawRange.start));
+  });
   const direction = new s.camera.position.constructor(); s.camera.getWorldDirection(direction);
   const egoWorld = new s.camera.position.constructor(0, .4, 0).project(s.camera);
   const rect = s.renderer.domElement.getBoundingClientRect();
@@ -83,7 +93,7 @@ window.__qaSnapshot = () => {
     const p=new THREE.Vector3(x,y,z).project(s.camera);modelCorners.push([rect.left+(p.x+1)*rect.width/2,rect.top+(1-p.y)*rect.height/2]);}
   const modelRect={x:Math.min(...modelCorners.map(v=>v[0])),y:Math.min(...modelCorners.map(v=>v[1])),right:Math.max(...modelCorners.map(v=>v[0])),bottom:Math.max(...modelCorners.map(v=>v[1]))};
   const probeIndices=[0,Math.floor(count/4),Math.floor(count/2),Math.floor(count*3/4),count-1];
-  return { count, positionsHash: hash(s.positions), colorsHash: hash(s.colors), renderedPoints: s.renderer.info.render.points,
+  return { count, truthPoints, positionsHash: hash(s.positions), colorsHash: hash(s.colors), renderedPoints: s.renderer.info.render.points,
     positionProbes:probeIndices.map(i=>({index:i,xyz:Array.from(s.positions.slice(i*3,i*3+3))})),
     data: {...s.renderer.domElement.dataset}, size: s.cloud.material.uniforms.pointSize.value,
     camera: {position:s.camera.position.toArray(), direction:direction.toArray(), up:s.camera.up.toArray(), fov:s.camera.fov, aspect:s.camera.aspect},
@@ -140,7 +150,7 @@ async function main() {
   const vite = await createServer({ root, configFile:false, plugins:[react()], cacheDir:path.join(os.tmpdir(),'aistar-pointcloud-presentation-vite-cache'),
     server:{host:'127.0.0.1',port:5198,strictPort:true,hmr:false} });
   const checks=[], layouts=[], errors=[], shaderErrors=[], calls=[], websocketMessages=[], externalRequests=[], modelRequests=[];
-  let browser,modelMode='success',releaseModel=null,modelRequested=false;
+  let browser,modelMode='success',releaseModel=null,modelRequested=false,statusSocket;
   try {
     await vite.listen();
     browser = await chromium.launch({ executablePath:process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless:true });
@@ -151,6 +161,7 @@ async function main() {
       const pathname = new URL(socket.url()).pathname;
       // Vite's development client also opens a root-path socket; both stay local.
       if (pathname !== '/ws') { socket.onMessage(() => {}); return; }
+      statusSocket = socket;
       socket.onMessage(message => websocketMessages.push(String(message)));
       socket.send(JSON.stringify({type:'hello',status:recorded.status}));
     });
@@ -184,6 +195,17 @@ async function main() {
       }
       return route.continue();
     });
+    await page.addInitScript(() => {
+      const readJSON = Response.prototype.json;
+      Response.prototype.json = async function() {
+        const data = await readJSON.call(this);
+        if (this.url && new URL(this.url).pathname === '/api/lidar') {
+          window.__qaScan = {frame:data.frame, count:data.points.length,
+            ends:[0, data.points.length - 1].map(i => [...data.points[i], data.intensities[i]])};
+        }
+        return data;
+      };
+    });
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded',() => {
       const banner=document.createElement('div'); banner.id='offline-recording-banner';
       banner.textContent='离线录制 / 测试状态，非实时\n点云、地图、状态为独立时刻真实快照；左图为另次保存单帧。';
@@ -197,14 +219,25 @@ async function main() {
     await page.locator('img.camera-feed').waitFor({timeout:10000});
     const snapshot=()=>page.evaluate(()=>window.__qaSnapshot());
     const initial=await snapshot();
-    assert.equal(initial.count,defaultCloud.count); assert.equal(initial.renderedPoints,initial.count);
+    const assertReturns = state => {
+      assert.equal(state.count, defaultCloud.count);
+      assert.equal(state.data.scanFrame, String(recorded.lidar.frame));
+      assert.equal(state.data.scanCount, '1');
+      assert.equal(state.positionsHash, initial.positionsHash);
+      assert.equal(state.renderedPoints, state.count + state.truthPoints);
+    };
+    assertReturns(initial);
+    assert.deepEqual(await page.evaluate(() => window.__qaScan), {
+      frame: recorded.lidar.frame, count: recorded.lidar.raw_count,
+      ends: [0, recorded.lidar.raw_count - 1].map(i => [...recorded.lidar.points[i], recorded.lidar.intensities[i]]),
+    });
     for(const probe of initial.positionProbes) near(probe.xyz,Array.from(defaultCloud.positions.slice(probe.index*3,probe.index*3+3)));
-    assert.equal(initial.data.viewPreset,'pointcloud'); assert.equal(initial.data.cameraAligned,'false'); assert.equal(initial.size,1.6);
+    assert.equal(initial.data.viewPreset,'pointcloud'); assert.equal(initial.data.cameraAligned,'false'); assert.equal(initial.size,2.0);
     assert.equal(initial.background,'03070b');
     const model=assertResearchSuv(initial);
     assert.equal(model.meshCount,provenance.meshCount);assert.equal(model.triangles,provenance.totalTriangles);
     assert.deepEqual(initial.ego,recorded.status.ego); assert.deepEqual(initial.anchor,recorded.road.ego);
-    checks.push({check:'independent real XYZ oracle/counts at unchanged ego pose; default pointcloud preset, 1.6px dots and real textured GLB clearly marked illustrative',passed:true,
+    checks.push({check:'independent real XYZ oracle/counts at unchanged ego pose; default pointcloud preset, 2.0px dots and real textured GLB clearly marked illustrative',passed:true,
       sourceFrame:recorded.lidar.frame,rawCount:recorded.lidar.raw_count,visibleCount:initial.count,expectedCounts,positionsHash:initial.positionsHash,model});
     assert.equal(await page.locator('.topbar-status > span').count(),1); assert.equal(await page.locator('.topbar-status > .conn').count(),1);
     assert.doesNotMatch(await page.locator('.topbar-status').innerText(),/地图|视频|WebSocket/);
@@ -213,6 +246,29 @@ async function main() {
     assert.equal(initial.overlay.counts.trafficLights,recorded.road.traffic_lights.length);
     assert.ok(initial.overlay.counts.actors>0 && initial.overlay.pedestrianGlyphs>0 && initial.overlay.signalOutlines>0);
     assert.ok(initial.overlay.visible && initial.overlay.roadVisible);
+    const trackedActors = recorded.status.actors.filter(actor => initial.overlay.actors.some(a => a.id === actor.id));
+    assert.equal(trackedActors.length, initial.overlay.counts.actors);
+    assert.ok(trackedActors.length > 1 && initial.truthPoints > 0);
+    const variants = [];
+    // Some recorded actors are outside the frustum. Exercise each individually.
+    for (const actors of [[], ...trackedActors.map(actor => [actor]), recorded.status.actors]) {
+      const state = await page.evaluate(actors => {
+        const s = window.__qaScene;
+        // Rebuild in recording order, without retaining the preceding actor's Map entry.
+        s.setActors([], s.overlay.ego);
+        s.setActors(actors, s.overlay.ego);
+        return window.__qaSnapshot();
+      }, actors);
+      assertReturns(state);
+      assert.equal(state.overlay.counts.actors, actors.length > 1 ? trackedActors.length : actors.length);
+      variants.push({ids:state.overlay.actors.map(a=>a.id), truth:state.truthPoints, measured:state.count, total:state.renderedPoints});
+    }
+    assert.equal(variants[0].truth, 0);
+    const singles = variants.slice(1,-1);
+    assert.ok(singles.filter(v => v.truth > 0).length > 1);
+    assert.equal(singles.reduce((sum,v) => sum + v.truth, 0), initial.truthPoints);
+    assert.equal(variants.at(-1).truth, initial.truthPoints);
+    checks.push({check:'exact draws for zero, one and all recorded truth actors with identical scan and measured XYZ',passed:true,variants});
     checks.push({check:'top status contains only the engine badge; no repeated right vehicle panel; recorded road/crosswalk/pedestrian/signal truth remains enabled',passed:true,overlay:initial.overlay});
     const settings=lidar.getByRole('button',{name:/^显示设置/});
     assert.equal(await settings.getAttribute('aria-expanded'),'false'); assert.equal(await lidar.locator('#lidar-render-options').count(),0);
@@ -246,19 +302,40 @@ async function main() {
     }
     checks.push({check:'folded controls are operable and compact at 1920/1366 without overflow or covering ego; six sensor cards retained',passed:true});
     await settings.click(); assert.equal(await settings.getAttribute('aria-expanded'),'true');
+    const sizeControl = lidar.getByLabel('点大小',{exact:true});
+    const assertSize = async expected => {
+      assert.equal(Number(await sizeControl.inputValue()), expected);
+      assert.equal((await snapshot()).size, expected);
+    };
+    await assertSize(2.0);
     await lidar.getByLabel('点云着色').selectOption('distance');
     let current=await snapshot(); assert.equal(current.positionsHash,initial.positionsHash); assert.notEqual(current.colorsHash,initial.colorsHash);
     await lidar.getByLabel('点云着色').selectOption('intensity'); current=await snapshot(); assert.equal(current.positionsHash,initial.positionsHash);
     await lidar.getByLabel('点云着色').selectOption('height');
-    await lidar.getByLabel('点大小',{exact:true}).fill('2.4'); current=await snapshot(); assert.equal(current.size,2.4); assert.equal(current.positionsHash,initial.positionsHash);
-    await lidar.getByLabel('点大小',{exact:true}).fill('1.6');
+    for (const size of [2.4, 1.6, 2.0]) {
+      await sizeControl.fill(String(size)); await assertSize(size); assertReturns(await snapshot());
+    }
     for(const range of [40,120,80]) { await lidar.getByLabel('点云范围').selectOption(String(range)); await page.waitForFunction(count=>window.__qaScene.cloud.geometry.drawRange.count===count,expectedCounts[range]); }
+    const beforeToggle=await snapshot();
+    assertReturns(beforeToggle); assert.ok(beforeToggle.truthPoints > 0);
     const overlay=lidar.getByLabel('地图与参与者叠加'); await overlay.uncheck();
     current=await snapshot(); assert.equal(current.overlay.visible,false); assert.equal(current.positionsHash,initial.positionsHash); assert.equal(current.count,initial.count);
+    assert.equal(current.truthPoints, 0); assertReturns(current);
     await overlay.check(); current=await snapshot(); assert.ok(current.overlay.visible && current.overlay.roadVisible);
+    assert.equal(current.truthPoints, beforeToggle.truthPoints); assertReturns(current);
     assert.deepEqual(current.ego,initial.ego); assert.deepEqual(current.overlay.actors,initial.overlay.actors); assert.equal(current.positionsHash,initial.positionsHash);
     checks.push({check:'height/distance/intensity color, point size, range and truth toggle work; restoring 80m restores all XYZ while recorded source/count/pose stay unchanged',passed:true});
     await page.screenshot({path:path.join(output,'pointcloud-1366x768-settings-offline.png')});
+    // Only change the isolated status fixture. Never relabel the recorded scan.
+    const switchEgo = ego => statusSocket.send(JSON.stringify({type:'state',status:{...recorded.status,ego}}));
+    switchEgo({...recorded.status.ego, id:-1});
+    await page.waitForFunction(() => window.__qaScene.cloud.geometry.drawRange.count === 0
+      && document.querySelector('.lidar-empty')?.innerText.includes('等待场景就绪'));
+    await assertSize(2.0);
+    switchEgo(recorded.status.ego);
+    await page.waitForFunction(count => window.__qaScene.cloud.geometry.drawRange.count === count
+      && window.__qaScene.overlay.counts.crosswalks === 6, defaultCloud.count);
+    await assertSize(2.0); assertReturns(await snapshot());
     await settings.click();
     await page.evaluate(()=>{
       const label=document.createElement('div');label.id='offline-model-label';label.textContent='离线录制 / 真实三维网格观察，非实时；自车外观与车顶设备为示意';
@@ -328,6 +405,8 @@ async function main() {
     modelMode='failure';await page.goto(base,{waitUntil:'domcontentloaded'});
     await page.waitForFunction(count=>window.__qaScene?.cloud.geometry.drawRange.count===count&&window.__qaScene.renderer.domElement.dataset.egoModelLoaded==='model-error',defaultCloud.count);
     const failed=await snapshot();assert.equal(failed.egoReference.visible,false);assert.equal(failed.egoReference.solidEgoMeshes,0);assert.equal(failed.count,initial.count);assert.equal(failed.positionsHash,initial.positionsHash);
+    await settings.click(); await assertSize(2.0);
+    checks.push({check:'range control and point-size uniform agree at mount, after manual settings, source loss, recovery and remount',passed:true});
     assert.match(await lidar.locator('.lidar-notice').innerText(),/模型.*加载失败/);
     await page.evaluate(()=>window.__qaRoot.unmount());
     modelMode='pending';await page.goto(base,{waitUntil:'domcontentloaded'});

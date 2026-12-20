@@ -112,7 +112,7 @@ class BackendLatencyTests(unittest.TestCase):
 
     def test_production_fast_collector_avoids_world_details_and_validates_identity(self):
         ns, ego, _, world, _ = namespace()
-        tree = ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         node = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'fast_vehicle_snapshot')
         calls = []
         def health(runtime, frame, *, include_sensors, expected_world):
@@ -150,7 +150,7 @@ class BackendLatencyTests(unittest.TestCase):
         old, new = NS(id=77), NS(id=88)
         state = NS(world=new, runtime_cache={'rpc_port_open': True})
         ns = {'state': state, '_connection_health': monitor}
-        tree = ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         node = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'connection_health_snapshot')
         exec(compile(ast.Module(body=[node], type_ignores=[]), '<health-source-fixture>', 'exec'), ns)
         monitor.observe_rpc(True, world_id=88)
@@ -194,7 +194,7 @@ class BackendLatencyTests(unittest.TestCase):
             return {'sensors': {'camera': {'sensor_id': 32, 'parent_id': 26}}}
         ns['latest_sensor_telemetry_snapshot'] = changed
         ns['camera_view_source'] = lambda: None
-        tree = ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         node = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'sensor_channel_snapshot')
         exec(compile(ast.Module(body=[node], type_ignores=[]), '<channel-source-fixture>', 'exec'), ns)
         with self.assertRaisesRegex(ValueError, 'source changed'):
@@ -205,7 +205,7 @@ class BackendLatencyTests(unittest.TestCase):
         async def delegate(socket):
             calls.append(socket)
         ns = {'WebSocket': object, 'realtime_gateway': NS(websocket_endpoint=delegate)}
-        tree = ast.parse(Path(__file__).with_name('bootstrap.py').read_text(encoding='utf-8-sig'))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "services/simulation-service/bootstrap.py").read_text(encoding='utf-8-sig'))
         node = next(node for node in tree.body if isinstance(node, ast.AsyncFunctionDef) and node.name == 'websocket_endpoint')
         node.decorator_list = []
         exec(compile(ast.Module(body=[node], type_ignores=[]), '<legacy-ws-fixture>', 'exec'), ns)

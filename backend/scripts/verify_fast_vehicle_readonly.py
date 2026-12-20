@@ -56,7 +56,7 @@ def main():
           'connection_health_snapshot': health,
           'log_backend_exception': lambda tag, error: None}
     wanted = {'actor_snapshot', 'truth_actor_snapshot', 'truth_frame_metadata', 'fast_vehicle_snapshot'}
-    source = Path(__file__).resolve().parents[1] / 'bootstrap.py'
+    source = Path(__file__).resolve().parents[2] / "services/simulation-service/bootstrap.py"
     tree = ast.parse(source.read_text(encoding='utf-8-sig'))
     nodes = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name in wanted]
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(source), 'exec'), ns)
