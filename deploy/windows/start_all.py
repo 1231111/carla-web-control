@@ -200,7 +200,7 @@ def migrate_observer(session, python, key, state_dir):
     if management_pids and not collision and not platform.management_identity():
         raise RuntimeError(f"Management port 8000 belongs to another process: {sorted(management_pids)}.")
     identity = next((found for interpreter in dict.fromkeys([python, Path(sys.executable)])
-                     if (found := runtime.gateway_process(pid, ROOT / "backend", interpreter))), None)
+                     if (found := runtime.gateway_process(pid, (ROOT / "backend", ROOT / "services/simulation-service"), interpreter))), None)
 
     def idle():
         current = gateway_session()
@@ -418,7 +418,11 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
         ]))
         env["AISTAR_SESSION_CHECKPOINT_FILE"] = str(state_dir / "session-resume.json")
         env["PYTHONNOUSERSITE"] = "1"
-        return [str(isolated), "-u", str(ROOT / "backend/main.py")], ROOT / "backend", env
+        # Stage-7: launch the simulation service directly; data identity
+        # stays in backend/data until the old host is fully retired.
+        env.setdefault("AISTAR_DATA_DIR", str(ROOT / "backend/data"))
+        return ([str(isolated), "-u", str(ROOT / "services/simulation-service/main.py")],
+                ROOT / "services/simulation-service", env)
 
     session = ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, native_world_id, manifest),
                              logs, seconds=90)

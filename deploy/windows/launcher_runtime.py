@@ -205,6 +205,7 @@ def _windows_argv(command):
 
 
 def _is_gateway(row, backend_dir):
+    dirs = backend_dir if isinstance(backend_dir, (list, tuple)) else (backend_dir,)
     command = row.get("CommandLine")
     if not command:
         return False
@@ -214,7 +215,8 @@ def _is_gateway(row, backend_dir):
     if len(args) != 1:
         return False
     script = Path(args[0])
-    return args[0].lower() == "main.py" or (script.is_absolute() and script == backend_dir / "main.py")
+    return args[0].lower() == "main.py" or (script.is_absolute()
+                                            and script in {Path(d).resolve() / "main.py" for d in dirs})
 
 
 def gateway_process(pid, backend_dir, python_exe):
@@ -222,8 +224,9 @@ def gateway_process(pid, backend_dir, python_exe):
 
     Callers additionally verify the HTTP data-file identity and idle world before stop.
     """
-    backend_dir, interpreter = Path(backend_dir).resolve(), Path(python_exe).resolve()
-    if type(pid) is not int or pid <= 0 or not (backend_dir / "main.py").is_file():
+    dirs = backend_dir if isinstance(backend_dir, (list, tuple)) else (backend_dir,)
+    interpreter = Path(python_exe).resolve()
+    if type(pid) is not int or pid <= 0 or not any((Path(d) / "main.py").is_file() for d in dirs):
         return None
     # CIM only retrieves this PID and its parent. Do not inspect process environments.
     script = """

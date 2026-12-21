@@ -15,7 +15,7 @@ class PlatformEntryTests(unittest.TestCase):
     def test_source_checkout_preserves_example_and_windows_launcher_resolution(self):
         source = Path(__file__).resolve().parents[2]
         with patch.dict(os.environ, {"AW_HIL_ALGORITHM_PACKAGES": ""}):
-            self.assertEqual(algorithms._package_root(), source / "backend/examples")
+            self.assertEqual(algorithms._package_root(), source / "services/platform-api/examples")
         self.assertEqual(carla_versions.ROOT, source)
 
     def test_flat_release_only_loads_its_own_code_and_never_uses_parent_launcher(self):
@@ -27,7 +27,7 @@ class PlatformEntryTests(unittest.TestCase):
         shutil.copyfile(source / "main.py", package / "main.py")
         for module in (source / "app").glob("*.py"):
             shutil.copyfile(module, package / "app" / module.name)
-        (root / "backend/examples/foreign").mkdir(parents=True)
+        (root / "services/platform-api/examples/foreign").mkdir(parents=True)
         (root / "deploy/windows").mkdir(parents=True)
         (root / "deploy/windows/start_all.py").write_text("raise AssertionError('launcher invoked')")
         script = """

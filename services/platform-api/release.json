@@ -2,10 +2,16 @@
   "service": "platform-api",
   "host": "S1",
   "entry": "main.py",
-  "shared": [],
+  "shared": [
+    "__init__",
+    "transport"
+  ],
   "clusterRuntime": {
-    "version": null,
-    "sha256": {}
+    "version": "aw-hil.cluster/1",
+    "sha256": {
+      "__init__": "cc03d23a2909ba2a553f8e2b625600810157d6915c3e8cd53db068378022bccd",
+      "transport": "dc614a5e24de6f54ee38a1ac5a05386468b161ec5dd96461809aa244a5a3ccd2"
+    }
   },
   "files": [
     "DEPLOY.md",
@@ -22,6 +28,7 @@
     "app/checkpoint_timing.py",
     "app/data_center.py",
     "app/data_center_store.py",
+    "app/data_plane.py",
     "app/dynamics_binding.py",
     "app/dynamics_contract.py",
     "app/dynamics_evidence.py",
@@ -45,6 +52,7 @@
     "app/run_catalog.py",
     "app/run_repository.py",
     "app/run_traffic.py",
+    "app/scenario_fields.py",
     "app/scene_models.py",
     "app/sensor_fault_evidence.py",
     "app/sensor_objects.py",

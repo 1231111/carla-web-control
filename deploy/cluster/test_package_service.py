@@ -96,7 +96,9 @@ if "bootstrap" in sys.modules:
             self.assertIn(name, algorithm)
         self.assertNotIn("aw_cloud_control/isolated.py", package.release_inputs("cloud-control"))
         self.assertNotIn("application/runtime/execution_kernel.py", package.release_inputs("algorithm-runtime"))
-        self.assertFalse(any(name.startswith("cluster_runtime/") for name in package.release_inputs("platform-api")))
+        self.assertEqual({name for name in package.release_inputs("platform-api")
+                          if name.startswith("cluster_runtime/")},
+                         {"cluster_runtime/__init__.py", "cluster_runtime/transport.py"})
 
     def test_manifest_cannot_package_private_files_or_sibling_code(self):
         role = "replay"

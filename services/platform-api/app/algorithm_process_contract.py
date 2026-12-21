@@ -3,7 +3,7 @@
 An algorithm registered with ``params.runtime == RUNTIME`` and protocol
 ``process`` points at a package directory under the allowlisted root
 ``AW_HIL_ALGORITHM_PACKAGES`` (the development checkout alone defaults to
-``backend/examples``). Health check spawns the package and runs three
+``services/platform-api/examples``). Health check spawns the package and runs three
 synthetic frames; it never touches a vehicle.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ def _package_root():
         return Path(configured).resolve()
     if SOURCE_ROOT is None:
         raise ValueError("algorithm process: configure an allowlisted AW_HIL_ALGORITHM_PACKAGES directory")
-    return (SOURCE_ROOT / "backend" / "examples").resolve()
+    return (SOURCE_ROOT / "services" / "platform-api" / "examples").resolve()
 
 
 def resolve_package(name):

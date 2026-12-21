@@ -1,4 +1,11 @@
 """S1 management API. Importing the entry point never starts a server or opens Run data."""
+from pathlib import Path
+import sys
+
+_HERE = Path(__file__).resolve().parent
+if not (_HERE / "cluster_runtime").is_dir():
+    sys.path.insert(0, str(_HERE.parents[1]))
+sys.path.insert(0, str(_HERE))
 
 
 def main():

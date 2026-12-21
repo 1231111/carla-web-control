@@ -77,6 +77,8 @@ from .data_center import (
     cleanup_impact, filter_catalog, paginate, resolve_scope,
 )
 from .data_center_store import JsonFileDataCenterStore
+from .data_plane import data_plane
+from .scenario_fields import SCENARIO_STATUSES, _derive_scenario_code, _migrate_scenario_fields
 from .engine_gateway_controller import create_engine_gateway_router
 from .carla_versions import create_version_router, local_versions
 from .engine_gateway import gateway_client
@@ -249,39 +251,6 @@ MAPS = [
     {"id": "Town05", "name": "Highway Loop"},
 ]
 MAP_IDS = {m["id"] for m in MAPS}
-
-
-# P16: scenario code derivation (§11 — code is unique within a project).
-# Slug of the name; falls back to a short id-based code when the name
-# yields nothing usable.
-SCENARIO_STATUSES = ("draft", "active", "archived")
-
-
-def _derive_scenario_code(name: str | None, scenario_id: str) -> str:
-    slug = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")
-    return slug or f"sc-{str(scenario_id)[:8]}"
-
-
-def _migrate_scenario_fields(sc: dict) -> bool:
-    """P16: give a pre-P16 scenario its §11 fields (in place).
-
-    projectId None (unassigned), code derived from the name, status
-    active. Returns True when anything was added (caller re-persists).
-    """
-    changed = False
-    if "projectId" not in sc:
-        sc["projectId"] = None
-        changed = True
-    if not sc.get("code"):
-        sc["code"] = _derive_scenario_code(sc.get("name"), sc.get("id", ""))
-        changed = True
-    if sc.get("status") not in SCENARIO_STATUSES:
-        sc["status"] = "active"
-        changed = True
-    if "resourceIds" not in sc:
-        sc["resourceIds"] = []
-        changed = True
-    return changed
 
 
 def _seed_scenarios() -> dict:
@@ -4193,6 +4162,10 @@ async def get_replay(
 @app.delete("/api/v1/replays/{run_id}")
 async def delete_replay(run_id: str):
     """删除一条回放归档（只删记录文件，不动场景与 Run 记录）。"""
+    try:
+        data_plane.require_local_writer("replay delete")
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc))
     if not replay_store.delete(run_id):
         raise HTTPException(404, f"replay record not found: {run_id}")
     return ok({"deleted": run_id})
@@ -5365,6 +5338,26 @@ async def list_audit_logs(actor: str | None = Query(None),
 # P18 data center — catalog / lineage / archive / export / cleanup
 # ---------------------------------------------------------------------------
 
+@app.get("/api/v1/data-center/data-plane")
+async def data_center_data_plane():
+    """阶段4：C1/L1 数据面只读聚合状态；未配置/分区时降级，不影响管理面。"""
+    return ok({"services": await asyncio.to_thread(data_plane.status),
+               "productionAccepted": False})
+
+
+@app.get("/api/v1/data-center/data-plane/runs/{run_id}/raw-manifest")
+async def data_center_data_plane_manifest(run_id: str):
+    """阶段4：已封存原始清单只读查询（replay→archive→ingest）；无任一层持有 → 404。"""
+    try:
+        result = await asyncio.to_thread(data_plane.run_manifest, run_id)
+    except ValueError:
+        raise HTTPException(400, f"invalid run id: {run_id}")
+    if result is None:
+        raise HTTPException(404, f"sealed manifest not found: {run_id}")
+    if result["source"] is None:
+        raise HTTPException(503, "data plane unavailable")
+    return ok(result)
+
 @app.get("/api/v1/data-center/overview")
 async def data_center_overview():
     """数据总览：九类计数与总量（编目现场派生，无单独索引文件）。"""
@@ -5481,6 +5474,10 @@ async def archive_run(request: Request, body: dict):
     仅终态 Run 可归档（运行中 → 409）；同一 Run 重复归档 → 400。
     """
     actor = _require_perm(request, "write")
+    try:
+        data_plane.require_local_writer("archive create")
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc))
     run_id = body.get("runId") if isinstance(body, dict) else None
     policy_id = body.get("policyId") if isinstance(body, dict) else None
     if not run_id:
@@ -5521,6 +5518,10 @@ async def archive_run(request: Request, body: dict):
 async def delete_archive(request: Request, archive_id: str):
     """删除归档清单（仅 admin；只删清单，不动原始场景/回放/测评记录）。"""
     actor = _require_perm(request, "delete")
+    try:
+        data_plane.require_local_writer("archive delete")
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc))
     if archive_id not in archives:
         raise HTTPException(404, f"archive not found: {archive_id}")
     previous = archives.pop(archive_id)
@@ -5647,6 +5648,10 @@ async def cleanup_data_center(request: Request, body: CleanupRequest):
                             list(export_jobs.values()), now, archive_sizes)
     if not body.confirm:
         return ok({**impact, "dryRun": True, "executed": False})
+    try:
+        data_plane.require_local_writer("data-center cleanup")
+    except PermissionError as exc:
+        raise HTTPException(409, str(exc))
     if _is_live_running():
         raise HTTPException(
             409, "cannot clean up while a Run is RUNNING or PAUSED")
