@@ -15,6 +15,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: canvas },
+    { path: '/tools', component: () => import('./ToolStudio.vue') },
     { path: '/roads', component: () => import('./RoadStudio.vue') },
     { path: '/assets', component: () => import('./AssetLibrary.vue') },
     { path: '/compose', component: () => import('./SceneComposer.vue') },

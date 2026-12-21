@@ -25,7 +25,7 @@ const serviceRoute = (
   path: `services/${id}`, name: `service-${id}`, component: serviceConsoleView,
   props: { serviceId: id }, meta: { title, module, requiresAuth: false },
 })
-/** 独立部署的场景编辑模块地址；未配置时用内置编辑页（兼容）。 */
+/** 独立部署的场景编辑模块地址。旧版编辑器只保留在 /scenario-editor/legacy。 */
 export function sceneEditorExternalUrl(
   base: string | undefined, query: Record<string, unknown>, hash: string): string | null {
   if (!base) return null
@@ -34,6 +34,9 @@ export function sceneEditorExternalUrl(
   url.hash = hash
   return url.toString()
 }
+const defaultSceneEditorUrl = import.meta.env.DEV
+  ? 'http://127.0.0.1:5174/'
+  : 'http://127.0.0.1:8010/'
 type PageLoader = () => Promise<{ default: unknown }>
 const page = (path: string, title: string, component: PageLoader): RouteRecordRaw => ({
   path, name: path, component: component as RouteRecordSingleView['component'],
@@ -94,7 +97,8 @@ export const router = createRouter({
       meta: { title: '场景编辑', standalone: true, requiresAuth: false },
       beforeEnter: to => {
         const external = sceneEditorExternalUrl(
-          import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined, to.query, to.hash)
+          (import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined) || defaultSceneEditorUrl,
+          to.query, to.hash)
         if (external && typeof window !== 'undefined') { window.location.assign(external); return false }
         return true
       } },

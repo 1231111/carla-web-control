@@ -101,6 +101,10 @@ sh deploy/start_scene_editor.sh releases/v1
 
 ### 道路制作工具
 
+打开 `/roads`，在“道路参数”中选择直路、弯路、十字路口、丁字路口、环岛或匝道并入，调整对应长度、半径、车道数和宽度。参数变化会重新调用 roadgen，待“几何校验通过”后点击“查看路网”。可拖动蓝色控制点调整模板尺寸，滚轮缩放，拖动空白旋转视角。生成结果可导出 OpenDRIVE，或交接至“用于场景编排”。当前支持模板参数编辑，尚未实现任意手绘路网。
+
+若提示道路服务不可用，先确认独立场景 API 已启动，再点击“重新连接道路服务”。仅启动 Vite 页面不会启动 API。通过 `tools/configure.py --roadgen-home <绝对路径>` 保存的本机工具配置会在 API 下次启动时读取，配置文件不进入发布包。
+
 工具运行目录必须在模块源码/制品之外，Node.js 24 在 PATH 中。先执行安装，再设置运行环境，生成/导入/导出前都会核验实际工具与 ASAM XSD。无需另启道路服务。
 
 ```powershell
@@ -112,3 +116,19 @@ deploy/start_scene_editor.bat
 离线安装可追加 `--cache <目录> --offline`，缓存需有 `wheel/`、`xsd/` 及已预热的 npm 缓存。安装不会修改系统环境，不下载来源不明文件；文件长度或摘要不一致即失败。ASAM 条款与上游文件头保留，安装所需的官方地址、提交及摘要在 `tools/roadgen/upstream-lock.json`。
 
 容器部署将已安装工具目录以只读卷挂至 `/var/lib/aw-hil/roadgen`。设置 `SCENE_EDITOR_ROADGEN_HOME_HOST` 为宿主安装目录，容器使用 Node 24；本轮没有可用 Docker 引擎，镜像实际构建/启动仍待验。缺工具明确返回 501。主平台写入需由可信认证入口注入身份，浏览器不会自报管理员身份。
+
+## 开源工具工作台
+
+打开 /tools 可核查四个工具的本机状态并进入制作操作。roadgen 由现有锁定的 Pyodide 发行包生成 OpenDRIVE，Blender 通过官方 4.5.18 LTS 便携版对上传的自包含 GLB 做有限时无头转换。scenariogeneration 状态用于标准文件生成，esmini 只在显式配置后参与离线校验。
+
+工具安装在模块目录之外。Blender 安装目录必须使用官方 ZIP，安装脚本会核对大小、SHA-256、压缩包路径和版本。
+
+Windows 示例
+
+py -3.12 tools/blender/install.py --home C:/aw-hil-tools/blender-4.5.18
+py -3.12 tools/roadgen/install.py --home C:/aw-hil-tools/roadgen-0.47.3-dev.3 --cache C:/aw-hil-cache/roadgen --offline
+py -3.12 tools/configure.py --blender C:/aw-hil-tools/blender-4.5.18/blender.exe --roadgen-home C:/aw-hil-tools/roadgen-0.47.3-dev.3
+
+也可以由进程管理器直接注入 SCENE_EDITOR_BLENDER 和 SCENE_EDITOR_ROADGEN_HOME。未配置的工具显示未配置，真实转换返回明确错误。模型转换结果是候选 GLB，浏览器会校验摘要并释放旧预览。登记动作使用主平台的未绑定原件入口、资产登记和两次独立读回，失败结果不会自动重试。
+
+道路制作页的已校验结果可以临时交接到 /compose，编排画布会按真实车道边缘绘制路网并在平台原件再次读回一致时写入文档道路引用。临时交接不建立第二个场景库。CARLA 地图加载、蓝图生成、碰撞和动态行为仍需单独验证。

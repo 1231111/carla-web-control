@@ -158,7 +158,7 @@ export function useRoadDraft() {
   const templates = shallowRef<RoadTemplate[]>([]), request = ref<RoadRequest | null>(null)
   const artifact = shallowRef<RoadArtifact | null>(null), external = shallowRef<File | null>(null)
   const message = ref('正在读取道路工具契约…'), error = ref(''), writeError = ref('')
-  const busy = ref(false), storing = ref(false), stale = ref(true)
+  const busy = ref(false), storing = ref(false), stale = ref(true), connecting = ref(false)
   const usable = computed(() => !!artifact.value && !stale.value && !busy.value)
   const controller = new AbortController(), { signal } = controller
   let timer: ReturnType<typeof setTimeout> | undefined, revision = 0
@@ -170,14 +170,20 @@ export function useRoadDraft() {
     request.value = structuredClone(entry.defaults)
   }
   async function loadTemplates() {
+    if (connecting.value || signal.aborted) return
+    connecting.value = true; error.value = ''
+    message.value = '正在连接道路服务并读取模板…'
     try {
       const result = await roadCall<{ templates: RoadTemplate[] }>('/templates', undefined, signal)
       if (signal.aborted) return
       if (!result.templates?.length) throw new Error('未登记道路模板')
       templates.value = result.templates
-      choose(result.templates[0]!.id)
+      if (!request.value) choose(result.templates[0]!.id)
+      message.value = '道路服务已连接，可选择模板或继续编辑当前参数。'
     } catch (e) {
       if (!signal.aborted) error.value = message.value = describe(e, '道路服务不可用')
+    } finally {
+      connecting.value = false
     }
   }
 
@@ -246,6 +252,6 @@ export function useRoadDraft() {
     } finally { storing.value = false }
   }
   onScopeDispose(() => { clearTimeout(timer); controller.abort() })
-  return { templates, request, external, artifact, stale, usable, busy, storing, message, error, writeError,
+  return { templates, request, external, artifact, stale, usable, busy, storing, connecting, message, error, writeError,
     choose, loadTemplates, generate, store, exportRoad }
 }

@@ -93,6 +93,31 @@ describe('道路原件字节与摘要', () => {
 })
 
 describe('道路编辑的并发与失败边界', () => {
+  it('初次模板断连后可手工重连，自动生成经过原件校验的道路', async () => {
+    let templateReads = 0, generations = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith('/templates')) {
+        if (++templateReads === 1) throw new TypeError('service disconnected')
+        return ok({ templates: [{ name: '直路', id: 'straight', defaults }] })
+      }
+      expect(url).toBe('/api/v1/scene-editor/roads/generate')
+      generations++
+      return ok(fixture(JSON.parse(String(init.body))))
+    }))
+    const scope = effectScope(); scopes.push(scope)
+    const draft = scope.run(useRoadDraft)!
+    await draft.loadTemplates()
+    expect(draft.error.value).toBe('道路服务不可用')
+    expect(draft.request.value).toBeNull()
+    expect(generations).toBe(0)
+    await draft.loadTemplates()
+    expect(draft.error.value).toBe('')
+    expect(draft.connecting.value).toBe(false)
+    await vi.waitFor(() => expect(draft.usable.value).toBe(true))
+    expect(templateReads).toBe(2)
+    expect(generations).toBe(1)
+    expect(draft.artifact.value!.sha256).toBe(digest(draft.artifact.value!.xodr))
+  })
   it('真实响应式参数可复制，旧生成完成时只应用最新请求', async () => {
     const first = deferred()
     const draft = setup((_, init) => {

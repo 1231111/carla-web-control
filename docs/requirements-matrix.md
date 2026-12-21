@@ -395,3 +395,5 @@
 | §78.11 / 制作阶段 3 | Actor 资产登记/版本/许可/真实 GLB 预览、引用删除保护 | 门禁未通过，正在收敛 | [阶段报告更正](../modules/scene-editor/docs/stage3.md)。辅助测试不足，版本/原件/回滚/审计/前端登记待完整复验，productionAccepted=false。 |
 | §78.11 / 制作阶段 4 | Blender 无头导入、分件、绑骨、碰撞/PBR 检查、导出登记前门禁 | 门禁未通过，旧小样报告不计合格证据 | [阶段报告更正](../modules/scene-editor/docs/stage4.md)。碰撞计算错误及真实运动/FBX/复读/登记链待修正，productionAccepted=false。 |
 | §78.11 / 制作阶段 5 | SceneDocument 编排画布、路线/行为/环境、保存读回 | 部分检查点，暂停至前序放行 | [阶段报告](../modules/scene-editor/docs/stage5.md)。缺条件更新/完整撤销/拖拽实例化及100 Actor渲染证据，productionAccepted=false。 |
+
+| §78.12 | 已选开源工具接入场景编辑，roadgen 道路交接、Blender 候选转换、工具状态和认证登记入口 | 模块 API 18 项、道路/资产回归 46 项、Web 59 项与构建通过；roadgen 已安装，Blender 未配置 | [开源工具集成范围](../modules/scene-editor/docs/open-source-integration.md)。Blender 实机转换、CARLA 导入、资产动态行为和生产验收待完成。 |

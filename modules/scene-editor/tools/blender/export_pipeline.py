@@ -38,25 +38,38 @@ def add_collision(kind):
     group = bpy.data.collections.new('AW_HIL_COLLISION_CANDIDATE'); bpy.context.scene.collection.children.link(group)
     bounds = []
     for obj in meshes():
-        box = [obj.matrix_world @ Vector(c) for c in ((-1,-1,-1),(-1,-1,1),(-1,1,-1),(-1,1,1),(1,-1,-1),(1,-1,1),(1,1,-1),(1,1,1))]
+        # Bound boxes belong to the mesh, not to a hypothetical unit cube.
+        # Include modifiers and the current armature pose in the evaluated mesh.
+        evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        box = [evaluated.matrix_world @ Vector(c) for c in evaluated.bound_box]
         bounds.extend(box)
     low = Vector((min(p.x for p in bounds), min(p.y for p in bounds), min(p.z for p in bounds)))
     high = Vector((max(p.x for p in bounds), max(p.y for p in bounds), max(p.z for p in bounds)))
     size = high - low
+    if not all(math.isfinite(v) and v > 0 for v in size): fail('资产真实网格包围尺寸无效')
     bpy.ops.mesh.primitive_cube_add(location=(low + high) / 2)
     collider = bpy.context.object; collider.name = 'AW_HIL_COLLISION_BOX'; collider.scale = size / 2; bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     for collection in list(collider.users_collection): collection.objects.unlink(collider)
     group.objects.link(collider)
-    return {'shape': 'box', 'dimensions': {'lengthM': round(size.x, 6), 'widthM': round(size.y, 6), 'heightM': round(size.z, 6)}, 'source': 'Blender 4.5.18 headless bounds candidate'}
+    # The collider is saved as an explicit candidate in the .blend work file.
+    # It must not become an opaque box in the browser's visual GLB.
+    collider.select_set(False)
+    collider.hide_render = True
+    collider.hide_viewport = True
+    collider.hide_set(True)
+    center = (low + high) / 2
+    return {'shape': 'box', 'dimensions': {'lengthM': round(size.x, 6), 'widthM': round(size.y, 6), 'heightM': round(size.z, 6)}, 'center': {'x': round(center.x, 6), 'y': round(center.y, 6), 'z': round(center.z, 6)}, 'source': 'Blender 4.5.18 headless mesh bounds candidate'}
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--kind', required=True, choices=('vehicle','pedestrian','traffic-light')); ap.add_argument('--source', type=Path, required=True); ap.add_argument('--output', type=Path, required=True); ap.add_argument('--report', type=Path, required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument('--kind', required=True, choices=('vehicle','pedestrian','traffic-light','obstacle')); ap.add_argument('--source', type=Path, required=True); ap.add_argument('--output', type=Path, required=True); ap.add_argument('--report', type=Path, required=True)
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
     args = ap.parse_args(argv); args.output.parent.mkdir(parents=True, exist_ok=True); args.report.parent.mkdir(parents=True, exist_ok=True)
     open_source(args.source, args.kind); collision = add_collision(args.kind)
     bpy.ops.wm.save_as_mainfile(filepath=str(args.output.with_suffix('.blend')))
-    bpy.ops.object.select_all(action='SELECT')
-    if bpy.ops.export_scene.gltf(filepath=str(args.output), export_format='GLB', export_apply=True) != {'FINISHED'}: fail('GLB导出失败')
-    result = {'kind': args.kind, 'source': str(args.source), 'sourceSha256': sha(args.source), 'output': str(args.output), 'outputSha256': sha(args.output), 'collision': collision, 'meshCount': len(meshes()), 'materials': sorted(materials()), 'blender': bpy.app.version_string, 'productionAccepted': False}
+    bpy.ops.object.select_all(action='DESELECT')
+    for obj in bpy.context.scene.objects:
+        if not obj.name.startswith('AW_HIL_COLLISION_') and not obj.hide_get(): obj.select_set(True)
+    if bpy.ops.export_scene.gltf(filepath=str(args.output), export_format='GLB', export_apply=True, use_selection=True) != {'FINISHED'}: fail('GLB导出失败')
+    result = {'kind': args.kind, 'source': str(args.source), 'sourceSha256': sha(args.source), 'output': str(args.output), 'outputSha256': sha(args.output), 'dimensions': collision['dimensions'], 'collision': collision, 'meshCount': sum(not o.name.startswith('AW_HIL_COLLISION_') for o in meshes()), 'materials': sorted(materials()), 'blender': bpy.app.version_string, 'productionAccepted': False, 'engineVerified': False}
     args.report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'); print(json.dumps(result, ensure_ascii=False))
 if __name__ == '__main__': main()
