@@ -999,3 +999,5 @@ OpenDRIVE 生成前仅允许持有独占操作权的网关退订原世界中可�
 道路制作阶段 2 的 Windows 工具实测版本为 roadgen `0.47.3-dev.3`（Pyodide `0.28.3`），其原始 OpenDRIVE 输出为 1.7；服务仅将已知兼容子集转换为 1.6 并保留前后摘要，不能把改写版本头视为转换。六模板、XSD、拓扑和摩擦的离线证据不代替 CARLA 真机加载、信号 Actor 或路面物理验收。
 
 制作阶段 3 使用主平台资源表作为 ActorAsset 唯一权威源，资产原件单独 content-addressed 存储。场景模块只读转发和预览，不登记第二份资产库。未经 Blender 分件/绑骨/碰撞流水线和 CARLA Actor 回读验证的模型不得称为可运行资产，资产许可证必须逐项可查，productionAccepted 继续为 false。
+
+制作阶段 4 锁定 Blender 4.5.18 LTS 官方便携版并进行真实无头小样检查。流水线的碰撞输出是候选证据，Blender 导出物未经 CARLA 导入、蓝图生成和位姿/碰撞回读不得计为运行资产。

@@ -1863,3 +1863,8 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 - 资产登记复用主平台唯一 resources 存储，新增 ActorAsset/1 专用版本接口和独立 content-addressed GLB 原件存储。通用资源路由禁止旁路 actor-asset，当前/历史场景静态对象引用参与删除保护。
 - 新增中文资产库页面，真实 GLB 只读预览与许可/来源/物理只读详情。平台资产测试 3 项、场景模块 95 项 API/工具和 41 项 Web 测试通过；Blender 流水线与 CARLA 生成仍未接入。详见[阶段报告](../modules/scene-editor/docs/stage3.md)，productionAccepted=false。
+
+## 2026-12-21 · 真实场景制作阶段 4
+
+- 新增 Blender 4.5.18 LTS 无头导入、分件、骨骼/蒙皮、三色材质、碰撞候选和导出边界；缺工具和缺输入失败不伪造成功。
+- 外部已核验的车辆、行人和交通灯小样均完成一次真实 Blender 运行，报告与 SHA 见[阶段报告](../modules/scene-editor/docs/stage4.md)。未接 CARLA 蓝图/Actor 回读，productionAccepted=false。

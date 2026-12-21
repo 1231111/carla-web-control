@@ -28,6 +28,7 @@ COMMON = (
     "tools/roadgen/generate.py", "tools/roadgen/install.py",
     "tools/roadgen/runner.cjs", "tools/roadgen/package.json",
     "tools/roadgen/package-lock.json", "tools/roadgen/upstream-lock.json",
+    "tools/blender/run.py", "tools/blender/export_pipeline.py",
 )
 SOURCE = (
     "api/requirements.txt", "api/requirements-dev.lock", "deploy/Dockerfile",
