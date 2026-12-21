@@ -1,0 +1,8 @@
+{
+  "name": "aw-hil-roadgen-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "pyodide": "0.28.3"
+  }
+}

@@ -25,6 +25,9 @@ COMMON = (
     "README.md", "deploy/start_scene_editor.sh", "deploy/start_scene_editor.bat",
     "api/requirements.lock", "api/app/site.py", "api/app/main.py", "tools/editor.py",
     FOUNDATION, FOUNDATION + ".json",
+    "tools/roadgen/generate.py", "tools/roadgen/install.py",
+    "tools/roadgen/runner.cjs", "tools/roadgen/package.json",
+    "tools/roadgen/package-lock.json", "tools/roadgen/upstream-lock.json",
 )
 SOURCE = (
     "api/requirements.txt", "api/requirements-dev.lock", "deploy/Dockerfile",
@@ -104,7 +107,7 @@ def files(kind):
     else:
         names.update(SOURCE)
         trees.update({"web/src": {".vue", ".ts", ".css"}, "web/public": ASSETS,
-                      "tools": {".py"}, "tests": {".py", ".mjs", ".ts", ".md"}})
+                      "tools": {".py", ".cjs", ".json"}, "tests": {".py", ".mjs", ".ts", ".md"}})
         for pattern in ("api/test_*.py", "api/README.md", "web/README.md", "web/.gitignore"):
             names.update(path.relative_to(ROOT).as_posix() for path in ROOT.glob(pattern))
     for folder, suffixes in trees.items():

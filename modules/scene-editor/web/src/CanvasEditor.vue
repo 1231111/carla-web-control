@@ -102,7 +102,10 @@ async function save() {
       <p class="hint">拖动三维车辆改位置，拖空白旋转视角，滚轮缩放。道路与街景为编辑参照（路边停放车辆不可编辑），几何引用地图 .xodr。</p>
     </aside>
     <aside class="panel roadpanel">
-      <h2>道路模板（一期）</h2>
+      <h2>道路制作</h2>
+      <a class="road-entry" href="/roads">打开真实道路制作</a>
+      <p class="hint">六种 roadgen 模板、OpenDRIVE 导入、真实路网预览与主平台原件读回。当前画布仍为旧兼容编辑入口，完整制作文档将由编排画布接入。</p>
+      <details><summary>旧版模板兼容</summary>
       <label>模板 <select v-model="scene.road.template">
         <option value="straight">直路</option><option value="curve">弯路</option>
         <option value="cross">十字路口</option></select></label>
@@ -116,8 +119,8 @@ async function save() {
       <label v-if="scene.road.template !== 'cross'">单向车道数
         <input v-model.number="scene.road.lanesPerDirection" type="number" min="1" max="3" /></label>
       <label>路面摩擦 μ <input v-model.number="scene.road.roadMu" type="number" step="0.05" min="0.1" max="0.9" /></label>
-      <button :disabled="busy" @click="generateRoad">生成道路文件</button>
-      <p class="hint">生成 OpenDRIVE 道路文件并离线校验；路面 μ 运行时按等效换算写入逐轮轮胎倍率。CARLA 真机加载未验。</p>
+      <button :disabled="busy" @click="generateRoad">生成旧版道路文件</button>
+      </details>
     </aside>
     <footer class="panel bottombar">
       <button :disabled="busy" @click="save">保存场景库</button>

@@ -15,6 +15,7 @@ const router = createRouter({
   history: createWebHistory(),
   routes: [
     { path: '/', component: canvas },
+    { path: '/roads', component: () => import('./RoadStudio.vue') },
     { path: '/pipeline', component: PipelineStatus },
     { path: '/workstation', component: LegacyEditor },
     { path: '/:pathMatch(.*)*', component: canvas },

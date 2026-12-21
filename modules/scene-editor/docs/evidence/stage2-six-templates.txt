@@ -1,0 +1,48 @@
+C:\Users\abc\.codex\visualizations\2026\12\18\01a287ed-ff54-76d2-8a2f-6acce7cd6b33\scene-editor-implementation\isolated-source\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{
+  "templates": [
+    {
+      "id": "straight",
+      "status": 200,
+      "passed": true,
+      "roads": 1,
+      "sha256": "987d33a98a4f47494c1682ccc3237dea21d71e1bb26cce1e90ef9c9252881844"
+    },
+    {
+      "id": "curve",
+      "status": 200,
+      "passed": true,
+      "roads": 1,
+      "sha256": "18a8d9bdf1cc6303039c33c463bef1ed6206d073383963224b7027347f2fbd6b"
+    },
+    {
+      "id": "cross",
+      "status": 200,
+      "passed": true,
+      "roads": 16,
+      "sha256": "b6e18c713d1b6ac3299fa04ce2a43f229219e524441390a63dea6092c1c9dd76"
+    },
+    {
+      "id": "t-junction",
+      "status": 200,
+      "passed": true,
+      "roads": 9,
+      "sha256": "81f990234547734d5d430405adac9fb1d974bb5940ee44994623f08b9326788b"
+    },
+    {
+      "id": "roundabout",
+      "status": 200,
+      "passed": true,
+      "roads": 20,
+      "sha256": "f693697f35d6ce017b294973c4a464d05bfc8be1d5ffce55f1b5881d47f16ba0"
+    },
+    {
+      "id": "merge",
+      "status": 200,
+      "passed": true,
+      "roads": 5,
+      "sha256": "e640344ccc30bee35cb1c23c38fd2359ac95c8c5237fee9e2edb27979494ffef"
+    }
+  ]
+}

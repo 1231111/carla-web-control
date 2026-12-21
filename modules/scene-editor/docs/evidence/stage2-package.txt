@@ -1,0 +1,7 @@
+source package verified
+path=C:/Users/abc/AppData/Local/Temp/aw-hil-scene-editor-stage2-source.zip
+sha256=981b0eb2b06facd3b2495195f919dcab3572ab4ab9879d190225c3135e5c4419
+files=146
+runtime_path=C:/Users/abc/AppData/Local/Temp/aw-hil-scene-editor-stage2-runtime.zip
+runtime_sha256=0ac31fbcf2af4251e0587563fde6bb11cbe6d1abfbdf1c5c7ae795eb2b1d2c92
+runtime_files=114

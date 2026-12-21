@@ -8,8 +8,11 @@ services:
     environment:
       PLATFORM_API_URL: "${PLATFORM_API_URL:-http://host.docker.internal:8000}"
       SCENE_EDITOR_UPSTREAM_TIMEOUT: "${SCENE_EDITOR_UPSTREAM_TIMEOUT:-15}"
+      SCENE_EDITOR_ROADGEN_HOME: "${SCENE_EDITOR_ROADGEN_HOME:-/var/lib/aw-hil/roadgen}"
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    volumes:
+      - "${SCENE_EDITOR_ROADGEN_HOME_HOST:-./roadgen-home}:/var/lib/aw-hil/roadgen:ro"
     ports:
       - "127.0.0.1:${SCENE_EDITOR_PORT:-8010}:8010"
     read_only: true

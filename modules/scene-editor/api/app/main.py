@@ -12,6 +12,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from . import pipeline, road_templates
 from .document_routes import create_document_router
+from .road_routes import create_road_router
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -24,6 +25,7 @@ def set_transport(t):  # test seam
     global _transport; _transport = t
 
 app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 
 @app.get("/health")
 async def health():
@@ -40,7 +42,12 @@ async def contract():
                        "/api/v1/scene-pipeline/execute-xosc",
                        "/api/v1/scene-pipeline/validate-xodr",
                        "/api/v1/scene-pipeline/road-templates",
-                       "/api/v1/scene-pipeline/generate-road"]}
+                       "/api/v1/scene-pipeline/generate-road",
+                       "/api/v1/scene-editor/roads/templates",
+                       "/api/v1/scene-editor/roads/generate",
+                       "/api/v1/scene-editor/roads/import",
+                       "/api/v1/scene-editor/roads/store",
+                       "/api/v1/scene-editor/roads/export"]}
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}
