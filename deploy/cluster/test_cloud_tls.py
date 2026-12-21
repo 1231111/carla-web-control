@@ -1,4 +1,9 @@
 """One signed four-VUT frame over real, temporary loopback mTLS. No CARLA."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 from contextlib import closing, contextmanager
 import http.client
 import json
@@ -17,7 +22,7 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_tls_helpers import ROOT, TestTLS
-from backend.application.runtime.cloud_fleet_client import CloudClient, IDS
+from application.runtime.cloud_fleet_client import CloudClient, IDS
 
 
 @contextmanager

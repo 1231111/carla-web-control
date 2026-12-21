@@ -110,7 +110,9 @@ def stop_previous(version, state_dir, root, *, stale_gateway=None):
     base = "http://127.0.0.1:8001/api/"
     status = runtime.get_json(base + "status")
     runtime_state = runtime.get_json(base + "runtime/status")
-    if (Path(status.get("platform", {}).get("data_file") or "").resolve() != (root / "backend/data/platform_state.json").resolve()
+    if (Path(status.get("platform", {}).get("data_file") or "").resolve() not in {
+            (root / "services/simulation-service/data/platform_state.json").resolve(),
+            (root / "backend/data/platform_state.json").resolve()}  # pre-retirement identity
             or Path(runtime_state.get("carla_root") or "").resolve() != installations[family]
             or runtime_state.get("host") not in {"localhost", "127.0.0.1", "::1"}
             or runtime_state.get("port") != 2000):

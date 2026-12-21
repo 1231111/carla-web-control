@@ -1,4 +1,9 @@
 """In-process management → real HTTP parser/lease/provider → isolated fake native actors."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 from copy import deepcopy
 from types import SimpleNamespace as NS
 import unittest
@@ -15,8 +20,12 @@ from app.dynamics_evidence import validate_replay_dynamics
 from app.replay_store import JsonFileReplayStore
 import test_simulation_snapshot as fixtures
 import test_gateway_execution_chain as chain
-from backend.test_native_mass import MassActor, mass_resource
-from backend.test_native_dynamics import FULL_PARAMS, ProviderDynamicsActor, v2_resource
+import importlib.util as _ilu
+def _load_fixture(name):
+    _spec = _ilu.spec_from_file_location(name, _ROOT / 'services/simulation-service/tests' / (name.removeprefix('sim_') + '.py'))
+    _mod = _ilu.module_from_spec(_spec); _spec.loader.exec_module(_mod); return _mod
+_nm = _load_fixture('sim_test_native_mass'); MassActor, mass_resource = _nm.MassActor, _nm.mass_resource
+_nd = _load_fixture('sim_test_native_dynamics'); FULL_PARAMS, ProviderDynamicsActor, v2_resource = _nd.FULL_PARAMS, _nd.ProviderDynamicsActor, _nd.v2_resource
 
 
 class MassAdmissionTests(unittest.TestCase):

@@ -1,4 +1,9 @@
 """Unified dynamics binding, capability matrix, versioning and report contracts."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -17,7 +22,7 @@ from app.dynamics_binding import (UNBOUND_MESSAGE, binding_from_config,
                                   normalize_binding)
 from app.dynamics_contract import capability_matrix, validate_profile
 from app.models import ResourceCreate, ResourceUpdate, TestTaskCreate, TestTaskUpdate
-from backend.application.runtime.dynamics_capability import blocked_params, carla_family
+from application.runtime.dynamics_capability import blocked_params, carla_family
 
 
 def profile(mass=1900.0, target=None, params=None, model="tesla-model3",

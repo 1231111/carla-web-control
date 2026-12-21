@@ -1,4 +1,9 @@
 """Use the gateway recorder and independent loopback services with offline fixtures only."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 from contextlib import closing
 import hashlib
 import json
@@ -13,9 +18,9 @@ from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_tls_helpers import TestTLS, service_entry
-from backend.application.runtime.data_client import RemoteArchiveReader, remote_storage_from_env, run_path
-from backend.application.runtime.raw_archive_contracts import encode_json
-from backend.application.runtime.raw_sensor_archive import RawSensorRecorder
+from application.runtime.data_client import RemoteArchiveReader, remote_storage_from_env, run_path
+from application.runtime.raw_archive_contracts import encode_json
+from application.runtime.raw_sensor_archive import RawSensorRecorder
 from cluster_runtime.raw import FORMATS
 from cluster_runtime.transport import ServiceUnavailable
 

@@ -1,6 +1,11 @@
 """Bounded functional baseline orchestration through the actual gateway chain."""
 from __future__ import annotations
 
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 import asyncio
 import base64
 import copy
@@ -18,11 +23,11 @@ from test_gateway_execution_chain import AsgiWire
 from app import main
 from app.models import CaptureExistingScenarioRequest
 from app.native_scene_models import validate_scene_snapshot
-from backend.test_pid_baseline_chain import make_chain
-from backend.interfaces.http.engine_execution_controller import create_engine_execution_router
-from backend.application.runtime.brake_service_client import RemoteBrakePlugin
-from backend.application.runtime.wasm_brake_plugin import WasmBrakePlugin
-from backend import test_brake_service_client as http_fixture
+from test_pid_baseline_chain import make_chain
+from interfaces.http.engine_execution_controller import create_engine_execution_router
+from application.runtime.brake_service_client import RemoteBrakePlugin
+from application.runtime.wasm_brake_plugin import WasmBrakePlugin
+import test_brake_service_client as http_fixture
 from app.braking_plugin_contract import braking_contract
 
 

@@ -1,6 +1,11 @@
 """Native dual-schema business persistence and explicit capture, no server."""
 from __future__ import annotations
 
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 import copy
 import json
 from pathlib import Path
@@ -21,7 +26,7 @@ from app.storage import JsonFileScenarioStorage
 from test_execution_preflight import ExecutionPreflightTests
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from backend.application.runtime.native_scene import validate_native_snapshot
+from application.runtime.native_scene import validate_native_snapshot
 
 
 def native_snapshot(scene_id=None, gateway_id=None):

@@ -5,6 +5,11 @@ service is listening and no production bootstrap or CARLA module is imported.
 """
 from __future__ import annotations
 
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 import asyncio
 import copy
 import json
@@ -20,13 +25,13 @@ from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from backend.application.runtime.execution_service import ExecutionService
-from backend.application.runtime.execution_kernel import ExecutionNotApplied
-from backend.application.runtime.mutation_gate import MutationGate, MutationDenied
-from backend.interfaces.http.engine_execution_controller import create_engine_execution_router
-from backend.application.runtime.carla_runtime_provider import CarlaRuntimeProvider
-from backend.scripts.loop_timing import meets_realtime_20hz
-from backend.test_carla_runtime_provider import World, Ego
+from application.runtime.execution_service import ExecutionService
+from application.runtime.execution_kernel import ExecutionNotApplied
+from application.runtime.mutation_gate import MutationGate, MutationDenied
+from interfaces.http.engine_execution_controller import create_engine_execution_router
+from application.runtime.carla_runtime_provider import CarlaRuntimeProvider
+from loop_timing import meets_realtime_20hz
+from test_carla_runtime_provider import World, Ego
 
 from app import main
 from app import carla_run_archive

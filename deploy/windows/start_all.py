@@ -257,7 +257,7 @@ def prepare_carla(python, carla_root, full, state_dir, version):
             raise RuntimeError(f"Could not verify CARLA SDK {expected} in {isolated}.")
     say(f"[carla] SDK {expected}: {isolated}")
     if full and not available("import fastapi, uvicorn, numpy, onnxruntime, multipart, PIL, websockets; from pydantic import field_validator"):
-        requirements = ROOT / "backend/requirements.txt"
+        requirements = ROOT / "deploy/windows/requirements.txt"
         platform.check_requirements(requirements)
         platform.pip_install(python, "-r", str(requirements))
     # The short-lived launcher needs the same native bindings for its RPC probes.
@@ -418,9 +418,13 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
         ]))
         env["AISTAR_SESSION_CHECKPOINT_FILE"] = str(state_dir / "session-resume.json")
         env["PYTHONNOUSERSITE"] = "1"
-        # Stage-7: launch the simulation service directly; data identity
-        # stays in backend/data until the old host is fully retired.
-        env.setdefault("AISTAR_DATA_DIR", str(ROOT / "backend/data"))
+        # Old host retired: data identity lives with the simulation service.
+        # One-time migration of any pre-retirement local data directory.
+        _data_dir = ROOT / "services/simulation-service/data"
+        _legacy_data = ROOT / "backend/data"
+        if _legacy_data.is_dir() and not (_data_dir / "platform_state.json").exists():
+            shutil.copytree(_legacy_data, _data_dir, dirs_exist_ok=True)
+        env.setdefault("AISTAR_DATA_DIR", str(_data_dir))
         return ([str(isolated), "-u", str(ROOT / "services/simulation-service/main.py")],
                 ROOT / "services/simulation-service", env)
 

@@ -1,0 +1,30 @@
+{
+  "vehicle.nissan.patrol": {
+    "calibrationTrials": 24,
+    "gains": {
+      "slalom": 1.3573043,
+      "steady": 1.25323416,
+      "step": 1.26171154
+    },
+    "physicsSha256": "2c88770a7d4d93a48ad068ed999c4ca867b1b7fdd23af43ba463d755f78b5943",
+    "profileSha256": null,
+    "sourceManifestSha256": "497ebdc960f41421c69bdf30d3fcdd690fca05d593d3b74bd96d44867c078fa9",
+    "sourcePlanSha256": "eab5c6d511cf9c20b7b23bd3acd9104a9740344802b592e6f697609c29f690ef",
+    "sourceRunId": "082feac4e0c34b9793c7df4fce80f5a3",
+    "trackSha256": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+  },
+  "vehicle.tesla.model3": {
+    "calibrationTrials": 24,
+    "gains": {
+      "slalom": 1.63711882,
+      "steady": 1.54441605,
+      "step": 1.55397256
+    },
+    "physicsSha256": "d5b64f9d401dda0106dda3c3abf1ff8a4f52cd14aa6d70a7c4915c5cb5822664",
+    "profileSha256": "1c7ca8d81a973fab70979c4bcf37f57b13b90533b586bae67a07ec1f259c2ccd",
+    "sourceManifestSha256": "1c316b807f26d5d2d81482c0ab9c02cbd9f2edaf5874eb565688d68122f9434a",
+    "sourcePlanSha256": "959f87a9ee7ae755ed9f68476467007075098149778ea985634789599c235315",
+    "sourceRunId": "38c91dcb65e441239acb094365b38c8b",
+    "trackSha256": "956790bf351dd7c6266436371579c42dc8ae6cdba158f6ae86c351de21808914"
+  }
+}

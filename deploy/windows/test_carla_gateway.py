@@ -48,7 +48,7 @@ class LauncherGatewayTests(TestCase):
         self.config = {"camera": {"enabled": True}, "lidar": {"enabled": True}}
         self.stream = {"preset": "2k", "width": 2560, "height": 1440, "fps": 20, "fov": 90, "quality": 90}
         self.status = {"connected": True, "ego": {"id": 1}, "camera_geometry": {"camera_id": 3},
-                       "platform": {"data_file": str(self.root / "backend/data/platform_state.json")},
+                       "platform": {"data_file": str(self.root / "services/simulation-service/data/platform_state.json")},
                        "operation": None, "operation_queue": {"current": None, "waiting": [], "pending_count": 0},
                        "ai_loop": {"enabled": False}, "autopilot_enabled": False, "safety": {"emergency_stop": False}}
         self.session = {"engine": "carla", "schemaVersion": "1.0", "gatewayId": "example",

@@ -87,7 +87,7 @@ class SwitchOwnershipTests(unittest.TestCase):
                 owner = "version-switch/reservation"
                 prefix = "http://127.0.0.1:8001/api/"
                 data = {
-                    "status": {"platform": {"data_file": str(root / "backend/data/platform_state.json"), "tasks": []},
+                    "status": {"platform": {"data_file": str(root / "services/simulation-service/data/platform_state.json"), "tasks": []},
                                "operation_queue": {"pending_count": 1 if active == "queued" else 0}},
                     "runtime/status": {"carla_root": str(root / "0.9"), "host": "127.0.0.1", "port": 2000},
                     "engine/session": {"gatewayId": "expected"},

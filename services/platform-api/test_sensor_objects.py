@@ -4,6 +4,11 @@ No startup hooks, gateway, sockets or live sensor data. Every payload is a test 
 """
 from __future__ import annotations
 
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 from copy import deepcopy
 from contextlib import closing
 import hashlib
@@ -22,8 +27,8 @@ from app.replay_store import JsonFileReplayStore
 from app.run_repository import RunRepository
 
 with patch.object(sys, "path", [str(Path(__file__).resolve().parents[2]), *sys.path]):
-    from backend.application.runtime.raw_sensor_archive import RawSensorArchive
-    from backend.scripts.index_run_sensors import publish
+    from application.runtime.raw_sensor_archive import RawSensorArchive
+    from index_run_sensors import publish
 
 
 TYPES = {"camera": "sensor.camera.rgb", "lidar": "sensor.lidar.ray_cast", "radar": "sensor.other.radar"}

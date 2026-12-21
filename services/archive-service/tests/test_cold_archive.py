@@ -1,4 +1,9 @@
 """L1 tests use the fixed historical v1 packet, a private temp disk and in-memory HTTP."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[3]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
@@ -20,7 +25,7 @@ from cold_archive.application import ColdArchive
 from cold_archive.api import create_app
 from cluster_runtime.raw_contracts import encode_json
 from cluster_runtime.packet_files import LocalRawArchiveStorage
-from backend.test_raw_archive_storage import MANIFEST, PACKET, PIXEL, ROW
+from test_raw_archive_storage import MANIFEST, PACKET, PIXEL, ROW
 
 
 RUN = json.loads(MANIFEST)["runId"]

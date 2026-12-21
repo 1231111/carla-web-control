@@ -1,4 +1,11 @@
 """Offline I1 boundary and gateway arbitration tests, no network or CARLA."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[3]
+# Simulation application package must win over this service's own application package;
+# the algorithm service itself is imported by package name with relative imports.
+_sys.path[:0] = [str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')]
 import asyncio
 from importlib import import_module
 import json
@@ -8,13 +15,13 @@ import time
 import unittest
 from unittest.mock import Mock, patch
 
-from backend import test_braking_contract as fixture
-from backend import test_pid_baseline as pid
-from backend.application.runtime.brake_service_client import BrakePluginInvalid, RemoteBrakePlugin
-from backend.application.runtime.braking_contract import CLUSTER_BRAKING_PATH, CONTRACT_VERSION, MAX_REPLY_BYTES
-from backend.application.runtime.braking_contract import validate_braking_input as gateway_validate
-from backend.application.runtime.execution_kernel import ExecutionNotApplied
-from backend.application.runtime.pid_baseline import CarlaPIDBaseline
+import test_braking_contract as fixture
+import test_pid_baseline as pid
+from application.runtime.brake_service_client import BrakePluginInvalid, RemoteBrakePlugin
+from application.runtime.braking_contract import CLUSTER_BRAKING_PATH, CONTRACT_VERSION, MAX_REPLY_BYTES
+from application.runtime.braking_contract import validate_braking_input as gateway_validate
+from application.runtime.execution_kernel import ExecutionNotApplied
+from application.runtime.pid_baseline import CarlaPIDBaseline
 from cluster_runtime.braking_contract import BrakingContractError, validate_braking_input
 from cluster_runtime.transport import Endpoint
 

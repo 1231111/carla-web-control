@@ -1,4 +1,9 @@
 """Real mTLS on ephemeral loopback listeners. No running deployment is used."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[2]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 from contextlib import closing
 import hashlib
 import http.client
@@ -15,10 +20,10 @@ from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_tls_helpers import TestTLS, service_entry
-from backend.application.runtime.brake_service_client import RemoteBrakePlugin
-from backend.application.runtime.braking_contract import CLUSTER_BRAKING_PATH, CONTRACT_VERSION
-from backend.test_braking_contract import request as brake_request
-from backend.test_raw_archive_storage import MANIFEST, PACKET, ROW
+from application.runtime.brake_service_client import RemoteBrakePlugin
+from application.runtime.braking_contract import CLUSTER_BRAKING_PATH, CONTRACT_VERSION
+from test_braking_contract import request as brake_request
+from test_raw_archive_storage import MANIFEST, PACKET, ROW
 from cluster_runtime.transport import Endpoint, ServiceUnavailable
 
 

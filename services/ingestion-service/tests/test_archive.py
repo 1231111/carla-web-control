@@ -1,4 +1,9 @@
 """C1 storage tests. Only isolated temporary v1 directories are used."""
+
+import sys as _sys
+from pathlib import Path as _Path
+_ROOT = _Path(__file__).resolve().parents[3]
+_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -22,7 +27,7 @@ from cluster_runtime.raw_contracts import RAW_SENSOR_SCHEMA, RawPacket, encode_j
 from ingestion import application
 from ingestion.application import ArchiveIngest
 from ingestion.api import create_app
-from backend.test_raw_archive_storage import MANIFEST, PACKET as WIRE_PACKET, ROW
+from test_raw_archive_storage import MANIFEST, PACKET as WIRE_PACKET, ROW
 
 
 CAMERA = {"kind": "camera", "sensorId": 35, "parentId": 27, "generation": 6}
