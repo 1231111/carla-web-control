@@ -48,7 +48,7 @@
         aria-label="导入场景 JSON 文件"
         @change="onImportFile"
       />
-      <AwButton size="small" aria-label="全屏" @click="toggleFullscreen">Fullscreen</AwButton>
+      <AwButton size="small" aria-label="全屏" @click="toggleFullscreen">全屏</AwButton>
       <AwButton size="small" aria-label="退出工作站" @click="onExit">退出</AwButton>
     </div>
   </header>

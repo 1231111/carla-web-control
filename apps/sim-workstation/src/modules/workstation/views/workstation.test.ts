@@ -98,7 +98,7 @@ describe('Workstation shell', () => {
     const sim = useSimulationStore()
     expect(sim.webglError).not.toBeNull()
     expect(wrapper.find('[data-testid="webgl-banner"]').exists()).toBe(true)
-    expect(wrapper.text()).toContain('3D rendering unavailable')
+    expect(wrapper.text()).toContain('三维渲染不可用')
     // 后端已连接：不显示断开横幅。
     expect(wrapper.find('[data-testid="disconnected-banner"]').exists()).toBe(false)
     wrapper.unmount()

@@ -10,10 +10,9 @@
 
     <!-- WebGL unavailable banner -->
     <div v-if="sim.webglError" class="banner" data-testid="webgl-banner">
-      <strong>3D rendering unavailable</strong>
+      <strong>三维渲染不可用</strong>
       <span
-        >Your browser could not create a WebGL context, so the Driver / LiDAR viewports cannot draw.
-        The backend may still be fine — this is a browser/GPU issue, not a backend disconnect.</span
+        >浏览器无法创建图形上下文，驾驶与激光雷达视口无法绘制。后端可能正常，这是浏览器或显卡问题。</span
       >
       <span class="err">{{ sim.webglError }}</span>
     </div>
@@ -66,7 +65,7 @@
           />
           <section v-if="!ws.lidarCollapsed" class="ws-viewport lidar" data-testid="ws-lidar-pane">
             <div class="vp-head">
-              <span>3D LiDAR</span>
+              <span>三维激光雷达</span>
               <AwStatusTag
                 :status="sim.isCarla ? 'info' : 'default'"
                 :label="sim.replayActive ? '历史轨迹' : '场景预览'"

@@ -4,7 +4,7 @@
     <!-- 相机控制（悬浮条，只占视口顶部一小行，不遮挡画面主体） -->
     <div class="vp-controls">
       <label class="ctl"
-        >Camera
+        >相机
         <AwSelect
           :model-value="sim.cameraMode"
           :options="cameraOptions"
@@ -14,9 +14,9 @@
         />
       </label>
       <label class="ctl check"
-        ><input type="checkbox" :checked="sim.followCam" @change="onFollowToggle" /> Follow camera</label
+        ><input type="checkbox" :checked="sim.followCam" @change="onFollowToggle" /> 跟随相机</label
       >
-      <AwButton size="small" aria-label="截图" @click="sim.takeScreenshot()">Screenshot</AwButton>
+      <AwButton size="small" aria-label="截图" @click="sim.takeScreenshot()">截图</AwButton>
     </div>
     <p class="vp-caption">{{ sim.driverCaption }}</p>
     <span v-if="ws.tool === 'measure'" class="measure-badge" data-testid="measure-badge">{{
@@ -42,10 +42,10 @@ let ro: ResizeObserver | null = null
 let roTimer: ReturnType<typeof setTimeout> | null = null
 
 const cameraOptions: OptionItem[] = [
-  { label: 'Follow', value: 'follow' },
-  { label: 'Third Person', value: 'third' },
-  { label: 'Top', value: 'top' },
-  { label: 'Free (drag to orbit)', value: 'free' },
+  { label: '跟随', value: 'follow' },
+  { label: '第三人称', value: 'third' },
+  { label: '俯视', value: 'top' },
+  { label: '自由（拖动旋转）', value: 'free' },
 ]
 
 function onCameraMode(value: string | number | null) {
@@ -145,6 +145,7 @@ onUnmounted(() => {
   color: var(--aw-color-text-primary);
 }
 .ctl {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;

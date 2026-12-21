@@ -14,10 +14,15 @@ describe('大屏常驻仪表区', () => {
       props: { mode: 'single-ai', vehicle: '纯电轿车' },
       global: { plugins: [pinia], stubs: { Teleport: true } },
     })
-    expect(wrapper.get('[data-testid=status-strip]').text()).toContain('动力档案未绑定')
+    const strip = wrapper.get('[data-testid=status-strip]').text()
+    expect(strip).toContain('动力档案未绑定')
+    expect(strip).toContain('轴距 / 前后轮距')
+    expect(strip).toContain('动力输出')
+    expect(strip).toContain('详细参数')
     await wrapper.get('[data-testid=status-strip]').trigger('click')
     const text = wrapper.text()
-    expect(text).toContain('车辆几何系数')
+    expect(text).toContain('几何与动力学详细参数')
+    expect(text).toContain('车辆几何')
     expect(text).toContain('4.69 m × 1.85 m × 1.44 m')
     expect(text).toContain('轴距 / 轮距')
     expect(text).toContain('未接入')
@@ -47,6 +52,23 @@ describe('大屏常驻仪表区', () => {
           cg_height_m: 0.5, tire_radius_m: 0.35, max_steer_angle_deg: 40,
           max_brake_torque_nm: 1500, tire_friction_multiplier: 1.0,
           tire_friction_per_wheel: [1, 1, 1, 1], mass_kg: 1611,
+          dynamics: {
+            mass_kg: 1611, center_of_mass_m: { x: 0.1, y: 0, z: -0.2 },
+            drag_coefficient: 0.23, max_rpm: 6000, max_torque_nm: 400,
+            torque_curve: [[0, 200], [6000, 400]], final_ratio: 9.1,
+            forward_gear_ratios: [1], reverse_gear_ratios: [1],
+            use_automatic_gears: true, gear_change_time_s: 0.1, rev_up_moi: 1,
+            steering_curve: [[0, 1], [120, 0.5]],
+            wheels: ['FL', 'FR', 'RL', 'RR'].map(position => ({
+              position, friction_multiplier: 1, radius_m: 0.35, wheel_width_m: 0.24,
+              max_steer_angle_deg: position.startsWith('F') ? 40 : 0,
+              max_brake_torque_nm: 1500, max_handbrake_torque_nm: 3000,
+              cornering_stiffness: 50000, spring_rate: 30000, suspension_damping_ratio: 0.5,
+              steering_enabled: position.startsWith('F'), brake_enabled: true,
+              handbrake_enabled: position.startsWith('R'), engine_enabled: true,
+              abs_enabled: true, traction_control_enabled: true,
+            })),
+          },
         },
       },
     }
@@ -64,5 +86,12 @@ describe('大屏常驻仪表区', () => {
     expect(text).toContain('几何来源：引擎回读 · 帧 #98')
     expect(text).toContain('路面摩擦 μ')
     expect(text).toContain('逐轮回读未接入')
+    expect(text).toContain('最大扭矩')
+    expect(text).toContain('400 N·m')
+    expect(text).toContain('逐轮参数')
+    expect(text).toContain('左前轮')
+    expect(text).toContain('右后轮')
+    expect(text).toContain('侧偏刚度')
+    expect(wrapper.findAll('.wheel-table tbody tr')).toHaveLength(4)
   })
 })

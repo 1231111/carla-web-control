@@ -5,9 +5,9 @@
     </div>
     <div class="lidar-bar">
       <span>{{ sim.replayActive ? '历史轨迹回放' : '场景预览 · 暂无点云' }}</span>
-      <AwButton size="small" aria-label="重置 LiDAR 视图" @click="onResetView()">Reset view</AwButton>
+      <AwButton size="small" aria-label="重置 LiDAR 视图" @click="onResetView()">重置视图</AwButton>
       <label class="ctl"
-        >Point size
+        >点大小
         <AwSlider
           :model-value="sim.pointSize"
           :min="1"
@@ -18,7 +18,7 @@
         />
       </label>
       <label class="ctl"
-        >Colour
+        >着色
         <AwSelect
           :model-value="sim.colorMode"
           :options="colorOptions"
@@ -27,7 +27,7 @@
           @change="onColorMode"
         />
       </label>
-      <span class="note">Drag: pan · Shift-drag: rotate · Wheel: zoom</span>
+      <span class="note">拖动平移 · Shift拖动旋转 · 滚轮缩放</span>
     </div>
   </div>
 </template>
@@ -48,8 +48,8 @@ let lidar: LidarView | null = null
 let ro: ResizeObserver | null = null
 let roTimer: ReturnType<typeof setTimeout> | null = null
 const colorOptions: OptionItem[] = [
-  { label: 'distance', value: 'distance' },
-  { label: 'height', value: 'height' },
+  { label: '按距离', value: 'distance' },
+  { label: '按高度', value: 'height' },
 ]
 
 function onResetView() {
@@ -129,6 +129,7 @@ onUnmounted(() => {
   color: var(--aw-color-text-primary);
 }
 .ctl {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 6px;

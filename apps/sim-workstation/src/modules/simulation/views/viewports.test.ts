@@ -29,7 +29,7 @@ describe('DriverViewport / LidarViewport（无 WebGL 环境）', () => {
     const sim = useSimulationStore()
     const driver = mount(DriverViewport, { global: { plugins: [pinia] } })
     expect(sim.webglError).not.toBeNull()
-    expect(driver.text()).toContain('Camera')
+    expect(driver.text()).toContain('相机')
     const lidar = mount(LidarViewport, { global: { plugins: [pinia] } })
     expect(lidar.text()).toContain('暂无点云')
     driver.unmount()

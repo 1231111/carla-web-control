@@ -89,13 +89,13 @@ export const BOTTOM_TABS: Array<{ name: BottomTab; label: string }> = [
 
 export const useWorkstationStore = defineStore('workstation', () => {
   // ---- 面板布局（主行：对象树 | 视口区 | 属性；视口区内：驾驶 | LiDAR） ----
-  const treeWidth = ref(18) // 对象树占主行宽度 %
-  const propsWidth = ref(24) // 属性面板占主行宽度 %
+  const treeWidth = ref(14) // 对象树占主行宽度 %
+  const propsWidth = ref(20) // 属性面板占主行宽度 %
   const treeCollapsed = ref(false)
   const propsCollapsed = ref(false)
-  const driverWidth = ref(62) // 驾驶视口占视口区宽度 %
+  const driverWidth = ref(68) // 驾驶视口占视口区宽度 %
   const lidarCollapsed = ref(false)
-  const bottomHeight = ref(220) // px
+  const bottomHeight = ref(150) // px
   const bottomCollapsed = ref(false)
   const bottomTab = ref<BottomTab>('run')
   const tool = ref<WorkstationTool>('select')

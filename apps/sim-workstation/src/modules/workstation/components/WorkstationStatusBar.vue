@@ -1,18 +1,18 @@
 <template>
   <footer class="statusbar" data-testid="workstation-statusbar">
-    <span>Speed {{ sim.state ? (sim.state.ego.speed * 3.6).toFixed(0) : '—' }} km/h</span>
-    <span>Gear {{ sim.state?.ego.gear ?? '—' }}</span>
-    <span>Sim time {{ sim.simTime.toFixed(1) }}s · Frame {{ sim.state?.frameId ?? '—' }}</span>
-    <span>FPS {{ sim.fps }} (measured)</span>
-    <span>Algorithm {{ sim.state?.algorithm.name ?? '—' }}: {{ sim.state?.algorithm.status ?? '—' }}</span>
+    <span>车速 {{ sim.state ? (sim.state.ego.speed * 3.6).toFixed(0) : '—' }} km/h</span>
+    <span>挡位 {{ sim.state?.ego.gear ?? '—' }}</span>
+    <span>仿真时间 {{ sim.simTime.toFixed(1) }}s · 帧 {{ sim.state?.frameId ?? '—' }}</span>
+    <span>帧率 {{ sim.fps }}（实测）</span>
+    <span>算法 {{ sim.state?.algorithm.name ?? '—' }}: {{ sim.state?.algorithm.status ?? '—' }}</span>
     <span
-      >Sensors Cam {{ sim.state?.sensors.camera ?? '—' }} / LiDAR
+      >传感器 相机 {{ sim.state?.sensors.camera ?? '—' }} / LiDAR
       {{ sim.state?.sensors.lidar ?? '—' }} / Radar {{ sim.state?.sensors.radar ?? '—' }}</span
     >
-    <span>Latency {{ sim.latencyMs === null ? '—' : sim.latencyMs + ' ms' }} (HTTP RTT)</span>
+    <span>时延 {{ sim.latencyMs === null ? '—' : sim.latencyMs + ' ms' }} （往返）</span>
     <span
-      >Events {{ sim.state?.events.length ?? 0 }} · Collisions {{ sim.state?.collisions ?? 0 }} ·
-      Near misses {{ sim.state?.nearMisses ?? 0 }}</span
+      >事件 {{ sim.state?.events.length ?? 0 }} · 碰撞 {{ sim.state?.collisions ?? 0 }} ·
+      近失 {{ sim.state?.nearMisses ?? 0 }}</span
     >
     <span v-if="sim.emergency" class="emergency-flag">MRM ACTIVE</span>
     <span class="save-state" data-testid="statusbar-save-state">

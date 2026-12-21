@@ -156,6 +156,7 @@ onBeforeUnmount(() => {
       </Teleport>
       <div class="bottom-bar">
       <BenchStatusPanel :mode="mode" :vehicle="vehicle" />
+      <div class="bottom-tools">
       <div class="chain-wrap"><ParticipantChain :mode="mode" /></div>
       <nav class="session-info" aria-label="仿真工具">
         <RouterLink :to="monitoring ? '/' : '/?panel=monitor'" :aria-expanded="monitoring"><BenchIcon name="activity" />{{ monitoring ? '收起监控' : '运行监控' }}</RouterLink>
@@ -165,6 +166,7 @@ onBeforeUnmount(() => {
         <RouterLink :to="reportLink"><BenchIcon name="data" />报告与证据</RouterLink>
         <button type="button" class="tool-link" data-testid="open-overview" aria-haspopup="dialog" @click="overviewOpen = true"><BenchIcon name="data" />业务概览</button>
       </nav>
+      </div>
       </div>
       <div ref="monitor">
         <div v-if="monitoring" class="monitor"><BenchMonitor /></div>
@@ -228,16 +230,20 @@ onBeforeUnmount(() => {
 .console-grid { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr); }
 .console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(280px, 20vw, 320px); }
 .bench-inspector { height: 100%; contain: size; background: transparent; }
-.bottom-bar { display: flex; align-items: center; gap: 8px 14px; flex-wrap: nowrap; overflow: hidden; margin-top: 6px;
-  padding: 4px 14px; border-radius: 14px; background: var(--glass-bg); backdrop-filter: var(--glass-blur-soft);
+/* 底部遥测条：与视口同属一块毛玻璃画布，指标行 + 工具行靠间距分层 */
+.bottom-bar { display: grid; gap: 0; margin-top: 8px;
+  padding: 4px 18px 10px; border-radius: 20px;
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--glass-bg) 88%, var(--aw-color-primary) 4%),
+    color-mix(in srgb, var(--glass-bg) 96%, transparent));
+  backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-highlight), var(--glass-shadow); }
+.bottom-tools { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap;
+  padding: 7px 6px 0; opacity: .92; }
 .bottom-bar :deep(.status-panel), .bottom-bar .chain-wrap { margin: 0; }
-.bottom-bar :deep(.strip) { padding: 4px 0; }
 .bottom-bar :deep(.summary) { padding: 4px 0; }
 .bottom-bar :deep(.summary span) { display: none; }
 .session-info { margin: 0 0 0 auto; gap: 8px 12px; flex-wrap: nowrap; white-space: nowrap; }
-.bottom-bar :deep(.strip) { flex-wrap: nowrap; gap: 8px 22px; }
-.bottom-bar :deep(.seg i) { max-width: 210px; }
 .bottom-bar :deep(.summary) { flex-wrap: nowrap; white-space: nowrap; }
 .bottom-bar :deep(.summary b) { margin-left: 0; }
 .session-info a, .session-info .tool-link { flex-wrap: nowrap; white-space: nowrap; }
