@@ -170,7 +170,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
         <span class="metric"><small>轴距 / 前后轮距</small><b :class="{ dim: mWheelbase === '—' }">{{ mWheelbase }}<u>m</u></b><i>{{ mTrack }}</i></span>
         <span class="metric"><small>质心高度</small><b :class="{ dim: mCg === '—' }">{{ mCg }}<u>m</u></b><i>轮胎半径 {{ tireRadius }}</i></span>
         <span class="metric"><small>试验质量</small><b :class="{ dim: mMass === '—' }">{{ mMass }}<u>kg</u></b><i>引擎回读</i></span>
-        <span class="metric"><small>轮胎因子</small><b :class="{ dim: mFriction === '—' }">{{ mFriction }}</b><i>路面 μ 未接入</i></span>
+        <span class="metric"><small>轮胎因子</small><b :class="{ dim: mFriction === '—' }">{{ mFriction }}</b><i>路面 μ 等效换算</i></span>
         <span class="metric"><small>制动力矩</small><b :class="{ dim: mBrake === '—' }">{{ mBrake }}<u>N·m</u></b><i>单轮最大</i></span>
         <span class="metric"><small>最大转向</small><b :class="{ dim: mSteer === '—' }">±{{ mSteer }}<u>°</u></b><i>前轮</i></span>
         <span class="metric"><small>动力输出 · 扭矩</small><b :class="{ dim: mTorque === '—' }">{{ mTorque }}<u>N·m</u></b><i>风阻 {{ mDrag }} · 主减 {{ fmt(dynamics?.final_ratio, 2) }}</i></span>
@@ -221,7 +221,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
             <div><dt>转动惯量系数</dt><dd :class="{ dim: dimmed(fmt(dynamics?.rev_up_moi, 3)) }">{{ fmt(dynamics?.rev_up_moi, 3) }}</dd></div>
             <div><dt>扭矩曲线</dt><dd :class="{ dim: dimmed(curveSummary(dynamics?.torque_curve, '转/分', 'N·m')) }">{{ curveSummary(dynamics?.torque_curve, '转/分', 'N·m') }}</dd></div>
             <div><dt>转向曲线</dt><dd :class="{ dim: dimmed(curveSummary(dynamics?.steering_curve, 'km/h', '倍')) }">{{ curveSummary(dynamics?.steering_curve, 'km/h', '倍') }}</dd></div>
-            <div><dt>路面摩擦 μ</dt><dd class="dim">模型层 · 逐轮回读未接入</dd></div>
+            <div><dt>路面摩擦 μ</dt><dd class="dim">等效换算逐轮写入 · 当前会话回读未接入</dd></div>
             <div><dt>生效方式</dt><dd>质量运行时直接生效 · 几何换资产生效</dd></div>
           </dl>
           <small>在视口底部悬浮槽位「动力学」弹层内配置，应用后绑定任务草稿并在此同步。</small>

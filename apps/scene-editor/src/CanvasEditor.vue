@@ -2,7 +2,7 @@
 import { computed, reactive, ref } from 'vue'
 import Scene3D from './Scene3D.vue'
 import { addParticipant, defaultScene, removeParticipant,
-  toPipelineScenario, toScenarioCreate, type CanvasParticipant } from './canvasModel'
+  toPipelineScenario, toRoadGenerate, toScenarioCreate, type CanvasParticipant } from './canvasModel'
 // Self-developed canvas (B route): participant pose editing on a metre grid.
 // Road geometry is referenced by map (.xodr), not drawn here — stated in UI.
 const scene = reactive(defaultScene())
@@ -54,6 +54,15 @@ async function execute() {
     : r.ok ? `ScenarioRunner 已执行，退出码 ${r.data.exitCode}。`
     : `执行被拒绝（${r.status}）：${r.data?.detail || ''}`
 }
+async function generateRoad() {
+  scene.roadMu = scene.road.roadMu
+  const r = await call('/api/v1/scene-pipeline/generate-road', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(toRoadGenerate(scene)) })
+  status.value = r.ok
+    ? `道路已生成并离线校验通过：${r.data.roads} 条道路，路面 μ=${r.data.roadMu}（运行时等效换算轮胎倍率），SHA ${String(r.data.sha256).slice(0, 8)}。CARLA 真机加载未验。`
+    : `道路生成失败（${r.status || '服务未连接'}）：${r.data?.message || ''}`
+}
 async function save() {
   const r = await call('/api/v1/scenarios', {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -92,6 +101,24 @@ async function save() {
       <label>速度(米/秒) <input v-model.number="selected.speedMps" type="number" min="0" /></label>
       <p class="hint">拖动三维车辆改位置，拖空白旋转视角，滚轮缩放。道路与街景为编辑参照（路边停放车辆不可编辑），几何引用地图 .xodr。</p>
     </aside>
+    <aside class="panel roadpanel">
+      <h2>道路模板（一期）</h2>
+      <label>模板 <select v-model="scene.road.template">
+        <option value="straight">直路</option><option value="curve">弯路</option>
+        <option value="cross">十字路口</option></select></label>
+      <label v-if="scene.road.template !== 'cross'">长度(米)
+        <input v-model.number="scene.road.lengthM" type="number" min="20" max="2000" /></label>
+      <label v-if="scene.road.template === 'curve'">半径(米)
+        <input v-model.number="scene.road.radiusM" type="number" min="30" max="1000" /></label>
+      <label v-if="scene.road.template === 'cross'">进口长度(米)
+        <input v-model.number="scene.road.approachLengthM" type="number" min="20" max="500" /></label>
+      <label>车道宽(米) <input v-model.number="scene.road.laneWidthM" type="number" step="0.1" min="2.5" max="5" /></label>
+      <label v-if="scene.road.template !== 'cross'">单向车道数
+        <input v-model.number="scene.road.lanesPerDirection" type="number" min="1" max="3" /></label>
+      <label>路面摩擦 μ <input v-model.number="scene.road.roadMu" type="number" step="0.05" min="0.1" max="0.9" /></label>
+      <button :disabled="busy" @click="generateRoad">生成道路文件</button>
+      <p class="hint">生成 OpenDRIVE 道路文件并离线校验；路面 μ 运行时按等效换算写入逐轮轮胎倍率。CARLA 真机加载未验。</p>
+    </aside>
     <footer class="panel bottombar">
       <button :disabled="busy" @click="save">保存场景库</button>
       <button :disabled="busy" @click="generate">生成标准文件</button>
@@ -122,7 +149,10 @@ button:hover:not(:disabled){background:#0a6a3a}
 button:disabled{background:rgba(157,179,164,.55);cursor:not-allowed}
 .insp{top:86px;right:14px;width:248px;padding:16px 18px;display:flex;
   flex-direction:column;gap:11px}
-.insp h2{font-size:16px;margin:0}
+.insp h2,.roadpanel h2{font-size:16px;margin:0}
+.roadpanel{top:86px;left:14px;width:248px;padding:16px 18px;display:flex;flex-direction:column;gap:11px}
+.roadpanel label{justify-content:space-between}
+.roadpanel input,.roadpanel select{width:118px}
 .insp label{justify-content:space-between}
 .insp input{width:128px}
 .bottombar{left:14px;right:14px;bottom:14px;display:flex;align-items:center;gap:12px;

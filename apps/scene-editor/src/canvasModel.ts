@@ -5,12 +5,23 @@ export interface CanvasParticipant {
   id: string; name: string; role: 'ego' | 'traffic'
   x: number; y: number; yawDeg: number; speedMps: number
 }
+export type RoadTemplateId = 'straight' | 'curve' | 'cross'
+export interface CanvasRoad {
+  template: RoadTemplateId; lengthM: number; radiusM: number
+  approachLengthM: number; laneWidthM: number; lanesPerDirection: number
+  roadMu: number
+}
 export interface CanvasScene {
   name: string; mapId: string; weather: string; durationS: number
+  roadMu: number; road: CanvasRoad
   participants: CanvasParticipant[]
 }
+export const defaultRoad = (): CanvasRoad => ({
+  template: 'straight', lengthM: 200, radiusM: 120, approachLengthM: 80,
+  laneWidthM: 3.5, lanesPerDirection: 1, roadMu: 0.8 })
 export const defaultScene = (): CanvasScene => ({
   name: '未命名场景', mapId: 'Town03', weather: 'clear', durationS: 60,
+  roadMu: 0.8, road: defaultRoad(),
   participants: [
     { id: 'ego', name: '主车', role: 'ego', x: 0, y: 0, yawDeg: 0, speedMps: 0 },
     { id: 'npc-1', name: '社会车辆1', role: 'traffic', x: 30, y: 3.5, yawDeg: 0, speedMps: 8 },
@@ -53,9 +64,18 @@ export function toScenarioCreate(scene: CanvasScene, nowIso: string) {
       egoVehicle: { ...entity(ego), role: 'ego', dynamics: {} },
       traffic: scene.participants.filter((p) => p.role !== 'ego')
         .map((p) => ({ ...entity(p), kind: 'vehicle' })),
-      sensors: [], environment: { weather: scene.weather, roadFriction: 0.8 },
+      sensors: [], environment: { weather: scene.weather, roadFriction: scene.roadMu },
       obstacles: [], routes: [], events: [],
       metadata: { name: scene.name, description: '自研画布编辑',
         tags: ['canvas-editor'], createdBy: 'user', createdAt: nowIso,
         source: 'scene-editor-canvas' } } }
+}
+
+/** Payload for POST /api/v1/scene-pipeline/generate-road. */
+export function toRoadGenerate(scene: CanvasScene) {
+  const r = scene.road
+  return { template: r.template, format: 'summary', params: {
+    lengthM: r.lengthM, radiusM: r.radiusM, approachLengthM: r.approachLengthM,
+    laneWidthM: r.laneWidthM, lanesPerDirection: r.lanesPerDirection,
+    roadMu: r.roadMu } }
 }

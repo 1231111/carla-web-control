@@ -33,9 +33,9 @@ ROUTE = [
     {"stage": "execute", "tool": "CARLA ScenarioRunner", "license": "MIT",
      "output": "CARLA 内执行与判定", "status": "env-gated",
      "note": "配置 SCENARIO_RUNNER_CMD 后真执行；CARLA 1.0 用 ue58-dev 分支"},
-    {"stage": "road-edit", "tool": "待选型（GPL 隔离部署）",
-     "license": "待核实", "output": "OpenDRIVE .xodr",
-     "status": "interface-reserved", "note": "仅预留 .xodr 校验接口，未嵌入编辑器"},
+    {"stage": "road-edit", "tool": "自研参数化模板（直路/弯路/十字路口）",
+     "license": "自有", "output": "OpenDRIVE 1.6 .xodr",
+     "status": "implemented", "note": "一期模板生成+离线校验；CARLA 真机加载未验，左转连接路二期"},
 ]
 
 OSC_1_0_SUBSET = {
@@ -228,15 +228,9 @@ def execute_xosc(raw: bytes, timeout: float = 300) -> dict:
                 "sha256": hashlib.sha256(raw).hexdigest()}
 
 def validate_xodr(raw: bytes) -> dict:
-    """Reserved road-edit interface: structural .xodr check only."""
-    try:
-        root = ET.fromstring(raw)
-    except ET.ParseError as exc:
-        return {"contract": PIPELINE_CONTRACT, "passed": False,
-                "detail": str(exc), "editorStatus": "interface-reserved"}
-    roads = len(root.findall("road"))
-    return {"contract": PIPELINE_CONTRACT,
-            "passed": root.tag == "OpenDRIVE" and roads > 0,
-            "roads": roads, "sha256": hashlib.sha256(raw).hexdigest(),
-            "editorStatus": "interface-reserved",
-            "detail": "道路编辑器未嵌入，仅校验接口"}
+    """Offline road validation: geometry continuity, lanes, junction refs,
+    lane friction material. Engine loading is not claimed."""
+    from .road_templates import validate_road_xodr
+    result = validate_road_xodr(raw)
+    result["pipeline"] = PIPELINE_CONTRACT
+    return result

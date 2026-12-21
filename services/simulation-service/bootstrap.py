@@ -47,6 +47,7 @@ from application.runtime.keyboard_control import KeyboardControl
 from application.runtime.mutation_gate import MutationDenied, MutationGate
 from application.runtime.execution_kernel import ExecutionError
 from application.runtime.opendrive_loads import OpenDriveLoads, replace_generated_world
+from application.runtime.road_grip import apply_road_mu
 from application.runtime.carla_runtime_provider import CarlaRuntimeProvider, sensor_listener_state
 from application.runtime.collision_evidence import CollisionEvidence
 from application.runtime.raw_sensor_archive import RawSensorRecorder
@@ -2735,13 +2736,13 @@ def run_parameterized_scenario(command: ParameterizedScenarioRequest):
             "map_name": command.map_name or state.last_map,
             "weather": command.weather,
             "friction": command.friction,
-            "roadFriction": {"requested": command.friction, "applied": False, "state": "unsupported"},
+            "roadFriction": apply_road_mu(state.ego, command.friction),
             "entities": [item.model_dump() for item in entities],
             "actors": spawned,
         }
         state.scenarios.insert(0, scenario_record)
         state.scenarios[:] = state.scenarios[:100]
-        record_event("environment", "场景已保留请求的附着系数，CARLA 尚未应用该参数", scenario_record["roadFriction"])
+        record_event("environment", "路面 μ 已按等效换算逐轮写入轮胎倍率" if scenario_record["roadFriction"].get("applied") else "路面 μ 等效写入未生效，见回执", scenario_record["roadFriction"])
         record_event("scenario", f"参数化场景已生成：{command.name}，实体={len([item for item in spawned if item.get('ok')])}", scenario_record)
         save_persistent_state()
         state.last_error = None

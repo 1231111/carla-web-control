@@ -70,6 +70,7 @@
     "application/runtime/native_mass.py",
     "application/runtime/native_scene.py",
     "application/runtime/opendrive_loads.py",
+    "application/runtime/road_grip.py",
     "application/runtime/participant_plans.py",
     "application/runtime/physics_fields.py",
     "application/runtime/pid_baseline.py",

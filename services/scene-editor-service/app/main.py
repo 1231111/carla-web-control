@@ -10,7 +10,7 @@ import os
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
-from . import pipeline
+from . import pipeline, road_templates
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -35,7 +35,9 @@ async def contract():
                        "/api/v1/scene-pipeline/export-xosc",
                        "/api/v1/scene-pipeline/validate-xosc",
                        "/api/v1/scene-pipeline/execute-xosc",
-                       "/api/v1/scene-pipeline/validate-xodr"]}
+                       "/api/v1/scene-pipeline/validate-xodr",
+                       "/api/v1/scene-pipeline/road-templates",
+                       "/api/v1/scene-pipeline/generate-road"]}
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}
@@ -106,3 +108,28 @@ async def execute_xosc(request: Request):
 @app.post("/api/v1/scene-pipeline/validate-xodr")
 async def validate_xodr(request: Request):
     return pipeline.validate_xodr(await request.body())
+
+@app.get("/api/v1/scene-pipeline/road-templates")
+async def road_template_list():
+    return {"contract": road_templates.ROAD_CONTRACT,
+            "templates": road_templates.TEMPLATES}
+
+@app.post("/api/v1/scene-pipeline/generate-road")
+async def generate_road(request: Request):
+    """Generate OpenDRIVE from a phase-1 road template (offline validated)."""
+    body = await request.json() if await request.body() else {}
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=400, content={"code": 400,
+            "message": "请求须为对象", "data": None})
+    try:
+        result = road_templates.generate_road(
+            str(body.get("template") or ""), body.get("params") or {})
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content={"code": 400,
+            "message": str(exc), "data": None})
+    if body.get("format") == "summary":
+        return {k: v for k, v in result.items() if k != "xodr"}
+    return Response(content=result["xodr"], media_type="application/xml",
+        headers={"Content-Disposition": 'attachment; filename="road.xodr"',
+                 "X-Road-Template": road_templates.ROAD_CONTRACT,
+                 "X-Road-Sha256": result["sha256"]})
