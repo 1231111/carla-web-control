@@ -1,1 +1,0 @@
-{"contract":{"input":{"frame":"integer","sensors":"object","simulationTime":"number","vehicle":"object"},"output":{"brake":"number","steer":"number","throttle":"number"}},"entry":"algorithm.py","name":"example-cruise","runtime":"aw-hil.algorithm-process/1","timeoutMs":50,"version":"1.0.0"}
