@@ -17,6 +17,7 @@ const router = createRouter({
     { path: '/', component: canvas },
     { path: '/roads', component: () => import('./RoadStudio.vue') },
     { path: '/assets', component: () => import('./AssetLibrary.vue') },
+    { path: '/compose', component: () => import('./SceneComposer.vue') },
     { path: '/pipeline', component: PipelineStatus },
     { path: '/workstation', component: LegacyEditor },
     { path: '/:pathMatch(.*)*', component: canvas },

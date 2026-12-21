@@ -394,3 +394,4 @@
 | §78.11 / 制作阶段 2 | roadgen 六模板、OpenDRIVE 1.6、几何拓扑/摩擦校验、原件导入与预览 | 软件校验和独立模块已通过，CARLA 加载未验 | [阶段报告](../modules/scene-editor/docs/stage2.md)、[道路契约](../modules/scene-editor/contracts/road-authoring-v1.md)。六模板真实生成及字节读回通过，工具和 XSD 版本摘要锁定，productionAccepted=false。 |
 | §78.11 / 制作阶段 3 | Actor 资产登记/版本/许可/真实 GLB 预览、引用删除保护 | 软件契约及只读预览通过，Blender流水线与 CARLA Actor 未接入 | [阶段报告](../modules/scene-editor/docs/stage3.md)、[资产契约](../modules/scene-editor/contracts/actor-asset-v1.md)。主平台唯一资源源、原件摘要和缺件/篡改门禁通过，productionAccepted=false。 |
 | §78.11 / 制作阶段 4 | Blender 无头导入、分件、绑骨、碰撞/PBR 检查、导出登记前门禁 | 三个真实小样的 Blender 检查和导出通过，CARLA 导入未接入 | [阶段报告](../modules/scene-editor/docs/stage4.md)。车辆/行人/交通灯真实报告和摘要留存；候选资产未宣称可运行，productionAccepted=false。 |
+| §78.11 / 制作阶段 5 | SceneDocument 编排画布、路线/行为/环境、保存读回 | 文档操作与 UI 构建通过，GPU 渲染/真实路网待补验 | [阶段报告](../modules/scene-editor/docs/stage5.md)。100 Actor 仅文档操作，不能代替 GPU/引擎运行证据，productionAccepted=false。 |

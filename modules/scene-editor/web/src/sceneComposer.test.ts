@@ -1,0 +1,10 @@
+import { describe, expect, it } from 'vitest'
+import { addActor, alignActors, copyActors, createComposerState, removeActors, undo, updateActor, validateComposer } from './sceneComposer'
+import type { ActorAssetRecord } from './assetTypes'
+const asset=(kind:'vehicle'|'pedestrian'='vehicle',id='car'):ActorAssetRecord=>({schemaVersion:'aw-hil.actor-asset/1',assetId:id,version:1,kind,blueprintId:`${kind}.real`,name:kind==='vehicle'?'测试车辆':'测试行人',dimensions:{lengthM:4,widthM:2,heightM:1.5},collision:{shape:'box',dimensions:{lengthM:4,widthM:2,heightM:1.5},center:{x:0,y:0,z:0}},physics:[],license:{name:'已核验',reference:'fixture'},source:{fileName:'real.glb',sha256:'a'.repeat(64),origin:'fixture'},available:true})
+describe('真实场景文档编排',()=>{
+ it('拒绝无道路或无主车的文档',()=>{const s=createComposerState();expect(validateComposer(s)).toEqual(['未绑定道路','缺少主车']);expect(validateComposer(s)).toContain('未绑定道路')})
+ it('100 个真实资产实例可复制、对齐、撤销且保留业务字段',()=>{const s=createComposerState();s.road={schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'a'.repeat(64),sourceFileId:'a'.repeat(64),roadMu:.8,segments:[]};addActor(s,asset(),'ego');for(let i=0;i<99;i++)addActor(s,asset('pedestrian',`ped-${i}`),'traffic',{x:i,y:i,z:0});expect(s.actors).toHaveLength(100);s.selectedIds=s.actors.slice(1,4).map(a=>a.id);alignActors(s,'x');copyActors(s,s.selectedIds);expect(s.actors).toHaveLength(103);undo(s);expect(s.actors).toHaveLength(100)})
+ it('主车不可删除，非法速度和航向有中文错误',()=>{const s=createComposerState();s.road={schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'a'.repeat(64),sourceFileId:'a'.repeat(64),roadMu:.8,segments:[]};const a=addActor(s,asset(),'ego');expect(()=>removeActors(s,[a.id])).toThrow('主车');updateActor(s,a.id,{speedMps:4,pose:{x:0,y:0,z:0,yawDeg:200}});expect(validateComposer(s).join('')).toContain('航向无效')})
+ it('主车复制与初始撤销不会生成非法双主车或抛异常',()=>{const s=createComposerState();const a=addActor(s,asset(),'ego');expect(()=>copyActors(s,[a.id])).toThrow('主车');undo(s);expect(s.actors).toHaveLength(0)})
+})

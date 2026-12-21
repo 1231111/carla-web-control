@@ -1868,3 +1868,8 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 - 新增 Blender 4.5.18 LTS 无头导入、分件、骨骼/蒙皮、三色材质、碰撞候选和导出边界；缺工具和缺输入失败不伪造成功。
 - 外部已核验的车辆、行人和交通灯小样均完成一次真实 Blender 运行，报告与 SHA 见[阶段报告](../modules/scene-editor/docs/stage4.md)。未接 CARLA 蓝图/Actor 回读，productionAccepted=false。
+
+## 2026-12-21 · 真实场景制作阶段 5
+
+- 新增 `/compose` 场景文档画布、对象多选/复制/对齐/撤销重做、路线/行为触发和环境参数。道路按主平台原件摘要绑定，Actor 来自登记资产，保存后独立读回文档与摘要。
+- Web 45 项测试、类型检查和构建通过；100 Actor 仅完成文档操作，不冒充 GPU 渲染验收。阶段 5 仍有浏览器/真实模型/路网网格核对待补，详见[报告](../modules/scene-editor/docs/stage5.md)，productionAccepted=false。
