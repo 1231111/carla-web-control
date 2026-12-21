@@ -24,13 +24,22 @@ FOUNDATION = "vendor/aw-hil-editor-foundation-1.0.0.tgz"
 COMMON = (
     "README.md", "deploy/start_scene_editor.sh", "deploy/start_scene_editor.bat",
     "api/requirements.lock", "api/app/site.py", "api/app/main.py", "tools/editor.py",
+    "tools/configure.py",
     FOUNDATION, FOUNDATION + ".json",
     "tools/roadgen/generate.py", "tools/roadgen/install.py",
     "tools/roadgen/runner.cjs", "tools/roadgen/package.json",
     "tools/roadgen/package-lock.json", "tools/roadgen/upstream-lock.json",
     "tools/blender/run.py", "tools/blender/export_pipeline.py",
+    "tools/blender/install.py", "tools/blender/upstream-lock.json",
+    "tools/blender/geometry.py", "tools/blender/rigging.py",
+    "tools/blender/materials.py", "tools/blender/fbx_materials.py",
+    "tools/blender/gltf_materials.py", "tools/blender/preparation.py",
+    "tools/blender/frames.py",
+    "tools/blender/blender-lock.json", "tools/blender/profiles/vehicle.json",
+    "tools/blender/profiles/pedestrian.json", "tools/blender/profiles/traffic-light.json",
 )
 SOURCE = (
+    "tools/build-foundation.py", "tools/publish-contract.py",
     "api/requirements.txt", "api/requirements-dev.lock", "deploy/Dockerfile",
     "deploy/Dockerfile.dockerignore", "deploy/docker-compose.yml",
     "web/package-lock.json", "web/package.json", "web/index.html",
@@ -109,9 +118,9 @@ def files(kind):
         names.update(SOURCE)
         trees.update({"web/src": {".vue", ".ts", ".css"}, "web/public": ASSETS,
                       "tests": {".py", ".mjs", ".ts", ".md"}})
-        # Nested tool bundles are explicit in COMMON. Never collect an
-        # arbitrary executable or dependency from a local tool installation.
-        for pattern in ("tools/*.py", "api/test_*.py", "api/README.md", "web/README.md", "web/.gitignore"):
+        # Every tool, including top-level helpers, is explicitly reviewed in
+        # COMMON/SOURCE. Local scripts and installed dependencies never join.
+        for pattern in ("api/test_*.py", "api/README.md", "web/README.md", "web/.gitignore"):
             names.update(path.relative_to(ROOT).as_posix() for path in ROOT.glob(pattern))
     for folder, suffixes in trees.items():
         for path in (ROOT / folder).rglob("*"):
@@ -148,7 +157,7 @@ def package(args):
     print(f"package={output}\nsha256={digest}\nfiles={len(entries)}")
 
 
-def parse_manifest(raw):
+def parse_manifest(raw, *, historical=False):
     manifest = json.loads(raw)
     require(manifest["format"] == FORMAT and manifest["kind"] in ("source", "runtime"),
             "Unsupported editor release")
@@ -162,14 +171,23 @@ def parse_manifest(raw):
                 f"Invalid or duplicate release path: {name}")
         seen.add(name.casefold())
     required = COMMON + (RUNTIME if manifest["kind"] == "runtime" else SOURCE)
-    require(all(name.casefold() in seen for name in required), "Incomplete editor release")
+    if not historical:
+        allowed_tools = {name.casefold() for name in required if name.startswith("tools/")}
+        require(all(not entry["path"].casefold().startswith("tools/")
+                    or entry["path"].casefold() in allowed_tools for entry in entries),
+                "Unreviewed release tool")
+        require(all(name.casefold() in seen for name in required), "Incomplete editor release")
     return entries
 
 
-def verify_dir(root, expected_manifest=None):
+def verify_dir(root, expected_manifest=None, *, historical=False):
+    if historical:
+        require(type(expected_manifest) is str and len(expected_manifest) == 64
+                and all(c in "0123456789abcdef" for c in expected_manifest),
+                "Historical release needs its previously admitted manifest SHA-256")
     raw = (root / MANIFEST).read_bytes()
     require(not expected_manifest or sha(raw) == expected_manifest, "Release manifest changed")
-    entries = parse_manifest(raw)
+    entries = parse_manifest(raw, historical=historical)
     for entry in entries:
         path = root / entry["path"]
         require(path.resolve() == path and path.is_file() and path.stat().st_size == entry["size"]
@@ -232,7 +250,9 @@ def select_release(args):
     else:
         root = args.release.resolve(strict=True)
         expected = old.get("currentManifest") if old.get("current") == str(root) else None
-    digest = verify_dir(root, expected)
+    # A prior admission pinned the exact old manifest. Re-check every listed
+    # file, but do not impose this release's newly added tools on that release.
+    digest = verify_dir(root, expected, historical=expected is not None)
     if old.get("current") != str(root):
         new = {"current": str(root), "currentManifest": digest,
                "previous": old.get("current"), "previousManifest": old.get("currentManifest")}

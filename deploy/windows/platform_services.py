@@ -22,7 +22,7 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
     if not (32 <= len(key) <= 4096 and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key)):
         raise ValueError("CARLA startup requires a valid local execution key")
     return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000",
-             "--no-proxy-headers"],
+             "--no-proxy-headers", "--workers", "1"],
             root / "services/platform-api", {
                 "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
                 "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",

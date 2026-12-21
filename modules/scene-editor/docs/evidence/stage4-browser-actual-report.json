@@ -1,0 +1,3471 @@
+{
+  "coordinateFrame": {
+    "schemaVersion": "aw-hil.asset-frame/1",
+    "reviewedSourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+    "directionEvidenceSha256": "b999d8ad26402e78e425b7f142fa5b53ab42cc61cf00adc30bf1e9a8d35c7313",
+    "directionProof": {
+      "type": "joint-centers-and-forward-mesh",
+      "fromJoints": [
+        "wheelRL",
+        "wheelRR"
+      ],
+      "toJoints": [
+        "wheelFL",
+        "wheelFR"
+      ],
+      "frontMesh": "BodyHood"
+    },
+    "unit": "m",
+    "handedness": "right",
+    "originPolicy": "asset-origin",
+    "collisionSpace": "blender",
+    "blender": {
+      "forward": [
+        0,
+        -1,
+        0
+      ],
+      "left": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "glb": {
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "left": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "fbxExport": {
+      "axisForward": "-Y",
+      "axisUp": "Z",
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "UnitScaleFactor": 100
+      }
+    }
+  },
+  "frameChecks": {
+    "glb": {
+      "measuredBlender": [
+        -0.0003556,
+        -0.9999999,
+        0
+      ],
+      "measuredGLB": [
+        -0.0003556,
+        0,
+        0.9999999
+      ],
+      "fromBlender": [
+        0.0004044,
+        1.3140624,
+        0.3837588
+      ],
+      "toBlender": [
+        -0.0005909,
+        -1.4848244,
+        0.3837593
+      ],
+      "frontMeshCenterBlender": [
+        -0.0023543,
+        -2.0479679,
+        0.5676296
+      ]
+    },
+    "fbx": {
+      "measuredBlender": [
+        -0.0003555,
+        -0.9999999,
+        0
+      ],
+      "measuredGLB": [
+        -0.0003555,
+        0,
+        0.9999999
+      ],
+      "fromBlender": [
+        0.0004043,
+        1.3140625,
+        0.3837588
+      ],
+      "toBlender": [
+        -0.0005907,
+        -1.4848247,
+        0.3837593
+      ],
+      "frontMeshCenterBlender": [
+        -0.0026193,
+        -2.0480545,
+        0.5674688
+      ],
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "UnitScaleFactor": 100
+      }
+    }
+  },
+  "pbr": {
+    "bindings": 42,
+    "embeddedImages": 11,
+    "supplementalSlots": [
+      "EmissiveColor",
+      "glTF_iridescenceThicknessTexture",
+      "glTF_metallicRoughnessTexture",
+      "glTF_occlusionTexture"
+    ],
+    "imageSha256": [
+      "10a31cec483d1c8dd9f68798f282e5b348200754e94ce940a6c3caf5f82a539b",
+      "3c4b65d9a8372147a41594eee96eae35127105de26142cc9e9b752c3f9754b8e",
+      "400d7424a415923bedec4f8ea60e32e55bd88a38dc16d6f9898d8b3bbf400a18",
+      "4368d7d6a295db27de60dd5efedb21e77803264a0911fbbbad177047b494385b",
+      "48d4d9e0fee0b489c3de6869aeadb7c031014bba1c101c313358c2dc89a33f23",
+      "66b3c0bb85c8cab4b15859774147104139e7af81ad311cd89ce71a99d1006919",
+      "6c1ad93ac6bcb36becffda8c449d9aa2b024597bd2e2f3ac3a8a4a4c9a4cd787",
+      "6ccea6705b1d31b0010e887c69a5a71394ae1edd23c8845d74e919f0f7c897a1",
+      "b4318c4125420cc54d3bc712a4546337ab285bec787d9222ab1fbee81d6dc36f",
+      "c3b849657bb6b35957436ad08a3697961ea347d1a577f4660c900d12c9132442",
+      "c7fcfaaba53597834f1fe93b6cec2479ba39d4592ddb299ab4f0d23a6a3e2220"
+    ],
+    "nativeFBXImageCount": 8,
+    "materialCount": 29,
+    "requiresShaderMapping": true
+  },
+  "status": "passed",
+  "kind": "vehicle",
+  "blender": "4.5.18 LTS",
+  "sourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+  "profileSha256": "eac6b8f378db473fd1a3a76b34995fffaaffd29d88ef57784bcc0be0646b669b",
+  "sourceFormat": "glb",
+  "license": {
+    "name": "CC-BY-4.0",
+    "reference": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+    "origin": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept",
+    "changes": "移除商标贴图与胎侧法线，透明玻璃和灯罩无贴图面补平面 UV，前轮回正，按原装配枢轴创建骨架和蒙皮。",
+    "copyright": "© 2015, Khronos Group, Khronos logo. © 2017, Khronos Group, 3D Commerce logo. Asset is CC BY 4.0 International, created by Eric Chadwick of Darmstadt Graphics Group GmbH, 2024",
+    "restrictions": [
+      "Credit the creator, link source and CC BY 4.0, disclose changes, do not imply endorsement.",
+      "Khronos and 3D Commerce marks have separate terms. No rights to reuse them outside the original model context. Keep notices and check current guidelines.",
+      "For edited outputs use neutral substitutions and inspect packed images, materials, and rendered results before release."
+    ]
+  },
+  "dimensions": {
+    "lengthM": 4.357387,
+    "widthM": 2.337911,
+    "heightM": 1.148896
+  },
+  "collision": {
+    "shape": "box",
+    "dimensions": {
+      "lengthM": 4.357387,
+      "widthM": 2.337911,
+      "heightM": 1.148896
+    },
+    "center": {
+      "x": -1e-7,
+      "y": -0.2384619,
+      "z": 0.5742069
+    }
+  },
+  "colliderSha256": "cc4f406b1ed868951753c1884927f63b25071c4ffa49037891c9a2c3e7d5b703",
+  "collider": {
+    "name": "UCX_BodyUnderside_00",
+    "points": [
+      [
+        -1.1689556,
+        -2.4171553,
+        -0.0002413
+      ],
+      [
+        -1.1689556,
+        -2.4171553,
+        1.1486552
+      ],
+      [
+        -1.1689556,
+        1.9402314,
+        -0.0002413
+      ],
+      [
+        -1.1689556,
+        1.9402314,
+        1.1486552
+      ],
+      [
+        1.1689553,
+        -2.4171553,
+        -0.0002413
+      ],
+      [
+        1.1689553,
+        -2.4171553,
+        1.1486552
+      ],
+      [
+        1.1689553,
+        1.9402314,
+        -0.0002413
+      ],
+      [
+        1.1689553,
+        1.9402314,
+        1.1486552
+      ]
+    ]
+  },
+  "mapping": {
+    "doorLeft": {
+      "axis": [
+        0,
+        -1e-7,
+        -1
+      ],
+      "pivot": [
+        1.0886823,
+        -0.9975708,
+        0.6430187
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "BodyDoorLColor1",
+        "BodyDoorLColor2",
+        "BodyDoorLHandle01",
+        "BodyDoorLHandle02",
+        "BodyDoorLMirror",
+        "BodyDoorLMirrorColor1",
+        "BodyDoorLMirrorColor2",
+        "BodyDoorLWindow",
+        "BodyDoorLWindowGasket",
+        "InteriorDoorL01",
+        "InteriorDoorL02",
+        "InteriorDoorL03",
+        "InteriorDoorL04",
+        "InteriorDoorL05",
+        "InteriorDoorL06"
+      ],
+      "parent": "root",
+      "axisCheck": null
+    },
+    "doorRight": {
+      "axis": [
+        0,
+        -1e-7,
+        -1
+      ],
+      "pivot": [
+        -1.0871999,
+        -0.9975427,
+        0.6429663
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "BodyDoorRColor1",
+        "BodyDoorRColor2",
+        "BodyDoorRHandle01",
+        "BodyDoorRHandle02",
+        "BodyDoorRMirror",
+        "BodyDoorRMirrorColor1",
+        "BodyDoorRMirrorColor2",
+        "BodyDoorRWindow",
+        "BodyDoorRWindowGasket",
+        "InteriorDoorR01",
+        "InteriorDoorR02",
+        "InteriorDoorR03",
+        "InteriorDoorR04",
+        "InteriorDoorR05",
+        "InteriorDoorR06"
+      ],
+      "parent": "root",
+      "axisCheck": null
+    },
+    "hood": {
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        0,
+        -2.3793888,
+        0.1760149
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "BodyHood",
+        "BodyHeadlights",
+        "BodyHoodInterior01",
+        "BodyHoodInterior02",
+        "BodyHoodTopgrill",
+        "BodyHoodUnder"
+      ],
+      "parent": "root",
+      "axisCheck": null
+    },
+    "hatch": {
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        0,
+        1.9285274,
+        0.4230136
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "BodyRearPanelsColor1",
+        "BodyRearwindow",
+        "BodyTaillights",
+        "BodyTaillightsPanels",
+        "BodyTurnsignalsRear",
+        "BodyWindowsRearSides",
+        "InteriorRearHatch",
+        "InteriorRearPanels"
+      ],
+      "parent": "root",
+      "axisCheck": null
+    },
+    "wheelFL": {
+      "axis": [
+        1,
+        1e-7,
+        1e-7
+      ],
+      "pivot": [
+        0.9754932,
+        -1.4856807,
+        0.3837593
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "Mesh_89",
+        "WheelFrontLBrakeDisc",
+        "WheelFrontLRim"
+      ],
+      "parent": "steerFL",
+      "axisCheck": {
+        "mesh": "Mesh_89",
+        "normalAgreement": 0.9998012049249028
+      }
+    },
+    "steerFL": {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        0.9754932,
+        -1.4856807,
+        0.3837593
+      ],
+      "recenterDeg": 30,
+      "meshes": [
+        "WheelFrontLBrakePad"
+      ],
+      "parent": "root",
+      "axisCheck": null
+    },
+    "wheelFR": {
+      "axis": [
+        1,
+        1e-7,
+        1e-7
+      ],
+      "pivot": [
+        -0.9766749,
+        -1.4839686,
+        0.3837592
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "Mesh_91",
+        "WheelFrontRBrakeDisc",
+        "WheelFrontRRim"
+      ],
+      "parent": "steerFR",
+      "axisCheck": {
+        "mesh": "Mesh_91",
+        "normalAgreement": 0.9998012034770087
+      }
+    },
+    "steerFR": {
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        -0.9766749,
+        -1.4839686,
+        0.3837592
+      ],
+      "recenterDeg": 30,
+      "meshes": [
+        "WheelFrontRBrakePad"
+      ],
+      "parent": "root",
+      "axisCheck": null
+    },
+    "wheelRL": {
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        0.9825137,
+        1.3140625,
+        0.3837588
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "Mesh_93",
+        "WheelRearLBrakeDisc",
+        "WheelRearLRim"
+      ],
+      "parent": "root",
+      "axisCheck": {
+        "mesh": "Mesh_93",
+        "normalAgreement": 0.9998012048489119
+      }
+    },
+    "wheelRR": {
+      "axis": [
+        1,
+        0,
+        0
+      ],
+      "pivot": [
+        -0.9817048,
+        1.3140625,
+        0.3837588
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "Mesh_95",
+        "WheelRearRBrakeDisc",
+        "WheelRearRRim"
+      ],
+      "parent": "root",
+      "axisCheck": {
+        "mesh": "Mesh_95",
+        "normalAgreement": 0.9998012053303015
+      }
+    },
+    "steeringWheel": {
+      "axis": [
+        0,
+        0.9292748,
+        0.3693892
+      ],
+      "pivot": [
+        0.0009215,
+        -1.1625408,
+        0.5512655
+      ],
+      "recenterDeg": 0,
+      "meshes": [
+        "InteriorSteeringCylinder",
+        "InteriorSteeringEmblem",
+        "InteriorSteeringWheel04",
+        "InteriorSteeringWheel01",
+        "InteriorSteeringWheel02",
+        "InteriorSteeringWheel03"
+      ],
+      "parent": "root",
+      "axisCheck": {
+        "mesh": "InteriorSteeringWheel01",
+        "normalAgreement": 0.9994240288524714
+      }
+    }
+  },
+  "meshCount": 97,
+  "materials": [
+    "Brake",
+    "Brakelight",
+    "Dashboard",
+    "Disc",
+    "Floormat",
+    "Glass",
+    "Hardware",
+    "Headlight",
+    "Interior 1",
+    "Interior 2",
+    "Interior 3 Carmine",
+    "License",
+    "Material_2",
+    "Mechanical",
+    "Mirror",
+    "Paint 1 Carmine",
+    "Paint 2 Carmine",
+    "Panel Sides",
+    "Rim1",
+    "Rim2",
+    "Signallight",
+    "Tireside",
+    "Tiretread"
+  ],
+  "outputSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+  "fbxSha256": "2c6dc5ed259b38a5702a280068977ad19f3bef6fe2d4fd85a288b1066c279740",
+  "artifacts": {
+    "preview": {
+      "fileName": "candidate.glb",
+      "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+      "bytes": 14156688
+    },
+    "fbx": {
+      "fileName": "candidate.fbx",
+      "sha256": "2c6dc5ed259b38a5702a280068977ad19f3bef6fe2d4fd85a288b1066c279740",
+      "bytes": 13310028
+    },
+    "manifest": {
+      "fileName": "candidate.manifest.json",
+      "sha256": "82f365bd2759c0df525adc29ff567df70dd7f730049bbc13835f4cdaaf5d8732",
+      "bytes": 51282
+    }
+  },
+  "engineVerified": false,
+  "productionAccepted": false,
+  "beforeExport": {
+    "meshes": {
+      "BodyUnderside": {
+        "triangles": 940,
+        "uvLayers": 2,
+        "materials": [
+          "Mechanical"
+        ]
+      },
+      "BodyWindshield": {
+        "triangles": 2880,
+        "uvLayers": 1,
+        "materials": [
+          "Glass"
+        ]
+      },
+      "BodyWindshieldGasket": {
+        "triangles": 452,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyWindshieldWipers": {
+        "triangles": 24336,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyWindshieldWipersBase": {
+        "triangles": 496,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "Engine": {
+        "triangles": 60,
+        "uvLayers": 2,
+        "materials": [
+          "Mechanical"
+        ]
+      },
+      "InteriorCage": {
+        "triangles": 2570,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorDashMid": {
+        "triangles": 420,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1"
+        ]
+      },
+      "InteriorDashSides": {
+        "triangles": 596,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorFloor": {
+        "triangles": 940,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorFloormats": {
+        "triangles": 1088,
+        "uvLayers": 2,
+        "materials": [
+          "Floormat"
+        ]
+      },
+      "InteriorMid": {
+        "triangles": 3374,
+        "uvLayers": 2,
+        "materials": [
+          "Panel Sides"
+        ]
+      },
+      "InteriorPedalAccel": {
+        "triangles": 164,
+        "uvLayers": 2,
+        "materials": [
+          "Floormat"
+        ]
+      },
+      "InteriorPedalAccelArm": {
+        "triangles": 156,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "InteriorPedalBrake": {
+        "triangles": 428,
+        "uvLayers": 2,
+        "materials": [
+          "Floormat"
+        ]
+      },
+      "InteriorPedalBrakeArm": {
+        "triangles": 204,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "InteriorPillar": {
+        "triangles": 2017,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSeatsColor1": {
+        "triangles": 2376,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorSeatsColor2": {
+        "triangles": 2160,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 2"
+        ]
+      },
+      "InteriorSeatsFrame1": {
+        "triangles": 5528,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSeatsFrame2": {
+        "triangles": 2680,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSteeringBase": {
+        "triangles": 958,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSteeringCylinder": {
+        "triangles": 1412,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSteeringEmblem": {
+        "triangles": 118,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "InteriorSteeringWheel04": {
+        "triangles": 96,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSteeringWheel01": {
+        "triangles": 864,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorSteeringWheel02": {
+        "triangles": 640,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1"
+        ]
+      },
+      "InteriorSteeringWheel03": {
+        "triangles": 32,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1"
+        ]
+      },
+      "InteriorSteeringDash": {
+        "triangles": 196,
+        "uvLayers": 2,
+        "materials": [
+          "Dashboard"
+        ]
+      },
+      "InteriorSteeringDashColumn": {
+        "triangles": 160,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorSteeringHandleL": {
+        "triangles": 346,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "InteriorSteeringHandleR": {
+        "triangles": 346,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "License Plate": {
+        "triangles": 34,
+        "uvLayers": 2,
+        "materials": [
+          "License"
+        ]
+      },
+      "BodyRoofPanel": {
+        "triangles": 2492,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyRearPanelsColor1": {
+        "triangles": 12984,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "InteriorRearHatch": {
+        "triangles": 918,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorRearPanels": {
+        "triangles": 3158,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1",
+          "Mechanical"
+        ]
+      },
+      "BodyWindowsRearSides": {
+        "triangles": 1376,
+        "uvLayers": 1,
+        "materials": [
+          "Glass"
+        ]
+      },
+      "BodyTurnsignalsRear": {
+        "triangles": 152,
+        "uvLayers": 1,
+        "materials": [
+          "Signallight"
+        ]
+      },
+      "BodyTaillightsPanels": {
+        "triangles": 1296,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyTaillights": {
+        "triangles": 224,
+        "uvLayers": 1,
+        "materials": [
+          "Brakelight"
+        ]
+      },
+      "BodyRearwindow": {
+        "triangles": 2848,
+        "uvLayers": 1,
+        "materials": [
+          "Glass"
+        ]
+      },
+      "BodyPillars": {
+        "triangles": 5748,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "BodyPanelsColor2": {
+        "triangles": 13360,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyHood": {
+        "triangles": 13296,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "BodyHoodInterior01": {
+        "triangles": 3546,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyHoodInterior02": {
+        "triangles": 168,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyHoodTopgrill": {
+        "triangles": 2672,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyHoodUnder": {
+        "triangles": 390,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyHeadlights": {
+        "triangles": 288,
+        "uvLayers": 1,
+        "materials": [
+          "Headlight"
+        ]
+      },
+      "BodyDoorRColor1": {
+        "triangles": 2608,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "BodyDoorRColor2": {
+        "triangles": 1546,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyDoorRHandle01": {
+        "triangles": 227,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyDoorRHandle02": {
+        "triangles": 102,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyDoorRMirror": {
+        "triangles": 462,
+        "uvLayers": 2,
+        "materials": [
+          "Mirror"
+        ]
+      },
+      "BodyDoorRMirrorColor1": {
+        "triangles": 540,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "BodyDoorRMirrorColor2": {
+        "triangles": 1166,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyDoorRWindow": {
+        "triangles": 1392,
+        "uvLayers": 1,
+        "materials": [
+          "Glass"
+        ]
+      },
+      "BodyDoorRWindowGasket": {
+        "triangles": 576,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "InteriorDoorR01": {
+        "triangles": 1413,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1",
+          "Mechanical"
+        ]
+      },
+      "InteriorDoorR02": {
+        "triangles": 721,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1"
+        ]
+      },
+      "InteriorDoorR03": {
+        "triangles": 195,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorDoorR04": {
+        "triangles": 80,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorDoorR05": {
+        "triangles": 112,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorDoorR06": {
+        "triangles": 764,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "BodyDoorLColor1": {
+        "triangles": 2595,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "InteriorDoorL04": {
+        "triangles": 80,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorDoorL01": {
+        "triangles": 1413,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1",
+          "Mechanical"
+        ]
+      },
+      "InteriorDoorL02": {
+        "triangles": 721,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 1"
+        ]
+      },
+      "InteriorDoorL03": {
+        "triangles": 195,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorDoorL05": {
+        "triangles": 112,
+        "uvLayers": 2,
+        "materials": [
+          "Interior 3 Carmine"
+        ]
+      },
+      "InteriorDoorL06": {
+        "triangles": 764,
+        "uvLayers": 2,
+        "materials": [
+          "Hardware"
+        ]
+      },
+      "BodyDoorLColor2": {
+        "triangles": 1546,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyDoorLHandle01": {
+        "triangles": 384,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyDoorLHandle02": {
+        "triangles": 102,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "BodyDoorLMirror": {
+        "triangles": 462,
+        "uvLayers": 2,
+        "materials": [
+          "Mirror"
+        ]
+      },
+      "BodyDoorLMirrorColor1": {
+        "triangles": 532,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 1 Carmine"
+        ]
+      },
+      "BodyDoorLWindowGasket": {
+        "triangles": 576,
+        "uvLayers": 2,
+        "materials": [
+          "Material_2"
+        ]
+      },
+      "BodyDoorLWindow": {
+        "triangles": 1392,
+        "uvLayers": 1,
+        "materials": [
+          "Glass"
+        ]
+      },
+      "BodyDoorLMirrorColor2": {
+        "triangles": 1166,
+        "uvLayers": 2,
+        "materials": [
+          "Paint 2 Carmine"
+        ]
+      },
+      "WheelFrontLRim": {
+        "triangles": 12176,
+        "uvLayers": 2,
+        "materials": [
+          "Rim1",
+          "Rim2"
+        ]
+      },
+      "WheelFrontLBrakePad": {
+        "triangles": 3150,
+        "uvLayers": 2,
+        "materials": [
+          "Brake"
+        ]
+      },
+      "WheelFrontLBrakeDisc": {
+        "triangles": 480,
+        "uvLayers": 2,
+        "materials": [
+          "Disc"
+        ]
+      },
+      "Mesh_89": {
+        "triangles": 504,
+        "uvLayers": 2,
+        "materials": [
+          "Tireside",
+          "Tiretread"
+        ]
+      },
+      "WheelFrontRRim": {
+        "triangles": 12176,
+        "uvLayers": 2,
+        "materials": [
+          "Rim1",
+          "Rim2"
+        ]
+      },
+      "WheelFrontRBrakePad": {
+        "triangles": 3150,
+        "uvLayers": 2,
+        "materials": [
+          "Brake"
+        ]
+      },
+      "WheelFrontRBrakeDisc": {
+        "triangles": 480,
+        "uvLayers": 2,
+        "materials": [
+          "Disc"
+        ]
+      },
+      "Mesh_91": {
+        "triangles": 504,
+        "uvLayers": 2,
+        "materials": [
+          "Tireside",
+          "Tiretread"
+        ]
+      },
+      "WheelRearLBrakeDisc": {
+        "triangles": 480,
+        "uvLayers": 2,
+        "materials": [
+          "Disc"
+        ]
+      },
+      "WheelRearLBrakePad": {
+        "triangles": 3150,
+        "uvLayers": 2,
+        "materials": [
+          "Brake"
+        ]
+      },
+      "WheelRearLRim": {
+        "triangles": 12176,
+        "uvLayers": 2,
+        "materials": [
+          "Rim1",
+          "Rim2"
+        ]
+      },
+      "Mesh_93": {
+        "triangles": 504,
+        "uvLayers": 2,
+        "materials": [
+          "Tireside",
+          "Tiretread"
+        ]
+      },
+      "WheelRearRBrakeDisc": {
+        "triangles": 480,
+        "uvLayers": 2,
+        "materials": [
+          "Disc"
+        ]
+      },
+      "WheelRearRBrakePad": {
+        "triangles": 3150,
+        "uvLayers": 2,
+        "materials": [
+          "Brake"
+        ]
+      },
+      "WheelRearRRim": {
+        "triangles": 12176,
+        "uvLayers": 2,
+        "materials": [
+          "Rim1",
+          "Rim2"
+        ]
+      },
+      "Mesh_95": {
+        "triangles": 504,
+        "uvLayers": 2,
+        "materials": [
+          "Tireside",
+          "Tiretread"
+        ]
+      },
+      "Axles": {
+        "triangles": 180,
+        "uvLayers": 2,
+        "materials": [
+          "Mechanical"
+        ]
+      }
+    },
+    "meshCount": 97,
+    "materials": [
+      "Brake",
+      "Brakelight",
+      "Dashboard",
+      "Disc",
+      "Floormat",
+      "Glass",
+      "Hardware",
+      "Headlight",
+      "Interior 1",
+      "Interior 2",
+      "Interior 3 Carmine",
+      "License",
+      "Material_2",
+      "Mechanical",
+      "Mirror",
+      "Paint 1 Carmine",
+      "Paint 2 Carmine",
+      "Panel Sides",
+      "Rim1",
+      "Rim2",
+      "Signallight",
+      "Tireside",
+      "Tiretread"
+    ],
+    "textureSha256": [
+      "10a31cec483d1c8dd9f68798f282e5b348200754e94ce940a6c3caf5f82a539b",
+      "3c4b65d9a8372147a41594eee96eae35127105de26142cc9e9b752c3f9754b8e",
+      "400d7424a415923bedec4f8ea60e32e55bd88a38dc16d6f9898d8b3bbf400a18",
+      "4368d7d6a295db27de60dd5efedb21e77803264a0911fbbbad177047b494385b",
+      "48d4d9e0fee0b489c3de6869aeadb7c031014bba1c101c313358c2dc89a33f23",
+      "66b3c0bb85c8cab4b15859774147104139e7af81ad311cd89ce71a99d1006919",
+      "6ccea6705b1d31b0010e887c69a5a71394ae1edd23c8845d74e919f0f7c897a1",
+      "b4318c4125420cc54d3bc712a4546337ab285bec787d9222ab1fbee81d6dc36f",
+      "c3b849657bb6b35957436ad08a3697961ea347d1a577f4660c900d12c9132442",
+      "c7fcfaaba53597834f1fe93b6cec2479ba39d4592ddb299ab4f0d23a6a3e2220"
+    ],
+    "triangles": 213347,
+    "boundsM": [
+      [
+        -1.1689556,
+        -2.417155,
+        -0.0002413
+      ],
+      [
+        1.1689553,
+        1.9402313,
+        1.1486552
+      ]
+    ],
+    "rig": {
+      "bones": 12,
+      "weightSumMaxError": 0,
+      "motions": {
+        "doorLeft": {
+          "degrees": 12,
+          "axis": "Y",
+          "moved": [
+            "BodyDoorLColor1",
+            "BodyDoorLColor2",
+            "BodyDoorLHandle01",
+            "BodyDoorLHandle02",
+            "BodyDoorLMirror",
+            "BodyDoorLMirrorColor1",
+            "BodyDoorLMirrorColor2",
+            "BodyDoorLWindow",
+            "BodyDoorLWindowGasket",
+            "InteriorDoorL01",
+            "InteriorDoorL02",
+            "InteriorDoorL03",
+            "InteriorDoorL04",
+            "InteriorDoorL05",
+            "InteriorDoorL06"
+          ],
+          "maxMotionM": 0.34974300238935135,
+          "restoreErrorM": 0
+        },
+        "doorRight": {
+          "degrees": -12,
+          "axis": "Y",
+          "moved": [
+            "BodyDoorRColor1",
+            "BodyDoorRColor2",
+            "BodyDoorRHandle01",
+            "BodyDoorRHandle02",
+            "BodyDoorRMirror",
+            "BodyDoorRMirrorColor1",
+            "BodyDoorRMirrorColor2",
+            "BodyDoorRWindow",
+            "BodyDoorRWindowGasket",
+            "InteriorDoorR01",
+            "InteriorDoorR02",
+            "InteriorDoorR03",
+            "InteriorDoorR04",
+            "InteriorDoorR05",
+            "InteriorDoorR06"
+          ],
+          "maxMotionM": 0.34974117914604685,
+          "restoreErrorM": 0
+        },
+        "hood": {
+          "degrees": 10,
+          "axis": "Y",
+          "moved": [
+            "BodyHeadlights",
+            "BodyHood",
+            "BodyHoodInterior01",
+            "BodyHoodInterior02",
+            "BodyHoodTopgrill",
+            "BodyHoodUnder"
+          ],
+          "maxMotionM": 0.24391008173066778,
+          "restoreErrorM": 0
+        },
+        "hatch": {
+          "degrees": -10,
+          "axis": "Y",
+          "moved": [
+            "BodyRearPanelsColor1",
+            "BodyRearwindow",
+            "BodyTaillights",
+            "BodyTaillightsPanels",
+            "BodyTurnsignalsRear",
+            "BodyWindowsRearSides",
+            "InteriorRearHatch",
+            "InteriorRearPanels"
+          ],
+          "maxMotionM": 0.28951678148815135,
+          "restoreErrorM": 0
+        },
+        "wheelFL": {
+          "degrees": 25,
+          "axis": "Y",
+          "moved": [
+            "Mesh_89",
+            "WheelFrontLBrakeDisc",
+            "WheelFrontLRim"
+          ],
+          "maxMotionM": 0.16622573515470138,
+          "restoreErrorM": 0
+        },
+        "steerFL": {
+          "degrees": 15,
+          "axis": "Y",
+          "moved": [
+            "Mesh_89",
+            "WheelFrontLBrakeDisc",
+            "WheelFrontLBrakePad",
+            "WheelFrontLRim"
+          ],
+          "maxMotionM": 0.1046829904778885,
+          "restoreErrorM": 0
+        },
+        "wheelFR": {
+          "degrees": 25,
+          "axis": "Y",
+          "moved": [
+            "Mesh_91",
+            "WheelFrontRBrakeDisc",
+            "WheelFrontRRim"
+          ],
+          "maxMotionM": 0.1662256707229714,
+          "restoreErrorM": 0
+        },
+        "steerFR": {
+          "degrees": 15,
+          "axis": "Y",
+          "moved": [
+            "Mesh_91",
+            "WheelFrontRBrakeDisc",
+            "WheelFrontRBrakePad",
+            "WheelFrontRRim"
+          ],
+          "maxMotionM": 0.10431774732870094,
+          "restoreErrorM": 0
+        },
+        "wheelRL": {
+          "degrees": 25,
+          "axis": "Y",
+          "moved": [
+            "Mesh_93",
+            "WheelRearLBrakeDisc",
+            "WheelRearLRim"
+          ],
+          "maxMotionM": 0.16622571856528418,
+          "restoreErrorM": 0
+        },
+        "wheelRR": {
+          "degrees": 25,
+          "axis": "Y",
+          "moved": [
+            "Mesh_95",
+            "WheelRearRBrakeDisc",
+            "WheelRearRRim"
+          ],
+          "maxMotionM": 0.16622577437400307,
+          "restoreErrorM": 0
+        },
+        "steeringWheel": {
+          "degrees": 25,
+          "axis": "Y",
+          "moved": [
+            "InteriorSteeringCylinder",
+            "InteriorSteeringEmblem",
+            "InteriorSteeringWheel01",
+            "InteriorSteeringWheel02",
+            "InteriorSteeringWheel03",
+            "InteriorSteeringWheel04"
+          ],
+          "maxMotionM": 0.07463916468922402,
+          "restoreErrorM": 0
+        }
+      }
+    }
+  },
+  "readback": {
+    "glb": {
+      "meshes": {
+        "Axles": {
+          "triangles": 180,
+          "uvLayers": 2,
+          "materials": [
+            "Mechanical"
+          ]
+        },
+        "BodyDoorLColor1": {
+          "triangles": 2595,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyDoorLColor2": {
+          "triangles": 1546,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorLHandle01": {
+          "triangles": 384,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyDoorLHandle02": {
+          "triangles": 102,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorLMirror": {
+          "triangles": 462,
+          "uvLayers": 2,
+          "materials": [
+            "Mirror"
+          ]
+        },
+        "BodyDoorLMirrorColor1": {
+          "triangles": 532,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyDoorLMirrorColor2": {
+          "triangles": 1166,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorLWindow": {
+          "triangles": 1392,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyDoorLWindowGasket": {
+          "triangles": 576,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyDoorRColor1": {
+          "triangles": 2608,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyDoorRColor2": {
+          "triangles": 1546,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorRHandle01": {
+          "triangles": 227,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyDoorRHandle02": {
+          "triangles": 102,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorRMirror": {
+          "triangles": 462,
+          "uvLayers": 2,
+          "materials": [
+            "Mirror"
+          ]
+        },
+        "BodyDoorRMirrorColor1": {
+          "triangles": 540,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyDoorRMirrorColor2": {
+          "triangles": 1166,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorRWindow": {
+          "triangles": 1392,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyDoorRWindowGasket": {
+          "triangles": 576,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyHeadlights": {
+          "triangles": 288,
+          "uvLayers": 1,
+          "materials": [
+            "Headlight"
+          ]
+        },
+        "BodyHood": {
+          "triangles": 13296,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyHoodInterior01": {
+          "triangles": 3546,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyHoodInterior02": {
+          "triangles": 168,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyHoodTopgrill": {
+          "triangles": 2672,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyHoodUnder": {
+          "triangles": 390,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyPanelsColor2": {
+          "triangles": 13360,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyPillars": {
+          "triangles": 5748,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyRearPanelsColor1": {
+          "triangles": 12984,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyRearwindow": {
+          "triangles": 2848,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyRoofPanel": {
+          "triangles": 2492,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyTaillights": {
+          "triangles": 224,
+          "uvLayers": 1,
+          "materials": [
+            "Brakelight"
+          ]
+        },
+        "BodyTaillightsPanels": {
+          "triangles": 1296,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyTurnsignalsRear": {
+          "triangles": 152,
+          "uvLayers": 1,
+          "materials": [
+            "Signallight"
+          ]
+        },
+        "BodyUnderside": {
+          "triangles": 940,
+          "uvLayers": 2,
+          "materials": [
+            "Mechanical"
+          ]
+        },
+        "BodyWindowsRearSides": {
+          "triangles": 1376,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyWindshield": {
+          "triangles": 2880,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyWindshieldGasket": {
+          "triangles": 452,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyWindshieldWipers": {
+          "triangles": 24336,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyWindshieldWipersBase": {
+          "triangles": 496,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "Engine": {
+          "triangles": 60,
+          "uvLayers": 2,
+          "materials": [
+            "Mechanical"
+          ]
+        },
+        "InteriorCage": {
+          "triangles": 2570,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorDashMid": {
+          "triangles": 420,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorDashSides": {
+          "triangles": 596,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorL01": {
+          "triangles": 1413,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1",
+            "Mechanical"
+          ]
+        },
+        "InteriorDoorL02": {
+          "triangles": 721,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorDoorL03": {
+          "triangles": 195,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorL04": {
+          "triangles": 80,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorL05": {
+          "triangles": 112,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorL06": {
+          "triangles": 764,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorDoorR01": {
+          "triangles": 1413,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1",
+            "Mechanical"
+          ]
+        },
+        "InteriorDoorR02": {
+          "triangles": 721,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorDoorR03": {
+          "triangles": 195,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorR04": {
+          "triangles": 80,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorR05": {
+          "triangles": 112,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorDoorR06": {
+          "triangles": 764,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorFloor": {
+          "triangles": 940,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorFloormats": {
+          "triangles": 1088,
+          "uvLayers": 2,
+          "materials": [
+            "Floormat"
+          ]
+        },
+        "InteriorMid": {
+          "triangles": 3374,
+          "uvLayers": 2,
+          "materials": [
+            "Panel Sides"
+          ]
+        },
+        "InteriorPedalAccel": {
+          "triangles": 164,
+          "uvLayers": 2,
+          "materials": [
+            "Floormat"
+          ]
+        },
+        "InteriorPedalAccelArm": {
+          "triangles": 156,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorPedalBrake": {
+          "triangles": 428,
+          "uvLayers": 2,
+          "materials": [
+            "Floormat"
+          ]
+        },
+        "InteriorPedalBrakeArm": {
+          "triangles": 204,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorPillar": {
+          "triangles": 2017,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorRearHatch": {
+          "triangles": 918,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorRearPanels": {
+          "triangles": 3158,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1",
+            "Mechanical"
+          ]
+        },
+        "InteriorSeatsColor1": {
+          "triangles": 2376,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorSeatsColor2": {
+          "triangles": 2160,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 2"
+          ]
+        },
+        "InteriorSeatsFrame1": {
+          "triangles": 5528,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSeatsFrame2": {
+          "triangles": 2680,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringBase": {
+          "triangles": 958,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringCylinder": {
+          "triangles": 1412,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringDash": {
+          "triangles": 196,
+          "uvLayers": 2,
+          "materials": [
+            "Dashboard"
+          ]
+        },
+        "InteriorSteeringDashColumn": {
+          "triangles": 160,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringEmblem": {
+          "triangles": 118,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorSteeringHandleL": {
+          "triangles": 346,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorSteeringHandleR": {
+          "triangles": 346,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorSteeringWheel01": {
+          "triangles": 864,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorSteeringWheel02": {
+          "triangles": 640,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorSteeringWheel03": {
+          "triangles": 32,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorSteeringWheel04": {
+          "triangles": 96,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "License Plate": {
+          "triangles": 34,
+          "uvLayers": 2,
+          "materials": [
+            "License"
+          ]
+        },
+        "Mesh_89": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "Mesh_91": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "Mesh_93": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "Mesh_95": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "WheelFrontLBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "WheelFrontLBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "WheelFrontLRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "WheelFrontRBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "WheelFrontRBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "WheelFrontRRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "WheelRearLBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "WheelRearLBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "WheelRearLRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "WheelRearRBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "WheelRearRBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "WheelRearRRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        }
+      },
+      "meshCount": 97,
+      "materials": [
+        "Brake",
+        "Brakelight",
+        "Dashboard",
+        "Disc",
+        "Floormat",
+        "Glass",
+        "Hardware",
+        "Headlight",
+        "Interior 1",
+        "Interior 2",
+        "Interior 3 Carmine",
+        "License",
+        "Material_2",
+        "Mechanical",
+        "Mirror",
+        "Paint 1 Carmine",
+        "Paint 2 Carmine",
+        "Panel Sides",
+        "Rim1",
+        "Rim2",
+        "Signallight",
+        "Tireside",
+        "Tiretread"
+      ],
+      "textureSha256": [
+        "10a31cec483d1c8dd9f68798f282e5b348200754e94ce940a6c3caf5f82a539b",
+        "3c4b65d9a8372147a41594eee96eae35127105de26142cc9e9b752c3f9754b8e",
+        "400d7424a415923bedec4f8ea60e32e55bd88a38dc16d6f9898d8b3bbf400a18",
+        "4368d7d6a295db27de60dd5efedb21e77803264a0911fbbbad177047b494385b",
+        "48d4d9e0fee0b489c3de6869aeadb7c031014bba1c101c313358c2dc89a33f23",
+        "66b3c0bb85c8cab4b15859774147104139e7af81ad311cd89ce71a99d1006919",
+        "6ccea6705b1d31b0010e887c69a5a71394ae1edd23c8845d74e919f0f7c897a1",
+        "b4318c4125420cc54d3bc712a4546337ab285bec787d9222ab1fbee81d6dc36f",
+        "c3b849657bb6b35957436ad08a3697961ea347d1a577f4660c900d12c9132442",
+        "c7fcfaaba53597834f1fe93b6cec2479ba39d4592ddb299ab4f0d23a6a3e2220"
+      ],
+      "triangles": 213347,
+      "boundsM": [
+        [
+          -1.1689556,
+          -2.417155,
+          -0.0002412
+        ],
+        [
+          1.1689553,
+          1.9402314,
+          1.1486552
+        ]
+      ],
+      "rig": {
+        "bones": 12,
+        "weightSumMaxError": 0,
+        "motions": {
+          "doorLeft": {
+            "degrees": 12,
+            "axis": "Y",
+            "moved": [
+              "BodyDoorLColor1",
+              "BodyDoorLColor2",
+              "BodyDoorLHandle01",
+              "BodyDoorLHandle02",
+              "BodyDoorLMirror",
+              "BodyDoorLMirrorColor1",
+              "BodyDoorLMirrorColor2",
+              "BodyDoorLWindow",
+              "BodyDoorLWindowGasket",
+              "InteriorDoorL01",
+              "InteriorDoorL02",
+              "InteriorDoorL03",
+              "InteriorDoorL04",
+              "InteriorDoorL05",
+              "InteriorDoorL06"
+            ],
+            "maxMotionM": 0.3497428785655519,
+            "restoreErrorM": 0
+          },
+          "doorRight": {
+            "degrees": -12,
+            "axis": "Y",
+            "moved": [
+              "BodyDoorRColor1",
+              "BodyDoorRColor2",
+              "BodyDoorRHandle01",
+              "BodyDoorRHandle02",
+              "BodyDoorRMirror",
+              "BodyDoorRMirrorColor1",
+              "BodyDoorRMirrorColor2",
+              "BodyDoorRWindow",
+              "BodyDoorRWindowGasket",
+              "InteriorDoorR01",
+              "InteriorDoorR02",
+              "InteriorDoorR03",
+              "InteriorDoorR04",
+              "InteriorDoorR05",
+              "InteriorDoorR06"
+            ],
+            "maxMotionM": 0.34974130313687857,
+            "restoreErrorM": 0
+          },
+          "hood": {
+            "degrees": 10,
+            "axis": "Y",
+            "moved": [
+              "BodyHeadlights",
+              "BodyHood",
+              "BodyHoodInterior01",
+              "BodyHoodInterior02",
+              "BodyHoodTopgrill",
+              "BodyHoodUnder"
+            ],
+            "maxMotionM": 0.243910013001213,
+            "restoreErrorM": 0
+          },
+          "hatch": {
+            "degrees": -10,
+            "axis": "Y",
+            "moved": [
+              "BodyRearPanelsColor1",
+              "BodyRearwindow",
+              "BodyTaillights",
+              "BodyTaillightsPanels",
+              "BodyTurnsignalsRear",
+              "BodyWindowsRearSides",
+              "InteriorRearHatch",
+              "InteriorRearPanels"
+            ],
+            "maxMotionM": 0.2895169133776306,
+            "restoreErrorM": 0
+          },
+          "wheelFL": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_89",
+              "WheelFrontLBrakeDisc",
+              "WheelFrontLRim"
+            ],
+            "maxMotionM": 0.1662258135932955,
+            "restoreErrorM": 0
+          },
+          "steerFL": {
+            "degrees": 15,
+            "axis": "Y",
+            "moved": [
+              "Mesh_89",
+              "WheelFrontLBrakeDisc",
+              "WheelFrontLBrakePad",
+              "WheelFrontLRim"
+            ],
+            "maxMotionM": 0.10468303940917084,
+            "restoreErrorM": 0
+          },
+          "wheelFR": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_91",
+              "WheelFrontRBrakeDisc",
+              "WheelFrontRRim"
+            ],
+            "maxMotionM": 0.16622579118231512,
+            "restoreErrorM": 0
+          },
+          "steerFR": {
+            "degrees": 15,
+            "axis": "Y",
+            "moved": [
+              "Mesh_91",
+              "WheelFrontRBrakeDisc",
+              "WheelFrontRBrakePad",
+              "WheelFrontRRim"
+            ],
+            "maxMotionM": 0.10431774732870094,
+            "restoreErrorM": 0
+          },
+          "wheelRL": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_93",
+              "WheelRearLBrakeDisc",
+              "WheelRearLRim"
+            ],
+            "maxMotionM": 0.16622588923047615,
+            "restoreErrorM": 0
+          },
+          "wheelRR": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_95",
+              "WheelRearRBrakeDisc",
+              "WheelRearRRim"
+            ],
+            "maxMotionM": 0.16622582900087213,
+            "restoreErrorM": 0
+          },
+          "steeringWheel": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "InteriorSteeringCylinder",
+              "InteriorSteeringEmblem",
+              "InteriorSteeringWheel01",
+              "InteriorSteeringWheel02",
+              "InteriorSteeringWheel03",
+              "InteriorSteeringWheel04"
+            ],
+            "maxMotionM": 0.07463919120425977,
+            "restoreErrorM": 0
+          }
+        }
+      },
+      "frameCheck": {
+        "measuredBlender": [
+          -0.0003556,
+          -0.9999999,
+          0
+        ],
+        "measuredGLB": [
+          -0.0003556,
+          0,
+          0.9999999
+        ],
+        "fromBlender": [
+          0.0004044,
+          1.3140624,
+          0.3837588
+        ],
+        "toBlender": [
+          -0.0005909,
+          -1.4848244,
+          0.3837593
+        ],
+        "frontMeshCenterBlender": [
+          -0.0023543,
+          -2.0479679,
+          0.5676296
+        ]
+      }
+    },
+    "fbx": {
+      "meshes": {
+        "BodyDoorLMirrorColor1": {
+          "triangles": 532,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyHoodInterior02": {
+          "triangles": 168,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyWindshieldWipers": {
+          "triangles": 24336,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorDoorR05": {
+          "triangles": 112,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorSteeringBase": {
+          "triangles": 958,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyDoorLMirrorColor2": {
+          "triangles": 1166,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyHoodTopgrill": {
+          "triangles": 2672,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyWindshieldWipersBase": {
+          "triangles": 496,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorDoorR06": {
+          "triangles": 764,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorSteeringCylinder": {
+          "triangles": 1412,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "WheelFrontLBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "BodyDoorLWindow": {
+          "triangles": 1392,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyHoodUnder": {
+          "triangles": 390,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "Engine": {
+          "triangles": 60,
+          "uvLayers": 2,
+          "materials": [
+            "Mechanical"
+          ]
+        },
+        "InteriorFloor": {
+          "triangles": 940,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringDash": {
+          "triangles": 196,
+          "uvLayers": 2,
+          "materials": [
+            "Dashboard"
+          ]
+        },
+        "WheelFrontLBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "BodyDoorLWindowGasket": {
+          "triangles": 576,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyPanelsColor2": {
+          "triangles": 13360,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "InteriorCage": {
+          "triangles": 2570,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorFloormats": {
+          "triangles": 1088,
+          "uvLayers": 2,
+          "materials": [
+            "Floormat"
+          ]
+        },
+        "InteriorSteeringDashColumn": {
+          "triangles": 160,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "WheelFrontLRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "BodyDoorRColor1": {
+          "triangles": 2608,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyPillars": {
+          "triangles": 5748,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "InteriorDashMid": {
+          "triangles": 420,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorMid": {
+          "triangles": 3374,
+          "uvLayers": 2,
+          "materials": [
+            "Panel Sides"
+          ]
+        },
+        "InteriorSteeringEmblem": {
+          "triangles": 118,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "WheelFrontRBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "BodyDoorRColor2": {
+          "triangles": 1546,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyRearPanelsColor1": {
+          "triangles": 12984,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "InteriorDashSides": {
+          "triangles": 596,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorPedalAccel": {
+          "triangles": 164,
+          "uvLayers": 2,
+          "materials": [
+            "Floormat"
+          ]
+        },
+        "InteriorSteeringHandleL": {
+          "triangles": 346,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "WheelFrontRBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "BodyDoorRHandle01": {
+          "triangles": 227,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyRearwindow": {
+          "triangles": 2848,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "InteriorDoorL01": {
+          "triangles": 1413,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1",
+            "Mechanical"
+          ]
+        },
+        "InteriorPedalAccelArm": {
+          "triangles": 156,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorSteeringHandleR": {
+          "triangles": 346,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "WheelFrontRRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "BodyDoorRHandle02": {
+          "triangles": 102,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyRoofPanel": {
+          "triangles": 2492,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "InteriorDoorL02": {
+          "triangles": 721,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorPedalBrake": {
+          "triangles": 428,
+          "uvLayers": 2,
+          "materials": [
+            "Floormat"
+          ]
+        },
+        "InteriorSteeringWheel01": {
+          "triangles": 864,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "WheelRearLBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "BodyDoorRMirror": {
+          "triangles": 462,
+          "uvLayers": 2,
+          "materials": [
+            "Mirror"
+          ]
+        },
+        "BodyTaillights": {
+          "triangles": 224,
+          "uvLayers": 1,
+          "materials": [
+            "Brakelight"
+          ]
+        },
+        "InteriorDoorL03": {
+          "triangles": 195,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorPedalBrakeArm": {
+          "triangles": 204,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorSteeringWheel02": {
+          "triangles": 640,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "WheelRearLBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "BodyDoorRMirrorColor1": {
+          "triangles": 540,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyTaillightsPanels": {
+          "triangles": 1296,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorDoorL04": {
+          "triangles": 80,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorPillar": {
+          "triangles": 2017,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringWheel03": {
+          "triangles": 32,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "WheelRearLRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "Axles": {
+          "triangles": 180,
+          "uvLayers": 2,
+          "materials": [
+            "Mechanical"
+          ]
+        },
+        "BodyDoorRMirrorColor2": {
+          "triangles": 1166,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyTurnsignalsRear": {
+          "triangles": 152,
+          "uvLayers": 1,
+          "materials": [
+            "Signallight"
+          ]
+        },
+        "InteriorDoorL05": {
+          "triangles": 112,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorRearHatch": {
+          "triangles": 918,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorSteeringWheel04": {
+          "triangles": 96,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "WheelRearRBrakeDisc": {
+          "triangles": 480,
+          "uvLayers": 2,
+          "materials": [
+            "Disc"
+          ]
+        },
+        "BodyDoorLColor1": {
+          "triangles": 2595,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyDoorRWindow": {
+          "triangles": 1392,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "BodyUnderside": {
+          "triangles": 940,
+          "uvLayers": 2,
+          "materials": [
+            "Mechanical"
+          ]
+        },
+        "InteriorDoorL06": {
+          "triangles": 764,
+          "uvLayers": 2,
+          "materials": [
+            "Hardware"
+          ]
+        },
+        "InteriorRearPanels": {
+          "triangles": 3158,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1",
+            "Mechanical"
+          ]
+        },
+        "License Plate": {
+          "triangles": 34,
+          "uvLayers": 2,
+          "materials": [
+            "License"
+          ]
+        },
+        "WheelRearRBrakePad": {
+          "triangles": 3150,
+          "uvLayers": 2,
+          "materials": [
+            "Brake"
+          ]
+        },
+        "BodyDoorLColor2": {
+          "triangles": 1546,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyDoorRWindowGasket": {
+          "triangles": 576,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyWindowsRearSides": {
+          "triangles": 1376,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "InteriorDoorR01": {
+          "triangles": 1413,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1",
+            "Mechanical"
+          ]
+        },
+        "InteriorSeatsColor1": {
+          "triangles": 2376,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "Mesh_89": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "WheelRearRRim": {
+          "triangles": 12176,
+          "uvLayers": 2,
+          "materials": [
+            "Rim1",
+            "Rim2"
+          ]
+        },
+        "BodyDoorLHandle01": {
+          "triangles": 384,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "BodyHeadlights": {
+          "triangles": 288,
+          "uvLayers": 1,
+          "materials": [
+            "Headlight"
+          ]
+        },
+        "BodyWindshield": {
+          "triangles": 2880,
+          "uvLayers": 1,
+          "materials": [
+            "Glass"
+          ]
+        },
+        "InteriorDoorR02": {
+          "triangles": 721,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 1"
+          ]
+        },
+        "InteriorSeatsColor2": {
+          "triangles": 2160,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 2"
+          ]
+        },
+        "Mesh_91": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "BodyDoorLHandle02": {
+          "triangles": 102,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 2 Carmine"
+          ]
+        },
+        "BodyHood": {
+          "triangles": 13296,
+          "uvLayers": 2,
+          "materials": [
+            "Paint 1 Carmine"
+          ]
+        },
+        "BodyWindshieldGasket": {
+          "triangles": 452,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorDoorR03": {
+          "triangles": 195,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorSeatsFrame1": {
+          "triangles": 5528,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "Mesh_93": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        },
+        "BodyDoorLMirror": {
+          "triangles": 462,
+          "uvLayers": 2,
+          "materials": [
+            "Mirror"
+          ]
+        },
+        "BodyHoodInterior01": {
+          "triangles": 3546,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "InteriorDoorR04": {
+          "triangles": 80,
+          "uvLayers": 2,
+          "materials": [
+            "Interior 3 Carmine"
+          ]
+        },
+        "InteriorSeatsFrame2": {
+          "triangles": 2680,
+          "uvLayers": 2,
+          "materials": [
+            "Material_2"
+          ]
+        },
+        "Mesh_95": {
+          "triangles": 504,
+          "uvLayers": 2,
+          "materials": [
+            "Tireside",
+            "Tiretread"
+          ]
+        }
+      },
+      "meshCount": 97,
+      "materials": [
+        "Brake",
+        "Brakelight",
+        "Dashboard",
+        "Disc",
+        "Floormat",
+        "Glass",
+        "Hardware",
+        "Headlight",
+        "Interior 1",
+        "Interior 2",
+        "Interior 3 Carmine",
+        "License",
+        "Material_2",
+        "Mechanical",
+        "Mirror",
+        "Paint 1 Carmine",
+        "Paint 2 Carmine",
+        "Panel Sides",
+        "Rim1",
+        "Rim2",
+        "Signallight",
+        "Tireside",
+        "Tiretread"
+      ],
+      "textureSha256": [
+        "10a31cec483d1c8dd9f68798f282e5b348200754e94ce940a6c3caf5f82a539b",
+        "3c4b65d9a8372147a41594eee96eae35127105de26142cc9e9b752c3f9754b8e",
+        "400d7424a415923bedec4f8ea60e32e55bd88a38dc16d6f9898d8b3bbf400a18",
+        "4368d7d6a295db27de60dd5efedb21e77803264a0911fbbbad177047b494385b",
+        "48d4d9e0fee0b489c3de6869aeadb7c031014bba1c101c313358c2dc89a33f23",
+        "6ccea6705b1d31b0010e887c69a5a71394ae1edd23c8845d74e919f0f7c897a1",
+        "b4318c4125420cc54d3bc712a4546337ab285bec787d9222ab1fbee81d6dc36f",
+        "c3b849657bb6b35957436ad08a3697961ea347d1a577f4660c900d12c9132442"
+      ],
+      "triangles": 213347,
+      "boundsM": [
+        [
+          -1.1689556,
+          -2.417155,
+          -0.0002412
+        ],
+        [
+          1.1689553,
+          1.9402312,
+          1.1486552
+        ]
+      ],
+      "rig": {
+        "bones": 12,
+        "weightSumMaxError": 0,
+        "motions": {
+          "doorLeft": {
+            "degrees": 12,
+            "axis": "Y",
+            "moved": [
+              "BodyDoorLColor1",
+              "BodyDoorLColor2",
+              "BodyDoorLHandle01",
+              "BodyDoorLHandle02",
+              "BodyDoorLMirror",
+              "BodyDoorLMirrorColor1",
+              "BodyDoorLMirrorColor2",
+              "BodyDoorLWindow",
+              "BodyDoorLWindowGasket",
+              "InteriorDoorL01",
+              "InteriorDoorL02",
+              "InteriorDoorL03",
+              "InteriorDoorL04",
+              "InteriorDoorL05",
+              "InteriorDoorL06"
+            ],
+            "maxMotionM": 0.3497428717419273,
+            "restoreErrorM": 0
+          },
+          "doorRight": {
+            "degrees": -12,
+            "axis": "Y",
+            "moved": [
+              "BodyDoorRColor1",
+              "BodyDoorRColor2",
+              "BodyDoorRHandle01",
+              "BodyDoorRHandle02",
+              "BodyDoorRMirror",
+              "BodyDoorRMirrorColor1",
+              "BodyDoorRMirrorColor2",
+              "BodyDoorRWindow",
+              "BodyDoorRWindowGasket",
+              "InteriorDoorR01",
+              "InteriorDoorR02",
+              "InteriorDoorR03",
+              "InteriorDoorR04",
+              "InteriorDoorR05",
+              "InteriorDoorR06"
+            ],
+            "maxMotionM": 0.34974142712766637,
+            "restoreErrorM": 0
+          },
+          "hood": {
+            "degrees": 10,
+            "axis": "Y",
+            "moved": [
+              "BodyHeadlights",
+              "BodyHood",
+              "BodyHoodInterior01",
+              "BodyHoodInterior02",
+              "BodyHoodTopgrill",
+              "BodyHoodUnder"
+            ],
+            "maxMotionM": 0.24390993663511407,
+            "restoreErrorM": 0
+          },
+          "hatch": {
+            "degrees": -10,
+            "axis": "Y",
+            "moved": [
+              "BodyRearPanelsColor1",
+              "BodyRearwindow",
+              "BodyTaillights",
+              "BodyTaillightsPanels",
+              "BodyTurnsignalsRear",
+              "BodyWindowsRearSides",
+              "InteriorRearHatch",
+              "InteriorRearPanels"
+            ],
+            "maxMotionM": 0.28951676540406474,
+            "restoreErrorM": 0
+          },
+          "wheelFL": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_89",
+              "WheelFrontLBrakeDisc",
+              "WheelFrontLRim"
+            ],
+            "maxMotionM": 0.16622580260664196,
+            "restoreErrorM": 0
+          },
+          "steerFL": {
+            "degrees": 15,
+            "axis": "Y",
+            "moved": [
+              "Mesh_89",
+              "WheelFrontLBrakeDisc",
+              "WheelFrontLBrakePad",
+              "WheelFrontLRim"
+            ],
+            "maxMotionM": 0.1046829904778885,
+            "restoreErrorM": 0
+          },
+          "wheelFR": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_91",
+              "WheelFrontRBrakeDisc",
+              "WheelFrontRRim"
+            ],
+            "maxMotionM": 0.1662257006627293,
+            "restoreErrorM": 0
+          },
+          "steerFR": {
+            "degrees": 15,
+            "axis": "Y",
+            "moved": [
+              "Mesh_91",
+              "WheelFrontRBrakeDisc",
+              "WheelFrontRBrakePad",
+              "WheelFrontRRim"
+            ],
+            "maxMotionM": 0.10431790356417638,
+            "restoreErrorM": 0
+          },
+          "wheelRL": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_93",
+              "WheelRearLBrakeDisc",
+              "WheelRearLRim"
+            ],
+            "maxMotionM": 0.16622573515470138,
+            "restoreErrorM": 0
+          },
+          "wheelRR": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "Mesh_95",
+              "WheelRearRBrakeDisc",
+              "WheelRearRRim"
+            ],
+            "maxMotionM": 0.16622576877141723,
+            "restoreErrorM": 0
+          },
+          "steeringWheel": {
+            "degrees": 25,
+            "axis": "Y",
+            "moved": [
+              "InteriorSteeringCylinder",
+              "InteriorSteeringEmblem",
+              "InteriorSteeringWheel01",
+              "InteriorSteeringWheel02",
+              "InteriorSteeringWheel03",
+              "InteriorSteeringWheel04"
+            ],
+            "maxMotionM": 0.07463913485979755,
+            "restoreErrorM": 0
+          }
+        }
+      },
+      "frameCheck": {
+        "measuredBlender": [
+          -0.0003555,
+          -0.9999999,
+          0
+        ],
+        "measuredGLB": [
+          -0.0003555,
+          0,
+          0.9999999
+        ],
+        "fromBlender": [
+          0.0004043,
+          1.3140625,
+          0.3837588
+        ],
+        "toBlender": [
+          -0.0005907,
+          -1.4848247,
+          0.3837593
+        ],
+        "frontMeshCenterBlender": [
+          -0.0026193,
+          -2.0480545,
+          0.5674688
+        ],
+        "globalSettings": {
+          "UpAxis": 2,
+          "UpAxisSign": 1,
+          "FrontAxis": 1,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": -1,
+          "UnitScaleFactor": 100
+        }
+      }
+    }
+  },
+  "changes": [
+    {
+      "material": "Rim2",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "material": "License",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "material": "Material_2",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "material": "Mirror",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "material": "Tireside",
+      "removedImage": "8cca97aa2b8f10e63751cda6c3d62efa58fb21fed9dcc2a2649f56a7253bc28d"
+    },
+    {
+      "material": "Tireside",
+      "removedImage": "54297a9940353fdab05356ebd1649d967d0cf316968b15f496903ec00731b2c1"
+    },
+    {
+      "material": "Hardware",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "material": "Brake",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "material": "Rim1",
+      "removedImage": "1453559c58526ec236ea7f90a72b0e49823061e6c26b571928b9ea3b91593e4d"
+    },
+    {
+      "mesh": "BodyDoorLWindow",
+      "uv": "planar",
+      "axes": [
+        2,
+        1
+      ]
+    },
+    {
+      "mesh": "BodyDoorRWindow",
+      "uv": "planar",
+      "axes": [
+        2,
+        1
+      ]
+    },
+    {
+      "mesh": "BodyHeadlights",
+      "uv": "planar",
+      "axes": [
+        0,
+        2
+      ]
+    },
+    {
+      "mesh": "BodyRearwindow",
+      "uv": "planar",
+      "axes": [
+        0,
+        2
+      ]
+    },
+    {
+      "mesh": "BodyTaillights",
+      "uv": "planar",
+      "axes": [
+        0,
+        2
+      ]
+    },
+    {
+      "mesh": "BodyTurnsignalsRear",
+      "uv": "planar",
+      "axes": [
+        0,
+        2
+      ]
+    },
+    {
+      "mesh": "BodyWindowsRearSides",
+      "uv": "planar",
+      "axes": [
+        0,
+        2
+      ]
+    },
+    {
+      "mesh": "BodyWindshield",
+      "uv": "planar",
+      "axes": [
+        0,
+        2
+      ]
+    },
+    {
+      "material": "Paint 1 Pearl",
+      "retainedExtension": "KHR_materials_iridescence"
+    },
+    {
+      "material": "Paint 2 Graphite",
+      "retainedExtension": "KHR_materials_iridescence"
+    }
+  ],
+  "schemaVersion": "aw-hil.blender-report/1",
+  "executableSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f"
+}

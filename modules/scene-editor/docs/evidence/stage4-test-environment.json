@@ -1,0 +1,6 @@
+{
+  "scope": "single audit subprocess; no system proxy change",
+  "beforeLoopbackBypass": false,
+  "afterLoopbackBypass": true,
+  "localTestNoProxy": "127.0.0.1,localhost"
+}

@@ -1,201 +1,431 @@
-"""ActorAsset/1 registry helpers. The caller injects the platform resources table and writer."""
+"""Versioned ActorAsset registry in the platform's sole resources collection."""
 from __future__ import annotations
-
 import copy
+import asyncio
 import hashlib
+import json
 import re
-import uuid
 from datetime import datetime, timezone
 from typing import Callable
+from urllib.parse import quote
+from fastapi import APIRouter, Request, HTTPException
+from fastapi.responses import JSONResponse, Response
+from pydantic import ValidationError
+from .actor_asset_files import ActorAssetFileStore, AssetPublicationUnknown, MAX_ASSET_BYTES, SHA_RE, unique
+from .authoring_schema_v1 import ActorAsset
+from .actor_asset_bundles import MAX_BUNDLE_BYTES, FIELDS as BUNDLE_FIELDS
+from .dynamics_contract import validate_profile as validate_dynamics_profile
+from .execution_preflight import content_hash
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+ASSET_RESOURCE_TYPE = 'actor-asset'
+CONTRACT = 'aw-hil.actor-assets/1'
+MAX_JSON_BYTES = 1024 * 1024
+BODY_TIMEOUT_SECONDS = 15
+USER_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,127}$')
+ASSET_ID_RE = re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$')
 
-from .actor_asset_files import ActorAssetFileStore, MAX_ASSET_BYTES
-from .authoring_schema_v1 import ActorAsset, ASSET_CONTRACT
-
-ASSET_RESOURCE_TYPE = "actor-asset"
-ID_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,128}$")
-
-
-class ActorAssetWrite(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    asset: dict
-    expectedVersion: int | None = Field(default=None, ge=1)
-
+class AssetError(Exception):
+    def __init__(self, status, message, *, unknown=False, operation=None):
+        super().__init__(message); self.status=status; self.unknown=unknown; self.operation=operation
 
 def _now(): return datetime.now(timezone.utc).isoformat()
 
-
 def validate_asset(value: dict) -> dict:
-    try:
-        return ActorAsset.model_validate(value).model_dump(mode="json")
+    try: return ActorAsset.model_validate(value).model_dump(mode='json')
     except ValidationError as exc:
-        raise ValueError("资产契约校验失败：" + "; ".join(".".join(map(str, e["loc"])) + " " + e["msg"] for e in exc.errors()[:20])) from exc
+        raise AssetError(422, '资产字段无效：' + '；'.join('.'.join(map(str,e['loc'])) for e in exc.errors()[:20])) from exc
 
+def asset_resource_id(asset_id): return 'actor-asset-' + hashlib.sha256(asset_id.encode('utf-8')).hexdigest()
+
+
+def resolve_vehicle_dynamics(resources, reference, blueprint):
+    """Resolve an exact version; never substitute the current car or profile.
+
+    The asset pins the returned digest outside its public authoring document.
+    No second configuration or physics writer is created here.
+    """
+    identity, version = reference['resourceId'], reference['resourceVersion']
+    resource = resources.get(identity)
+    if (not isinstance(resource, dict) or resource.get('id') != identity
+            or resource.get('type') != 'vehicle' or resource.get('status') != 'active'):
+        raise AssetError(409, '车辆动力学档案不存在、已退役或资源类型不符')
+    history = resource.get('history', [])
+    if not isinstance(history, list):
+        raise AssetError(409, '车辆动力学档案历史无效')
+    candidates = [row for row in [resource, *history] if isinstance(row, dict)
+                  and type(row.get('version')) is int and row['version'] == version]
+    if len(candidates) != 1:
+        raise AssetError(409, '车辆动力学精确版本缺失或重复，禁止用当前版替代')
+    config = candidates[0].get('config')
+    try:
+        profile = validate_dynamics_profile(config, enforce_capability=False)
+        digest = content_hash(config)
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+        raise AssetError(409, '车辆动力学档案内容损坏') from exc
+    if profile['blueprintId'] != blueprint:
+        raise AssetError(409, '车辆动力学档案蓝图与车辆资产蓝图不匹配')
+    if candidates[0] is resource:
+        declared = ((resource.get('capabilities') or {}).get('nativePhysics') or {}).get('sha256')
+        if declared != digest:
+            raise AssetError(409, '车辆动力学档案配置与登记摘要不一致')
+    return digest
+
+
+def referenced_dynamics_versions(resources, scenarios, scenario_versions, resource_id):
+    """All pinned asset and scene versions, including retired/history records."""
+    output = []
+
+    def add(reference, kind, identity, name=None):
+        if isinstance(reference, dict) and reference.get('resourceId') == resource_id:
+            output.append({'type': kind, 'id': identity, 'name': name,
+                           'resourceVersion': reference.get('resourceVersion')})
+
+    for resource in resources.values():
+        if resource.get('type') != ASSET_RESOURCE_TYPE:
+            continue
+        for row in [resource, *resource.get('history', [])]:
+            config = row.get('config') or {}
+            add(config.get('dynamicsProfile'), 'actor-asset', resource.get('assetId'), config.get('name'))
+
+    def scene(snapshot, kind, identity, name):
+        document = ((((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document') or {})
+        for actor in document.get('actors') or []:
+            add(actor.get('dynamicsProfile'), kind, identity, name)
+
+    for row in scenarios.values():
+        scene(row.get('snapshot'), 'scenario', row.get('id'), row.get('name'))
+    for records in scenario_versions.values():
+        for row in records:
+            scene(row.get('snapshot'), 'scenario-version', row.get('id'), row.get('name'))
+    return output
 
 class ActorAssetRegistry:
-    def __init__(self, resources: dict, persist: Callable[[dict, dict | None], None],
-                 references: Callable[[str], list[dict]], files: ActorAssetFileStore):
-        self.resources, self.persist, self.references, self.files = resources, persist, references, files
+    """persist(record,previous) must durably save only, without publishing memory.
 
-    def _rows(self): return [r for r in self.resources.values() if r.get("type") == ASSET_RESOURCE_TYPE]
+    Mutations are synchronous in a single platform worker. Records are copied
+    before mutation; memory is published only after the persistence callback.
+    """
+    def __init__(self, resources: dict, persist: Callable, references: Callable, files: ActorAssetFileStore, bundles=None):
+        self.resources,self.persist,self.references,self.files=resources,persist,references,files
+        self.bundles=bundles
 
-    def list(self): return copy.deepcopy(self._rows())
+    def _rows(self): return [r for r in self.resources.values() if r.get('type') == ASSET_RESOURCE_TYPE]
 
-    def public(self, row: dict) -> dict:
-        config = copy.deepcopy(row.get("config") or {})
-        digest = ((config.get("source") or {}).get("sha256"))
-        availability_error = None
-        try:
-            if digest: self.files.read(digest); available = True
-            else: available = False; availability_error = "asset_file_missing"
-        except FileNotFoundError:
-            available = False; availability_error = "asset_file_missing"
-        except RuntimeError:
-            available = False; availability_error = "asset_hash_mismatch"
-        except ValueError:
-            available = False; availability_error = "asset_file_invalid"
-        config.update({"resourceId": row.get("id"), "available": available,
-                       "availabilityError": availability_error,
-                       "previewUrl": f"/api/v1/resources/actor-assets/{row['assetId']}/files/{digest}" if digest else None,
-                       "originalUrl": f"/api/v1/resources/actor-assets/{row['assetId']}/files/{digest}" if digest else None})
-        return config
+    def _verify_dynamics(self, asset, expected=None, *, pinned=False):
+        reference = asset.get('dynamicsProfile')
+        if reference is None:
+            if expected is not None:
+                raise AssetError(409, '车辆资产动力学绑定摘要缺少对应引用')
+            return None
+        digest = resolve_vehicle_dynamics(self.resources, reference, asset['blueprintId'])
+        if pinned and expected != digest:
+            raise AssetError(409, '车辆资产绑定的动力学版本内容摘要不一致，禁止替换历史')
+        return digest
 
-    def get(self, asset_id: str, version: int | None = None):
-        rows = [r for r in self._rows() if r["assetId"] == asset_id]
-        if not rows: raise KeyError(asset_id)
-        latest = max(rows, key=lambda r: r["version"])
-        if version is None or version == latest["version"]: return copy.deepcopy(latest)
-        for row in rows:
-            if row["version"] == version: return copy.deepcopy(row)
-        for item in latest.get("history", []):
-            if item.get("version") == version: return copy.deepcopy(item)
-        raise KeyError(f"{asset_id}@{version}")
+    def validate_loaded(self):
+        """Fail startup validation on corrupt identities/history; never auto-migrate."""
+        for key, row in self.resources.items():
+            if row.get('type') != ASSET_RESOURCE_TYPE: continue
+            if key != row.get('id'): raise AssetError(409, '资产集合键与资源编号不一致')
+            self._latest(row.get('assetId'))
 
-    def create(self, value: dict, raw: bytes | None = None):
-        asset = validate_asset(value)
-        if any(r["assetId"] == asset["assetId"] and r["version"] == asset["version"] for r in self._rows()):
-            raise ValueError("资产编号与版本已存在")
-        if raw is not None:
-            digest = self.files.write(raw, asset["source"]["sha256"])
-            if digest != asset["source"]["sha256"]: raise ValueError("资产原件摘要不一致")
-        else:
-            try: self.files.read(asset["source"]["sha256"])
-            except (FileNotFoundError, RuntimeError, ValueError) as exc:
-                raise ValueError("资产原件缺失，禁止登记") from exc
-        rec = {"id": "actor-asset:" + uuid.uuid4().hex, "type": ASSET_RESOURCE_TYPE,
-               "assetId": asset["assetId"], "version": asset["version"], "name": asset["name"],
-               "config": asset, "history": [], "status": "active", "createdAt": _now(), "updatedAt": _now()}
-        self.resources[rec["id"]] = rec
-        try:
-            self.persist(rec, None)
-        except BaseException:
-            self.resources.pop(rec["id"], None)
+    def _latest(self, asset_id):
+        if type(asset_id) is not str or not ASSET_ID_RE.fullmatch(asset_id): raise AssetError(400,'资产编号无效')
+        rows=[r for r in self._rows() if r.get('assetId') == asset_id]
+        if not rows: raise AssetError(404,'未找到资产')
+        if len(rows)!=1: raise AssetError(409,'资产权威记录重复，需管理员核对')
+        row=rows[0]
+        if row.get('id')!=asset_resource_id(asset_id): raise AssetError(409,'资产资源编号无效，禁止自动迁移历史')
+        history=row.get('history')
+        if (type(row.get('version')) is not int or row['version'] < 1 or type(history) is not list
+                or len(history)!=row['version']-1 or row.get('status') not in ('active','retired')):
+            raise AssetError(409,'资产版本链无效或历史缺失')
+        for index,item in enumerate([row]+history):
+            config=validate_asset(item.get('config'))
+            if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
+                raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
+            bundle=item.get('productionBundle')
+            if bundle is not None:
+                if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
+                        or any(type(bundle.get(k)) is not str or not SHA_RE.fullmatch(bundle[k]) for k in BUNDLE_FIELDS if k!='bytes')
+                        or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
+                        or bundle['previewSha256']!=config['source']['sha256']):
+                    raise AssetError(409,'资产候选包版本绑定损坏')
+        return row
+
+    def list(self, kind=None):
+        output=[]
+        for row in self._rows():
+            latest=self._latest(row.get('assetId'))
+            if kind is None or latest['config']['kind']==kind: output.append(copy.deepcopy(latest))
+        return sorted(output,key=lambda row:row['assetId'])
+
+    def get(self, asset_id, version=None):
+        latest=self._latest(asset_id)
+        if version is None: version=latest['version']
+        if type(version) is not int or version<1: raise AssetError(400,'资产版本须为正整数')
+        for item in [latest]+latest['history']:
+            if item['version']==version:
+                return {**copy.deepcopy(latest), 'version':version, 'name':item['config']['name'],
+                        'dynamicsProfileSha256':item.get('dynamicsProfileSha256'),
+                        'productionBundle':copy.deepcopy(item.get('productionBundle')),
+                        'config':copy.deepcopy(item['config']), 'versionNumbers':list(range(1,latest['version']+1))}
+        raise AssetError(404,'未找到资产版本')
+
+    def _verify_file(self, asset):
+        try: return self.files.read(asset['source']['sha256'])
+        except FileNotFoundError as exc: raise AssetError(410,'asset_file_missing：资产原件缺失') from exc
+        except RuntimeError as exc: raise AssetError(409,'asset_hash_mismatch：资产原件摘要不一致') from exc
+        except ValueError as exc: raise AssetError(422,str(exc)) from exc
+        except OSError as exc: raise AssetError(503,'资产文件存储不可用') from exc
+
+    def public(self,row):
+        config=copy.deepcopy(row['config']); error=None
+        try: self._verify_file(config); available=row['status']=='active'
+        except AssetError as exc:
+            available=False; error='asset_file_missing' if exc.status==410 else 'asset_hash_mismatch' if exc.status==409 else 'asset_file_invalid'
+        if row['status']=='retired': available=False; error='asset_retired'
+        digest=config['source']['sha256']; base=f"/api/v1/resources/actor-assets/{config['assetId']}/versions/{config['version']}/files/{digest}"
+        bundle=row.get('productionBundle'); extra={}
+        if bundle is not None:
+            available_bundle=True; bundle_error=None
+            try:
+                actual=self.bundle(config,bundle['sha256'])
+                if actual!=bundle: raise AssetError(409,'候选包摘要索引不符')
+            except AssetError as exc:
+                available_bundle=False; bundle_error=str(exc)
+            extra['productionBundle']={**copy.deepcopy(bundle),'available':available_bundle,'availabilityError':bundle_error,
+                'url':f"/api/v1/resources/actor-assets/{quote(config['assetId'],safe='')}/versions/{config['version']}/bundles/{bundle['sha256']}"}
+        return {**config,**extra,'resourceId':row['id'],'status':row['status'],'versionNumbers':row.get('versionNumbers',list(range(1,row['version']+1))),
+                'available':available,'availabilityError':error,'previewUrl':base,'originalUrl':base}
+
+    def bundle(self, asset, digest):
+        if self.bundles is None: raise AssetError(501,'候选包存储未接入')
+        try: info=self.bundles.inspect(digest)
+        except FileNotFoundError as exc: raise AssetError(410,'候选包原件缺失') from exc
+        except RuntimeError as exc: raise AssetError(409,'候选包原件摘要不符') from exc
+        except ValueError as exc: raise AssetError(422,str(exc)) from exc
+        except OSError as exc: raise AssetError(503,'候选包存储不可用') from exc
+        if (info['previewSha256']!=asset['source']['sha256'] or info['kind']!=asset['kind']
+                or info['dimensions']!=asset['dimensions'] or info['collision']!=asset['collision']
+                or info['license']!=asset['license']):
+            raise AssetError(409,'候选包与资产原件、类型、尺寸、碰撞或许可证声明不一致')
+        return {key:info[key] for key in BUNDLE_FIELDS}
+
+    def _save(self, record, previous):
+        try: self.persist(copy.deepcopy(record),copy.deepcopy(previous))
+        except AssetError:
             raise
-        return copy.deepcopy(rec)
+        except Exception as exc:
+            if previous is None: self.resources.pop(record['id'],None)
+            else: self.resources[record['id']]=previous
+            raise AssetError(503,'资产记录落盘失败，未确认写入') from exc
+        self.resources[record['id']]=record
+        return copy.deepcopy(record)
 
-    def update(self, asset_id: str, value: dict, expected: int | None):
-        current = self.get(asset_id)
-        if expected is None: raise RuntimeError("428:更新资产必须携带 expectedVersion")
-        if expected != current["version"]: raise RuntimeError("412:资产版本已变化，请重新加载")
-        asset = validate_asset(value)
-        if asset["assetId"] != asset_id or asset["version"] != current["version"] + 1:
-            raise ValueError("更新必须保持资产编号并将版本递增一版")
-        rec = next(r for r in self._rows() if r["assetId"] == asset_id and r["version"] == current["version"])
-        previous = copy.deepcopy(rec)
-        rec["history"] = [{"version": rec["version"], "config": rec["config"], "updatedAt": rec["updatedAt"]}] + rec.get("history", [])
-        rec.update(version=asset["version"], config=asset, name=asset["name"], updatedAt=_now())
-        self.persist(rec, previous); return copy.deepcopy(rec)
+    def create(self,value,raw=None,*,bundle_sha=None):
+        asset=validate_asset(value)
+        if asset['assetId']=='authoring-access': raise AssetError(422,'资产编号占用服务保留路径')
+        if asset['version']!=1: raise AssetError(422,'新资产必须从版本 1 开始')
+        if any(row.get('assetId')==asset['assetId'] for row in self._rows()): raise AssetError(409,'资产编号已存在或已退役，禁止重绑')
+        dynamics_digest=self._verify_dynamics(asset)
+        if raw is not None: self.files.write(raw,asset['source']['sha256'])
+        self._verify_file(asset)
+        now=_now(); record={'id':asset_resource_id(asset['assetId']),'type':ASSET_RESOURCE_TYPE,'assetId':asset['assetId'],
+            'version':1,'name':asset['name'],'config':asset,'history':[],'status':'active','createdAt':now,'updatedAt':now}
+        if dynamics_digest is not None: record['dynamicsProfileSha256']=dynamics_digest
+        if bundle_sha is not None: record['productionBundle']=self.bundle(asset,bundle_sha)
+        return self._save(record,None)
 
-    def delete(self, asset_id: str, expected: int | None):
-        current = self.get(asset_id)
-        if expected is None: raise RuntimeError("428:删除资产必须携带 expectedVersion")
-        if expected != current["version"]: raise RuntimeError("412:资产版本已变化，请重新加载")
-        refs = self.references(asset_id)
-        if refs: raise PermissionError("资产仍被场景或任务引用，禁止删除")
-        current["status"] = "retired"; current["retiredAt"] = _now()
-        rec = next(r for r in self._rows() if r["assetId"] == asset_id and r["version"] == current["version"])
-        previous = copy.deepcopy(rec); rec.update(current); self.persist(rec, previous)
-        return {"retired": asset_id, "version": current["version"]}
+    def update(self,asset_id,value,expected,*,bundle_sha=None):
+        current=self._latest(asset_id)
+        if expected is None: raise AssetError(428,'更新资产必须携带 expectedVersion')
+        if type(expected) is not int or expected!=current['version']: raise AssetError(412,'资产版本已变化，请重新加载')
+        if current['status']!='active': raise AssetError(409,'退役资产禁止更新或重新绑定')
+        asset=validate_asset(value)
+        if asset['assetId']!=asset_id or asset['version']!=current['version']+1: raise AssetError(422,'资产编号须保持不变，版本须递增一版')
+        dynamics_digest=self._verify_dynamics(asset)
+        self._verify_file(asset)
+        candidate=copy.deepcopy(current)
+        candidate['history']=[{'version':current['version'],'config':copy.deepcopy(current['config']),
+                               'productionBundle':copy.deepcopy(current.get('productionBundle')),
+                               **({'dynamicsProfileSha256':current['dynamicsProfileSha256']} if 'dynamicsProfileSha256' in current else {}),
+                               'updatedAt':current['updatedAt']}]+candidate['history']
+        candidate.update(version=asset['version'],name=asset['name'],config=asset,updatedAt=_now())
+        if dynamics_digest is not None: candidate['dynamicsProfileSha256']=dynamics_digest
+        else: candidate.pop('dynamicsProfileSha256',None)
+        if bundle_sha is not None: candidate['productionBundle']=self.bundle(asset,bundle_sha)
+        elif asset['source']['sha256']!=current['config']['source']['sha256']: candidate.pop('productionBundle',None)
+        elif current.get('productionBundle') is not None:
+            candidate['productionBundle']=self.bundle(asset,current['productionBundle']['sha256'])
+        return self._save(candidate,current)
 
+    def delete(self,asset_id,expected):
+        current=self._latest(asset_id)
+        if expected is None: raise AssetError(428,'退役资产必须携带 expectedVersion')
+        if type(expected) is not int or expected!=current['version']: raise AssetError(412,'资产版本已变化，请重新加载')
+        if current['status']=='retired': raise AssetError(409,'资产已经退役，禁止重复执行')
+        if self.references(asset_id): raise AssetError(409,'资产被当前场景、历史版本或任务引用，禁止退役')
+        candidate=copy.deepcopy(current); candidate.update(status='retired',retiredAt=_now(),updatedAt=_now())
+        self._save(candidate,current); return {'retired':asset_id,'version':current['version']}
 
-def create_actor_asset_router(registry: ActorAssetRegistry, actor: Callable[[Request, str], dict] | None = None) -> APIRouter:
-    router = APIRouter(prefix="/api/v1/resources/actor-assets")
-    def auth(request, action):
-        if not request.headers.get("x-aw-user"): raise HTTPException(401, "资产接口需要有效的主平台身份")
-        return actor(request, action) if actor else {}
-    @router.get("")
-    async def list_assets(request: Request):
-        auth(request, "read"); rows = registry.list()
-        return {"code": 0, "message": "成功", "data": {"assets": [registry.public(row) for row in rows], "total": len(rows)}}
-    @router.get("/{asset_id}")
-    async def get_asset(request: Request, asset_id: str, version: int | None = None):
-        auth(request, "read")
-        try: row = registry.get(asset_id, version)
-        except KeyError: raise HTTPException(404, "未找到资产版本")
-        return {"code": 0, "message": "成功", "data": registry.public(row)}
-    @router.post("")
-    async def create(request: Request, body: ActorAssetWrite):
-        auth(request, "write")
-        try: row = registry.create(body.asset)
-        except (ValueError, ValidationError) as exc: raise HTTPException(422, str(exc))
-        return {"code": 0, "message": "成功", "data": row}
-    @router.post("/files")
-    async def upload_unbound_file(request: Request):
-        auth(request, "write")
-        expected = request.headers.get("x-asset-sha256")
-        raw = await request.body()
+    def validate_scene(self,snapshot,*,verify_files=True):
+        doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
+        if not isinstance(doc,dict): return
+        for actor in doc.get('actors',[]):
+            if not verify_files and actor.get('dynamicsProfile') is None:
+                # Existing metadata-only reads did not require asset files or a
+                # present legacy registry row. Add only the new binding check.
+                resource=self.resources.get(asset_resource_id(actor.get('assetId',''))) or {}
+                candidates=[resource,*resource.get('history',[])]
+                declared=next((item.get('config',{}).get('dynamicsProfile') for item in candidates
+                               if item.get('version')==actor.get('assetVersion')),None)
+                if declared is None: continue
+            row=self.get(actor.get('assetId'),actor.get('assetVersion')); config=row['config']
+            if row['status']!='active' or config['kind']!=actor.get('kind') or config['blueprintId']!=actor.get('blueprintId'):
+                raise AssetError(409,'场景 Actor 资产版本、种类或蓝图不符，或已退役')
+            if actor.get('dynamicsProfile')!=config.get('dynamicsProfile'):
+                raise AssetError(409,'场景车辆动力学引用必须与所用资产精确版本的默认档案一致')
+            if verify_files: self._verify_file(config)
+            if verify_files and row.get('productionBundle') is not None:
+                self.bundle(config,row['productionBundle']['sha256'])
+
+async def bounded_body(request,limit):
+    raw=bytearray()
+    try:
+        async with asyncio.timeout(BODY_TIMEOUT_SECONDS):
+            async for part in request.stream():
+                if len(raw)+len(part)>limit: raise AssetError(413,'资产请求超过约定大小')
+                raw.extend(part)
+    except TimeoutError as exc: raise AssetError(408,'资产请求体接收超时，未开始写入') from exc
+    return bytes(raw)
+
+async def json_body(request):
+    try:
+        value=json.loads(await bounded_body(request,MAX_JSON_BYTES),object_pairs_hook=unique,
+                         parse_constant=lambda _:(_ for _ in ()).throw(ValueError('非有限数值')))
+        if type(value) is not dict: raise ValueError()
+        return value
+    except (ValueError,UnicodeError,RecursionError) as exc: raise AssetError(400,'资产 JSON 无效、重复字段或非有限数值') from exc
+
+def create_actor_asset_router(registry,actor=None,audit=None):
+    router=APIRouter(prefix='/api/v1/resources/actor-assets')
+    def auth(request,action):
+        users=request.headers.getlist('x-aw-user'); authorization=request.headers.getlist('authorization')
+        if len(users)!=1 or not USER_RE.fullmatch(users[0]) or len(authorization)>1: raise AssetError(401,'资产接口需要唯一且有效的可信用户身份')
+        if actor is None: raise AssetError(501,'资产权限服务未接入')
+        return actor(request,action)
+    def success(data): return {'code':0,'message':'成功','contract':CONTRACT,'data':data}
+    def audit_write(who,action,identity,operation):
         try:
-            digest = registry.files.write(raw, expected)
-        except ValueError as exc:
-            raise HTTPException(422, str(exc)) from exc
-        return {"code": 0, "message": "成功", "data": {"sha256": digest, "bytes": len(raw), "storageVerified": True}}
-    @router.put("/{asset_id}")
-    async def update(request: Request, asset_id: str, body: ActorAssetWrite):
-        auth(request, "write")
-        try: row = registry.update(asset_id, body.asset, body.expectedVersion)
-        except RuntimeError as exc:
-            code, _, msg = str(exc).partition(":"); raise HTTPException(int(code), msg)
-        except (ValueError, KeyError) as exc: raise HTTPException(422, str(exc))
-        return {"code": 0, "message": "成功", "data": row}
-    @router.delete("/{asset_id}")
-    async def delete(request: Request, asset_id: str, expectedVersion: int | None = None):
-        auth(request, "delete")
-        try: result = registry.delete(asset_id, expectedVersion)
-        except RuntimeError as exc:
-            code, _, msg = str(exc).partition(":"); raise HTTPException(int(code), msg)
-        except (KeyError, PermissionError) as exc: raise HTTPException(409, str(exc))
-        return {"code": 0, "message": "成功", "data": result}
-    @router.post("/{asset_id}/files")
-    async def upload_file(request: Request, asset_id: str):
-        auth(request, "write")
-        try: current = registry.get(asset_id)
-        except KeyError: raise HTTPException(404, "未找到资产")
-        raw = await request.body()
+            if audit is None: raise RuntimeError('审计服务未接入')
+            audit(who,action,ASSET_RESOURCE_TYPE,identity,operation,required=True)
+        except Exception as exc: raise AssetError(502,'数据已落盘但审计未确认，请先核对，禁止自动重发',unknown=True,operation=operation) from exc
+    async def execute(request,action,asset_id=None,version=None,digest=None):
+        committed=False; operation=None
         try:
-            digest = registry.files.write(raw, current["config"]["source"]["sha256"])
-        except ValueError as exc: raise HTTPException(422, str(exc))
-        return {"code": 0, "message": "成功", "data": {"assetId": asset_id, "sha256": digest, "bytes": len(raw), "storageVerified": True}}
-    @router.get("/{asset_id}/files/{digest}")
-    async def download_file(request: Request, asset_id: str, digest: str):
-        auth(request, "read")
-        try: registry.get(asset_id)
-        except KeyError: raise HTTPException(404, "未找到资产")
-        try: raw = registry.files.read(digest)
-        except FileNotFoundError: raise HTTPException(410, "资产原件缺失")
-        except RuntimeError: raise HTTPException(409, "资产原件摘要不一致")
-        return Response(content=raw, media_type="model/gltf-binary", headers={"ETag": f'"{digest}"', "Content-Disposition": f'attachment; filename="{digest}.glb"'})
-    @router.get("/{asset_id}/versions/{version}/files/{digest}")
-    async def download_version_file(request: Request, asset_id: str, version: int, digest: str):
-        auth(request, "read")
-        try: row = registry.get(asset_id, version)
-        except KeyError: raise HTTPException(404, "未找到资产版本")
-        expected = ((row.get("config") or {}).get("source") or {}).get("sha256")
-        if digest != expected: raise HTTPException(409, "资产摘要与版本不一致")
-        try: raw = registry.files.read(digest)
-        except FileNotFoundError: raise HTTPException(410, "资产原件缺失")
-        except RuntimeError: raise HTTPException(409, "资产原件摘要不一致")
-        return Response(content=raw, media_type="model/gltf-binary", headers={"ETag": f'"{digest}"', "Content-Disposition": f'attachment; filename="{digest}.glb"'})
+            who=auth(request,'read' if action in ('list','get','file','unbound-read','bundle-read','bundle-file') else 'delete' if action=='delete' else 'write')
+            if action=='authoring-access':
+                return success({'canAuthor':True})
+            if action=='list':
+                kind=request.query_params.get('kind'); rows=registry.list(kind)
+                return success({'assets':[registry.public(row) for row in rows],'total':len(rows)})
+            if action=='get':
+                if len(request.query_params.getlist('version'))>1: raise AssetError(400,'version 只能声明一次')
+                text=request.query_params.get('version')
+                if text is not None:
+                    if not re.fullmatch(r'[1-9][0-9]{0,9}',text): raise AssetError(400,'资产版本格式无效')
+                    version=int(text)
+                return success(registry.public(registry.get(asset_id,version)))
+            if action in ('bundle-read','bundle-file','bundle-upload'):
+                if registry.bundles is None: raise AssetError(501,'候选包存储未接入')
+                if action=='bundle-upload':
+                    hashes=request.headers.getlist('x-asset-sha256')
+                    if len(hashes)!=1 or not SHA_RE.fullmatch(hashes[0]): raise AssetError(400,'候选包上传需要唯一 X-Asset-Sha256')
+                    raw=await bounded_body(request,MAX_BUNDLE_BYTES); operation='bundle:'+hashes[0]
+                    registry.bundles.write(raw,hashes[0]); committed=True
+                    if registry.bundles.read(hashes[0])!=raw: raise AssetError(502,'候选包落盘读回不符',unknown=True,operation=operation)
+                    audit_write(who,'upload-bundle',hashes[0],operation)
+                    return success({'sha256':hashes[0],'bytes':len(raw),'storageVerified':True})
+                if action=='bundle-file':
+                    row=registry.get(asset_id,version); binding=row.get('productionBundle')
+                    if not binding or binding['sha256']!=digest: raise AssetError(409,'候选包与精确资产版本不符')
+                try: raw=registry.bundles.read(digest)
+                except FileNotFoundError: raise AssetError(410,'候选包原件缺失')
+                except RuntimeError: raise AssetError(409,'候选包原件摘要不符')
+                return Response(raw,media_type='application/zip',headers={'ETag':f'"{digest}"','X-Asset-Sha256':digest,
+                    'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+            if action in ('file','unbound-read'):
+                if action=='file':
+                    row=registry.get(asset_id,version)
+                    if row['config']['source']['sha256']!=digest: raise AssetError(409,'资产摘要与精确版本不一致')
+                try: raw=registry.files.read(digest)
+                except FileNotFoundError: raise AssetError(410,'asset_file_missing：资产原件缺失')
+                except RuntimeError: raise AssetError(409,'asset_hash_mismatch：资产原件摘要不一致')
+                return Response(raw,media_type='model/gltf-binary',headers={'ETag':f'"{digest}"','X-Asset-Sha256':digest,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'})
+            if action=='upload':
+                expected=request.headers.getlist('x-asset-sha256')
+                if len(expected)!=1 or not SHA_RE.fullmatch(expected[0]): raise AssetError(400,'上传必须携带唯一 X-Asset-Sha256')
+                raw=await bounded_body(request,MAX_ASSET_BYTES); operation=f'file:{expected[0]}'
+                if hashlib.sha256(raw).hexdigest()!=expected[0]: raise AssetError(409,'上传原件与声明摘要不一致')
+                registry.files.write(raw,expected[0]); committed=True
+                if registry.files.read(expected[0])!=raw: raise AssetError(502,'原件落盘读回不符',unknown=True,operation=operation)
+                audit_write(who,'upload',expected[0],operation)
+                return success({'sha256':expected[0],'bytes':len(raw),'storageVerified':True})
+            if action=='delete':
+                if len(request.query_params.getlist('expectedVersion'))>1: raise AssetError(400,'expectedVersion 只能声明一次')
+                text=request.query_params.get('expectedVersion')
+                if text is not None and not re.fullmatch(r'[1-9][0-9]{0,9}',text): raise AssetError(400,'expectedVersion 格式无效')
+                operation=f'retire:{asset_id}@{text}'; result=registry.delete(asset_id,int(text) if text else None); committed=True
+                audit_write(who,'retire',asset_id,operation); return success(result)
+            body=await json_body(request)
+            allowed={'asset','bundleSha256'} if action=='create' else {'asset','expectedVersion','bundleSha256'}
+            if set(body)-allowed or 'asset' not in body or type(body['asset']) is not dict: raise AssetError(422,'资产请求字段无效')
+            expected=body.get('expectedVersion')
+            bundle_sha=body.get('bundleSha256')
+            if 'bundleSha256' in body and (type(bundle_sha) is not str or not SHA_RE.fullmatch(bundle_sha)):
+                raise AssetError(422,'bundleSha256 须为完整摘要')
+            if expected is not None and (type(expected) is not int or expected<1): raise AssetError(422,'expectedVersion 须为正整数')
+            operation=f"{action}:{body['asset'].get('assetId')}@{body['asset'].get('version')}"
+            result=registry.create(body['asset'],bundle_sha=bundle_sha) if action=='create' else registry.update(asset_id,body['asset'],expected,bundle_sha=bundle_sha); committed=True
+            public=registry.public(registry.get(result['assetId'],result['version']))
+            if not public['available'] or (public.get('productionBundle') is not None and not public['productionBundle']['available']):
+                raise AssetError(502,'资产写后原件或候选包未确认',unknown=True,operation=operation)
+            audit_write(who,action,result['id'],operation)
+            return success({**public,'storageVerified':True})
+        except AssetError as exc:
+            return JSONResponse(status_code=exc.status,content={'code':exc.status,'message':str(exc),'contract':CONTRACT,'data':None,'outcomeUnknown':exc.unknown,'operation':exc.operation or operation})
+        except AssetPublicationUnknown as exc:
+            return JSONResponse(status_code=502,content={'code':502,'message':'资产原件已发布但最终回读或清理未确认，请按摘要核对，禁止自动重发',
+                'contract':CONTRACT,'data':None,'outcomeUnknown':True,'operation':operation or exc.digest})
+        except HTTPException as exc:
+            return JSONResponse(status_code=exc.status_code,content={'code':exc.status_code,'message':str(exc.detail),'contract':CONTRACT,'data':None,'outcomeUnknown':committed,'operation':operation})
+        except (OSError,ValueError,TypeError,KeyError) as exc:
+            status=502 if committed else 503 if isinstance(exc,OSError) else 422
+            return JSONResponse(status_code=status,content={'code':status,'message':'资产存储或结构处理失败，请核对原件','contract':CONTRACT,'data':None,'outcomeUnknown':committed,'operation':operation})
+    @router.get('')
+    async def list_assets(request:Request): return await execute(request,'list')
+    @router.get('/authoring-access')
+    async def authoring_access(request:Request): return await execute(request,'authoring-access')
+    @router.post('')
+    async def create(request:Request): return await execute(request,'create')
+    @router.post('/files')
+    async def upload(request:Request): return await execute(request,'upload')
+    @router.post('/bundles')
+    async def upload_bundle(request:Request): return await execute(request,'bundle-upload')
+    @router.get('/bundles/{digest}')
+    async def read_bundle(request:Request,digest:str): return await execute(request,'bundle-read',digest=digest)
+    @router.get('/files/{digest}')
+    async def unbound(request:Request,digest:str): return await execute(request,'unbound-read',digest=digest)
+    @router.get('/{asset_id}')
+    async def get(request:Request,asset_id:str): return await execute(request,'get',asset_id)
+    @router.put('/{asset_id}')
+    async def update(request:Request,asset_id:str): return await execute(request,'update',asset_id)
+    @router.delete('/{asset_id}')
+    async def delete(request:Request,asset_id:str): return await execute(request,'delete',asset_id)
+    @router.get('/{asset_id}/versions/{version}/files/{digest}')
+    async def file(request:Request,asset_id:str,version:int,digest:str): return await execute(request,'file',asset_id,version,digest)
+    @router.get('/{asset_id}/versions/{version}/bundles/{digest}')
+    async def bundle_file(request:Request,asset_id:str,version:int,digest:str): return await execute(request,'bundle-file',asset_id,version,digest)
     return router

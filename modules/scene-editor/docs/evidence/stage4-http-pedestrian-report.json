@@ -1,0 +1,808 @@
+{
+  "coordinateFrame": {
+    "schemaVersion": "aw-hil.asset-frame/1",
+    "reviewedSourceSha256": "0de6587a9c1225c19ac17253687def1cdd58b1b24c3b8e2f6f31a008277b46b7",
+    "directionEvidenceSha256": "b999d8ad26402e78e425b7f142fa5b53ab42cc61cf00adc30bf1e9a8d35c7313",
+    "directionProof": {
+      "type": "joint-centers-and-forward-mesh",
+      "fromJoints": [
+        "head"
+      ],
+      "toJoints": [
+        "eye.L",
+        "eye.R"
+      ],
+      "frontMesh": "Eyes"
+    },
+    "unit": "m",
+    "handedness": "right",
+    "originPolicy": "asset-origin",
+    "collisionSpace": "blender",
+    "blender": {
+      "forward": [
+        0,
+        -1,
+        0
+      ],
+      "left": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "glb": {
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "left": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "fbxExport": {
+      "axisForward": "-Y",
+      "axisUp": "Z",
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "UnitScaleFactor": 100.0
+      }
+    }
+  },
+  "frameChecks": {
+    "glb": {
+      "measuredBlender": [
+        -2e-07,
+        -1.0,
+        0.0
+      ],
+      "measuredGLB": [
+        -2e-07,
+        0.0,
+        1.0
+      ],
+      "fromBlender": [
+        1e-07,
+        -0.0160749,
+        1.5213773
+      ],
+      "toBlender": [
+        1e-07,
+        -0.124535,
+        1.5522976
+      ],
+      "frontMeshCenterBlender": [
+        0.0002209,
+        -0.1323107,
+        1.5522741
+      ]
+    },
+    "fbx": {
+      "measuredBlender": [
+        -0.0,
+        -1.0,
+        0.0
+      ],
+      "measuredGLB": [
+        -0.0,
+        0.0,
+        1.0
+      ],
+      "fromBlender": [
+        0.0,
+        -0.0160748,
+        1.5213774
+      ],
+      "toBlender": [
+        -0.0,
+        -0.124535,
+        1.5522974
+      ],
+      "frontMeshCenterBlender": [
+        0.0,
+        -0.1323433,
+        1.5522941
+      ],
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "UnitScaleFactor": 100.0
+      }
+    }
+  },
+  "pbr": {
+    "bindings": 6,
+    "embeddedImages": 6,
+    "supplementalSlots": [],
+    "imageSha256": [
+      "4659691c7295ad6206c78b003e5fd0e5f91dcd53032fa914a229bb48cabe424b",
+      "50c9a406a7f1cb6aa7b42912348e78f09d0252aa3963c8229cf18dfe8353cdbf",
+      "9935a18f88e095e0e8070932b98bb34b51a39609d03ee5bf0439c1967f7d2073",
+      "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "e897c4cc1b6ad5d10a7d2b2be92402feda4e772e6582dfaf0a1e8fc4621d8097",
+      "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949"
+    ],
+    "nativeFBXImageCount": 6,
+    "materialCount": 6,
+    "requiresShaderMapping": false
+  },
+  "status": "passed",
+  "kind": "pedestrian",
+  "blender": "4.5.18 LTS",
+  "sourceSha256": "0de6587a9c1225c19ac17253687def1cdd58b1b24c3b8e2f6f31a008277b46b7",
+  "profileSha256": "7a7dcadc2a29cca7d2394050025cb75a270f0285035438393458f997ac6c3410",
+  "sourceFormat": "fbx",
+  "license": {
+    "name": "CC0-1.0",
+    "reference": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "author": "MakeHuman team including Data Collection AB, Joel Palmius and Jonas Hauquier",
+    "origin": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data",
+    "changes": "根据官方 CC0 基网格、骨骼权重和服饰映射装配完整着装。遮罩衣物内侧不可见面，以同一衣物背部的素蓝布料替换上衣前胸图案，整理图集未使用的边角，保留衣裤及皮肤纹理、UV、几何、骨架和权重。",
+    "copyright": "2020–2021 Data Collection AB, Joel Palmius and Jonas Hauquier. See individual asset headers.",
+    "restrictions": [
+      "CC0 applies to the sourced assets only. Do not import AGPL software under the CC0 designation.",
+      "Retain complete clothing. Original garment artwork is excluded. Source notice and credits are preserved in this manifest."
+    ],
+    "clothingSource": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+    "clothingMaterial": "clothes/male_casualsuit04/male_casualsuit04.mhmat"
+  },
+  "dimensions": {
+    "lengthM": 0.434057,
+    "widthM": 0.99254,
+    "heightM": 1.689104
+  },
+  "collision": {
+    "shape": "box",
+    "dimensions": {
+      "lengthM": 0.434057,
+      "widthM": 0.99254,
+      "heightM": 1.689104
+    },
+    "center": {
+      "x": 2e-07,
+      "y": -0.1044416,
+      "z": 0.844552
+    }
+  },
+  "colliderSha256": "a8225987c38727fbcb8e0707fdde442efa2963ec226b59088c3bf68aa955798c",
+  "collider": {
+    "name": "UCX_ExposedSkin_00",
+    "points": [
+      [
+        -0.4962698,
+        -0.3214698,
+        2e-07
+      ],
+      [
+        -0.4962698,
+        -0.3214698,
+        1.6891038
+      ],
+      [
+        -0.4962698,
+        0.1125867,
+        2e-07
+      ],
+      [
+        -0.4962698,
+        0.1125867,
+        1.6891038
+      ],
+      [
+        0.4962702,
+        -0.3214698,
+        2e-07
+      ],
+      [
+        0.4962702,
+        -0.3214698,
+        1.6891038
+      ],
+      [
+        0.4962702,
+        0.1125867,
+        2e-07
+      ],
+      [
+        0.4962702,
+        0.1125867,
+        1.6891038
+      ]
+    ]
+  },
+  "mapping": {
+    "anchor": "ExposedSkin",
+    "armature": "MakeHuman_Clothed_Rig",
+    "requiredBoneCount": 163,
+    "meshes": [
+      "ExposedSkin",
+      "CasualSuit",
+      "Shoes",
+      "Hair",
+      "Eyebrows",
+      "Eyes"
+    ],
+    "probes": [
+      {
+        "bone": "upperleg01.L",
+        "axis": "X",
+        "degrees": 12
+      },
+      {
+        "bone": "upperleg01.R",
+        "axis": "X",
+        "degrees": 12
+      },
+      {
+        "bone": "upperarm01.L",
+        "axis": "X",
+        "degrees": 12
+      },
+      {
+        "bone": "upperarm01.R",
+        "axis": "X",
+        "degrees": 12
+      },
+      {
+        "bone": "head",
+        "axis": "X",
+        "degrees": 12
+      }
+    ],
+    "projectSha256": "f5fa9224fcb9d735f1918c7f82165da1acf19dcf4c5fc737f93c243103adba18",
+    "garmentSha256": "9935a18f88e095e0e8070932b98bb34b51a39609d03ee5bf0439c1967f7d2073"
+  },
+  "meshCount": 6,
+  "materials": [
+    "AdultSkin",
+    "CasualSuit",
+    "Eyebrows",
+    "Eyes",
+    "Hair",
+    "Shoes"
+  ],
+  "outputSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+  "fbxSha256": "ba4b1dbfea4ec1152281ff7a53d252680f7eb43abd2cfba233fd904c737a526a",
+  "artifacts": {
+    "preview": {
+      "fileName": "candidate.glb",
+      "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+      "bytes": 13870500
+    },
+    "fbx": {
+      "fileName": "candidate.fbx",
+      "sha256": "ba4b1dbfea4ec1152281ff7a53d252680f7eb43abd2cfba233fd904c737a526a",
+      "bytes": 14364668
+    },
+    "manifest": {
+      "fileName": "candidate.manifest.json",
+      "sha256": "109a4339dd686234665b74deeb94dbcc74ff298354549dc1618bf85b1a2999bf",
+      "bytes": 11803
+    }
+  },
+  "engineVerified": false,
+  "productionAccepted": false,
+  "beforeExport": {
+    "meshes": {
+      "ExposedSkin": {
+        "triangles": 17256,
+        "uvLayers": 1,
+        "materials": [
+          "AdultSkin"
+        ]
+      },
+      "CasualSuit": {
+        "triangles": 3240,
+        "uvLayers": 1,
+        "materials": [
+          "CasualSuit"
+        ]
+      },
+      "Eyes": {
+        "triangles": 2040,
+        "uvLayers": 1,
+        "materials": [
+          "Eyes"
+        ]
+      },
+      "Eyebrows": {
+        "triangles": 192,
+        "uvLayers": 1,
+        "materials": [
+          "Eyebrows"
+        ]
+      },
+      "Hair": {
+        "triangles": 3678,
+        "uvLayers": 1,
+        "materials": [
+          "Hair"
+        ]
+      },
+      "Shoes": {
+        "triangles": 3320,
+        "uvLayers": 1,
+        "materials": [
+          "Shoes"
+        ]
+      }
+    },
+    "meshCount": 6,
+    "materials": [
+      "AdultSkin",
+      "CasualSuit",
+      "Eyebrows",
+      "Eyes",
+      "Hair",
+      "Shoes"
+    ],
+    "textureSha256": [
+      "4659691c7295ad6206c78b003e5fd0e5f91dcd53032fa914a229bb48cabe424b",
+      "50c9a406a7f1cb6aa7b42912348e78f09d0252aa3963c8229cf18dfe8353cdbf",
+      "9935a18f88e095e0e8070932b98bb34b51a39609d03ee5bf0439c1967f7d2073",
+      "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+      "e897c4cc1b6ad5d10a7d2b2be92402feda4e772e6582dfaf0a1e8fc4621d8097",
+      "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949"
+    ],
+    "triangles": 29726,
+    "boundsM": [
+      [
+        -0.4962698,
+        -0.3214698,
+        2e-07
+      ],
+      [
+        0.4962702,
+        0.1125867,
+        1.6891038
+      ]
+    ],
+    "rig": {
+      "bones": 163,
+      "weightSumMaxError": 4.470348358154297e-08,
+      "motions": {
+        "upperleg01.L": {
+          "degrees": 12,
+          "axis": "X",
+          "moved": [
+            "CasualSuit",
+            "ExposedSkin",
+            "Shoes"
+          ],
+          "maxMotionM": 0.18446730368806424,
+          "restoreErrorM": 0.0
+        },
+        "upperleg01.R": {
+          "degrees": 12,
+          "axis": "X",
+          "moved": [
+            "CasualSuit",
+            "ExposedSkin",
+            "Shoes"
+          ],
+          "maxMotionM": 0.1844672048782056,
+          "restoreErrorM": 0.0
+        },
+        "upperarm01.L": {
+          "degrees": 12,
+          "axis": "X",
+          "moved": [
+            "CasualSuit",
+            "ExposedSkin"
+          ],
+          "maxMotionM": 0.10678776694820506,
+          "restoreErrorM": 0.0
+        },
+        "upperarm01.R": {
+          "degrees": 12,
+          "axis": "X",
+          "moved": [
+            "CasualSuit",
+            "ExposedSkin"
+          ],
+          "maxMotionM": 0.10678793428701559,
+          "restoreErrorM": 0.0
+        },
+        "head": {
+          "degrees": 12,
+          "axis": "X",
+          "moved": [
+            "CasualSuit",
+            "ExposedSkin",
+            "Eyebrows",
+            "Eyes",
+            "Hair"
+          ],
+          "maxMotionM": 0.03480596552076467,
+          "restoreErrorM": 0.0
+        }
+      }
+    }
+  },
+  "readback": {
+    "glb": {
+      "meshes": {
+        "CasualSuit": {
+          "triangles": 3240,
+          "uvLayers": 1,
+          "materials": [
+            "CasualSuit"
+          ]
+        },
+        "ExposedSkin": {
+          "triangles": 17256,
+          "uvLayers": 1,
+          "materials": [
+            "AdultSkin"
+          ]
+        },
+        "Eyebrows": {
+          "triangles": 192,
+          "uvLayers": 1,
+          "materials": [
+            "Eyebrows"
+          ]
+        },
+        "Eyes": {
+          "triangles": 2040,
+          "uvLayers": 1,
+          "materials": [
+            "Eyes"
+          ]
+        },
+        "Hair": {
+          "triangles": 3678,
+          "uvLayers": 1,
+          "materials": [
+            "Hair"
+          ]
+        },
+        "Shoes": {
+          "triangles": 3320,
+          "uvLayers": 1,
+          "materials": [
+            "Shoes"
+          ]
+        }
+      },
+      "meshCount": 6,
+      "materials": [
+        "AdultSkin",
+        "CasualSuit",
+        "Eyebrows",
+        "Eyes",
+        "Hair",
+        "Shoes"
+      ],
+      "textureSha256": [
+        "4659691c7295ad6206c78b003e5fd0e5f91dcd53032fa914a229bb48cabe424b",
+        "50c9a406a7f1cb6aa7b42912348e78f09d0252aa3963c8229cf18dfe8353cdbf",
+        "9935a18f88e095e0e8070932b98bb34b51a39609d03ee5bf0439c1967f7d2073",
+        "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+        "e897c4cc1b6ad5d10a7d2b2be92402feda4e772e6582dfaf0a1e8fc4621d8097",
+        "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949"
+      ],
+      "triangles": 29726,
+      "boundsM": [
+        [
+          -0.4962701,
+          -0.3214701,
+          -1e-07
+        ],
+        [
+          0.4962701,
+          0.1125866,
+          1.6891029
+        ]
+      ],
+      "rig": {
+        "bones": 163,
+        "weightSumMaxError": 1.3783574104309082e-07,
+        "motions": {
+          "upperleg01.L": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin",
+              "Shoes"
+            ],
+            "maxMotionM": 0.1844679785627659,
+            "restoreErrorM": 0.0
+          },
+          "upperleg01.R": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin",
+              "Shoes"
+            ],
+            "maxMotionM": 0.1844680091606165,
+            "restoreErrorM": 0.0
+          },
+          "upperarm01.L": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin"
+            ],
+            "maxMotionM": 0.10678799410921402,
+            "restoreErrorM": 0.0
+          },
+          "upperarm01.R": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin"
+            ],
+            "maxMotionM": 0.1067879822537924,
+            "restoreErrorM": 0.0
+          },
+          "head": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin",
+              "Eyebrows",
+              "Eyes",
+              "Hair"
+            ],
+            "maxMotionM": 0.03480609771071456,
+            "restoreErrorM": 0.0
+          }
+        }
+      },
+      "frameCheck": {
+        "measuredBlender": [
+          -2e-07,
+          -1.0,
+          0.0
+        ],
+        "measuredGLB": [
+          -2e-07,
+          0.0,
+          1.0
+        ],
+        "fromBlender": [
+          1e-07,
+          -0.0160749,
+          1.5213773
+        ],
+        "toBlender": [
+          1e-07,
+          -0.124535,
+          1.5522976
+        ],
+        "frontMeshCenterBlender": [
+          0.0002209,
+          -0.1323107,
+          1.5522741
+        ]
+      }
+    },
+    "fbx": {
+      "meshes": {
+        "Eyebrows": {
+          "triangles": 192,
+          "uvLayers": 1,
+          "materials": [
+            "Eyebrows"
+          ]
+        },
+        "ExposedSkin": {
+          "triangles": 17256,
+          "uvLayers": 1,
+          "materials": [
+            "AdultSkin"
+          ]
+        },
+        "CasualSuit": {
+          "triangles": 3240,
+          "uvLayers": 1,
+          "materials": [
+            "CasualSuit"
+          ]
+        },
+        "Eyes": {
+          "triangles": 2040,
+          "uvLayers": 1,
+          "materials": [
+            "Eyes"
+          ]
+        },
+        "Hair": {
+          "triangles": 3678,
+          "uvLayers": 1,
+          "materials": [
+            "Hair"
+          ]
+        },
+        "Shoes": {
+          "triangles": 3320,
+          "uvLayers": 1,
+          "materials": [
+            "Shoes"
+          ]
+        }
+      },
+      "meshCount": 6,
+      "materials": [
+        "AdultSkin",
+        "CasualSuit",
+        "Eyebrows",
+        "Eyes",
+        "Hair",
+        "Shoes"
+      ],
+      "textureSha256": [
+        "4659691c7295ad6206c78b003e5fd0e5f91dcd53032fa914a229bb48cabe424b",
+        "50c9a406a7f1cb6aa7b42912348e78f09d0252aa3963c8229cf18dfe8353cdbf",
+        "9935a18f88e095e0e8070932b98bb34b51a39609d03ee5bf0439c1967f7d2073",
+        "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+        "e897c4cc1b6ad5d10a7d2b2be92402feda4e772e6582dfaf0a1e8fc4621d8097",
+        "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949"
+      ],
+      "triangles": 29726,
+      "boundsM": [
+        [
+          -0.4962699,
+          -0.3214697,
+          3e-07
+        ],
+        [
+          0.4962697,
+          0.1125868,
+          1.6891037
+        ]
+      ],
+      "rig": {
+        "bones": 163,
+        "weightSumMaxError": 4.470348358154297e-08,
+        "motions": {
+          "upperleg01.L": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin",
+              "Shoes"
+            ],
+            "maxMotionM": 0.18446718727179293,
+            "restoreErrorM": 0.0
+          },
+          "upperleg01.R": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin",
+              "Shoes"
+            ],
+            "maxMotionM": 0.18446723674822416,
+            "restoreErrorM": 0.0
+          },
+          "upperarm01.L": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin"
+            ],
+            "maxMotionM": 0.10678767087816686,
+            "restoreErrorM": 0.0
+          },
+          "upperarm01.R": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin"
+            ],
+            "maxMotionM": 0.10678783058604094,
+            "restoreErrorM": 0.0
+          },
+          "head": {
+            "degrees": 12,
+            "axis": "X",
+            "moved": [
+              "CasualSuit",
+              "ExposedSkin",
+              "Eyebrows",
+              "Eyes",
+              "Hair"
+            ],
+            "maxMotionM": 0.0348059537051659,
+            "restoreErrorM": 0.0
+          }
+        }
+      },
+      "frameCheck": {
+        "measuredBlender": [
+          -0.0,
+          -1.0,
+          0.0
+        ],
+        "measuredGLB": [
+          -0.0,
+          0.0,
+          1.0
+        ],
+        "fromBlender": [
+          0.0,
+          -0.0160748,
+          1.5213774
+        ],
+        "toBlender": [
+          -0.0,
+          -0.124535,
+          1.5522974
+        ],
+        "frontMeshCenterBlender": [
+          0.0,
+          -0.1323433,
+          1.5522941
+        ],
+        "globalSettings": {
+          "UpAxis": 2,
+          "UpAxisSign": 1,
+          "FrontAxis": 1,
+          "FrontAxisSign": 1,
+          "CoordAxis": 0,
+          "CoordAxisSign": -1,
+          "UnitScaleFactor": 100.0
+        }
+      }
+    }
+  },
+  "changes": [
+    {
+      "material": "Eyebrows",
+      "joinedImageAlpha": true
+    },
+    {
+      "material": "Hair",
+      "joinedImageAlpha": true
+    },
+    {
+      "material": "Eyes",
+      "joinedImageAlpha": true
+    }
+  ],
+  "schemaVersion": "aw-hil.blender-report/1",
+  "executableSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f"
+}

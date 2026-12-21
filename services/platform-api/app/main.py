@@ -61,15 +61,16 @@ from .authoring_access import (is_authored, require_authoring_match, check_autho
                                authoring_fields, require_explicit_author)
 from .storage import JsonFileScenarioStorage
 from .standard_scene_files import create_standard_scene_router
-from .actor_assets import ActorAssetRegistry, create_actor_asset_router, ASSET_RESOURCE_TYPE
+from .actor_assets import ActorAssetRegistry, AssetError, create_actor_asset_router, ASSET_RESOURCE_TYPE
 from .actor_asset_files import ActorAssetFileStore
+from .actor_asset_bundles import ActorAssetBundleStore
 from .replay_store import (
     JsonFileReplayStore, replay_summary,
 )
 from .carla_run_archive import (WAL_MODE, CarlaRunArchive, body_velocity_angle, pending_journals,
                                 recover_carla_archives, replay_velocity_angles, task_replay_summary, validate_recorded_frame)
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage
-from .management_store import JsonFileManagementStore
+from .management_store import JsonFileManagementStore, ManagementPublicationUnknown
 from . import gateway_recovery
 from .evaluation import (
     DEFAULT_METRICS, DEFAULT_RULE_METRICS, DEFAULT_RULE_REQUIRED,
@@ -878,7 +879,10 @@ _load_management()
 
 def _actor_asset_references(asset_id: str) -> list[dict]:
     """Scan current and immutable authored scenario documents plus existing refs."""
-    refs = list(_resource_references(asset_id))
+    refs = []
+    for resource in resources.values():
+        if resource.get("type") == ASSET_RESOURCE_TYPE and resource.get("assetId") == asset_id:
+            refs.extend(_resource_references(resource["id"]))
     seen = {(row.get("type"), row.get("id"), row.get("version")) for row in refs}
     for scenario_id, scenario in scenarios.items():
         snapshots = [scenario.get("snapshot")] + [
@@ -899,33 +903,48 @@ def _actor_asset_references(asset_id: str) -> list[dict]:
 
 
 def _persist_actor_asset(record: dict, previous: dict | None) -> None:
-    """Persist first, update the sole in-memory resources table, rollback on error."""
-    old = resources.get(record["id"])
+    """Registry publishes memory only after this writer successfully returns."""
     try:
-        resources[record["id"]] = record
-        management_store.save("resources", record)
-    except OSError as exc:
-        if old is None: resources.pop(record["id"], None)
-        else: resources[record["id"]] = old
-        raise HTTPException(500, f"failed to persist actor asset: {exc}") from exc
+        management_store.save("resources", record, must_not_exist=previous is None)
+    except FileExistsError as exc:
+        raise AssetError(409, "资产编号已在存储层保留，禁止覆盖已有或损坏档案，请管理员核对") from exc
+    except ManagementPublicationUnknown as exc:
+        raise AssetError(502, "资产记录已发布但清理未确认，结果未知，请核对存储后恢复", unknown=True) from exc
 
 
 _actor_asset_store = ActorAssetFileStore(
     os.environ.get("AW_HIL_ACTOR_ASSET_DIR", str(management_store.base_dir / "actor-asset-files")))
 _actor_asset_registry = ActorAssetRegistry(resources, _persist_actor_asset,
-                                           _actor_asset_references, _actor_asset_store)
+                                           _actor_asset_references, _actor_asset_store,
+                                           ActorAssetBundleStore(_actor_asset_store.root / 'bundles'))
+try:
+    _actor_asset_registry.validate_loaded()
+except AssetError as exc:
+    # Keep invalid records reserved and fail their asset requests closed.
+    # An asset catalog fault must not take the existing control platform down.
+    logger.error("Actor asset catalog validation failed: %s", exc)
 
 
 def _actor_asset_auth(request: Request, action: str):
     # Unlike legacy single-user management, actor assets never fall back to admin.
-    user_id = request.headers.get("X-AW-User")
+    identities = request.headers.getlist("X-AW-User")
+    user_id = identities[0] if len(identities) == 1 else None
     if not user_id or user_id not in users:
         raise HTTPException(401, "资产接口需要经可信入口注入的用户身份")
-    if action == "read": return users[user_id]
+    if action == "read" and users[user_id].get("role") in ("admin", "operator", "viewer"):
+        return users[user_id]
     return _require_perm(request, "delete" if action == "delete" else "write")
 
 
-app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth))
+app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
+
+
+def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
+    """Authored scenes reference exact registered versions; no silent substitute."""
+    try:
+        _actor_asset_registry.validate_scene(snapshot, verify_files=verify_files)
+    except AssetError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 # --- test-task Run aggregation ----------------------------------------------
 
@@ -2315,6 +2334,8 @@ async def list_scenarios(projectId: str | None = Query(None),
         out = [s for s in out if s.get("projectId") == projectId]
     if status is not None:
         out = [s for s in out if s.get("status") == status]
+    for scenario in out:
+        _validate_scene_assets(scenario.get("snapshot"), verify_files=False)
     return ok({"scenarios": out})
 
 
@@ -2378,6 +2399,7 @@ async def create_scenario(request: Request, body: ScenarioCreate):
     }
     if is_authored(snap):
         require_explicit_author(request)
+        _validate_scene_assets(snap)
         sc.update(copy.deepcopy(authoring_fields(snap)))
     snap["metadata"]["name"] = sc["name"]
     scenarios[sc["id"]] = sc
@@ -2559,6 +2581,7 @@ async def import_scenario(request: Request, body: dict):
         return err(400, str(exc))
     if is_authored(snap):
         require_explicit_author(request)
+        _validate_scene_assets(snap)
         sc.update(copy.deepcopy(authoring_fields(snap)))
     snap["sceneId"] = sc["id"]
     snap["metadata"]["name"] = sc["name"]
@@ -2633,6 +2656,7 @@ async def get_scenario(scenario_id: str):
     sc = scenarios.get(scenario_id)
     if not sc:
         raise HTTPException(404, f"scenario {scenario_id} not found")
+    _validate_scene_assets(sc.get("snapshot"), verify_files=False)
     return ok({**sc, "snapshotSchemaVersion": (sc.get("snapshot") or {}).get("schemaVersion")})
 
 
@@ -2700,6 +2724,7 @@ async def update_scenario(request: Request, scenario_id: str, body: ScenarioUpda
             return err(400, "invalid snapshot: " + "; ".join(
                 f"{i.field}: {i.message}" for i in issues))
         snap = SceneSnapshot.model_validate(body.snapshot).model_dump(mode="json")
+        _validate_scene_assets(snap)
         snap["sceneId"] = scenario_id
         sc["snapshot"] = snap
     for key in ("name", "category", "tags", "engine", "map", "environment"):
@@ -2757,7 +2782,10 @@ async def validate_scenario(scenario_id: str):
 async def list_scenario_versions(scenario_id: str):
     if scenario_id not in scenarios:
         raise HTTPException(404, f"scenario {scenario_id} not found")
-    return ok({"versions": list(scenario_versions.get(scenario_id, []))})
+    versions = list(scenario_versions.get(scenario_id, []))
+    for version in versions:
+        _validate_scene_assets(version.get("snapshot"), verify_files=False)
+    return ok({"versions": versions})
 
 
 @app.get("/api/v1/scenarios/{scenario_id}/versions/{version_id}")
@@ -2766,6 +2794,7 @@ async def get_scenario_version(scenario_id: str, version_id: str):
         raise HTTPException(404, f"scenario {scenario_id} not found")
     for rec in scenario_versions.get(scenario_id, []):
         if rec["id"] == version_id:
+            _validate_scene_assets(rec.get("snapshot"), verify_files=False)
             return ok(rec)
     raise HTTPException(404, f"version {version_id} not found")
 
@@ -2792,6 +2821,7 @@ async def publish_version(request: Request, scenario_id: str):
         if issues:
             return err(400, "cannot publish invalid snapshot: " + "; ".join(
                 f"{i.field}: {i.message}" for i in issues))
+        _validate_scene_assets(sc["snapshot"])
     sc["version"] = int(sc.get("version") or 1) + 1
     sc["updatedAt"] = _now()
     rec = _new_version_record(sc)
@@ -3445,6 +3475,16 @@ async def update_resource(request: Request, resource_id: str, body: ResourceUpda
                 vehicle_physics.check_profile_update(rec["config"], body.config, rec["version"], body.expectedVersion)
             except ValueError as exc:
                 return err(409, str(exc), status=409)
+    if (rec["type"] == "vehicle" and body.config is not None
+            and body.config != rec["config"]):
+        next_history = ([{"version": rec["version"]}]
+                        + rec.get("history", []))[:RESOURCE_HISTORY_LIMIT]
+        retained = {rec["version"] + 1, *(row["version"] for row in next_history)}
+        blocked = [ref for ref in _resource_references(resource_id)
+                   if type(ref.get("resourceVersion")) is int
+                   and ref["resourceVersion"] not in retained]
+        if blocked:
+            return err(409, "更新将淘汰被车辆资产或场景引用的动力学版本，请另建档案", status=409)
     previous = copy.deepcopy(rec)
     if body.name is not None:
         rec["name"] = body.name.strip() or rec["name"]

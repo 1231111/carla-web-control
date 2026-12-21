@@ -1,0 +1,22 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run --run
+
+
+ RUN  v3.2.7 C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/modules/scene-editor/web
+
+ ✓ src/sceneComposer.test.ts (4 tests) 14ms
+ ✓ src/canvasModel.test.ts (4 tests) 3ms
+ ✓ src/scene3dMath.test.ts (3 tests) 5ms
+ ✓ src/legacyEditor.test.ts (11 tests) 4ms
+ ✓ src/roadRendering.test.ts (2 tests) 4ms
+ ✓ src/blenderAssets.test.ts (19 tests) 104ms
+ ✓ src/assetTypes.test.ts (47 tests) 140ms
+ ✓ src/roads.test.ts (16 tests) 154ms
+ ✓ src/isolation.test.ts (2 tests) 42ms
+
+ Test Files  9 passed (9)
+      Tests  108 passed (108)
+   Start at  21:57:45
+   Duration  1.79s (transform 785ms, setup 0ms, collect 2.82s, tests 471ms, environment 1ms, prepare 2.20s)
+

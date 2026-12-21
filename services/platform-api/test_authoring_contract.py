@@ -1,8 +1,11 @@
 """The single scene writer rejects damaged envelopes and stale authoring writes."""
 from copy import deepcopy
+import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import tempfile
 import unittest
 from unittest.mock import patch
 import urllib.error
@@ -17,6 +20,7 @@ from app.authoring_schema_v1 import DOCUMENT_CONTRACT, SceneDocument
 from app.scene_models import SceneSnapshot, default_snapshot, validate_snapshot
 import test_execution_preflight as run_tests
 import test_scene_model as legacy_tests
+from test_actor_assets import asset as asset_fixture, glb as glb_fixture
 
 BASE, http = legacy_tests.BASE, legacy_tests.http
 
@@ -103,8 +107,30 @@ class AuthoringContractTests(unittest.TestCase):
 
 
 class AuthoringWriterHttpTests(unittest.TestCase):
-    setUpClass = classmethod(legacy_tests.TestHttpScene.setUpClass.__func__)
-    tearDownClass = classmethod(legacy_tests.TestHttpScene.tearDownClass.__func__)
+    @classmethod
+    def setUpClass(cls):
+        cls.asset_temp = tempfile.TemporaryDirectory(prefix="authoring-asset-contract-")
+        cls.addClassCleanup(cls.asset_temp.cleanup)
+        with patch.dict(os.environ, {"AW_HIL_MANAGEMENT_DIR": cls.asset_temp.name,
+                                    "AW_HIL_ACTOR_ASSET_DIR": str(Path(cls.asset_temp.name) / "files")}):
+            legacy_tests.TestHttpScene.setUpClass.__func__(cls)
+        cls.addClassCleanup(legacy_tests.TestHttpScene.tearDownClass.__func__, cls)
+        cls.register_asset("test-car")
+
+    @classmethod
+    def register_asset(cls, asset_id, *, kind="vehicle"):
+        raw = glb_fixture()
+        digest = hashlib.sha256(raw).hexdigest()
+        request = urllib.request.Request(BASE + "/api/v1/resources/actor-assets/files", method="POST", data=raw,
+            headers={"X-AW-User": "admin", "X-Asset-Sha256": digest, "Content-Type": "model/gltf-binary"})
+        with urllib.request.urlopen(request, timeout=10) as response:
+            if json.loads(response.read())["data"]["storageVerified"] is not True:
+                raise AssertionError("GLB fixture was not confirmed")
+        value = asset_fixture(digest, asset_id=asset_id, kind=kind)
+        status, body = cls().write("POST", "/api/v1/resources/actor-assets", {"asset": value})
+        if status != 200 or body["data"]["available"] is not True:
+            raise AssertionError(body)
+        return value
 
     def write(self, method, path, value, digest=None, *, actor="admin"):
         headers = {"Content-Type": "application/json"}

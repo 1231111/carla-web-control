@@ -24,6 +24,10 @@ from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
 
+
+class ManagementPublicationUnknown(OSError):
+    """A record was published but the final local cleanup was not confirmed."""
+
 MANAGEMENT_FILE_FORMAT = "aw-hil-management-file"
 MANAGEMENT_FILE_FORMAT_VERSION = 1
 
@@ -44,7 +48,7 @@ def default_management_dir() -> Path:
 class ManagementStore(Protocol):
     """管理实体存储抽象（P12 ScenarioStorage 的同款思路）。"""
 
-    def save(self, kind: str, record: dict) -> None: ...
+    def save(self, kind: str, record: dict, *, must_not_exist: bool = False) -> None: ...
 
     def load(self, kind: str, record_id: str) -> dict: ...
 
@@ -66,7 +70,7 @@ class JsonFileManagementStore:
         safe = str(record_id).replace("/", "_").replace("\\", "_")
         return self._dir(kind) / f"{safe}.json"
 
-    def save(self, kind: str, record: dict) -> None:
+    def save(self, kind: str, record: dict, *, must_not_exist: bool = False) -> None:
         directory = self._dir(kind)
         directory.mkdir(parents=True, exist_ok=True)
         payload = {
@@ -78,16 +82,27 @@ class JsonFileManagementStore:
         path = self._path(kind, str(record.get("id")))
         fd, tmp_name = tempfile.mkstemp(
             dir=str(directory), prefix=f"{path.stem}.", suffix=".tmp")
+        published = False
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(payload, fh, ensure_ascii=False, indent=2)
                 fh.write("\n")
-            os.replace(tmp_name, path)
-        except BaseException:
+                fh.flush()
+                os.fsync(fh.fileno())
+            if must_not_exist:
+                # Publish without replacing even a corrupt/reserved identity.
+                os.link(tmp_name, path)
+                published = True
+                os.unlink(tmp_name)
+            else:
+                os.replace(tmp_name, path)
+        except BaseException as exc:
             try:
                 os.unlink(tmp_name)
             except OSError:
                 pass
+            if published and isinstance(exc, Exception):
+                raise ManagementPublicationUnknown("record published; cleanup result unknown") from exc
             raise
 
     def load(self, kind: str, record_id: str) -> dict:

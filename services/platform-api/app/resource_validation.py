@@ -26,6 +26,7 @@ from .catalog import (
 from .dynamics_contract import capability_matrix, target_carla_version
 from .dynamics_contract import validate_profile as validate_dynamics_profile
 from .execution_preflight import content_hash
+from .actor_assets import referenced_dynamics_versions
 from .scenario_fields import SCENARIO_STATUSES
 from .scene_models import CLOCK_TIME_RE, LIGHTINGS, ROAD_STATES
 from .sensor_rest_contract import validate_sensor_rest_registration
@@ -305,6 +306,8 @@ def _resource_references(resource_id: str) -> list[dict]:
                 or any(r.get("id") == resource_id for r in (cfg.get("resourceVersions") or []) if isinstance(r, dict))):
             refs.append({"type": "test-task", "id": task["id"],
                          "name": task.get("name")})
+    refs.extend(referenced_dynamics_versions(_table("resources"), _table("scenarios"),
+                                            _table("scenario_versions"), resource_id))
     return refs
 
 

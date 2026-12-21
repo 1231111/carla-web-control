@@ -20,6 +20,9 @@ from .road_routes import create_road_router
 from .asset_routes import create_asset_router
 from .tool_routes import create_tool_router
 
+from .blender_routes import create_blender_router
+from .vehicle_dynamics_routes import create_vehicle_dynamics_router
+
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
 TIMEOUT = float(os.environ.get("SCENE_EDITOR_UPSTREAM_TIMEOUT", "15"))
@@ -34,6 +37,9 @@ app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _tr
 app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_tool_router())
+
+app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_vehicle_dynamics_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 
 @app.get("/health")
 async def health():
@@ -57,8 +63,17 @@ async def contract():
                        "/api/v1/scene-editor/roads/store",
                        "/api/v1/scene-editor/roads/export",
                        "/api/v1/scene-editor/assets",
-                       "/api/v1/scene-editor/assets/{assetId}/files/{sha256}",
-                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}"]}
+                       "/api/v1/scene-editor/assets/files",
+                       "/api/v1/scene-editor/assets/files/{sha256}",
+                       "/api/v1/scene-editor/assets/bundles",
+                       "/api/v1/scene-editor/assets/bundles/{sha256}",
+                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
+                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+                       "/api/v1/scene-editor/blender/profiles",
+                       "/api/v1/scene-editor/blender/process",
+                       "/api/v1/scene-editor/vehicle-dynamics",
+                       "/api/v1/scene-editor/vehicle-dynamics/capabilities",
+                       "/api/v1/scene-editor/vehicle-dynamics/{id}/versions/{version}"]}
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}

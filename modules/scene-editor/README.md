@@ -92,6 +92,8 @@ sh deploy/start_scene_editor.sh releases/v1
 
 `activate` 和 `rollback` 只更新选中的版本记录，启动时显式传入输出中的 `selected` 目录。回退前核对上版清单摘要和所有列明文件，验证失败时保持原记录。旧版若在模块拆分前发布，需改用原有独立保存的旧部署制品及原启动方式。
 
+跨版本新增工具后，新包仍要求当前完整工具清单。历史版须先经其已验收校验器完成初次activate并在active.json锁定清单SHA；新版rollback只对这个已锁定历史目录逐文件重验，不拿新版新增文件要求旧版。历史清单/文件有任何变动均拒绝，指针不变；不能给未曾登记的缺件新包套用历史模式，也不回退平台权威资产/场景存储。
+
 ## 功能边界
 
 - 画布保存存在航向单位与车型映射限制。道路按钮请求摘要，独立生成的 OpenDRIVE 只做离线校验。离线结果不能证明已在 CARLA 装载道路、写入附着系数或导入 FBX 蓝图。
@@ -119,7 +121,7 @@ deploy/start_scene_editor.bat
 
 ## 开源工具工作台
 
-打开 /tools 可核查四个工具的本机状态并进入制作操作。roadgen 由现有锁定的 Pyodide 发行包生成 OpenDRIVE，Blender 通过官方 4.5.18 LTS 便携版对上传的自包含 GLB 做有限时无头转换。scenariogeneration 状态用于标准文件生成，esmini 只在显式配置后参与离线校验。
+打开 /tools 可核查四个工具的本机状态并进入制作操作。roadgen 由现有锁定的 Pyodide 发行包生成 OpenDRIVE；Blender 制作复用下文的审核配置、完整包与资产登记流程。旧 `/tools/blender/convert` 通用转换原型返回 `410 unsupported`，避免绕过审核配置或丢失完整制作包。scenariogeneration 状态用于标准文件生成，esmini 只在显式配置后参与离线校验。
 
 工具安装在模块目录之外。Blender 安装目录必须使用官方 ZIP，安装脚本会核对大小、SHA-256、压缩包路径和版本。
 
@@ -129,6 +131,37 @@ py -3.12 tools/blender/install.py --home C:/aw-hil-tools/blender-4.5.18
 py -3.12 tools/roadgen/install.py --home C:/aw-hil-tools/roadgen-0.47.3-dev.3 --cache C:/aw-hil-cache/roadgen --offline
 py -3.12 tools/configure.py --blender C:/aw-hil-tools/blender-4.5.18/blender.exe --roadgen-home C:/aw-hil-tools/roadgen-0.47.3-dev.3
 
-也可以由进程管理器直接注入 SCENE_EDITOR_BLENDER 和 SCENE_EDITOR_ROADGEN_HOME。未配置的工具显示未配置，真实转换返回明确错误。模型转换结果是候选 GLB，浏览器会校验摘要并释放旧预览。登记动作使用主平台的未绑定原件入口、资产登记和两次独立读回，失败结果不会自动重试。
+也可以由进程管理器直接注入 SCENE_EDITOR_BLENDER 和 SCENE_EDITOR_ROADGEN_HOME。未配置的工具显示未配置，制作返回明确错误。浏览器会校验完整候选包、释放旧预览；登记复用主平台原件、完整包及精确资产版本的保存与独立读回，失败结果不会自动重试。
 
 道路制作页的已校验结果可以临时交接到 /compose，编排画布会按真实车道边缘绘制路网并在平台原件再次读回一致时写入文档道路引用。临时交接不建立第二个场景库。CARLA 地图加载、蓝图生成、碰撞和动态行为仍需单独验证。
+
+### Blender 资产制作
+
+资产库的“Blender制作”入口选择已部署审核配置、上传匹配摘要的 GLB/FBX，并真实运行无头制作。检查通过后显示候选模型和报告，复用登记表单补中文名、资产编号及待引擎核验的蓝图标识。制作资料（来源许可、尺寸、碰撞等）与包绑定，不能随意改成与报告矛盾的值。候选 GLB、FBX、制作清单、报告 ZIP 都保存在平台唯一资产存储，登记后可按精确版本独立读回；不会另建编辑器资产库。
+
+Windows 需先在源码/制品外安装官方便携版 `4.5.18 LTS`，核对 `tools/blender/blender-lock.json` 中官方 ZIP/EXE 摘要，不修改系统 PATH。启动前为当前进程设置：
+
+```powershell
+$env:SCENE_EDITOR_BLENDER='C:/aw-hil-tools/blender-4.5.18-windows-x64/blender.exe'
+deploy/start_scene_editor.bat
+```
+
+审核配置为 `tools/blender/profiles/*.json`，锁定原件摘要、许可和实际部件/轴/枢轴映射；上传任意模型不能绕过缺件校验。车辆四轮/转向/门/盖、行人蒙皮骨骼、交通灯三色件分别实际试转/恢复或亮灭，再导出两格式并独立复读。CLI 参数如下，输出目录必须新建且无同名产物：
+
+```powershell
+py -3.12 tools/blender/run.py --blender $env:SCENE_EDITOR_BLENDER --kind vehicle --profile tools/blender/profiles/vehicle.json --source C:/audited-models/CarConcept.glb --output C:/authoring-job/candidate.glb --report C:/authoring-job/report.json
+```
+
+HTTP 不接受客户端脚本、本地路径或 `.blend`。MakeHuman 可信制作工程的离线准备步骤单列在 preparation.py，核验固定工程/图集后去除未核实图案、保持 RGB、UV/蒙皮和其他纹理；输入不是任意上传的 `.blend`。配置锁定的已审核原件及制作产物应由部署者另外分发，新大二进制不入 Git。
+
+完整包契约见 [Blender制作与留存](contracts/blender-authoring-v1.md)。输入上限16MiB、候选包及解压总量64MiB、单作业槽；无工具501、忙503、超时504，取消/断连回收作业后清理。平台角色服务不可用或权限不足时默认拒绝。Docker 当前为 Linux 基础镜像，不能运行 Windows 便携 EXE；未核验 Linux Blender 构建前该容器的制作能力明确未接入，不把宿主 Windows EXE 挂进去冒充可运行。
+
+导出的 FBX 如含 `glTF_*` 补充 PBR 通道，必须按清单在 UE 材质导入阶段映射；`requiresShaderMapping=true` 是待接入标识。候选包制作、登记和只读预览不代表 CARLA 蓝图已打包、可生成 Actor 或动力学已验收。`productionAccepted=false`。
+
+### 手动创建车辆 Actor
+
+打开 `/assets` 点击“创建车辆”，或直接访问 `/assets?create=vehicle`。三个步骤依次填写真实 GLB 与来源许可、米制尺寸与碰撞声明、车辆动力学。动力学可以选择已有精确版本，也可按服务器能力矩阵手动设计整车、质心、动力总成、转向和四轮参数；曲线与齿比使用表格，只有明确勾选的字段写入。没有内置的真实车型参数默认值。
+
+先保存动力学档案，再保存车辆资产并独立读回。在 `/compose` 中选择车辆点放，实例继承该资产版本的动力学引用；修改设计需先登记车辆新版本，旧版本保持原引用。原生动力学档案当前支持 Model 3、Patrol，其他蓝图不能套用这两种车型参数。四项轮胎/悬架参数只读或未接入，设计值不等于 CARLA 已生效。模型须由制作流程明确轴向、原点和米制单位，编辑器不会猜测第三方模型的物理坐标。
+
+接口与验证边界见 [手动车辆设计](docs/manual-vehicle-authoring.md) 和 [动力学引用契约](contracts/vehicle-dynamics-v1.md)。本次隔离双服务浏览器验证不改现场 8000/8001 或 CARLA；使用现有部署流程发布同一版本的主平台与场景模块后，才能通过受信身份入口使用新字段。

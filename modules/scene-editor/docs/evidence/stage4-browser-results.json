@@ -1,0 +1,27 @@
+{
+  "source": "actual CarConcept GLB → real Blender → GLB/FBX/manifest/report → platform exact-version bundle readback; no CARLA",
+  "errors": [],
+  "overflow": false,
+  "versionReadback": [
+    1,
+    2,
+    1
+  ],
+  "reopenedBundleByteIdentical": true,
+  "fullAttributionReadOnly": true,
+  "missingBundleTransportFault": "explicit error, no download",
+  "productionBundle": {
+    "sha256": "13182aa48e546230ee2c40a203333a127782f38bedd5cdd7b9f9dd5716a28c1b",
+    "bytes": 19236527,
+    "previewSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+    "fbxSha256": "2c6dc5ed259b38a5702a280068977ad19f3bef6fe2d4fd85a288b1066c279740",
+    "manifestSha256": "82f365bd2759c0df525adc29ff567df70dd7f730049bbc13835f4cdaaf5d8732",
+    "profileSha256": "eac6b8f378db473fd1a3a76b34995fffaaffd29d88ef57784bcc0be0646b669b",
+    "sourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+    "available": true,
+    "availabilityError": null,
+    "url": "/api/v1/scene-editor/assets/offline-blender-car/versions/1/bundles/13182aa48e546230ee2c40a203333a127782f38bedd5cdd7b9f9dd5716a28c1b"
+  },
+  "engineVerified": false,
+  "productionAccepted": false
+}

@@ -1,75 +1,153 @@
-"""Headless Blender 4.5 asset pipeline. Runs only inside the configured study root."""
+"""Run inside pinned Blender. Reopen both artifacts independently before attesting."""
 from __future__ import annotations
-import argparse, hashlib, json, math, os, sys
+
+import argparse
+import hashlib
+import json
 from pathlib import Path
+import sys
+import traceback
+
 import bpy
-from mathutils import Vector
 
-def sha(path): return hashlib.sha256(path.read_bytes()).hexdigest()
-def meshes(): return [o for o in bpy.context.scene.objects if o.type == 'MESH']
-def names(): return {o.name for o in bpy.context.scene.objects}
-def materials(): return {m.name for m in bpy.data.materials}
-def fail(message): raise RuntimeError(message)
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 
-def open_source(path, kind):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    if path.suffix.lower() == '.glb':
-        if bpy.ops.import_scene.gltf(filepath=str(path), import_pack_images=True) != {'FINISHED'}: fail('GLB导入失败')
-    elif path.suffix.lower() == '.blend':
-        bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=False, use_scripts=False)
-    else: fail('仅支持 GLB 或 Blender 工程原件')
-    bpy.context.view_layer.update()
-    if not meshes(): fail('资产不含可渲染网格')
-    if kind == 'vehicle':
-        required = ('BodyDoorL', 'BodyDoorR', 'BodyHood', 'BodyRearPanelsColor1', 'WheelFrontL', 'WheelFrontR', 'WheelRearL', 'WheelRearR')
-        missing = [part for part in required if not any(part in name for name in names())]
-        if missing: fail('车辆分件缺失：' + '、'.join(missing))
-    elif kind == 'pedestrian':
-        rigs = [o for o in bpy.context.scene.objects if o.type == 'ARMATURE']
-        if not rigs or max(len(r.data.bones) for r in rigs) < 163: fail('行人骨骼少于官方163骨')
-        if not any(any(m.type == 'ARMATURE' for m in o.modifiers) for o in meshes()): fail('行人网格没有骨骼蒙皮修改器')
-    elif kind == 'traffic-light':
-        colors = ('red', 'amber', 'green')
-        missing = [c for c in colors if not any(c in m.lower() for m in materials())]
-        if missing: fail('交通灯三色材质缺失：' + '、'.join(missing))
+from frames import check_frame, frame_for
+from fbx_materials import add_pbr, verify_pbr
+from gltf_materials import preserve_iridescence
+from geometry import (add_collider, artifact, bounds, collider_name, collision, glb_document,
+                      export_fbx, export_glb, load, meshes, positions, require,
+                      validate_visual, vec)
+from materials import (attach_fbx_materials, attach_variants, choose_head,
+                       clean_materials, verify_lights)
+from rigging import add_rig, check_pose
+from run import profile_for, publish, sha
 
-def add_collision(kind):
-    # Candidate collision is explicit and auditable. It is never silently used as a CARLA runtime asset.
-    group = bpy.data.collections.new('AW_HIL_COLLISION_CANDIDATE'); bpy.context.scene.collection.children.link(group)
-    bounds = []
-    for obj in meshes():
-        # Bound boxes belong to the mesh, not to a hypothetical unit cube.
-        # Include modifiers and the current armature pose in the evaluated mesh.
-        evaluated = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        box = [evaluated.matrix_world @ Vector(c) for c in evaluated.bound_box]
-        bounds.extend(box)
-    low = Vector((min(p.x for p in bounds), min(p.y for p in bounds), min(p.z for p in bounds)))
-    high = Vector((max(p.x for p in bounds), max(p.y for p in bounds), max(p.z for p in bounds)))
-    size = high - low
-    if not all(math.isfinite(v) and v > 0 for v in size): fail('资产真实网格包围尺寸无效')
-    bpy.ops.mesh.primitive_cube_add(location=(low + high) / 2)
-    collider = bpy.context.object; collider.name = 'AW_HIL_COLLISION_BOX'; collider.scale = size / 2; bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    for collection in list(collider.users_collection): collection.objects.unlink(collider)
-    group.objects.link(collider)
-    # The collider is saved as an explicit candidate in the .blend work file.
-    # It must not become an opaque box in the browser's visual GLB.
-    collider.select_set(False)
-    collider.hide_render = True
-    collider.hide_viewport = True
-    collider.hide_set(True)
-    center = (low + high) / 2
-    return {'shape': 'box', 'dimensions': {'lengthM': round(size.x, 6), 'widthM': round(size.y, 6), 'heightM': round(size.z, 6)}, 'center': {'x': round(center.x, 6), 'y': round(center.y, 6), 'z': round(center.z, 6)}, 'source': 'Blender 4.5.18 headless mesh bounds candidate'}
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument('--kind', required=True, choices=('vehicle','pedestrian','traffic-light','obstacle')); ap.add_argument('--source', type=Path, required=True); ap.add_argument('--output', type=Path, required=True); ap.add_argument('--report', type=Path, required=True)
-    argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-    args = ap.parse_args(argv); args.output.parent.mkdir(parents=True, exist_ok=True); args.report.parent.mkdir(parents=True, exist_ok=True)
-    open_source(args.source, args.kind); collision = add_collision(args.kind)
-    bpy.ops.wm.save_as_mainfile(filepath=str(args.output.with_suffix('.blend')))
-    bpy.ops.object.select_all(action='DESELECT')
-    for obj in bpy.context.scene.objects:
-        if not obj.name.startswith('AW_HIL_COLLISION_') and not obj.hide_get(): obj.select_set(True)
-    if bpy.ops.export_scene.gltf(filepath=str(args.output), export_format='GLB', export_apply=True, use_selection=True) != {'FINISHED'}: fail('GLB导出失败')
-    result = {'kind': args.kind, 'source': str(args.source), 'sourceSha256': sha(args.source), 'output': str(args.output), 'outputSha256': sha(args.output), 'dimensions': collision['dimensions'], 'collision': collision, 'meshCount': sum(not o.name.startswith('AW_HIL_COLLISION_') for o in meshes()), 'materials': sorted(materials()), 'blender': bpy.app.version_string, 'productionAccepted': False, 'engineVerified': False}
-    args.report.write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8'); print(json.dumps(result, ensure_ascii=False))
-if __name__ == '__main__': main()
+def inspect(objects, profile):
+    spec = profile["mapping"]
+    require(spec["anchor"] in objects, "主体网格未找到")
+    layout = validate_visual(objects)
+    box = bounds(positions(objects.values()))
+    layout.update(boundsM=list(map(vec, box)))
+    if profile["kind"] == "traffic-light":
+        layout["signals"] = verify_lights(objects, spec)
+    else:
+        layout["rig"] = check_pose(objects, spec, profile["kind"])
+    return layout, box
+
+
+def compare_box(box, actual):
+    require(max((a-b).length for a, b in zip(box, actual)) < 0.0001, "复读包围盒与源几何不符")
+
+
+def verify(path, profile, expected, box):
+    load(path)
+    group = meshes()
+    if path.suffix == ".fbx":
+        name = collider_name(profile["mapping"]["anchor"])
+        collider = group.pop(name, None)
+        require(collider and len(collider.data.vertices) == 8, "FBX 缺少有效的 UCX 盒碰撞体")
+        compare_box(box, bounds(positions([collider])))
+    actual, read_box = inspect(group, profile)
+    compare_box(box, read_box)
+    require(set(actual["meshes"]) == set(expected["meshes"]),
+            f"{path.suffix} 可视网格清单不一致：{sorted(set(actual['meshes']) ^ set(expected['meshes']))}")
+    for key, original in expected["meshes"].items():
+        recovered = actual["meshes"][key]
+        require(recovered["triangles"] == original["triangles"], "三角面数变化：" + key)
+        require(recovered["materials"] == original["materials"], "材质分配变化：" + key)
+        require(recovered["uvLayers"] == original["uvLayers"], "UV 层数变化：" + key)
+    for joint, probe in expected.get("rig", {}).get("motions", {}).items():
+        moved = actual["rig"]["motions"][joint]
+        require(moved["moved"] == probe["moved"]
+                and abs(moved["maxMotionM"] - probe["maxMotionM"]) < 1e-4,
+                "复读关节运动与原件不一致：" + joint)
+    if "signals" in expected:
+        require(actual["signals"] == expected["signals"], "复读灯面状态或纹理与原件不一致")
+        for slot in expected["signals"].values():
+            mesh = group[slot["lens"]].data
+            if path.suffix == ".fbx":
+                require(mesh.materials.find(slot["on"]) >= 1, "FBX 灯面缺少独立亮灯槽")
+            else:
+                require(any(v.material and v.material.name == slot["on"] and v.material_slot_index == 0
+                            for v in mesh.gltf2_variant_mesh_data), "GLB 灯面缺少独立亮灯变体")
+    actual["frameCheck"] = check_frame(path, profile, group)
+    return actual
+
+
+def process(args):
+    lock = json.loads((HERE / "blender-lock.json").read_bytes())
+    require(bpy.app.version_string == lock["version"] and bpy.app.build_hash.decode() == lock["build"],
+            "Blender 构建版本不符")
+    source, output = args.source, args.output
+    fbx = output.with_suffix(".fbx")
+    manifest = output.with_suffix(".manifest.json")
+    profile = profile_for(args.profile, source, args.kind)
+    spec = profile["mapping"]
+    frame = frame_for(profile)
+    load(source)
+    if args.kind == "traffic-light":
+        choose_head(meshes(), spec)
+    visual = meshes()
+    changes = clean_materials(visual, spec)
+    mapping = add_rig(visual, spec) if args.kind == "vehicle" else spec
+    original, box = inspect(visual, profile)
+    hitbox = collision(box)
+    if args.kind == "traffic-light":
+        attach_variants(visual, spec)
+    export_glb(output, json.dumps(profile["license"], ensure_ascii=False))
+    changes.extend(preserve_iridescence(source, output, spec))
+    attach_fbx_materials(visual)
+    collider = add_collider(box, spec["anchor"])
+    collider_info = {"name": collider.name, "points": sorted(map(vec, positions([collider])[collider.name]))}
+    collider_sha = hashlib.sha256(json.dumps(collider_info, sort_keys=True).encode()).hexdigest()
+    export_fbx(fbx)
+    bindings = add_pbr(fbx, output)
+    reread = {path.suffix[1:]: verify(path, profile, original, box) for path in (output, fbx)}
+    pbr = verify_pbr(fbx, bindings)
+    required = set(original["textureSha256"])
+    for lamp in original.get("signals", {}).values():
+        required.add(lamp["emissiveSha256"])
+    retained = {binding["sha256"] for binding in bindings}
+    require(required <= retained, "导出后丢失原始贴图")
+    require(original["textureSha256"] == reread["glb"]["textureSha256"], "GLB 活动材质贴图改变")
+    pbr["imageSha256"] = sorted(retained)
+    pbr["nativeFBXImageCount"] = len(reread["fbx"]["textureSha256"])
+    require(not retained & set(spec.get("neutralImageSha256", [])), "产物包含受限图像")
+    if "garmentSha256" in spec:
+        original_garment = profile["preparation"]["fabric"]["originalSha256"]
+        require(spec["garmentSha256"] in retained and original_garment not in retained, "衣物图集未经中和")
+    gltf = glb_document(output)
+    metadata = {k: gltf.get(k, []) for k in ("materials", "textures", "samplers")}
+    pbr["materialCount"] = len(metadata["materials"])
+    pbr["requiresShaderMapping"] = any(slot.startswith("glTF_") for slot in pbr["supplementalSlots"])
+    evidence = dict(coordinateFrame=frame, frameChecks={k: v["frameCheck"] for k, v in reread.items()},
+                    pbr=pbr, status="passed", kind=args.kind, blender=bpy.app.version_string,
+                    sourceSha256=sha(source), profileSha256=sha(args.profile),
+                    sourceFormat=source.suffix.lower()[1:], license=profile["license"],
+                    dimensions=hitbox["dimensions"], collision=hitbox, colliderSha256=collider_sha,
+                    collider=collider_info, mapping=mapping, meshCount=original["meshCount"],
+                    materials=original["materials"], outputSha256=sha(output), fbxSha256=sha(fbx),
+                    artifacts={"preview": artifact(output), "fbx": artifact(fbx)},
+                    engineVerified=False, productionAccepted=False)
+    publish(manifest, {**evidence, "materialBindings": bindings, "glTFMaterials": metadata,
+                       "schemaVersion": "aw-hil.blender-manifest/1"})
+    evidence["artifacts"]["manifest"] = artifact(manifest)
+    publish(args.report, {**evidence, "beforeExport": original, "readback": reread,
+                          "changes": changes, "schemaVersion": "aw-hil.blender-report/1"})
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--kind", required=True)
+    for name in ("source", "profile", "output", "report"):
+        parser.add_argument("--" + name, required=True, type=Path)
+    args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
+    try:
+        process(args)
+    except Exception as exc:
+        traceback.print_exc()
+        publish(args.report, {"status": "failed", "message": str(exc)[:512] or "Blender 检查失败"})
+        raise

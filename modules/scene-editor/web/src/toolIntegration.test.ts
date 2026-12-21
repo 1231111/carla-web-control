@@ -1,102 +1,143 @@
+import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { candidateAsset, convertModel, readOpenTools, registerModel, UnconfirmedRegistration,
-  type CandidateDetails, type ModelCandidate } from './toolIntegration'
+import { AssetFailure, validateAssetDocument } from './assetTypes'
+import { verifyBlenderPackage, type BlenderProfile } from './blenderAssets'
+import { convertModel, readOpenTools, registerBlenderCandidate } from './toolIntegration'
 
-function model() {
-  const json = new TextEncoder().encode('{"asset":{"version":"2.0"}} ')
-  const padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(32); padded.set(json)
-  const bytes = new Uint8Array(20 + padded.length), header = new DataView(bytes.buffer)
-  bytes.set([0x67, 0x6c, 0x54, 0x46]); header.setUint32(4, 2, true); header.setUint32(8, bytes.length, true)
-  header.setUint32(12, padded.length, true); header.setUint32(16, 0x4e4f534a, true); bytes.set(padded, 20)
+const hash = (raw: Uint8Array) => createHash('sha256').update(raw).digest('hex')
+const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
+const base = '/api/v1/scene-editor/assets', contract = 'aw-hil.actor-assets/1'
+const signal = () => new AbortController().signal
+const identity = { assetId: 'review-car', name: '审核车辆', blueprintId: 'vehicle.review-car' }
+function glb() {
+  const binary = new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
+  const document = { asset: { version: '2.0' }, buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteLength: binary.length }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }], meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }],
+    nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0 }
+  const json = encode(document), padded = new Uint8Array(Math.ceil(json.length / 4) * 4).fill(32); padded.set(json)
+  const bytes = new Uint8Array(28 + padded.length + binary.length), v = new DataView(bytes.buffer)
+  v.setUint32(0, 0x46546c67, true); v.setUint32(4, 2, true); v.setUint32(8, bytes.length, true)
+  v.setUint32(12, padded.length, true); v.setUint32(16, 0x4e4f534a, true); bytes.set(padded, 20)
+  v.setUint32(20 + padded.length, binary.length, true); v.setUint32(24 + padded.length, 0x004e4942, true); bytes.set(binary, 28 + padded.length)
   return bytes
 }
-async function digest(bytes: Uint8Array) {
-  return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes.slice().buffer as ArrayBuffer)), byte => byte.toString(16).padStart(2, '0')).join('')
+function crc(raw: Uint8Array) {
+  let result = 0xffffffff
+  for (const byte of raw) { result ^= byte; for (let i = 0; i < 8; i++) result = result & 1 ? result >>> 1 ^ 0xedb88320 : result >>> 1 }
+  return (result ^ 0xffffffff) >>> 0
 }
-const response = (data: unknown, status = 200) => new Response(JSON.stringify({ code: status === 200 ? 0 : status, data }), { status })
-const details: CandidateDetails = { assetId: 'test-obstacle', name: '审查测试道具', blueprintId: 'static.test-obstacle', licenseName: '测试夹具许可', licenseReference: 'fixture-license', origin: 'isolated-fixture' }
-async function candidate(): Promise<ModelCandidate> {
-  const bytes = model(), sha256 = await digest(bytes)
+function zip(entries: [string, Uint8Array][]) {
+  const parts: Uint8Array[] = [], headers: Uint8Array[] = []; let offset = 0
+  for (const [name, bytes] of entries) {
+    const n = new TextEncoder().encode(name), local = new Uint8Array(30 + n.length + bytes.length), l = new DataView(local.buffer)
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint32(14, crc(bytes), true)
+    l.setUint32(18, bytes.length, true); l.setUint32(22, bytes.length, true); l.setUint16(26, n.length, true); local.set(n, 30); local.set(bytes, 30 + n.length)
+    const central = new Uint8Array(46 + n.length), c = new DataView(central.buffer)
+    c.setUint32(0, 0x02014b50, true); c.setUint16(6, 20, true); c.setUint32(16, crc(bytes), true); c.setUint32(20, bytes.length, true)
+    c.setUint32(24, bytes.length, true); c.setUint16(28, n.length, true); c.setUint32(42, offset, true); central.set(n, 46)
+    parts.push(local); headers.push(central); offset += local.length
+  }
+  const size = headers.reduce((total, part) => total + part.length, 0), end = new Uint8Array(22), e = new DataView(end.buffer)
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, entries.length, true); e.setUint16(10, entries.length, true); e.setUint32(12, size, true); e.setUint32(16, offset, true)
+  const all = new Uint8Array(offset + size + 22); let at = 0
+  for (const part of [...parts, ...headers, end]) { all.set(part, at); at += part.length } return all
+}
+async function candidate() {
+  const preview = glb(), sourceSha256 = hash(preview), license = { name: '隔离协议测试许可', reference: 'fixture/LICENSE', origin: 'offline-contract-fixture' }
+  const profile: BlenderProfile = { id: 'vehicle', name: '车辆', kind: 'vehicle', available: true, sourceSha256, license }
+  const fbx = new TextEncoder().encode('Kaydara FBX Binary  \0\x1a\0PROTOCOL-TEST-not-engine-asset')
+  const artifact = (fileName: string, raw: Uint8Array) => ({ fileName, sha256: hash(raw), bytes: raw.length })
   const dimensions = { lengthM: 4, widthM: 2, heightM: 1.5 }
-  return { kind: 'obstacle', fileName: 'fixture.glb', bytes, sha256, sourceSha256: sha256,
-    report: { kind: 'obstacle', sourceSha256: sha256, outputSha256: sha256, dimensions,
-      collision: { shape: 'box', dimensions, center: { x: 0, y: 0, z: .75 } }, meshCount: 1, materials: [],
-      blender: '4.5.18 LTS', productionAccepted: false, engineVerified: false } }
+  const evidence = { kind: 'vehicle', status: 'passed', license, sourceSha256, profileSha256: '1'.repeat(64), colliderSha256: '2'.repeat(64),
+    blender: '4.5.18 LTS', dimensions, collision: { shape: 'box', dimensions, center: { x: 0, y: 0, z: .75 } },
+    outputSha256: hash(preview), fbxSha256: hash(fbx), productionAccepted: false, engineVerified: false }
+  const artifacts = { preview: artifact('candidate.glb', preview), fbx: artifact('candidate.fbx', fbx) }
+  const manifest = { ...evidence, schemaVersion: 'aw-hil.blender-manifest/1', artifacts }, manifestBytes = encode(manifest)
+  const report = { ...evidence, schemaVersion: 'aw-hil.blender-report/1', executableSha256: '3'.repeat(64), artifacts: { ...artifacts, manifest: artifact('candidate.manifest.json', manifestBytes) } }
+  const bytes = zip([['candidate.glb', preview], ['candidate.fbx', fbx], ['candidate.manifest.json', manifestBytes], ['report.json', encode(report)]])
+  return verifyBlenderPackage(bytes, hash(bytes), profile, sourceSha256, signal())
 }
-afterEach(() => vi.unstubAllGlobals())
+function json(data: unknown, status = 200) { return new Response(JSON.stringify({ code: status === 200 ? 0 : status, contract, data }), { status, headers: { 'content-type': 'application/json' } }) }
 
-describe('开源工具真实产物边界', () => {
-  it('缺少工具状态时不会把工具显示为接入成功', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => response({ tools: [] })))
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('工具状态与旧入口拒绝', () => {
+  it('缺少或重复的工具状态不能显示全部就绪', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ tools: [] })))
+    await expect(readOpenTools()).rejects.toThrow('工具状态不完整')
+    vi.stubGlobal('fetch', vi.fn(async () => json({ tools: Array(4).fill({ id: 'roadgen', status: 'ready' }) })))
     await expect(readOpenTools()).rejects.toThrow('工具状态不完整')
   })
-  it('核对输入与导出摘要，不为不匹配产物生成预览', async () => {
-    const result = await candidate()
-    const resultBody = { glbBase64: btoa(String.fromCharCode(...result.bytes)), sha256: result.sha256,
-      sourceSha256: result.sourceSha256, bytes: result.bytes.length, report: result.report }
-    const fetcher = vi.fn(async () => response(resultBody)); vi.stubGlobal('fetch', fetcher)
-    const file = new File([result.bytes.slice().buffer as ArrayBuffer], 'fixture.glb')
-    expect((await convertModel(file, 'obstacle')).sha256).toBe(result.sha256)
-    expect(fetcher).toHaveBeenCalledWith('/api/v1/scene-editor/tools/blender/convert?kind=obstacle', expect.objectContaining({ method: 'POST', credentials: 'same-origin' }))
-    fetcher.mockImplementation(async () => response({ ...resultBody, sha256: 'b'.repeat(64) }))
-    await expect(convertModel(file, 'obstacle')).rejects.toThrow('摘要不一致')
-    fetcher.mockImplementation(async () => response({ ...resultBody, sourceSha256: 'b'.repeat(64) }))
-    await expect(convertModel(file, 'obstacle')).rejects.toThrow('上传原件不一致')
-    fetcher.mockImplementation(async () => response({ ...resultBody, report: { ...result.report, productionAccepted: true } }))
-    await expect(convertModel(file, 'obstacle')).rejects.toThrow('运行能力标识')
+  it('旧GLB转换不再发送请求或丢弃完整包证据', async () => {
+    const transport = vi.fn(); vi.stubGlobal('fetch', transport)
+    await expect(convertModel(new File(['invalid'], 'wrong.txt'), 'vehicle')).rejects.toThrow('已审核配置')
+    await expect(convertModel(new File([glb()], 'original.glb'), 'obstacle')).rejects.toThrow('已停用')
+    expect(transport).not.toHaveBeenCalled()
   })
-  it('拒绝无效GLB，不触发工具执行', async () => {
-    const fetcher = vi.fn(); vi.stubGlobal('fetch', fetcher)
-    await expect(convertModel(new File([model()], 'wrong.txt'), 'obstacle')).rejects.toThrow('GLB 原件')
-    const invalid = model(); invalid[8] = 0
-    await expect(convertModel(new File([invalid], 'wrong.glb'), 'obstacle')).rejects.toThrow('文件长度')
-    expect(fetcher).not.toHaveBeenCalled()
-  })
-  it('车辆只登记已知几何和未接入物理状态，不推定真实参数', async () => {
-    const value = await candidate(); value.kind = 'vehicle'; value.report.kind = 'vehicle'
-    Object.assign(value.report.collision, { source: 'Blender headless mesh bounds candidate' })
-    const asset = candidateAsset(value, details)
-    expect(asset.physics).toHaveLength(4)
-    expect(asset.physics.every(item => item.effect === 'unavailable' && item.value === null && !!item.reason)).toBe(true)
-    expect(asset.source.sha256).toBe(value.sha256)
-    expect(asset).not.toHaveProperty('productionAccepted')
-    expect(asset.collision).not.toHaveProperty('source')
+  it('制作候选保留真实来源和四项未接入物理参数', async () => {
+    const value = await candidate()
+    expect(value.document.source.sha256).toBe(value.bundle.previewSha256)
+    expect(value.document.physics).toHaveLength(4)
+    expect(value.document.physics.every(p => p.effect === 'unavailable' && p.value === null && p.reason)).toBe(true)
+    expect(value.report.engineVerified).toBe(false); expect(value.report.productionAccepted).toBe(false)
   })
 })
 
-describe('Blender候选登记到唯一主库', () => {
-  it('先上传未绑定原件，再登记，元数据和原件均独立读回', async () => {
-    const value = await candidate(), asset = candidateAsset(value, details)
-    const calls: { url: string; method: string; headers?: HeadersInit }[] = []
+describe('工具工作台复用完整包和精确版本登记', () => {
+  async function transportFor(value: Awaited<ReturnType<typeof candidate>>, mode = '') {
+    const document = validateAssetDocument({ ...value.document, ...identity })
+    const metadata = { ...document, status: 'active', available: true, versionNumbers: [1], storageVerified: true,
+      productionBundle: { ...value.bundle, bytes: value.packageBytes.length, url: base + '/' + identity.assetId + '/versions/1/bundles/' + value.packageSha256, available: true, availabilityError: null } }
+    const calls: { url: string; method: string; headers: Headers }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
-      calls.push({ url, method: init.method || 'GET', headers: init.headers })
-      if (url.endsWith('/files')) return response({ sha256: value.sha256, storageVerified: true, bytes: value.bytes.length })
-      if (init.method === 'POST') { expect(JSON.parse(String(init.body)).asset).toEqual(asset); return response({ config: asset }) }
-      if (url.endsWith('/files/' + value.sha256)) return new Response(value.bytes.slice().buffer as ArrayBuffer)
-      return response({ ...asset, available: true })
+      const method = init.method || 'GET'; calls.push({ url, method, headers: new Headers(init.headers) })
+      if (url.endsWith('/files') && method === 'POST') return json({ sha256: document.source.sha256, storageVerified: true, bytes: value.file.size })
+      if (url.endsWith('/bundles') && method === 'POST') return json({ sha256: value.packageSha256, storageVerified: true, bytes: value.packageBytes.length })
+      if (url === base && method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ asset: document, bundleSha256: value.packageSha256 })
+        if (mode === 'unknown') throw new TypeError('connection closed')
+        return json(metadata)
+      }
+      if (url.includes('/files/')) {
+        const bytes = new Uint8Array(await value.file.arrayBuffer())
+        if (mode === 'corrupt-original' && url.includes('/versions/')) bytes[bytes.length - 1] ^= 1
+        return new Response(bytes, { headers: { 'content-type': 'model/gltf-binary', etag: '"' + document.source.sha256 + '"' } })
+      }
+      if (url.includes('/bundles/')) return new Response(value.packageBytes, { headers: { 'content-type': 'application/zip', etag: '"' + value.packageSha256 + '"', 'x-asset-sha256': value.packageSha256 } })
+      return json(metadata)
     }))
-    expect((await registerModel(value, details)).assetId).toBe(asset.assetId)
-    expect(calls.map(call => call.method)).toEqual(['POST', 'POST', 'GET', 'GET'])
-    expect(calls[0].url).toBe('/api/v1/scene-editor/assets/files')
-    expect(calls.every(call => !Object.keys(call.headers || {}).some(header => header.toLowerCase() === 'x-aw-user'))).toBe(true)
+    return { calls, document }
+  }
+  it('完整包随资产保存，复用元数据及原件的独立精确版本回读', async () => {
+    const value = await candidate(), { calls, document } = await transportFor(value)
+    const result = await registerBlenderCandidate(value, identity, signal())
+    expect(result.assetId).toBe(identity.assetId); expect(result.source).toEqual(document.source)
+    expect(calls.map(call => call.method)).toEqual(['POST', 'GET', 'POST', 'GET', 'POST', 'GET', 'GET', 'GET'])
+    expect(calls[5].url).toBe(base + '/' + identity.assetId + '?version=1')
+    expect(calls[6].url).toContain('/versions/1/files/')
+    expect(calls[7].url).toContain('/versions/1/bundles/')
+    expect(calls.every(call => !call.headers.has('x-aw-user'))).toBe(true)
   })
-  it('创建结果未知时拒绝自动重发', async () => {
-    const value = await candidate()
-    const fetcher = vi.fn(async (url: string) => {
-      if (url.endsWith('/files')) return response({ sha256: value.sha256, storageVerified: true, bytes: value.bytes.length })
-      throw new TypeError('connection closed')
-    }); vi.stubGlobal('fetch', fetcher)
-    await expect(registerModel(value, details)).rejects.toBeInstanceOf(UnconfirmedRegistration)
-    expect(fetcher).toHaveBeenCalledTimes(2)
+  it('提交前重验完整包，篡改不触发任何上传', async () => {
+    const value = await candidate(); value.packageBytes[value.packageBytes.length - 1] ^= 1
+    const transport = vi.fn(); vi.stubGlobal('fetch', transport)
+    await expect(registerBlenderCandidate(value, identity, signal())).rejects.toThrow('制作包摘要')
+    expect(transport).not.toHaveBeenCalled()
   })
-  it('登记后原件损坏或历史回包错配时不会宣称登记完成', async () => {
-    const value = await candidate(), asset = candidateAsset(value, details)
-    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit = {}) => {
-      if (url.endsWith('/files')) return response({ sha256: value.sha256, storageVerified: true, bytes: value.bytes.length })
-      if (init.method === 'POST') return response({ config: asset })
-      if (url.endsWith('/files/' + value.sha256)) { const damaged = value.bytes.slice(); damaged[damaged.length - 1] ^= 1; return new Response(damaged.buffer as ArrayBuffer) }
-      return response({ ...asset, available: true })
-    }))
-    await expect(registerModel(value, details)).rejects.toThrow('原件摘要')
+  it('无效资产身份在提交前被现有资产契约拒绝', async () => {
+    const value = await candidate(), transport = vi.fn(); vi.stubGlobal('fetch', transport)
+    await expect(registerBlenderCandidate(value, { ...identity, name: 'English only' }, signal())).rejects.toThrow('中文')
+    expect(transport).not.toHaveBeenCalled()
+  })
+  it('创建结果未知时保持结果未知且不自动重发', async () => {
+    const value = await candidate(), { calls } = await transportFor(value, 'unknown')
+    await expect(registerBlenderCandidate(value, identity, signal())).rejects.toMatchObject({ outcomeUnknown: true })
+    expect(calls.filter(call => call.url === base && call.method === 'POST')).toHaveLength(1)
+    expect(calls).toHaveLength(5)
+  })
+  it('登记后精确版本原件损坏不会确认登记成功', async () => {
+    const value = await candidate(), { calls } = await transportFor(value, 'corrupt-original')
+    await expect(registerBlenderCandidate(value, identity, signal())).rejects.toBeInstanceOf(AssetFailure)
+    expect(calls).toHaveLength(7)
   })
 })
