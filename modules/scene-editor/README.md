@@ -97,4 +97,18 @@ sh deploy/start_scene_editor.sh releases/v1
 - 画布保存存在航向单位与车型映射限制。道路按钮请求摘要，独立生成的 OpenDRIVE 只做离线校验。离线结果不能证明已在 CARLA 装载道路、写入附着系数或导入 FBX 蓝图。
 - OpenSCENARIO 导出只覆盖部分车辆及初始位置，不能证明交通行为、速度、天气、生成道路和运行世界完整绑定。编辑后重新导出，避免引用先前的 XOSC。
 - 部署默认不配置 `ESMINI_BIN` 或 `SCENARIO_RUNNER_CMD`。原可选执行入口由环境变量控制，未走正式 S1 冻结与租约流程。不得配置其控制现场世界。HTTP 200 也可能带有拒绝或错误状态，需查看结果。正式执行仍须由平台和仿真网关完成。
-- Blender 和 `autowarefoundation/roadgen` 是下一阶段资产制作候选。采用前核验仓库提交、许可、坐标系与单位、产物摘要和目标 CARLA 版本的导入及原生回读。独立部署验证不涉及集群性能和生产验收。
+- roadgen 六模板制作已接入 `/roads`，使用官方 Windows/Pyodide 实物版本 `0.47.3-dev.3`，原始 1.7 与规范化 1.6 原件及摘要分别保留。首次安装工具见下方；Blender Actor 流水线仍按后续阶段独立验收。独立部署验证不涉及集群性能和生产验收。
+
+### 道路制作工具
+
+工具运行目录必须在模块源码/制品之外，Node.js 24 在 PATH 中。先执行安装，再设置运行环境，生成/导入/导出前都会核验实际工具与 ASAM XSD。无需另启道路服务。
+
+```powershell
+py -3.12 tools/roadgen/install.py --home C:/aw-hil-tools/roadgen-0.47.3-dev.3
+$env:SCENE_EDITOR_ROADGEN_HOME='C:/aw-hil-tools/roadgen-0.47.3-dev.3'
+deploy/start_scene_editor.bat
+```
+
+离线安装可追加 `--cache <目录> --offline`，缓存需有 `wheel/`、`xsd/` 及已预热的 npm 缓存。安装不会修改系统环境，不下载来源不明文件；文件长度或摘要不一致即失败。ASAM 条款与上游文件头保留，安装所需的官方地址、提交及摘要在 `tools/roadgen/upstream-lock.json`。
+
+容器部署将已安装工具目录以只读卷挂至 `/var/lib/aw-hil/roadgen`。设置 `SCENE_EDITOR_ROADGEN_HOME_HOST` 为宿主安装目录，容器使用 Node 24；本轮没有可用 Docker 引擎，镜像实际构建/启动仍待验。缺工具明确返回 501。主平台写入需由可信认证入口注入身份，浏览器不会自报管理员身份。

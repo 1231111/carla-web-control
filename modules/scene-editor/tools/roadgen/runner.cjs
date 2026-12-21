@@ -5,10 +5,11 @@ const path = require('node:path')
 const { createHash } = require('node:crypto')
 const lock = require('./upstream-lock.json')
 const home = process.env.SCENE_EDITOR_ROADGEN_HOME
+let initialized = false
 
 function verify(file, expected) {
   const target = path.join(home, file)
-  if (!fs.existsSync(target) || fs.lstatSync(target).isSymbolicLink() ||
+  if (!fs.existsSync(target) || fs.realpathSync(target) !== target ||
       createHash('sha256').update(fs.readFileSync(target)).digest('hex') !== expected) {
     throw Error('工具文件与版本锁不一致 ' + file)
   }
@@ -28,6 +29,7 @@ async function main() {
   if (py.runPython('import roadgen; roadgen.__version__') !== lock.roadgenRuntime) {
     throw Error('roadgen 版本不符')
   }
+  initialized = true
   const input = fs.readFileSync(0)
   if (!input.length || input.length > 65536) throw Error('道路参数长度超出限制')
   py.FS.writeFile('parameters.json', input)
@@ -42,5 +44,5 @@ async function main() {
 
 main().catch(error => {
   console.error(String(error).slice(-2048))
-  process.exitCode = 1
+  process.exitCode = initialized ? 1 : 3
 })

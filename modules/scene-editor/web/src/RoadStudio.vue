@@ -1,133 +1,62 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import RoadViewport from './RoadViewport.vue'
-import { resizeFromHandle, roadCall, type RoadArtifact, type RoadRequest, type RoadTemplate } from './roads'
+import { resizeFromHandle, useRoadDraft } from './roads'
 
-const templates = ref<RoadTemplate[]>([]), request = ref<RoadRequest | null>(null)
-const artifact = ref<RoadArtifact | null>(null), settings = ref(true), details = ref(false)
-const message = ref('正在读取道路工具契约…'), error = ref(''), busy = ref(false), storing = ref(false)
-const selectedRoad = ref(''), appliedKey = ref(''), importInput = ref<HTMLInputElement>()
-let timer: ReturnType<typeof setTimeout> | undefined, disposed = false, rerun = false
-let controller: AbortController | undefined
-const stale = computed(() => !!request.value && JSON.stringify(request.value) !== appliedKey.value)
-const usable = computed(() => artifact.value?.validation.passed && !stale.value && !busy.value)
+const { templates, request, external, artifact, stale, usable, busy, storing, message, error, writeError,
+  choose, loadTemplates, generate, store, exportRoad } = useRoadDraft()
+const settings = ref(true), details = ref(false), selectedRoad = ref(''), importInput = ref<HTMLInputElement>()
 const activeTemplate = computed(() => templates.value.find(t => t.id === request.value?.parameters.template))
 const selected = computed(() => artifact.value?.preview.roads.find(r => r.id === selectedRoad.value))
+const alert = computed(() => [writeError.value, error.value].filter(Boolean).join('。'))
 
-function choose(id: string) {
-  const entry = templates.value.find(t => t.id === id)
-  if (entry) request.value = structuredClone(entry.defaults)
-}
+watch(() => artifact.value?.preview, preview => { selectedRoad.value = preview?.roads[0]?.id || '' })
 function changeTemplate(event: Event) { choose((event.target as HTMLSelectElement).value) }
-async function generate() {
-  if (!request.value || disposed) return
-  if (busy.value) { rerun = true; return }
-  busy.value = true; error.value = ''; rerun = false
-  const input = structuredClone(request.value), key = JSON.stringify(input)
-  controller = new AbortController()
-  message.value = '正在生成并校验真实路网…'
-  try {
-    const result = await roadCall<RoadArtifact>('/generate', input, controller.signal)
-    if (disposed) return
-    artifact.value = result; appliedKey.value = key
-    if (!result.validation.passed) throw new Error('道路未通过校验，禁止保存和导出')
-    selectedRoad.value = result.preview.roads[0]?.id || ''
-    message.value = `已校验 ${result.validation.roads} 条道路、${result.validation.connections} 个连接。尚未保存原件，CARLA 加载未验。`
-  } catch (e) {
-    if (!disposed) { error.value = e instanceof Error ? e.message : '道路生成失败'; message.value = '生成未通过，未创建可用场景。' }
-  } finally {
-    busy.value = false
-    if (rerun && !disposed) { rerun = false; void generate() }
-  }
-}
-watch(request, () => {
-  clearTimeout(timer)
-  if (!request.value) return
-  if (busy.value) { rerun = true; return }
-  // Debounce typing only; generation completion, not elapsed time, decides readiness.
-  timer = setTimeout(() => { void generate() }, 350)
-}, { deep: true })
 function resize(handle: 'length' | 'radius' | 'approach', value: number) {
-  if (request.value) request.value = resizeFromHandle(request.value, handle, value)
+  if (request.value && !external.value && usable.value) request.value = resizeFromHandle(request.value, handle, value)
 }
 function addSegment() {
   if (!request.value) return
-  const road = selected.value || artifact.value?.preview.roads[0]
-  if (!road) { error.value = '请先生成并选择道路，再添加摩擦分段'; return }
-  request.value.segments.push({ roadId: road.id, startM: 0, endM: Math.round(road.lengthM * 100) / 100, roadMu: request.value.roadMu })
+  const road = usable.value ? selected.value : undefined
+  if (!road && !external.value) { error.value = '请先生成并选择道路，再添加摩擦分段'; return }
+  if (road && !road.lanes.some(l => l.type === 'driving')) { error.value = '请先选择包含机动车道的路段'; return }
+  const segments = request.value.segments
+  const startM = road ? segments.filter(s => s.roadId === road.id).slice(-1)[0]?.endM ?? 0 : 0
+  if (road && startM >= road.lengthM) { error.value = '该道路最后一段已到终点，请先调整分段范围'; return }
+  segments.push({ roadId: road?.id || '', startM, endM: road?.lengthM ?? 0, roadMu: request.value.roadMu })
 }
-async function store() {
-  if (!usable.value || !artifact.value) return
-  storing.value = true; error.value = ''
-  try {
-    const result = await roadCall<{ storageVerified: boolean }>('/store', { xodr: artifact.value.xodr, road: artifact.value.road })
-    artifact.value.storageVerified = result.storageVerified
-    message.value = '主平台原件已保存并逐字节读回核验。此操作未创建场景或加载引擎。'
-  } catch (e) { error.value = e instanceof Error ? e.message : '原件保存失败，禁止自动重发' }
-  finally { storing.value = false }
+async function download() {
+  const result = await exportRoad()
+  if (!result) return
+  const url = URL.createObjectURL(result.blob), link = document.createElement('a')
+  try { link.href = url; link.download = result.name; link.click() }
+  finally { URL.revokeObjectURL(url) }
 }
-function download(text: string, file: string, type = 'application/xml') {
-  const url = URL.createObjectURL(new Blob([text], { type })), link = document.createElement('a')
-  link.href = url; link.download = file; link.click(); URL.revokeObjectURL(url)
-}
-async function exportRoad() {
-  if (!usable.value || !artifact.value) return
-  storing.value = true; error.value = ''
-  try {
-    const response = await fetch('/api/v1/scene-editor/roads/export', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ xodr: artifact.value.xodr, road: artifact.value.road }),
-    })
-    if (!response.ok) { const result = await response.json(); throw new Error(result.message || '导出校验失败') }
-    download(await response.text(), `道路-${artifact.value.sha256.slice(0, 12)}.xodr`)
-  } catch (e) { error.value = e instanceof Error ? e.message : '道路导出失败' }
-  finally { storing.value = false }
-}
-async function importRoad(event: Event) {
-  const file = (event.target as HTMLInputElement).files?.[0]
+function importRoad(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
   if (!file || !request.value) return
-  if (!file.name.toLowerCase().endsWith('.xodr') || file.size > 2 * 1024 * 1024) {
-    error.value = '请选择不超过 2 MiB 的 OpenDRIVE 原件'; return
-  }
-  if (busy.value) { error.value = '当前生成未结束，请结束后再导入'; return }
-  busy.value = true; error.value = ''; clearTimeout(timer)
-  const key = JSON.stringify(request.value)
-  try {
-    const result = await roadCall<RoadArtifact>('/import', {
-      xodr: await file.text(), roadMu: request.value.roadMu, segments: request.value.segments,
-    })
-    artifact.value = result; appliedKey.value = key
-    selectedRoad.value = result.preview.roads[0]?.id || ''
-    message.value = '外部道路原件已校验。主摩擦及分段须与文件一致；引擎加载未验。'
-  } catch (e) { error.value = e instanceof Error ? e.message : '道路导入失败' }
-  finally { busy.value = false; (event.target as HTMLInputElement).value = '' }
+  external.value = file
+  void generate()
 }
-onMounted(async () => {
-  try {
-    const result = await roadCall<{ templates: RoadTemplate[] }>('/templates')
-    if (disposed) return
-    templates.value = result.templates
-    if (!templates.value.length) throw new Error('未登记道路模板')
-    choose(templates.value[0]!.id)
-  } catch (e) { error.value = e instanceof Error ? e.message : '道路服务不可用' }
-})
-onBeforeUnmount(() => { disposed = true; clearTimeout(timer); controller?.abort() })
+onMounted(loadTemplates)
 </script>
 
 <template>
   <main class="studio">
-    <RoadViewport :preview="artifact?.preview || null" :request="request" :stale="stale"
+    <RoadViewport :preview="artifact?.preview || null" :request="external ? null : request" :stale="stale"
       @resize="resize" @road="selectedRoad = $event" />
     <header class="floating toolbar">
       <a href="/" class="return">〈 场景编辑</a><span class="divider" />
       <h1>道路制作</h1><span class="subtitle">OpenDRIVE 1.6</span>
-      <nav><button @click="settings = true">道路参数</button><button @click="importInput?.click()" :disabled="busy">导入原件</button>
-        <button :disabled="!usable || storing" @click="exportRoad">导出道路</button>
+      <nav><button @click="settings = true">道路参数</button><button @click="importInput?.click()" :disabled="busy || !request">导入原件</button>
+        <button :disabled="!usable || storing" @click="download">导出道路</button>
         <button :disabled="!usable || storing" class="primary" @click="store">保存主平台原件</button></nav>
       <input ref="importInput" type="file" accept=".xodr" hidden @change="importRoad" />
     </header>
     <div class="floating state" role="status"><span class="dot" :class="{ pending: busy || stale }" />
-      <span>{{ busy ? '生成与校验中' : stale ? '参数已变化，当前为上版预览' : artifact ? '几何校验通过' : '尚无道路产物' }}</span>
+      <span>{{ busy ? (external ? '原件校验中' : '生成与校验中') : !artifact ? '尚无道路产物' : stale ? '当前为上版预览，禁止保存' : external ? '外部道路校验通过' : '几何校验通过' }}</span>
       <span v-if="artifact?.sourceToolVersion">{{ artifact.sourceTool }} {{ artifact.sourceToolVersion }}</span>
     </div>
     <aside v-if="artifact" class="floating road-list">
@@ -136,17 +65,20 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(timer); controller?.abort(
       <dl v-if="details && selected"><dt>机动车道</dt><dd>{{ selected.lanes.filter(l => l.type === 'driving').length }} 条</dd>
         <dt>连接路口</dt><dd>{{ selected.junctionId === '-1' ? '普通路段' : selected.junctionId }}</dd>
         <dt>文件摘要</dt><dd class="hash">{{ artifact.sha256 }}</dd>
-        <dt>主平台存储</dt><dd>{{ artifact.storageVerified ? '已读回核验' : '未保存' }}</dd>
+        <dt>主平台存储</dt><dd>{{ stale ? '上版预览' : artifact.storageVerified ? '已读回核验' : '尚未核验' }}</dd>
         <dt>引擎加载</dt><dd>未验</dd></dl>
-      <p>蓝色中心线与圆点为制作辅助。拖动圆点调整模板尺寸，旋转拖动空白，滚轮缩放。</p>
+      <p v-if="external">外部道路按原件预览，几何只读。可在道路参数中核对摩擦分段。</p>
+      <p v-else>蓝色中心线与圆点为制作辅助。拖动圆点调整模板尺寸，旋转拖动空白，滚轮缩放。</p>
     </aside>
-    <footer class="floating status"><span>{{ message }}</span><button v-if="error && request" :disabled="busy" @click="generate">重新生成</button></footer>
-    <div v-if="error" class="failure" role="alert">{{ error }}<button @click="error = ''" aria-label="关闭错误提示">×</button></div>
+    <footer class="floating status"><span>{{ message }}</span><button v-if="stale && request" :disabled="busy" @click="generate">{{ external ? '重新校验' : '重新生成' }}</button></footer>
+    <div v-if="alert" class="failure" role="alert">{{ alert }}<button @click="error = ''; writeError = ''" aria-label="关闭错误提示">×</button></div>
     <div v-if="settings" class="scrim" @click.self="settings = false">
       <section class="config floating" role="dialog" aria-modal="true" aria-labelledby="road-config-title" @keydown.esc="settings = false">
-        <header><div><h2 id="road-config-title">道路参数</h2><p>参数变化后重新生成真实几何并校验，原件保存到主平台。</p></div><button @click="settings = false" aria-label="关闭道路参数">×</button></header>
+        <header><div><h2 id="road-config-title">道路参数</h2><p v-if="external">外部原件仅校验摩擦声明，选择新模板将替换当前预览。</p><p v-else>参数变化后重新生成真实几何并校验，原件保存到主平台。</p></div><button @click="settings = false" aria-label="关闭道路参数">×</button></header>
         <div v-if="request" class="fields">
-          <label class="wide">道路模板<select :value="request.parameters.template" @change="changeTemplate"><option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
+          <p v-if="external" class="note wide">当前原件 · {{ external.name }}</p>
+          <label class="wide">{{ external ? '从模板新建' : '道路模板' }}<select :value="external ? '' : request.parameters.template" @change="changeTemplate"><option v-if="external" disabled value="">保留外部原件</option><option v-for="t in templates" :key="t.id" :value="t.id">{{ t.name }}</option></select></label>
+          <template v-if="!external">
           <label v-if="['straight','curve','merge'].includes(request.parameters.template)">长度（米）<input v-model.number="request.parameters.lengthM" type="number" step="1" min="20" max="2000" /></label>
           <label v-if="['curve','roundabout'].includes(request.parameters.template)">半径（米）<input v-model.number="request.parameters.radiusM" type="number" step="1" min="30" max="1000" /></label>
           <label v-if="['cross','t-junction','roundabout'].includes(request.parameters.template)">进口长度（米）<input v-model.number="request.parameters.approachLengthM" type="number" min="20" max="500" /></label>
@@ -155,23 +87,26 @@ onBeforeUnmount(() => { disposed = true; clearTimeout(timer); controller?.abort(
           <label>路肩宽（米）<input v-model.number="request.parameters.shoulderWidthM" type="number" step="0.1" min="0" max="10" /></label>
           <label>人行道宽（米）<input v-model.number="request.parameters.sidewalkWidthM" type="number" step="0.1" min="0" max="10" /></label>
           <label>道路标线<select v-model="request.parameters.marking"><option value="solid">实线</option><option value="broken">虚线</option><option value="none">无标线</option></select></label>
+          </template>
           <label>默认路面 μ<input v-model.number="request.roadMu" type="number" step="0.05" min="0.1" max="0.9" /></label>
-          <div class="section-head wide"><span>摩擦分段</span><button @click="addSegment" :disabled="!artifact">添加选中路段</button></div>
+          <div class="section-head wide"><span>摩擦分段</span><button @click="addSegment" :disabled="!external && !usable">{{ external && !usable ? '填写原件分段' : '添加选中路段' }}</button></div>
           <div v-for="(s,i) in request.segments" :key="i" class="segment wide">
             <label>道路<input v-model="s.roadId" /></label><label>起点（米）<input v-model.number="s.startM" type="number" /></label>
             <label>终点（米）<input v-model.number="s.endM" type="number" /></label><label>μ<input v-model.number="s.roadMu" type="number" step="0.05" min="0.1" max="0.9" /></label>
             <button @click="request.segments.splice(i,1)" aria-label="删除摩擦分段">×</button>
           </div>
+          <template v-if="!external">
           <div class="section-head wide"><span>信号灯位置（东、北、上，米；航向为度）</span><button @click="request.parameters.signals.push({ x:0,y:0,z:4,yawDeg:0 })">添加位置</button></div>
           <div v-for="(s,i) in request.parameters.signals" :key="i" class="segment wide signal">
             <label>东<input v-model.number="s.x" type="number" /></label><label>北<input v-model.number="s.y" type="number" /></label>
             <label>高<input v-model.number="s.z" type="number" /></label><label>航向<input v-model.number="s.yawDeg" type="number" min="-180" max="180" /></label>
             <button @click="request.parameters.signals.splice(i,1)" aria-label="删除信号灯位置">×</button>
           </div>
-          <p class="note wide">路面 μ 是制作设计值。运行时仅能等效换算轮胎摩擦倍率并逐轮回读；地图物理材质和制动距离标定未验。信号位置记录在道路文件中，灯具 Actor 由资产与场景编排阶段接入。</p>
+          </template>
+          <p class="note wide">路面 μ 是制作设计值。运行时仅能等效换算轮胎摩擦倍率并逐轮回读。地图物理材质和制动距离标定未验。信号位置记录在道路文件中，灯具由资产与场景编排阶段接入。</p>
         </div>
         <p v-else class="empty">{{ error || '正在读取模板…' }}</p>
-        <footer><span>{{ activeTemplate?.name || '' }} · {{ busy ? '正在生成…' : '修改后自动生成' }}</span><button class="primary" @click="settings = false">查看路网</button></footer>
+        <footer><span>{{ external ? '外部原件' : activeTemplate?.name || '' }} · {{ busy ? '正在校验…' : external ? '修改后自动核对' : '修改后自动生成' }}</span><button class="primary" @click="settings = false">查看路网</button></footer>
       </section>
     </div>
   </main>

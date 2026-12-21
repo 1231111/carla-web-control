@@ -7,11 +7,17 @@ COPY web/ ./
 ARG VITE_PLATFORM_WEB_URL
 RUN npm run build
 
-FROM python:3.12-slim
+FROM python:3.12-slim-bookworm
 WORKDIR /editor/api
+COPY --from=build /usr/local/bin/node /usr/local/bin/node
+# Same Debian release as the Node build stage; no global npm runtime install.
+COPY --from=build /usr/lib/*-linux-gnu/libstdc++.so.6* /usr/local/lib/
+COPY --from=build /usr/lib/*-linux-gnu/libgcc_s.so.1 /usr/local/lib/
+RUN ldconfig
 COPY api/requirements.lock ./
 RUN python -m pip install --no-cache-dir -r requirements.lock && python -m pip check
 COPY api/app/ app/
+COPY tools/roadgen/ /editor/tools/roadgen/
 COPY --from=build /editor/web/dist/ /editor/web/dist/
 ENV SCENE_EDITOR_STATIC_DIR=/editor/web/dist
 USER 65534:65534

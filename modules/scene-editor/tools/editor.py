@@ -107,8 +107,10 @@ def files(kind):
     else:
         names.update(SOURCE)
         trees.update({"web/src": {".vue", ".ts", ".css"}, "web/public": ASSETS,
-                      "tools": {".py", ".cjs", ".json"}, "tests": {".py", ".mjs", ".ts", ".md"}})
-        for pattern in ("api/test_*.py", "api/README.md", "web/README.md", "web/.gitignore"):
+                      "tests": {".py", ".mjs", ".ts", ".md"}})
+        # Nested tool bundles are explicit in COMMON. Never collect an
+        # arbitrary executable or dependency from a local tool installation.
+        for pattern in ("tools/*.py", "api/test_*.py", "api/README.md", "web/README.md", "web/.gitignore"):
             names.update(path.relative_to(ROOT).as_posix() for path in ROOT.glob(pattern))
     for folder, suffixes in trees.items():
         for path in (ROOT / folder).rglob("*"):

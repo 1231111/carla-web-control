@@ -27,3 +27,5 @@
 阶段 1 兼容接线补登记：api/app/main.py；tools/publish-contract.py；contracts/platform-v1.manifest.json；主平台 app/authoring_schema_v1.py、authoring_document_v1.py、authoring_access.py、main.py、execution_preflight.py、scene_models.py；test_authoring_contract.py；release.json；根 .gitattributes。原因是平台须独立验证完整契约、持久化并原子拒绝过期写入，防止模块只能保存在档案而丢字段；运行入口禁止未接入编排被旧投影冒充执行。发布快照由唯一模块契约机械生成且逐摘要校验，人工不双写逻辑。未修改原生冻结/租约/动力学实现。
 
 生产验收始终 false，CARLA 1.0/UE5.8 与 0.9.16 的兼容分别取证。世界写者、租约、身份、代次、停止与清理规则继续生效。
+
+阶段 2 页面/交付补登记：web/src/roadRendering.ts、roadRendering.test.ts、RoadStudio.vue、RoadViewport.vue、roads.ts、roads.test.ts；api/app/main.py、site.py、test_site.py；tools/editor.py、tests/test_editor_tools.py；deploy/Dockerfile、docker-compose.yml；README.md。用于真实几何预览、导入字节保真、异步回执与当前产物严格关联、模板/外部原件模式分离及工具源码进入两类制品。最终截图来自隔离真实模块服务和实际 roadgen 产物，不连接现场 CARLA。

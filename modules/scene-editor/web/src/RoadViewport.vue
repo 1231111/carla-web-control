@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { geometryBounds, meshStrip, type RoadPreviewData, type RoadRequest } from './roads'
+import { brokenMarking } from './roadRendering'
 
 const props = defineProps<{ preview: RoadPreviewData | null; request: RoadRequest | null; stale: boolean }>()
 const emit = defineEmits<{ resize: [handle: 'length' | 'radius' | 'approach', value: number]; road: [id: string] }>()
@@ -11,8 +12,11 @@ const error = ref('')
 const fps = ref(0)
 let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene, camera: THREE.PerspectiveCamera
 let controls: OrbitControls, geometryRoot: THREE.Group, handleRoot: THREE.Group
+let lastTemplate = '', asphalt: THREE.Texture, normal: THREE.Texture, concrete: THREE.Texture
 let resize: ResizeObserver, frame = 0, fitted = false, previous = 0, count = 0
 let dragging: 'length' | 'radius' | 'approach' | null = null
+let downX = 0, downY = 0
+const dragStart = new THREE.Vector3()
 const ray = new THREE.Raycaster(), pointer = new THREE.Vector2(), plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0)
 const hit = new THREE.Vector3()
 
@@ -51,9 +55,14 @@ function rebuild() {
       if (lane.leftEdge.length < 2) continue
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.BufferAttribute(meshStrip(lane.leftEdge, lane.rightEdge, lane.type === 'sidewalk' ? .12 : .01), 3))
-      geometry.computeVertexNormals()
+      const positions = geometry.getAttribute('position')
+      const uv = new Float32Array(positions.count * 2)
+      for (let i = 0; i < positions.count; i++) { uv[i * 2] = positions.getX(i) / 6; uv[i * 2 + 1] = positions.getZ(i) / 6 }
+      geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geometry.computeVertexNormals()
       const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({
-        color: lane.type === 'sidewalk' ? 0x8d928e : lane.type === 'shoulder' ? 0x626764 : 0x303638,
+        color: lane.type === 'sidewalk' ? 0xe0e2df : lane.type === 'shoulder' ? 0x969c98 : 0x899392,
+        map: lane.type === 'sidewalk' ? concrete : asphalt,
+        normalMap: lane.type === 'driving' ? normal : null,
         roughness: .95, metalness: 0, side: THREE.DoubleSide,
       }))
       mesh.userData.roadId = road.id; geometryRoot.add(mesh)
@@ -65,16 +74,9 @@ function rebuild() {
             return [p[0] + dx / d * .10, p[1] + dy / d * .10] as [number, number]
           })
           if (lane.marking === 'broken') {
-            let distance = 0
-            for (let i = 0; i < edge.length - 1; i++) {
-              const a = edge[i]!, b = edge[i + 1]!, length = Math.hypot(b[0] - a[0], b[1] - a[1])
-              if (Math.floor(distance / 3) % 2 === 0) {
-                const g = new THREE.BufferGeometry()
-                g.setAttribute('position', new THREE.BufferAttribute(meshStrip([a, b], [inner[i]!, inner[i + 1]!], .025), 3))
-                geometryRoot.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe8e8de, side: THREE.DoubleSide })))
-              }
-              distance += length
-            }
+            const g = new THREE.BufferGeometry()
+            g.setAttribute('position', new THREE.BufferAttribute(brokenMarking(edge, inner), 3))
+            geometryRoot.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xe8e8de, side: THREE.DoubleSide })))
           } else {
             const g = new THREE.BufferGeometry()
             g.setAttribute('position', new THREE.BufferAttribute(meshStrip(edge, inner, .025), 3))
@@ -100,7 +102,8 @@ function rebuild() {
       handle('approach', gap + (p.approachLengthM || 0), 0, size)
     }
   }
-  if (!fitted) fit()
+  const template = props.request?.parameters.template || 'import'
+  if (!props.stale && (!fitted || lastTemplate !== template)) { fit(); lastTemplate = template }
 }
 function locate(event: PointerEvent) {
   const rect = host.value!.getBoundingClientRect()
@@ -112,6 +115,9 @@ function down(event: PointerEvent) {
   locate(event)
   const selected = ray.intersectObjects(handleRoot.children)[0]
   if (selected && !props.stale) {
+    plane.constant = -.35
+    if (!ray.ray.intersectPlane(plane, dragStart)) return
+    downX = event.clientX; downY = event.clientY
     dragging = selected.object.userData.handle; controls.enabled = false
     renderer.domElement.setPointerCapture(event.pointerId)
     return
@@ -125,14 +131,16 @@ function up(event: PointerEvent) {
   const kind = dragging, p = props.request.parameters
   dragging = null; controls.enabled = true
   renderer!.domElement.releasePointerCapture(event.pointerId)
+  if (Math.hypot(event.clientX - downX, event.clientY - downY) < 4) return
   if (!ray.ray.intersectPlane(plane, hit)) return
-  let value = hit.x * 2
-  if (kind === 'radius') value = -hit.z
-  if (p.template === 'curve' && kind === 'length') value = (p.radiusM || 1) * Math.atan2(hit.x, (p.radiusM || 1) + hit.z)
-  if (kind === 'approach') {
-    const half = p.lanesPerDirection * p.laneWidthM + (p.shoulderWidthM || 0) + (p.sidewalkWidthM || 0)
-    value = hit.x - (p.template === 'roundabout' ? (p.radiusM || 0) + half + 7 : half + 8)
+  let value = (p.lengthM || 0) + (hit.x - dragStart.x) * 2
+  if (kind === 'radius') value = (p.radiusM || 0) - hit.z + dragStart.z
+  if (p.template === 'curve' && kind === 'length') {
+    const radius = p.radiusM || 1
+    const delta = Math.atan2(hit.x, radius + hit.z) - Math.atan2(dragStart.x, radius + dragStart.z)
+    value = (p.lengthM || 0) + radius * Math.atan2(Math.sin(delta), Math.cos(delta))
   }
+  if (kind === 'approach') value = (p.approachLengthM || 0) + hit.x - dragStart.x
   emit('resize', kind, value)
 }
 function cancelled() { dragging = null; if (controls) controls.enabled = true }
@@ -142,6 +150,14 @@ onMounted(() => {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false })
     renderer.setPixelRatio(window.devicePixelRatio)
     renderer.outputColorSpace = THREE.SRGBColorSpace
+    const loader = new THREE.TextureLoader()
+    asphalt = loader.load('/textures/clean_asphalt_diff_1k.jpg'); asphalt.colorSpace = THREE.SRGBColorSpace
+    normal = loader.load('/textures/clean_asphalt_nor_gl_1k.jpg')
+    concrete = loader.load('/textures/concrete_pavement_diff_1k.jpg'); concrete.colorSpace = THREE.SRGBColorSpace
+    for (const texture of [asphalt, normal, concrete]) {
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping
+      texture.anisotropy = renderer.capabilities.getMaxAnisotropy()
+    }
     host.value!.appendChild(renderer.domElement)
     camera = new THREE.PerspectiveCamera(45, 1, .05, 10000); camera.position.set(60, 100, 100)
     controls = new OrbitControls(camera, renderer.domElement); controls.target.set(0, 0, 0)
@@ -171,6 +187,7 @@ onBeforeUnmount(() => {
   if (geometryRoot) clear(geometryRoot); if (handleRoot) clear(handleRoot)
   scene?.traverse(o => { const g = (o as THREE.Mesh).geometry; if (g) g.dispose() })
   renderer?.dispose(); renderer?.domElement.remove(); renderer = undefined
+  for (const texture of [asphalt, normal, concrete]) texture?.dispose()
 })
 defineExpose({ fit })
 </script>

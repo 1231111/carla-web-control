@@ -26,6 +26,8 @@ class EditorToolTests(unittest.TestCase):
             "web/dist/assets/index.css", "web/dist/assets/index.js", "web/public/models/suv/LICENSE",
             "web/dist/models/suv/LICENSE", "web/node_modules/hidden.js", "web/dist-isolated/index.html",
             "web/.env", "api/.env", "api/app/__pycache__/hidden.pyc", "api/app/credentials.key",
+            "tools/roadgen/node_modules/foreign/example.py", "tools/roadgen/local.json",
+            "tools/roadgen/wheel/untrusted.whl", "tools/roadgen/unknown.py",
         )):
             target = self.module / name
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -40,6 +42,13 @@ class EditorToolTests(unittest.TestCase):
         editor.package(argparse.Namespace(kind=kind, output=path))
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         editor.verify_archive(path, digest)
+        with zipfile.ZipFile(path) as package:
+            self.assertEqual(
+                {name for name in package.namelist() if name.startswith("tools/roadgen/")},
+                {"tools/roadgen/" + name for name in (
+                    "generate.py", "install.py", "package.json", "package-lock.json",
+                    "runner.cjs", "upstream-lock.json")},
+            )
         return path, digest
 
     def test_source_reproducible_and_self_contained(self):
