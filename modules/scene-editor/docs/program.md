@@ -1,0 +1,27 @@
+# 真实场景编辑实施计划
+
+依据用户任务书 SHA256 a4e8331b7e041a08c48fbdb648d2727c92679b34dcb68ca5987c649d1b52a217。阶段 0–8 依次验收，自验通过继续。用户已授权逐阶段本地提交，最终先拉取合并再推送。Blender 选用经官方摘要核验的 4.5.18 LTS Windows 便携版，使用现有已授权车辆及许可证可核验的真实小样，不采用卡通占位资产。
+
+## 阶段 0 基线
+
+当前已提交基线 56db896 含此前独立模块改造。20 项 Web 测试、24 项 Python/工具测试、类型检查与构建全部通过，0 跳过。主平台 1151 项中 1148 通过、3 个既有失败，分别为 router.test.ts 两项 business-loop 菜单断言及 provenance.test.ts 的 CRLF 固定摘要。场景模块启动、独立包安装、构建和静态页面已在主仓外实际验证，见 isolation-verification.md。原始日志存于本轮证据目录，报告须引用摘要。不会修改既有失败断言或时间限制。
+
+## 分阶段范围
+
+| 阶段 | 目标和允许范围 | 判定 |
+|---|---|---|
+| 0 | docs/program.md、阶段证据、规格与进度登记 | 独立安装/构建/启动可复现，基线失败有清单 |
+| 1 | api/app/documents.py、schemas.py、document_routes.py，contracts/*、对应测试；主平台 scene_models.py、native_scene_models.py 与必要的 authoring envelope 兼容测试 | 版本契约、严格中文校验、无损旧格式迁移、唯一平台存储并读回 |
+| 2 | api/app/roadgen_*、tools/roadgen_*、六模板、XODR XSD、Web 道路预览数据及测试 | 六模板、左转、几何/车道/路口/摩擦完整，篡改拒绝，S1 inspect 准入 |
+| 3 | api/app/assets*、contracts/assets*、Web 资产列表与模型预览、资产测试 | 真实来源和许可、版本、引用删除保护、缺失拒绝 |
+| 4 | tools/blender*、api/app/blender*、小样清单和测试 | 1车/1行人/1灯的实际无头导出和校验，缺件拒绝 |
+| 5 | web/src 场景文档、路网/模型画布、属性与行为编排及测试 | 保存重开字段一致、撤销重做、100 Actor 实测 |
+| 6 | api/app/pipeline.py、validation/export*、工具配置、Web 状态和测试 | XOSC1.0、esmini实际输出、XODR/XOSC复读一致 |
+| 7 | 模块运行适配及验证脚本；主平台/仿真服务新增独立 authoring 导入契约及必要运行接线 | 离线全过、脚本逐项PASS/FAIL，真机未跑明确未验 |
+| 8 | Web 产品化、模块打包工具、部署与流程图说明、报告 | 中文、可用、截图、独立包及回滚、无新增失败 |
+
+阶段 1 使用结构化的可选场景制作文档封套，不能将 JSON 隐藏在描述字段。原平台场景库仍是唯一权威源，历史版本不重写，原生场景保持其冻结和只读约束。对主平台任何模型扩展先写契约及测试，版本和内容摘要显式保存，不伪造已加载地图。阶段 3 资产与原件索引也通过主平台现有资源/文件接口扩展，禁止另建权威场景库。
+
+所有阶段仅允许上述功能直接相关文件和 PRODUCT_SPEC.md、docs/progress.md、docs/assumptions.md、docs/requirements-matrix.md。新增准确文件列表在每阶段报告登记，超出预期先说明理由。运行工具和新大型二进制位于模块之外，不进 Git。已有受版本管理素材迁移保留 blob 和许可，不重复制造来源。
+
+生产验收始终 false，CARLA 1.0/UE5.8 与 0.9.16 的兼容分别取证。世界写者、租约、身份、代次、停止与清理规则继续生效。
