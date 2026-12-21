@@ -16,7 +16,7 @@
 ## 每个工程交付什么
 
 - `main.py` 仅加载本服务。每个工程单独维护业务源码、`config/service.env.example`、`requirements.txt` 和 `release.json`。云控和平台沿用各自原有的业务包及测试布局。
-- `release.json` 逐文件列出该工程必需的源码、模型和配置样例，并声明允许随包带走的公共库。源码位置见 [cluster_runtime](../cluster_runtime/)。各角色独立携带需要的版本，无需在服务器之间共享代码盘。
+- `release.json` 逐文件列出该工程必需的源码、模型和配置样例，并声明允许随包带走的公共库。源码位置见 [cluster_runtime](../cluster_runtime/)。各角色独立携带需要的版本，无需在服务器之间共享代码盘。`clusterRuntime` 戳记记录随包公共库的契约版本与逐模块 SHA-256，打包器校验戳记与源码一致，改动公共库后须用 `package_service.cluster_runtime_stamp(shared)` 重新生成戳记，否则打包拒绝。服务间请求带 `X-AW-Cluster-Version` 头，版本不一致的调用被拒绝，独立升级时先核对各机戳记。
 - 同一台设备上的多个服务也分别安装到自己的目录，分别管理版本、虚拟环境、账号、配置和凭据。每个服务只读自己的配置。跨机业务只通过鉴权网络接口通信。
 
 例如，单独交付仿真网关时，在仓库根执行下方命令。

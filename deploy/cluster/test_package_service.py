@@ -110,6 +110,21 @@ if "bootstrap" in sys.modules:
             with self.subTest(value=value), self.assertRaises(ValueError):
                 package.release_inputs(role, root=self.tmp)
 
+    def test_stale_cluster_runtime_stamp_is_refused(self):
+        for role in package.PROJECTS:
+            spec = json.loads((package.ROOT / "services" / package.PROJECTS[role][1]
+                               / "release.json").read_text(encoding="utf8"))
+            self.assertEqual(spec["clusterRuntime"],
+                             package.cluster_runtime_stamp(spec["shared"]), role)
+        directory = self.tmp / "services/replay-service"
+        shutil.copytree(package.ROOT / "services/replay-service", directory)
+        shutil.copytree(package.ROOT / "cluster_runtime", self.tmp / "cluster_runtime")
+        spec = json.loads((directory / "release.json").read_text(encoding="utf8"))
+        spec["clusterRuntime"]["sha256"]["transport"] = "0" * 64
+        (directory / "release.json").write_text(json.dumps(spec))
+        with self.assertRaisesRegex(ValueError, "Stale clusterRuntime stamp"):
+            package.release_inputs("replay", root=self.tmp)
+
     def test_reproducible_zip_and_interrupted_replace_preserves_previous_release(self):
         path = self.tmp / "service.zip"
         package.build_package("algorithm-runtime", path)

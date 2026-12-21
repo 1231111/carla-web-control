@@ -3,6 +3,10 @@
   "host": "S1",
   "entry": "main.py",
   "shared": [],
+  "clusterRuntime": {
+    "version": null,
+    "sha256": {}
+  },
   "files": [
     "DEPLOY.md",
     "app/__init__.py",

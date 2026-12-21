@@ -15,6 +15,7 @@ import uuid
 
 
 VERSION = "aw-hil.cluster/1"
+VERSION_HEADER = "X-AW-Cluster-Version"
 
 
 def _unique(items):
@@ -117,6 +118,7 @@ class Endpoint:
                 conn.sock.settimeout(remaining)
 
         request_headers = {"Content-Type": "application/json", **(headers or {}),
+                           VERSION_HEADER: VERSION,
                            "Authorization": "Bearer " + self._token, "Accept": accept}
         try:
             bound()
@@ -174,6 +176,7 @@ class Endpoint:
             valid_identity = False
         if (info.get("service") != service or info.get("ready") is not True
                 or not valid_identity or info.get("productionAccepted") is not False
+                or info.get("contractVersion", VERSION) != VERSION
                 or not isinstance(info.get("contractVersions"), list) or VERSION not in info["contractVersions"]):
             self.close()
             raise ServiceUnavailable("Service role, readiness or version mismatch")
@@ -208,6 +211,8 @@ def service_app(service, token, *, ready=None, read_token=None):
                                                             "x-client-cert", "x-ssl-client-cert"}
                 for name in request.headers)):
             return JSONResponse({"error": "direct_tls_required"}, 403)
+        if request.headers.getlist(VERSION_HEADER.lower()) != [VERSION]:
+            return JSONResponse({"error": "contract_version_mismatch"}, 400)
         path = request.url.path
         credentials = request.headers.getlist("authorization")
         value = credentials[0].encode("latin1") if len(credentials) == 1 else b""
@@ -241,7 +246,8 @@ def service_app(service, token, *, ready=None, read_token=None):
             available = ready is None or await run_in_threadpool(ready) is True
         except (OSError, ValueError):
             available = False
-        return JSONResponse({"service": service, "instanceId": instance, "contractVersions": [VERSION],
+        return JSONResponse({"service": service, "instanceId": instance, "contractVersion": VERSION,
+                             "contractVersions": [VERSION],
                              "features": [service], "limits": {"requests": 12}, "configRevision": "1",
                              "ready": available, "productionAccepted": False}, 200 if available else 503)
     return app
