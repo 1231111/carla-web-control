@@ -1,7 +1,8 @@
 """Focused LiDAR wire-format tests, without starting CARLA/app worker threads.
 
-bootstrap starts a worker at import time, so execute only its actual LiDAR
-functions from the parsed module. The test namespace supplies an isolated
+bootstrap starts a worker at import time, so execute only the actual LiDAR
+functions parsed from lidar_processing (decode/sweep/callback) and bootstrap
+(points endpoint). The test namespace supplies an isolated
 cache and the endpoint decorator; no service or engine is contacted.
 """
 from __future__ import annotations
@@ -26,25 +27,27 @@ from infrastructure.serialized_json import json_response
 
 
 def load_lidar_functions():
-    source = (Path(__file__).resolve().parents[1] / "bootstrap.py")
-    module = ast.parse(source.read_text(encoding="utf-8-sig"), filename=str(source))
+    root = Path(__file__).resolve().parents[1]
+    source = root / "bootstrap.py"
     selected = []
-    for node in module.body:
-        if isinstance(node, ast.Assign) and any(
-            isinstance(target, ast.Name) and target.id in {"LIDAR_MAX_POINTS", "LIDAR_SWEEP_DEFAULT_PERIOD",
-                                                          "LIDAR_WIRE_POINTS", "LIDAR_AZIMUTH_BINS",
-                                                          "LIDAR_SWEEP_MAX_WINDOWS"}
-            for target in node.targets
-        ):
-            selected.append(node)
-        if isinstance(node, ast.FunctionDef) and node.name in {
-            "accumulate_lidar_slice", "decode_lidar_frame", "lidar_pose_matrix",
-            "lidar_measurement_metadata", "lidar_callback", "merge_lidar_slices",
-            "lidar_points", "lidar_rotation_frequency", "invalidate_lidar_source", "lidar_source_matches",
-            "sample_lidar_sweep", "lidar_azimuth_bins", "merge_lidar_sweep_histogram",
-            "lidar_even_indices", "lidar_points_response",
-        }:
-            selected.append(node)
+    for path in (root / "infrastructure/carla/lidar_processing.py", source):
+        module = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+        for node in module.body:
+            if isinstance(node, ast.Assign) and any(
+                isinstance(target, ast.Name) and target.id in {"LIDAR_MAX_POINTS", "LIDAR_SWEEP_DEFAULT_PERIOD",
+                                                              "LIDAR_WIRE_POINTS", "LIDAR_AZIMUTH_BINS",
+                                                              "LIDAR_SWEEP_MAX_WINDOWS"}
+                for target in node.targets
+            ):
+                selected.append(node)
+            if isinstance(node, ast.FunctionDef) and node.name in {
+                "accumulate_lidar_slice", "decode_lidar_frame", "lidar_pose_matrix",
+                "lidar_measurement_metadata", "lidar_callback", "merge_lidar_slices",
+                "lidar_points", "lidar_rotation_frequency", "invalidate_lidar_source", "lidar_source_matches",
+                "sample_lidar_sweep", "lidar_azimuth_bins", "merge_lidar_sweep_histogram",
+                "lidar_even_indices", "lidar_points_response",
+            }:
+                selected.append(node)
     failures = []
     namespace = {
         "array": array, "sys": sys, "math": math, "time": time,

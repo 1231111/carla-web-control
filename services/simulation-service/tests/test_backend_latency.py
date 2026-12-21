@@ -112,7 +112,7 @@ class BackendLatencyTests(unittest.TestCase):
 
     def test_production_fast_collector_avoids_world_details_and_validates_identity(self):
         ns, ego, _, world, _ = namespace()
-        tree = ast.parse((Path(__file__).resolve().parents[1] / "bootstrap.py").read_text(encoding='utf-8-sig'))
+        tree = ast.parse((Path(__file__).resolve().parents[1] / "infrastructure/carla/snapshots.py").read_text(encoding='utf-8-sig'))
         node = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'fast_vehicle_snapshot')
         calls = []
         def health(runtime, frame, *, include_sensors, expected_world):

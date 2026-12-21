@@ -26,8 +26,11 @@ def pose(x=0, y=0, z=0, pitch=0, yaw=0, roll=0):
 
 
 def load_functions(namespace):
-    path = (Path(__file__).resolve().parents[1] / "bootstrap.py")
-    tree = ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))
+    root = Path(__file__).resolve().parents[1]
+    path = root / "bootstrap.py"
+    trees = [ast.parse((root / "infrastructure/carla/snapshots.py").read_text(encoding="utf-8-sig")),
+             ast.parse(path.read_text(encoding="utf-8-sig"), filename=str(path))]
+    tree = ast.Module(body=[node for t in trees for node in t.body], type_ignores=[])
     names = {"actor_snapshot", "truth_frame_snapshot", "truth_frame_metadata", "truth_actor_snapshot",
              "camera_geometry_snapshot", "actor_box_geometry", "actor_box_size", "detection_snapshot",
              "status_snapshot", "realtime_status_snapshot", "lidar_road_geometry", "safety_status",
