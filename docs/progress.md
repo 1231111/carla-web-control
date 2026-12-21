@@ -1857,4 +1857,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 ## 2026-12-21 · 真实场景制作阶段 2
 
 - 以外部锁定的 roadgen/Pyodide 和 ASAM XSD 实现六模板道路制作、OpenDRIVE 1.7→受限 1.6 转换、真实结构/拓扑/摩擦/曲率校验、外部原件导入、主平台逐字节读回保存和道路几何 Web 页面。道路服务仍无第二道路库，生成/导入不直接宣称已保存或已加载引擎。
-- 真实联合测试 84 项、Web 23 项、类型检查和构建通过，0 跳过。六模板独立实跑通过；CARLA 真机加载及摩擦生效仍未验。详见[阶段报告](../modules/scene-editor/docs/stage2.md)，productionAccepted=false。
+- 收敛后 API/工具 94 项、Web 38 项、类型检查与构建通过，0 跳过；六模板独立实跑通过，CARLA 真机加载及摩擦生效仍未验。详见[阶段报告](../modules/scene-editor/docs/stage2.md)，productionAccepted=false。
+
+## 2026-12-21 · 真实场景制作阶段 3
+
+- 资产登记复用主平台唯一 resources 存储，新增 ActorAsset/1 专用版本接口和独立 content-addressed GLB 原件存储。通用资源路由禁止旁路 actor-asset，当前/历史场景静态对象引用参与删除保护。
+- 新增中文资产库页面，真实 GLB 只读预览与许可/来源/物理只读详情。平台资产测试 3 项、场景模块 95 项 API/工具和 41 项 Web 测试通过；Blender 流水线与 CARLA 生成仍未接入。详见[阶段报告](../modules/scene-editor/docs/stage3.md)，productionAccepted=false。

@@ -61,6 +61,8 @@ from .authoring_access import (is_authored, require_authoring_match, check_autho
                                authoring_fields, require_explicit_author)
 from .storage import JsonFileScenarioStorage
 from .standard_scene_files import create_standard_scene_router
+from .actor_assets import ActorAssetRegistry, create_actor_asset_router, ASSET_RESOURCE_TYPE
+from .actor_asset_files import ActorAssetFileStore
 from .replay_store import (
     JsonFileReplayStore, replay_summary,
 )
@@ -872,6 +874,58 @@ from .resource_validation import (
 resource_validation.bind(_table_provider=lambda name: globals()[name],
                          _load_management=_load_management)
 _load_management()
+
+
+def _actor_asset_references(asset_id: str) -> list[dict]:
+    """Scan current and immutable authored scenario documents plus existing refs."""
+    refs = list(_resource_references(asset_id))
+    seen = {(row.get("type"), row.get("id"), row.get("version")) for row in refs}
+    for scenario_id, scenario in scenarios.items():
+        snapshots = [scenario.get("snapshot")] + [
+            row.get("snapshot") for row in scenario_versions.get(scenario_id, [])]
+        for snapshot in snapshots:
+            document = (((snapshot or {}).get("metadata") or {})
+                        .get("authoringDocument") or {}).get("document")
+            actors = (document or {}).get("actors") if isinstance(document, dict) else []
+            for actor in actors or []:
+                if isinstance(actor, dict) and actor.get("assetId") == asset_id:
+                    key = ("scenario-asset", scenario_id, (snapshot or {}).get("sceneId"))
+                    if key not in seen:
+                        refs.append({"type": key[0], "id": scenario_id,
+                                     "version": (snapshot or {}).get("sceneId"),
+                                     "name": scenario.get("name")})
+                        seen.add(key)
+    return refs
+
+
+def _persist_actor_asset(record: dict, previous: dict | None) -> None:
+    """Persist first, update the sole in-memory resources table, rollback on error."""
+    old = resources.get(record["id"])
+    try:
+        resources[record["id"]] = record
+        management_store.save("resources", record)
+    except OSError as exc:
+        if old is None: resources.pop(record["id"], None)
+        else: resources[record["id"]] = old
+        raise HTTPException(500, f"failed to persist actor asset: {exc}") from exc
+
+
+_actor_asset_store = ActorAssetFileStore(
+    os.environ.get("AW_HIL_ACTOR_ASSET_DIR", str(management_store.base_dir / "actor-asset-files")))
+_actor_asset_registry = ActorAssetRegistry(resources, _persist_actor_asset,
+                                           _actor_asset_references, _actor_asset_store)
+
+
+def _actor_asset_auth(request: Request, action: str):
+    # Unlike legacy single-user management, actor assets never fall back to admin.
+    user_id = request.headers.get("X-AW-User")
+    if not user_id or user_id not in users:
+        raise HTTPException(401, "资产接口需要经可信入口注入的用户身份")
+    if action == "read": return users[user_id]
+    return _require_perm(request, "delete" if action == "delete" else "write")
+
+
+app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth))
 
 # --- test-task Run aggregation ----------------------------------------------
 
@@ -3271,7 +3325,7 @@ async def resources_monitoring():
 
 @app.get("/api/v1/resources")
 async def list_resources(type: str | None = Query(None)):
-    out = list(resources.values())
+    out = [r for r in resources.values() if r.get("type") != ASSET_RESOURCE_TYPE]
     if type is not None:
         out = [r for r in out if r.get("type") == type]
     return ok({"resources": out})
@@ -3280,6 +3334,8 @@ async def list_resources(type: str | None = Query(None)):
 @app.post("/api/v1/resources")
 async def create_resource(request: Request, body: ResourceCreate):
     actor = _require_perm(request, "write")
+    if body.type == ASSET_RESOURCE_TYPE:
+        return err(409, "actor-asset 必须通过专用资产接口登记")
     if body.type not in RESOURCE_TYPES:
         return err(400, f"type: must be one of {', '.join(RESOURCE_TYPES)}")
     config = body.config or {}
@@ -3304,6 +3360,8 @@ async def get_resource(resource_id: str):
     rec = resources.get(resource_id)
     if not rec:
         raise HTTPException(404, f"resource {resource_id} not found")
+    if rec.get("type") == ASSET_RESOURCE_TYPE:
+        raise HTTPException(404, "actor-asset 只能通过专用资产接口读取")
     refs = _resource_references(resource_id)
     return ok({**rec, "referenceCount": len(refs), "referencedBy": refs})
 
@@ -3313,6 +3371,8 @@ async def export_resource(resource_id: str):
     rec = resources.get(resource_id)
     if not rec:
         raise HTTPException(404, f"resource {resource_id} not found")
+    if rec.get("type") == ASSET_RESOURCE_TYPE:
+        raise HTTPException(404, "actor-asset 只能通过专用资产接口导出")
     payload = {"format": "aw-hil-resource-export", "formatVersion": 1,
                "exportedAt": _now(), "resource": rec}
     filename = re.sub(r"[^A-Za-z0-9_.-]+", "_", rec.get("name") or resource_id) + ".json"
@@ -3337,6 +3397,8 @@ async def import_resource(request: Request, body: dict):
         "createdAt", "updatedAt", "capabilities"})
     if unknown:
         return err(400, "invalid import: unknown field(s) " + ", ".join(unknown))
+    if inner.get("type") == ASSET_RESOURCE_TYPE:
+        return err(409, "actor-asset 必须通过专用资产接口导入")
     if inner.get("type") not in RESOURCE_TYPES:
         return err(400, f"type: must be one of {', '.join(RESOURCE_TYPES)}")
     if inner.get("name") is not None and not isinstance(inner["name"], str):
@@ -3366,6 +3428,8 @@ async def update_resource(request: Request, resource_id: str, body: ResourceUpda
     rec = resources.get(resource_id)
     if not rec:
         raise HTTPException(404, f"resource {resource_id} not found")
+    if rec.get("type") == ASSET_RESOURCE_TYPE:
+        return err(409, "actor-asset 只能通过专用资产接口更新")
     if body.config is not None:
         issues = _validate_resource_config(rec["type"], body.config)
         if issues:
@@ -3407,6 +3471,8 @@ async def delete_resource(request: Request, resource_id: str):
     rec = resources.get(resource_id)
     if not rec:
         raise HTTPException(404, f"resource {resource_id} not found")
+    if rec.get("type") == ASSET_RESOURCE_TYPE:
+        return err(409, "actor-asset 只能通过专用资产接口退役")
     refs = _resource_references(resource_id)
     if refs:
         return err(400, f"resource is referenced by {len(refs)} item(s): "

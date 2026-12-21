@@ -1,0 +1,8 @@
+test_contract_requires_license_and_vehicle_read_only_fields (test_actor_assets.TestActorAssets.test_contract_requires_license_and_vehicle_read_only_fields) ... ok
+test_glb_is_self_contained_and_hash_store_is_atomic (test_actor_assets.TestActorAssets.test_glb_is_self_contained_and_hash_store_is_atomic) ... ok
+test_registry_versions_and_reference_retirement (test_actor_assets.TestActorAssets.test_registry_versions_and_reference_retirement) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.017s
+
+OK
