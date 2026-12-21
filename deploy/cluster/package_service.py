@@ -30,7 +30,8 @@ PROJECTS = {
 SERVICES = (*PROJECTS, "workstation")
 _SHARED = {"camera_profiles", "camera_geometry", "camera_ipc", "camera_wire",
            "__init__", "transport", "raw_contracts", "raw", "data_http", "packet_files",
-           "archive_reader", "braking_contract", "braking_policy"}
+           "archive_reader", "braking_contract", "braking_policy",
+           "frame_channel_pb2", "frame_channel_pb2_grpc", "grpc_frame"}
 _PUBLIC = """
     backgrounds/factory-assembly.jpg.b64 backgrounds/factory-panorama.jpg.b64 backgrounds/SOURCE.md
     contracts/aw-hil-braking-1.0.schema.json contracts/brake-trial.worker.mjs contracts/brake-wasm.mjs

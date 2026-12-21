@@ -29,6 +29,7 @@ else:
     from infrastructure.camera_process import CameraProcess
 
 from cluster_runtime.camera_profiles import get_model_profile, validate_intra_op_threads
+from cluster_runtime.grpc_frame import start_algorithm_server_from_env
 from cluster_runtime.transport import serve, service_app, token_from_env
 
 
@@ -46,4 +47,5 @@ def create_app(token):
 
 
 if __name__ == "__main__":
+    start_algorithm_server_from_env()
     serve(create_app(token_from_env("AW_HIL_ALGORITHM_TOKEN_FILE")), default_port=18101)

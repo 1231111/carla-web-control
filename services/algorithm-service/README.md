@@ -44,3 +44,7 @@ I1 提供相机目标检测和已绑定 Run 的制动建议。相机检测使用
 `api/braking.py` 负责收包限制和错误响应，`application/inference/braking.py` 验证输入、绑定和输出，`domain/control/braking.py` 根据强制停车、信号灯及参与者危险程度裁决制动请求。纯协议和判据由共享的 `cluster_runtime` 提供。
 
 在源码仓库根目录执行 `python -B -m unittest discover -s services/algorithm-service/tests -v`。测试使用隔离夹具，不连接现场，也不作为实车或生产性能验收证据。
+
+## gRPC 逐帧通道
+
+设置 `AW_HIL_GRPC_BIND_HOST`/`AW_HIL_GRPC_BIND_PORT`（示例 18111）后，同一进程额外启动 mTLS gRPC 双向流 `aw_hil.frame.v1.FrameChannel/Exchange`（契约 `cluster_runtime/frame_channel.proto`，`aw-hil.frame/1`）。仿真侧每帧发车辆状态与候选控制，算法侧同帧回控制；帧号必须严格递增，版本头与 Bearer 令牌复用现有服务凭据，消息上限 256 KiB。命令仍走 HTTPS，大文件仍走存储直传。默认处理为安全基线（强制/障碍制动，否则候选控制透传），绑定算法经同一 handler 签名替换。离线回环验证见 `deploy/cluster/test_grpc_frame.py`；四机时延未验。

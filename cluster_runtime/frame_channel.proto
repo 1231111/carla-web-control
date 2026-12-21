@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package aw_hil.frame.v1;
+
+// Per-frame simulation <-> algorithm channel. Commands and bulk data stay on
+// HTTPS/storage paths; this stream carries only bounded frame state and the
+// control reply for the same frame.
+message VehicleState {
+  double speed_mps = 1;
+  double position_x_m = 2;
+  double position_y_m = 3;
+  double position_z_m = 4;
+  double heading_deg = 5;
+}
+
+message Control {
+  double throttle = 1;  // 0..1
+  double brake = 2;     // 0..1
+  double steer = 3;     // -1..1
+}
+
+message FrameRequest {
+  string contract_version = 1;  // aw-hil.frame/1
+  string run_id = 2;
+  string vehicle_key = 3;
+  uint64 frame = 4;
+  double simulation_time_sec = 5;
+  VehicleState vehicle = 6;
+  Control candidate_control = 7;
+  bool mandatory_brake = 8;
+  optional double obstacle_distance_m = 9;
+  bytes sensor_summary = 10;  // bounded, service-defined summary, never raw bulk
+}
+
+message ControlReply {
+  uint64 frame = 1;
+  Control control = 2;
+  string reason = 3;
+  string algorithm_version = 4;
+}
+
+service FrameChannel {
+  rpc Exchange(stream FrameRequest) returns (stream ControlReply);
+}
