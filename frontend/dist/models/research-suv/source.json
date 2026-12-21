@@ -1,0 +1,114 @@
+{
+  "assetId": "autoware-lexus-research-suv",
+  "modelUrl": "/models/research-suv/ego-research-suv.glb",
+  "upstream": "https://github.com/autowarefoundation/sample_vehicle_launch",
+  "license": "Apache-2.0",
+  "sources": {
+    "lexus.dae": {
+      "bytes": 15023336,
+      "sha256": "fccd51c2dc92a8215fbddc5006724f527484190065e6a0a43d0632ed15a458b4",
+      "sourceUrl": "https://raw.githubusercontent.com/autowarefoundation/sample_vehicle_launch/main/sample_vehicle_description/mesh/lexus.dae"
+    },
+    "lexus.jpg": {
+      "bytes": 63560,
+      "sha256": "ae5addb7b0129661cea728ffd6547a0575724bc5b8e54cea3dfc7eceace22df4",
+      "sourceUrl": "https://raw.githubusercontent.com/autowarefoundation/sample_vehicle_launch/main/sample_vehicle_description/mesh/lexus.jpg"
+    },
+    "LICENSE": {
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "sourceUrl": "https://raw.githubusercontent.com/autowarefoundation/sample_vehicle_launch/main/LICENSE"
+    },
+    "NOTICE": {
+      "bytes": 257,
+      "sha256": "8d6d9f18973b74868556db1aa911961a75a11d85f4c9c131f1e2f19bf5b17985",
+      "sourceUrl": "https://raw.githubusercontent.com/autowarefoundation/sample_vehicle_launch/main/NOTICE"
+    },
+    "vehicle.urdf.xacro": {
+      "bytes": 567,
+      "sha256": "68182a06ff85aac52a2160a0a96dee0f42a7e0a8e9d20465db5e2b2f1c61d5e6",
+      "sourceUrl": "https://raw.githubusercontent.com/autowarefoundation/sample_vehicle_launch/main/sample_vehicle_description/urdf/vehicle.xacro"
+    }
+  },
+  "originalSourcesStored": "docs/models/research-suv-source/",
+  "convertedBytes": 5334328,
+  "convertedSha256": "b12610667f9ee1b6b5095df8bf5845c315507948a7a80018a6009bf46090ab5b",
+  "sourceTriangles": 143748,
+  "rotationY": -1.5707963267948966,
+  "translation": [
+    -0.010100007057189941,
+    -0.003940850030630827,
+    0.0598599910736084
+  ],
+  "chassisBounds": {
+    "min": [
+      -1.0631899833679204,
+      0,
+      -2.432940006256104
+    ],
+    "max": [
+      1.0631899833679204,
+      1.5808291141875088,
+      2.432940006256104
+    ]
+  },
+  "chassisSize": [
+    2.1263799667358407,
+    1.5808291141875088,
+    4.865880012512208
+  ],
+  "bounds": {
+    "min": [
+      -1.0631899833679204,
+      0,
+      -2.432940006256104
+    ],
+    "max": [
+      1.0631899833679204,
+      1.8993291143737734,
+      2.432940006256104
+    ]
+  },
+  "roofFeet": [
+    {
+      "x": -0.48,
+      "z": -0.28,
+      "sourceRoofY": 1.448265985349325,
+      "bottomY": 1.444265985349325,
+      "topY": 1.6433291141875088
+    },
+    {
+      "x": -0.48,
+      "z": 0.38,
+      "sourceRoofY": 1.5175691098806388,
+      "bottomY": 1.5135691098806388,
+      "topY": 1.6433291141875088
+    },
+    {
+      "x": 0.48,
+      "z": -0.28,
+      "sourceRoofY": 1.448326781887669,
+      "bottomY": 1.444326781887669,
+      "topY": 1.6433291141875088
+    },
+    {
+      "x": 0.48,
+      "z": 0.38,
+      "sourceRoofY": 1.5175696039267774,
+      "bottomY": 1.5135696039267774,
+      "topY": 1.6433291141875088
+    }
+  ],
+  "totalTriangles": 149712,
+  "meshCount": 21,
+  "previewedExportedGlb": true,
+  "modifications": [
+    "Rotate Y -pi/2, horizontal center, translate minimum Y to 0; no mesh decimation or body remodeling",
+    "Remove two visible Autoware decals only: source texture rectangles [399,831,483,907] and [659,820,741,896] replaced with adjacent neutral body color RGB231",
+    "Embed lossless neutral texture and preserve white body appearance; weld coincident position+UV vertices and recompute smooth normals, same source triangle count",
+    "Add simple illustrative roof platform (0.055m thick), cylindrical LiDAR and four metal spoke rims over source gray wheel covers; not measured equipment",
+    "Anchor four platform feet to actual source roof surfaces using downward mesh ray intersections; keep prior total platform height",
+    "Cover original front emblem with a small neutral unlettered metal plate"
+  ],
+  "browserErrors": []
+}

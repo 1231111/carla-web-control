@@ -1,0 +1,413 @@
+{
+  "origin": "http://127.0.0.1:4173",
+  "passed": [
+    {
+      "theme": "light",
+      "width": 1920,
+      "height": 1080,
+      "metrics": {
+        "width": 1920,
+        "viewportHeight": 879.3125,
+        "bottom": 1064,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "height": 900,
+      "metrics": {
+        "width": 1440,
+        "viewportHeight": 649.625,
+        "bottom": 884,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "light",
+      "width": 1280,
+      "height": 800,
+      "metrics": {
+        "width": 1280,
+        "viewportHeight": 549.625,
+        "bottom": 784,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "light",
+      "width": 1024,
+      "height": 768,
+      "metrics": {
+        "width": 1024,
+        "viewportHeight": 486.9375,
+        "bottom": 752,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "height": 1024,
+      "metrics": {
+        "width": 768,
+        "viewportHeight": 635.25,
+        "bottom": 1006,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "light",
+      "width": 390,
+      "height": 844,
+      "metrics": {
+        "width": 390,
+        "viewportHeight": 560,
+        "bottom": 1184.875,
+        "dashboardScroll": 359,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "dark",
+      "width": 1920,
+      "height": 1080,
+      "metrics": {
+        "width": 1920,
+        "viewportHeight": 879.3125,
+        "bottom": 1064,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "height": 900,
+      "metrics": {
+        "width": 1440,
+        "viewportHeight": 649.625,
+        "bottom": 884,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "dark",
+      "width": 1280,
+      "height": 800,
+      "metrics": {
+        "width": 1280,
+        "viewportHeight": 549.625,
+        "bottom": 784,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "dark",
+      "width": 1024,
+      "height": 768,
+      "metrics": {
+        "width": 1024,
+        "viewportHeight": 486.9375,
+        "bottom": 752,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "height": 1024,
+      "metrics": {
+        "width": 768,
+        "viewportHeight": 635.25,
+        "bottom": 1006,
+        "dashboardScroll": 0,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "height": 844,
+      "metrics": {
+        "width": 390,
+        "viewportHeight": 560,
+        "bottom": 1184.875,
+        "dashboardScroll": 359,
+        "horizontal": 0,
+        "dockOverflow": 0,
+        "dockInside": true,
+        "slotInside": true,
+        "mainValuesVisible": true,
+        "metricsCount": 7,
+        "slots": [
+          "配置车辆",
+          "配置场景",
+          "配置算法模型",
+          "配置传感器",
+          "配置环境",
+          "配置动力学",
+          "配置评价目标"
+        ],
+        "unitUnderlined": false
+      },
+      "detail": {
+        "inside": true,
+        "fixedHeader": true,
+        "overflow": 0,
+        "clipped": [],
+        "rows": 4
+      }
+    }
+  ]
+}

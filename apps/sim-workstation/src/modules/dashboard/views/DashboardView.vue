@@ -168,7 +168,7 @@ onBeforeUnmount(() => {
       </nav>
       </div>
       </div>
-      <div ref="monitor">
+      <div ref="monitor" class="runtime-panels">
         <div v-if="monitoring" class="monitor"><BenchMonitor /></div>
         <CarlaReplayViewer v-if="replayId" :key="replayId" :run-id="replayId" @close="router.push('/')" />
         <div v-if="controlsMounted" v-show="single && controlling" class="monitor">
@@ -204,7 +204,8 @@ onBeforeUnmount(() => {
 <style scoped>
 /* 一体化画布：无横条、无卡片块，区域靠间距与字号层级区分 */
 .dashboard { overflow: auto; padding: 2px 18px 16px 2px; min-height: 0; flex: 1; background: transparent; }
-.console { background: transparent; }
+.console { display: grid; grid-template-rows: auto minmax(400px, 1fr) auto auto; min-height: 100%;
+  min-width: 0; background: transparent; }
 .hud-session { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; text-shadow: 0 1px 10px rgb(0 0 0 / 85%), 0 0 24px rgb(0 0 0 / 55%); }
 .session, .hud-status, .hud-actions, .session-info, .session-info a, .overview, .overview a {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -224,36 +225,38 @@ onBeforeUnmount(() => {
 .tool:hover, .run:hover, .session:hover { color: var(--aw-color-primary); }
 .tool[aria-expanded=true], .tool[aria-pressed=true], .tool.primary { color: var(--aw-color-primary); font-weight: 700; }
 .monitor nav { margin-bottom: 12px; }
-.spawn-target { position: absolute; left: 16px; bottom: 80px; z-index: 6; max-width: calc(100% - 32px); max-height: calc(100% - 200px); overflow: auto; }
+.spawn-target { position: absolute; left: 16px; bottom: calc(var(--bench-toolbar-space, 96px) + 6px);
+  z-index: 6; max-width: calc(100% - 32px); max-height: calc(100% - var(--bench-toolbar-space, 96px) - 120px); overflow: auto; }
 .spawn-target:empty { display: none; }
 .tool:disabled { opacity: .6; cursor: wait; }
-.console-grid { display: grid; gap: 18px; grid-template-columns: minmax(0,1fr); }
+.console-grid { display: grid; grid-row: 2; gap: 18px; grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; }
 .console-grid.inspect { grid-template-columns: minmax(0,1fr) clamp(280px, 20vw, 320px); }
 .bench-inspector { height: 100%; contain: size; background: transparent; }
 /* 底部遥测条：与视口同属一块毛玻璃画布，指标行 + 工具行靠间距分层 */
-.bottom-bar { display: grid; gap: 0; margin-top: 8px;
+.bottom-bar { display: grid; grid-row: 3; gap: 0; min-width: 0; margin-top: 8px;
   padding: 4px 18px 10px; border-radius: 20px;
   background: linear-gradient(180deg,
     color-mix(in srgb, var(--glass-bg) 88%, var(--aw-color-primary) 4%),
     color-mix(in srgb, var(--glass-bg) 96%, transparent));
   backdrop-filter: var(--glass-blur);
   box-shadow: var(--glass-highlight), var(--glass-shadow); }
-.bottom-tools { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap;
-  padding: 7px 6px 0; opacity: .92; }
+.bottom-tools { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; min-width: 0;
+  padding: 7px 6px 0; border-top: 1px solid color-mix(in srgb, var(--bench-muted) 14%, transparent); }
 .bottom-bar :deep(.status-panel), .bottom-bar .chain-wrap { margin: 0; }
 .bottom-bar :deep(.summary) { padding: 4px 0; }
 .bottom-bar :deep(.summary span) { display: none; }
-.session-info { margin: 0 0 0 auto; gap: 8px 12px; flex-wrap: nowrap; white-space: nowrap; }
-.bottom-bar :deep(.summary) { flex-wrap: nowrap; white-space: nowrap; }
+.session-info { margin: 0 0 0 auto; min-width: 0; gap: 6px 14px; flex-wrap: wrap; }
+.bottom-bar :deep(.summary) { flex-wrap: wrap; }
 .bottom-bar :deep(.summary b) { margin-left: 0; }
 .session-info a, .session-info .tool-link { flex-wrap: nowrap; white-space: nowrap; }
 .session-info a, .overview a { font-size: 12.5px; color: var(--aw-color-text-secondary); }
 .session-info a:last-child { margin-left: auto; }
+.runtime-panels { grid-row: 4; min-width: 0; }
 .monitor { margin: 14px 0 0; }
-.chain-wrap { margin: 0; }
+.chain-wrap { margin: 0; min-width: 0; }
 .session-info a:hover, .session-info a[aria-expanded=true], .overview a:hover { color: var(--aw-color-primary); }
 .error { margin: 0; color: var(--aw-color-danger); overflow-wrap: anywhere; font-size: 12px; }
-p.error { padding: 0 0 8px; }
+p.error { grid-row: 1; padding: 0 0 8px; }
 .overview { margin-top: 6px; gap: 14px 34px; }
 .overview-dialog { width: min(720px, 100%); }
 .tool-link { display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent; cursor: pointer;
@@ -280,5 +283,7 @@ p.error { padding: 0 0 8px; }
 @media (max-width: 920px) {
   .dashboard { padding: 4px 10px 18px; }
   .session-info a:last-child { margin-left: 0; }
+  .session-info { margin-left: 0; width: 100%; }
+  .bottom-bar { padding-inline: 12px; }
 }
 </style>

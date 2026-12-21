@@ -60,19 +60,20 @@ defineExpose({ fullscreen })
   </div>
 </template>
 <style scoped>
-/* 视口是绝对主角：占满内容区宽度，高度约 74vh（槽位条压成一行后相应增高）；槽位与传感器悬浮其内，不占纵向空间 */
-.viewport { position: relative; height: clamp(520px, calc(100dvh - 178px), 980px); min-width: 0; container-type: inline-size; }
-.viewport:fullscreen { width: 100%; height: 100%; background: #0e1011; }
+/* 页面先为底部信息留空间，主视口填充剩余高度。悬浮层共用配置栏避让尺寸。 */
+.viewport { --bench-toolbar-space: 96px; position: relative; height: 100%; min-height: 400px;
+  min-width: 0; container: bench-view / inline-size; }
+.viewport:fullscreen { width: 100%; height: 100dvh; background: #0e1011; }
 .viewport :deep(.live-driving) { height: 100%; }
 .viewport .live-driving, .point-cloud, .sensor-strip :deep(.live-sensor-card) {
   min-width: 0; min-height: 0; overflow: hidden; }
 .hud-overlay { position: absolute; top: 14px; left: 16px; z-index: 5; max-width: calc(100% - 220px); }
 .viewport :deep(.spectator-label) { top: 48px; left: auto; right: 14px; }
-.viewport :deep(.driving-hud) { top: auto; bottom: 74px; }
-.viewport :deep(.driver-takeover-slot) { max-height: calc(100% - 130px); }
+.viewport :deep(.driving-hud) { top: auto; bottom: var(--bench-toolbar-space); }
+.viewport :deep(.driver-takeover-slot) { max-height: calc(100% - var(--bench-toolbar-space) - 56px); }
 /* 传感器默认收起；展开为视口右下悬浮磨砂面板，覆盖一角，不在视口下方占整排 */
-.sensor-strip { position: absolute; right: 14px; bottom: 72px; z-index: 7;
-  width: min(920px, calc(100% - 28px)); max-height: calc(100% - 150px); overflow: auto;
+.sensor-strip { position: absolute; right: 14px; bottom: var(--bench-toolbar-space); z-index: 7;
+  width: min(920px, calc(100% - 28px)); max-height: calc(100% - var(--bench-toolbar-space) - 78px); overflow: auto;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 18px;
   grid-auto-rows: minmax(172px, auto); padding: 30px 18px 14px; border-radius: 18px;
   background: rgb(13 18 19 / 58%); backdrop-filter: blur(18px) saturate(1.45);
@@ -106,14 +107,15 @@ defineExpose({ fullscreen })
 .viewport :deep(.camera-modes) { background: transparent; border: 0; padding: 0; gap: 12px; text-shadow: 0 1px 8px rgb(0 0 0 / 80%); }
 .viewport :deep(.camera-modes button) { color: #e6ece8; }
 .viewport :deep(.camera-modes button[aria-pressed=true]) { background: transparent; color: var(--aw-color-primary); font-weight: 700; }
-.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: 74px; left: auto; right: 14px; }
+.viewport :deep(.retained-image) { background: rgb(13 17 19 / 88%); color: #eed4a1; bottom: var(--bench-toolbar-space); left: auto; right: 14px; }
 .viewport :deep(.live-driving) { background: radial-gradient(ellipse at center, rgb(38 54 47 / 55%), rgb(13 17 18 / 30%) 82%); }
 .viewport :deep(.camera-symbol) { color: var(--aw-color-primary); }
 .viewport :deep(.camera-empty) { color: var(--aw-color-text-secondary); }
 /* 未连接等待层已给出状态文案，内层空态不再重复透出 */
 .viewport:has(.waiting) :deep(.camera-empty) { visibility: hidden; }
 .waiting { position: absolute; inset: 0;
-  display: grid; place-content: center; gap: 8px; text-align: center; padding: 20px 20px 88px;
+  display: grid; place-content: center; gap: 8px; text-align: center;
+  padding: 20px 20px calc(var(--bench-toolbar-space) + 16px);
   background: radial-gradient(ellipse at center, rgb(53 208 127 / 10%), transparent 62%); }
 .waiting strong { font-size: 17px; letter-spacing: .04em; }
 .waiting p { position: static; background: none; padding: 0; color: var(--bench-muted); font-size: 12px; }
@@ -124,7 +126,19 @@ defineExpose({ fullscreen })
 .waiting button { justify-self: center; padding: 4px 2px; border: 0; cursor: pointer; background: transparent; color: var(--aw-color-primary); font-size: 12.5px; font-weight: 650; }
 .waiting button:hover { text-decoration: underline; text-underline-offset: 4px; }
 p { position: absolute; top: 45px; right: 10px; background: #101314; padding: 8px; color: #ffce8a; }
-@media (max-width: 850px) { .viewport { height: clamp(380px, 62vh, 600px); } }
+@container bench-view (max-width: 1100px) {
+  .viewport :deep(> *) { --bench-toolbar-space: 124px; }
+}
+@container bench-view (max-width: 640px) {
+  .viewport :deep(> *) { --bench-toolbar-space: 192px; }
+}
+@container bench-view (max-width: 360px) {
+  .viewport :deep(> *) { --bench-toolbar-space: 296px; }
+}
+@media (max-width: 600px) {
+  .viewport { min-height: 560px; }
+  .hud-overlay { max-width: calc(100% - 32px); }
+}
 @container (max-width: 960px) { .sensor-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container (max-width: 510px) {
   .sensor-strip { grid-template-columns: minmax(0, 1fr); }

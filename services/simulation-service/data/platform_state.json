@@ -3813,6 +3813,256 @@
   ],
   "event_log": [
     {
+      "id": "evt-1797830590078-301",
+      "time": "2026-12-21 13:23:10",
+      "kind": "ego_spawn",
+      "message": "自车及已启用传感器挂载回读通过",
+      "payload": {
+        "operationId": "80764bfa-2b0b-41f7-b93f-f298a23a4ab5",
+        "worldId": "9104850170106668819",
+        "connectedAt": 1797830560.0751607,
+        "blueprint": "vehicle.nissan.patrol",
+        "state": "committed",
+        "actorId": 26,
+        "ok": true,
+        "ego": {
+          "id": 26,
+          "type": "vehicle.nissan.patrol",
+          "location": {
+            "x": -64.64,
+            "y": 24.47,
+            "z": 0.0
+          },
+          "rotation": {
+            "pitch": -0.0,
+            "yaw": 0.16,
+            "roll": 0.0
+          },
+          "speed_mps": 0.05,
+          "speed_kmh": 0.17,
+          "control": {
+            "steer": 0.0,
+            "throttle": 0.0,
+            "brake": 0.0,
+            "reverse": false,
+            "hand_brake": false
+          },
+          "control_source": "carla_vehicle_control",
+          "geometry": {
+            "source": "carla_physics_control",
+            "source_label": "引擎回读",
+            "frame_id": 714,
+            "length_m": 4.605,
+            "width_m": 1.932,
+            "height_m": 1.855,
+            "wheelbase_m": 2.839,
+            "front_track_m": 1.63,
+            "rear_track_m": 1.63,
+            "cg_height_m": null,
+            "tire_radius_m": 0.39,
+            "max_steer_angle_deg": 70.0,
+            "max_brake_torque_nm": 1300.0,
+            "tire_friction_multiplier": 3.5,
+            "tire_friction_per_wheel": [
+              3.5,
+              3.5,
+              3.5,
+              3.5
+            ],
+            "mass_kg": 2355.0,
+            "dynamics": {
+              "mass_kg": 2355.0,
+              "center_of_mass_m": {
+                "x": 0.3,
+                "y": 0.0,
+                "z": -0.3
+              },
+              "drag_coefficient": 0.3,
+              "max_rpm": 6000.0,
+              "max_torque_nm": 974.700012,
+              "torque_curve": [
+                [
+                  1000.0,
+                  262.200012
+                ],
+                [
+                  1500.0,
+                  531.049988
+                ],
+                [
+                  2500.0,
+                  881.599976
+                ],
+                [
+                  3100.0,
+                  974.700012
+                ],
+                [
+                  3800.0,
+                  974.700012
+                ],
+                [
+                  4700.0,
+                  897.75
+                ],
+                [
+                  5500.0,
+                  784.700012
+                ],
+                [
+                  6000.0,
+                  632.700012
+                ]
+              ],
+              "final_ratio": 4.814,
+              "forward_gear_ratios": null,
+              "reverse_gear_ratios": null,
+              "use_automatic_gears": true,
+              "gear_change_time_s": 0.1,
+              "rev_up_moi": null,
+              "steering_curve": [
+                [
+                  0.0,
+                  1.0
+                ],
+                [
+                  20.0,
+                  0.9
+                ],
+                [
+                  60.0,
+                  0.8
+                ],
+                [
+                  120.0,
+                  0.7
+                ]
+              ],
+              "wheels": [
+                {
+                  "position": "FL",
+                  "friction_multiplier": 3.5,
+                  "radius_m": 0.39,
+                  "max_steer_angle_deg": 69.999992,
+                  "max_brake_torque_nm": 1300.0,
+                  "max_handbrake_torque_nm": 0.0,
+                  "steering_enabled": null,
+                  "brake_enabled": null,
+                  "handbrake_enabled": null,
+                  "engine_enabled": null,
+                  "abs_enabled": null,
+                  "traction_control_enabled": null,
+                  "cornering_stiffness": null,
+                  "spring_rate": null,
+                  "suspension_damping_ratio": null,
+                  "wheel_width_m": null
+                },
+                {
+                  "position": "FR",
+                  "friction_multiplier": 3.5,
+                  "radius_m": 0.39,
+                  "max_steer_angle_deg": 69.999992,
+                  "max_brake_torque_nm": 1300.0,
+                  "max_handbrake_torque_nm": 0.0,
+                  "steering_enabled": null,
+                  "brake_enabled": null,
+                  "handbrake_enabled": null,
+                  "engine_enabled": null,
+                  "abs_enabled": null,
+                  "traction_control_enabled": null,
+                  "cornering_stiffness": null,
+                  "spring_rate": null,
+                  "suspension_damping_ratio": null,
+                  "wheel_width_m": null
+                },
+                {
+                  "position": "RL",
+                  "friction_multiplier": 3.5,
+                  "radius_m": 0.39,
+                  "max_steer_angle_deg": 0.0,
+                  "max_brake_torque_nm": 1300.0,
+                  "max_handbrake_torque_nm": 2600.0,
+                  "steering_enabled": null,
+                  "brake_enabled": null,
+                  "handbrake_enabled": null,
+                  "engine_enabled": null,
+                  "abs_enabled": null,
+                  "traction_control_enabled": null,
+                  "cornering_stiffness": null,
+                  "spring_rate": null,
+                  "suspension_damping_ratio": null,
+                  "wheel_width_m": null
+                },
+                {
+                  "position": "RR",
+                  "friction_multiplier": 3.5,
+                  "radius_m": 0.39,
+                  "max_steer_angle_deg": 0.0,
+                  "max_brake_torque_nm": 1300.0,
+                  "max_handbrake_torque_nm": 2600.0,
+                  "steering_enabled": null,
+                  "brake_enabled": null,
+                  "handbrake_enabled": null,
+                  "engine_enabled": null,
+                  "abs_enabled": null,
+                  "traction_control_enabled": null,
+                  "cornering_stiffness": null,
+                  "spring_rate": null,
+                  "suspension_damping_ratio": null,
+                  "wheel_width_m": null
+                }
+              ]
+            }
+          }
+        },
+        "sensors": {
+          "lidar": {
+            "id": 28,
+            "type": "sensor.lidar.ray_cast",
+            "parentId": 26
+          },
+          "radar": {
+            "id": 29,
+            "type": "sensor.other.radar",
+            "parentId": 26
+          },
+          "gnss": {
+            "id": 30,
+            "type": "sensor.other.gnss",
+            "parentId": 26
+          },
+          "imu": {
+            "id": 31,
+            "type": "sensor.other.imu",
+            "parentId": 26
+          },
+          "collision": {
+            "id": 27,
+            "type": "sensor.other.collision",
+            "parentId": 26
+          },
+          "camera": {
+            "id": 32,
+            "type": "sensor.camera.rgb",
+            "parentId": 26
+          }
+        }
+      }
+    },
+    {
+      "id": "evt-1797830588529-301",
+      "time": "2026-12-21 13:23:08",
+      "kind": "ego_spawn",
+      "message": "空世界自车创建预检通过",
+      "payload": {
+        "operationId": "80764bfa-2b0b-41f7-b93f-f298a23a4ab5",
+        "worldId": "9104850170106668819",
+        "connectedAt": 1797830560.0751607,
+        "blueprint": "vehicle.nissan.patrol",
+        "state": "pending"
+      }
+    },
+    {
       "id": "evt-1797485167616-301",
       "time": "2026-12-17 13:26:07",
       "kind": "ego_spawn",
@@ -13023,70 +13273,6 @@
     },
     {
       "id": "evt-1796796090306-301",
-      "time": "2026-12-09 14:01:30",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796090193-301",
-      "time": "2026-12-09 14:01:30",
-      "kind": "safety",
-      "message": "安全停车：被测车辆发生碰撞，目标=static.static",
-      "payload": {
-        "ego": {
-          "id": 27,
-          "type": "vehicle.tesla.model3",
-          "location": {
-            "x": -32.3,
-            "y": 22.15,
-            "z": 0.06
-          },
-          "rotation": {
-            "pitch": -0.46,
-            "yaw": -1.84,
-            "roll": 2.3
-          },
-          "speed_mps": 0.0,
-          "speed_kmh": 0.0,
-          "control": {
-            "steer": -0.0454699844121933,
-            "throttle": 0.7366300225257874,
-            "brake": 0.0,
-            "reverse": false,
-            "hand_brake": false
-          },
-          "control_source": "carla_vehicle_control"
-        }
-      }
-    },
-    {
-      "id": "evt-1796796090125-301",
       "time": "2026-12-09 14:01:30",
       "kind": "safety",
       "message": "安全停车：被测车辆发生碰撞，目标=static.static",

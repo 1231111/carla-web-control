@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** 仿真大屏底部几何 / 动力学常驻区：放大展示关键参数，点击打开右侧抽屉看逐轮全参数。
  * 只展示真实回读与已登记目录数据；没有的数据标注未接入，不造假。 */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useAppStore } from '../../../app/stores/app'
 import { runStateLabels } from '../../closed-loop/models/runtime'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
@@ -11,6 +11,22 @@ import type { ExecutionMode } from '../../requirements/models/capabilityRegistry
 
 const props = defineProps<{ mode: ExecutionMode; vehicle: string }>()
 const expanded = ref(false)
+const detailTrigger = ref<HTMLButtonElement>()
+const detailClose = ref<HTMLButtonElement>()
+const detailDialog = ref<HTMLElement>()
+watch(expanded, async open => {
+  await nextTick()
+  if (open) detailClose.value?.focus()
+  else detailTrigger.value?.focus()
+})
+function keepFocus(event: KeyboardEvent) {
+  if (event.key !== 'Tab') return
+  const items = detailDialog.value?.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]')
+  if (!items?.length) return
+  const first = items[0], last = items[items.length - 1]
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === detailDialog.value)) { event.preventDefault(); last.focus() }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
+}
 const app = useAppStore()
 const live = useLiveEngineStore()
 
@@ -159,7 +175,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
 
 <template>
   <section class="status-panel" aria-label="车辆几何、动力档案与运行状态" data-testid="bench-status-panel">
-    <button type="button" class="strip" data-testid="status-strip" :aria-expanded="expanded"
+    <button ref="detailTrigger" type="button" class="strip" data-testid="status-strip" :aria-expanded="expanded"
       :title="stripTitle" @click="expanded = !expanded">
       <span class="identity">
         <b>{{ vehicle }}</b>
@@ -183,14 +199,21 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
       <span class="more">详细参数<span>›</span></span>
     </button>
     <Teleport to="body">
-    <div v-if="expanded" class="drawer-overlay" data-testid="status-detail-dialog" @click.self="expanded = false">
-    <section class="detail-drawer detail-dialog" role="dialog" aria-modal="true" aria-label="车辆几何与动力学详细参数">
+    <div v-if="expanded" class="drawer-overlay" data-testid="status-detail-dialog" @click.self="expanded = false"
+      @keydown.esc.prevent.stop="expanded = false" @keydown="keepFocus">
+    <section ref="detailDialog" class="detail-drawer" role="dialog" aria-modal="true" tabindex="-1"
+      aria-label="车辆几何与动力学详细参数" aria-labelledby="bench-parameters-title">
       <header class="drawer-head">
-        <div><strong>几何与动力学详细参数</strong><span>{{ vehicle }} · {{ geometrySource }}</span></div>
-        <button type="button" class="drawer-close" aria-label="关闭详细参数" @click="expanded = false">×</button>
+        <div><span class="drawer-kicker">车辆参数 · 只读</span><h2 id="bench-parameters-title">几何与动力学详细参数</h2></div>
+        <button ref="detailClose" type="button" class="drawer-close" aria-label="关闭详细参数" @click="expanded = false">×</button>
       </header>
-      <div class="detail">
-        <article>
+      <div class="drawer-context">
+        <div class="context-vehicle"><strong>{{ vehicle }}</strong><span>{{ dimensions }}</span></div>
+        <span class="binding-state" :class="{ unbound: !bound }">{{ bound ? '动力档案已绑定' : '动力档案未绑定' }}</span>
+        <p>{{ geometrySource }}</p>
+      </div>
+      <div class="detail" tabindex="0" role="region" aria-label="车辆参数内容">
+        <article class="geometry-section">
           <header>车辆几何</header>
           <dl>
             <div><dt>车型</dt><dd>{{ vehicle }}</dd></div>
@@ -204,7 +227,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
           </dl>
           <small>几何换资产生效；轴距与轮距由四轮轮心位置计算。</small>
         </article>
-        <article>
+        <article class="dynamics-section">
           <header>动力学</header>
           <dl>
             <div><dt>当前档案</dt><dd>{{ app.run?.dynamicsModel || '沿用车辆蓝图（未绑定质量档案）' }}</dd></div>
@@ -228,15 +251,15 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
         </article>
         <article class="wide">
           <header>逐轮参数</header>
-          <div v-if="wheels.length" class="wheel-table-wrap">
-            <table class="wheel-table">
+          <div v-if="wheels.length" class="wheel-table-wrap" tabindex="0" role="region" aria-label="逐轮参数表，可横向滚动">
+            <table class="wheel-table" aria-label="逐轮动力学参数">
               <thead><tr>
                 <th>车轮</th><th>摩擦因子</th><th>半径</th><th>宽度</th><th>最大转向角</th>
                 <th>最大制动力矩</th><th>驻车制动力矩</th><th>侧偏刚度</th><th>弹簧刚度</th><th>悬架阻尼比</th><th>功能开关</th>
               </tr></thead>
               <tbody>
                 <tr v-for="wheel in wheels" :key="String(wheel.position)">
-                  <th>{{ wheelNames[String(wheel.position)] || '车轮' }}</th>
+                  <th scope="row">{{ wheelNames[String(wheel.position)] || '车轮' }}</th>
                   <td>{{ fmt(wheel.friction_multiplier, 2) }}</td>
                   <td>{{ fmt(wheel.radius_m, 3, ' m') }}</td>
                   <td>{{ fmt(wheel.wheel_width_m, 3, ' m') }}</td>
@@ -276,16 +299,17 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
 <style scoped>
 /* 底部遥测仪表条：毛玻璃一体，身份 + 大数字指标 + 运行状态，无卡片无边框。
    按条自身宽度响应（容器查询），不按视口：侧栏占宽时视口断点会误判导致挤压竖排。 */
-.status-panel { margin: 0; width: 100%; min-width: 0; container-type: inline-size; }
-.strip { display: flex; align-items: stretch; flex-wrap: nowrap; gap: 0; width: 100%; min-width: 0;
+.status-panel { margin: 0; width: 100%; min-width: 0; container: bench-status / inline-size; }
+.strip { display: grid; grid-template-columns: 196px minmax(0, 1fr) 168px auto;
+  align-items: stretch; gap: 0; width: 100%; min-width: 0;
   box-sizing: border-box; padding: 10px 6px 8px;
   border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }
 .strip i, .strip em, .strip u { font-style: normal; }
-.identity { display: grid; align-content: center; gap: 3px; flex: 0 1 196px; min-width: 132px; padding-right: 22px; }
+.identity { display: grid; align-content: center; gap: 3px; min-width: 0; padding-right: 16px; }
 .identity b { font-size: 17px; font-weight: 700; letter-spacing: .02em; color: var(--aw-color-text-primary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .identity i { font-style: normal; font: 12px var(--bench-mono, monospace); color: var(--bench-muted);
-  font-variant-numeric: tabular-nums; white-space: nowrap; }
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .identity i.dim { color: var(--bench-faint); }
 .identity em { display: inline-flex; align-items: center; gap: 6px; font-style: normal; font-size: 11.5px;
   font-weight: 600; color: var(--aw-color-primary); }
@@ -293,77 +317,124 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
   box-shadow: 0 0 8px color-mix(in srgb, var(--aw-color-primary) 70%, transparent); text-decoration: none; }
 .identity em.warn { color: var(--bench-muted); }
 .identity em.warn u { background: var(--aw-color-warning, #e8b34b); box-shadow: none; }
-.metrics { display: flex; flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; }
-.metric { display: grid; align-content: center; gap: 2px; padding: 2px 18px; min-width: 0;
+.metrics { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); min-width: 0; }
+.metric { display: grid; align-content: center; gap: 2px; padding: 2px 10px; min-width: 0;
   flex: 1 1 0; overflow: hidden; box-sizing: border-box;
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bench-muted) 16%, transparent); }
 .metric small, .runstate small { font-size: 10.5px; font-weight: 600; letter-spacing: .14em;
-  color: var(--bench-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.metric b { font: 650 21px/1.15 var(--bench-mono, monospace); letter-spacing: -.01em;
+  margin: 0; line-height: 1.4; color: var(--bench-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.metric b { font: 650 20px/1.25 var(--bench-mono, monospace); letter-spacing: -.01em;
   color: var(--aw-color-text-primary); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .metric b u { margin-left: 4px; font-size: 11px; font-weight: 500; letter-spacing: .04em;
   color: var(--bench-faint); text-decoration: none; }
 .metric b.dim { color: var(--bench-faint); }
 .metric i, .runstate i { font-style: normal; font-size: 11px; color: var(--bench-muted);
   font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.runstate { display: grid; align-content: center; gap: 2px; flex: 0 1 168px; min-width: 118px; padding: 2px 18px;
+.runstate { display: grid; align-content: center; gap: 2px; min-width: 0; padding: 2px 12px;
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bench-muted) 16%, transparent); }
 .runstate b { font-size: 15px; font-weight: 700; color: var(--aw-color-text-primary); white-space: nowrap; }
-.more { align-self: center; flex: none; display: inline-flex; align-items: center; gap: 4px;
+.more { align-self: center; display: inline-flex; align-items: center; gap: 4px;
   padding: 7px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 650; color: var(--bench-muted);
   background: var(--glass-bg-soft); backdrop-filter: blur(8px); white-space: nowrap;
   transition: color .18s ease, background .18s ease; }
 .more span { font-size: 15px; line-height: 1; transition: transform .18s ease; }
 .strip:hover .more { color: var(--aw-color-primary); }
 .strip:hover .more span { transform: translateX(2px); }
-/* 条宽 <1380：指标两行横排（4+3），身份/运行状态保持左右，不竖排挤压 */
-@container (max-width: 1380px) {
-  .metrics { flex-wrap: wrap; row-gap: 10px; }
-  .metric { flex-basis: 25%; }
-  .identity { flex-basis: 168px; }
+/* 侧栏或检查面板占宽时，指标独占下一行，保留可读的数值宽度。 */
+@container bench-status (max-width: 1380px) {
+  .strip { grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 12px; }
+  .identity { display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: 4px 12px; }
+  .identity b { font-size: 15px; }
+  .identity i { font-size: 11px; }
+  .metrics { grid-column: 1 / -1; grid-row: 2; }
+  .metric:first-child { box-shadow: none; padding-left: 0; }
+  .metric:last-child { padding-right: 0; }
+  .runstate { grid-column: 2; grid-row: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+  .runstate small { flex-basis: 100%; }
+  .runstate b { font-size: 12px; }
+  .more { grid-column: 3; grid-row: 1; }
+}
+@container bench-status (max-width: 680px) {
+  .strip { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 8px; }
+  .identity { display: grid; gap: 3px; }
+  .runstate { grid-column: 1 / -1; grid-row: 2; box-shadow: none; padding: 0; }
+  .runstate small { flex-basis: auto; margin: 0; }
+  .metrics { grid-row: 3; grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
+  .metric { padding-inline: 8px; }
+  .metric:nth-child(5) { box-shadow: none; padding-left: 0; }
+  .more { grid-column: 2; }
+}
+@container bench-status (max-width: 420px) {
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric:nth-child(odd) { box-shadow: none; padding-left: 0; }
   .metric b { font-size: 19px; }
 }
-/* 条宽 <900：身份+运行状态一行，指标整行两列横排 */
-@container (max-width: 900px) {
-  .strip { flex-wrap: wrap; gap: 12px 0; }
-  .metrics { flex-basis: 100%; order: 3; }
-  .metric { flex-basis: 50%; }
-  .runstate { margin-left: auto; }
-}
-.drawer-overlay { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end;
-  background: rgb(20 32 24 / 42%); backdrop-filter: blur(10px) saturate(1.3); }
-.detail-drawer { width: min(900px, 96vw); height: 100dvh; overflow: auto; padding: 22px 28px 28px;
-  color: var(--aw-color-text-primary); background: var(--glass-bg-strong);
-  backdrop-filter: var(--glass-blur); box-shadow: var(--glass-highlight), var(--glass-shadow); }
-.drawer-head { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 14px; }
-.drawer-head strong { display: block; font-size: 18px; letter-spacing: .03em; }
-.drawer-head span { display: block; margin-top: 4px; font-size: 12px; color: var(--bench-muted); }
-.drawer-close { margin-left: auto; border: 0; background: transparent; cursor: pointer; font-size: 24px;
-  line-height: 1; color: var(--aw-color-text-secondary); padding: 2px 6px; }
-.drawer-close:hover { color: var(--aw-color-primary); }
-.detail { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 44px; }
-article { min-width: 0; }
-article.wide { grid-column: 1 / -1; }
-article > header { font-size: 12.5px; font-weight: 700; letter-spacing: .14em;
-  color: var(--aw-color-primary); margin-bottom: 4px; }
-dl { display: grid; gap: 0; margin: 0; }
-/* 虚线引导行由 admin-theme 全局规则统一（标签—虚线—值，行高 26px） */
-dl div { font-size: 13px; line-height: 1.45; }
-dt { color: var(--bench-muted); flex: none; }
-dd { margin: 0; max-width: 68%; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; font-variant-numeric: tabular-nums; color: var(--aw-color-text-primary); }
-dd.dim { color: var(--bench-faint); }
-small { display: block; margin-top: 5px; font-size: 11px; color: var(--bench-faint); line-height: 1.55; }
-.wheel-table-wrap { overflow-x: auto; }
-.wheel-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.wheel-table th, .wheel-table td { padding: 7px 8px; text-align: right; white-space: nowrap;
-  border-bottom: 1px dashed var(--aw-color-border, rgb(120 140 128 / 35%)); }
-.wheel-table thead th { color: var(--bench-muted); font-weight: 650; }
-.wheel-table tbody th { text-align: left; color: var(--aw-color-text-primary); }
-.wheel-table td.switches { text-align: left; color: var(--bench-muted); font-size: 11.5px;
-  white-space: normal; min-width: 148px; line-height: 1.5; }
-.empty { margin: 6px 0; font-size: 13px; color: var(--bench-faint); }
-@media (max-width: 980px) {
-  .detail { grid-template-columns: minmax(0, 1fr); }
+.strip:focus-visible { outline: 2px solid var(--aw-color-primary); outline-offset: 2px; border-radius: 8px; }
+.drawer-overlay { --parameter-line: color-mix(in srgb, var(--aw-color-text-secondary) 16%, transparent);
+  position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; padding: 12px;
+  background: color-mix(in srgb, var(--aw-color-background) 52%, transparent); backdrop-filter: blur(6px); }
+.drawer-overlay, .drawer-overlay * { box-sizing: border-box; }
+.detail-drawer { display: flex; flex-direction: column; width: min(1080px, 100%); height: 100%; min-width: 0;
+  overflow: hidden; border-radius: 18px; color: var(--aw-color-text-primary); background: var(--aw-color-panel);
+  font: 13px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  box-shadow: var(--glass-highlight), var(--glass-shadow); }
+.drawer-head { display: flex; flex: none; align-items: flex-start; gap: 20px; padding: 22px 26px 16px; }
+.drawer-head h2 { margin: 4px 0 0; font-size: 21px; line-height: 1.4; font-weight: 650; letter-spacing: .02em; }
+.drawer-kicker { color: var(--aw-color-primary); font-size: 11px; font-weight: 600; letter-spacing: .12em; }
+.drawer-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; margin-left: auto;
+  padding: 0; border: 0; border-radius: 10px; background: var(--bench-surface-3); cursor: pointer;
+  font: 26px/1 system-ui, sans-serif; color: var(--aw-color-text-secondary); }
+.drawer-close:hover { color: var(--aw-color-primary); background: var(--bench-accent-dim); }
+.drawer-context { display: flex; flex: none; align-items: center; flex-wrap: wrap; gap: 8px 16px;
+  margin: 0 26px 18px; padding: 14px 16px; border-radius: 10px; background: var(--bench-surface-2); }
+.context-vehicle { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; min-width: 0; }
+.context-vehicle strong { font-size: 15px; font-weight: 650; }
+.context-vehicle span { font: 12px/1.6 var(--bench-mono, monospace); color: var(--aw-color-text-secondary); }
+.binding-state { margin-left: auto; padding: 3px 9px; border-radius: 6px; font-size: 11px;
+  color: var(--aw-color-primary); background: var(--bench-accent-dim); white-space: nowrap; }
+.binding-state.unbound { color: var(--aw-color-text-secondary);
+  background: color-mix(in srgb, var(--aw-color-warning) 12%, transparent); }
+.drawer-context p { flex-basis: 100%; margin: 0; font-size: 11px; color: var(--aw-color-text-secondary); overflow-wrap: anywhere; }
+.detail { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 24px; min-height: 0;
+  overflow: auto; padding: 0 26px 26px; scrollbar-width: thin; scrollbar-color: var(--bench-muted) transparent; }
+.detail article { min-width: 0; padding-top: 18px; border-top: 1px solid var(--parameter-line); }
+.detail article > header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  font-size: 14px; font-weight: 650; color: var(--aw-color-text-primary); }
+.detail article > header::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: var(--aw-color-primary); }
+.detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 30px; margin: 0; }
+.detail dl > div { display: grid; grid-template-columns: minmax(105px, .8fr) minmax(0, 1.2fr);
+  align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--parameter-line); }
+.detail dt { margin: 0; color: var(--aw-color-text-secondary); font-size: 12px; }
+.detail dd { margin: 0; min-width: 0; text-align: right; font-size: 13px; font-weight: 550;
+  font-variant-numeric: tabular-nums; color: var(--aw-color-text-primary); overflow-wrap: anywhere; }
+.detail dd.dim { color: var(--bench-muted); font-weight: 400; }
+.detail .dynamics-section dl > div:first-child, .detail .dynamics-section dl > div:last-child { grid-column: 1 / -1; }
+.detail article > small { display: block; margin-top: 10px; font-size: 11px; color: var(--aw-color-text-secondary); line-height: 1.7; }
+.wheel-table-wrap { overflow: auto; border-radius: 9px; border: 1px solid var(--parameter-line);
+  scrollbar-width: thin; scrollbar-color: var(--bench-muted) transparent; }
+.wheel-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; font-variant-numeric: tabular-nums; }
+.wheel-table th, .wheel-table td { padding: 11px 14px; text-align: right; white-space: nowrap;
+  border-bottom: 1px solid var(--parameter-line); }
+.wheel-table thead th { background: var(--bench-surface-2); color: var(--aw-color-text-secondary); font-weight: 550; font-size: 11px; }
+.wheel-table th:first-child { position: sticky; left: 0; z-index: 1; min-width: 85px; text-align: left; }
+.wheel-table tbody th { background: var(--aw-color-panel); color: var(--aw-color-text-primary); font-weight: 600; }
+.wheel-table tbody tr:nth-child(even) td { background: color-mix(in srgb, var(--aw-color-text-secondary) 4%, transparent); }
+.wheel-table tbody tr:hover :is(th, td) { background: var(--bench-accent-dim); }
+.wheel-table tbody tr:hover th { background: color-mix(in srgb, var(--aw-color-primary) 12%, var(--aw-color-panel)); }
+.wheel-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.wheel-table td.switches { text-align: left; color: var(--aw-color-text-secondary); font-size: 11px;
+  white-space: normal; min-width: 250px; line-height: 1.7; }
+.detail .empty { margin: 0; padding: 18px; border-radius: 9px; background: var(--bench-surface-2);
+  font-size: 12px; color: var(--aw-color-text-secondary); }
+.drawer-overlay :is(button, [tabindex="0"]):focus-visible { outline: 2px solid var(--aw-color-primary); outline-offset: -2px; }
+@media (max-width: 720px) {
+  .drawer-overlay { padding: 0; }
+  .detail-drawer { border-radius: 0; }
+  .drawer-head { padding: 18px 18px 14px; }
+  .drawer-head h2 { font-size: 18px; }
+  .drawer-context { margin: 0 18px 16px; }
+  .binding-state { margin-left: 0; }
+  .detail { padding: 0 18px 22px; }
+  .detail dl { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
