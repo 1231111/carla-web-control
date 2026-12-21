@@ -70,7 +70,8 @@ interface Values {
   massKg: number; tireFriction: number; brakeFrontNm: number; brakeRearNm: number
   steerDeg: number; cgHeightM: number; tireRadiusM: number; maxTorqueNm: number
   maxRpm: number; finalRatio: number; dragCoefficient: number; handbrakeNm: number
-  absEnabled: boolean; tractionControlEnabled: boolean
+  steeringEnabled: boolean; brakeEnabled: boolean; handbrakeEnabled: boolean
+  engineEnabled: boolean; absEnabled: boolean; tractionControlEnabled: boolean
 }
 type ValueKey = keyof Values
 const num = (value: unknown) => typeof value === 'number' && Number.isFinite(value) ? value : undefined
@@ -118,6 +119,10 @@ function initialState(asset?: ManagedResource, version?: number): InitialState {
     dragCoefficient: pick('dragCoefficient', num(rb?.drag_coefficient), archive.dragCoefficient, 0.3),
     handbrakeNm: pick('handbrakeNm', num(rbWheel('RL')?.max_handbrake_torque_nm),
       arcWheel('RL')?.maxHandbrakeTorqueNm, 3000),
+    steeringEnabled: pick('steeringEnabled', bool(rbWheel('FL')?.steering_enabled), arcWheel('FL')?.steeringEnabled, true),
+    brakeEnabled: pick('brakeEnabled', bool(rbWheel('FL')?.brake_enabled), arcWheel('FL')?.brakeEnabled, true),
+    handbrakeEnabled: pick('handbrakeEnabled', bool(rbWheel('RL')?.handbrake_enabled), arcWheel('RL')?.handbrakeEnabled, true),
+    engineEnabled: pick('engineEnabled', bool(rbWheel('FL')?.engine_enabled), arcWheel('FL')?.engineEnabled, true),
     absEnabled: pick('absEnabled', bool(rbWheel('FL')?.abs_enabled), arcWheel('FL')?.absEnabled, true),
     tractionControlEnabled: pick('tractionControlEnabled',
       bool(rbWheel('FL')?.traction_control_enabled), arcWheel('FL')?.tractionControlEnabled, true),
@@ -240,7 +245,8 @@ const params = computed<NativeDynamicsParams>(() => {
     return wheel
   }
   const wheelField = <K extends 'frictionMultiplier' | 'radiusM' | 'maxSteerAngleDeg'
-    | 'maxBrakeTorqueNm' | 'maxHandbrakeTorqueNm' | 'absEnabled' | 'tractionControlEnabled'>(
+    | 'maxBrakeTorqueNm' | 'maxHandbrakeTorqueNm' | 'steeringEnabled' | 'brakeEnabled'
+    | 'handbrakeEnabled' | 'engineEnabled' | 'absEnabled' | 'tractionControlEnabled'>(
     positions: WheelPosition[], key: K, value: number | boolean, baseValue: number | boolean, digits = 3) => {
     const isChanged = typeof value === 'number' && typeof baseValue === 'number'
       ? changed(value, baseValue) : value !== baseValue
@@ -260,6 +266,10 @@ const params = computed<NativeDynamicsParams>(() => {
   wheelField(['FL', 'FR'], 'maxBrakeTorqueNm', values.brakeFrontNm, base.brakeFrontNm, 0)
   wheelField(['RL', 'RR'], 'maxBrakeTorqueNm', values.brakeRearNm, base.brakeRearNm, 0)
   wheelField(['RL', 'RR'], 'maxHandbrakeTorqueNm', values.handbrakeNm, base.handbrakeNm, 0)
+  wheelField(['FL', 'FR'], 'steeringEnabled', values.steeringEnabled, base.steeringEnabled)
+  wheelField(ALL, 'brakeEnabled', values.brakeEnabled, base.brakeEnabled)
+  wheelField(['RL', 'RR'], 'handbrakeEnabled', values.handbrakeEnabled, base.handbrakeEnabled)
+  wheelField(ALL, 'engineEnabled', values.engineEnabled, base.engineEnabled)
   wheelField(ALL, 'absEnabled', values.absEnabled, base.absEnabled)
   wheelField(ALL, 'tractionControlEnabled', values.tractionControlEnabled, base.tractionControlEnabled)
   const wheels = ALL.map(pos => wheelMap.get(pos))
@@ -319,6 +329,10 @@ const previewMeta: Record<string, PreviewMeta> = {
   brakeFront: { highlight: 'brake', label: () => `前轮制动扭矩 ${Math.round(values.brakeFrontNm)} N·m`, strength: () => norm(values.brakeFrontNm, 0, 8000) },
   brakeRear: { highlight: 'brake', label: () => `后轮制动扭矩 ${Math.round(values.brakeRearNm)} N·m`, strength: () => norm(values.brakeRearNm, 0, 8000) },
   handbrake: { highlight: 'brake', label: () => `手刹扭矩 ${Math.round(values.handbrakeNm)} N·m（后轮）`, strength: () => norm(values.handbrakeNm, 0, 8000) },
+  steeringSwitch: { highlight: 'steer', label: () => `转向功能 ${values.steeringEnabled ? '开启' : '关闭'}（前轮）`, strength: () => values.steeringEnabled ? 0.8 : 0.2 },
+  brakeSwitch: { highlight: 'brake', label: () => `行车制动 ${values.brakeEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.brakeEnabled ? 0.8 : 0.2 },
+  handbrakeSwitch: { highlight: 'brake', label: () => `驻车制动 ${values.handbrakeEnabled ? '开启' : '关闭'}（后轮）`, strength: () => values.handbrakeEnabled ? 0.8 : 0.2 },
+  engineSwitch: { highlight: 'power', label: () => `驱动功能 ${values.engineEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.engineEnabled ? 0.8 : 0.2 },
   abs: { highlight: 'brake', label: () => `ABS ${values.absEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.absEnabled ? 0.8 : 0.2 },
   tcs: { highlight: 'tire', label: () => `牵引力控制 TCS ${values.tractionControlEnabled ? '开启' : '关闭'}（四轮）`, strength: () => values.tractionControlEnabled ? 0.8 : 0.2 },
   steerDeg: { highlight: 'steer', label: () => `最大转向角 ${values.steerDeg.toFixed(0)}°（前轮${Math.abs(values.steerDeg) > 35 ? ' · 预览封顶 35°' : ''}）`, strength: () => norm(Math.abs(values.steerDeg), 0, 50) },
@@ -363,6 +377,8 @@ const MATRIX_KEY: Record<ValueKey, string> = {
   tireRadiusM: 'wheels.radiusM', maxTorqueNm: 'maxTorqueNm', maxRpm: 'maxRpm',
   finalRatio: 'finalRatio', dragCoefficient: 'dragCoefficient',
   handbrakeNm: 'wheels.maxHandbrakeTorqueNm',
+  steeringEnabled: 'wheels.steeringEnabled', brakeEnabled: 'wheels.brakeEnabled',
+  handbrakeEnabled: 'wheels.handbrakeEnabled', engineEnabled: 'wheels.engineEnabled',
   absEnabled: 'wheels.absEnabled', tractionControlEnabled: 'wheels.tractionControlEnabled',
 }
 const supportOf = (key: ValueKey) => dynamicsParamSupport(MATRIX_KEY[key], draft.targetCarlaVersion)
@@ -388,7 +404,8 @@ function configRow(key: ValueKey, label: string, unit: string, range: string, fa
     },
   }
 }
-function toggleRow(key: 'absEnabled' | 'tractionControlEnabled', label: string, previewKey: string): Row {
+function toggleRow(key: 'steeringEnabled' | 'brakeEnabled' | 'handbrakeEnabled' | 'engineEnabled'
+  | 'absEnabled' | 'tractionControlEnabled', label: string, previewKey: string): Row {
   const base = baseline.value.values[key]
   const support = supportOf(key)
   return {
@@ -471,6 +488,9 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
     name: '制动/转向',
     rows: [
       configRow('handbrakeNm', '手刹扭矩（后轮）', 'N·m', '[0, 8000]', '3000', 'handbrake', 0, 8000, 50, integer),
+      toggleRow('steeringEnabled', '转向功能开关（前轮）', 'steeringSwitch'),
+      toggleRow('brakeEnabled', '行车制动开关（四轮）', 'brakeSwitch'),
+      toggleRow('handbrakeEnabled', '驻车制动开关（后轮）', 'handbrakeSwitch'),
       toggleRow('absEnabled', 'ABS 防抱死（四轮）', 'abs'),
       toggleRow('tractionControlEnabled', '牵引力控制 TCS（四轮）', 'tcs'),
     ],
@@ -481,6 +501,7 @@ const advancedSections = computed<{ name: string; rows: Row[] }[]>(() => [
       configRow('maxTorqueNm', '最大扭矩', 'N·m', '[0, 1500]', '500', 'maxTorque', 0, 1500, 10, integer),
       configRow('maxRpm', '最大转速', 'rpm', '[1000, 12000]', '6000', 'maxRpm', 1000, 12000, 100, integer),
       configRow('finalRatio', '主减速比', '无量纲', '[1, 8]', '3.50', 'finalRatio', 1, 8, 0.05, fixed(2)),
+      toggleRow('engineEnabled', '驱动功能开关（四轮）', 'engineSwitch'),
       {
         label: '扭矩曲线 / 变速箱齿比 / 转向曲线',
         value: curveSummary.value?.text ?? '未取得回读', unit: '—', range: '—', fallback: '沿用蓝图',

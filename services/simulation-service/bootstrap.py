@@ -781,21 +781,26 @@ def configure_sensor_blueprint(blueprint, sensor_type: str, config: dict):
     if sensor_type == "camera":
         set_if_exists("image_size_x", int(state.stream_config.get("width", 1280)))
         set_if_exists("image_size_y", int(state.stream_config.get("height", 720)))
-        set_if_exists("fov", int(state.stream_config.get("fov", 86)))
-        set_if_exists("sensor_tick", 1.0 / max(float(state.stream_config.get("fps", 15)), 1.0))
+        set_if_exists("fov", config.get("fov", state.stream_config.get("fov", 86)))
+        set_if_exists("sensor_tick", 1.0 / max(float(config.get("fps", state.stream_config.get("fps", 15))), 0.1))
     elif sensor_type == "lidar":
         set_if_exists("range", config.get("range", 80))
         set_if_exists("channels", config.get("channels", 128))
         set_if_exists("points_per_second", config.get("points_per_second", 560000))
         set_if_exists("rotation_frequency", config.get("fps", 10))
+        if config.get("fov") is not None:
+            set_if_exists("horizontal_fov", config["fov"])
         set_if_exists("noise_stddev", config.get("noise", 0.02))
     elif sensor_type == "radar":
-        set_if_exists("horizontal_fov", config.get("horizontal_fov", 35))
+        set_if_exists("horizontal_fov", config.get("fov", config.get("horizontal_fov", 35)))
         set_if_exists("vertical_fov", config.get("vertical_fov", 20))
         set_if_exists("range", config.get("range", 100))
         set_if_exists("sensor_tick", 1.0 / max(float(config.get("fps", 10)), 1.0))
     elif sensor_type in {"gnss", "imu"}:
-        set_if_exists("sensor_tick", 1.0 / max(float(config.get("fps", 20)), 1.0))
+        set_if_exists("sensor_tick", 1.0 / max(float(config.get("fps", 20)), 0.1))
+        for name in ("noise_lat_stddev", "noise_lon_stddev", "noise_alt_stddev",
+                     "noise_accel_stddev_x", "noise_accel_stddev_y", "noise_accel_stddev_z"):
+            set_if_exists(name, config.get("noise", 0.01))
 
 
 def sensor_mount_transform(sensor_type: str):
@@ -824,8 +829,13 @@ def apply_sensor_configuration(sensor_type: str):
         cleanup_sensor_actor(sensor_type)
         return {"ok": True, "sensor": config, "message": f"{sensor_type} 已禁用"}
     if sensor_type == "camera":
+        if config.get("fov") is not None:
+            state.stream_config["fov"] = config["fov"]
+        if config.get("fps") is not None:
+            state.stream_config["fps"] = config["fps"]
         ok = spawn_camera(attached=state.ego is not None)
-        return {"ok": ok, "sensor": config, "message": "相机流已按配置重建" if ok else state.last_error}
+        return {"ok": ok, "sensor": config, "message": "相机流已按配置重建" if ok else state.last_error,
+                "readback": dict(getattr(state.camera, "attributes", {}) or {}) if ok else {}}
     if state.ego is None:
         cleanup_sensor_actor(sensor_type)
         return {"ok": True, "pending": True, "sensor": config,
@@ -854,7 +864,8 @@ def apply_sensor_configuration(sensor_type: str):
         else:
             actor.listen(lambda data, kind=sensor_type, source=telemetry_source:
                          sensor_telemetry_callback(kind, data, source))
-        return {"ok": True, "sensor": config, "actor": {"id": actor.id, "type": actor.type_id}}
+        return {"ok": True, "sensor": config, "actor": {"id": actor.id, "type": actor.type_id},
+                "readback": dict(getattr(actor, "attributes", {}) or {})}
     except Exception as exc:
         cleanup_sensor_actor(sensor_type)
         telemetry = globals().get("_sensor_telemetry")

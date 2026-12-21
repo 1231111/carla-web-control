@@ -21,6 +21,7 @@ from .emergency_stop import EmergencyStop, RUNTIME as BRAKE_TRIAL_RUNTIME, prepa
 from .native_dynamics import prepare_dynamics
 from .simulation_runtime import SimulationRuntime, compile_scene
 from .sensor_fault import prepare_fault
+from .sensor_overrides import overrides_hash, verify_readback as verify_sensor_readback
 from .native_scene import capture_native_scene, NativeSceneError, WEATHER_FIELDS, WEATHER_REQUIRED
 from .raw_archive_contracts import RAW_SENSOR_KINDS
 from .sensor_algorithm import SENSOR_ALGORITHM_RUNTIME, SensorAlgorithm
@@ -545,6 +546,8 @@ class CarlaRuntimeProvider:
                         required.add("sensorFault")
                     if "trafficPlanHash" in binding:
                         required.add("trafficPlan")
+                    if "sensorOverridesHash" in binding:
+                        required.add("sensorOverrides")
                     if (not isinstance(payload, dict) or set(payload) != required or payload["mode"] != "bind-existing"
                             or payload["controlPolicy"] != "external-step" or not isinstance(payload["snapshot"], dict)
                             or not isinstance(payload["algorithmSnapshot"], dict)
@@ -603,6 +606,15 @@ class CarlaRuntimeProvider:
                             raise ExecutionNotApplied("unsupported_algorithm", "The native live sensor input is unavailable")
                         sensor_algorithm = SensorAlgorithm(algorithm, binding, self._live_sensor_frames)
                         self._check_algorithm_sensors(sensor_algorithm, runtime, binding)
+                    sensor_receipt = None
+                    if "sensorOverridesHash" in binding:
+                        try:
+                            if overrides_hash(payload.get("sensorOverrides")) != binding["sensorOverridesHash"]:
+                                raise ValueError("传感器参数覆盖摘要与绑定不一致")
+                            sensor_receipt = verify_sensor_readback(runtime.get("sensors") or {},
+                                                                    payload["sensorOverrides"])
+                        except ValueError as exc:
+                            raise ExecutionNotApplied("sensor_overrides_not_applied", str(exc)) from exc
                     if "sensorFaultHash" in binding:
                         if sensor_algorithm is None:
                             raise ExecutionNotApplied("invalid_sensor_fault", "Only bound sensor REST inputs support faults")
@@ -725,7 +737,8 @@ class CarlaRuntimeProvider:
                     self._raw_archive_armed = False
                     self._raw_archive_error = None
                     return {"state": "READY", "frame": frame, "simulationTime": sim, "preparation": preparation,
-                            "controlPolicy": "external-step", **result}
+                            "controlPolicy": "external-step",
+                            **({"sensorOverrideReceipt": sensor_receipt} if sensor_receipt else {}), **result}
 
                 if action not in STATES or not isinstance(payload, dict):
                     raise ExecutionNotApplied("unsupported_action", "Unknown native action")

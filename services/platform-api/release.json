@@ -59,6 +59,7 @@
     "app/scenario_fields.py",
     "app/scene_models.py",
     "app/sensor_fault_evidence.py",
+    "app/sensor_override_contract.py",
     "app/sensor_objects.py",
     "app/sensor_rest_contract.py",
     "app/simulation.py",

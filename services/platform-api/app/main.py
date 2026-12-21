@@ -4018,6 +4018,12 @@ def _build_single_test_task_record(body, existing=None):
         scene = scene_version.get("snapshot") or {}
         if (not algorithm_ref or not is_native(scene) or not scene["map"].get("opendriveSha256")):
             return err(400, "executionConfig.trafficPlan: 需原生场景、地图摘要及算法版本")
+    if "sensorOverrides" in exec_cfg:
+        try:
+            from .sensor_override_contract import validate_overrides
+            exec_cfg["sensorOverrides"] = validate_overrides(exec_cfg["sensorOverrides"])
+        except ValueError as exc:
+            return err(400, f"executionConfig.sensorOverrides: {exc}")
     if "faults" in exec_cfg:
         if not algorithm_ref or not is_sensor_rest(algorithm):
             return err(400, "executionConfig.faults: 需要绑定原生传感器 REST 算法")

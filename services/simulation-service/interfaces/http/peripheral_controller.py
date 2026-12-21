@@ -22,13 +22,9 @@ class ConfigureSensorRequest(BaseModel):
     noise: float = 0.0
     dropout: float = 0.0
     fault: str = "none"
-    fps: int | None = Field(default=None, strict=True, ge=1, le=100)
-
-    @model_validator(mode="after")
-    def validate_radar_rate(self):
-        if self.fps is not None and self.sensor_type != "radar":
-            raise ValueError("fps is supported here for the native radar only")
-        return self
+    fps: float | None = Field(default=None, ge=0.1, le=200)
+    fov: float | None = Field(default=None, ge=1, le=360)
+    range: float | None = Field(default=None, ge=0.1, le=500)
 
 
 @dataclass

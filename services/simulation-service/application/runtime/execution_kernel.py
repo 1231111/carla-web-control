@@ -131,7 +131,7 @@ def _identity(gateway_id, source, sensors, *, allow_missing_ego=False):
 
 def _binding(value):
     if (not isinstance(value, dict) or not BINDING_KEYS <= value.keys()
-            or set(value) - BINDING_KEYS - {"dynamicsResourceHash", "sensorFaultHash", "trafficPlanHash"}):
+            or set(value) - BINDING_KEYS - {"dynamicsResourceHash", "sensorFaultHash", "trafficPlanHash", "sensorOverridesHash"}):
         _fail("invalid_binding", "Complete platform-owned Run/version/hash binding is required", 400)
     for key in ("runRecordId", "runId", "scenarioVersionId", "algorithmVersionId"):
         if not _text(value[key]):

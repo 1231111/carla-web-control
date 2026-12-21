@@ -107,6 +107,26 @@ describe('动力学配置弹层', () => {
     })
   })
 
+  it('六个轮胎功能开关可改并按轴位进 params', async () => {
+    const wrapper = show()
+    for (const label of ['转向功能开关（前轮）', '行车制动开关（四轮）', '驻车制动开关（后轮）',
+      '驱动功能开关（四轮）', 'ABS 防抱死（四轮）', '牵引力控制 TCS（四轮）']) {
+      expect(wrapper.text()).toContain(label)
+      await control(wrapper, label).setValue(false)
+    }
+    await control(wrapper, '来源说明').setValue('合成试验工况')
+    await button(wrapper, '应用并新建档案').trigger('click')
+    const payload = (wrapper.emitted('apply') as unknown[][])[0][0] as { params: unknown }
+    expect(payload.params).toEqual({
+      wheels: [
+        { position: 'FL', steeringEnabled: false, brakeEnabled: false, engineEnabled: false, absEnabled: false, tractionControlEnabled: false },
+        { position: 'FR', steeringEnabled: false, brakeEnabled: false, engineEnabled: false, absEnabled: false, tractionControlEnabled: false },
+        { position: 'RL', brakeEnabled: false, handbrakeEnabled: false, engineEnabled: false, absEnabled: false, tractionControlEnabled: false },
+        { position: 'RR', brakeEnabled: false, handbrakeEnabled: false, engineEnabled: false, absEnabled: false, tractionControlEnabled: false },
+      ],
+    })
+  })
+
   it('有回读时质心高度换算 centerOfMassM.z 绝对值', async () => {
     const wrapper = show({ readback: { center_of_mass_m: { x: 0, y: 0, z: 0.1 }, cg_height_m: 0.55 } })
     await control(wrapper, '质心高度（换算 centerOfMassM.z 绝对值）配置滑杆').setValue('0.65')

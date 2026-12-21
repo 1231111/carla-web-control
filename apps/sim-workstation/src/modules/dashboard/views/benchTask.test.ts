@@ -78,7 +78,7 @@ async function show(path = '/') {
   const button = (title: string) => wrapper.findAll('button').find(row => row.text() === title)!
   const click = async (title: string) => { await button(title).trigger('click'); await flushPromises() }
   async function prepare() {
-    await control('配置场景').trigger('click')
+    await click('配置测试任务')
     await flushPromises()
     await control('任务名称').setValue(input.name)
     await control('所属项目').setValue(input.projectId)
@@ -130,7 +130,7 @@ describe('工作台草稿、任务和 Run 绑定', () => {
     expect(wrapper.text()).toContain('冻结 v1')
     expect(wrapper.text()).not.toContain('禁止创建 Run')
     await click('取消')
-    await control('配置场景').trigger('click')
+    await click('配置测试任务')
     expect((control('任务名称').element as HTMLInputElement).value).toBe('任务测试')
     expect(api.createTestTask).not.toHaveBeenCalled()
     wrapper.unmount()
@@ -300,8 +300,11 @@ describe('同场交通任务、预检和绑定', () => {
       expect(button('预览草稿').attributes('disabled')).toBeDefined()
       await click('跟车制动')
     }
-    // 动力学档案为正式任务必填绑定，与同场交通共存，不再互斥
-    await click('车辆')
+    // 动力学档案为正式任务必填绑定，与同场交通共存，不再互斥；同场交通入口只展示交通，
+    // 关掉后从车辆入口核对，草稿跨入口保留
+    await click('取消')
+    await control('配置车辆').trigger('click')
+    await flushPromises()
     expect((control('动力学档案').element as HTMLSelectElement).value).toBe('res-1@1')
     await click('预览草稿')
     expect(wrapper.get('[data-testid=traffic-evidence]').text()).toContain('尚无执行回执')
@@ -527,5 +530,45 @@ describe('工作台单车传感器故障', () => {
     expect(() => readFault({ ...base, effect: 'occlusion', halfAngleDeg: 181 })).toThrow()
     expect(() => readFault({ ...base, effect: 'drop' })).toThrow()
     expect(readFault({ ...base, effect: 'failure', startStep: 239, length: 1 }).length).toBe(1)
+  })
+})
+
+describe('单功能入口只展示对应功能', () => {
+  it('场景入口左侧场景演示、右侧只场景选择版本，无车辆算法等页签', async () => {
+    const { wrapper, control, button } = await show()
+    await control('配置场景').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('[data-testid="scene-demo"]').exists()).toBe(true)
+    expect(wrapper.text()).toContain('场景演示')
+    expect(control('场景')).toBeTruthy()
+    expect(control('已校验版本')).toBeTruthy()
+    for (const title of ['车辆', '算法模型', '传感器', '环境', '动力学', '评价目标', '同场交通'])
+      expect(wrapper.findAll('nav button').map(row => row.text())).not.toContain(title)
+    expect(wrapper.find('[aria-label="任务名称"]').exists()).toBe(false)
+    expect(wrapper.find('[aria-label="算法版本"]').exists()).toBe(false)
+    await button('取消').trigger('click')
+    await control('配置算法模型').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('算法模型：选被测算法注册版本')
+    expect(wrapper.find('[aria-label="场景"]').exists()).toBe(false)
+    for (const title of ['车辆', '场景', '传感器', '动力学'])
+      expect(wrapper.findAll('nav button').map(row => row.text())).not.toContain(title)
+    wrapper.unmount()
+  })
+  it('配置测试任务入口保留全页签，切换舞台与用途随之变化', async () => {
+    const { wrapper, click } = await show()
+    await click('配置测试任务')
+    expect(wrapper.text()).toContain('场景：选测试场景与已校验版本')
+    expect(wrapper.find('.stage-panel').attributes('data-tab')).toBe('scenarios')
+    await click('算法模型')
+    expect(wrapper.find('.stage-panel').attributes('data-tab')).toBe('algorithms')
+    await click('评价目标')
+    expect(wrapper.find('.stage-panel').attributes('data-tab')).toBe('evaluation-rules')
+    await click('环境')
+    expect(wrapper.find('.stage-panel').attributes('data-tab')).toBe('environments')
+    await click('车辆')
+    expect(wrapper.text()).toContain('车辆：选车型档案并核对几何')
+    expect(wrapper.find('.stage-panel').exists()).toBe(false)
+    wrapper.unmount()
   })
 })

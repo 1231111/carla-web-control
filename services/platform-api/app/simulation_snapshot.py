@@ -158,11 +158,15 @@ def build_snapshot(binding, cfg, task, resources, evaluation):
         actions = behaviors(actors)
     else:
         actions = None if actors is None else [{"id": row.get("id"), "behavior": row.get("behavior")} for row in actors]
+    task_cfg = (task or {}).get("executionConfig") or {}
     sensors = ({"nativeSensors": data.get("nativeSensors"), "auxiliarySources": data.get("auxiliarySources")}
                if native else data.get("sensors"))
+    if cfg.get("sensorOverrides") is not None or task_cfg.get("sensorOverrides") is not None:
+        from .sensor_override_contract import validate_overrides
+        overrides = validate_overrides(cfg.get("sensorOverrides", task_cfg.get("sensorOverrides")))
+        sensors = {"scene": sensors, "overrides": overrides}
     version = scene.get("version")
     rule = evaluation["rule"]
-    task_cfg = (task or {}).get("executionConfig") or {}
     # A direct Run against a captured native scene is a formal entrance;
     # a non-native candidate without formal markers stays a legacy draft.
     required = bool(is_formal_config(cfg) or is_formal_config(task_cfg)
@@ -322,7 +326,7 @@ def check_execution(snapshot, binding, *, enforce_dynamics_binding=True):
         if not binding.get("gateway") or not same_gateway(data["identity"], binding["gateway"]):
             raise ValueError("当前网关与场景采集身份不同，需重新采集")
         allowed = {"executionTarget", "mode", "resourceVersions", "resourceIds", "dynamicsBinding",
-                   "expectedGateway", "faults", "trafficPlan", "brakeTest"}
+                   "expectedGateway", "faults", "trafficPlan", "brakeTest", "sensorOverrides"}
         if set(task_config) - allowed:
             raise ValueError("当前原生场景不支持附加执行参数，禁止忽略未应用配置")
 

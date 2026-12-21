@@ -80,6 +80,7 @@
     "application/runtime/scene_preparation.py",
     "application/runtime/sensor_algorithm.py",
     "application/runtime/sensor_fault.py",
+    "application/runtime/sensor_overrides.py",
     "application/runtime/serial_worker.py",
     "application/runtime/simulation_runtime.py",
     "application/runtime/vehicle_geometry.py",

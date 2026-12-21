@@ -181,10 +181,12 @@ class GatewayExecutionAdapter:
         resource = self._state(record).get("dynamicsResource")
         fault_hash = self._state(record).get("sensorFaultHash")
         traffic_hash = self._state(record).get("trafficPlanHash")
+        overrides_hash = self._state(record).get("sensorOverridesHash")
         return {"runRecordId": record["id"], "runId": record["pendingRunId"],
             **({"dynamicsResourceHash": content_hash(resource)} if resource else {}),
             **({"sensorFaultHash": fault_hash} if fault_hash else {}),
             **({"trafficPlanHash": traffic_hash} if traffic_hash else {}),
+            **({"sensorOverridesHash": overrides_hash} if overrides_hash else {}),
             "scenarioVersionId": scene["versionId"], "sceneSnapshotHash": scene["snapshotHash"],
             "algorithmVersionId": algorithm["reference"], "algorithmSnapshotHash": algorithm["snapshotHash"],
             "gatewayId": gateway["gatewayId"], "source": copy.deepcopy(gateway["source"]),
@@ -602,6 +604,17 @@ class GatewayExecutionAdapter:
                         payload["sensorFault"] = copy.deepcopy(fault["value"])
                     elif state.get("sensorFaultHash"):
                         _fail("sensor fault plan changed since lease acquisition")
+                    sensors_component = record["simulationSnapshot"]["components"]["sensors"]["value"]
+                    overrides = sensors_component.get("overrides") if isinstance(sensors_component, dict) else None
+                    if overrides is not None:
+                        from .sensor_override_contract import overrides_hash as _overrides_hash
+                        digest = _overrides_hash(overrides)
+                        if state["lease"] and state.get("sensorOverridesHash") != digest:
+                            _fail("sensor overrides changed since lease acquisition")
+                        state["sensorOverridesHash"] = digest
+                        payload["sensorOverrides"] = copy.deepcopy(overrides)
+                    elif state.get("sensorOverridesHash"):
+                        _fail("sensor overrides missing after lease acquisition")
                 if state["lease"] is None:
                     record.setdefault("pendingRunId", str(uuid.uuid4()))
                     # The immutable scene and embedded module travel together. Reserve
