@@ -1,0 +1,108 @@
+"""Scene-editor contract gateway.
+
+The platform-api remains the single source of truth for scenarios and
+versions. This service is the independently deployable editor boundary:
+it forwards the scenario contract, preserves identity headers and
+upstream status codes, and fails closed (502) when upstream is down.
+"""
+from __future__ import annotations
+import os
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+from . import pipeline
+
+CONTRACT = "aw-hil.scene-editor/1"
+PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
+TIMEOUT = float(os.environ.get("SCENE_EDITOR_UPSTREAM_TIMEOUT", "15"))
+FORWARD_HEADERS = ("x-aw-user", "authorization", "content-type")
+app = FastAPI(title="scene-editor-service", version="1.0.0")
+_transport: httpx.AsyncBaseTransport | None = None
+
+def set_transport(t):  # test seam
+    global _transport; _transport = t
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "contract": CONTRACT, "upstream": PLATFORM_API_URL}
+
+@app.get("/api/v1/scene-editor/contract")
+async def contract():
+    return {"contract": CONTRACT, "scenarioSource": "platform-api",
+            "pipeline": pipeline.PIPELINE_CONTRACT, "route": pipeline.ROUTE,
+            "routes": ["/api/v1/scenarios", "/api/v1/scenarios/{id}",
+                       "/api/v1/scenarios/{id}/versions",
+                       "/api/v1/scene-pipeline/export-xosc",
+                       "/api/v1/scene-pipeline/validate-xosc",
+                       "/api/v1/scene-pipeline/execute-xosc",
+                       "/api/v1/scene-pipeline/validate-xodr"]}
+
+async def _proxy(request: Request, path: str):
+    headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}
+    body = await request.body()
+    try:
+        async with httpx.AsyncClient(transport=_transport, timeout=TIMEOUT) as client:
+            upstream = await client.request(request.method, f"{PLATFORM_API_URL}{path}",
+                params=dict(request.query_params), content=body or None, headers=headers)
+    except httpx.HTTPError as exc:
+        return JSONResponse(status_code=502, content={
+            "code": 502, "message": f"场景库服务不可用: {exc.__class__.__name__}",
+            "data": None, "contract": CONTRACT})
+    return Response(content=upstream.content, status_code=upstream.status_code,
+        media_type=upstream.headers.get("content-type", "application/json"),
+        headers={k: v for k, v in upstream.headers.items()
+                 if k.lower() in ("content-disposition", "x-aw-workstation-proxy")})
+
+@app.api_route("/api/v1/scenarios", methods=["GET", "POST"])
+async def scenarios(request: Request):
+    return await _proxy(request, "/api/v1/scenarios")
+
+@app.api_route("/api/v1/scenarios/{rest:path}", methods=["GET", "POST", "PUT", "DELETE"])
+async def scenario_item(request: Request, rest: str):
+    return await _proxy(request, f"/api/v1/scenarios/{rest}")
+
+
+# --- B route: self canvas -> generate -> validate -> execute ---
+@app.post("/api/v1/scene-pipeline/export-xosc")
+async def export_xosc(request: Request):
+    """Export a platform scenario (by id via upstream, or inline body) to .xosc."""
+    body = await request.json() if await request.body() else {}
+    scenario = body.get("scenario") if isinstance(body, dict) else None
+    if scenario is None and isinstance(body, dict) and body.get("scenarioId"):
+        headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}
+        try:
+            async with httpx.AsyncClient(transport=_transport, timeout=TIMEOUT) as client:
+                up = await client.get(f"{PLATFORM_API_URL}/api/v1/scenarios/{body['scenarioId']}",
+                                      headers=headers)
+        except httpx.HTTPError as exc:
+            return JSONResponse(status_code=502, content={"code": 502,
+                "message": f"场景库服务不可用: {exc.__class__.__name__}", "data": None})
+        if up.status_code != 200:
+            return Response(content=up.content, status_code=up.status_code,
+                            media_type="application/json")
+        scenario = (up.json().get("data") or {})
+    if not isinstance(scenario, dict) or not scenario:
+        return JSONResponse(status_code=400, content={"code": 400,
+            "message": "须提供 scenarioId 或 scenario 对象", "data": None})
+    try:
+        raw = pipeline.scenario_to_xosc(scenario)
+    except pipeline.GenerationUnavailable as exc:
+        return JSONResponse(status_code=501, content={"code": 501,
+            "message": str(exc), "data": None})
+    return Response(content=raw, media_type="application/xml", headers={
+        "Content-Disposition": 'attachment; filename="scene.xosc"',
+        "X-Scene-Pipeline": pipeline.PIPELINE_CONTRACT})
+
+@app.post("/api/v1/scene-pipeline/validate-xosc")
+async def validate_xosc(request: Request):
+    return pipeline.validate_xosc(await request.body())
+
+@app.post("/api/v1/scene-pipeline/execute-xosc")
+async def execute_xosc(request: Request):
+    result = pipeline.execute_xosc(await request.body())
+    code = 501 if result["status"] == "not-configured" else 200
+    return JSONResponse(status_code=code, content=result)
+
+@app.post("/api/v1/scene-pipeline/validate-xodr")
+async def validate_xodr(request: Request):
+    return pipeline.validate_xodr(await request.body())

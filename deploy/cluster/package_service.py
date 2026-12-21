@@ -42,6 +42,29 @@ _PUBLIC = """
 _CHUNK = re.compile(rb"(?<![A-Za-z0-9_.-])([A-Za-z0-9_.-]+-[A-Za-z0-9_-]{8}\.(?:js|css))\b")
 
 
+def cluster_runtime_stamp(shared, root=ROOT):
+    """Contract version plus per-module SHA-256 for the shared code a package carries.
+
+    Each host upgrades independently, so release.json records exactly which
+    cluster_runtime bytes were packaged; packaging refuses a stale stamp.
+    """
+    root = Path(root).resolve(strict=True)
+    hashes = {}
+    for module in shared:
+        path = _regular(root, f"cluster_runtime/{module}.py")
+        with path.open("rb") as stream:
+            hashes[module] = hashlib.file_digest(stream, "sha256").hexdigest()
+    version = None
+    if "transport" in shared:
+        match = re.search(r'^VERSION = "([^"]+)"$',
+                          _regular(root, "cluster_runtime/transport.py").read_text(encoding="utf8"),
+                          re.MULTILINE)
+        if not match:
+            raise ValueError("cluster_runtime transport version not found")
+        version = match.group(1)
+    return {"version": version, "sha256": hashes}
+
+
 def _regular(root, relative):
     path = root / relative
     if not path.is_file() or path.resolve(strict=True) != path:
@@ -93,6 +116,9 @@ def release_inputs(service, *, dist=None, root=ROOT):
             or not {"main.py", "requirements.txt", "config/service.env.example"} <= set(files)
             or not {"README.md", "DEPLOY.md"}.intersection(files)):
         raise ValueError("Invalid service release manifest")
+    if spec.get("clusterRuntime") != cluster_runtime_stamp(shared, root):
+        raise ValueError("Stale clusterRuntime stamp in release.json; regenerate it with "
+                         "package_service.cluster_runtime_stamp(shared)")
     inputs = {"release.json": manifest}
     for path in files:
         segments = path.split("/")

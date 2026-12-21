@@ -18,6 +18,22 @@ const DashboardView = () => import('./modules/dashboard/views/DashboardView.vue'
 const resourceView = () => import('./modules/resource-library/views/ResourceLibraryView.vue')
 const tasksView = () => import('./modules/tasks/views/TasksView.vue')
 const sceneEditorView = () => import('./modules/workstation/views/Workstation.vue')
+const serviceConsoleView = () => import('./modules/service-consoles/views/ServiceConsoleView.vue')
+const serviceRoute = (
+  id: string, title: string, module: string,
+): RouteRecordRaw => ({
+  path: `services/${id}`, name: `service-${id}`, component: serviceConsoleView,
+  props: { serviceId: id }, meta: { title, module, requiresAuth: false },
+})
+/** 独立部署的场景编辑模块地址；未配置时用内置编辑页（兼容）。 */
+export function sceneEditorExternalUrl(
+  base: string | undefined, query: Record<string, unknown>, hash: string): string | null {
+  if (!base) return null
+  const url = new URL(base)
+  for (const [k, v] of Object.entries(query)) if (v != null) url.searchParams.set(k, String(v))
+  url.hash = hash
+  return url.toString()
+}
 type PageLoader = () => Promise<{ default: unknown }>
 const page = (path: string, title: string, component: PageLoader): RouteRecordRaw => ({
   path, name: path, component: component as RouteRecordSingleView['component'],
@@ -43,6 +59,13 @@ const adminChildren: RouteRecordRaw[] = [
   page('resources', '资源监控', () => import('./modules/resources/views/ResourcesView.vue')),
   page('system', '权限审计', () => import('./modules/system/views/SystemView.vue')),
   page('requirements', '能力注册', () => import('./modules/requirements/views/TenderRequirementsView.vue')),
+  serviceRoute('management', '管理服务', 'service-management'),
+  serviceRoute('scene-editor', '场景编辑服务', 'service-scene-editor'),
+  serviceRoute('simulation', '仿真运行服务', 'service-simulation'),
+  serviceRoute('algorithm', '算法运行服务', 'service-algorithm'),
+  serviceRoute('cloud', '云控调度服务', 'service-cloud'),
+  serviceRoute('data', '数据存储归档服务', 'service-data'),
+  serviceRoute('resources', '资源监控服务', 'service-resources'),
   // Merged simulation windows: the workstation viewport and its run-control
   // panel replace the old live viewport / run-control pages.
   { path: 'simulation', name: 'simulation', redirect: to => legacyRedirect('/',
@@ -67,7 +90,13 @@ export const router = createRouter({
       redirect: to => legacyRedirect('/',
         to.query.panel === 'control' ? { panel: 'control' } : {})(to) },
     { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorView,
-      meta: { title: '场景编辑', standalone: true, requiresAuth: false } },
+      meta: { title: '场景编辑', standalone: true, requiresAuth: false },
+      beforeEnter: to => {
+        const external = sceneEditorExternalUrl(
+          import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined, to.query, to.hash)
+        if (external && typeof window !== 'undefined') { window.location.assign(external); return false }
+        return true
+      } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView,
       meta: { title: '页面不存在', standalone: true, requiresAuth: false } },
   ],

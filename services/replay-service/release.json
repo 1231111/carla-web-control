@@ -10,6 +10,17 @@
     "raw_contracts",
     "transport"
   ],
+  "clusterRuntime": {
+    "version": "aw-hil.cluster/1",
+    "sha256": {
+      "__init__": "cc03d23a2909ba2a553f8e2b625600810157d6915c3e8cd53db068378022bccd",
+      "archive_reader": "fd7dadb608297444162d1b34aa855214d4e63c0ab5d2d7d179428eeccf337196",
+      "data_http": "5a33b6c54a91a687f65930787ce17f4215e7f33522404628938acab478084944",
+      "raw": "cac3c4a8dfc7870ba62d5f86be70eb8f9bb9832243d82068755aa19cff09df16",
+      "raw_contracts": "43606599abea3f0f9c2e1244d5dff8df8150bf845beb4a4b4725fc63e50ebbdb",
+      "transport": "dc614a5e24de6f54ee38a1ac5a05386468b161ec5dd96461809aa244a5a3ccd2"
+    }
+  },
   "files": [
     "README.md",
     "config/service.env.example",

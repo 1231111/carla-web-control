@@ -12,6 +12,19 @@
     "camera_wire",
     "transport"
   ],
+  "clusterRuntime": {
+    "version": "aw-hil.cluster/1",
+    "sha256": {
+      "__init__": "cc03d23a2909ba2a553f8e2b625600810157d6915c3e8cd53db068378022bccd",
+      "braking_contract": "3e144741269cdf19f2e8f97d6761d5acd537248ab5c07ec0c8438c78d50b15ce",
+      "braking_policy": "ee12eacf9ab12c57d4f2d788242f17c70631e4167c07534d41563bfff89c32f6",
+      "camera_geometry": "3e3504f8052a3bd3a82e309ef4e7c5cc3f19cfedf6e9d85afee4a98df26b15ce",
+      "camera_ipc": "08430f6de2ba5152c508cf75b82c321979dd6c7df797e5cffb64a6d59490f0cd",
+      "camera_profiles": "c9b5f18ad7431417e5dda67e81403e22ad18b447b1e5f00acabad079106c11a0",
+      "camera_wire": "9bcccab77bdc7e28062917110775774869c85857e0705167a8934a751fcb23fe",
+      "transport": "dc614a5e24de6f54ee38a1ac5a05386468b161ec5dd96461809aa244a5a3ccd2"
+    }
+  },
   "files": [
     "README.md",
     "api/__init__.py",
