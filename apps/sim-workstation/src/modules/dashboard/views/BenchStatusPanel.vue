@@ -274,11 +274,14 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
 </template>
 
 <style scoped>
-/* 底部遥测仪表条：毛玻璃一体，身份 + 大数字指标 + 运行状态，无卡片无边框 */
-.status-panel { margin: 0; width: 100%; }
-.strip { display: flex; align-items: stretch; gap: 0; width: 100%; padding: 10px 6px 8px;
+/* 底部遥测仪表条：毛玻璃一体，身份 + 大数字指标 + 运行状态，无卡片无边框。
+   按条自身宽度响应（容器查询），不按视口：侧栏占宽时视口断点会误判导致挤压竖排。 */
+.status-panel { margin: 0; width: 100%; min-width: 0; container-type: inline-size; }
+.strip { display: flex; align-items: stretch; flex-wrap: nowrap; gap: 0; width: 100%; min-width: 0;
+  box-sizing: border-box; padding: 10px 6px 8px;
   border: 0; background: transparent; cursor: pointer; text-align: left; color: inherit; }
-.identity { display: grid; align-content: center; gap: 3px; flex: none; width: 196px; padding-right: 22px; }
+.strip i, .strip em, .strip u { font-style: normal; }
+.identity { display: grid; align-content: center; gap: 3px; flex: 0 1 196px; min-width: 132px; padding-right: 22px; }
 .identity b { font-size: 17px; font-weight: 700; letter-spacing: .02em; color: var(--aw-color-text-primary);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .identity i { font-style: normal; font: 12px var(--bench-mono, monospace); color: var(--bench-muted);
@@ -290,8 +293,9 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
   box-shadow: 0 0 8px color-mix(in srgb, var(--aw-color-primary) 70%, transparent); text-decoration: none; }
 .identity em.warn { color: var(--bench-muted); }
 .identity em.warn u { background: var(--aw-color-warning, #e8b34b); box-shadow: none; }
-.metrics { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); flex: 1; min-width: 0; }
+.metrics { display: flex; flex-wrap: nowrap; flex: 1 1 auto; min-width: 0; }
 .metric { display: grid; align-content: center; gap: 2px; padding: 2px 18px; min-width: 0;
+  flex: 1 1 0; overflow: hidden; box-sizing: border-box;
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bench-muted) 16%, transparent); }
 .metric small, .runstate small { font-size: 10.5px; font-weight: 600; letter-spacing: .14em;
   color: var(--bench-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -302,7 +306,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
 .metric b.dim { color: var(--bench-faint); }
 .metric i, .runstate i { font-style: normal; font-size: 11px; color: var(--bench-muted);
   font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.runstate { display: grid; align-content: center; gap: 2px; flex: none; width: 168px; padding: 2px 18px;
+.runstate { display: grid; align-content: center; gap: 2px; flex: 0 1 168px; min-width: 118px; padding: 2px 18px;
   box-shadow: inset 1px 0 0 color-mix(in srgb, var(--bench-muted) 16%, transparent); }
 .runstate b { font-size: 15px; font-weight: 700; color: var(--aw-color-text-primary); white-space: nowrap; }
 .more { align-self: center; flex: none; display: inline-flex; align-items: center; gap: 4px;
@@ -312,13 +316,18 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
 .more span { font-size: 15px; line-height: 1; transition: transform .18s ease; }
 .strip:hover .more { color: var(--aw-color-primary); }
 .strip:hover .more span { transform: translateX(2px); }
-@media (max-width: 1500px) {
-  .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 10px; }
-  .identity { width: 168px; }
+/* 条宽 <1380：指标两行横排（4+3），身份/运行状态保持左右，不竖排挤压 */
+@container (max-width: 1380px) {
+  .metrics { flex-wrap: wrap; row-gap: 10px; }
+  .metric { flex-basis: 25%; }
+  .identity { flex-basis: 168px; }
+  .metric b { font-size: 19px; }
 }
-@media (max-width: 980px) {
+/* 条宽 <900：身份+运行状态一行，指标整行两列横排 */
+@container (max-width: 900px) {
   .strip { flex-wrap: wrap; gap: 12px 0; }
-  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); flex-basis: 100%; order: 3; }
+  .metrics { flex-basis: 100%; order: 3; }
+  .metric { flex-basis: 50%; }
   .runstate { margin-left: auto; }
 }
 .drawer-overlay { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end;
@@ -354,10 +363,7 @@ small { display: block; margin-top: 5px; font-size: 11px; color: var(--bench-fai
 .wheel-table td.switches { text-align: left; color: var(--bench-muted); font-size: 11.5px;
   white-space: normal; min-width: 148px; line-height: 1.5; }
 .empty { margin: 6px 0; font-size: 13px; color: var(--bench-faint); }
-@media (max-width: 1500px) { .strip { grid-template-columns: repeat(3, minmax(0, 1fr)) auto; } }
 @media (max-width: 980px) {
-  .strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .more { justify-self: start; }
   .detail { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
