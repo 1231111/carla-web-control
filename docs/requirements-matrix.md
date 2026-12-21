@@ -389,3 +389,4 @@
 | §78.7 / V1.2.57 | 方案 A 四台设备独立部署、跨机身份与权限隔离、真实回执和故障对账 | 首批通信与制品完成，未放行 | [服务边界及配置](../deploy/cluster/README.md)、[250 项定向检查与九份制品](verification/cluster-four-hosts/report.md)。现场设备、全量状态迁移和性能未验收。 |
 | §78.8 / V1.2.58 | 仿真、算法、缓存及归档源码独立，逐服务分发，模型与推理落位 I1 | 八个后端工程、九个独立制品完成，生产未放行 | [源码与发布入口](../services/README.md)、[打包与解压通信验证](verification/cluster-service-projects/report.md)。未进行全新设备安装、现场性能与 HIL 验收。 |
 | §78.9 / V1.2.59 | 四个平级仓库独立克隆、构建、测试和发布，按版本使用通信协议 | 四仓 main 均已推送，GitHub Actions 通过 | [提交、构建及验证](verification/cluster-independent-repos/report.md)。未现场部署，未作生产签收。 |
+| §78.10 | 场景模块独立源码、依赖、构建与部署，后续编辑仅影响模块 | 独立包安装、44 项模块测试与构建通过，平台全量门禁未通过 | [设计与范围](technical-design/scene-editor-isolation/README.md)、[模块实测](../modules/scene-editor/docs/isolation-verification.md)。真实资产适配与原生运行未完成，productionAccepted=false。 |

@@ -1,0 +1,13 @@
+**
+!api/requirements.lock
+!api/app/**/*.py
+!vendor/*.tgz
+!web/package*.json
+!web/*.ts
+!web/index.html
+!web/tsconfig.json
+!web/src/**
+!web/public/**
+**/.*
+**/*.pem
+**/*.key

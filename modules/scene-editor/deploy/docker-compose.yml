@@ -1,0 +1,21 @@
+services:
+  scene-editor-service:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        VITE_PLATFORM_WEB_URL: "${VITE_PLATFORM_WEB_URL:-}"
+    environment:
+      PLATFORM_API_URL: "${PLATFORM_API_URL:-http://host.docker.internal:8000}"
+      SCENE_EDITOR_UPSTREAM_TIMEOUT: "${SCENE_EDITOR_UPSTREAM_TIMEOUT:-15}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${SCENE_EDITOR_PORT:-8010}:8010"
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8010/health', timeout=2).close()"]
+      timeout: 3s

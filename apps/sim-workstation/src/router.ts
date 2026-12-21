@@ -98,6 +98,9 @@ export const router = createRouter({
         if (external && typeof window !== 'undefined') { window.location.assign(external); return false }
         return true
       } },
+    // Fixed legacy endpoint used by the independent scene editor.
+    { path: '/scenario-editor/legacy', name: 'scenario-editor-legacy', component: sceneEditorView,
+      meta: { title: '旧版场景编辑', standalone: true, requiresAuth: false } },
     { path: '/:pathMatch(.*)*', name: 'not-found', component: NotFoundView,
       meta: { title: '页面不存在', standalone: true, requiresAuth: false } },
   ],

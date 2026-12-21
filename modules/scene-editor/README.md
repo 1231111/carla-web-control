@@ -1,0 +1,100 @@
+# aw-hil 场景编辑器
+
+本目录是独立安装和交付边界。编辑器维护画布与离线生成工具，主平台持有唯一的场景库、版本、权限和运行记录，仿真网关独占世界控制权。部署阶段保持 `productionAccepted=false`。
+
+[本阶段验证](docs/isolation-verification.md) · [地图与 Actor 制作路线](docs/asset-workflow.md) · [接口契约](contracts/API.md)
+
+## 从源码安装
+
+使用带 venv 和 pip 的 Python 3.12、Node.js 24、npm 11。从本目录运行。Windows 可将 `python` 换成 `py -3.12`。安装需访问已批准的 npm 和 Python 软件源，或事先备齐相应缓存和轮包。
+
+```sh
+python tools/editor.py install --dev
+python tools/editor.py test
+python tools/editor.py build
+```
+
+工具在当前模块内创建 `.venv`，使用 `api/requirements-dev.lock` 引用的运行锁和 `web/package-lock.json`。先核对 `vendor/` 中的 SHA-256 与 npm 锁完整性，再执行 `npm ci`。全套测试包含 web 的 Vitest 和 API 与模块 tests 的 pytest，保留历史失败。构建先做 TypeScript 检查，再生成 `web/dist`。任一命令失败应停止发布。依赖升级时单独审核锁文件和来源，日常构建只消费 vendor 制品，不运行需要外部源码的 `tools/build-foundation.py`。
+
+## 地址和身份
+
+| 配置 | 生效位置 | 用途 |
+| --- | --- | --- |
+| `VITE_PLATFORM_WEB_URL` | 开发启动或静态构建前 | 主平台公开 HTTP(S) 源地址，供 `/workstation` 跳转到固定的 `/scenario-editor/legacy`，保留查询和锚点。缺失或无效时显示提示。 |
+| `VITE_SCENE_EDITOR_URL` | 主平台前端构建 | 独立编辑器公开源地址。回退主站入口时恢复原值与原主站制品。 |
+| `PLATFORM_API_URL` | 编辑器进程 | 主平台 API 源地址，默认 `http://127.0.0.1:8000`，容器默认 `http://host.docker.internal:8000`。 |
+| `SCENE_EDITOR_UPSTREAM_TIMEOUT` | 编辑器进程 | 上游超时，默认 15 秒。 |
+| `SCENE_EDITOR_PORT` | 启动脚本或 Compose 主机映射 | 默认只发布到本机 `127.0.0.1:8010`。 |
+| `VITE_SCENE_EDITOR_SERVICE_URL` | Vite 开发与预览 | 代理到独立编辑器，默认 `http://127.0.0.1:8010`。 |
+
+开发时可在 `web/` 单独执行 `npm run dev`（5174）或 `npm run preview`（4174）。开发网仅在受控环境中开放。公开地址不携带口令、令牌或密钥。
+
+配置既有 HTTPS 入口，把独立域名根路径指向 8010。鉴权层先验证身份，剥离客户端自报的 `X-AW-User`，按平台既有机制注入受信身份并传递授权信息。拒绝未授权的保存与执行，禁止匿名管理员回退。现有网关转发场景请求，身份和权限的最终判定由平台完成。不要把端口直接暴露给未受信客户端。上游不可用时场景请求返回 502，画布仍可打开。
+
+## 启动、检查与停止
+
+安装和构建完成后，按系统选择一条前台命令。
+
+```sh
+sh deploy/start_scene_editor.sh
+```
+```powershell
+.\deploy\start_scene_editor.bat
+```
+
+启动脚本用模块的 Python 环境运行 `app.site:app`，自动设置 `SCENE_EDITOR_STATIC_DIR` 指向同版本的 `web/dist`。8010 同进程服务静态文件和 API，不依赖 Vite。按 Ctrl+C 正常停止，受托管环境用原进程管理器停止该实例，确认进程退出后再切换版本。开发仅需 API 时可按 [API 说明](api/README.md) 启动 `app.main:app`。
+
+核查 `/health` 和 `/api/v1/scene-editor/contract` 返回 JSON，`/`、`/pipeline`、`/workstation` 返回页面，未知 `/api/v1/missing` 返回 404。健康检查只证明网关响应，平台可达性需另用已授权身份读场景列表。验证旧编辑器跳转、上游错误和停止行为，保留日志。
+
+从源码包使用容器时，在本目录运行以下命令。构建上下文仅含本模块选定文件。容器使用非 root 用户、只读根文件系统和临时目录。Linux 下若主平台只监听回环地址，需将上游改为容器有权访问的内部服务地址。
+
+```sh
+docker compose -f deploy/docker-compose.yml config --quiet
+docker compose -f deploy/docker-compose.yml up --build -d
+docker compose -f deploy/docker-compose.yml ps
+docker compose -f deploy/docker-compose.yml down
+```
+
+## 打包、验证和回退
+
+在受控构建目录分别生成源码包和运行包。运行包需要当前源码生成的 `web/dist`。两份 ZIP 均附带 `.sha256` 和 `.files.json`，包内包含相同的文件清单 `MANIFEST.json`。运行包包含 API、运行依赖锁、静态资源、资产许可、vendor 制品及来源、启动和校验工具。源码包还可独立重建。包内不含已安装依赖、现场数据和部署凭据。
+
+```sh
+python tools/editor.py pack-source releases/editor-source.zip
+python tools/editor.py pack-runtime releases/editor-runtime.zip
+```
+
+在部署机使用已信任的工具副本，预先把受信发布记录中的 SHA-256 放到环境变量 `DIGEST`。以下示例使用 POSIX shell。与包同来源的校验值可检测传输损坏，不能代替来源认证。
+
+```sh
+python tools/editor.py verify releases/editor-runtime.zip --sha256 "$DIGEST"
+python tools/editor.py extract releases/editor-runtime.zip releases/v2 --sha256 "$DIGEST"
+python releases/v2/tools/editor.py install
+python tools/editor.py verify releases/v2
+```
+
+运行包的安装只需 Python。提取操作拒绝已存在目标、路径越界、大小写冲突、链接和摘要错误。先校验再原子切换到新的版本目录。目录验证覆盖清单文件，独立生成的虚拟环境另由 pip 校验。不要在原目录覆盖安装。安装过程依赖软件源，校验和提取可离线完成。
+
+保留上一版目录及其依赖和入口配置。假定 `v1` 为先前已校验且已安装的运行包，首次接管时记录它。下列切换和回滚命令分步执行，单人串行维护状态目录。启动前先正常停止旧进程并确认监听端口已释放。
+
+```sh
+python tools/editor.py activate releases/v1 --state releases/state
+python tools/editor.py activate releases/v2 --state releases/state
+sh deploy/start_scene_editor.sh releases/v2
+```
+
+按上文复验。回退时停止新实例，执行以下两步，恢复相应 HTTPS 路由及原主平台入口配置，重新检查页面、身份、契约和场景读取。Windows 使用相同参数调用 bat。保存原包、清单、切换前后的 `active.json`、测试和启动日志。无需迁移或回写场景库。
+
+```sh
+python tools/editor.py rollback --state releases/state
+sh deploy/start_scene_editor.sh releases/v1
+```
+
+`activate` 和 `rollback` 只更新选中的版本记录，启动时显式传入输出中的 `selected` 目录。回退前核对上版清单摘要和所有列明文件，验证失败时保持原记录。旧版若在模块拆分前发布，需改用原有独立保存的旧部署制品及原启动方式。
+
+## 功能边界
+
+- 画布保存存在航向单位与车型映射限制。道路按钮请求摘要，独立生成的 OpenDRIVE 只做离线校验。离线结果不能证明已在 CARLA 装载道路、写入附着系数或导入 FBX 蓝图。
+- OpenSCENARIO 导出只覆盖部分车辆及初始位置，不能证明交通行为、速度、天气、生成道路和运行世界完整绑定。编辑后重新导出，避免引用先前的 XOSC。
+- 部署默认不配置 `ESMINI_BIN` 或 `SCENARIO_RUNNER_CMD`。原可选执行入口由环境变量控制，未走正式 S1 冻结与租约流程。不得配置其控制现场世界。HTTP 200 也可能带有拒绝或错误状态，需查看结果。正式执行仍须由平台和仿真网关完成。
+- Blender 和 `autowarefoundation/roadgen` 是下一阶段资产制作候选。采用前核验仓库提交、许可、坐标系与单位、产物摘要和目标 CARLA 版本的导入及原生回读。独立部署验证不涉及集群性能和生产验收。

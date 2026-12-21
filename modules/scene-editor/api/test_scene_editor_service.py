@@ -50,7 +50,20 @@ def test_pipeline_export_validate_execute_not_configured(monkeypatch):
     assert bad["passed"] is False
     road = c.post("/api/v1/scene-pipeline/validate-xodr",
                   content=b'<OpenDRIVE><header revMajor="1" revMinor="8"/><road id="1"/></OpenDRIVE>').json()
-    assert road["passed"] is True and road["editorStatus"] == "interface-reserved"
+    assert road["contract"] == "aw-hil.road-template/1"
+    assert road["pipeline"] == "aw-hil.scene-pipeline/1"
+    assert "editorStatus" not in road
+    assert road["passed"] is False
+    assert any(check["name"] == "geometry-length-continuity" and not check["passed"]
+               for check in road["checks"])
+    generated = c.post("/api/v1/scene-pipeline/generate-road", json={"template": "straight"})
+    assert generated.status_code == 200
+    valid = c.post("/api/v1/scene-pipeline/validate-xodr", content=generated.content)
+    assert valid.status_code == 200
+    validated = valid.json()
+    assert validated["contract"] == road["contract"] and validated["pipeline"] == road["pipeline"]
+    assert validated["passed"] is True and validated["roads"] == 1
+    assert validated["sha256"] == generated.headers["X-Road-Sha256"]
 
 
 def test_subset_guard_rejects_newer_version_and_outside_elements(monkeypatch):

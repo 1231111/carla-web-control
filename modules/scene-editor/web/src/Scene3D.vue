@@ -9,7 +9,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { loadGlbScene } from '@workstation/shared/glbLoader'
+import { loadGlbScene } from '@aw-hil/editor-foundation/glbLoader'
 import type { CanvasParticipant, CanvasScene } from './canvasModel'
 import { roundTenth, sedanYawRad, suvYawRad, threeToWorld, worldToThree } from './scene3dMath'
 
@@ -511,10 +511,12 @@ function buildStreetFurniture(env: THREE.Group) {
     const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = ry; env.add(g)
     const p = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 2.6, 8), pole)
     p.position.y = 1.3; p.castShadow = true; g.add(p)
-    const plate = new THREE.Mesh(new THREE.CircleGeometry(0.42, 28),
+    const geometry = kind === 'crossing'
+      ? new THREE.PlaneGeometry(0.85, 0.85)
+      : new THREE.CircleGeometry(0.42, 28)
+    const plate = new THREE.Mesh(geometry,
       new THREE.MeshStandardMaterial({ map: roadSign(kind), roughness: 0.4,
         transparent: kind !== 'crossing', alphaTest: kind !== 'crossing' ? 0.5 : 0 }))
-    if (kind === 'crossing') plate.geometry = new THREE.PlaneGeometry(0.85, 0.85)
     plate.position.y = 2.55; g.add(plate)
     const back = plate.clone(); back.rotation.y = Math.PI; back.position.z = -0.02; g.add(back) }
   signAt('speed', -18, -7.6, Math.PI); signAt('crossing', 51.5, -7.6, Math.PI)
@@ -714,8 +716,9 @@ function onDown(e: PointerEvent) {
   const hit = ray.intersectObjects([...vehicles.values()], true)
     .find((h) => h.object.userData.participantId
       && h.object.name !== 'contact-shadow' && h.object.name !== 'sel-ring')
-  if (hit) { dragId = hit.object.userData.participantId
-    emit('select', dragId); controls.enabled = false
+  const participantId = hit?.object.userData.participantId
+  if (typeof participantId === 'string') { dragId = participantId
+    emit('select', participantId); controls.enabled = false
     renderer.domElement.setPointerCapture(e.pointerId) }
 }
 function onMove(e: PointerEvent) {

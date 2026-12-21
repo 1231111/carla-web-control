@@ -374,7 +374,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
   position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; padding: 12px;
   background: color-mix(in srgb, var(--aw-color-background) 52%, transparent); backdrop-filter: blur(6px); }
 .drawer-overlay, .drawer-overlay * { box-sizing: border-box; }
-.detail-drawer { display: flex; flex-direction: column; width: min(1080px, 100%); height: 100%; min-width: 0;
+.detail-drawer { display: flex; flex-direction: column; width: min(760px, 100%); height: 100%; min-width: 0;
   overflow: hidden; border-radius: 18px; color: var(--aw-color-text-primary); background: var(--aw-color-panel);
   font: 13px/1.6 "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   box-shadow: var(--glass-highlight), var(--glass-shadow); }
@@ -401,7 +401,7 @@ const wheelSwitches = (wheel: Record<string, unknown>) => [
 .detail article > header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
   font-size: 14px; font-weight: 650; color: var(--aw-color-text-primary); }
 .detail article > header::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: var(--aw-color-primary); }
-.detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 30px; margin: 0; }
+.detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; margin: 0; }
 .detail dl > div { display: grid; grid-template-columns: minmax(105px, .8fr) minmax(0, 1.2fr);
   align-items: baseline; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--parameter-line); }
 .detail dt { margin: 0; color: var(--aw-color-text-secondary); font-size: 12px; }

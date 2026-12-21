@@ -1,22 +1,25 @@
-# 场景编辑独立模块设计
+# 场景编辑独立模块
+
+当前源码与交付边界为 [modules/scene-editor](../modules/scene-editor/README.md)。前端、网关、素材、依赖锁、契约、测试和部署均归此目录。旧 apps/scene-editor、services/scene-editor-service、deploy/scene-editor 的版本管理文件已按字节迁移，不保留第二套场景实现。
 
 ## 边界
-- 前端 `apps/scene-editor`：独立 Vite 应用、独立构建与部署，复用工作站编辑器源码（不复制分叉）。
-- 后端 `services/scene-editor-service`：独立 FastAPI 服务，场景契约网关；场景库事实源仍为主平台 `platform-api`，不双写、不建第二套场景库。
-- 主平台兼容：未配置 `VITE_SCENE_EDITOR_URL` 时 `/scenario-editor` 用内置页；配置后保留 query/hash 跳转独立部署。
+- 前端 `modules/scene-editor/web` 使用自己的 package-lock、类型检查、测试和静态构建，不导入主站源码。公共主题及 GLB 加载工具使用锁定版本制品，显式升级。
+- 后端 `modules/scene-editor/api` 通过 HTTP 访问主平台唯一场景库，保留身份、状态码和已发布契约，不另建场景库。
+- 主平台未配置 `VITE_SCENE_EDITOR_URL` 时仍用内置编辑页，已配置时保留查询及锚点。独立模块 `/workstation` 提供通往主站固定 `/scenario-editor/legacy` 的旧版入口，缺配置时明确提示。
 
 ## 契约
 - 契约版本 `aw-hil.scene-editor/1`，`GET /health`、`GET /api/v1/scene-editor/contract`。
 - 场景列表/创建/详情/更新/校验/版本列表/版本详情/导入/导出经编辑服务转发主平台 `/api/v1/scenarios*`，透传身份头与状态码；上游不可用明确 502，不伪造成功、不静默回退本地数据。
-- 编辑器其余引擎接口仍走主平台代理；场景写入只经编辑服务契约。
+- 编辑器写入只经场景服务契约。正式引擎运行仍归主平台和仿真网关，不增加编辑器直连引擎通道。
 
 ## 部署
-- `deploy/scene-editor/docker-compose.yml` 独立起编辑服务(8010)+编辑前端(5174)。
-- 环境：`PLATFORM_API_URL`、`SCENE_EDITOR_PORT`、`VITE_SCENE_EDITOR_SERVICE_URL`、`VITE_BACKEND_URL`。
-- 主平台设置 `VITE_SCENE_EDITOR_URL=http://<host>:5174` 后入口跳转独立模块。
+- 生产由模块 `app.site:app` 同进程在 8010 提供静态站点和 API，经现有 HTTPS 入口对外。开发 5174，预览 4174。模块 Compose 的构建上下文只含本模块。
+- 环境、安装和制品命令见 [模块说明](../modules/scene-editor/README.md)。软件包不包含运行数据或现场证书。
 
 ## 验收
-后端契约测试、前端跳转单测、独立构建、截图；真机编辑保存版本回读待工作站验证，productionAccepted=false。
+独立源码包必须在没有主站目录的环境安装、测试和构建。测试契约、深链接、资源、停服和回滚。真实地图与 Actor 制作、原生执行另按阶段验证，productionAccepted=false。
+
+下文保留前期实现背景。其中旧源码路径对应上述迁移，原生执行和工具接入状态以模块当前说明及实测记录为准。
 
 ## B 产品化路线（2026-12-18 用户选定，替代 drawtonomy 二开）
 drawtonomy 本体非开源、Truevision 免费仅非商业，均不进交付链。修正全开源链：
