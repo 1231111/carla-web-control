@@ -1,6 +1,6 @@
 # 开放许可 SUV 网格与研究设备示意
 
-资产：`frontend/public/models/research-suv/ego-research-suv.glb`。
+资产：`apps/sim-workstation/public/models/research-suv/ego-research-suv.glb`（原 React `frontend/` 副本已于重构阶段1删除）。
 
 本资产使用真实可旋转三维车体网格，来源是 [Autoware Foundation sample_vehicle_launch](https://github.com/autowarefoundation/sample_vehicle_launch) 的 `sample_vehicle_description/mesh/lexus.dae` 与 `lexus.jpg`。该仓库声明 Apache License 2.0，原始 LICENSE / NOTICE 已随交付保留，原始文件未改动。DAE 元数据列出 VCGLab / MeshLab；本项目不将该原始模型称为自建或用户参考照片的原模型。
 
@@ -8,7 +8,7 @@
 
 ## 转换与修改
 
-使用项目已经安装的 Three.js ColladaLoader、GLTFExporter 与 GLTFLoader，在独立本地浏览器转换并重新载入成品，不新增依赖。复现：`node frontend/scripts/prepare-research-suv.cjs`。转换脚本只访问本地 Vite 和归档源文件，不联系项目 API/CARLA。
+使用项目已经安装的 Three.js ColladaLoader、GLTFExporter 与 GLTFLoader，在独立本地浏览器转换并重新载入成品，不新增依赖。原复现脚本 `frontend/scripts/prepare-research-suv.cjs` 已随旧前端删除，转换过程与参数见下文及 source.json。转换脚本只访问本地 Vite 和归档源文件，不联系项目 API/CARLA。
 
 源坐标实际长轴为 X，Y 向上，车头朝 -X；依据原 URDF `rpy=(pi/2,0,pi)` 及独立车头/车尾截面核对，执行 Y 轴 -π/2 旋转，将车头转换为 -Z，保持 Y 向上。水平居中，底部最小 Y 归零。未对车身形状重新建模或降采样，车体原始 **143748 个三角形保留**。同位置/同 UV 顶点合并后重算法线，保持 UV 岛边界，改善原始面片阴影。
 

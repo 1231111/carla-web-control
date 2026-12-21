@@ -10,8 +10,6 @@ env/
 
 # Node
 node_modules/
-frontend/dist/
-frontend/.vite/
 
 # IDE
 .idea/
@@ -28,7 +26,6 @@ Thumbs.db
 # *.zip
 
 # 调试残留（本地截图/MJPEG 抓帧）
-frontend/camera_snap.jpg
 road_check.json
 
 # 本地工作记忆（个人数据，不入库）
