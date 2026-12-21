@@ -18,6 +18,7 @@
     "app/__init__.py",
     "app/algorithm_process_contract.py",
     "app/braking_plugin_contract.py",
+    "app/business_loop.py",
     "app/capability_registry.py",
     "app/carla_adapter.py",
     "app/carla_collision_evidence.py",

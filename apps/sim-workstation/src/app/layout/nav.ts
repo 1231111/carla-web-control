@@ -38,7 +38,7 @@ export const PLATFORM_MODULES: PlatformModuleDef[] = [
     children: ['dashboard', 'tasks'] },
   { id: 'results', index: '05', title: '查看成绩', icon: 'report',
     description: '测评结论与证据档案',
-    children: ['reports', 'data-center'] },
+    children: ['reports', 'data-center', 'business-loop'] },
   { id: 'system', index: '06', title: '平台管理', icon: 'shield',
     description: '项目、监控、权限与能力注册',
     children: ['projects', 'resources', 'system', 'requirements'] },
@@ -67,7 +67,7 @@ const ICONS: Record<string, string> = {
   simulation: 'monitor', 'closed-loop': 'refresh', 'cloud-control': 'bolt',
   evaluation: 'activity', metrics: 'activity', 'evaluation-rules': 'shield',
   reports: 'report', 'data-center': 'data', resources: 'monitor',
-  system: 'shield', requirements: 'task', 'resource-library': 'grid',
+  system: 'shield', requirements: 'task', 'resource-library': 'grid', 'business-loop': 'refresh',
 }
 const item = (path: string, title: string, description: string, stageNote: string): AdminNavItem => ({
   path: `/${path}`, name: path, module: path, icon: ICONS[path] ?? 'grid', title, description, stageNote,
@@ -91,6 +91,7 @@ const ALL_NAV_ITEMS: AdminNavItem[] = [
   item('evaluation-rules', '测评规则', '配置不可覆盖的测评规则版本。', 'P17 规则版本已实现'),
   item('reports', '测评报告', '测评结果、指标定义与规则版本页签；按真实记录生成下载文件。', 'P17 测评已实现；报告导出复用 P18 数据中心'),
   item('data-center', '数据中心', '独立编目、关联链、批量导出、归档和清理。', 'P18 数据管理已实现'),
+  item('business-loop', '闭环验收', '需求、缺陷整改复测与验收签字，含需求追溯链。', '业务闭环实体已接入；验收门禁未过拒绝签字'),
   item('resources', '资源监控', '查看当前节点、进程、GPU 和资源告警。', 'P16 本机监控已实现；招标集群性能待实测'),
   item('system', '权限审计', '管理角色、资源权限与操作审计。', 'P16 权限模型已实现；正式认证与加密部署待接入'),
   item('requirements', '能力注册', '技术需求追踪与报告证据映射，保留招标五模块响应口径。', '原始文档逐条追踪；页面入口不等于验收通过'),
@@ -107,7 +108,7 @@ const RESOURCE_NAV: AdminNavItem = {
 }
 /** Menu-visible page entries besides dashboard / editor / resource library. */
 const MENU_ORDER = ['scenarios', 'algorithms', 'cloud-control', 'tasks', 'reports', 'data-center',
-  'projects', 'resources', 'system', 'requirements']
+  'business-loop', 'projects', 'resources', 'system', 'requirements']
 export const ADMIN_NAV_ITEMS: AdminNavItem[] = MENU_ORDER.map(name =>
   ALL_NAV_ITEMS.find(entry => entry.name === name)!)
 export function getNavItem(module: string): AdminNavItem {

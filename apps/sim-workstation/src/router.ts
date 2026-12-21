@@ -56,6 +56,7 @@ const adminChildren: RouteRecordRaw[] = [
   page('resource-library', '车辆与环境', resourceView),
   page('projects', '项目', () => import('./modules/projects/views/ProjectsView.vue')),
   page('data-center', '数据中心', () => import('./modules/data-center/views/DataCenterPage.vue')),
+  page('business-loop', '闭环验收', () => import('./modules/business-loop/views/BusinessLoopView.vue')),
   page('resources', '资源监控', () => import('./modules/resources/views/ResourcesView.vue')),
   page('system', '权限审计', () => import('./modules/system/views/SystemView.vue')),
   page('requirements', '能力注册', () => import('./modules/requirements/views/TenderRequirementsView.vue')),

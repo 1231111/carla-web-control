@@ -47,7 +47,8 @@ from .models import (
     EngineConnect, EvaluateRequest, ExecutionPreflightRequest, ExportCreate, MapLoad, MetricCreate,
     MetricUpdate, ProjectCreate, ProjectUpdate, ResourceCreate,
     ResourceUpdate, RuleCreate, RunCreate, RunStart, ScenarioCreate,
-    ScenarioUpdate, TestPlanCreate, TestPlanUpdate,
+    RequirementCreate, RequirementUpdate, DefectCreate, DefectUpdate,
+    AcceptanceCreate, ScenarioUpdate, TestPlanCreate, TestPlanUpdate,
     TestTaskCreate, TestTaskUpdate, UserCreate, UserUpdate, VehicleControl,
 )
 from .scene_models import (
@@ -78,6 +79,7 @@ from .data_center import (
 )
 from .data_center_store import JsonFileDataCenterStore
 from .data_plane import data_plane
+from . import business_loop
 from .scenario_fields import SCENARIO_STATUSES, _derive_scenario_code, _migrate_scenario_fields
 from .engine_gateway_controller import create_engine_gateway_router
 from .carla_versions import create_version_router, local_versions
@@ -520,12 +522,17 @@ resources: dict[str, dict] = {}
 algorithms: dict[str, dict] = {}
 test_plans: dict[str, dict] = {}
 test_tasks: dict[str, dict] = {}
+requirements: dict[str, dict] = {}
+defects: dict[str, dict] = {}
+acceptances: dict[str, dict] = {}
 users: dict[str, dict] = {}
 audit_log_entries: list[dict] = []
 
 _MGMT: dict[str, dict[str, dict]] = {
     "projects": projects, "resources": resources, "algorithms": algorithms,
     "test-plans": test_plans, "test-tasks": test_tasks, "users": users,
+    "requirements": requirements, "defects": defects,
+    "acceptances": acceptances,
 }
 
 management_store = JsonFileManagementStore()
@@ -3493,6 +3500,239 @@ async def health_check_algorithm(request: Request, algorithm_id: str):
     return ok({"algorithm": algorithm_response(rec, include_current_file=True), "checks": checks})
 
 
+def _normalize_plan_cases_or_err(cases):
+    normalized, issues = business_loop.normalize_plan_cases(cases)
+    for i, case in enumerate(normalized):
+        for rid in case.get("requirementIds") or []:
+            if rid not in requirements:
+                issues.append(f"cases[{i}].requirementIds: requirement {rid} not found")
+    return normalized, issues
+
+
+
+# --- business loop: requirements / defects / acceptance ---------------------
+
+@app.get("/api/v1/requirements")
+async def list_requirements(projectId: str | None = Query(None),
+                            status: str | None = Query(None)):
+    out = list(requirements.values())
+    if projectId is not None:
+        out = [r for r in out if r.get("projectId") == projectId]
+    if status is not None:
+        out = [r for r in out if r.get("status") == status]
+    return ok({"requirements": out})
+
+
+@app.post("/api/v1/requirements")
+async def create_requirement(request: Request, body: RequirementCreate):
+    actor = _require_perm(request, "write")
+    if not body.projectId or body.projectId not in projects:
+        return err(400, f"projectId: project {body.projectId} not found")
+    status = body.status or "draft"
+    if status not in business_loop.REQUIREMENT_STATUSES:
+        return err(400, f"status: must be one of {', '.join(business_loop.REQUIREMENT_STATUSES)}")
+    if body.code and any(r.get("projectId") == body.projectId and r.get("code") == body.code
+                         for r in requirements.values()):
+        return err(400, f"code: {body.code} already exists in project")
+    now = _now()
+    rec = {"id": str(uuid.uuid4()), "projectId": body.projectId,
+           "code": (body.code or "").strip() or None,
+           "title": (body.title or "").strip() or "未命名需求",
+           "description": body.description or "", "status": status,
+           "version": 1, "createdAt": now, "updatedAt": now}
+    requirements[rec["id"]] = rec
+    _mgmt_persist("requirements", rec["id"], None)
+    _audit(actor, "create", "requirement", rec["id"], rec["title"])
+    return ok(rec)
+
+
+@app.get("/api/v1/requirements/{requirement_id}")
+async def get_requirement(requirement_id: str):
+    rec = requirements.get(requirement_id)
+    if not rec:
+        raise HTTPException(404, f"requirement {requirement_id} not found")
+    return ok(rec)
+
+
+@app.put("/api/v1/requirements/{requirement_id}")
+async def update_requirement(request: Request, requirement_id: str,
+                             body: RequirementUpdate):
+    actor = _require_perm(request, "write")
+    rec = requirements.get(requirement_id)
+    if not rec:
+        raise HTTPException(404, f"requirement {requirement_id} not found")
+    if body.status is not None and body.status not in business_loop.REQUIREMENT_STATUSES:
+        return err(400, f"status: must be one of {', '.join(business_loop.REQUIREMENT_STATUSES)}")
+    previous = copy.deepcopy(rec)
+    for field in ("code", "title", "description", "status"):
+        value = getattr(body, field)
+        if value is not None:
+            rec[field] = value.strip() if isinstance(value, str) else value
+    rec["version"] = int(rec.get("version") or 1) + 1
+    rec["updatedAt"] = _now()
+    _mgmt_persist("requirements", requirement_id, previous)
+    _audit(actor, "update", "requirement", requirement_id, rec["title"])
+    return ok(rec)
+
+
+@app.delete("/api/v1/requirements/{requirement_id}")
+async def delete_requirement(request: Request, requirement_id: str):
+    actor = _require_perm(request, "delete")
+    rec = requirements.get(requirement_id)
+    if not rec:
+        raise HTTPException(404, f"requirement {requirement_id} not found")
+    refs = [p for p in test_plans.values()
+            if any(requirement_id in (c.get("requirementIds") or [])
+                   for c in p.get("cases") or [])]
+    if refs:
+        return err(400, f"requirement is referenced by {len(refs)} test plan(s)")
+    del requirements[requirement_id]
+    management_store.delete("requirements", requirement_id)
+    _audit(actor, "delete", "requirement", requirement_id, rec["title"])
+    return ok({"deleted": requirement_id})
+
+
+@app.get("/api/v1/requirements/{requirement_id}/traceability")
+async def requirement_traceability(requirement_id: str):
+    rec = requirements.get(requirement_id)
+    if not rec:
+        raise HTTPException(404, f"requirement {requirement_id} not found")
+    return ok(business_loop.traceability(
+        rec, list(test_plans.values()), list(test_tasks.values()),
+        list(defects.values())))
+
+
+@app.get("/api/v1/defects")
+async def list_defects(projectId: str | None = Query(None),
+                       status: str | None = Query(None)):
+    out = list(defects.values())
+    if projectId is not None:
+        out = [d for d in out if d.get("projectId") == projectId]
+    if status is not None:
+        out = [d for d in out if d.get("status") == status]
+    return ok({"defects": out})
+
+
+@app.post("/api/v1/defects")
+async def create_defect(request: Request, body: DefectCreate):
+    actor = _require_perm(request, "write")
+    if not body.projectId or body.projectId not in projects:
+        return err(400, f"projectId: project {body.projectId} not found")
+    severity = body.severity or "major"
+    if severity not in business_loop.DEFECT_SEVERITIES:
+        return err(400, f"severity: must be one of {', '.join(business_loop.DEFECT_SEVERITIES)}")
+    for rid in body.requirementIds or []:
+        if rid not in requirements:
+            return err(400, f"requirementIds: requirement {rid} not found")
+    if body.taskId and body.taskId not in test_tasks:
+        return err(400, f"taskId: task {body.taskId} not found")
+    now = _now()
+    rec = {"id": str(uuid.uuid4()), "projectId": body.projectId,
+           "title": (body.title or "").strip() or "未命名缺陷",
+           "description": body.description or "", "severity": severity,
+           "status": "open", "requirementIds": list(body.requirementIds or []),
+           "taskId": body.taskId, "runId": body.runId,
+           "owner": body.owner, "remediation": None,
+           "retestTaskId": None, "retestVerdict": None, "reason": None,
+           "history": [{"status": "open", "at": now, "by": actor.get("id")}],
+           "createdAt": now, "updatedAt": now}
+    defects[rec["id"]] = rec
+    _mgmt_persist("defects", rec["id"], None)
+    _audit(actor, "create", "defect", rec["id"], rec["title"])
+    return ok(rec)
+
+
+@app.get("/api/v1/defects/{defect_id}")
+async def get_defect(defect_id: str):
+    rec = defects.get(defect_id)
+    if not rec:
+        raise HTTPException(404, f"defect {defect_id} not found")
+    return ok(rec)
+
+
+@app.put("/api/v1/defects/{defect_id}")
+async def update_defect(request: Request, defect_id: str, body: DefectUpdate):
+    actor = _require_perm(request, "write")
+    rec = defects.get(defect_id)
+    if not rec:
+        raise HTTPException(404, f"defect {defect_id} not found")
+    if body.severity is not None and body.severity not in business_loop.DEFECT_SEVERITIES:
+        return err(400, f"severity: must be one of {', '.join(business_loop.DEFECT_SEVERITIES)}")
+    if body.retestTaskId and body.retestTaskId not in test_tasks:
+        return err(400, f"retestTaskId: task {body.retestTaskId} not found")
+    if body.retestVerdict is not None and body.retestVerdict not in ("passed", "failed"):
+        return err(400, "retestVerdict: must be passed or failed")
+    target = body.status or rec["status"]
+    verdict = body.retestVerdict if body.retestVerdict is not None else rec.get("retestVerdict")
+    problem = business_loop.defect_transition(
+        rec["status"], target, retest_verdict=verdict,
+        reason=body.reason if body.reason is not None else rec.get("reason"))
+    if problem:
+        return err(409, problem, status=409)
+    previous = copy.deepcopy(rec)
+    for field in ("title", "description", "severity", "owner", "remediation",
+                  "retestTaskId", "retestVerdict", "reason"):
+        value = getattr(body, field)
+        if value is not None:
+            rec[field] = value
+    if target != rec["status"]:
+        rec["status"] = target
+        rec.setdefault("history", []).append(
+            {"status": target, "at": _now(), "by": actor.get("id"),
+             "remediation": rec.get("remediation"),
+             "retestTaskId": rec.get("retestTaskId"),
+             "retestVerdict": rec.get("retestVerdict")})
+    rec["updatedAt"] = _now()
+    _mgmt_persist("defects", defect_id, previous)
+    _audit(actor, "update", "defect", defect_id, f"{rec['title']} -> {rec['status']}")
+    return ok(rec)
+
+
+@app.get("/api/v1/acceptances")
+async def list_acceptances(projectId: str | None = Query(None)):
+    out = list(acceptances.values())
+    if projectId is not None:
+        out = [a for a in out if a.get("projectId") == projectId]
+    return ok({"acceptances": out})
+
+
+@app.post("/api/v1/acceptances")
+async def create_acceptance(request: Request, body: AcceptanceCreate):
+    actor = _require_perm(request, "write")
+    if not body.projectId or body.projectId not in projects:
+        return err(400, f"projectId: project {body.projectId} not found")
+    if not (body.signer or "").strip():
+        return err(400, "signer: 验收签字人必填")
+    project_requirements = [r for r in requirements.values()
+                            if r.get("projectId") == body.projectId]
+    project_defects = [d for d in defects.values()
+                       if d.get("projectId") == body.projectId]
+    blockers = business_loop.acceptance_blockers(project_requirements, project_defects)
+    if blockers:
+        return err(409, "验收门禁未通过：" + "；".join(blockers), status=409)
+    now = _now()
+    rec = {"id": str(uuid.uuid4()), "projectId": body.projectId,
+           "name": (body.name or "").strip() or "项目验收",
+           "signer": body.signer.strip(), "note": body.note or "",
+           "status": "signed",
+           "requirementIds": [r["id"] for r in project_requirements],
+           "defectIds": [d["id"] for d in project_defects],
+           "signedAt": now, "createdAt": now, "updatedAt": now}
+    acceptances[rec["id"]] = rec
+    _mgmt_persist("acceptances", rec["id"], None)
+    _audit(actor, "sign", "acceptance", rec["id"],
+           f"{rec['name']} signer={rec['signer']}")
+    return ok(rec)
+
+
+@app.get("/api/v1/acceptances/{acceptance_id}")
+async def get_acceptance(acceptance_id: str):
+    rec = acceptances.get(acceptance_id)
+    if not rec:
+        raise HTTPException(404, f"acceptance {acceptance_id} not found")
+    return ok(rec)
+
+
 # --- test plans ---------------------------------------------------------------
 
 @app.get("/api/v1/test-plans")
@@ -3513,14 +3753,14 @@ async def create_test_plan(request: Request, body: TestPlanCreate):
         return err(400, f"projectId: project {body.projectId} not found")
     if projects[body.projectId].get("status") == "archived":
         return err(400, "projectId: project is archived")
-    cases = body.cases or []
-    issues = _validate_plan_cases(cases)
+    cases, norm_issues = _normalize_plan_cases_or_err(body.cases or [])
+    issues = norm_issues + _validate_plan_cases(cases)
     if issues:
         return err(400, "; ".join(issues))
     now = _now()
     rec = {"id": str(uuid.uuid4()), "projectId": body.projectId,
            "name": (body.name or "").strip() or "Untitled Test Plan",
-           "cases": cases, "status": "draft",
+           "cases": cases, "status": "draft", "version": 1,
            "createdAt": now, "updatedAt": now}
     test_plans[rec["id"]] = rec
     _mgmt_persist("test-plans", rec["id"], None)
@@ -3546,15 +3786,18 @@ async def update_test_plan(request: Request, plan_id: str, body: TestPlanUpdate)
         return err(400, "test plan is archived and cannot be modified")
     if body.status is not None and body.status not in PLAN_STATUSES:
         return err(400, f"status: must be one of {', '.join(PLAN_STATUSES)}")
+    normalized_cases = None
     if body.cases is not None:
-        issues = _validate_plan_cases(body.cases)
+        normalized_cases, norm_issues = _normalize_plan_cases_or_err(body.cases)
+        issues = norm_issues + _validate_plan_cases(normalized_cases)
         if issues:
             return err(400, "; ".join(issues))
     previous = copy.deepcopy(rec)
     if body.name is not None:
         rec["name"] = body.name.strip() or rec["name"]
-    if body.cases is not None:
-        rec["cases"] = body.cases
+    if normalized_cases is not None:
+        rec["cases"] = normalized_cases
+        rec["version"] = int(rec.get("version") or 1) + 1
     if body.status is not None:
         rec["status"] = body.status
     rec["updatedAt"] = _now()
@@ -3596,7 +3839,14 @@ async def generate_tasks_from_plan(request: Request, plan_id: str, body: dict):
         return err(400, "测试计划已归档，不能生成任务")
     if set(body) - {"algorithmVersionId", "executionConfig", "evaluationConfig", "namePrefix"}:
         return err(400, "生成参数只支持 algorithmVersionId、executionConfig、evaluationConfig、namePrefix")
-    cases = plan.get("cases") or []
+    cases, norm_issues = _normalize_plan_cases_or_err(plan.get("cases") or [])
+    if norm_issues:
+        return err(400, "; ".join(norm_issues))
+    if cases != (plan.get("cases") or []):
+        previous_plan = copy.deepcopy(plan)
+        plan["cases"] = cases
+        plan.setdefault("version", 1)
+        _mgmt_persist("test-plans", plan_id, previous_plan)
     if not cases:
         return err(400, "测试计划没有用例，不能生成任务")
     template = body.get("executionConfig") or {}
@@ -3635,6 +3885,14 @@ async def generate_tasks_from_plan(request: Request, plan_id: str, body: dict):
                 management_store.delete("test-tasks", rec["id"])
             detail = json.loads(result.body)["message"]
             return err(400, f"cases[{i}]: {detail}")
+        identity = business_loop.plan_case_identity(plan, cases[i])
+        previous = copy.deepcopy(result)
+        result["planCase"] = identity
+        result["requirementIds"] = list(identity["requirementIds"])
+        result.setdefault("frozenInputs", {})["planCase"] = copy.deepcopy(identity)
+        result["frozenInputsHash"] = content_hash(result["frozenInputs"])
+        result["updatedAt"] = _now()
+        _mgmt_persist("test-tasks", result["id"], previous)
         created.append(result)
     _audit(actor, "generate", "test-plan", plan_id, f"{len(created)} task(s)")
     return ok({"testPlanId": plan_id, "count": len(created),

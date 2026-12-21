@@ -30,6 +30,7 @@ MANAGEMENT_FILE_FORMAT_VERSION = 1
 MANAGEMENT_KINDS = (
     "projects", "resources", "algorithms", "test-plans",
     "test-tasks", "users", "audit-logs",
+    "requirements", "defects", "acceptances",
 )
 
 

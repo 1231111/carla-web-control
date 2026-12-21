@@ -223,6 +223,38 @@ export interface ProjectDetail extends Project {
 export interface ProjectCreateInput { code?: string; name?: string; description?: string }
 export interface ProjectUpdateInput { name?: string; description?: string }
 
+
+/** 业务闭环：需求 -> 用例 -> 任务 -> 缺陷 -> 整改复测 -> 验收。 */
+export type RequirementStatus = 'draft' | 'approved' | 'verified' | 'rejected'
+export interface RequirementRecord {
+  id: string; projectId: string; code: string | null; title: string
+  description: string; status: RequirementStatus; version: number
+  createdAt: string; updatedAt: string
+}
+export type DefectSeverity = 'critical' | 'major' | 'minor'
+export type DefectStatus = 'open' | 'fixing' | 'fixed' | 'retesting' | 'closed' | 'wontfix'
+export interface DefectRecord {
+  id: string; projectId: string; title: string; description: string
+  severity: DefectSeverity; status: DefectStatus; requirementIds: string[]
+  taskId: string | null; runId: string | null; owner: string | null
+  remediation: string | null; retestTaskId: string | null
+  retestVerdict: 'passed' | 'failed' | null; reason: string | null
+  history: { status: string; at: string }[]; createdAt: string; updatedAt: string
+}
+export interface AcceptanceRecord {
+  id: string; projectId: string; name: string; signer: string; note: string
+  status: string; requirementIds: string[]; defectIds: string[]
+  signedAt: string; createdAt: string; updatedAt: string
+}
+export interface RequirementTraceability {
+  requirement: RequirementRecord
+  cases: { testPlanId: string; planVersion: number; caseId: string; caseName?: string
+    expected: Record<string, unknown>; checkpoints: unknown[] }[]
+  tasks: { id: string; name?: string; status?: string; caseId?: string; runIds: string[] }[]
+  defects: { id: string; title: string; severity: string; status: string
+    retestVerdict?: string | null }[]
+}
+
 export type ResourceType = 'vehicle' | 'sensor' | 'environment'
 export interface ManagedResource {
   id: string; type: ResourceType; name: string; version: number;
@@ -762,6 +794,29 @@ export const api = {
     request<Project>(`/api/v1/projects/${encodeURIComponent(id)}/archive`, { method: 'POST', body: '{}' }),
   deleteProject: (id: string) =>
     request<{ deleted: string }>(`/api/v1/projects/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+
+  // ---- 业务闭环：需求 / 缺陷 / 验收 ----
+  listRequirements: (projectId?: string) =>
+    request<{ requirements: RequirementRecord[] }>(`/api/v1/requirements${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`),
+  createRequirement: (input: { projectId: string; code?: string; title: string; description?: string; status?: RequirementStatus }) =>
+    request<RequirementRecord>('/api/v1/requirements', { method: 'POST', body: JSON.stringify(input) }),
+  updateRequirement: (id: string, input: Partial<{ code: string; title: string; description: string; status: RequirementStatus }>) =>
+    request<RequirementRecord>(`/api/v1/requirements/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
+  deleteRequirement: (id: string) =>
+    request<{ deleted: string }>(`/api/v1/requirements/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  requirementTraceability: (id: string) =>
+    request<RequirementTraceability>(`/api/v1/requirements/${encodeURIComponent(id)}/traceability`),
+  listDefects: (projectId?: string) =>
+    request<{ defects: DefectRecord[] }>(`/api/v1/defects${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`),
+  createDefect: (input: { projectId: string; title: string; description?: string; severity?: DefectSeverity; requirementIds?: string[]; owner?: string }) =>
+    request<DefectRecord>('/api/v1/defects', { method: 'POST', body: JSON.stringify(input) }),
+  updateDefect: (id: string, input: Partial<{ title: string; description: string; severity: DefectSeverity; status: DefectStatus; owner: string; remediation: string; retestVerdict: 'passed' | 'failed'; reason: string }>) =>
+    request<DefectRecord>(`/api/v1/defects/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(input) }),
+  listAcceptances: (projectId?: string) =>
+    request<{ acceptances: AcceptanceRecord[] }>(`/api/v1/acceptances${projectId ? `?projectId=${encodeURIComponent(projectId)}` : ''}`),
+  createAcceptance: (input: { projectId: string; name?: string; signer: string; note?: string }) =>
+    request<AcceptanceRecord>('/api/v1/acceptances', { method: 'POST', body: JSON.stringify(input) }),
 
   // ---- P16 管理业务：资源库 ----
   listResources: (type?: string, signal?: AbortSignal) =>

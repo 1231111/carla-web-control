@@ -1128,10 +1128,14 @@ def evaluate(metric_defs: dict[str, dict], rule: dict,
     failed_required = [m for m in required
                        if by_id.get(m, {}).get("result") == "failed"]
     inconclusive_required = [m for m in required
-                             if by_id.get(m, {}).get("result") == "inconclusive"]
+                             if by_id.get(m, {}).get("result") != "passed"
+                             and m not in failed_required]
     if failed_required:
         verdict = "failed"
-    elif inconclusive_required or sources.get("carlaNative"):
+    elif inconclusive_required:
+        # Missing/inconclusive required metrics never pass. A native
+        # CARLA source alone is not incompleteness: when every required
+        # metric passed on complete data the verdict is passed.
         verdict = "incomplete"
     else:
         verdict = "passed"

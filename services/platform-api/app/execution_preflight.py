@@ -116,12 +116,15 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
 
     The caller can persist the returned deep copy on an explicitly created
     Run. Reading this report itself does not create or mutate any business
-    entity. R02a has no runtime provider, so executionReady is always false.
+    entity. executionReady is true only when every gating check passes;
+    the algorithm-runtime observation is informational (a matching
+    execution receipt verifies the bound plugin at run time).
     """
     target = execution_target(config.get("executionTarget"))
     checks = []
-    def check(name, passed, detail):
-        checks.append({"name": name, "passed": bool(passed), "detail": str(detail)})
+    def check(name, passed, detail, gating=True):
+        checks.append({"name": name, "passed": bool(passed),
+                       "detail": str(detail), "gating": gating})
     check("execution_target", target is not None,
           f"explicit target: {target}" if target else "legacy/undeclared target; this is not a real gateway declaration")
     binding = copy.deepcopy(bound) if bound is not None else {"scene": None, "algorithm": None, "gateway": None}
@@ -165,7 +168,7 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
         valid_contract = False
         invalid_detail = "sensor REST requires the carla-gateway execution target"
     check("algorithm_contract", valid_contract, "declared input/output structure is valid; no live connection is implied" if valid_contract else invalid_detail)
-    check("algorithm_runtime", False, "read-only preflight does not call the algorithm; a matching execution receipt verifies the bound plugin")
+    check("algorithm_runtime", False, "read-only preflight does not call the algorithm; a matching execution receipt verifies the bound plugin", gating=False)
     if target == "carla-gateway":
         try:
             observed = await gateway.observe()
@@ -199,5 +202,6 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
     check("platform_execution_transport", transport_enabled,
           "explicit external-step transport is enabled; no automatic algorithm loop or recording is implied" if transport_enabled
           else "production execution transport is disabled; no initialize/start/step/control/recording request will be sent")
-    return {"executionTarget": target, "executionReady": False, "checks": checks,
+    ready = all(c["passed"] for c in checks if c["gating"])
+    return {"executionTarget": target, "executionReady": ready, "checks": checks,
             "binding": binding, "checkedAt": clock()}
