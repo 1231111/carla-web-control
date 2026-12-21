@@ -51,7 +51,8 @@ async def contract():
                        "/api/v1/scene-editor/roads/store",
                        "/api/v1/scene-editor/roads/export",
                        "/api/v1/scene-editor/assets",
-                       "/api/v1/scene-editor/assets/{assetId}/files/{sha256}",
+                       "/api/v1/scene-editor/assets/files",
+                       "/api/v1/scene-editor/assets/files/{sha256}",
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}"]}
 
 async def _proxy(request: Request, path: str):

@@ -61,7 +61,7 @@ from .authoring_access import (is_authored, require_authoring_match, check_autho
                                authoring_fields, require_explicit_author)
 from .storage import JsonFileScenarioStorage
 from .standard_scene_files import create_standard_scene_router
-from .actor_assets import ActorAssetRegistry, create_actor_asset_router, ASSET_RESOURCE_TYPE
+from .actor_assets import ActorAssetRegistry, AssetError, create_actor_asset_router, ASSET_RESOURCE_TYPE
 from .actor_asset_files import ActorAssetFileStore
 from .replay_store import (
     JsonFileReplayStore, replay_summary,
@@ -878,7 +878,10 @@ _load_management()
 
 def _actor_asset_references(asset_id: str) -> list[dict]:
     """Scan current and immutable authored scenario documents plus existing refs."""
-    refs = list(_resource_references(asset_id))
+    refs = []
+    for resource in resources.values():
+        if resource.get("type") == ASSET_RESOURCE_TYPE and resource.get("assetId") == asset_id:
+            refs.extend(_resource_references(resource["id"]))
     seen = {(row.get("type"), row.get("id"), row.get("version")) for row in refs}
     for scenario_id, scenario in scenarios.items():
         snapshots = [scenario.get("snapshot")] + [
@@ -899,33 +902,45 @@ def _actor_asset_references(asset_id: str) -> list[dict]:
 
 
 def _persist_actor_asset(record: dict, previous: dict | None) -> None:
-    """Persist first, update the sole in-memory resources table, rollback on error."""
-    old = resources.get(record["id"])
+    """Registry publishes memory only after this writer successfully returns."""
     try:
-        resources[record["id"]] = record
-        management_store.save("resources", record)
-    except OSError as exc:
-        if old is None: resources.pop(record["id"], None)
-        else: resources[record["id"]] = old
-        raise HTTPException(500, f"failed to persist actor asset: {exc}") from exc
+        management_store.save("resources", record, must_not_exist=previous is None)
+    except FileExistsError as exc:
+        raise AssetError(409, "资产编号已在存储层保留，禁止覆盖已有或损坏档案，请管理员核对") from exc
 
 
 _actor_asset_store = ActorAssetFileStore(
     os.environ.get("AW_HIL_ACTOR_ASSET_DIR", str(management_store.base_dir / "actor-asset-files")))
 _actor_asset_registry = ActorAssetRegistry(resources, _persist_actor_asset,
                                            _actor_asset_references, _actor_asset_store)
+try:
+    _actor_asset_registry.validate_loaded()
+except AssetError as exc:
+    # Keep invalid records reserved and fail their asset requests closed.
+    # An asset catalog fault must not take the existing control platform down.
+    logger.error("Actor asset catalog validation failed: %s", exc)
 
 
 def _actor_asset_auth(request: Request, action: str):
     # Unlike legacy single-user management, actor assets never fall back to admin.
-    user_id = request.headers.get("X-AW-User")
+    identities = request.headers.getlist("X-AW-User")
+    user_id = identities[0] if len(identities) == 1 else None
     if not user_id or user_id not in users:
         raise HTTPException(401, "资产接口需要经可信入口注入的用户身份")
-    if action == "read": return users[user_id]
+    if action == "read" and users[user_id].get("role") in ("admin", "operator", "viewer"):
+        return users[user_id]
     return _require_perm(request, "delete" if action == "delete" else "write")
 
 
-app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth))
+app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
+
+
+def _validate_scene_assets(snapshot: dict | None) -> None:
+    """Authored scenes reference exact registered versions; no silent substitute."""
+    try:
+        _actor_asset_registry.validate_scene(snapshot)
+    except AssetError as exc:
+        raise HTTPException(exc.status, str(exc)) from exc
 
 # --- test-task Run aggregation ----------------------------------------------
 
@@ -2378,6 +2393,7 @@ async def create_scenario(request: Request, body: ScenarioCreate):
     }
     if is_authored(snap):
         require_explicit_author(request)
+        _validate_scene_assets(snap)
         sc.update(copy.deepcopy(authoring_fields(snap)))
     snap["metadata"]["name"] = sc["name"]
     scenarios[sc["id"]] = sc
@@ -2559,6 +2575,7 @@ async def import_scenario(request: Request, body: dict):
         return err(400, str(exc))
     if is_authored(snap):
         require_explicit_author(request)
+        _validate_scene_assets(snap)
         sc.update(copy.deepcopy(authoring_fields(snap)))
     snap["sceneId"] = sc["id"]
     snap["metadata"]["name"] = sc["name"]
@@ -2700,6 +2717,7 @@ async def update_scenario(request: Request, scenario_id: str, body: ScenarioUpda
             return err(400, "invalid snapshot: " + "; ".join(
                 f"{i.field}: {i.message}" for i in issues))
         snap = SceneSnapshot.model_validate(body.snapshot).model_dump(mode="json")
+        _validate_scene_assets(snap)
         snap["sceneId"] = scenario_id
         sc["snapshot"] = snap
     for key in ("name", "category", "tags", "engine", "map", "environment"):
@@ -2792,6 +2810,7 @@ async def publish_version(request: Request, scenario_id: str):
         if issues:
             return err(400, "cannot publish invalid snapshot: " + "; ".join(
                 f"{i.field}: {i.message}" for i in issues))
+        _validate_scene_assets(sc["snapshot"])
     sc["version"] = int(sc.get("version") or 1) + 1
     sc["updatedAt"] = _now()
     rec = _new_version_record(sc)

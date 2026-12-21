@@ -1,0 +1,636 @@
+
+> aw-hil-sim-workstation@0.1.0 test
+> vitest run --run
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/apps/sim-workstation
+
+ ❯ src/modules/live-engine/renderer/provenance.test.ts (2 tests | 1 failed) 38ms
+   × native LiDAR renderer and model provenance > keeps the existing point transforms/colors, fine-point shaders, truth geometry and lifecycle implementation 9ms
+     → expected 'f37922354df85556fda48238cd949e84d7e95…' to be '5d088dde5a284ddc5936f6f7ac09231ddad58…' // Object.is equality
+   ✓ native LiDAR renderer and model provenance > keeps the actual licensed 3D SUV bytes, source metadata and license notices without substituting a photograph 28ms
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 固定车辆页按类型查询并阻止混合返回数据跨页显示
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 类型切换清除旧选中及编辑表单，晚到的详情不能恢复旧车
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 类型切换清除旧选中及编辑表单，晚到的详情不能恢复旧车
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="sensor" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 固定传感器页拒绝车辆JSON导入，避免在别的页面新建错误类型
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType="sensor" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType="sensor" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="sensor" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+ ✓ src/modules/live-engine/components/BrakeAlgorithmPanel.test.ts (16 tests) 731ms
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 原资源库路由保留全部类型页签
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 资源页签进入同类型独立路由时仍关闭未提交表单
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 独立资源页面 > 资源页签进入同类型独立路由时仍关闭未提交表单
+Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. {
+  resourceType: [Getter/Setter],
+  _pStores: {
+    'resource-library': {
+      _hmrPayload: [Object],
+      _customProperties: Set(0) {},
+      _p: [Object],
+      '$id': 'resource-library',
+      '$onAction': [Function: bound addSubscription],
+      '$patch': [Function: $patch],
+      '$reset': [Function (anonymous)],
+      '$subscribe': [Function: $subscribe],
+      '$dispose': [Function: $dispose],
+      items: [RefImpl],
+      loading: [RefImpl],
+      error: [RefImpl],
+      selectedId: [RefImpl],
+      detail: [RefImpl],
+      typeFilter: [RefImpl],
+      selected: [ComputedRefImpl],
+      load: [Function (anonymous)],
+      loadDetail: [Function (anonymous)],
+      select: [Function (anonymous)],
+      create: [Function (anonymous)],
+      update: [Function (anonymous)],
+      remove: [Function (anonymous)],
+      exportOne: [Function (anonymous)],
+      importOne: [Function (anonymous)],
+      _getters: [Array],
+      _hotUpdate: [Function (anonymous)]
+    }
+  }
+} at <ResourceLibraryView>
+at <VTUROOT> [
+  {
+    vnode: {
+      __v_isVNode: true,
+      __v_skip: true,
+      type: [Object],
+      props: [Object],
+      key: null,
+      ref: [Object],
+      scopeId: null,
+      slotScopeIds: null,
+      children: null,
+      component: [Object],
+      suspense: null,
+      ssContent: null,
+      ssFallback: null,
+      dirs: null,
+      transition: null,
+      el: HTMLDivElement {},
+      anchor: null,
+      target: null,
+      targetAnchor: null,
+      staticCount: 0,
+      shapeFlag: 4,
+      patchFlag: 0,
+      dynamicProps: null,
+      dynamicChildren: null,
+      appContext: null,
+      ctx: [Object]
+    },
+    recurseCount: 0
+  },
+  {
+    vnode: {
+      __v_isVNode: true,
+      __v_skip: true,
+      type: [Object],
+      props: null,
+      key: null,
+      ref: null,
+      scopeId: null,
+      slotScopeIds: null,
+      children: null,
+      component: [Object],
+      suspense: null,
+      ssContent: null,
+      ssFallback: null,
+      dirs: null,
+      transition: null,
+      el: HTMLDivElement {},
+      anchor: null,
+      target: null,
+      targetAnchor: null,
+      staticCount: 0,
+      shapeFlag: 4,
+      patchFlag: 0,
+      dynamicProps: null,
+      dynamicChildren: null,
+      appContext: [Object],
+      ctx: null
+    },
+    recurseCount: 0
+  }
+]
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 车辆物理参数登记 > 按轮位对应四轮数据，区分零、关闭与缺测，切换历史版本保持当前资源不变
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 车辆物理参数登记 > 无档案的旧资源保留原 JSON，缺失与未知格式不会被当作当前有效档案
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 车辆物理参数登记 > 车辆档案只读：无新建/导入/编辑/删除入口，动力学配置在仿真工作站
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType="vehicle" ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/workstation/views/workstation.test.ts > Workstation shell > 挂载不崩；顶栏/工具栏/对象树/属性/底部/状态栏齐全；CARLA 已运行时树里出现真实 NPC
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 车辆物理参数登记 > 本地文件需核对确认后导入，保留封装和摘要，晚到的文件不覆盖新选择
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+ ✓ src/modules/data-center/views/data-center-page.test.ts (4 tests) 1952ms
+   ✓ 05 查看成绩：数据中心上下文与空状态 > 带 runId 进入：上下文条回报告/任务，导出与归档预填同一 Run，不自动导出或归档  536ms
+   ✓ 05 查看成绩：数据中心上下文与空状态 > 选中编目条目可查关联链并跳报告/任务；选中归档与导出同样带上下文  514ms
+   ✓ 05 查看成绩：数据中心上下文与空状态 > 加载失败在页首明示并可重新加载，不把失败伪装成暂无数据  394ms
+   ✓ 05 查看成绩：数据中心上下文与空状态 > 筛选无记录时空状态给清除筛选下一步，清除后重新查询全部  508ms
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 车辆物理参数登记 > 文件过大、读取失败或关闭弹窗后才读完均不应提交旧内容
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/resource-library/views/resource-pages.test.ts > 搜索、空状态与跨页上下文 > 深链 select 找不到资源如实提示，不沿用旧详情；空库给新建/导入
+[Vue warn]: injection "Symbol(router)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: injection "Symbol(route location)" not found. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <ResourceLibraryView resourceType=undefined ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+ ✓ src/modules/resource-library/views/resource-pages.test.ts (14 tests) 2014ms
+   ✓ 独立资源页面 > 资源页签进入同类型独立路由时仍关闭未提交表单  304ms
+ ✓ src/modules/requirements/views/TenderRequirementsView.test.ts (6 tests) 2623ms
+   ✓ technical requirement traceability page > shows provenance and clear review scope without creating a request or claiming acceptance  492ms
+   ✓ technical requirement traceability page > filters original source, expands the real quote and provides a separate feature route  359ms
+   ✓ technical requirement traceability page > combines important-clause filtering with search, has an empty state and can reset  472ms
+   ✓ technical requirement traceability page > 保留历史审查，并列显示当前隔离云控的能力和未验收限制  449ms
+   ✓ technical requirement traceability page > 未读取能力时如实标注历史审查，展开条款可跳报告与证据档案  348ms
+   ✓ technical requirement traceability page > 能力读取失败给重试下一步，筛选无结果可清除  502ms
+ ✓ src/modules/dashboard/views/benchTask.test.ts (26 tests) 2001ms
+   ✓ 工作台草稿、任务和 Run 绑定 > 预览并取消后不写入，动力学在工作站弹层内配置且与车辆共享版本  406ms
+stderr | src/modules/workstation/views/workstation.test.ts > Workstation shell > jsdom 无 WebGL：显示 3D 渲染不可用横幅，不误报后端断开
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+stderr | src/modules/workstation/components/components.test.ts > ObjectTreePanel > P06 拖拽：NPC 换序写草稿；传感器拖到分类被拒绝
+[Vue warn]: Component emitted event "node-drop" but it is neither declared in the emits option nor as an "onNode-drop" prop.
+
+ ❯ src/app/router.test.ts (12 tests | 2 failed) 3514ms
+   × 导航定义（nav.ts） > 菜单只剩流程入口，路径与路由名唯一 9ms
+     → expected [ '/scenarios', '/algorithms', …(9) ] to deeply equal [ '/scenarios', '/algorithms', …(8) ]
+   × 导航定义（nav.ts） > 按测试流程分组，旧页归到合并后的入口 2ms
+     → expected [ 'scenarios', …(13) ] to deeply equal [ 'scenarios', …(12) ]
+   ✓ 导航定义（nav.ts） > 旧仿真窗口与档案页重定向到合并入口，查询与锚点保留  3497ms
+   ✓ 导航定义（nav.ts） > 工作台定义存在 0ms
+   ✓ 路由表 > / 解析为仿真工作站 0ms
+   ✓ 路由表 > 菜单路由均可达，且挂管理布局 2ms
+   ✓ 路由表 > /scenario-editor 独立编辑页保留 1ms
+   ✓ 路由表 > 未知路由走 404 页（独立路由） 0ms
+   ✓ 路由表 > 演示 Run 旧入口已移除，旧运行控制重定向到工作站 0ms
+   ✓ 面包屑生成（breadcrumb.ts） > /projects → 工作台 / 项目 0ms
+   ✓ 面包屑生成（breadcrumb.ts） > / 本身只有工作台一项 0ms
+   ✓ 面包屑生成（breadcrumb.ts） > 空 matched 回落到工作台，不崩溃 0ms
+stderr | src/modules/tasks/views/task-pages.test.ts > 04 开始测试：筛选、空状态与下一步 > 四车任务 Run 也可进原始数据，详情下一步带 runId 到报告与数据
+[Vue Router warn]: No match found for location with path "/cloud-control"
+[Vue Router warn]: No match found for location with path "/cloud-control"
+
+stderr | src/modules/workstation/views/workstation.test.ts > Workstation shell > 后端连不上：显示断开横幅，提供状态刷新
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+ ✓ src/modules/tasks/views/task-pages.test.ts (14 tests) 3701ms
+   ✓ 测试计划与任务独立页面 > 单车制动任务只从已归档的完整 Run 进入复测，不触发普通任务提交或重试  437ms
+   ✓ 测试计划与任务独立页面 > 从工作台打开新建任务，刷新不重复打开且不自动提交  349ms
+   ✓ 测试计划与任务独立页面 > 新任务固定 CARLA；保存目标与版本参数，挂载不预检/提交  312ms
+   ✓ 测试计划与任务独立页面 > 切换场景时较早版本响应不得覆盖当前场景版本  301ms
+   ✓ 04 开始测试：筛选、空状态与下一步 > 无任务时空状态直接给新建入口；加载失败给重新加载而非新建  372ms
+   ✓ 04 开始测试：筛选、空状态与下一步 > 编辑草稿任务保留未知 executionConfig 并替换动力学冻结绑定  346ms
+stderr | src/modules/workstation/views/workstation.test.ts > Workstation shell > 打开未连接引擎的工作站只观察，不隐式切Demo或开始新Run
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+ ✓ src/app/layout/layout.test.ts (14 tests) 4397ms
+   ✓ AdminHeader > 默认只显示精简操作、页面上下文和引擎徽标，折叠开关切换 store  3186ms
+   ✓ AdminLayout > Header/Sidebar/Breadcrumb/状态区齐全；真实页（报告）渲染测评业务，不再是占位页  787ms
+stderr | src/modules/evaluation/views/evaluation-pages.test.ts > 05 查看成绩：筛选、空状态与跨页上下文 > 报告详情带 runId 进原始数据、带 taskId 回任务，且只有一个刷新入口
+[Vue Router warn]: No match found for location with path "/scenario-editor?panel=replay"
+
+ ✓ src/modules/live-engine/views/live-integration.test.ts (21 tests) 2287ms
+stderr | src/modules/workstation/views/workstation.test.ts > Workstation shell > 未保存退出：点退出弹三选；点“放弃更改，直接退出”回管理首页
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+stderr | src/modules/evaluation/views/evaluation-pages.test.ts > 05 查看成绩：筛选、空状态与跨页上下文 > 带 runId 进入但尚未测评：预填测评入口并给对该 Run 测评的下一步
+[Vue Router warn]: No match found for location with path "/scenario-editor?panel=replay"
+
+stderr | src/modules/evaluation/views/evaluation-pages.test.ts > 05 查看成绩：筛选、空状态与跨页上下文 > 任务汇总可用当前报告的 taskId 一键查询，汇总 Run 可跳报告与原始数据
+[Vue Router warn]: No match found for location with path "/scenario-editor?panel=replay"
+
+ ✓ src/modules/evaluation/views/evaluation-pages.test.ts (14 tests) 4662ms
+   ✓ 测评独立页面 > P1-2 紧急制动专项状态与通用规则超限并列显示，保留原阈值  667ms
+   ✓ 测评独立页面 > 保留总体结论并隔离不属于所选 Run 的制动报告  350ms
+   ✓ 测评独立页面 > 未改变激光雷达输入的脏污故障不能被报告为已生效  301ms
+   ✓ 测评独立页面 > 分开显示前进帧夹角统计、低速缺测和质心证据限制  479ms
+   ✓ 测评独立页面 > 从任务进入时按 Run 查询并展示历史冻结证据，不取代为当前服务版本  303ms
+   ✓ 测评独立页面 > 指标切到规则页按需取数据并关闭旧表单、清除选中  392ms
+   ✓ 测评报告页（测评已并入页签） > 共享测评记录及详情，测评入口与指标规则页签同页  325ms
+   ✓ 测评报告页（测评已并入页签） > 加载失败显示错误，不把请求失败标为尚未测评  317ms
+   ✓ 测评报告页（测评已并入页签） > 按Run调用真实导出契约并显示缺失项，不把缺失判为通过  373ms
+   ✓ 05 查看成绩：筛选、空状态与跨页上下文 > 任务汇总可用当前报告的 taskId 一键查询，汇总 Run 可跳报告与原始数据  338ms
+stderr | src/modules/workstation/views/workstation.test.ts > Workstation shell > 对象树折叠后出现展开按钮；LiDAR 折叠后驾驶视口占满
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+ ✓ src/modules/workstation/views/workstation.test.ts (6 tests) 5705ms
+   ✓ Workstation shell > 挂载不崩；顶栏/工具栏/对象树/属性/底部/状态栏齐全；CARLA 已运行时树里出现真实 NPC  1183ms
+   ✓ Workstation shell > jsdom 无 WebGL：显示 3D 渲染不可用横幅，不误报后端断开  832ms
+   ✓ Workstation shell > 后端连不上：显示断开横幅，提供状态刷新  771ms
+   ✓ Workstation shell > 打开未连接引擎的工作站只观察，不隐式切Demo或开始新Run  664ms
+   ✓ Workstation shell > 未保存退出：点退出弹三选；点“放弃更改，直接退出”回管理首页  1116ms
+   ✓ Workstation shell > 对象树折叠后出现展开按钮；LiDAR 折叠后驾驶视口占满  1138ms
+ ✓ src/modules/live-engine/components/LivePresentation.test.ts (21 tests) 1065ms
+ ✓ src/modules/system/views/SystemView.test.ts (3 tests) 1575ms
+   ✓ 系统页搜索、权限如实与空状态 > 用户可搜索，行操作可设为当前身份；非 admin 身份禁用用户管理并说明下一步  760ms
+   ✓ 系统页搜索、权限如实与空状态 > 审计关键词过滤已加载记录，无匹配给清除筛选  489ms
+   ✓ 系统页搜索、权限如实与空状态 > 无审计记录时空状态给下一步  325ms
+ ✓ src/modules/cloud-control/views/fleet.test.ts (15 tests) 859ms
+ ✓ src/modules/live-engine/components/CarlaRunPanel.test.ts (59 tests) 2759ms
+ ✓ src/modules/scenarios/views/scenario-page.test.ts (2 tests) 1565ms
+   ✓ 搜索结果定位场景，变更筛选条件只拉场景列表，缺少记录不沿用旧详情  1080ms
+   ✓ 空库与筛选无结果都给下一步：去编辑出题 / 清除筛选；已归档不进工作站  484ms
+stderr | src/modules/simulation/views/viewport-p04.test.ts > P04 store 接线（仿真 store / 工作站 store / 工具栏 / 顶栏） > 工具栏网格/坐标轴按钮可点击切换（不再禁用）
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <WorkstationToolbar ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/simulation/views/viewport-p04.test.ts > P04 store 接线（仿真 store / 工作站 store / 工具栏 / 顶栏） > 工具栏网格/坐标轴按钮可点击切换（不再禁用）
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <WorkstationToolbar ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/simulation/views/viewport-p04.test.ts > P04 store 接线（仿真 store / 工作站 store / 工具栏 / 顶栏） > 工具栏网格/坐标轴按钮可点击切换（不再禁用）
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <WorkstationToolbar ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+stderr | src/modules/simulation/views/viewport-p04.test.ts > P04 store 接线（仿真 store / 工作站 store / 工具栏 / 顶栏） > 工具栏网格/坐标轴按钮可点击切换（不再禁用）
+[Vue warn]: Failed to resolve component: RouterLink
+If this is a native custom element, make sure to exclude it from component resolution via compilerOptions.isCustomElement. 
+  at <WorkstationToolbar ref="VTU_COMPONENT" > 
+  at <VTUROOT>
+
+ ✓ src/modules/simulation/views/viewport-p04.test.ts (20 tests) 892ms
+ ✓ src/app/views.test.ts (20 tests) 6184ms
+   ✓ P16 管理业务真实页 > 项目页：空态“暂无项目”；有数据时列出编码/名称/状态  604ms
+   ✓ P16 管理业务真实页 > 项目页：行点击后详情显示关联计数  320ms
+   ✓ P16 管理业务真实页 > 场景库页：种子场景列出且可按名字搜索；含项目与状态列  424ms
+   ✓ P16 管理业务真实页 > 捕获的原生CARLA场景禁止进入草稿编辑器  304ms
+   ✓ P16 管理业务真实页 > 资源库页：车辆能力展示真实模型；空态“暂无资源”  339ms
+   ✓ P16 管理业务真实页 > 任务页：空态“暂无测试任务”；任务按钮按派生状态门禁  390ms
+   ✓ P16 管理业务真实页 > 系统页：身份切换器与用户/审计列表齐全  431ms
+   ✓ P18 数据中心独立页面 > Run 原始数据链接只读筛选编目，路由更新后自动切换 Run  501ms
+   ✓ P18 数据中心独立页面 > 编目空态明确显示“该范围无记录”，不编造数据  325ms
+   ✓ P18 数据中心独立页面 > 关联链：缺失环节明确标“缺失”，不编造  377ms
+   ✓ P18 数据中心独立页面 > 导出：缺失项在作业记录里明示  410ms
+   ✓ P18 数据中心独立页面 > 清理：先看影响汇总，再确认执行  382ms
+ ✓ src/shared/components/components.test.ts (31 tests) 1358ms
+ ✓ src/modules/dashboard/views/BenchInspector.test.ts (5 tests) 784ms
+ ✓ src/modules/dashboard/views/BrakePad.test.ts (4 tests) 372ms
+ ✓ src/modules/closed-loop/views/pages.test.ts (4 tests) 1431ms
+   ✓ 多页闭环与云控独立视图 > 闭环离线页面加载/空态可读且不自动连接或创建Run  642ms
+   ✓ 多页闭环与云控独立视图 > 暂停调用真实动作但不乐观伪造PAUSED状态  423ms
+ ✓ src/runAccess.test.ts (4 tests) 1183ms
+   ✓ 运行访问凭据 > 从表中明确选择管理员，暂存后输入框清空，切换撤销，暂存不表示已通过认证  1149ms
+ ✓ src/modules/workstation/components/components.test.ts (64 tests) 11518ms
+   ✓ ObjectTreePanel > P06 Ctrl 多选两个 NPC：多选栏出现，批量隐藏生效  316ms
+   ✓ ObjectTreePanel > P06 右键菜单：重命名…打开弹窗，输入新名确认后进草稿  357ms
+   ✓ PropertiesPanel > 无自车快照时可编辑场景及标定并保存草稿（网关连接 false）  565ms
+   ✓ PropertiesPanel > 无自车快照时可编辑场景及标定并保存草稿（网关连接 true）  573ms
+   ✓ PropertiesPanel > 引擎离线且无快照时可编辑新添加的车辆和行人  664ms
+   ✓ PropertiesPanel > P08：自车质量输入非法值 → 字段错误出现，草稿值不变  351ms
+   ✓ PropertiesPanel > P10：场景属性显示完整环境配置（天气/光照/时刻/雾雨雪/道路状态/摩擦系数）  328ms
+   ✓ PropertiesPanel > P10：CARLA 模式禁用不支持项（光照/时刻/雾雨雪/道路状态/摩擦系数）并标明原因  328ms
+   ✓ PropertiesPanel > P10：面板改天气走命令（可撤销），非法时刻标红且不改环境  540ms
+   ✓ PropertiesPanel > P09：场景分支可添加参与者；未选模型提示，选模型后创建草稿参与者并选中  547ms
+   ✓ PropertiesPanel P11 传感器 > 场景分支显示传感器列表与添加控件  411ms
+   ✓ PropertiesPanel P11 传感器 > 添加传感器：选 IMU 后套件多一个 IMU 并自动选中  405ms
+   ✓ P13 Run 控制 > PropertiesPanel：快照环境与引擎环境不同时显示待生效提示，相同后消失  688ms
+ ✓ src/modules/projects/views/ProjectsView.test.ts (3 tests) 1022ms
+   ✓ 项目页搜索、空状态与行操作 > 行操作带 projectId 跳任务/计划，搜索无结果给清除入口  451ms
+   ✓ 项目页搜索、空状态与行操作 > 已归档项目详情说明不能新建并给出历史任务入口  394ms
+ ✓ src/modules/dashboard/views/DynamicsConfig.test.ts (11 tests) 1086ms
+   ✓ 动力学配置弹层 > 单页纵向排列：常用置顶、高级折叠，无二级页签，只读/未接入如实标注  375ms
+ ✓ src/modules/algorithms/views/algorithm-center.test.ts (3 tests) 713ms
+   ✓ 注册弹窗先选类型：未接入禁用，契约出入参随选择展示  402ms
+ ✓ src/modules/workstation/stores/workstation.test.ts (85 tests) 248ms
+ ✓ src/modules/dashboard/views/dashboard.test.ts (7 tests) 716ms
+stderr | src/modules/simulation/views/viewports.test.ts > DriverViewport / LidarViewport（无 WebGL 环境） > WebGL 不可用时构造抛错被接住、写 webglError，组件不崩、控制条仍在
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+stderr | src/modules/simulation/views/viewports.test.ts > DriverViewport / LidarViewport（无 WebGL 环境） > P07：测量工具下视口显示测量徽章与提示；切回选择工具后消失
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+THREE.WebGLRenderer: Error creating WebGL context.
+
+ ✓ src/modules/simulation/views/viewports.test.ts (2 tests) 556ms
+   ✓ DriverViewport / LidarViewport（无 WebGL 环境） > WebGL 不可用时构造抛错被接住、写 webglError，组件不崩、控制条仍在  448ms
+ ✓ src/modules/live-engine/services/liveEngine.test.ts (15 tests) 123ms
+ ✓ src/modules/simulation/components/runFrameControl.test.ts (4 tests) 582ms
+ ✓ src/modules/business-loop/views/BusinessLoopView.test.ts (2 tests) 889ms
+   ✓ 闭环验收页 > 需求/缺陷/验收三页签中文列表与计数  545ms
+   ✓ 闭环验收页 > 追溯弹窗展示用例任务缺陷链  342ms
+ ✓ src/modules/live-engine/components/CarlaTrafficPanel.test.ts (11 tests) 407ms
+ ✓ src/modules/service-consoles/views/service-consoles.test.ts (9 tests) 691ms
+ ✓ src/modules/dashboard/views/egoWorkflow.test.ts (4 tests) 800ms
+   ✓ 新工作站单车准备与运行入口 > 旁观与运行控制共用一个创建事务，确认后只显示真实蓝图和 Actor  485ms
+ ✓ src/modules/live-engine/components/CarlaSceneImportPanel.test.ts (7 tests) 190ms
+ ✓ src/shared/components/services.test.ts (4 tests) 302ms
+ ✓ src/modules/dashboard/views/BrakeReport.test.ts (4 tests) 181ms
+ ✓ src/modules/simulation/components/trafficEvidence.test.ts (6 tests) 145ms
+ ✓ src/modules/algorithms/views/algorithm-page.test.ts (1 test) 460ms
+   ✓ 搜索定位算法仅切换详情，不触发健康检查或重复加载  459ms
+ ✓ src/modules/resources/views/ResourcesView.test.ts (2 tests) 310ms
+ ✓ src/modules/dashboard/views/BenchStatusPanel.test.ts (2 tests) 64ms
+ ✓ src/modules/live-engine/components/CarlaVersionPanel.test.ts (5 tests) 132ms
+ ✓ src/modules/resource-library/dynamics-contract.test.ts (9 tests) 72ms
+ ✓ src/modules/closed-loop/models/runtime.test.ts (13 tests) 37ms
+ ✓ src/modules/live-engine/components/ManualTrafficReview.test.ts (3 tests) 110ms
+ ✓ src/modules/live-engine/renderer/LidarScene.test.ts (3 tests) 29ms
+ ✓ src/modules/live-engine/renderer/LidarFeed.test.ts (16 tests) 36ms
+ ✓ src/modules/live-engine/components/EngineGatewayPanel.test.ts (3 tests) 102ms
+ ✓ src/modules/dashboard/views/ParticipantChain.test.ts (1 test) 57ms
+ ✓ src/api-error.test.ts (16 tests) 29ms
+ ✓ src/modules/live-engine/components/CarlaCameraStream.test.ts (2 tests) 247ms
+ ✓ src/modules/simulation/views/lidar-binary-renderer.test.ts (9 tests) 32ms
+ ✓ src/modules/live-engine/components/CarlaRuntimePanel.test.ts (6 tests) 201ms
+ ✓ src/modules/tasks/stores/tasks.test.ts (17 tests) 21ms
+ ✓ src/modules/live-engine/models/presentation/cameraMedia.test.ts (12 tests) 32ms
+ ✓ src/modules/live-engine/components/WheelCalibrationPanel.test.ts (2 tests) 132ms
+ ✓ src/modules/simulation/runtime/lidarBinary.test.ts (22 tests) 27ms
+ ✓ src/modules/simulation/stores/runtime-observation.test.ts (10 tests) 40ms
+stderr | src/modules/live-engine/renderer/WorldOverlay.test.ts > 车/人轮廓点阵 > 行人也描出轮廓，点比车辆更小以免压过车身
+Not implemented: HTMLCanvasElement's getContext() method: without installing the @napi-rs/canvas npm package
+
+ ✓ src/modules/live-engine/renderer/WorldOverlay.test.ts (7 tests) 21ms
+ ✓ src/modules/dashboard/views/BrakeTrial.test.ts (3 tests) 309ms
+ ✓ src/modules/simulation/models/scene.test.ts (28 tests) 21ms
+ ✓ src/modules/simulation/stores/replay-store.test.ts (13 tests) 26ms
+ ✓ src/modules/live-engine/services/carlaParticipants.test.ts (11 tests) 18ms
+ ✓ src/modules/simulation/stores/simulation.test.ts (11 tests) 31ms
+ ✓ src/modules/resource-library/nativeMass.test.ts (5 tests) 36ms
+ ✓ src/shared/theme/theme.test.ts (2 tests) 19ms
+ ✓ src/modules/simulation/stores/run-control.test.ts (8 tests) 27ms
+ ✓ src/modules/live-engine/services/carlaRuntime.test.ts (5 tests) 13ms
+ ✓ src/modules/live-engine/stores/liveEngine.test.ts (7 tests) 17ms
+ ✓ src/modules/live-engine/services/engineGateway.test.ts (8 tests) 31ms
+ ✓ src/modules/simulation/models/participant.test.ts (17 tests) 10ms
+ ✓ src/modules/simulation/models/sensor.test.ts (21 tests) 20ms
+ ✓ src/modules/data-center/stores/dataCenter.test.ts (13 tests) 19ms
+ ✓ src/modules/scenarios/stores/scenarios.test.ts (6 tests) 11ms
+ ✓ src/modules/evaluation/stores/evaluation.test.ts (12 tests) 16ms
+ ✓ src/modules/requirements/models/catalog.test.ts (7 tests) 15ms
+ ✓ src/api-ws.test.ts (2 tests) 89ms
+ ✓ src/modules/system/stores/system.test.ts (6 tests) 9ms
+ ✓ src/modules/resource-library/stores/resourceLibrary.test.ts (9 tests) 11ms
+ ✓ src/modules/live-engine/services/gatewayRun-api.test.ts (2 tests) 9ms
+ ✓ src/modules/simulation/models/vehicle.test.ts (21 tests) 14ms
+ ✓ src/modules/live-engine/models/pidBraking.test.ts (3 tests) 12ms
+ ✓ src/modules/simulation/views/gizmo.test.ts (6 tests) 11ms
+ ✓ src/modules/live-engine/models/merge.test.ts (19 tests) 8ms
+ ✓ src/modules/projects/stores/projects.test.ts (6 tests) 12ms
+ ✓ src/modules/algorithms/stores/algorithms.test.ts (7 tests) 10ms
+ ✓ src/modules/simulation/models/commands.test.ts (15 tests) 6ms
+ ✓ src/modules/workstation/models/objectTree.test.ts (23 tests) 11ms
+ ✓ src/modules/live-engine/services/steeringWheel.test.ts (6 tests) 6ms
+ ✓ src/modules/simulation/models/scene-draft.test.ts (7 tests) 11ms
+ ✓ src/modules/tasks/stores/task-preflight-api.test.ts (1 test) 9ms
+ ✓ src/modules/simulation/models/environment.test.ts (33 tests) 7ms
+ ✓ src/shared/theme/tokens.test.ts (5 tests) 6ms
+ ✓ src/modules/live-engine/renderer/pointCloud.test.ts (9 tests) 8ms
+ ✓ src/modules/resources/stores/monitoring.test.ts (4 tests) 9ms
+ ✓ src/modules/live-engine/renderer/worldPose.test.ts (8 tests) 6ms
+ ✓ src/dev-proxy.test.ts (3 tests) 6ms
+ ✓ src/modules/live-engine/services/brakeWasm.test.ts (5 tests) 416ms
+ ✓ src/modules/simulation/models/monitor.test.ts (6 tests) 4ms
+ ✓ src/modules/simulation/models/scene-poses.test.ts (4 tests) 4ms
+ ✓ src/modules/simulation/models/replay.test.ts (8 tests) 5ms
+ ✓ src/modules/requirements/models/capabilityRegistry.test.ts (2 tests) 5ms
+ ✓ src/vite-platform.test.ts (6 tests) 16ms
+ ✓ src/modules/dashboard/models/benchParameters.test.ts (3 tests) 6ms
+ ✓ src/shared/glbLoader.test.ts (3 tests) 4ms
+ ✓ src/app/scene-editor-redirect.test.ts (3 tests) 5ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/router.test.ts > 导航定义（nav.ts） > 菜单只剩流程入口，路径与路由名唯一
+AssertionError: expected [ '/scenarios', '/algorithms', …(9) ] to deeply equal [ '/scenarios', '/algorithms', …(8) ]
+
+- Expected
++ Received
+
+@@ -3,10 +3,11 @@
+    "/algorithms",
+    "/cloud-control",
+    "/tasks",
+    "/reports",
+    "/data-center",
++   "/business-loop",
+    "/projects",
+    "/resources",
+    "/system",
+    "/requirements",
+  ]
+
+ ❯ src/app/router.test.ts:14:46
+     12| describe('导航定义（nav.ts）', () => {
+     13|   it('菜单只剩流程入口，路径与路由名唯一', () => {
+     14|     expect(ADMIN_NAV_ITEMS.map(i => i.path)).toEqual([
+       |                                              ^
+     15|       '/scenarios', '/algorithms', '/cloud-control', '/tasks', '/repor…
+     16|       '/projects', '/resources', '/system', '/requirements',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  src/app/router.test.ts > 导航定义（nav.ts） > 按测试流程分组，旧页归到合并后的入口
+AssertionError: expected [ 'scenarios', …(13) ] to deeply equal [ 'scenarios', …(12) ]
+
+- Expected
++ Received
+
+@@ -6,10 +6,11 @@
+    "resource-library",
+    "dashboard",
+    "tasks",
+    "reports",
+    "data-center",
++   "business-loop",
+    "projects",
+    "resources",
+    "system",
+    "requirements",
+  ]
+
+ ❯ src/app/router.test.ts:40:22
+     38|     expect(new Set(children).size).toBe(children.length)
+     39|     // 闭环六段：准备考题/接入考生/配置考场/开始测试/查看成绩/平台管理 = 13 项。
+     40|     expect(children).toEqual(['scenarios', 'scenario-editor', 'algorit…
+       |                      ^
+     41|       'resource-library', 'dashboard', 'tasks', 'reports', 'data-cente…
+     42|       'projects', 'resources', 'system', 'requirements'])
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  src/modules/live-engine/renderer/provenance.test.ts > native LiDAR renderer and model provenance > keeps the existing point transforms/colors, fine-point shaders, truth geometry and lifecycle implementation
+AssertionError: expected 'f37922354df85556fda48238cd949e84d7e95…' to be '5d088dde5a284ddc5936f6f7ac09231ddad58…' // Object.is equality
+
+Expected: "5d088dde5a284ddc5936f6f7ac09231ddad587a302ad8885c38694899a6a2cfb"
+Received: "f37922354df85556fda48238cd949e84d7e954f171bae0d42e108a734dbaae21"
+
+ ❯ src/modules/live-engine/renderer/provenance.test.ts:28:102
+
+     26|   it('keeps the existing point transforms/colors, fine-point shaders, …
+     27|     for (const [file, hash] of Object.entries(RENDERER_BASELINE)) {
+     28|       expect(checksum(resolve(repo, 'apps/sim-workstation/src/modules/…
+       |                                                                                                      ^
+     29|     }
+     30|   })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  2 failed | 107 passed (109)
+      Tests  3 failed | 1148 passed (1151)
+   Start at  20:19:12
+   Duration  48.91s (transform 19.52s, setup 1.90s, collect 208.29s, tests 77.39s, environment 233.63s, prepare 17.03s)
+

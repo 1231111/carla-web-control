@@ -392,6 +392,6 @@
 | §78.10 | 场景模块独立源码、依赖、构建与部署，后续编辑仅影响模块 | 独立包安装、44 项模块测试与构建通过，平台全量门禁未通过 | [设计与范围](technical-design/scene-editor-isolation/README.md)、[模块实测](../modules/scene-editor/docs/isolation-verification.md)。真实资产适配与原生运行未完成，productionAccepted=false。 |
 | §78.11 / 制作阶段 1 | 版本场景文档、道路/Actor 契约、旧格式只读迁移、唯一主库读回 | 契约与隔离 HTTP 验证通过，执行待接入 | [阶段报告](../modules/scene-editor/docs/stage1.md)、[契约](../modules/scene-editor/contracts/scene-document-v1.md)。完整投影、条件写入与版本读回验证；基线失败单列，productionAccepted=false。 |
 | §78.11 / 制作阶段 2 | roadgen 六模板、OpenDRIVE 1.6、几何拓扑/摩擦校验、原件导入与预览 | 软件校验和独立模块已通过，CARLA 加载未验 | [阶段报告](../modules/scene-editor/docs/stage2.md)、[道路契约](../modules/scene-editor/contracts/road-authoring-v1.md)。六模板真实生成及字节读回通过，工具和 XSD 版本摘要锁定，productionAccepted=false。 |
-| §78.11 / 制作阶段 3 | Actor 资产登记/版本/许可/真实 GLB 预览、引用删除保护 | 门禁未通过，正在收敛 | [阶段报告更正](../modules/scene-editor/docs/stage3.md)。辅助测试不足，版本/原件/回滚/审计/前端登记待完整复验，productionAccepted=false。 |
+| §78.11 / 制作阶段 3 | Actor 资产登记/版本/许可/真实 GLB 预览、引用删除保护 | 软件门禁通过，CARLA待验 | [收敛报告](../modules/scene-editor/docs/stage3-convergence.md)。模块139后端/61前端、真实上传v1→v2→v1、进程重启字节与版本一致；平台842项保留既有13断言失败/1导入错误，未改判据。productionAccepted=false。 |
 | §78.11 / 制作阶段 4 | Blender 无头导入、分件、绑骨、碰撞/PBR 检查、导出登记前门禁 | 门禁未通过，旧小样报告不计合格证据 | [阶段报告更正](../modules/scene-editor/docs/stage4.md)。碰撞计算错误及真实运动/FBX/复读/登记链待修正，productionAccepted=false。 |
 | §78.11 / 制作阶段 5 | SceneDocument 编排画布、路线/行为/环境、保存读回 | 部分检查点，暂停至前序放行 | [阶段报告](../modules/scene-editor/docs/stage5.md)。缺条件更新/完整撤销/拖拽实例化及100 Actor渲染证据，productionAccepted=false。 |

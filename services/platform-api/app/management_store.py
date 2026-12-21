@@ -44,7 +44,7 @@ def default_management_dir() -> Path:
 class ManagementStore(Protocol):
     """管理实体存储抽象（P12 ScenarioStorage 的同款思路）。"""
 
-    def save(self, kind: str, record: dict) -> None: ...
+    def save(self, kind: str, record: dict, *, must_not_exist: bool = False) -> None: ...
 
     def load(self, kind: str, record_id: str) -> dict: ...
 
@@ -66,7 +66,7 @@ class JsonFileManagementStore:
         safe = str(record_id).replace("/", "_").replace("\\", "_")
         return self._dir(kind) / f"{safe}.json"
 
-    def save(self, kind: str, record: dict) -> None:
+    def save(self, kind: str, record: dict, *, must_not_exist: bool = False) -> None:
         directory = self._dir(kind)
         directory.mkdir(parents=True, exist_ok=True)
         payload = {
@@ -82,7 +82,14 @@ class JsonFileManagementStore:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 json.dump(payload, fh, ensure_ascii=False, indent=2)
                 fh.write("\n")
-            os.replace(tmp_name, path)
+                fh.flush()
+                os.fsync(fh.fileno())
+            if must_not_exist:
+                # Publish without replacing even a corrupt/reserved identity.
+                os.link(tmp_name, path)
+                os.unlink(tmp_name)
+            else:
+                os.replace(tmp_name, path)
         except BaseException:
             try:
                 os.unlink(tmp_name)

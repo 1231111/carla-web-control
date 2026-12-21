@@ -28,4 +28,10 @@
 
 生产验收始终 false，CARLA 1.0/UE5.8 与 0.9.16 的兼容分别取证。世界写者、租约、身份、代次、停止与清理规则继续生效。
 
+阶段 3 根因收敛补登记（前序门禁仍未通过）：主平台 app/actor_assets.py、actor_asset_files.py、main.py、management_store.py；test_actor_assets.py、test_actor_asset_integration.py、test_authoring_contract.py；模块 api/app/asset_routes.py、test_asset_routes.py；contracts/actor-asset-v1.md；web/src/AssetLibrary.vue、AssetPreview.vue、assetTypes.ts、assetPreviewModel.ts 及对应测试。管理存储只增加替换前 flush/fsync，保证原子发布前文件内容已刷盘，故障测试核对旧记录不变；不据此宣称断电或存储设备可靠性通过。场景写端必须验证资产精确版本与原件，原契约测试补真实三角形 GLB 登记 fixture，不改原判据。资产数据、历史和原件只有平台一份，通用资源接口禁止旁路，必需审计失败返回结果未知。未达门禁不继续画布/运行接入。
+
+阶段 3 部署补登记：services/platform-api/Dockerfile、run.sh、deploy/windows/platform_services.py 显式指定单 worker；平台文件 JSON 的条件写入依赖唯一管理进程，必须阻止 WEB_CONCURRENCY 环境变量隐式启用多 worker。此修改不变更端口、控制语义或存储位置，多节点管理写入仍未接入。
+
+阶段 3 最终补登记：services/platform-api/test_actor_asset_restart.py、模块 api/app/main.py 的契约发现端点和 evidence/stage3-*。真实两次进程重启核验版本与字节；原子创建拒绝覆盖加载器无法读取的损坏资源。场景库原有仅标签/归档的管理更新不改绑定且保留原语义，精确资产准入在创建/导入/快照更新/发布时执行。
+
 阶段 2 页面/交付补登记：web/src/roadRendering.ts、roadRendering.test.ts、RoadStudio.vue、RoadViewport.vue、roads.ts、roads.test.ts；api/app/main.py、site.py、test_site.py；tools/editor.py、tests/test_editor_tools.py；deploy/Dockerfile、docker-compose.yml；README.md。用于真实几何预览、导入字节保真、异步回执与当前产物严格关联、模板/外部原件模式分离及工具源码进入两类制品。最终截图来自隔离真实模块服务和实际 roadgen 产物，不连接现场 CARLA。
