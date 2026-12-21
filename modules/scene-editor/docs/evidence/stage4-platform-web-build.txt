@@ -1,0 +1,95 @@
+
+> aw-hil-sim-workstation@0.1.0 build
+> vue-tsc --noEmit && vite build --config vite.platform.config.ts --outDir C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist
+
+vite v5.3.4 building for production...
+
+(!) outDir C:\Users\abc\AppData\Local\Temp\awhil-scene-s4-1797859444323\parent-web-dist is not inside project root and will not be emptied.
+Use --emptyOutDir to override.
+
+transforming...
+
+/backgrounds/factory-panorama.jpg referenced in D:/AI-STAR v1/carla-web-control/apps/sim-workstation/src/modules/service-consoles/views/ServiceConsoleView.vue?vue&type=style&index=0&scoped=0834d9d4&lang.css didn't resolve at build time, it will remain unchanged to be resolved at runtime
+✓ 2002 modules transformed.
+rendering chunks...
+computing gzip size...
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/index.html                                      0.49 kB │ gzip:   0.41 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/CloudControlView-BNL3lLMt.css            0.17 kB │ gzip:   0.15 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/SensorFaultEvidence-DgypKC2Q.css         0.21 kB │ gzip:   0.17 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/fleet-B8ASDUsb.css                       0.55 kB │ gzip:   0.28 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/CapabilityEvidence-DKQWUFt3.css          0.56 kB │ gzip:   0.31 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/VehiclePreview3D-DnQUooPi.css            0.64 kB │ gzip:   0.38 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/tasks-CCmlHdx_.css                       0.75 kB │ gzip:   0.33 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/CarlaReplayViewer-DXKRty9_.css           0.75 kB │ gzip:   0.37 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/DynamicsEvidence-C-FMbFa6.css            0.97 kB │ gzip:   0.42 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AdminPageContainer-B1Y6VdGT.css          1.02 kB │ gzip:   0.47 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ReportsView-CzuJV_b1.css                 1.18 kB │ gzip:   0.43 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ScenariosView-CEhvxW4L.css               1.64 kB │ gzip:   0.55 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/DataCenterPage-UIc2dPpU.css              1.69 kB │ gzip:   0.56 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ProjectsView-DqBx7Oul.css                1.75 kB │ gzip:   0.55 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/FleetControl-B9vbmm9N.css                1.81 kB │ gzip:   0.60 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/BusinessLoopView-CkLFCjTw.css            1.82 kB │ gzip:   0.57 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/RunTimeline-BeSzUTUW.css                 1.84 kB │ gzip:   0.61 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/SystemView-D3b8BJrD.css                  1.92 kB │ gzip:   0.58 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/BrakeReport-uZ1al3Rf.css                 2.05 kB │ gzip:   0.74 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ResourcesView-DUId-DTt.css               2.10 kB │ gzip:   0.74 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/TasksView-JEiiqDYk.css                   2.14 kB │ gzip:   0.65 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AlgorithmCenterView-Crg8eaCc.css         3.62 kB │ gzip:   1.05 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ResourceLibraryView-DXtSfjX4.css         3.68 kB │ gzip:   0.92 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/LiveLidarViewport-BdgbqJiR.css           4.19 kB │ gzip:   1.27 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/TenderRequirementsView-B3f1uib2.css      4.36 kB │ gzip:   1.12 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ServiceConsoleView-BuwbwONc.css         11.66 kB │ gzip:   2.69 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/Workstation-rIBloBuf.css                16.62 kB │ gzip:   3.01 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/DashboardView-D6C-YTrL.css              72.68 kB │ gzip:  13.48 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/index-MqkJTaix.css                     405.78 kB │ gzip:  56.97 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/confirm-CsU7XTaD.js                      0.26 kB │ gzip:   0.24 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/toast-CnWgW5IN.js                        0.39 kB │ gzip:   0.21 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwEmpty-DgwIkWRo.js                      0.44 kB │ gzip:   0.33 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/useRecordSelection-D2xNb1ZT.js           0.83 kB │ gzip:   0.56 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwStatusTag-xymfCRbV.js                  0.93 kB │ gzip:   0.61 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/CloudControlView-Du382W9N.js             0.96 kB │ gzip:   0.84 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AdminPageContainer-C3v2FtiY.js           1.00 kB │ gzip:   0.56 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwTabs-9y86Dowe.js                       1.11 kB │ gzip:   0.69 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwTable-CiIdfs8H.js                      1.22 kB │ gzip:   0.70 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwPanel-XPnfh1MY.js                      1.39 kB │ gzip:   0.71 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwDialog-BvMpEP_r.js                     1.51 kB │ gzip:   0.78 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/algorithms-BCGz7hx5.js                   1.58 kB │ gzip:   0.94 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/brakeReport-Z9waR6XN.js                  2.22 kB │ gzip:   1.28 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/resourceLibrary-CCjFNnlD.js              2.50 kB │ gzip:   1.33 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/DynamicsEvidence-Bx5CSVgd.js             2.55 kB │ gzip:   1.27 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AwSelect-DB80t2L5.js                     2.67 kB │ gzip:   1.05 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/dataCenter--_6NJ8xL.js                   4.42 kB │ gzip:   1.73 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ResourcesView-vB12QH8K.js                5.42 kB │ gzip:   2.67 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/SensorFaultEvidence-BMrAfs_N.js          6.41 kB │ gzip:   3.40 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/tasks-Ba75InZR.js                        8.52 kB │ gzip:   4.03 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/RunTimeline-CP9G_Viu.js                  8.73 kB │ gzip:   3.91 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/TenderRequirementsView-CkW85hIL.js       8.73 kB │ gzip:   4.37 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ProjectsView-qmfXLzhz.js                 8.89 kB │ gzip:   3.64 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ScenariosView-DmN_Loe_.js                9.58 kB │ gzip:   4.02 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/SystemView-J-obFGCf.js                  10.87 kB │ gzip:   4.52 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/CarlaReplayViewer-THA3ovbN.js           10.92 kB │ gzip:   4.74 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/BrakeReport-D8GFk0hP.js                 11.48 kB │ gzip:   4.75 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/AlgorithmCenterView-DIhJ-tkt.js         12.50 kB │ gzip:   5.52 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/nativeMass-Dkwa1QYH.js                  13.11 kB │ gzip:   4.96 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/BusinessLoopView-BsytZEgz.js            14.45 kB │ gzip:   4.83 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/FleetControl-BvdzfC1S.js                15.27 kB │ gzip:   6.56 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ServiceConsoleView-DAKwd4X_.js          15.78 kB │ gzip:   8.09 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/DataCenterPage-CylwQrAp.js              19.53 kB │ gzip:   6.32 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/fleet-DPMAgww5.js                       21.16 kB │ gzip:   9.48 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ReportsView-DlPjhRzL.js                 25.34 kB │ gzip:   8.99 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/ResourceLibraryView-C13-LwyS.js         29.06 kB │ gzip:  11.89 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/TasksView-DinvDlvJ.js                   32.51 kB │ gzip:  11.20 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/VehiclePreview3D-m02N7-Xa.js            33.44 kB │ gzip:  14.03 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/scene-D8cZrPF8.js                       34.50 kB │ gzip:  11.37 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/CapabilityEvidence-BH60O_wT.js          41.02 kB │ gzip:  16.23 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/LiveLidarViewport-DfuDyg4Y.js           62.24 kB │ gzip:  21.76 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/Workstation-DtAUVT_o.js                205.85 kB │ gzip:  63.86 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/DashboardView-BTkfY9o0.js              332.56 kB │ gzip: 123.94 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/glbLoader-BV-NGddc.js                  632.59 kB │ gzip: 164.80 kB
+C:/Users/abc/AppData/Local/Temp/awhil-scene-s4-1797859444323/parent-web-dist/assets/index-hMgBdggU.js                    1,126.50 kB │ gzip: 373.57 kB
+✓ built in 12.73s

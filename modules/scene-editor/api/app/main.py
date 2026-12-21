@@ -14,6 +14,7 @@ from . import pipeline, road_templates
 from .document_routes import create_document_router
 from .road_routes import create_road_router
 from .asset_routes import create_asset_router
+from .blender_routes import create_blender_router
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -28,6 +29,7 @@ def set_transport(t):  # test seam
 app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 
 @app.get("/health")
 async def health():
@@ -53,7 +55,12 @@ async def contract():
                        "/api/v1/scene-editor/assets",
                        "/api/v1/scene-editor/assets/files",
                        "/api/v1/scene-editor/assets/files/{sha256}",
-                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}"]}
+                       "/api/v1/scene-editor/assets/bundles",
+                       "/api/v1/scene-editor/assets/bundles/{sha256}",
+                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
+                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+                       "/api/v1/scene-editor/blender/profiles",
+                       "/api/v1/scene-editor/blender/process"]}
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}

@@ -3,6 +3,8 @@ import asyncio
 import hashlib
 import json
 import struct
+import io
+import zipfile
 
 import httpx
 import pytest
@@ -97,6 +99,57 @@ def test_upload_and_readback_preserve_exact_bytes_hash_and_etag():
         assert response.headers['etag'] == f'"{SHA}"'
         assert response.headers['x-asset-sha256'] == hashlib.sha256(response.content).hexdigest()
     assert len(calls) == 2
+
+def bundle_transport_fixture():
+    """ZIP transport only; actual Blender package validation has separate tests."""
+    stream=io.BytesIO()
+    with zipfile.ZipFile(stream,'w') as archive:
+        for name,raw in [('candidate.glb',RAW),('candidate.fbx',b'protocol fixture'),
+                         ('candidate.manifest.json',b'{}'),('report.json',b'{}')]:
+            archive.writestr(name,raw)
+    return stream.getvalue()
+
+def test_bundle_upload_and_bound_download_preserve_original_zip():
+    package=bundle_transport_fixture();digest=hashlib.sha256(package).hexdigest();calls=[]
+    def handler(request):
+        calls.append(request)
+        if request.method=='POST':
+            assert request.content==package and request.headers['content-type']=='application/zip'
+            return reply({'sha256':digest,'bytes':len(package),'storageVerified':True})
+        return httpx.Response(200,content=package,headers={'Content-Type':'application/zip','ETag':f'"{digest}"'})
+    with client(handler) as session:
+        assert session.post(BASE+'/bundles',content=package,headers={**AUTH,'X-Asset-Sha256':digest}).status_code==200
+        for path in ('/bundles/'+digest,'/signal/versions/1/bundles/'+digest):
+            read=session.get(BASE+path,headers=AUTH)
+            assert read.status_code==200 and read.content==package and read.headers['etag']==f'"{digest}"'
+    assert [x.url.path for x in calls]==[UPSTREAM+'/bundles',UPSTREAM+'/bundles/'+digest,
+                                         UPSTREAM+'/signal/versions/1/bundles/'+digest]
+
+@pytest.mark.parametrize('invalid',['preview','missing-sha','bytes','available','write-binding'])
+def test_bundle_metadata_mismatch_cannot_confirm_a_version(tmp_path,invalid):
+    row=public();info={'sha256':'a'*64,'bytes':100,'previewSha256':SHA,'fbxSha256':'b'*64,
+        'manifestSha256':'c'*64,'profileSha256':'d'*64,'sourceSha256':'e'*64,
+        'url':'https://untrusted.invalid/package','available':True,'availabilityError':None}
+    if invalid=='preview':info['previewSha256']='0'*64
+    if invalid=='missing-sha':del info['manifestSha256']
+    if invalid=='bytes':info['bytes']=True
+    if invalid=='available':info['available']='true'
+    row['productionBundle']=info
+    with client(lambda _:reply(row)) as session:
+        if invalid=='write-binding':
+            response=session.post(BASE,json={'asset':asset(),'bundleSha256':'0'*64},headers=AUTH)
+            assert response.json()['outcomeUnknown'] is True
+        else: response=session.get(BASE+'/signal',headers=AUTH)
+        assert response.status_code==502
+
+def test_bundle_metadata_url_is_derived_from_the_exact_version():
+    row=public();row['productionBundle']={'sha256':'a'*64,'bytes':100,'previewSha256':SHA,
+        'fbxSha256':'b'*64,'manifestSha256':'c'*64,'profileSha256':'d'*64,'sourceSha256':'e'*64,
+        'url':'https://untrusted.invalid/package','available':True,'availabilityError':None}
+    with client(lambda _:reply(row)) as session:
+        response=session.get(BASE+'/signal?version=1',headers=AUTH)
+        assert response.status_code==200
+        assert response.json()['data']['productionBundle']['url']==BASE+'/signal/versions/1/bundles/'+'a'*64
 
 
 def test_list_get_and_old_version_urls_are_fixed_to_exact_identity():

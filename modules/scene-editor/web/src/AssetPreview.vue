@@ -6,12 +6,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createAssetPreviewLoader, disposeAssetModel, parseAssetModel } from './assetPreviewModel'
 import type { ActorAssetRecord } from './assetTypes'
 
-const props = defineProps<{ asset: ActorAssetRecord | null }>()
+const props = defineProps<{ asset?: ActorAssetRecord | null; bytes?: Uint8Array | null }>()
 const host = ref<HTMLDivElement>(), status = ref('请选择已登记资产'), error = ref('')
 let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene, camera: THREE.PerspectiveCamera
 let controls: OrbitControls | undefined, observer: ResizeObserver | undefined, raf = 0
 let environment: THREE.WebGLRenderTarget | undefined
 let loader: ReturnType<typeof createAssetPreviewLoader<THREE.Group>> | undefined, active: THREE.Group | null = null
+function select() { if (loader) return props.bytes ? loader.selectBytes(props.bytes) : loader.select(props.asset ?? null) }
 function fit() {
   if (!active || !controls) return
   const box = new THREE.Box3().setFromObject(active)
@@ -49,10 +50,10 @@ onMounted(() => {
         }
       }, onStatus: (message, failure = '') => { status.value = message; error.value = failure },
     })
-    const draw = () => { raf = requestAnimationFrame(draw); controls!.update(); renderer!.render(scene, camera) }; draw(); void loader.select(props.asset)
+    const draw = () => { raf = requestAnimationFrame(draw); controls!.update(); renderer!.render(scene, camera) }; draw(); void select()
   } catch { status.value = '三维预览不可用'; error.value = '浏览器未提供图形加速，未伪造资产画面' }
 })
-watch(() => props.asset, asset => { if (loader) void loader.select(asset) })
+watch([() => props.asset, () => props.bytes], () => { void select() })
 onBeforeUnmount(() => { loader?.close(); cancelAnimationFrame(raf); observer?.disconnect(); controls?.dispose(); environment?.dispose(); renderer?.dispose(); renderer?.domElement.remove() })
 </script>
 <template>

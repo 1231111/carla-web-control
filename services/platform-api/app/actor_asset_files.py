@@ -1,5 +1,7 @@
 """Bounded immutable GLB originals owned by the platform, never XML source files."""
 from __future__ import annotations
+from collections import OrderedDict
+import copy
 import hashlib
 import json
 import math
@@ -8,10 +10,17 @@ from pathlib import Path
 import re
 import struct
 import tempfile
+import threading
 
 MAX_ASSET_BYTES = 16 * 1024 * 1024
 MAX_VALIDATED_COMPONENTS = 4 * 1024 * 1024
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
+
+class AssetPublicationUnknown(OSError):
+    """The immutable name was published; verification or cleanup was not confirmed."""
+    def __init__(self, digest: str):
+        self.digest = digest
+        super().__init__('资产原件已发布，但落盘读回或临时清理未确认，请按摘要核对：' + digest)
 
 def require(value, message):
     if not value: raise ValueError(message)
@@ -42,7 +51,13 @@ def validate_glb(raw: bytes) -> dict:
                               parse_constant=lambda _: (_ for _ in ()).throw(ValueError('非有限数字')))
     except (UnicodeError, ValueError, RecursionError) as exc: raise ValueError('GLB JSON 无效或含重复字段、非有限数字') from exc
     require(type(document) is dict and type(document.get('asset')) is dict and document['asset'].get('version') == '2.0', 'glTF asset.version 必须为 2.0')
-    require(not document.get('extensionsRequired'), '暂不支持需要扩展解码的资产原件')
+    for key in ('extensionsRequired', 'extensionsUsed'):
+        names = document.get(key, [])
+        require(type(names) is list and all(type(name) is str and name for name in names)
+                and len(names) == len(set(names)), f'{key} 须为不重复的非空字符串列表')
+    required, used = document.get('extensionsRequired', []), document.get('extensionsUsed', [])
+    require(set(required) <= {'KHR_texture_transform'}, '暂不支持此必需扩展解码')
+    require(set(required) <= set(used), '必需扩展须同时声明于 extensionsUsed')
     def finite_tree(value, depth=0):
         require(depth <= 64, 'glTF JSON 嵌套过深')
         if type(value) in (int, float): require(-1.7976931348623157e308 <= value <= 1.7976931348623157e308, 'glTF 含非有限数字')
@@ -79,7 +94,8 @@ def validate_glb(raw: bytes) -> dict:
         element = columns * padded; view = views[view_id]
         start, stride = row.get('byteOffset', 0), view.get('byteStride', element)
         require(integer(start) and start % width == 0 and (view.get('byteOffset', 0) + start) % width == 0 and stride >= element and stride % width == 0 and start + (count - 1) * stride + element <= view['byteLength'], f'accessors.{index} 字节边界或对齐无效')
-        require('normalized' not in row or type(row['normalized']) is bool and component in (5120, 5121, 5122, 5123), f'accessors.{index} 归一化类型无效')
+        require('normalized' not in row or type(row['normalized']) is bool and
+                (not row['normalized'] or component in (5120, 5121, 5122, 5123)), f'accessors.{index} 归一化类型无效')
         absolute = view.get('byteOffset', 0) + start
         if component == 5126:
             for vertex in range(count):
@@ -92,7 +108,7 @@ def validate_glb(raw: bytes) -> dict:
         return descriptions[index]
     mesh_list = document.get('meshes')
     require(type(mesh_list) is list and 0 < len(mesh_list) <= 4096, '资产至少需要一个真实网格')
-    primitives = 0
+    primitives = 0; decoded_index_accessors = set()
     for mesh in mesh_list:
         require(type(mesh) is dict and type(mesh.get('primitives')) is list and mesh['primitives'], 'mesh 缺少 primitive')
         for primitive in mesh['primitives']:
@@ -103,7 +119,11 @@ def validate_glb(raw: bytes) -> dict:
             if 'indices' in primitive:
                 n, k, c, start, stride, fmt = accessor(primitive['indices'])
                 require(k == 'SCALAR' and c in (5121, 5123, 5125) and n % 3 == 0, '三角形索引格式无效')
-                validated_components += n
+                # Every declared component was already charged above, including
+                # this SCALAR accessor's first index decode. Charge subsequent
+                # uses again so primitive reuse cannot amplify decoding work.
+                if primitive['indices'] in decoded_index_accessors: validated_components += n
+                decoded_index_accessors.add(primitive['indices'])
                 require(validated_components <= MAX_VALIDATED_COMPONENTS, 'GLB 索引解析量超过 4194304 个分量')
                 for i in range(n): require(struct.unpack_from('<' + fmt, binary, start + stride * i)[0] < count, '三角形索引超出顶点范围')
             else: require(count % 3 == 0, '无索引三角形顶点数须为三的倍数')
@@ -121,19 +141,89 @@ def validate_glb(raw: bytes) -> dict:
     for texture in textures:
         reference(texture.get('source'), images, 'texture 图像引用无效')
         if 'sampler' in texture: reference(texture['sampler'], samplers, 'texture sampler 引用无效')
-    def texture_references(value):
+    transform_objects = set()
+    def extensions(value, label):
+        result = value.get('extensions', {})
+        require(type(result) is dict, label + ' extensions 须为对象')
+        return result
+    def texcoord(value):
+        require(type(value) is int and value >= 0, 'textureInfo texCoord 须为非负严格整数')
+        return value
+    def finite_number(value):
+        return type(value) in (int, float) and -1.7976931348623157e308 <= value <= 1.7976931348623157e308
+    def texture_references(value, coordinates):
         if type(value) is dict:
             for key, item in value.items():
                 if key.endswith('Texture'):
                     require(type(item) is dict, 'material texture 须为对象')
                     reference(item.get('index'), textures, 'material texture 引用无效')
-                texture_references(item)
+                    effective = texcoord(item.get('texCoord', 0))
+                    texture_extensions = extensions(item, 'textureInfo')
+                    if 'KHR_texture_transform' in texture_extensions:
+                        require('KHR_texture_transform' in used, '纹理变换须声明于 extensionsUsed')
+                        transform = texture_extensions['KHR_texture_transform']
+                        require(type(transform) is dict and not set(transform) - {'offset','scale','rotation','texCoord'}, 'KHR_texture_transform 含非官方字段或不是对象')
+                        for field in ('offset', 'scale'):
+                            if field in transform:
+                                require(type(transform[field]) is list and len(transform[field]) == 2
+                                        and all(finite_number(v) for v in transform[field]), '纹理变换 offset/scale 须为有限二元数值')
+                        if 'rotation' in transform: require(finite_number(transform['rotation']), '纹理变换 rotation 须为有限数值')
+                        if 'texCoord' in transform: effective = texcoord(transform['texCoord'])
+                        transform_objects.add(id(transform))
+                    coordinates.add(effective)
+                texture_references(item, coordinates)
         elif type(value) is list:
-            for item in value: texture_references(item)
-    texture_references(materials)
+            for item in value: texture_references(item, coordinates)
+    material_coordinates = []
+    for material in materials:
+        coordinates = set(); texture_references(material, coordinates); material_coordinates.append(coordinates)
+    def transform_locations(value):
+        if type(value) is dict:
+            for key, item in value.items():
+                if key == 'KHR_texture_transform':
+                    require(type(item) is dict and id(item) in transform_objects, 'KHR_texture_transform 只能用于材质 textureInfo')
+                transform_locations(item)
+        elif type(value) is list:
+            for item in value: transform_locations(item)
+    transform_locations(document)
+    root_extensions = extensions(document, 'glTF')
+    root_variants = root_extensions.get('KHR_materials_variants')
+    variant_definitions = []
+    if 'KHR_materials_variants' in root_extensions:
+        require(type(root_variants) is dict and type(root_variants.get('variants')) is list
+                and root_variants['variants'] and all(type(v) is dict for v in root_variants['variants']), '材质变体目录无效')
+        variant_definitions = root_variants['variants']
     for mesh in mesh_list:
         for primitive in mesh['primitives']:
-            if 'material' in primitive: reference(primitive['material'], materials, 'mesh material 引用无效')
+            associated_materials = set()
+            if 'material' in primitive:
+                reference(primitive['material'], materials, 'mesh material 引用无效')
+                associated_materials.add(primitive['material'])
+            primitive_extensions = extensions(primitive, 'primitive')
+            variants = primitive_extensions.get('KHR_materials_variants')
+            if 'KHR_materials_variants' in primitive_extensions:
+                require(type(variants) is dict and type(variants.get('mappings')) is list and variants['mappings'], 'primitive 材质变体映射无效')
+                seen_variants = set()
+                for mapping in variants['mappings']:
+                    require(type(mapping) is dict, 'primitive 材质变体映射须为对象')
+                    reference(mapping.get('material'), materials, '材质变体 material 引用无效')
+                    indices = mapping.get('variants')
+                    require(type(indices) is list and indices, '材质变体缺少版本引用')
+                    for index in indices:
+                        reference(index, variant_definitions, '材质变体版本引用无效')
+                        require(index not in seen_variants, 'primitive 材质变体版本重复映射')
+                        seen_variants.add(index)
+                    associated_materials.add(mapping['material'])
+            count = accessor(primitive['attributes']['POSITION'])[0]
+            for material_id in associated_materials:
+                validated_components += len(material_coordinates[material_id])
+                require(validated_components <= MAX_VALIDATED_COMPONENTS, 'GLB 纹理通道解析量超过 4194304 个分量')
+                for coordinate in material_coordinates[material_id]:
+                    uv = primitive['attributes'].get(f'TEXCOORD_{coordinate}')
+                    uv_count, uv_kind, uv_component, *_ = accessor(uv)
+                    require(uv_kind == 'VEC2' and uv_count == count and
+                            (uv_component == 5126 or uv_component in (5121,5123) and accessors[uv].get('normalized') is True),
+                            '材质生效 TEXCOORD accessor 须为同顶点数的浮点或合法归一化无符号整数 VEC2')
             targets = primitive.get('targets', [])
             require(type(targets) is list and all(type(target) is dict for target in targets), 'mesh 形变目标无效')
             for target in targets:
@@ -199,32 +289,73 @@ def validate_glb(raw: bytes) -> dict:
     return {'meshes': len(mesh_list), 'primitives': primitives, 'bytes': len(raw)}
 
 class ActorAssetFileStore:
-    def __init__(self, root: str | Path): self.root = Path(root).absolute()
+    suffix = '.glb'
+    max_bytes = MAX_ASSET_BYTES
+    validator = staticmethod(validate_glb)
+    def __init__(self, root: str | Path):
+        self.root = Path(root).absolute()
+        self._validation_cache = OrderedDict()
+        self._validation_lock = threading.RLock()
+
+    def _inspect_verified(self, raw: bytes, digest: str) -> dict:
+        """Caller has recomputed SHA; cache only successful structural evidence."""
+        with self._validation_lock:
+            if digest in self._validation_cache:
+                evidence = self._validation_cache.pop(digest)
+                self._validation_cache[digest] = evidence
+                return copy.deepcopy(evidence)
+            evidence = self.validator(raw)
+            require(type(evidence) is dict, '资产结构校验器未返回有效证据')
+            self._validation_cache[digest] = copy.deepcopy(evidence)
+            if len(self._validation_cache) > 128: self._validation_cache.popitem(last=False)
+            return copy.deepcopy(evidence)
 
     def path(self, digest: str) -> Path:
         require(type(digest) is str and bool(SHA_RE.fullmatch(digest)), '资产摘要格式无效')
         require(not self.root.is_symlink() and not getattr(self.root, 'is_junction', lambda: False)(), '资产目录不能是符号链接或连接点')
-        return self.root / f'{digest}.glb'
+        return self.root / f'{digest}{self.suffix}'
 
     def write(self, raw: bytes, expected: str) -> str:
-        validate_glb(raw); path = self.path(expected); digest = hashlib.sha256(raw).hexdigest()
-        require(digest == expected, '资产原件摘要不一致'); self.root.mkdir(parents=True, exist_ok=True)
+        require(type(raw) is bytes and 0 < len(raw) <= self.max_bytes, '资产原件为空、类型无效或超过大小上限')
+        path = self.path(expected); digest = hashlib.sha256(raw).hexdigest()
+        require(digest == expected, '资产原件摘要不一致')
+        self._inspect_verified(raw, digest)
+        self.root.mkdir(parents=True, exist_ok=True)
         if path.exists() or path.is_symlink():
             require(self.read(digest) == raw, '同摘要资产原件不一致'); return digest
         descriptor, temporary = tempfile.mkstemp(dir=str(self.root), prefix='.asset-', suffix='.tmp')
+        published = False
         try:
             with os.fdopen(descriptor, 'wb') as stream:
                 stream.write(raw); stream.flush(); os.fsync(stream.fileno())
-            try: os.link(temporary, path)
+            try:
+                os.link(temporary, path)
+                published = True
             except FileExistsError: require(self.read(digest) == raw, '资产并发上传内容不一致')
             require(self.read(digest) == raw, '资产落盘读回不一致')
+        except Exception as exc:
+            if published: raise AssetPublicationUnknown(digest) from exc
+            raise
         finally:
-            if os.path.exists(temporary): os.unlink(temporary)
+            try: os.unlink(temporary)
+            except FileNotFoundError: pass
+            except OSError as exc:
+                if published: raise AssetPublicationUnknown(digest) from exc
+                raise
         return digest
 
-    def read(self, digest: str) -> bytes:
+    def _read_verified(self, digest: str) -> tuple[bytes, dict]:
         path = self.path(digest)
         if path.is_symlink() or not path.is_file(): raise FileNotFoundError(digest)
-        with path.open('rb') as stream: raw = stream.read(MAX_ASSET_BYTES + 1)
+        with path.open('rb') as stream: raw = stream.read(self.max_bytes + 1)
         if hashlib.sha256(raw).hexdigest() != digest: raise RuntimeError('asset_hash_mismatch')
-        validate_glb(raw); return raw
+        require(0 < len(raw) <= self.max_bytes, '资产原件为空或超过大小上限')
+        return raw, self._inspect_verified(raw, digest)
+
+    def read(self, digest: str) -> bytes:
+        """Always read and hash actual original bytes, including on cache hits."""
+        return self._read_verified(digest)[0]
+
+    def inspect(self, digest: str) -> dict:
+        """Read and hash the file, then return isolated successful structure evidence."""
+        return self._read_verified(digest)[1]

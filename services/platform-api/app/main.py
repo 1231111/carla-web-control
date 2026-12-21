@@ -63,13 +63,14 @@ from .storage import JsonFileScenarioStorage
 from .standard_scene_files import create_standard_scene_router
 from .actor_assets import ActorAssetRegistry, AssetError, create_actor_asset_router, ASSET_RESOURCE_TYPE
 from .actor_asset_files import ActorAssetFileStore
+from .actor_asset_bundles import ActorAssetBundleStore
 from .replay_store import (
     JsonFileReplayStore, replay_summary,
 )
 from .carla_run_archive import (WAL_MODE, CarlaRunArchive, body_velocity_angle, pending_journals,
                                 recover_carla_archives, replay_velocity_angles, task_replay_summary, validate_recorded_frame)
 from .carla_raw_sensors import RAW_SENSOR_ERRORS, raw_sensor_coverage
-from .management_store import JsonFileManagementStore
+from .management_store import JsonFileManagementStore, ManagementPublicationUnknown
 from . import gateway_recovery
 from .evaluation import (
     DEFAULT_METRICS, DEFAULT_RULE_METRICS, DEFAULT_RULE_REQUIRED,
@@ -907,12 +908,15 @@ def _persist_actor_asset(record: dict, previous: dict | None) -> None:
         management_store.save("resources", record, must_not_exist=previous is None)
     except FileExistsError as exc:
         raise AssetError(409, "资产编号已在存储层保留，禁止覆盖已有或损坏档案，请管理员核对") from exc
+    except ManagementPublicationUnknown as exc:
+        raise AssetError(502, "资产记录已发布但清理未确认，结果未知，请核对存储后恢复", unknown=True) from exc
 
 
 _actor_asset_store = ActorAssetFileStore(
     os.environ.get("AW_HIL_ACTOR_ASSET_DIR", str(management_store.base_dir / "actor-asset-files")))
 _actor_asset_registry = ActorAssetRegistry(resources, _persist_actor_asset,
-                                           _actor_asset_references, _actor_asset_store)
+                                           _actor_asset_references, _actor_asset_store,
+                                           ActorAssetBundleStore(_actor_asset_store.root / 'bundles'))
 try:
     _actor_asset_registry.validate_loaded()
 except AssetError as exc:

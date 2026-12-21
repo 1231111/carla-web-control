@@ -2,15 +2,15 @@ import { createHash } from 'node:crypto'
 import { effectScope } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
-import { AssetFailure, assetDocument, assetFilePath, assetRequest, byteSha256, getAssetVersion, inspectGlb, loadAssetBytes,
+import { AssetFailure, assetDocument, assetFilePath, assetRequest, byteSha256, getAssetVersion, inspectGlb, loadAssetBytes, loadProductionBundle,
   normalizeAsset, readAssetFile, retireAsset, saveAssetDocument, useActorAssets, validateAssetDocument } from './assetTypes'
 import { createAssetPreviewLoader, disposeAssetModel } from './assetPreviewModel'
 
 const base = '/api/v1/scene-editor/assets', contract = 'aw-hil.actor-assets/1'
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => { scopes.forEach(s => s.stop()); scopes.length = 0; vi.unstubAllGlobals(); vi.restoreAllMocks() })
-function glb(extra = {}) {
-  const binary = new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
+function glb(extra = {}, binaryOverride?: Uint8Array) {
+  const binary = binaryOverride ?? new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
   const document = { asset: { version: '2.0' }, buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: binary.length }],
     accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] }],
     meshes: [{ primitives: [{ attributes: { POSITION: 0 } }] }], nodes: [{ mesh: 0 }], scenes: [{ nodes: [0] }], scene: 0, ...extra }
@@ -22,6 +22,16 @@ function glb(extra = {}) {
   return bytes
 }
 const raw = glb(), digest = createHash('sha256').update(raw).digest('hex')
+function textured(edit?: (document: any, binary: Uint8Array) => void) {
+  const binary = new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1]).buffer)
+  const document: any = { extensionsRequired: ['KHR_texture_transform'], extensionsUsed: ['KHR_texture_transform'],
+    buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 36 }, { buffer: 0, byteOffset: 36, byteLength: 24 }],
+    accessors: [{ bufferView: 0, componentType: 5126, count: 3, type: 'VEC3' }, { bufferView: 1, componentType: 5126, count: 3, type: 'VEC2' }],
+    textures: [{ source: 0 }], images: [{ bufferView: 1, mimeType: 'image/png' }],
+    materials: [{ pbrMetallicRoughness: { baseColorTexture: { index: 0, texCoord: 0, extensions: { KHR_texture_transform: { offset: [-.1, .2], scale: [1, -1], rotation: Math.PI / 2, texCoord: 1 } } } } }],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0, TEXCOORD_1: 1 }, material: 0 }] }] }
+  edit?.(document, binary); return glb(document, binary)
+}
 function doc(id = 'fixture-asset', version = 1): any {
   return { schemaVersion: 'aw-hil.actor-asset/1', assetId: id, version, kind: 'obstacle', name: '契约测试物件', blueprintId: 'static.prop.fixture',
     dimensions: { lengthM: 1, widthM: 1, heightM: .1 }, collision: { shape: 'box', dimensions: { lengthM: 1, widthM: 1, heightM: .1 }, center: { x: 0, y: 0, z: 0 } },
@@ -62,7 +72,100 @@ describe('资产文档与可信回执', () => {
   })
 })
 
+describe('制作候选包随资产版本持久化', () => {
+  // This fixture isolates transport ordering; ZIP structural admission is tested separately.
+  const bytes = new TextEncoder().encode('opaque-bundle-transport-test-fixture'), bundleSha = createHash('sha256').update(bytes).digest('hex')
+  const bundle = { bytes, sha256: bundleSha, previewSha256: digest, fbxSha256: '1'.repeat(64), manifestSha256: '2'.repeat(64), profileSha256: '3'.repeat(64), sourceSha256: '4'.repeat(64) }
+  const metadata = (version = 1) => ({ ...bundle, bytes: bytes.length, url: `${base}/fixture-asset/versions/${version}/bundles/${bundleSha}`, available: true, availabilityError: null })
+  function packet(content = bytes) { return new Response(content, { headers: { 'content-type': 'application/zip', etag: `"${bundleSha}"`, 'x-asset-sha256': bundleSha } }) }
+  it('GLB和完整ZIP各自上传并读回，版本绑定后再次核元数据与完整包', async () => {
+    const transport = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit): Promise<Response> => json(null))
+      .mockResolvedValueOnce(json({ sha256: digest, bytes: raw.length, storageVerified: true })).mockResolvedValueOnce(file())
+      .mockResolvedValueOnce(json({ sha256: bundleSha, bytes: bytes.length, storageVerified: true })).mockResolvedValueOnce(packet())
+      .mockResolvedValueOnce(json({ storageVerified: true })).mockResolvedValueOnce(json(record('fixture-asset', 1, { productionBundle: metadata() })))
+      .mockResolvedValueOnce(file()).mockResolvedValueOnce(packet())
+    vi.stubGlobal('fetch', transport)
+    const result = await saveAssetDocument(doc(), new File([raw], 'fixture.glb'), undefined, new AbortController().signal, bundle)
+    expect(result.productionBundle?.sha256).toBe(bundleSha)
+    expect(transport.mock.calls.map(([url, init]) => `${init?.method ?? 'GET'} ${url}`)).toEqual([
+      `POST ${base}/files`, `GET ${base}/files/${digest}`, `POST ${base}/bundles`, `GET ${base}/bundles/${bundleSha}`, `POST ${base}`,
+      `GET ${base}/fixture-asset?version=1`, `GET ${base}/fixture-asset/versions/1/files/${digest}`, `GET ${base}/fixture-asset/versions/1/bundles/${bundleSha}`,
+    ])
+    expect(JSON.parse(transport.mock.calls[4][1]!.body as string).bundleSha256).toBe(bundleSha)
+  })
+  it('ZIP读回不一致时不登记资产，也不自动重发', async () => {
+    const transport = vi.fn().mockResolvedValueOnce(json({ sha256: digest, bytes: raw.length, storageVerified: true })).mockResolvedValueOnce(file())
+      .mockResolvedValueOnce(json({ sha256: bundleSha, bytes: bytes.length, storageVerified: true })).mockResolvedValueOnce(packet(new Uint8Array([1, 2, 3])))
+    vi.stubGlobal('fetch', transport)
+    await expect(saveAssetDocument(doc(), new File([raw], 'fixture.glb'), undefined, new AbortController().signal, bundle)).rejects.toMatchObject({ outcomeUnknown: true })
+    expect(transport).toHaveBeenCalledTimes(4)
+  })
+  it('登记后缺失候选包绑定不得报成功', async () => {
+    const transport = vi.fn().mockResolvedValueOnce(json({ sha256: digest, bytes: raw.length, storageVerified: true })).mockResolvedValueOnce(file())
+      .mockResolvedValueOnce(json({ sha256: bundleSha, bytes: bytes.length, storageVerified: true })).mockResolvedValueOnce(packet())
+      .mockResolvedValueOnce(json({ storageVerified: true })).mockResolvedValueOnce(json(record())).mockResolvedValueOnce(file())
+    vi.stubGlobal('fetch', transport)
+    await expect(saveAssetDocument(doc(), new File([raw], 'fixture.glb'), undefined, new AbortController().signal, bundle)).rejects.toMatchObject({ outcomeUnknown: true })
+  })
+  it('包地址、原件绑定或可用状态不符时拒绝读取', async () => {
+    expect(() => normalizeAsset(record('fixture-asset', 1, { productionBundle: { ...metadata(), url: 'https://untrusted.invalid/bundle.zip' } }))).toThrow('包地址')
+    expect(() => normalizeAsset(record('fixture-asset', 1, { productionBundle: { ...metadata(), previewSha256: '9'.repeat(64) } }))).toThrow('元数据')
+    const retired = normalizeAsset(record('fixture-asset', 1, { productionBundle: { ...metadata(), available: false, availabilityError: '候选包缺失' } }))
+    await expect(loadProductionBundle(retired, new AbortController().signal)).rejects.toThrow('缺失')
+  })
+  it.each(['hash', 'etag', 'header', 'type', 'size', 'missing'])('制作包%s错误阻止下载并明确失败', async mode => {
+    const asset = normalizeAsset(record('fixture-asset', 1, { productionBundle: metadata() }))
+    vi.stubGlobal('fetch', vi.fn(async () => mode === 'missing' ? new Response('', { status: 410 }) : new Response(mode === 'hash' ? new Uint8Array([0]) : bytes, { headers: {
+      'content-type': mode === 'type' ? 'text/html' : 'application/zip', etag: `"${mode === 'etag' ? '0'.repeat(64) : bundleSha}"`, 'x-asset-sha256': mode === 'header' ? '0'.repeat(64) : bundleSha,
+      ...(mode === 'size' ? { 'content-length': String(64 * 1024 * 1024 + 1) } : {}),
+    } })))
+    await expect(loadProductionBundle(asset, new AbortController().signal)).rejects.toBeInstanceOf(AssetFailure)
+    expect(fetch).toHaveBeenCalledOnce()
+  })
+  it('候选原件切换或卸载时，迟到解析的模型也被释放', async () => {
+    const parsed = deferred<object>(), release = vi.fn(), onModel = vi.fn()
+    const loader = createAssetPreviewLoader({ parse: async () => parsed.promise, release, onModel, onStatus: vi.fn() })
+    const pending = loader.selectBytes(raw); await Promise.resolve(); loader.close(); const model = {}; parsed.resolve(model); await pending
+    expect(release).toHaveBeenCalledWith(model); expect(onModel).not.toHaveBeenCalledWith(model)
+  })
+})
+
 describe('资产文件实际字节门禁', () => {
+  it('支持官方纹理变换，用实际生效UV覆盖基础通道而不改原图或UV', () => {
+    expect(inspectGlb(textured()).extensionsRequired).toEqual(['KHR_texture_transform'])
+  })
+  it.each(['unknown-required', 'undeclared', 'duplicate', 'offset', 'rotation', 'channel', 'unknown-field', 'placement'])('纹理扩展%s无效时拒绝，未知可选扩展沿用原行为', mode => {
+    expect(() => inspectGlb(textured(document => {
+      const t = document.materials[0].pbrMetallicRoughness.baseColorTexture.extensions.KHR_texture_transform
+      if (mode === 'unknown-required') document.extensionsRequired.push('UNSUPPORTED_decoder')
+      if (mode === 'undeclared') document.extensionsUsed = []
+      if (mode === 'duplicate') document.extensionsRequired.push('KHR_texture_transform')
+      if (mode === 'offset') t.offset = [true, 0]
+      if (mode === 'rotation') t.rotation = '0'
+      if (mode === 'channel') t.texCoord = -1
+      if (mode === 'unknown-field') t.invented = true
+      if (mode === 'placement') document.extensions = { KHR_texture_transform: {} }
+    }))).toThrow('GLB')
+    expect(inspectGlb(glb({ extensionsUsed: ['UNSUPPORTED_optional'] })).asset.version).toBe('2.0')
+  })
+  it.each(['missing', 'type', 'count', 'normalized', 'stride', 'bounds', 'nonfinite'])('实际UV%s错误被拒绝，不因其他网格有UV而接受', mode => {
+    expect(() => inspectGlb(textured((document, binary) => {
+      if (mode === 'missing') delete document.meshes[0].primitives[0].attributes.TEXCOORD_1
+      if (mode === 'type') document.accessors[1].type = 'VEC3'
+      if (mode === 'count') document.accessors[1].count = 2
+      if (mode === 'normalized') document.accessors[1].normalized = true
+      if (mode === 'stride') document.bufferViews[1].byteStride = 0
+      if (mode === 'bounds') document.accessors[1].byteOffset = 20
+      if (mode === 'nonfinite') new DataView(binary.buffer).setFloat32(36, NaN, true)
+    }))).toThrow('GLB')
+  })
+  it('普通纹理与材质变体同样按每个primitive的生效UV验证', () => {
+    expect(() => inspectGlb(textured(document => { delete document.materials[0].pbrMetallicRoughness.baseColorTexture.extensions }))).toThrow('实际生效纹理坐标')
+    expect(() => inspectGlb(textured(document => {
+      const alternate = structuredClone(document.materials[0]); alternate.pbrMetallicRoughness.baseColorTexture.extensions.KHR_texture_transform.texCoord = 2; document.materials.push(alternate)
+      document.meshes[0].primitives[0].extensions = { KHR_materials_variants: { mappings: [{ material: 1, variants: [0] }] } }
+    }))).toThrow('实际生效纹理坐标')
+  })
   it('验证真实 GLB 分块、字节摘要，自包含模型不经过文本转换', async () => {
     const result = await readAssetFile(new File([raw], 'fixture.glb'))
     expect(result.bytes).toEqual(raw); expect(result.sha256).toBe(digest); expect(await byteSha256(raw)).toBe(digest)

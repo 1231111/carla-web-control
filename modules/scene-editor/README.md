@@ -92,6 +92,8 @@ sh deploy/start_scene_editor.sh releases/v1
 
 `activate` 和 `rollback` 只更新选中的版本记录，启动时显式传入输出中的 `selected` 目录。回退前核对上版清单摘要和所有列明文件，验证失败时保持原记录。旧版若在模块拆分前发布，需改用原有独立保存的旧部署制品及原启动方式。
 
+跨版本新增工具后，新包仍要求当前完整工具清单。历史版须先经其已验收校验器完成初次activate并在active.json锁定清单SHA；新版rollback只对这个已锁定历史目录逐文件重验，不拿新版新增文件要求旧版。历史清单/文件有任何变动均拒绝，指针不变；不能给未曾登记的缺件新包套用历史模式，也不回退平台权威资产/场景存储。
+
 ## 功能边界
 
 - 画布保存存在航向单位与车型映射限制。道路按钮请求摘要，独立生成的 OpenDRIVE 只做离线校验。离线结果不能证明已在 CARLA 装载道路、写入附着系数或导入 FBX 蓝图。
@@ -112,3 +114,26 @@ deploy/start_scene_editor.bat
 离线安装可追加 `--cache <目录> --offline`，缓存需有 `wheel/`、`xsd/` 及已预热的 npm 缓存。安装不会修改系统环境，不下载来源不明文件；文件长度或摘要不一致即失败。ASAM 条款与上游文件头保留，安装所需的官方地址、提交及摘要在 `tools/roadgen/upstream-lock.json`。
 
 容器部署将已安装工具目录以只读卷挂至 `/var/lib/aw-hil/roadgen`。设置 `SCENE_EDITOR_ROADGEN_HOME_HOST` 为宿主安装目录，容器使用 Node 24；本轮没有可用 Docker 引擎，镜像实际构建/启动仍待验。缺工具明确返回 501。主平台写入需由可信认证入口注入身份，浏览器不会自报管理员身份。
+
+### Blender 资产制作
+
+资产库的“Blender制作”入口选择已部署审核配置、上传匹配摘要的 GLB/FBX，并真实运行无头制作。检查通过后显示候选模型和报告，复用登记表单补中文名、资产编号及待引擎核验的蓝图标识。制作资料（来源许可、尺寸、碰撞等）与包绑定，不能随意改成与报告矛盾的值。候选 GLB、FBX、制作清单、报告 ZIP 都保存在平台唯一资产存储，登记后可按精确版本独立读回；不会另建编辑器资产库。
+
+Windows 需先在源码/制品外安装官方便携版 `4.5.18 LTS`，核对 `tools/blender/blender-lock.json` 中官方 ZIP/EXE 摘要，不修改系统 PATH。启动前为当前进程设置：
+
+```powershell
+$env:SCENE_EDITOR_BLENDER='C:/aw-hil-tools/blender-4.5.18-windows-x64/blender.exe'
+deploy/start_scene_editor.bat
+```
+
+审核配置为 `tools/blender/profiles/*.json`，锁定原件摘要、许可和实际部件/轴/枢轴映射；上传任意模型不能绕过缺件校验。车辆四轮/转向/门/盖、行人蒙皮骨骼、交通灯三色件分别实际试转/恢复或亮灭，再导出两格式并独立复读。CLI 参数如下，输出目录必须新建且无同名产物：
+
+```powershell
+py -3.12 tools/blender/run.py --blender $env:SCENE_EDITOR_BLENDER --kind vehicle --profile tools/blender/profiles/vehicle.json --source C:/audited-models/CarConcept.glb --output C:/authoring-job/candidate.glb --report C:/authoring-job/report.json
+```
+
+HTTP 不接受客户端脚本、本地路径或 `.blend`。MakeHuman 可信制作工程的离线准备步骤单列在 preparation.py，核验固定工程/图集后去除未核实图案、保持 RGB、UV/蒙皮和其他纹理；输入不是任意上传的 `.blend`。配置锁定的已审核原件及制作产物应由部署者另外分发，新大二进制不入 Git。
+
+完整包契约见 [Blender制作与留存](contracts/blender-authoring-v1.md)。输入上限16MiB、候选包及解压总量64MiB、单作业槽；无工具501、忙503、超时504，取消/断连回收作业后清理。平台角色服务不可用或权限不足时默认拒绝。Docker 当前为 Linux 基础镜像，不能运行 Windows 便携 EXE；未核验 Linux Blender 构建前该容器的制作能力明确未接入，不把宿主 Windows EXE 挂进去冒充可运行。
+
+导出的 FBX 如含 `glTF_*` 补充 PBR 通道，必须按清单在 UE 材质导入阶段映射；`requiresShaderMapping=true` 是待接入标识。候选包制作、登记和只读预览不代表 CARLA 蓝图已打包、可生成 Actor 或动力学已验收。`productionAccepted=false`。

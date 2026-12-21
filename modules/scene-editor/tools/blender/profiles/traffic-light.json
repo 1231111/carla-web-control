@@ -1,0 +1,121 @@
+{
+  "schemaVersion": "aw-hil.blender-profile/1",
+  "kind": "traffic-light",
+  "sourceSha256": "a86d844e21f31c67bfcccf8d3d7d42d7dd2c35d903f093ce33e473c312cbb592",
+  "license": {
+    "name": "CC-BY-4.0",
+    "reference": "https://creativecommons.org/licenses/by/4.0/",
+    "author": "Signalrenders",
+    "origin": "https://sketchfab.com/3d-models/eoi-8-inch-traffic-signal-set-915a2a55c3644f25b62c447488b76f26",
+    "changes": "从展示组提取完整灯头，以底部为挂载原点，保留和验证原始三色灯面及发光材质。",
+    "copyright": "Signalrenders (author named in original glTF and on Sketchfab). No copyright year asserted.",
+    "restrictions": [
+      "Credit the creator, link source and CC BY 4.0, disclose changes, do not imply endorsement."
+    ]
+  },
+  "mapping": {
+    "anchor": "Cylinder.024_Aluminum.001_0",
+    "meshes": [
+      "Cylinder.024_rubber rim_0",
+      "Cylinder.024_8inch eoi amber OFF_0",
+      "Cylinder.024_Aluminum.001_0",
+      "Cylinder.024_inner visor.001_0",
+      "Cylinder.024_wingnut_0",
+      "Cylinder.024_8inch eoi green OFF_0",
+      "Cylinder.024_8inch eoi red OFF_0"
+    ],
+    "slots": {
+      "red": {
+        "lens": "Cylinder.024_8inch eoi red OFF_0",
+        "off": "8inch_eoi_red_OFF",
+        "on": "8inch_eoi_red_ON"
+      },
+      "amber": {
+        "lens": "Cylinder.024_8inch eoi amber OFF_0",
+        "off": "8inch_eoi_amber_OFF",
+        "on": "8inch_eoi_amber_ON"
+      },
+      "green": {
+        "lens": "Cylinder.024_8inch eoi green OFF_0",
+        "off": "8inch_eoi_green_OFF",
+        "on": "8inch_eoi_green_ON"
+      }
+    }
+  },
+  "coordinateFrame": {
+    "schemaVersion": "aw-hil.asset-frame/1",
+    "reviewedSourceSha256": "a86d844e21f31c67bfcccf8d3d7d42d7dd2c35d903f093ce33e473c312cbb592",
+    "directionEvidenceSha256": "b999d8ad26402e78e425b7f142fa5b53ab42cc61cf00adc30bf1e9a8d35c7313",
+    "directionProof": {
+      "type": "lens-normal-and-occlusion",
+      "lenses": [
+        "Cylinder.024_8inch eoi red OFF_0",
+        "Cylinder.024_8inch eoi amber OFF_0",
+        "Cylinder.024_8inch eoi green OFF_0"
+      ],
+      "backMesh": "Cylinder.024_Aluminum.001_0",
+      "normalSign": -1
+    },
+    "unit": "m",
+    "handedness": "right",
+    "originPolicy": "asset-origin",
+    "collisionSpace": "blender",
+    "blender": {
+      "forward": [
+        0,
+        -1,
+        0
+      ],
+      "left": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        0,
+        1
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "glb": {
+      "forward": [
+        0,
+        0,
+        1
+      ],
+      "left": [
+        1,
+        0,
+        0
+      ],
+      "up": [
+        0,
+        1,
+        0
+      ],
+      "origin": [
+        0,
+        0,
+        0
+      ]
+    },
+    "fbxExport": {
+      "axisForward": "-Y",
+      "axisUp": "Z",
+      "globalSettings": {
+        "UpAxis": 2,
+        "UpAxisSign": 1,
+        "FrontAxis": 1,
+        "FrontAxisSign": 1,
+        "CoordAxis": 0,
+        "CoordAxisSign": -1,
+        "UnitScaleFactor": 100.0
+      }
+    }
+  }
+}

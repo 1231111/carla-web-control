@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import re
+from urllib.parse import quote
 import httpx
 from fastapi import APIRouter,Request
 from fastapi.responses import JSONResponse,Response
@@ -15,6 +16,7 @@ CONTRACT='aw-hil.actor-assets/1'
 BASE='/api/v1/resources/actor-assets'
 MAX_JSON=1024*1024
 MAX_FILE=16*1024*1024
+MAX_BUNDLE=64*1024*1024
 ID=re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$')
 USER=re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,127}$')
 SHA=re.compile(r'^[0-9a-f]{64}$')
@@ -47,7 +49,7 @@ async def response_bytes(response,limit):
 def create_asset_router(platform_url:str,timeout:float,transport):
     if not math.isfinite(timeout) or timeout<=0:raise ValueError('资产调用超时须为有限正数')
     router=APIRouter(prefix='/api/v1/scene-editor/assets')
-    async def proxy(request,path='',*,file=False,upload=False):
+    async def proxy(request,path='',*,file=False,upload=False,bundle=False):
         writing=False;operation=None;value=None
         try:
             parts=path.lstrip('/').split('/') if path else []
@@ -58,13 +60,13 @@ def create_asset_router(platform_url:str,timeout:float,transport):
             headers={'X-AW-User':users[0],'Accept-Encoding':'identity'}
             if auth:headers['Authorization']=auth[0]
             if request.method in ('POST','PUT'):
-                headers['Content-Type']='model/gltf-binary' if upload else 'application/json'
+                headers['Content-Type']=('application/zip' if bundle else 'model/gltf-binary') if upload else 'application/json'
             if upload:
                 hashes=request.headers.getlist('x-asset-sha256')
                 if len(hashes)!=1 or not SHA.fullmatch(hashes[0]):raise Failure(400,'上传必须携带唯一 X-Asset-Sha256')
-                headers['X-Asset-Sha256']=hashes[0];operation='file:'+hashes[0]
+                headers['X-Asset-Sha256']=hashes[0];operation=('bundle:' if bundle else 'file:')+hashes[0]
             try:
-                async with asyncio.timeout(timeout):raw=await request_bytes(request,MAX_FILE if upload else MAX_JSON)
+                async with asyncio.timeout(timeout):raw=await request_bytes(request,(MAX_BUNDLE if bundle else MAX_FILE) if upload else MAX_JSON)
             except TimeoutError:raise Failure(408,'资产请求体接收超时，未开始转发')
             if upload and hashlib.sha256(raw).hexdigest()!=headers['X-Asset-Sha256']:raise Failure(409,'上传原件与声明摘要不一致')
             if raw and not upload:
@@ -80,13 +82,14 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                     writing=request.method in ('POST','PUT','DELETE')
                     async with client.stream(request.method,BASE+path,params=list(request.query_params.multi_items()),content=raw or None,headers=headers)as upstream:
                         status=upstream.status_code
-                        content=await response_bytes(upstream,MAX_FILE if file and status==200 else MAX_JSON)
+                        content=await response_bytes(upstream,(MAX_BUNDLE if bundle else MAX_FILE) if file and status==200 else MAX_JSON)
                         mime=upstream.headers.get('content-type','')
                         if file and status==200:
-                            if mime.split(';')[0]!='model/gltf-binary':raise Failure(502,'资产文件回执类型无效')
+                            expected_mime='application/zip' if bundle else 'model/gltf-binary'
+                            if mime.split(';')[0]!=expected_mime:raise Failure(502,'资产文件回执类型无效')
                             digest=path.rsplit('/',1)[-1]
                             if not SHA.fullmatch(digest)or hashlib.sha256(content).hexdigest()!=digest or upstream.headers.get('etag')!=f'"{digest}"':raise Failure(502,'资产文件读回字节或摘要不一致')
-                            return Response(content,media_type='model/gltf-binary',headers={'ETag':f'"{digest}"','X-Asset-Sha256':digest,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'})
+                            return Response(content,media_type=expected_mime,headers={'ETag':f'"{digest}"','X-Asset-Sha256':digest,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store'})
                         if mime.split(';')[0]!='application/json':raise Failure(502,'资产服务回执类型无效')
                         try:payload=json.loads(content,object_pairs_hook=unique,parse_constant=lambda _:(_ for _ in ()).throw(ValueError('非有限数字')))
                         except(ValueError,UnicodeError,RecursionError):raise Failure(502,'资产回执JSON无效')
@@ -125,6 +128,18 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                                 if canonical!=submitted or row.get('storageVerified')is not True or not available:raise Failure(502,'资产写入读回与提交文档不一致')
                             bound=f'/api/v1/scene-editor/assets/{aid}/versions/{version}/files/{digest}'
                             row['previewUrl']=row['originalUrl']=bound
+                            package=row.get('productionBundle')
+                            if package is not None:
+                                fields=('sha256','previewSha256','fbxSha256','manifestSha256','profileSha256','sourceSha256')
+                                if (type(package)is not dict or any(type(package.get(k))is not str or not SHA.fullmatch(package[k]) for k in fields)
+                                        or type(package.get('bytes'))is not int or not 0<package['bytes']<=MAX_BUNDLE
+                                        or package['previewSha256']!=digest or type(package.get('available'))is not bool
+                                        or(package['available']and package.get('availabilityError')is not None)):
+                                    raise Failure(502,'资产候选包回执不完整或与预览原件不符')
+                                package['url']=f"/api/v1/scene-editor/assets/{quote(aid,safe='')}/versions/{version}/bundles/{package['sha256']}"
+                            if request.method in ('POST','PUT') and value.get('bundleSha256') is not None:
+                                if not package or package['sha256']!=value['bundleSha256'] or package['available']is not True:
+                                    raise Failure(502,'资产候选包绑定未确认')
                         return JSONResponse(status_code=status,content=payload)
         except Failure as exc:status,message=exc.status,str(exc)
         except(httpx.HTTPError,TimeoutError):status,message=502,'资产服务不可达或请求超时'
@@ -138,6 +153,10 @@ def create_asset_router(platform_url:str,timeout:float,transport):
     async def create(request:Request):return await proxy(request)
     @router.post('/files')
     async def upload(request:Request):return await proxy(request,'/files',upload=True)
+    @router.post('/bundles')
+    async def upload_bundle(request:Request):return await proxy(request,'/bundles',upload=True,bundle=True)
+    @router.get('/bundles/{digest}')
+    async def read_bundle(request:Request,digest:str):return await proxy(request,'/bundles/'+digest,file=True,bundle=True)
     @router.get('/files/{digest}')
     async def unbound(request:Request,digest:str):return await proxy(request,'/files/'+digest,file=True)
     @router.get('/{asset_id}')
@@ -148,4 +167,6 @@ def create_asset_router(platform_url:str,timeout:float,transport):
     async def delete(request:Request,asset_id:str):return await proxy(request,'/'+asset_id)
     @router.get('/{asset_id}/versions/{version}/files/{digest}')
     async def file(request:Request,asset_id:str,version:int,digest:str):return await proxy(request,f'/{asset_id}/versions/{version}/files/{digest}',file=True)
+    @router.get('/{asset_id}/versions/{version}/bundles/{digest}')
+    async def bundle_file(request:Request,asset_id:str,version:int,digest:str):return await proxy(request,f'/{asset_id}/versions/{version}/bundles/{digest}',file=True,bundle=True)
     return router

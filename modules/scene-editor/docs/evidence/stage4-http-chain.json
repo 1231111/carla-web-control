@@ -1,0 +1,3039 @@
+{
+  "status": "passed",
+  "engineVerified": false,
+  "productionAccepted": false,
+  "processes": {
+    "platform": {
+      "url": "http://127.0.0.1:56082",
+      "pid": 7528,
+      "parentPid": 17996,
+      "baseExecutable": "C:\\Users\\abc\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "executable": "D:\\AI-STAR v1\\carla-web-control\\.venv312\\Scripts\\python.exe",
+      "version": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+      "dependencies": {
+        "uvicorn": "0.34.0",
+        "fastapi": "0.165.0",
+        "pydantic": "2.10.4"
+      },
+      "launcherPid": 17996,
+      "health": {
+        "status": "ok"
+      },
+      "exitCode": 0
+    },
+    "editor": {
+      "url": "http://127.0.0.1:54054",
+      "pid": 48976,
+      "parentPid": 6360,
+      "baseExecutable": "C:\\Users\\abc\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "executable": "C:\\Users\\abc\\.codex\\visualizations\\2026\\12\\18\\01a287ed-ff54-76d2-8a2f-6acce7cd6b33\\scene-editor-implementation\\isolated-source\\.venv\\Scripts\\python.exe",
+      "version": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+      "dependencies": {
+        "uvicorn": "0.34.0",
+        "fastapi": "0.165.0",
+        "pydantic": "2.14.4"
+      },
+      "launcherPid": 6360,
+      "health": {
+        "status": "ok",
+        "contract": "aw-hil.scene-editor/1",
+        "upstream": "http://127.0.0.1:56082"
+      },
+      "exitCode": 0
+    },
+    "platform-restarted": {
+      "url": "http://127.0.0.1:56545",
+      "pid": 50100,
+      "parentPid": 45388,
+      "baseExecutable": "C:\\Users\\abc\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "executable": "D:\\AI-STAR v1\\carla-web-control\\.venv312\\Scripts\\python.exe",
+      "version": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+      "dependencies": {
+        "uvicorn": "0.34.0",
+        "fastapi": "0.165.0",
+        "pydantic": "2.10.4"
+      },
+      "launcherPid": 45388,
+      "health": {
+        "status": "ok"
+      },
+      "exitCode": 0
+    },
+    "editor-restarted": {
+      "url": "http://127.0.0.1:53081",
+      "pid": 12528,
+      "parentPid": 14100,
+      "baseExecutable": "C:\\Users\\abc\\.cache\\codex-runtimes\\codex-primary-runtime\\dependencies\\python\\python.exe",
+      "executable": "C:\\Users\\abc\\.codex\\visualizations\\2026\\12\\18\\01a287ed-ff54-76d2-8a2f-6acce7cd6b33\\scene-editor-implementation\\isolated-source\\.venv\\Scripts\\python.exe",
+      "version": "3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]",
+      "dependencies": {
+        "uvicorn": "0.34.0",
+        "fastapi": "0.165.0",
+        "pydantic": "2.14.4"
+      },
+      "launcherPid": 14100,
+      "health": {
+        "status": "ok",
+        "contract": "aw-hil.scene-editor/1",
+        "upstream": "http://127.0.0.1:56545"
+      },
+      "exitCode": 0
+    }
+  },
+  "cases": {
+    "vehicle": {
+      "profileSha256": "eac6b8f378db473fd1a3a76b34995fffaaffd29d88ef57784bcc0be0646b669b",
+      "sourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+      "zipSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+      "zipBytes": 19236604,
+      "members": {
+        "candidate.glb": {
+          "fileName": "candidate.glb",
+          "bytes": 14156688,
+          "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1"
+        },
+        "candidate.fbx": {
+          "fileName": "candidate.fbx",
+          "bytes": 13310028,
+          "sha256": "dfc5e35bea054c39135b09ec0bad102eecadc22eba008138338e882e7ac52c73"
+        },
+        "candidate.manifest.json": {
+          "fileName": "candidate.manifest.json",
+          "bytes": 51282,
+          "sha256": "93ffeec340d6643fcc5d7359f9c7910c6407f6323fd73490511853de46f28e5e"
+        },
+        "report.json": {
+          "fileName": "report.json",
+          "bytes": 83514,
+          "sha256": "16f9a44fbc3ee7ec68980ebb67e0759b4c1f42a52ee55bc02704313a0bf5008d"
+        }
+      },
+      "crcVerified": true,
+      "license": {
+        "name": "CC-BY-4.0",
+        "reference": "https://creativecommons.org/licenses/by/4.0/",
+        "author": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+        "origin": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept",
+        "changes": "移除商标贴图与胎侧法线，透明玻璃和灯罩无贴图面补平面 UV，前轮回正，按原装配枢轴创建骨架和蒙皮。",
+        "copyright": "© 2015, Khronos Group, Khronos logo. © 2017, Khronos Group, 3D Commerce logo. Asset is CC BY 4.0 International, created by Eric Chadwick of Darmstadt Graphics Group GmbH, 2024",
+        "restrictions": [
+          "Credit the creator, link source and CC BY 4.0, disclose changes, do not imply endorsement.",
+          "Khronos and 3D Commerce marks have separate terms. No rights to reuse them outside the original model context. Keep notices and check current guidelines.",
+          "For edited outputs use neutral substitutions and inspect packed images, materials, and rendered results before release."
+        ]
+      },
+      "dimensions": {
+        "lengthM": 4.357387,
+        "widthM": 2.337911,
+        "heightM": 1.148896
+      },
+      "collision": {
+        "shape": "box",
+        "dimensions": {
+          "lengthM": 4.357387,
+          "widthM": 2.337911,
+          "heightM": 1.148896
+        },
+        "center": {
+          "x": -1e-07,
+          "y": -0.2384619,
+          "z": 0.5742069
+        }
+      },
+      "pbr": {
+        "bindings": 42,
+        "embeddedImages": 11,
+        "supplementalSlots": [
+          "EmissiveColor",
+          "glTF_iridescenceThicknessTexture",
+          "glTF_metallicRoughnessTexture",
+          "glTF_occlusionTexture"
+        ],
+        "imageSha256": [
+          "10a31cec483d1c8dd9f68798f282e5b348200754e94ce940a6c3caf5f82a539b",
+          "3c4b65d9a8372147a41594eee96eae35127105de26142cc9e9b752c3f9754b8e",
+          "400d7424a415923bedec4f8ea60e32e55bd88a38dc16d6f9898d8b3bbf400a18",
+          "4368d7d6a295db27de60dd5efedb21e77803264a0911fbbbad177047b494385b",
+          "48d4d9e0fee0b489c3de6869aeadb7c031014bba1c101c313358c2dc89a33f23",
+          "66b3c0bb85c8cab4b15859774147104139e7af81ad311cd89ce71a99d1006919",
+          "6c1ad93ac6bcb36becffda8c449d9aa2b024597bd2e2f3ac3a8a4a4c9a4cd787",
+          "6ccea6705b1d31b0010e887c69a5a71394ae1edd23c8845d74e919f0f7c897a1",
+          "b4318c4125420cc54d3bc712a4546337ab285bec787d9222ab1fbee81d6dc36f",
+          "c3b849657bb6b35957436ad08a3697961ea347d1a577f4660c900d12c9132442",
+          "c7fcfaaba53597834f1fe93b6cec2479ba39d4592ddb299ab4f0d23a6a3e2220"
+        ],
+        "nativeFBXImageCount": 8,
+        "materialCount": 29,
+        "requiresShaderMapping": true
+      },
+      "coordinateFrame": {
+        "schemaVersion": "aw-hil.asset-frame/1",
+        "reviewedSourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+        "directionEvidenceSha256": "b999d8ad26402e78e425b7f142fa5b53ab42cc61cf00adc30bf1e9a8d35c7313",
+        "directionProof": {
+          "type": "joint-centers-and-forward-mesh",
+          "fromJoints": [
+            "wheelRL",
+            "wheelRR"
+          ],
+          "toJoints": [
+            "wheelFL",
+            "wheelFR"
+          ],
+          "frontMesh": "BodyHood"
+        },
+        "unit": "m",
+        "handedness": "right",
+        "originPolicy": "asset-origin",
+        "collisionSpace": "blender",
+        "blender": {
+          "forward": [
+            0,
+            -1,
+            0
+          ],
+          "left": [
+            1,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        "glb": {
+          "forward": [
+            0,
+            0,
+            1
+          ],
+          "left": [
+            1,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fbxExport": {
+          "axisForward": "-Y",
+          "axisUp": "Z",
+          "globalSettings": {
+            "UpAxis": 2,
+            "UpAxisSign": 1,
+            "FrontAxis": 1,
+            "FrontAxisSign": 1,
+            "CoordAxis": 0,
+            "CoordAxisSign": -1,
+            "UnitScaleFactor": 100.0
+          }
+        }
+      },
+      "frameChecks": {
+        "glb": {
+          "measuredBlender": [
+            -0.0003556,
+            -0.9999999,
+            0.0
+          ],
+          "measuredGLB": [
+            -0.0003556,
+            0.0,
+            0.9999999
+          ],
+          "fromBlender": [
+            0.0004044,
+            1.3140624,
+            0.3837588
+          ],
+          "toBlender": [
+            -0.0005909,
+            -1.4848244,
+            0.3837593
+          ],
+          "frontMeshCenterBlender": [
+            -0.0023543,
+            -2.0479679,
+            0.5676296
+          ]
+        },
+        "fbx": {
+          "measuredBlender": [
+            -0.0003555,
+            -0.9999999,
+            0.0
+          ],
+          "measuredGLB": [
+            -0.0003555,
+            0.0,
+            0.9999999
+          ],
+          "fromBlender": [
+            0.0004043,
+            1.3140625,
+            0.3837588
+          ],
+          "toBlender": [
+            -0.0005907,
+            -1.4848247,
+            0.3837593
+          ],
+          "frontMeshCenterBlender": [
+            -0.0026193,
+            -2.0480545,
+            0.5674688
+          ],
+          "globalSettings": {
+            "UpAxis": 2,
+            "UpAxisSign": 1,
+            "FrontAxis": 1,
+            "FrontAxisSign": 1,
+            "CoordAxis": 0,
+            "CoordAxisSign": -1,
+            "UnitScaleFactor": 100.0
+          }
+        }
+      },
+      "colliderSha256": "cc4f406b1ed868951753c1884927f63b25071c4ffa49037891c9a2c3e7d5b703",
+      "assetSha256": "bd683d5769b1627e42194fceb957dea2784b06a0d46497e8965c51eb4f93ba89",
+      "readbacks": {
+        "platform": {
+          "metadataReceiptSha256": "2ce5bc735cfaee83abcb31d363ddb56c8d07a8dc1c583578e33357143bc839aa",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "bytes": 14156688,
+            "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "bytes": 19236604,
+            "sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "editor": {
+          "metadataReceiptSha256": "585e2b255b77df2158206a1b2dbaa0164773e1a67d536a76d504d5c2952c8f86",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "bytes": 14156688,
+            "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "bytes": 19236604,
+            "sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "platform-restarted": {
+          "metadataReceiptSha256": "2ce5bc735cfaee83abcb31d363ddb56c8d07a8dc1c583578e33357143bc839aa",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "bytes": 14156688,
+            "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "bytes": 19236604,
+            "sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "editor-restarted": {
+          "metadataReceiptSha256": "585e2b255b77df2158206a1b2dbaa0164773e1a67d536a76d504d5c2952c8f86",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "bytes": 14156688,
+            "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "bytes": 19236604,
+            "sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        }
+      },
+      "registrationSeconds": 3.668691,
+      "registrationReceiptSha256": "89df328994635e18a2a50728e42eb5923aa5a116647a51de5ae284be23c6460d"
+    },
+    "pedestrian": {
+      "profileSha256": "7a7dcadc2a29cca7d2394050025cb75a270f0285035438393458f997ac6c3410",
+      "sourceSha256": "0de6587a9c1225c19ac17253687def1cdd58b1b24c3b8e2f6f31a008277b46b7",
+      "zipSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+      "zipBytes": 26298463,
+      "members": {
+        "candidate.glb": {
+          "fileName": "candidate.glb",
+          "bytes": 13870500,
+          "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35"
+        },
+        "candidate.fbx": {
+          "fileName": "candidate.fbx",
+          "bytes": 14364668,
+          "sha256": "ba4b1dbfea4ec1152281ff7a53d252680f7eb43abd2cfba233fd904c737a526a"
+        },
+        "candidate.manifest.json": {
+          "fileName": "candidate.manifest.json",
+          "bytes": 11803,
+          "sha256": "109a4339dd686234665b74deeb94dbcc74ff298354549dc1618bf85b1a2999bf"
+        },
+        "report.json": {
+          "fileName": "report.json",
+          "bytes": 19669,
+          "sha256": "78e9133fa14486b5ff6e184ca364e74950b6e205d79735baf8877e7ee77d6633"
+        }
+      },
+      "crcVerified": true,
+      "license": {
+        "name": "CC0-1.0",
+        "reference": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "author": "MakeHuman team including Data Collection AB, Joel Palmius and Jonas Hauquier",
+        "origin": "https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data",
+        "changes": "根据官方 CC0 基网格、骨骼权重和服饰映射装配完整着装。遮罩衣物内侧不可见面，以同一衣物背部的素蓝布料替换上衣前胸图案，整理图集未使用的边角，保留衣裤及皮肤纹理、UV、几何、骨架和权重。",
+        "copyright": "2020–2021 Data Collection AB, Joel Palmius and Jonas Hauquier. See individual asset headers.",
+        "restrictions": [
+          "CC0 applies to the sourced assets only. Do not import AGPL software under the CC0 designation.",
+          "Retain complete clothing. Original garment artwork is excluded. Source notice and credits are preserved in this manifest."
+        ],
+        "clothingSource": "https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip",
+        "clothingMaterial": "clothes/male_casualsuit04/male_casualsuit04.mhmat"
+      },
+      "dimensions": {
+        "lengthM": 0.434057,
+        "widthM": 0.99254,
+        "heightM": 1.689104
+      },
+      "collision": {
+        "shape": "box",
+        "dimensions": {
+          "lengthM": 0.434057,
+          "widthM": 0.99254,
+          "heightM": 1.689104
+        },
+        "center": {
+          "x": 2e-07,
+          "y": -0.1044416,
+          "z": 0.844552
+        }
+      },
+      "pbr": {
+        "bindings": 6,
+        "embeddedImages": 6,
+        "supplementalSlots": [],
+        "imageSha256": [
+          "4659691c7295ad6206c78b003e5fd0e5f91dcd53032fa914a229bb48cabe424b",
+          "50c9a406a7f1cb6aa7b42912348e78f09d0252aa3963c8229cf18dfe8353cdbf",
+          "9935a18f88e095e0e8070932b98bb34b51a39609d03ee5bf0439c1967f7d2073",
+          "9940f7d0b1b223709a19b05156ba6f6e9e4dbdbced02d7574f4d51d72c58967b",
+          "e897c4cc1b6ad5d10a7d2b2be92402feda4e772e6582dfaf0a1e8fc4621d8097",
+          "f34a0957184e3d1e911ed59245f874f8d4843f61ee44ff49f43edb4be0196949"
+        ],
+        "nativeFBXImageCount": 6,
+        "materialCount": 6,
+        "requiresShaderMapping": false
+      },
+      "coordinateFrame": {
+        "schemaVersion": "aw-hil.asset-frame/1",
+        "reviewedSourceSha256": "0de6587a9c1225c19ac17253687def1cdd58b1b24c3b8e2f6f31a008277b46b7",
+        "directionEvidenceSha256": "b999d8ad26402e78e425b7f142fa5b53ab42cc61cf00adc30bf1e9a8d35c7313",
+        "directionProof": {
+          "type": "joint-centers-and-forward-mesh",
+          "fromJoints": [
+            "head"
+          ],
+          "toJoints": [
+            "eye.L",
+            "eye.R"
+          ],
+          "frontMesh": "Eyes"
+        },
+        "unit": "m",
+        "handedness": "right",
+        "originPolicy": "asset-origin",
+        "collisionSpace": "blender",
+        "blender": {
+          "forward": [
+            0,
+            -1,
+            0
+          ],
+          "left": [
+            1,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        "glb": {
+          "forward": [
+            0,
+            0,
+            1
+          ],
+          "left": [
+            1,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fbxExport": {
+          "axisForward": "-Y",
+          "axisUp": "Z",
+          "globalSettings": {
+            "UpAxis": 2,
+            "UpAxisSign": 1,
+            "FrontAxis": 1,
+            "FrontAxisSign": 1,
+            "CoordAxis": 0,
+            "CoordAxisSign": -1,
+            "UnitScaleFactor": 100.0
+          }
+        }
+      },
+      "frameChecks": {
+        "glb": {
+          "measuredBlender": [
+            -2e-07,
+            -1.0,
+            0.0
+          ],
+          "measuredGLB": [
+            -2e-07,
+            0.0,
+            1.0
+          ],
+          "fromBlender": [
+            1e-07,
+            -0.0160749,
+            1.5213773
+          ],
+          "toBlender": [
+            1e-07,
+            -0.124535,
+            1.5522976
+          ],
+          "frontMeshCenterBlender": [
+            0.0002209,
+            -0.1323107,
+            1.5522741
+          ]
+        },
+        "fbx": {
+          "measuredBlender": [
+            -0.0,
+            -1.0,
+            0.0
+          ],
+          "measuredGLB": [
+            -0.0,
+            0.0,
+            1.0
+          ],
+          "fromBlender": [
+            0.0,
+            -0.0160748,
+            1.5213774
+          ],
+          "toBlender": [
+            -0.0,
+            -0.124535,
+            1.5522974
+          ],
+          "frontMeshCenterBlender": [
+            0.0,
+            -0.1323433,
+            1.5522941
+          ],
+          "globalSettings": {
+            "UpAxis": 2,
+            "UpAxisSign": 1,
+            "FrontAxis": 1,
+            "FrontAxisSign": 1,
+            "CoordAxis": 0,
+            "CoordAxisSign": -1,
+            "UnitScaleFactor": 100.0
+          }
+        }
+      },
+      "colliderSha256": "a8225987c38727fbcb8e0707fdde442efa2963ec226b59088c3bf68aa955798c",
+      "assetSha256": "752d39aeb62e5e296e7828f165486ea793259c87a1ef2c68b7351cf487dd4185",
+      "readbacks": {
+        "platform": {
+          "metadataReceiptSha256": "5fb114ed5629a245958991700e5072b2c6f96d7a18069fb699d8d8d57e7a5749",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "bytes": 13870500,
+            "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "bytes": 26298463,
+            "sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "editor": {
+          "metadataReceiptSha256": "37bbe7ae5575f56534994aa20e2d1c452d6ebe753368a25d26b1e8b148c8eb3f",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "bytes": 13870500,
+            "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "bytes": 26298463,
+            "sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "platform-restarted": {
+          "metadataReceiptSha256": "5fb114ed5629a245958991700e5072b2c6f96d7a18069fb699d8d8d57e7a5749",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "bytes": 13870500,
+            "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "bytes": 26298463,
+            "sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "editor-restarted": {
+          "metadataReceiptSha256": "37bbe7ae5575f56534994aa20e2d1c452d6ebe753368a25d26b1e8b148c8eb3f",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "bytes": 13870500,
+            "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "bytes": 26298463,
+            "sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        }
+      },
+      "registrationSeconds": 1.646024,
+      "registrationReceiptSha256": "d38c2658eb38d4addecee5fa568fd0fc01aa37f9b73406cb607ace9e14c47d3a"
+    },
+    "traffic-light": {
+      "profileSha256": "9d80dd9744a7901a60acf0cf85b278d55293e0d66cb9786b776d0480dcb29102",
+      "sourceSha256": "a86d844e21f31c67bfcccf8d3d7d42d7dd2c35d903f093ce33e473c312cbb592",
+      "zipSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+      "zipBytes": 5676817,
+      "members": {
+        "candidate.glb": {
+          "fileName": "candidate.glb",
+          "bytes": 2957296,
+          "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d"
+        },
+        "candidate.fbx": {
+          "fileName": "candidate.fbx",
+          "bytes": 2927612,
+          "sha256": "fc689ab7d3a9cca7e048bdd28deaf8691e3989c022ac81f9bcc8705b65e0514e"
+        },
+        "candidate.manifest.json": {
+          "fileName": "candidate.manifest.json",
+          "bytes": 15624,
+          "sha256": "f4d0838b9cedabaf5dce9e6431f82cf780431105898461a97796cab2084bc7d3"
+        },
+        "report.json": {
+          "fileName": "report.json",
+          "bytes": 23459,
+          "sha256": "be3dd7bc0e6428bb682dc0e64210a7f44d1c91bc2af4ad36a4b2f2308f414faa"
+        }
+      },
+      "crcVerified": true,
+      "license": {
+        "name": "CC-BY-4.0",
+        "reference": "https://creativecommons.org/licenses/by/4.0/",
+        "author": "Signalrenders",
+        "origin": "https://sketchfab.com/3d-models/eoi-8-inch-traffic-signal-set-915a2a55c3644f25b62c447488b76f26",
+        "changes": "从展示组提取完整灯头，以底部为挂载原点，保留和验证原始三色灯面及发光材质。",
+        "copyright": "Signalrenders (author named in original glTF and on Sketchfab). No copyright year asserted.",
+        "restrictions": [
+          "Credit the creator, link source and CC BY 4.0, disclose changes, do not imply endorsement."
+        ]
+      },
+      "dimensions": {
+        "lengthM": 0.429136,
+        "widthM": 0.29545,
+        "heightM": 0.779898
+      },
+      "collision": {
+        "shape": "box",
+        "dimensions": {
+          "lengthM": 0.429136,
+          "widthM": 0.29545,
+          "heightM": 0.779898
+        },
+        "center": {
+          "x": -3e-07,
+          "y": -0.0,
+          "z": 0.3899491
+        }
+      },
+      "pbr": {
+        "bindings": 6,
+        "embeddedImages": 6,
+        "supplementalSlots": [],
+        "imageSha256": [
+          "02f6ca09a98d77e7a9802529eb6cd526fd0cb73b6a8830b5205a0726ef1072fb",
+          "057d3ea2a687c6a60c1aa23b2b609b54044e6e26e4a037fe193430373d3b47d4",
+          "4605c30f8cc0e8ac2b40bdfed9e70c208bd22be472b6ca87c09a0b974a687ecb",
+          "6f00807b61cc8b54c07d2366e273a4ca8f6476cf2afc8410a0d0eca3258502a1",
+          "8323f128ce29159e97a96772d94b65a18a279c50b8582c47a0a1cab349728752",
+          "baf67861a6368c007eecd189d5b67e8312ae1d323bd688f60f5f456a4235adc1"
+        ],
+        "nativeFBXImageCount": 3,
+        "materialCount": 10,
+        "requiresShaderMapping": false
+      },
+      "coordinateFrame": {
+        "schemaVersion": "aw-hil.asset-frame/1",
+        "reviewedSourceSha256": "a86d844e21f31c67bfcccf8d3d7d42d7dd2c35d903f093ce33e473c312cbb592",
+        "directionEvidenceSha256": "b999d8ad26402e78e425b7f142fa5b53ab42cc61cf00adc30bf1e9a8d35c7313",
+        "directionProof": {
+          "type": "lens-normal-and-occlusion",
+          "lenses": [
+            "Cylinder.024_8inch eoi red OFF_0",
+            "Cylinder.024_8inch eoi amber OFF_0",
+            "Cylinder.024_8inch eoi green OFF_0"
+          ],
+          "backMesh": "Cylinder.024_Aluminum.001_0",
+          "normalSign": -1
+        },
+        "unit": "m",
+        "handedness": "right",
+        "originPolicy": "asset-origin",
+        "collisionSpace": "blender",
+        "blender": {
+          "forward": [
+            0,
+            -1,
+            0
+          ],
+          "left": [
+            1,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        "glb": {
+          "forward": [
+            0,
+            0,
+            1
+          ],
+          "left": [
+            1,
+            0,
+            0
+          ],
+          "up": [
+            0,
+            1,
+            0
+          ],
+          "origin": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fbxExport": {
+          "axisForward": "-Y",
+          "axisUp": "Z",
+          "globalSettings": {
+            "UpAxis": 2,
+            "UpAxisSign": 1,
+            "FrontAxis": 1,
+            "FrontAxisSign": 1,
+            "CoordAxis": 0,
+            "CoordAxisSign": -1,
+            "UnitScaleFactor": 100.0
+          }
+        }
+      },
+      "frameChecks": {
+        "glb": {
+          "lenses": {
+            "Cylinder.024_8inch eoi red OFF_0": {
+              "measuredBlender": [
+                -1e-07,
+                -1.0,
+                0.0
+              ],
+              "measuredGLB": [
+                -1e-07,
+                0.0,
+                1.0
+              ],
+              "areaNormalBlender": [
+                1e-07,
+                1.0,
+                2e-07
+              ],
+              "frontFirstHit": "Cylinder.024_8inch eoi red OFF_0",
+              "backFirstHit": "Cylinder.024_Aluminum.001_0"
+            },
+            "Cylinder.024_8inch eoi amber OFF_0": {
+              "measuredBlender": [
+                -1e-07,
+                -1.0,
+                0.0
+              ],
+              "measuredGLB": [
+                -1e-07,
+                0.0,
+                1.0
+              ],
+              "areaNormalBlender": [
+                1e-07,
+                1.0,
+                2e-07
+              ],
+              "frontFirstHit": "Cylinder.024_8inch eoi amber OFF_0",
+              "backFirstHit": "Cylinder.024_Aluminum.001_0"
+            },
+            "Cylinder.024_8inch eoi green OFF_0": {
+              "measuredBlender": [
+                -1e-07,
+                -1.0,
+                0.0
+              ],
+              "measuredGLB": [
+                -1e-07,
+                0.0,
+                1.0
+              ],
+              "areaNormalBlender": [
+                1e-07,
+                1.0,
+                2e-07
+              ],
+              "frontFirstHit": "Cylinder.024_8inch eoi green OFF_0",
+              "backFirstHit": "Cylinder.024_Aluminum.001_0"
+            }
+          }
+        },
+        "fbx": {
+          "lenses": {
+            "Cylinder.024_8inch eoi red OFF_0": {
+              "measuredBlender": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "measuredGLB": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "areaNormalBlender": [
+                -0.0,
+                1.0,
+                2e-07
+              ],
+              "frontFirstHit": "Cylinder.024_8inch eoi red OFF_0",
+              "backFirstHit": "Cylinder.024_Aluminum.001_0"
+            },
+            "Cylinder.024_8inch eoi amber OFF_0": {
+              "measuredBlender": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "measuredGLB": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "areaNormalBlender": [
+                -0.0,
+                1.0,
+                2e-07
+              ],
+              "frontFirstHit": "Cylinder.024_8inch eoi amber OFF_0",
+              "backFirstHit": "Cylinder.024_Aluminum.001_0"
+            },
+            "Cylinder.024_8inch eoi green OFF_0": {
+              "measuredBlender": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "measuredGLB": [
+                0.0,
+                0.0,
+                1.0
+              ],
+              "areaNormalBlender": [
+                -0.0,
+                1.0,
+                2e-07
+              ],
+              "frontFirstHit": "Cylinder.024_8inch eoi green OFF_0",
+              "backFirstHit": "Cylinder.024_Aluminum.001_0"
+            }
+          },
+          "globalSettings": {
+            "UpAxis": 2,
+            "UpAxisSign": 1,
+            "FrontAxis": 1,
+            "FrontAxisSign": 1,
+            "CoordAxis": 0,
+            "CoordAxisSign": -1,
+            "UnitScaleFactor": 100.0
+          }
+        }
+      },
+      "colliderSha256": "b270bb912414e98da1965559d2f1bba2b56662a1d42199e7ac26f9ef217848d3",
+      "assetSha256": "89412743bfc9065098822c0c5718d48e120f74de3d21d1470dba7a35b7e789f5",
+      "readbacks": {
+        "platform": {
+          "metadataReceiptSha256": "b76d07b55c21d7dceeebf0756adf07878cfcf4f0393a22d89417f6374702e846",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "bytes": 2957296,
+            "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "bytes": 5676817,
+            "sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "editor": {
+          "metadataReceiptSha256": "6eff08fc8a4bd88367ab5c00482069d3283f2f8d2400117cd062d5309940d4cc",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "bytes": 2957296,
+            "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "bytes": 5676817,
+            "sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "platform-restarted": {
+          "metadataReceiptSha256": "b76d07b55c21d7dceeebf0756adf07878cfcf4f0393a22d89417f6374702e846",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "bytes": 2957296,
+            "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "bytes": 5676817,
+            "sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        },
+        "editor-restarted": {
+          "metadataReceiptSha256": "6eff08fc8a4bd88367ab5c00482069d3283f2f8d2400117cd062d5309940d4cc",
+          "versionNumbers": [
+            1
+          ],
+          "glb": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "bytes": 2957296,
+            "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+            "httpStatus": 200,
+            "byteEqual": true
+          },
+          "bundle": {
+            "url": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "bytes": 5676817,
+            "sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+            "httpStatus": 200,
+            "byteEqual": true
+          }
+        }
+      },
+      "registrationSeconds": 0.691698,
+      "registrationReceiptSha256": "4d27a4b1573e1b81d142307500156600a0f8560bae09a74f55eedc2d9c53abed"
+    }
+  },
+  "defaultRegistrationTimeoutSeconds": 15,
+  "startedAt": "2026-12-21T13:45:26.080892+00:00",
+  "gitHeadAtStart": "0340e354843ea62718538256d1bdc0bc1b032383",
+  "codeSha256": {
+    "modules/scene-editor/api/app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "modules/scene-editor/api/app/asset_routes.py": "41a10c239a6d8fd6572a0f7e8f8ed2eb7208e5203951147e62269f100abaf295",
+    "modules/scene-editor/api/app/blender_pipeline.py": "73f3ed4d2b44588735f249d4181aeead6543410d419926e401990b66dc7325aa",
+    "modules/scene-editor/api/app/blender_routes.py": "f612c9884ee803747abe47fdada506da0e956257d8a396db54d2101446db99f3",
+    "modules/scene-editor/api/app/document_routes.py": "233c744eec48cc4e88ab2398a4ceac3a9b7a7f79770274c8cee0ae85dc11e9b7",
+    "modules/scene-editor/api/app/documents.py": "5fb57a08d2fec4eccd1d41c9ebdf160d8f3bbf0054c1c0c9683d07c47a713d5a",
+    "modules/scene-editor/api/app/main.py": "7ea4a93bd17fb690a125da19812d92e370d099a64dbd91d10296044f446d474f",
+    "modules/scene-editor/api/app/pipeline.py": "3b8e7b9013a613b598d127338d6e934be9dfd733dc3d5a3af0a66016855d0642",
+    "modules/scene-editor/api/app/road_routes.py": "52958425eaaf9a242f93f4c5b171578fc9d65b4971f6a0afaa6d222f06449c14",
+    "modules/scene-editor/api/app/road_templates.py": "3efc7ef14e68fdf166bfc06fc6050a20b0a1c6d53a56bd90379dcaa441293657",
+    "modules/scene-editor/api/app/roadgen_engine.py": "4e13b85089581fee083aeb28d4e15d32409e0a90cd74941b95b5e92512c62e41",
+    "modules/scene-editor/api/app/roadgen_geometry.py": "da2de8f2235b7c3f234a26d7d5bba28b19cb853c5abcbe7c00100edf12efb970",
+    "modules/scene-editor/api/app/roadgen_validate.py": "e089d8c0acd19b48ff7bbe99bd41c2f13beedb7b53a5c55ebdb56248b7d433a9",
+    "modules/scene-editor/api/app/schemas.py": "30595a7641dc21b7924a4141a1fbffa55afd117afd58fa3f1435d56bcb7af4d2",
+    "modules/scene-editor/api/app/site.py": "33f1009403759c3761ed031628a4c916ce1c895d746b936ed3eaa347510d2120",
+    "services/platform-api/app/actor_asset_bundles.py": "938079f3c34a82fbae58b983125893ac3944aba47c889c1799fdd82ba506e7f4",
+    "services/platform-api/app/actor_asset_files.py": "e9fbb1dd8e25ed5dd838d0b3549769672e6f1fbe45bf217992b359a889e2ab6e",
+    "services/platform-api/app/actor_assets.py": "50d1db509ada442a0717a99306001302775a2734e56b59860a16c5663b820474",
+    "services/platform-api/app/main.py": "a24e418f5dd42fdc8e47debfb473a4928fd07c637f4f8fd4f8997a1a37ef4ed1",
+    "services/platform-api/app/authoring_schema_v1.py": "df1c2be9f560ee7f43c24b6ce3c43ed842c24c1e975679c15c2133ce25fe1a35",
+    "modules/scene-editor/api/requirements.lock": "011722aecee3a7dbceeb3a82dad429eaa68c8fc4b4dde6d1118ed9624f40b45c",
+    "modules/scene-editor/tools/blender/export_pipeline.py": "edc4c39bc079edb019285e26913e6e185a67660a5a30d3c6516fcc5a030e31a2",
+    "modules/scene-editor/tools/blender/fbx_materials.py": "a6eabf4b0af6cd8e08aff368714c639b6be7ac73607ee388adc4621ebeaf1b10",
+    "modules/scene-editor/tools/blender/frames.py": "2a1167d09d88c49bc4ada4a24b985528bbcb58be8787da87cc5d1bf2c4a48b1e",
+    "modules/scene-editor/tools/blender/geometry.py": "37c7693c9812960ca3ea2acbb5e098f85b3ae39524bc0adb118f5c07493bf0fb",
+    "modules/scene-editor/tools/blender/gltf_materials.py": "63e92bee22a1247596d7a84888f941839de99c48faa76867d38080e653fd915c",
+    "modules/scene-editor/tools/blender/materials.py": "dbce989c95610e215389f40cd7b7ece9464468b8dd0dfb5d81c116b0485ca69e",
+    "modules/scene-editor/tools/blender/preparation.py": "e05e35c5ad970804da36b38d6c8456b4e6c41f9d678a390e4b0f6a69bed5e7fb",
+    "modules/scene-editor/tools/blender/rigging.py": "c6dd6543154dd7687831235c86ced6a5e211cdfcc8a9fa7fe473e02ed8cdb223",
+    "modules/scene-editor/tools/blender/run.py": "d98fd9a27d644c4be0d3d9587314fd887f656e57bc49a0d788c12e0620b1c173",
+    "modules/scene-editor/tools/blender/blender-lock.json": "e9bba251e636563d6593174ad61a0d2574b018b61159c4b24a9d82697de7880c",
+    "modules/scene-editor/tools/blender/profiles/pedestrian.json": "7a7dcadc2a29cca7d2394050025cb75a270f0285035438393458f997ac6c3410",
+    "modules/scene-editor/tools/blender/profiles/traffic-light.json": "9d80dd9744a7901a60acf0cf85b278d55293e0d66cb9786b776d0480dcb29102",
+    "modules/scene-editor/tools/blender/profiles/vehicle.json": "eac6b8f378db473fd1a3a76b34995fffaaffd29d88ef57784bcc0be0646b669b"
+  },
+  "harnessSha256": "e64314f77ee71ec2d761e74a5b034cda4d9dcf4d0fe2c81f7a370f7980aa139e",
+  "blenderLock": {
+    "version": "4.5.18 LTS",
+    "build": "4b433dc91dcc",
+    "platform": "Windows x64",
+    "executableSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f",
+    "archive": "https://download.blender.org/release/Blender4.5/blender-4.5.18-windows-x64.zip",
+    "archiveSha256": "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34"
+  },
+  "identity": "admin",
+  "sourcePaths": {
+    "vehicle": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\study\\car\\CarConcept.glb",
+    "pedestrian": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\stage4\\neutral-rgb\\pedestrian.fbx",
+    "traffic-light": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\study\\signal\\EOI8.glb"
+  },
+  "temporaryData": {
+    "AW_HIL_MANAGEMENT_DIR": "management",
+    "AW_HIL_SCENARIO_DIR": "scenario",
+    "AW_HIL_REPLAY_DIR": "replay",
+    "AW_HIL_EVALUATION_DIR": "evaluation",
+    "AW_HIL_DATA_CENTER_DIR": "data_center",
+    "AW_HIL_ACTOR_ASSET_DIR": "actor_asset"
+  },
+  "persistedSha256": {
+    "actor_asset/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1.glb": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+    "actor_asset/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d.glb": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+    "actor_asset/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c.zip": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+    "actor_asset/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e.zip": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+    "actor_asset/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8.zip": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+    "actor_asset/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35.glb": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+    "evaluation/evaluation-rules/e8ad3558-908b-4a65-b218-069bc1522a09.json": "c587cc7e942ca6fc2b954e85c8f6e142c3c3acd9d8b75da74db9cb127431c259",
+    "evaluation/metrics/control.accel_smoothness@v1.json": "170e552692a8353cf2ba4b044d459f165bd2d0f9720aaab53c1d41917b872832",
+    "evaluation/metrics/control.max_accel@v1.json": "906deca89ced148abb1bb3b368452e113970632369f41ae89e082b1edc9bd7e4",
+    "evaluation/metrics/control.steer_smoothness@v1.json": "fae643cecdee664712f9e54117d34f1099a261236a4c324e11c34bf3a3fcd160",
+    "evaluation/metrics/dynamics.braking_distance@v1.json": "71b2f921d80511719aafb4cf3d56caea6278539d7f86a867b70767920693a159",
+    "evaluation/metrics/dynamics.yaw_gain_ratio@v1.json": "6b65c976df36148ee624bdc1ed7aeb8651514e77c9c4544e78688406859b42b0",
+    "evaluation/metrics/execution.bsm_vut_count@v1.json": "dfee3e58b863b7a89a494ac15b08d28ec43a1238363bd868f58999b478512c11",
+    "evaluation/metrics/execution.closed_loop_latency_ms@v1.json": "c9311ea25058733aae7e3cb00b4e843f91c50fbb614b8707901b7e9495c25ded",
+    "evaluation/metrics/execution.sim_rate_hz@v1.json": "15658c1ba7cd767d3f861aa12ff5b7b29f662c35c026e8e114424f0ed480e8e4",
+    "evaluation/metrics/execution.step_time_mean_ms@v1.json": "a06729923827b392e4b27e44fc261ba05a897c72ff0d93cb10d25df5a0e7f190",
+    "evaluation/metrics/localization.gnss_position_rmse@v1.json": "e2b005c7ebf245f6311d485aec37fd75266adcd2de5dad412c2b17c13ef329ed",
+    "evaluation/metrics/localization.imu_accel_rmse@v1.json": "dc3bd84fbfaaa19de815a934eeb5d2fa65dcaffae7c324ca9766fe2ddbcab0ea",
+    "evaluation/metrics/localization.ultrasonic_range_rmse@v1.json": "d4227e2b09e595c602e395dea3521857b914a84219145ea588e6c70c78a967cc",
+    "evaluation/metrics/perception.camera_bearing_rmse@v1.json": "446846aa7256b1db8feb819fbbd0cfd4795772e05abc61a1a7a702b63e5f4181",
+    "evaluation/metrics/perception.lidar_range_rmse@v1.json": "ba4830bfcf00fae3a9789699ffe9159fe45f7b767f3e682d3598c62c4c7140ca",
+    "evaluation/metrics/perception.radar_range_rmse@v1.json": "6eb9c447cb9d58c1f9d442bddc646915aeac430018ff1ca08f120c04d3464df3",
+    "evaluation/metrics/perception.radar_velocity_rmse@v1.json": "014ce53357921cc046c34641e98ffc7177fbd8232cf4760e7416b8c9b9107fa4",
+    "evaluation/metrics/safety.collisions@v1.json": "b6a8bdd3b7bea9ce40352846500cb763996e23076ce6a8c5c11f6aa75e5e5ab0",
+    "evaluation/metrics/safety.min_nearest_distance@v1.json": "f3662d643b93707564bf97e3bcf869284a0de19174e611c94166e1deb592a293",
+    "evaluation/metrics/safety.min_ttc@v1.json": "2b5d93d3415de942f4e0a362b6deee9afb93e161915db3120bad299e056e534a",
+    "evaluation/metrics/safety.near_misses@v1.json": "539f9426fcdbda800444827506ecf7c5ca6ef23a06d845dde09ee1154f70bde5",
+    "evaluation/metrics/sensor.camera_completeness@v1.json": "9fac9753123f7393aa0ea6b866a09d7cd7c5d70026365eedacb049bc613bca05",
+    "evaluation/metrics/sensor.gnss_completeness@v1.json": "4795a5f974de56c1f54d17bc51293226549c16bb73ac067dffadad14c03f2aa6",
+    "evaluation/metrics/sensor.imu_completeness@v1.json": "063f722126dca619e7bdec7c9940f6c33f6c4fd9f60e61114631531505693325",
+    "evaluation/metrics/sensor.lidar_completeness@v1.json": "27e71033f2468cc6d73ca949ce9919f9737467dcc4ede525b70988cc7ffa00e3",
+    "evaluation/metrics/sensor.radar_completeness@v1.json": "e1b9bd7e500e38b288807541c375d51fb5d4ccb83447957afeced29fb7487941",
+    "evaluation/metrics/sensor.ultrasonic_completeness@v1.json": "ef7acad70defe92712191ec8ee479bf3e888efecb0f36ce8d053f2ac61318390",
+    "evaluation/metrics/system.cpu_load_ratio@v1.json": "46670a2a250720af1d8dad3017ad4e3e4f037d98421237583e027beccb3f0fae",
+    "evaluation/metrics/system.memory_usage_pct@v1.json": "5d15ee2c7a7803dcfa2d4de1cc1d83a43d4869eb6732dca4f558571fb2d9f667",
+    "evaluation/metrics/trajectory.participants_finished_ratio@v1.json": "8fddfcf3d7edcff5725caf249f20edef23770fc8371ded7317535b9e23e8108f",
+    "management/audit-logs/077ccc82-143a-427a-b648-f84a347ff11b.json": "3026e98bfe4aeb243170fd480e8bb7ab0e93e68e48c7971767fb31579615eb20",
+    "management/audit-logs/3a7058c3-442a-4f07-af3e-0f01c28aa995.json": "00c8842ff95d131acaa2a6ef4304a1d11ce109e1648f9c67d94cdfb05a8b1187",
+    "management/audit-logs/5814416d-f13e-408e-b418-fb1206723e78.json": "70aec7329e9ab8634861f3d8c984d23dc0e282bddb601b812c1836eaf7c21604",
+    "management/audit-logs/69354cb3-ae8e-4b40-a008-60ab1d866544.json": "915b059907717fa0abde7755717571f3b35f094fd47066d41742ea14c47740c6",
+    "management/audit-logs/7e3e8805-54ef-432e-b083-6a624f49e57e.json": "c8ce00a861c93a38b2c1ae4ea4707d0be729d06d1d54afa04ead95177c183476",
+    "management/audit-logs/9d92780b-6bcf-42c7-9445-325791f14740.json": "5b920492a41cb3b577df0102262cb91aa38ff89ff6e6f4acfcc9611a4ea41b3d",
+    "management/audit-logs/a3a204c4-dce2-4d7d-ab76-86911e9a1791.json": "48a9768b9037e6e39d6ce400f3859825bc7c31aeb068a3e1074826e6599f0668",
+    "management/audit-logs/af646f2e-cf82-449f-ba10-146518ca434b.json": "03a99a28bb5cdbfa05e5449df32005f196d96cf34eed30b0c3e4345bcf9cc0c6",
+    "management/audit-logs/c3827b4c-289f-460f-b5ba-3531072da812.json": "bef8ea23d2d64ecee7ce2a620edeff6d4a231d26e3bff370b1684dbca42408d6",
+    "management/resources/actor-asset-02f075c03376233790b373703c2e234a6cb4e76d06daca6b60162fd3ef9ce38a.json": "008eadd8980c838d78056f5e2768c906242a4e56e5aac479d0fd055eb028bf84",
+    "management/resources/actor-asset-1feab4419804de6fbef3a90f29f32d0213723517af6b1e94b472caa0dd0a5a04.json": "6c1df3109419bb0727d5246827e9f5060cb11defcdbba9a891b596bc5b3b54b6",
+    "management/resources/actor-asset-8e587f53675c3e3589b7c855d52008b1dc68398bcebe9f8c9f5814b09c354161.json": "b6b9924255e9f193ef8d51825514ae8e145e4f2ab63165cb01dab1e6087d30d6",
+    "management/users/admin.json": "247e6587720ca3192cbc7a5bdf4f19902ae3c8e8fd7a507c3cdd5e5198fbfbd4",
+    "scenario/8816be46-c978-52d7-9afa-9a48a9d7f58a.json": "b9185a7dc1e67a419f49964a518500d198714f87fe1de4ce7226f2d4bd15f5bb",
+    "scenario/96699089-7a76-5b54-8e1c-5469d7d17c8b.json": "dc54791cf7196f21827b13f017979a590751c32e4f4c24be97420785d842bdd6",
+    "scenario/ee7aaeb3-a5e9-52d1-a026-6959e282462b.json": "ea74746470c746671540e5fc0f73eadc3136b7fd749ec6f7640b529ae9a42bbe"
+  },
+  "temporaryDataCleaned": true,
+  "endedAt": "2026-12-21T13:46:34.820783+00:00",
+  "http": {
+    "editor-restarted.http": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:26.677479+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.009178,
+        "headers": {
+          "content-length": "86",
+          "content-type": "application/json"
+        },
+        "responseBytes": 86,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a04007f318de6c0604437e704c27410046194864ef0cab5c8ba6d647d641b143",
+        "endedAt": "2026-12-21T13:46:26.687559+00:00",
+        "seconds": 0.009716
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/blender/profiles",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:26.736752+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.211076,
+        "headers": {
+          "content-length": "3350",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3350,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "798f074c3f0c5bed70dbd46d7a1479a77285b5bf5b39159db9bb6dafc5e6ffa5",
+        "endedAt": "2026-12-21T13:46:26.948152+00:00",
+        "seconds": 0.211608
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:29.871863+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.089418,
+        "headers": {
+          "content-length": "3002",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3002,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "3e9f49b2d486c85cee62601cb4f69473c1d464a30a6cc26d38730ace0489d147",
+        "endedAt": "2026-12-21T13:46:29.961751+00:00",
+        "seconds": 0.089867
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:29.995174+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.208661,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:30.217014+00:00",
+        "seconds": 0.221243
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:30.276171+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.292906,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:30.597551+00:00",
+        "seconds": 0.319916
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:31.781897+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.08655,
+        "headers": {
+          "content-length": "2071",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2071,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "1aa90398ec66d8abcef65b4d19d9decdb879c349c781b67bca7bdb5734e24d70",
+        "endedAt": "2026-12-21T13:46:31.868714+00:00",
+        "seconds": 0.087176
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:31.901524+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.200791,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:32.123805+00:00",
+        "seconds": 0.222279
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:32.205572+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.381814,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:32.622095+00:00",
+        "seconds": 0.417352
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:33.028321+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.055828,
+        "headers": {
+          "content-length": "2069",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2069,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b37c3216d79c2637579dafc2d4d31768326045b05fdbc6009bf05b5538ab7057",
+        "endedAt": "2026-12-21T13:46:33.084163+00:00",
+        "seconds": 0.056183
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.096482+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.054418,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:33.155168+00:00",
+        "seconds": 0.058035
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.175941+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.117317,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:33.300488+00:00",
+        "seconds": 0.123517
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.527919+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.210545,
+        "headers": {
+          "content-length": "7023",
+          "content-type": "application/json"
+        },
+        "responseBytes": 7023,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "053e3d44a605b81d9078ea492dcf3ee946964f7b8eec2aabb786f76323166069",
+        "endedAt": "2026-12-21T13:46:33.739586+00:00",
+        "seconds": 0.211252
+      }
+    ],
+    "editor.http": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "query": "",
+        "startedAt": "2026-12-21T13:45:29.871171+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.006042,
+        "headers": {
+          "content-length": "86",
+          "content-type": "application/json"
+        },
+        "responseBytes": 86,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "789e87347d803bd236422a330a573b8dfe55b024e043ea5bac87fe86250bed4a",
+        "endedAt": "2026-12-21T13:45:29.877342+00:00",
+        "seconds": 0.006502
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/blender/profiles",
+        "query": "",
+        "startedAt": "2026-12-21T13:45:29.935220+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.147986,
+        "headers": {
+          "content-length": "3350",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3350,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "798f074c3f0c5bed70dbd46d7a1479a77285b5bf5b39159db9bb6dafc5e6ffa5",
+        "endedAt": "2026-12-21T13:45:30.083240+00:00",
+        "seconds": 0.148554
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/blender/process",
+        "query": "profileId=vehicle",
+        "startedAt": "2026-12-21T13:45:30.114903+00:00",
+        "requestBytes": 11778688,
+        "status": 200,
+        "responseStartSeconds": 29.392961,
+        "headers": {
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "x-asset-contract": "aw-hil.blender-assets/1",
+          "content-type": "application/zip",
+          "content-length": "19236604",
+          "etag": "\"5fdd129e57127cb1c08f43d904544aa2\""
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:45:59.616079+00:00",
+        "seconds": 29.501485
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:04.176798+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.072305,
+        "headers": {
+          "content-length": "3002",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3002,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "3e9f49b2d486c85cee62601cb4f69473c1d464a30a6cc26d38730ace0489d147",
+        "endedAt": "2026-12-21T13:46:04.250003+00:00",
+        "seconds": 0.072747
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:04.287944+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.163406,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:04.455747+00:00",
+        "seconds": 0.178533
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:04.522382+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.244772,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:04.787854+00:00",
+        "seconds": 0.264925
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/blender/process",
+        "query": "profileId=pedestrian",
+        "startedAt": "2026-12-21T13:46:04.904617+00:00",
+        "requestBytes": 14291180,
+        "status": 200,
+        "responseStartSeconds": 8.090427,
+        "headers": {
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "x-asset-contract": "aw-hil.blender-assets/1",
+          "content-type": "application/zip",
+          "content-length": "26298463",
+          "etag": "\"67625777f4bb9d974beb8c463380420b\""
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "0de6587a9c1225c19ac17253687def1cdd58b1b24c3b8e2f6f31a008277b46b7",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:13.083509+00:00",
+        "seconds": 8.178312
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:15.387479+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.057297,
+        "headers": {
+          "content-length": "2071",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2071,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "1aa90398ec66d8abcef65b4d19d9decdb879c349c781b67bca7bdb5734e24d70",
+        "endedAt": "2026-12-21T13:46:15.445497+00:00",
+        "seconds": 0.057632
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.474408+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.120118,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:15.605789+00:00",
+        "seconds": 0.131315
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.645663+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.229811,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:15.896902+00:00",
+        "seconds": 0.25119
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/blender/process",
+        "query": "profileId=traffic-light",
+        "startedAt": "2026-12-21T13:46:15.985595+00:00",
+        "requestBytes": 3596824,
+        "status": 200,
+        "responseStartSeconds": 3.318636,
+        "headers": {
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "x-asset-contract": "aw-hil.blender-assets/1",
+          "content-type": "application/zip",
+          "content-length": "5676817",
+          "etag": "\"9332c34b0f2d5a62a86369f0ffc63e58\""
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "a86d844e21f31c67bfcccf8d3d7d42d7dd2c35d903f093ce33e473c312cbb592",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:19.350238+00:00",
+        "seconds": 3.364868
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:20.355717+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.050846,
+        "headers": {
+          "content-length": "2069",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2069,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b37c3216d79c2637579dafc2d4d31768326045b05fdbc6009bf05b5538ab7057",
+        "endedAt": "2026-12-21T13:46:20.407011+00:00",
+        "seconds": 0.05126
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.431791+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.048981,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:20.484287+00:00",
+        "seconds": 0.052503
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.498191+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.10129,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:20.606610+00:00",
+        "seconds": 0.109652
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/scene-editor/assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.846103+00:00",
+        "requestBytes": 0,
+        "status": 200,
+        "responseStartSeconds": 0.1848,
+        "headers": {
+          "content-length": "7023",
+          "content-type": "application/json"
+        },
+        "responseBytes": 7023,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "053e3d44a605b81d9078ea492dcf3ee946964f7b8eec2aabb786f76323166069",
+        "endedAt": "2026-12-21T13:46:21.029633+00:00",
+        "seconds": 0.185222
+      }
+    ],
+    "platform-restarted.http": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:24.188387+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.020453,
+        "headers": {
+          "content-length": "15",
+          "content-type": "application/json"
+        },
+        "responseBytes": 15,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a29ee2b15c494311c52521766e44af56a3ad2248e7a8ab465e5206463c13d288",
+        "endedAt": "2026-12-21T13:46:24.215416+00:00",
+        "seconds": 0.02096
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:26.710689+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.00178,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:46:26.717247+00:00",
+        "seconds": 0.002495
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:26.856090+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.000594,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:46:26.856090+00:00",
+        "seconds": 0.001025
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:26.983969+00:00",
+        "status": 200,
+        "responseStartSeconds": 2.552414,
+        "headers": {
+          "content-length": "3011",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3011,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a3c1f44926e787a6cbcc265d8772d53ae30e9caf6c4c4c432ee48dfe7011af74",
+        "endedAt": "2026-12-21T13:46:29.537903+00:00",
+        "seconds": 2.554114
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:29.566269+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.018189,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:29.598605+00:00",
+        "seconds": 0.032936
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:29.667256+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.039789,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:29.729404+00:00",
+        "seconds": 0.062702
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:29.899864+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.056199,
+        "headers": {
+          "content-length": "3011",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3011,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a3c1f44926e787a6cbcc265d8772d53ae30e9caf6c4c4c432ee48dfe7011af74",
+        "endedAt": "2026-12-21T13:46:29.956232+00:00",
+        "seconds": 0.056709
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:30.011868+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.015966,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:30.043171+00:00",
+        "seconds": 0.030451
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:30.296258+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.040089,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:30.358570+00:00",
+        "seconds": 0.062983
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:30.745763+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.652521,
+        "headers": {
+          "content-length": "2080",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2080,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "bc9cd00e7ee0e450d501f85e1a5e0517a210599856f05f566fb546143c46ba38",
+        "endedAt": "2026-12-21T13:46:31.399513+00:00",
+        "seconds": 0.653493
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:31.431836+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.017639,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:31.466701+00:00",
+        "seconds": 0.034696
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:31.538511+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.04629,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:31.618850+00:00",
+        "seconds": 0.080425
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:31.800944+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.063907,
+        "headers": {
+          "content-length": "2080",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2080,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "bc9cd00e7ee0e450d501f85e1a5e0517a210599856f05f566fb546143c46ba38",
+        "endedAt": "2026-12-21T13:46:31.864714+00:00",
+        "seconds": 0.064455
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:31.921380+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.016032,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:31.950085+00:00",
+        "seconds": 0.030122
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:32.223152+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.043543,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:32.298051+00:00",
+        "seconds": 0.074886
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:32.770926+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.135195,
+        "headers": {
+          "content-length": "2078",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2078,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "0ec316639eade443cc297a1c74e98f1551bfe43ef0d362402f5a77726a4828dd",
+        "endedAt": "2026-12-21T13:46:32.906500+00:00",
+        "seconds": 0.135906
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:32.926823+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.009459,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:32.939824+00:00",
+        "seconds": 0.012637
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:32.951351+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.029004,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:32.990276+00:00",
+        "seconds": 0.039654
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:33.044333+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.037297,
+        "headers": {
+          "content-length": "2078",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2078,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "0ec316639eade443cc297a1c74e98f1551bfe43ef0d362402f5a77726a4828dd",
+        "endedAt": "2026-12-21T13:46:33.082153+00:00",
+        "seconds": 0.037706
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.113012+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.009482,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:33.125847+00:00",
+        "seconds": 0.012762
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.203290+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.029756,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:33.242525+00:00",
+        "seconds": 0.036921
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.327807+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.181192,
+        "headers": {
+          "content-length": "7050",
+          "content-type": "application/json"
+        },
+        "responseBytes": 7050,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "c9b36a8e57b55ff842c16663751cb92a708a03f1f412cfc03275b705f6185994",
+        "endedAt": "2026-12-21T13:46:33.509460+00:00",
+        "seconds": 0.182077
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:33.546982+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.18709,
+        "headers": {
+          "content-length": "7050",
+          "content-type": "application/json"
+        },
+        "responseBytes": 7050,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "c9b36a8e57b55ff842c16663751cb92a708a03f1f412cfc03275b705f6185994",
+        "endedAt": "2026-12-21T13:46:33.733687+00:00",
+        "seconds": 0.187689
+      }
+    ],
+    "platform.http": [
+      {
+        "method": "GET",
+        "path": "/health",
+        "query": "",
+        "startedAt": "2026-12-21T13:45:27.695616+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.016393,
+        "headers": {
+          "content-length": "15",
+          "content-type": "application/json"
+        },
+        "responseBytes": 15,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a29ee2b15c494311c52521766e44af56a3ad2248e7a8ab465e5206463c13d288",
+        "endedAt": "2026-12-21T13:45:27.713143+00:00",
+        "seconds": 0.016792
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:45:29.917178+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.001137,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:45:29.919180+00:00",
+        "seconds": 0.001478
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:45:30.029828+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.000453,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:45:30.030828+00:00",
+        "seconds": 0.000767
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:45:30.128333+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.000418,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:45:30.129336+00:00",
+        "seconds": 0.00073
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets/files",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:00.386065+00:00",
+        "requestBytes": 14156688,
+        "status": 200,
+        "responseStartSeconds": 1.068679,
+        "headers": {
+          "content-length": "189",
+          "content-type": "application/json"
+        },
+        "responseBytes": 189,
+        "requestSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "responseSha256": "a8c4ab2bb5a951efeeecc9cef43fc11064cd25d44369ca204033c6ed253d05dd",
+        "endedAt": "2026-12-21T13:46:01.454549+00:00",
+        "seconds": 1.069199
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:01.458279+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.016115,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:01.489956+00:00",
+        "seconds": 0.032056
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets/bundles",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:01.641011+00:00",
+        "requestBytes": 19236604,
+        "status": 200,
+        "responseStartSeconds": 1.311576,
+        "headers": {
+          "content-length": "189",
+          "content-type": "application/json"
+        },
+        "responseBytes": 189,
+        "requestSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "responseSha256": "689c25a1c68c74f9fea13c70badc827f2d8785a6de5857fa9a12e36b72390336",
+        "endedAt": "2026-12-21T13:46:02.952600+00:00",
+        "seconds": 1.312056
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:02.955713+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.035017,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:03.010491+00:00",
+        "seconds": 0.055004
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:03.188040+00:00",
+        "requestBytes": 1784,
+        "status": 200,
+        "responseStartSeconds": 0.122953,
+        "headers": {
+          "content-length": "3034",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3034,
+        "requestSha256": "8607d5382aac8d42c90e0f358d470976ce8966c3040484f40009d9931a0dc565",
+        "responseSha256": "8f3bde6689dc03e63195d47f3b19917633558a8766d1387c706285c11653b1a2",
+        "endedAt": "2026-12-21T13:46:03.312078+00:00",
+        "seconds": 0.123406
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:03.315294+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.059414,
+        "headers": {
+          "content-length": "3011",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3011,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a3c1f44926e787a6cbcc265d8772d53ae30e9caf6c4c4c432ee48dfe7011af74",
+        "endedAt": "2026-12-21T13:46:03.375176+00:00",
+        "seconds": 0.059904
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:03.378370+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.016449,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:03.410400+00:00",
+        "seconds": 0.032062
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:03.538127+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.037567,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:03.596260+00:00",
+        "seconds": 0.058647
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:03.834380+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.055002,
+        "headers": {
+          "content-length": "3011",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3011,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a3c1f44926e787a6cbcc265d8772d53ae30e9caf6c4c4c432ee48dfe7011af74",
+        "endedAt": "2026-12-21T13:46:03.888303+00:00",
+        "seconds": 0.055425
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:03.945228+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.015118,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:03.975608+00:00",
+        "seconds": 0.029785
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:04.023437+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.033883,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:04.082820+00:00",
+        "seconds": 0.053999
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:04.192980+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.053073,
+        "headers": {
+          "content-length": "3011",
+          "content-type": "application/json"
+        },
+        "responseBytes": 3011,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a3c1f44926e787a6cbcc265d8772d53ae30e9caf6c4c4c432ee48dfe7011af74",
+        "endedAt": "2026-12-21T13:46:04.246474+00:00",
+        "seconds": 0.053491
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/files/684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:04.303738+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.01417,
+        "headers": {
+          "etag": "\"684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1\"",
+          "x-asset-sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+          "content-length": "14156688",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 14156688,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "endedAt": "2026-12-21T13:46:04.333519+00:00",
+        "seconds": 0.029357
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-vehicle/versions/1/bundles/346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:04.538951+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.03777,
+        "headers": {
+          "etag": "\"346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e\"",
+          "x-asset-sha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+          "content-length": "19236604",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 19236604,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "346901ed7c9cbc557f7f346b67a9e694f9f5a64f1557ef988bb5b30c4645644e",
+        "endedAt": "2026-12-21T13:46:04.596379+00:00",
+        "seconds": 0.057995
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:04.919622+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.000529,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:46:04.920358+00:00",
+        "seconds": 0.000854
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets/files",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:13.553453+00:00",
+        "requestBytes": 13870500,
+        "status": 200,
+        "responseStartSeconds": 0.211864,
+        "headers": {
+          "content-length": "189",
+          "content-type": "application/json"
+        },
+        "responseBytes": 189,
+        "requestSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "responseSha256": "6058ed7249a70987ca95e776c589d44b90821e6e6141444eefc2955c7642b9fd",
+        "endedAt": "2026-12-21T13:46:13.753015+00:00",
+        "seconds": 0.212241
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:13.768352+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.011314,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:13.786549+00:00",
+        "seconds": 0.022628
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets/bundles",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:13.879128+00:00",
+        "requestBytes": 26298463,
+        "status": 200,
+        "responseStartSeconds": 0.476741,
+        "headers": {
+          "content-length": "189",
+          "content-type": "application/json"
+        },
+        "responseBytes": 189,
+        "requestSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "responseSha256": "b86c684399ee86a72b1644eacbf14d8552a88bc961aa2155461763877c583576",
+        "endedAt": "2026-12-21T13:46:14.356483+00:00",
+        "seconds": 0.477137
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:14.358484+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.028612,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:14.407572+00:00",
+        "seconds": 0.049684
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:14.571881+00:00",
+        "requestBytes": 896,
+        "status": 200,
+        "responseStartSeconds": 0.091511,
+        "headers": {
+          "content-length": "2103",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2103,
+        "requestSha256": "836eb18a9c9bb8c0af16478c3887c83b909c3733a866b1d0a63b9a96809d5fe2",
+        "responseSha256": "9a88b04be6e71fe00b699475f235448bf6656eb2a17fcbd176b5e0fb3b43e3f0",
+        "endedAt": "2026-12-21T13:46:14.663499+00:00",
+        "seconds": 0.091858
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:14.665494+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.046309,
+        "headers": {
+          "content-length": "2080",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2080,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "bc9cd00e7ee0e450d501f85e1a5e0517a210599856f05f566fb546143c46ba38",
+        "endedAt": "2026-12-21T13:46:14.712328+00:00",
+        "seconds": 0.046661
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:14.717330+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.011472,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:14.739109+00:00",
+        "seconds": 0.02198
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:14.825161+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.02943,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:14.875443+00:00",
+        "seconds": 0.049955
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:15.102581+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.042917,
+        "headers": {
+          "content-length": "2080",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2080,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "bc9cd00e7ee0e450d501f85e1a5e0517a210599856f05f566fb546143c46ba38",
+        "endedAt": "2026-12-21T13:46:15.145883+00:00",
+        "seconds": 0.043253
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.174210+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.011229,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:15.187572+00:00",
+        "seconds": 0.022698
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.238752+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.030785,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:15.290152+00:00",
+        "seconds": 0.051251
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:15.399477+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.043599,
+        "headers": {
+          "content-length": "2080",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2080,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "bc9cd00e7ee0e450d501f85e1a5e0517a210599856f05f566fb546143c46ba38",
+        "endedAt": "2026-12-21T13:46:15.442987+00:00",
+        "seconds": 0.043964
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/files/d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.486808+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.011663,
+        "headers": {
+          "etag": "\"d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35\"",
+          "x-asset-sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+          "content-length": "13870500",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 13870500,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "endedAt": "2026-12-21T13:46:15.509331+00:00",
+        "seconds": 0.023123
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-pedestrian/versions/1/bundles/2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.657440+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.030511,
+        "headers": {
+          "etag": "\"2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c\"",
+          "x-asset-sha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+          "content-length": "26298463",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 26298463,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "2bc9e6e394c1214aed001d9bef923e1fbd197779b0997c46a8ea0064d0b1793c",
+        "endedAt": "2026-12-21T13:46:15.708881+00:00",
+        "seconds": 0.052019
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/authoring-access",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:15.997035+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.000472,
+        "headers": {
+          "content-length": "90",
+          "content-type": "application/json"
+        },
+        "responseBytes": 90,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "85733294fbe87d266473b4dd2339b36096b0b11a0bddfaaa3eebc83e5651aa0b",
+        "endedAt": "2026-12-21T13:46:15.998034+00:00",
+        "seconds": 0.000762
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets/files",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:19.601137+00:00",
+        "requestBytes": 2957296,
+        "status": 200,
+        "responseStartSeconds": 0.07404,
+        "headers": {
+          "content-length": "188",
+          "content-type": "application/json"
+        },
+        "responseBytes": 188,
+        "requestSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "responseSha256": "906b296bf7c58ed60c8eb7d63d89717e8b8524a8efdc474a47efaa2ed2d5bf08",
+        "endedAt": "2026-12-21T13:46:19.674672+00:00",
+        "seconds": 0.074476
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:19.677684+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.007919,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:19.688734+00:00",
+        "seconds": 0.011424
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets/bundles",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:19.713124+00:00",
+        "requestBytes": 5676817,
+        "status": 200,
+        "responseStartSeconds": 0.18045,
+        "headers": {
+          "content-length": "188",
+          "content-type": "application/json"
+        },
+        "responseBytes": 188,
+        "requestSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "responseSha256": "0dce8f086f2f050975cd4595f70741cbc8b6eb2ff5cb753b2c79a16434859614",
+        "endedAt": "2026-12-21T13:46:19.893832+00:00",
+        "seconds": 0.180882
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:19.896361+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.024261,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:19.926765+00:00",
+        "seconds": 0.030786
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:19.972359+00:00",
+        "requestBytes": 886,
+        "status": 200,
+        "responseStartSeconds": 0.07518,
+        "headers": {
+          "content-length": "2101",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2101,
+        "requestSha256": "ef15b80015c93134913eed8267343609358dd4ba0bc16a905da373a809d13464",
+        "responseSha256": "3d8cfc124f633dcfff16a0ad14c5846bd5d5f58649246a72615659bd4e2b551f",
+        "endedAt": "2026-12-21T13:46:20.048057+00:00",
+        "seconds": 0.075562
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:20.050059+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.034151,
+        "headers": {
+          "content-length": "2078",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2078,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "0ec316639eade443cc297a1c74e98f1551bfe43ef0d362402f5a77726a4828dd",
+        "endedAt": "2026-12-21T13:46:20.085450+00:00",
+        "seconds": 0.034665
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.089116+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.00758,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:20.099072+00:00",
+        "seconds": 0.010835
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.120037+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.025455,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:20.152356+00:00",
+        "seconds": 0.031893
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:20.214457+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.033617,
+        "headers": {
+          "content-length": "2078",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2078,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "0ec316639eade443cc297a1c74e98f1551bfe43ef0d362402f5a77726a4828dd",
+        "endedAt": "2026-12-21T13:46:20.248175+00:00",
+        "seconds": 0.034005
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.272854+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.007855,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:20.283851+00:00",
+        "seconds": 0.011331
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.294714+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.025237,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:20.327044+00:00",
+        "seconds": 0.031934
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light",
+        "query": "version=1",
+        "startedAt": "2026-12-21T13:46:20.371017+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.032861,
+        "headers": {
+          "content-length": "2078",
+          "content-type": "application/json"
+        },
+        "responseBytes": 2078,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "0ec316639eade443cc297a1c74e98f1551bfe43ef0d362402f5a77726a4828dd",
+        "endedAt": "2026-12-21T13:46:20.404379+00:00",
+        "seconds": 0.033377
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/files/a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.447539+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.008543,
+        "headers": {
+          "etag": "\"a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d\"",
+          "x-asset-sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+          "content-length": "2957296",
+          "content-type": "model/gltf-binary"
+        },
+        "responseBytes": 2957296,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "endedAt": "2026-12-21T13:46:20.459339+00:00",
+        "seconds": 0.012153
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets/s4-offline-traffic-light/versions/1/bundles/b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.514191+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.02685,
+        "headers": {
+          "etag": "\"b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8\"",
+          "x-asset-sha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+          "content-length": "5676817",
+          "content-type": "application/zip"
+        },
+        "responseBytes": 5676817,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "b3c96ff74708807575e94db64fcbea536efa0739c364a6519baa3336123a26c8",
+        "endedAt": "2026-12-21T13:46:20.539596+00:00",
+        "seconds": 0.03305
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.632056+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.197977,
+        "headers": {
+          "content-length": "7050",
+          "content-type": "application/json"
+        },
+        "responseBytes": 7050,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "c9b36a8e57b55ff842c16663751cb92a708a03f1f412cfc03275b705f6185994",
+        "endedAt": "2026-12-21T13:46:20.831092+00:00",
+        "seconds": 0.198818
+      },
+      {
+        "method": "GET",
+        "path": "/api/v1/resources/actor-assets",
+        "query": "",
+        "startedAt": "2026-12-21T13:46:20.862391+00:00",
+        "status": 200,
+        "responseStartSeconds": 0.163335,
+        "headers": {
+          "content-length": "7050",
+          "content-type": "application/json"
+        },
+        "responseBytes": 7050,
+        "requestSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "responseSha256": "c9b36a8e57b55ff842c16663751cb92a708a03f1f412cfc03275b705f6185994",
+        "endedAt": "2026-12-21T13:46:21.025608+00:00",
+        "seconds": 0.164006
+      }
+    ]
+  }
+}

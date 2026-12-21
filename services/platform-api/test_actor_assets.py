@@ -1,6 +1,7 @@
 """Real triangle GLB, durable temporary store and in-process HTTP contracts."""
 from __future__ import annotations
 import asyncio
+import base64
 from copy import deepcopy
 import hashlib
 import json
@@ -30,6 +31,30 @@ def glb(document=None,binary=None):
 def unpack_document(raw):
     size=struct.unpack_from('<I',raw,12)[0]
     return json.loads(raw[20:20+size]),raw[28+size:]
+
+
+def textured_glb_parts(component=5126, normalized=None):
+    """Real triangle, UV coordinates and embedded 1x1 PNG; no external texture."""
+    document, vertices = unpack_document(glb())
+    fmt = {5126:'f',5120:'b',5121:'B',5122:'h',5123:'H',5125:'I'}[component]
+    uv = struct.pack('<6'+fmt, 0,0,1,0,0,1)
+    image = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jZ1kAAAAASUVORK5CYII=')
+    binary = vertices + uv + image
+    document['buffers'][0]['byteLength'] = len(binary)
+    document['bufferViews'].extend([{'buffer':0,'byteOffset':len(vertices),'byteLength':len(uv)},
+                                  {'buffer':0,'byteOffset':len(vertices)+len(uv),'byteLength':len(image)}])
+    accessor = {'bufferView':1,'componentType':component,'count':3,'type':'VEC2'}
+    if normalized is not None: accessor['normalized'] = normalized
+    document['accessors'].append(accessor)
+    document['images'] = [{'bufferView':2,'mimeType':'image/png'}]
+    document['textures'] = [{'source':0}]
+    document['materials'] = [{'pbrMetallicRoughness':{'baseColorTexture':{
+        'index':0, 'extensions':{'KHR_texture_transform':{'offset':[.25,.5],'scale':[2,-1],'rotation':.125}}}}}]
+    primitive = document['meshes'][0]['primitives'][0]
+    primitive['material'] = 0; primitive['attributes']['TEXCOORD_0'] = 1
+    document['extensionsRequired'] = ['KHR_texture_transform']
+    document['extensionsUsed'] = ['KHR_texture_transform']
+    return document,binary
 
 def asset(digest,version=1,asset_id='test-car',kind='vehicle'):
     readonly=lambda key:{'key':key,'unit':'未接入','source':'CARLA蓝图只读能力','effect':'unavailable','reason':'运行时忽略写入，未获取原生数值'}
@@ -114,6 +139,22 @@ class FileTests(unittest.TestCase):
         doc['accessors']=[deepcopy(doc['accessors'][0])for _ in range(4)]
         with patch('app.actor_asset_files.MAX_VALIDATED_COMPONENTS',27):
             with self.assertRaisesRegex(ValueError,'解析量超过'):validate_glb(glb(doc,binary))
+    def test_first_index_decode_is_charged_once_and_repeated_uses_remain_bounded(self):
+        document,binary=unpack_document(self.raw)
+        document['buffers'][0]['byteLength']=42
+        document['bufferViews'].append({'buffer':0,'byteOffset':36,'byteLength':6})
+        document['accessors'].append({'bufferView':1,'componentType':5123,'count':3,'type':'SCALAR'})
+        primitive=document['meshes'][0]['primitives'][0];primitive['indices']=1
+        raw_indices=binary+struct.pack('<3H',0,1,2)
+        # Nine POSITION components plus three declared indices: exact budget 12.
+        with patch('app.actor_asset_files.MAX_VALIDATED_COMPONENTS',12):
+            self.assertEqual(1,validate_glb(glb(document,raw_indices))['primitives'])
+            document['meshes'][0]['primitives'].append(deepcopy(primitive))
+            with self.assertRaisesRegex(ValueError,'索引解析量超过'):validate_glb(glb(document,raw_indices))
+        with patch('app.actor_asset_files.MAX_VALIDATED_COMPONENTS',15):
+            self.assertEqual(2,validate_glb(glb(document,raw_indices))['primitives'])
+            document['meshes'][0]['primitives'].append(deepcopy(primitive))
+            with self.assertRaisesRegex(ValueError,'索引解析量超过'):validate_glb(glb(document,raw_indices))
     def test_expected_hash_required_mismatch_missing_and_corrupt(self):
         for digest in (None,'../escape','0'*64):
             with self.subTest(digest=digest),self.assertRaises(ValueError):self.files.write(self.raw,digest)
@@ -124,6 +165,76 @@ class FileTests(unittest.TestCase):
         with patch('app.actor_asset_files.os.link',side_effect=OSError('disk full')):
             with self.assertRaises(OSError):self.files.write(self.raw,self.digest)
         self.assertFalse(self.files.path(self.digest).exists());self.assertEqual([],list(self.root.iterdir()))
+    def test_required_texture_transform_with_real_internal_texture_roundtrips(self):
+        for component,normalized in ((5126,None),(5126,False),(5121,True),(5123,True)):
+            document,binary=textured_glb_parts(component,normalized)
+            raw=glb(document,binary);digest=hashlib.sha256(raw).hexdigest()
+            with self.subTest(component=component,normalized=normalized):
+                self.assertEqual(1,validate_glb(raw)['primitives'])
+                self.files.write(raw,digest);self.assertEqual(raw,self.files.read(digest))
+    def test_texture_transform_defaults_optional_usage_and_effective_uv_override(self):
+        document,binary=textured_glb_parts()
+        info=document['materials'][0]['pbrMetallicRoughness']['baseColorTexture']
+        info['extensions']['KHR_texture_transform']={}
+        self.assertEqual(1,validate_glb(glb(document,binary))['primitives'])
+        document.pop('extensionsRequired')
+        info['extensions']['KHR_texture_transform']={'texCoord':1}
+        document['meshes'][0]['primitives'][0]['attributes'].pop('TEXCOORD_0')
+        document['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_1']=1
+        self.assertEqual(1,validate_glb(glb(document,binary))['primitives'])
+    def test_required_extension_declaration_is_strict_and_unknown_extensions_rejected(self):
+        original,binary=textured_glb_parts()
+        invalid=[None,{},'KHR_texture_transform',[True],[{}],[''],['KHR_texture_transform']*2,
+                 ['KHR_draco_mesh_compression'],['KHR_texture_transform','unknown_extension']]
+        for required in invalid:
+            document=deepcopy(original);document['extensionsRequired']=required
+            with self.subTest(required=required),self.assertRaises(ValueError):validate_glb(glb(document,binary))
+        for used in (None,{},'KHR_texture_transform',[],['KHR_texture_transform']*2):
+            document=deepcopy(original);document['extensionsUsed']=used
+            with self.subTest(used=used),self.assertRaises(ValueError):validate_glb(glb(document,binary))
+    def test_texture_transform_only_accepts_official_finite_fields(self):
+        original,binary=textured_glb_parts()
+        invalid=[None,[],{'unknown':0},{'offset':[0]},{'offset':[0,0,0]},{'offset':[True,0]},
+                 {'offset':['0',0]},{'scale':[0,float('inf')]},{'rotation':True},
+                 {'rotation':float('nan')},{'rotation':10**310},{'texCoord':True},
+                 {'texCoord':-1},{'texCoord':0.5},{'texCoord':'0'}]
+        for transform in invalid:
+            document=deepcopy(original)
+            document['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['extensions']['KHR_texture_transform']=transform
+            with self.subTest(transform=transform),self.assertRaises(ValueError):validate_glb(glb(document,binary))
+        document=deepcopy(original)
+        document['materials'][0]['extensions']={'KHR_texture_transform':{}}
+        with self.assertRaises(ValueError):validate_glb(glb(document,binary))
+    def test_texture_uv_channel_is_checked_for_every_associated_primitive(self):
+        original,binary=textured_glb_parts()
+        changes=[lambda d:d['meshes'][0]['primitives'][0]['attributes'].pop('TEXCOORD_0'),
+                 lambda d:d['accessors'][1].update(type='VEC3'),
+                 lambda d:d['accessors'][1].update(count=2),
+                 lambda d:d['materials'][0]['pbrMetallicRoughness']['baseColorTexture'].update(texCoord=True),
+                 lambda d:d['materials'][0]['pbrMetallicRoughness']['baseColorTexture'].update(texCoord=-1),
+                 lambda d:d['meshes'][0]['primitives'].append({'attributes':{'POSITION':0},'material':0})]
+        for change in changes:
+            document=deepcopy(original);change(document)
+            with self.subTest(change=change),self.assertRaises(ValueError):validate_glb(glb(document,binary))
+        for component,normalized in ((5121,None),(5121,False),(5123,None),(5120,True),(5122,True),(5125,False),(5126,True)):
+            document,binary=textured_glb_parts(component,normalized)
+            with self.subTest(component=component,normalized=normalized),self.assertRaises(ValueError):validate_glb(glb(document,binary))
+    def test_variant_material_extensions_use_their_primitives_actual_uvs(self):
+        document,binary=textured_glb_parts()
+        document['extensionsUsed']+=['KHR_materials_variants','KHR_materials_iridescence']
+        document['extensions']={'KHR_materials_variants':{'variants':[{'name':'备用材质'}]}}
+        document['materials'].append({'extensions':{'KHR_materials_iridescence':{'iridescenceThicknessTexture':{
+            'index':0,'extensions':{'KHR_texture_transform':{'texCoord':1,'scale':[.5,.5]}}}}}})
+        primitive=document['meshes'][0]['primitives'][0]
+        primitive['extensions']={'KHR_materials_variants':{'mappings':[{'material':1,'variants':[0]}]}}
+        with self.assertRaises(ValueError):validate_glb(glb(document,binary))
+        primitive['attributes']['TEXCOORD_1']=1
+        self.assertEqual(1,validate_glb(glb(document,binary))['primitives'])
+        for change in (lambda p:p['extensions']['KHR_materials_variants']['mappings'][0].update(material=99),
+                       lambda p:p['extensions']['KHR_materials_variants']['mappings'][0].update(variants=[1]),
+                       lambda p:p['extensions']['KHR_materials_variants']['mappings'].append({'material':1,'variants':[0]})):
+            invalid=deepcopy(document);change(invalid['meshes'][0]['primitives'][0])
+            with self.subTest(change=change),self.assertRaises(ValueError):validate_glb(glb(invalid,binary))
 
 class RegistryTests(unittest.TestCase):
     def setUp(self):
@@ -235,6 +346,14 @@ class HttpTests(unittest.IsolatedAsyncioTestCase):
         code,body,_=await self.call('POST','/files',self.raw,headers={'X-Asset-Sha256':self.digest});self.assertEqual(200,code,body)
         code,body,_=await self.call('POST','',{'asset':asset(self.digest)});self.assertEqual(200,code,body)
         return body['data']
+    async def test_blender_authoring_access_reuses_platform_write_permission(self):
+        for user,expected in ((None,401),('unknown',401),('viewer',403),('operator',200),('admin',200)):
+            status,body,_=await self.call('GET','/authoring-access',user=user)
+            self.assertEqual(expected,status,body)
+            self.assertEqual(CONTRACT,body['contract'])
+            if status==200:self.assertEqual({'canAuthor':True},body['data'])
+            else:self.assertFalse(body['outcomeUnknown'])
+        self.assertEqual([],self.audit)
     async def test_upload_register_get_and_version_bound_original_are_real(self):
         row=await self.upload_create();self.assertTrue(row['storageVerified']);self.assertTrue(row['available'])
         code,raw,headers=await self.call('GET',f'/test-car/versions/1/files/{self.digest}')

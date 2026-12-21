@@ -14,6 +14,13 @@ export interface ActorAssetDocument {
 export interface ActorAssetRecord extends ActorAssetDocument {
   available: boolean; availabilityError?: string | null; status?: 'active' | 'retired'
   versionNumbers?: number[]; previewUrl?: string; originalUrl?: string
+  productionBundle?: AssetProductionBundle
+}
+export interface AssetProductionUpload {
+  bytes: Uint8Array; sha256: string; previewSha256: string; fbxSha256: string; manifestSha256: string; profileSha256: string; sourceSha256: string
+}
+export interface AssetProductionBundle extends Omit<AssetProductionUpload, 'bytes'> {
+  bytes: number; url: string; available: boolean; availabilityError: string | null
 }
 export interface AssetList { assets: ActorAssetRecord[]; total: number }
 export const assetKindLabels: Record<ActorKind, string> = { vehicle: '车辆', pedestrian: '行人', cyclist: '自行车', 'traffic-light': '交通灯', obstacle: '障碍物' }
@@ -91,7 +98,15 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
   requireValue(Array.isArray(versions) && versions.length > 0 && versions.every((n, i) => Number.isInteger(n) && n === i + 1) && versions.includes(doc.version), '平台未提供完整连续的资产版本清单')
   requireValue(row.status === 'active' || row.status === 'retired', '平台未提供资产状态')
   const path = BASE + assetFilePath(doc)
-  return { ...doc, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path }
+  let productionBundle: AssetProductionBundle | undefined
+  if (row.productionBundle !== undefined) {
+    const p = row.productionBundle
+    requireValue(object(p) && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => typeof p[k] === 'string' && shaPattern.test(p[k])) && p.previewSha256 === doc.source.sha256 && Number.isInteger(p.bytes) && p.bytes > 0 && p.bytes <= 64 * 1024 * 1024 && typeof p.available === 'boolean' && (p.available ? p.availabilityError === null : text(p.availabilityError, 2048)), '平台候选包版本元数据无效')
+    const url = `${BASE}/${encodeURIComponent(doc.assetId)}/versions/${doc.version}/bundles/${p.sha256}`
+    requireValue(p.url === url || p.url === `${BASE}/${doc.assetId}/versions/${doc.version}/bundles/${p.sha256}`, '平台候选包地址未绑定当前资产版本')
+    productionBundle = { sha256: p.sha256, bytes: p.bytes, previewSha256: p.previewSha256, fbxSha256: p.fbxSha256, manifestSha256: p.manifestSha256, profileSha256: p.profileSha256, sourceSha256: p.sourceSha256, url, available: p.available, availabilityError: p.availabilityError }
+  }
+  return { ...doc, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}) }
 }
 const combined = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(20_000)])
 async function bounded(response: Response, max: number, signal: AbortSignal) {
@@ -110,14 +125,14 @@ export function inspectGlb(bytes: Uint8Array) {
   requireValue(bytes.length >= 20 && bytes.length <= MAX_ASSET_BYTES, '资产原件须为 20 字节至 16 MiB')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   requireValue(view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2 && view.getUint32(8, true) === bytes.length, 'GLB 文件头、版本或长度无效')
-  let offset = 12, json: any, binLength = 0, chunks = 0
+  let offset = 12, json: any, binLength = 0, binStart = 0, chunks = 0
   while (offset < bytes.length) {
     requireValue(offset + 8 <= bytes.length, 'GLB 分块头不完整'); const length = view.getUint32(offset, true), kind = view.getUint32(offset + 4, true); offset += 8
     requireValue(length % 4 === 0 && offset + length <= bytes.length, 'GLB 分块长度或对齐错误')
     if (chunks === 0) {
       requireValue(kind === 0x4e4f534a, 'GLB 首块必须是结构文档')
       try { json = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.slice(offset, offset + length))) } catch { throw new AssetFailure('GLB 结构文档无法读取') }
-    } else { requireValue(chunks === 1 && kind === 0x004e4942, 'GLB 含重复或不支持的分块'); binLength = length }
+    } else { requireValue(chunks === 1 && kind === 0x004e4942, 'GLB 含重复或不支持的分块'); binLength = length; binStart = offset }
     chunks++; offset += length
   }
   requireValue(object(json) && object(json.asset) && json.asset.version === '2.0', 'GLB 缺少 2.0 资产声明')
@@ -128,7 +143,73 @@ export function inspectGlb(bytes: Uint8Array) {
   }
   if (json.buffers !== undefined) requireValue(Array.isArray(json.buffers) && json.buffers.length <= 1 && json.buffers.every((b: any) => object(b) && Number.isInteger(b.byteLength) && b.byteLength >= 0 && b.byteLength <= binLength && binLength - b.byteLength < 4), 'GLB 缓冲与结构长度不一致')
   if (json.bufferViews !== undefined) requireValue(Array.isArray(json.bufferViews) && json.bufferViews.every((b: any) => object(b) && b.buffer === 0 && Number.isInteger(b.byteLength) && b.byteLength >= 0 && Number.isInteger(b.byteOffset ?? 0) && (b.byteOffset ?? 0) >= 0 && (b.byteOffset ?? 0) + b.byteLength <= (json.buffers?.[0]?.byteLength ?? 0)), 'GLB 缓冲引用越界')
+  inspectTextureCoordinates(json, bytes, binStart)
   return json
+}
+/** The pinned GLTFLoader supports the official texture transform, using each primitive's actual UV channel. */
+function inspectTextureCoordinates(doc: Record<string, any>, bytes: Uint8Array, binStart: number) {
+  const integer = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0
+  const list = (v: unknown) => Array.isArray(v) && v.every(k => text(k)) && new Set(v).size === v.length
+  const used = doc.extensionsUsed ?? [], required = doc.extensionsRequired ?? []
+  requireValue(list(used) && list(required) && required.every((key: string) => key === 'KHR_texture_transform' && used.includes(key)), 'GLB 含未支持、重复或未声明的必需扩展')
+  const materials = doc.materials ?? [], textures = doc.textures ?? [], transforms = new Set<object>()
+  requireValue(Array.isArray(materials) && materials.length <= 65536 && materials.every(object) && Array.isArray(textures), 'GLB 材质或纹理列表无效')
+  function texture(info: unknown): number {
+    requireValue(object(info) && integer(info.index) && info.index < textures.length, 'GLB 材质纹理引用无效')
+    let channel = info.texCoord ?? 0
+    requireValue(integer(channel), 'GLB 纹理坐标通道须为非负整数')
+    if (info.extensions !== undefined) requireValue(object(info.extensions), 'GLB 纹理扩展格式无效')
+    const transform = info.extensions?.KHR_texture_transform
+    if (transform !== undefined) {
+      requireValue(object(transform) && Object.keys(transform).every(k => ['offset', 'scale', 'rotation', 'texCoord'].includes(k)), 'GLB 纹理变换字段无效')
+      for (const key of ['offset', 'scale']) if (own(transform, key)) requireValue(Array.isArray(transform[key]) && transform[key].length === 2 && transform[key].every((v: unknown) => typeof v === 'number' && Number.isFinite(v)), 'GLB 纹理偏移与缩放须为二维有限数值')
+      if (own(transform, 'rotation')) requireValue(typeof transform.rotation === 'number' && Number.isFinite(transform.rotation), 'GLB 纹理旋转须为有限数值')
+      if (own(transform, 'texCoord')) { requireValue(integer(transform.texCoord), 'GLB 纹理变换坐标通道无效'); channel = transform.texCoord }
+      transforms.add(info.extensions)
+    }
+    return channel
+  }
+  function channels(row: unknown, result: Set<number>) {
+    const pending: unknown[] = [row]
+    while (pending.length) {
+      const current = pending.pop(); if (!current || typeof current !== 'object') continue
+      for (const [key, value] of Object.entries(current)) { if (key.endsWith('Texture')) result.add(texture(value)); pending.push(value) }
+    }
+  }
+  const materialChannels = materials.map((row: unknown) => { const result = new Set<number>(); channels(row, result); return result })
+  const pending: unknown[] = [doc]
+  while (pending.length) {
+    const row = pending.pop(); if (!row || typeof row !== 'object') continue
+    if (own(row, 'KHR_texture_transform')) requireValue(transforms.has(row), 'GLB 纹理变换只能位于材质纹理信息的扩展内')
+    for (const value of Object.values(row)) pending.push(value)
+  }
+  const validated = new Set<number>(); let components = 0
+  const meshes = doc.meshes ?? []
+  requireValue(Array.isArray(meshes) && meshes.every((mesh: unknown) => object(mesh) && Array.isArray(mesh.primitives) && mesh.primitives.every(object)), 'GLB 网格列表无效')
+  for (const mesh of meshes) for (const primitive of mesh.primitives) {
+    const materialIds = new Set<number>()
+    if (primitive.material !== undefined) materialIds.add(primitive.material)
+    const variants = primitive.extensions?.KHR_materials_variants
+    if (variants !== undefined) {
+      requireValue(object(variants) && Array.isArray(variants.mappings), 'GLB 材质变体映射无效')
+      for (const mapping of variants.mappings) { requireValue(object(mapping), 'GLB 材质变体映射无效'); materialIds.add(mapping.material) }
+    }
+    for (const materialId of materialIds) {
+      requireValue(integer(materialId) && materialId < materialChannels.length, 'GLB 网格材质引用无效')
+      for (const channel of materialChannels[materialId]) {
+        const index = primitive.attributes?.[`TEXCOORD_${channel}`], uv = doc.accessors?.[index], position = doc.accessors?.[primitive.attributes?.POSITION]
+        requireValue(integer(index) && object(uv) && object(position) && integer(uv.count) && uv.count > 0 && uv.count === position.count && uv.type === 'VEC2' && (uv.componentType === 5126 ? uv.normalized === undefined || uv.normalized === false : [5121, 5123].includes(uv.componentType) && uv.normalized === true) && uv.sparse === undefined, 'GLB 实际生效纹理坐标缺失或 UV 类型、归一化、顶点数无效')
+        if (validated.has(index)) continue
+        validated.add(index); components += uv.count * 2; requireValue(components <= 4_194_304, 'GLB 纹理坐标解析量超过上限')
+        const buffer = doc.bufferViews?.[uv.bufferView], width = uv.componentType === 5126 ? 4 : uv.componentType === 5123 ? 2 : 1, start = uv.byteOffset ?? 0, stride = buffer?.byteStride ?? width * 2
+        requireValue(integer(uv.bufferView) && object(buffer) && integer(start) && start % width === 0 && ((buffer.byteOffset ?? 0) + start) % width === 0 && integer(stride) && stride >= width * 2 && stride % width === 0 && (buffer.byteStride === undefined || stride >= 4 && stride <= 252 && stride % 4 === 0) && start + (uv.count - 1) * stride + width * 2 <= buffer.byteLength, 'GLB 纹理坐标缓冲边界或步长无效')
+        if (uv.componentType === 5126) {
+          const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), absolute = binStart + (buffer.byteOffset ?? 0) + start
+          for (let vertex = 0; vertex < uv.count; vertex++) requireValue(Number.isFinite(view.getFloat32(absolute + vertex * stride, true)) && Number.isFinite(view.getFloat32(absolute + vertex * stride + 4, true)), 'GLB 纹理坐标包含非有限数值')
+        }
+      }
+    }
+  }
 }
 export async function readAssetFile(file: File) {
   requireValue(file.name.toLowerCase().endsWith('.glb') && file.size >= 20 && file.size <= MAX_ASSET_BYTES, '请选择非空且不超过 16 MiB 的 GLB 原件')
@@ -169,16 +250,32 @@ export async function loadAssetBytes(asset: ActorAssetRecord, signal: AbortSigna
   requireValue(asset.available === true && asset.status === 'active', '资产原件未经核验或已退役，不能预览')
   return fileBytes(assetFilePath(asset), asset.source.sha256, signal)
 }
+async function bundleBytes(path: string, digest: string, signal: AbortSignal) {
+  let response: Response
+  try { response = await fetch(path.startsWith(BASE) ? path : BASE + path, { credentials: 'same-origin', redirect: 'error', signal: combined(signal) }) } catch { throw new AssetFailure('候选包读取超时或中断') }
+  requireValue(response.ok, response.status === 410 ? '该版本制作包已缺失，不能下载' : response.status === 409 ? '制作包摘要或版本绑定不一致，已阻止下载' : `制作包读取失败（${response.status}）`)
+  requireValue(response.headers.get('content-type')?.split(';')[0].trim() === 'application/zip' && response.headers.get('etag') === `"${digest}"` && response.headers.get('x-asset-sha256') === digest, '候选包类型或摘要回执无效')
+  const bytes = await bounded(response, 64 * 1024 * 1024, signal)
+  requireValue(await byteSha256(bytes) === digest, '候选包独立读回摘要不一致'); return bytes
+}
+export async function loadProductionBundle(asset: ActorAssetRecord, signal: AbortSignal) {
+  requireValue(asset.productionBundle?.available === true, '候选包缺失或未经核验')
+  requireValue(idPattern.test(asset.assetId) && Number.isInteger(asset.version) && asset.version > 0 && shaPattern.test(asset.productionBundle.sha256), '制作包资产编号、版本或摘要无效')
+  const path = `${BASE}/${encodeURIComponent(asset.assetId)}/versions/${asset.version}/bundles/${asset.productionBundle.sha256}`
+  const bytes = await bundleBytes(path, asset.productionBundle.sha256, signal)
+  requireValue(bytes.length === asset.productionBundle.bytes, '候选包独立读回长度不一致'); return bytes
+}
 function same(a: any, b: any): boolean {
   if (a === b) return true
   if (!object(a) || !object(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i]))
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => own(b, k) && same(v, b[k]))
 }
-export async function saveAssetDocument(value: unknown, file: File | null, expectedVersion: number | undefined, signal: AbortSignal) {
+export async function saveAssetDocument(value: unknown, file: File | null, expectedVersion: number | undefined, signal: AbortSignal, bundle?: AssetProductionUpload) {
   const document = validateAssetDocument(value)
   requireValue(expectedVersion === undefined ? document.version === 1 : document.version === expectedVersion + 1, '新资产从第一版开始，新版本须递增一版')
   let committed = false
   try {
+    let expectedBundle: AssetProductionBundle | AssetProductionUpload | undefined = bundle
     if (file) {
       const inspected = await readAssetFile(file)
       requireValue(inspected.sha256 === document.source.sha256 && file.name === document.source.fileName, '所选原件与文档的文件名或摘要不一致')
@@ -190,11 +287,26 @@ export async function saveAssetDocument(value: unknown, file: File | null, expec
       requireValue(expectedVersion !== undefined, '请先选择实际 GLB 原件，禁止仅凭摘要登记新资产')
       const previous = await getAssetVersion(document.assetId, expectedVersion, signal)
       requireValue(previous.source.sha256 === document.source.sha256 && previous.source.fileName === document.source.fileName, '更换来源原件必须重新上传并核验'); await loadAssetBytes(previous, signal)
+      if (!bundle && previous.productionBundle) { await loadProductionBundle(previous, signal); expectedBundle = previous.productionBundle }
     }
-    const result = await request(expectedVersion === undefined ? '' : `/${encodeURIComponent(document.assetId)}`, signal, { method: expectedVersion === undefined ? 'POST' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ asset: document, ...(expectedVersion === undefined ? {} : { expectedVersion }) }) }, true)
+    if (bundle) {
+      requireValue(bundle.bytes.length > 0 && bundle.bytes.length <= 64 * 1024 * 1024 && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => shaPattern.test(bundle[k as keyof AssetProductionUpload] as string)) && bundle.previewSha256 === document.source.sha256 && await byteSha256(bundle.bytes) === bundle.sha256, '制作候选包与登记原件不一致')
+      const uploaded = await request('/bundles', signal, { method: 'POST', headers: { 'content-type': 'application/zip', 'X-Asset-Sha256': bundle.sha256 }, body: bundle.bytes }, true)
+      committed = true; requireValue(uploaded.storageVerified === true && uploaded.sha256 === bundle.sha256 && uploaded.bytes === bundle.bytes.length, '候选包写入回执不一致')
+      const original = await bundleBytes(`/bundles/${bundle.sha256}`, bundle.sha256, signal)
+      requireValue(original.length === bundle.bytes.length && original.every((b, i) => b === bundle.bytes[i]), '候选包独立读回字节不一致')
+    }
+    const result = await request(expectedVersion === undefined ? '' : `/${encodeURIComponent(document.assetId)}`, signal, { method: expectedVersion === undefined ? 'POST' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ asset: document, ...(expectedVersion === undefined ? {} : { expectedVersion }), ...(bundle ? { bundleSha256: bundle.sha256 } : {}) }) }, true)
     committed = true; requireValue(result.storageVerified === true, '平台未确认资产登记持久化')
     const back = await getAssetVersion(document.assetId, document.version, signal)
-    requireValue(same(document, assetDocument(back)), '登记文档与主平台独立读回不一致'); await loadAssetBytes(back, signal); return back
+    requireValue(same(document, assetDocument(back)), '登记文档与主平台独立读回不一致'); await loadAssetBytes(back, signal)
+    if (expectedBundle) {
+      const p = back.productionBundle
+      requireValue(p && p.available && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => p[k as keyof AssetProductionBundle] === expectedBundle[k as keyof typeof expectedBundle]) && p.bytes === (expectedBundle.bytes instanceof Uint8Array ? expectedBundle.bytes.length : expectedBundle.bytes), '登记版本未绑定完整制作候选包')
+      const original = await loadProductionBundle(back, signal)
+      if (bundle) requireValue(original.length === bundle.bytes.length && original.every((b, i) => b === bundle.bytes[i]), '版本候选包独立读回字节不一致')
+    } else if (back.productionBundle) { requireValue(expectedVersion !== undefined, '新登记版本返回了未提交的候选包'); await loadProductionBundle(back, signal) }
+    return back
   } catch (e) {
     if (e instanceof AssetFailure && e.status >= 400 && !e.outcomeUnknown) throw e
     if (committed) throw new AssetFailure('写入后核对未完成，结果未知。请按资产编号、版本与摘要查询主平台，禁止自动重发', true)
