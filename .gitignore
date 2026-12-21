@@ -38,3 +38,13 @@ road_check.json
 services/platform-api/app/data/
 services/platform-api/data/
 backend/data/raw-sensor-archives/
+
+# 本地招标文本与启动脚本（不入库）
+_tender_doc_readable*.txt
+/start_*.bat
+
+# 前端构建产物与本地二进制副本（不入库，已跟踪文件不受影响）
+apps/sim-workstation/dist/
+apps/sim-workstation/public/backgrounds/factory-assembly.jpg
+apps/sim-workstation/public/backgrounds/factory-panorama.jpg
+apps/sim-workstation/public/models/concept-sedan/concept-sedan.glb

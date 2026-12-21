@@ -1,0 +1,4 @@
+fastapi==0.165.0
+uvicorn==0.34.0
+httpx>=0.27
+scenariogeneration==0.16.7
