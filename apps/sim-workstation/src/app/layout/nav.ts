@@ -49,6 +49,12 @@ const owner = new Map(PLATFORM_MODULES.flatMap(m => m.children.map(name => [name
 for (const n of ['simulation', 'closed-loop', 'sim-workstation']) owner.set(n, 'run')
 for (const n of ['vehicles', 'sensors', 'environments']) owner.set(n, 'resources')
 for (const n of ['test-plans', 'evaluation', 'metrics', 'evaluation-rules']) owner.set(n, 'results')
+for (const [name, group] of [
+  ['service-management', 'system'], ['service-scene-editor', 'prepare'],
+  ['service-simulation', 'run'], ['service-algorithm', 'algorithms'],
+  ['service-cloud', 'algorithms'], ['service-data', 'results'],
+  ['service-resources', 'system'],
+] as const) owner.set(name, group)
 export const DASHBOARD_NAV: AdminNavItem = {
   path: '/', name: 'dashboard', title: '仿真工作站', module: 'dashboard',
   platformModule: 'run', icon: 'monitor',

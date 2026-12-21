@@ -48,6 +48,7 @@ onMounted(() => {
       <AwButton variant="primary" data-testid="monitoring-refresh" :loading="store.loading" @click="refresh">刷新</AwButton>
       <label class="p16-auto"><input v-model="autoRefresh" type="checkbox" data-testid="monitoring-auto" />每 10 秒自动刷新</label>
       <span v-if="store.updatedAt" class="p16-hint">上次刷新：{{ updatedLabel }}</span>
+      <RouterLink class="service-console-link" to="/services/management">服务运行台</RouterLink>
       <span v-if="store.data" class="p16-live"><i />实时查询</span>
     </div>
 
@@ -118,6 +119,8 @@ onMounted(() => {
 .p16-auto { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--bench-muted); }
 .p16-auto input { accent-color: var(--aw-color-primary); }
 a { color: var(--aw-color-info); }
+.service-console-link { padding: 6px 11px; border-radius: 9px; background: var(--bench-accent-dim);
+  color: var(--aw-color-text-primary); font-size: 12.5px; font-weight: 650; }
 .p16-hint { color: var(--bench-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .p16-live { margin-left: auto; display: flex; align-items: center; gap: 7px; font: 11px var(--bench-mono);
   letter-spacing: .08em; color: var(--bench-muted); }
