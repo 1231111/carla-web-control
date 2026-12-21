@@ -1,0 +1,16 @@
+{
+  "contract": "aw-hil.scene-document/1",
+  "owner": "modules/scene-editor/api/app",
+  "files": {
+    "schemas.py": {
+      "sourceSha256": "30595a7641dc21b7924a4141a1fbffa55afd117afd58fa3f1435d56bcb7af4d2",
+      "platformFile": "authoring_schema_v1.py",
+      "publishedSha256": "df1c2be9f560ee7f43c24b6ce3c43ed842c24c1e975679c15c2133ce25fe1a35"
+    },
+    "documents.py": {
+      "sourceSha256": "5fb57a08d2fec4eccd1d41c9ebdf160d8f3bbf0054c1c0c9683d07c47a713d5a",
+      "platformFile": "authoring_document_v1.py",
+      "publishedSha256": "101d8cc2b25f228daf5f18b82899f5f5a1137e70003de2f456a292925bc0c797"
+    }
+  }
+}

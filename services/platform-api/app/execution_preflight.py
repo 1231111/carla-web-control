@@ -150,6 +150,10 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
             check(f"{key}_binding", binding.get(key) is not None,
                   f"retained immutable {key} binding" if binding.get(key) else f"original Run has no {key} binding; create a new Run to bind one")
     algorithm = (binding.get("algorithm") or {}).get("snapshot")
+    scene_snapshot = (binding.get("scene") or {}).get("snapshot") or {}
+    if (scene_snapshot.get("metadata") or {}).get("source") == "scene-editor-document/1":
+        check("authoring_execution", False,
+              "制作场景尚未通过受控导入和引擎回读，不得执行兼容投影代替完整编排")
     contract = (algorithm or {}).get("contract") or {}
     contract_types = {"number", "string", "boolean", "object", "array", "integer"}
     valid_contract = isinstance(contract, dict) and all(isinstance(contract.get(side), dict) and bool(contract[side])

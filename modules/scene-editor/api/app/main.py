@@ -11,6 +11,7 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 from . import pipeline, road_templates
+from .document_routes import create_document_router
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -21,6 +22,8 @@ _transport: httpx.AsyncBaseTransport | None = None
 
 def set_transport(t):  # test seam
     global _transport; _transport = t
+
+app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 
 @app.get("/health")
 async def health():

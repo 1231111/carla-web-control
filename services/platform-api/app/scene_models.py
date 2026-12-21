@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_serializer
 
 SCHEMA_VERSION = "1.0"
 
@@ -337,6 +337,16 @@ class SceneMetadata(BaseModel):
     createdBy: Optional[str] = None
     createdAt: Optional[str] = None
     source: Optional[str] = None
+    # Versioned authoring envelope, persisted by the ONE platform scene library.
+    # Absent on old snapshots: serialization must remain byte-shape compatible.
+    authoringDocument: Optional[dict[str, Any]] = None
+
+    @model_serializer(mode="wrap")
+    def serialize(self, handler):
+        value = handler(self)
+        if self.authoringDocument is None:
+            value.pop("authoringDocument", None)
+        return value
 
 
 class SceneSnapshot(BaseModel):
@@ -400,7 +410,7 @@ _SNAPSHOT_KEYS = {
 }
 _MAP_KEYS = {"mapId", "name"}
 _COORD_KEYS = {"type", "origin", "unit", "yawConvention"}
-_METADATA_KEYS = {"name", "description", "tags", "createdBy", "createdAt", "source"}
+_METADATA_KEYS = {"name", "description", "tags", "createdBy", "createdAt", "source", "authoringDocument"}
 _POSE_KEYS = {"x", "y", "z", "yaw"}
 _VEC3_KEYS = {"x", "y", "z"}
 _ROTATION_KEYS = {"roll", "pitch", "yaw"}
@@ -643,7 +653,24 @@ def validate_snapshot(data: Any) -> list[ValidationIssue]:
         return issues
     assert snap is not None
     # --- referential checks on the parsed snapshot ---
-    if snap.map.mapId not in KNOWN_MAP_IDS:
+    authored = False
+    if snap.metadata.source == "scene-editor-document/1" or snap.metadata.authoringDocument is not None:
+        # Local published contract snapshot: the service runs independently and
+        # never imports the editor source tree or trusts a client supplied hash.
+        from .authoring_document_v1 import read_document, to_snapshot
+        try:
+            document = read_document(data)
+            expected = SceneSnapshot.model_validate(to_snapshot(document, snap.sceneId)).model_dump(mode="json")
+            actual = snap.model_dump(mode="json")
+            # Platform timestamps/creator may be assigned by the single writer.
+            for key in ("createdBy", "createdAt"):
+                actual["metadata"][key] = expected["metadata"][key]
+            if actual != expected:
+                raise ValueError("平台快照与制作文档的完整投影不一致")
+            authored = True
+        except (ValueError, TypeError, KeyError) as exc:
+            issues.append(ValidationIssue(field="metadata.authoringDocument", message=str(exc)))
+    if snap.map.mapId not in KNOWN_MAP_IDS and not authored:
         issues.append(ValidationIssue(
             field="map.mapId", message=f"unknown map {snap.map.mapId}"))
     if snap.environment.weather not in WEATHERS:

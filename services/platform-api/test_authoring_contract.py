@@ -1,0 +1,255 @@
+"""The single scene writer rejects damaged envelopes and stale authoring writes."""
+from copy import deepcopy
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+import urllib.error
+import urllib.request
+
+from fastapi import HTTPException
+
+from app import main
+from app.authoring_access import check_authoring_fields, require_authoring_match
+from app.authoring_document_v1 import make_envelope, read_document, to_snapshot
+from app.authoring_schema_v1 import DOCUMENT_CONTRACT, SceneDocument
+from app.scene_models import SceneSnapshot, default_snapshot, validate_snapshot
+import test_execution_preflight as run_tests
+import test_scene_model as legacy_tests
+
+BASE, http = legacy_tests.BASE, legacy_tests.http
+
+
+def document():
+    return SceneDocument.model_validate({
+        "schemaVersion": DOCUMENT_CONTRACT, "name": "制作契约测试",
+        "road": {"source": "carla-map", "mapName": "Town03", "roadMu": 0.8},
+        "actors": [{"id": "ego", "name": "主车", "role": "ego", "kind": "vehicle",
+                    "assetId": "test-car", "assetVersion": 1, "blueprintId": "vehicle.test",
+                    "pose": {"x": 1, "y": 2, "yawDeg": 90}, "speedMps": 0}],
+        "environment": {"weather": "clear"}, "durationS": 60,
+        "provenance": {"source": "contract-fixture"}})
+
+
+class AuthoringContractTests(unittest.TestCase):
+    def test_old_serialization_does_not_gain_optional_metadata(self):
+        old = default_snapshot("test", "旧场景", "Town03", created_at="2026-12-01").model_dump(mode="json")
+        self.assertNotIn("authoringDocument", old["metadata"])
+        self.assertEqual(old, SceneSnapshot.model_validate(old).model_dump(mode="json"))
+
+    def test_envelope_survives_platform_expansion(self):
+        source = to_snapshot(document())
+        self.assertEqual([], validate_snapshot(source))
+        restored = SceneSnapshot.model_validate(source).model_dump(mode="json")
+        self.assertEqual(document(), read_document(restored))
+        self.assertEqual(source["metadata"]["authoringDocument"], restored["metadata"]["authoringDocument"])
+        self.assertEqual(90, restored["egoVehicle"]["pose"]["yaw"])
+
+    def test_tampering_and_projection_mismatch_are_rejected(self):
+        for target in ("hash", "pose", "static", "source", "schema"):
+            snap = to_snapshot(document())
+            if target == "hash": snap["metadata"]["authoringDocument"]["sha256"] = "0" * 64
+            if target == "pose": snap["egoVehicle"]["pose"]["yaw"] = 1
+            if target == "static": snap["obstacles"].append({"id": "fake", "kind": "box", "pose": {"x": 0, "y": 0}, "size": {"x": 1, "y": 1, "z": 1}})
+            if target == "source": snap["metadata"]["source"] = "workstation"
+            if target == "schema": snap["metadata"]["authoringDocument"]["document"]["schemaVersion"] = "unsupported"
+            self.assertTrue(validate_snapshot(snap), target)
+
+    def test_custom_road_requires_matching_verified_envelope(self):
+        raw = document().model_dump(mode="json", exclude_none=True)
+        raw["road"] = {"source": "opendrive", "fileSha256": "a" * 64,
+                       "sourceFileId": "a" * 64, "roadMu": 0.8}
+        snap = to_snapshot(SceneDocument.model_validate(raw))
+        self.assertEqual([], validate_snapshot(snap))
+        for value in ("OpenDRIVE/" + "b" * 64, "Town99"):
+            bad = deepcopy(snap)
+            bad["map"]["mapId"] = value
+            self.assertTrue(validate_snapshot(bad))
+        del snap["metadata"]["authoringDocument"]
+        self.assertTrue(validate_snapshot(snap))
+
+    def test_conditional_writer_checks_before_mutation(self):
+        snap = to_snapshot(document())
+        digest = make_envelope(document())["sha256"]
+        for condition, error in ((None, "428"), ('"' + "0" * 64 + '"', "412")):
+            with self.assertRaisesRegex(ValueError, error):
+                require_authoring_match(snap, condition)
+        require_authoring_match(snap, f'"{digest}"')
+        require_authoring_match({"metadata": {}}, None)
+        check_authoring_fields(snap, {"name": document().name})
+        with self.assertRaisesRegex(ValueError, "name"):
+            check_authoring_fields(snap, {"name": "错误的名称"})
+
+    def test_unhashed_optional_fields_cannot_override_authoring(self):
+        for field, value in (("massKg", 4999), ("wheelbaseM", 7.8)):
+            snap = to_snapshot(document())
+            snap["egoVehicle"]["dynamics"][field] = value
+            self.assertTrue(validate_snapshot(snap))
+        for field, value in (("snow", 1), ("roadState", "icy")):
+            snap = to_snapshot(document())
+            snap["environment"][field] = value
+            self.assertTrue(validate_snapshot(snap))
+        for field, value in (("map", {}), ("environment", {}), ("engine", "demo")):
+            with self.assertRaises(ValueError):
+                check_authoring_fields(to_snapshot(document()), {field: value})
+
+    def test_published_contract_matches_owner_source(self):
+        tool = Path(__file__).resolve().parents[2] / "modules/scene-editor/tools/publish-contract.py"
+        spec = importlib.util.spec_from_file_location("publish_scene_contract", tool)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.publish(check=True)
+
+
+class AuthoringWriterHttpTests(unittest.TestCase):
+    setUpClass = classmethod(legacy_tests.TestHttpScene.setUpClass.__func__)
+    tearDownClass = classmethod(legacy_tests.TestHttpScene.tearDownClass.__func__)
+
+    def write(self, method, path, value, digest=None, *, actor="admin"):
+        headers = {"Content-Type": "application/json"}
+        if actor is not None:
+            headers["X-AW-User"] = actor
+        if digest is not None:
+            headers["If-Match"] = f'"{digest}"'
+        request = urllib.request.Request(BASE + path, method=method, headers=headers,
+                                         data=json.dumps(value).encode())
+        try:
+            response = urllib.request.urlopen(request, timeout=10)
+        except urllib.error.HTTPError as exc:
+            response = exc
+        with response:
+            return response.status, json.loads(response.read())
+
+    def test_anonymous_writes_cannot_create_import_update_or_publish(self):
+        doc = document()
+        collection = "/api/v1/scenarios"
+        body = {"snapshot": to_snapshot(doc)}
+        status, response = self.write("POST", collection, body)
+        self.assertEqual(200, status, response)
+        sid = response["data"]["id"]
+        path = f"{collection}/{sid}"
+        digest = make_envelope(doc)["sha256"]
+        doc.durationS = 80
+        changed = {"snapshot": to_snapshot(doc, sid)}
+        before = {url: http("GET", url)[1]["data"] for url in (collection, path, path + "/versions")}
+        for method, url, value, condition in (
+            ("POST", collection, body, None),
+            ("POST", collection + "/import", body, None),
+            ("PUT", path, changed, digest),
+            ("PUT", path, {"status": "archived"}, None),
+            ("POST", path + "/versions", {}, digest),
+        ):
+            with self.subTest(method=method, url=url, fields=list(value)):
+                status, response = self.write(method, url, value, condition, actor=None)
+                self.assertEqual(401, status, response)
+                self.assertEqual(401, response["code"])
+                self.assertIn("用户身份", response["message"])
+        for url, original in before.items():
+            self.assertEqual(original, http("GET", url)[1]["data"], url)
+
+    def test_management_only_update_preserves_document_and_published_version(self):
+        status, response = self.write("POST", "/api/v1/scenarios", {"snapshot": to_snapshot(document())})
+        self.assertEqual(200, status, response)
+        original = response["data"]
+        path = f"/api/v1/scenarios/{original['id']}"
+        versions = http("GET", path + "/versions")[1]["data"]
+        status, response = self.write("PUT", path, {"status": "archived"})
+        self.assertEqual(200, status, response)
+        stored = http("GET", path)[1]["data"]
+        self.assertEqual("archived", stored["status"])
+        self.assertEqual(original["snapshot"], stored["snapshot"])
+        self.assertEqual(original["currentVersionId"], stored["currentVersionId"])
+        self.assertEqual(versions, http("GET", path + "/versions")[1]["data"])
+
+    def test_create_update_publish_readback_and_stale_rejection(self):
+        doc = document()
+        status, response = self.write("POST", "/api/v1/scenarios", {
+            "name": doc.name, "snapshot": to_snapshot(doc)})
+        self.assertEqual(200, status, response)
+        row = response["data"]
+        sid, v1 = row["id"], row["currentVersionId"]
+        digest = make_envelope(doc)["sha256"]
+        doc.durationS = 80
+        changed = {"snapshot": to_snapshot(doc, sid)}
+        self.assertEqual(428, self.write("PUT", f"/api/v1/scenarios/{sid}", changed)[0])
+        self.assertEqual(412, self.write("PUT", f"/api/v1/scenarios/{sid}", changed, "0" * 64)[0])
+        status, response = self.write("PUT", f"/api/v1/scenarios/{sid}", changed, digest)
+        self.assertEqual(200, status, response)
+        self.assertEqual(80, read_document(response["data"]["snapshot"]).durationS)
+        self.assertEqual(412, self.write("POST", f"/api/v1/scenarios/{sid}/versions", {}, digest)[0])
+        digest2 = make_envelope(doc)["sha256"]
+        status, response = self.write("POST", f"/api/v1/scenarios/{sid}/versions", {}, digest2)
+        self.assertEqual(200, status, response)
+        v2 = response["data"]["versionRecord"]["id"]
+        self.assertNotEqual(v1, v2)
+        self.assertEqual(60, read_document(http("GET", f"/api/v1/scenarios/{sid}/versions/{v1}")[1]["data"]["snapshot"]).durationS)
+        self.assertEqual(80, read_document(http("GET", f"/api/v1/scenarios/{sid}/versions/{v2}")[1]["data"]["snapshot"]).durationS)
+
+    def test_reject_name_mismatch_before_persist(self):
+        status, _ = self.write("POST", "/api/v1/scenarios", {"name": "不同名字", "snapshot": to_snapshot(document())})
+        self.assertEqual(400, status)
+
+    def test_snapshot_only_create_and_import_derive_authoritative_fields(self):
+        raw = document().model_dump(mode="json", exclude_none=True)
+        raw["road"] = {"source": "opendrive", "fileSha256": "c" * 64,
+                       "sourceFileId": "c" * 64, "roadMu": 0.4}
+        raw["environment"] = {"weather": "rain", "rain": 0.7}
+        doc = SceneDocument.model_validate(raw)
+        for path in ("/api/v1/scenarios", "/api/v1/scenarios/import"):
+            status, response = self.write("POST", path, {"snapshot": to_snapshot(doc)})
+            self.assertEqual(200, status, response)
+            record = response["data"]
+            self.assertEqual(doc.name, record["name"])
+            self.assertEqual(doc.road.map_id, record["map"]["mapId"])
+            self.assertEqual(0.4, record["environment"]["roadFriction"])
+            self.assertEqual(doc, read_document(record["snapshot"]))
+            status, _ = self.write("POST", path, {"name": "另一个名字", "snapshot": to_snapshot(doc)})
+            self.assertEqual(400, status)
+
+
+class AuthoringExecutionTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        # Existing isolated fixtures supply a published scene, a bound algorithm
+        # and a mock gateway. Keep the real snapshot and admission checks.
+        await run_tests.ExecutionPreflightTests.asyncSetUp(self)
+        self.addCleanup(self.stack.close)
+        self.stack.enter_context(patch.object(main, "gateway_execution_enabled", return_value=True))
+        self.stack.enter_context(patch.object(main.local_versions, "switching", return_value=False))
+        self.session["capabilities"]["runLifecycle"] = True
+        self.version["snapshot"] = self.scene["snapshot"] = to_snapshot(document(), self.scene["id"])
+        self.report = await self.manager.execution_preflight(self.cfg)
+        failed = [row["name"] for row in self.report["checks"] if row.get("gating", True) and not row["passed"]]
+        self.assertEqual(["authoring_execution"], failed, self.report["checks"])
+        self.assertFalse(self.report["executionReady"])
+
+    async def test_direct_run_without_mode_cannot_execute_compatibility_projection(self):
+        self.assertNotIn("mode", self.cfg)
+        with self.assertRaises(HTTPException) as rejected:
+            await self.manager.create_run(self.cfg)
+        self.assertEqual(409, rejected.exception.status_code)
+        self.assertIn("受控导入和引擎回读", rejected.exception.detail)
+        self.assertIsNone(self.manager.run_record)
+        self.gateway.execute_request.assert_not_called()
+
+    async def test_initialize_rechecks_an_existing_created_run_before_lease(self):
+        # Reconstruct the frozen record a previous writer could have retained.
+        binding = self.report["binding"]
+        snapshot = binding.pop("simulationSnapshot")
+        binding["simulationSnapshotHash"] = snapshot["sha256"]
+        requested = snapshot["components"]["execution"]["value"]["requested"]
+        record = self.manager._new_run_record(binding["scene"], {
+            **self.cfg, **requested, "dynamicsModel": "carla", "participants": None})
+        record.update(executionBinding=binding, simulationSnapshot=snapshot)
+        self.manager.run_record = record
+        before = deepcopy(record)
+        with self.assertRaises(HTTPException) as rejected:
+            await self.manager.gateway_action("initialize", record_id=record["id"])
+        self.assertEqual(409, rejected.exception.status_code)
+        self.assertIn("受控导入和引擎回读", rejected.exception.detail)
+        self.assertEqual(before, self.manager.run_record)
+        self.gateway.execute_request.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()

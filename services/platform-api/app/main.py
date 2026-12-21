@@ -57,6 +57,8 @@ from .scene_models import (
     default_snapshot, validate_snapshot,
 )
 from .native_scene_models import is_native, parse_scene_snapshot, validate_scene_snapshot
+from .authoring_access import (is_authored, require_authoring_match, check_authoring_fields,
+                               authoring_fields, require_explicit_author)
 from .storage import JsonFileScenarioStorage
 from .standard_scene_files import create_standard_scene_router
 from .replay_store import (
@@ -1505,6 +1507,8 @@ class EngineManager:
                 if sensor_rest:
                     hard.add("gateway_algorithm_sensors")
                 checks = {row["name"]: row["passed"] for row in report["checks"]}
+                if checks.get("authoring_execution") is False:
+                    raise HTTPException(409, "制作场景须先完成受控导入和引擎回读")
                 if not all(checks.get(key) is True for key in hard):
                     raise HTTPException(409, "gateway initialization preflight gates failed")
                 if emergency_stop.selected(algorithm):
@@ -2092,6 +2096,8 @@ class EngineManager:
                 self.run_record, "create a new run",
                 "stop the current run first (STOPPED/COMPLETED/FAILED)")
         report = await self.execution_preflight(cfg)
+        if any(row["name"] == "authoring_execution" and not row["passed"] for row in report["checks"]):
+            raise HTTPException(409, "制作场景须先完成受控导入和引擎回读")
         snapshot = report["binding"].pop("simulationSnapshot", None)
         expected = cfg.get("expectedSimulationSnapshotHash")
         if "mode" in cfg and expected is None:
@@ -2291,6 +2297,10 @@ async def create_scenario(request: Request, body: ScenarioCreate):
             road_friction=float(env.get("roadFriction", 0.8)),
             created_by="user", created_at=now,
         ).model_dump(mode="json")
+    try:
+        check_authoring_fields(snap, body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        return err(400, str(exc))
     # P16: code — explicit code is used as-is (validated unique above);
     # otherwise derive from the name and dedupe within the project.
     code = body.code.strip() if body.code else _unique_scenario_code(
@@ -2312,6 +2322,9 @@ async def create_scenario(request: Request, body: ScenarioCreate):
         "status": body.status or "active",
         "resourceIds": body.resourceIds or [],
     }
+    if is_authored(snap):
+        require_explicit_author(request)
+        sc.update(copy.deepcopy(authoring_fields(snap)))
     snap["metadata"]["name"] = sc["name"]
     scenarios[sc["id"]] = sc
     rec = _new_version_record(sc)
@@ -2486,6 +2499,13 @@ async def import_scenario(request: Request, body: dict):
         issues = validate_snapshot(snap)
         if issues:
             return err(400, "invalid legacy scene: " + "; ".join(f"{i.field}: {i.message}" for i in issues))
+    try:
+        check_authoring_fields(snap, inner)
+    except ValueError as exc:
+        return err(400, str(exc))
+    if is_authored(snap):
+        require_explicit_author(request)
+        sc.update(copy.deepcopy(authoring_fields(snap)))
     snap["sceneId"] = sc["id"]
     snap["metadata"]["name"] = sc["name"]
     sc["snapshot"] = snap
@@ -2568,6 +2588,21 @@ async def update_scenario(request: Request, scenario_id: str, body: ScenarioUpda
     sc = scenarios.get(scenario_id)
     if not sc:
         raise HTTPException(404, f"scenario {scenario_id} not found")
+    try:
+        if is_authored(sc.get("snapshot")):
+            require_explicit_author(request)
+        if any(getattr(body, key) is not None for key in ("snapshot", "name", "map", "environment", "engine")):
+            require_authoring_match(sc.get("snapshot"), request.headers.get("if-match") if request is not None else None)
+        if is_authored(sc.get("snapshot")) and body.snapshot is not None and not is_authored(body.snapshot):
+            return err(409, "不能通过旧编辑器移除制作文档，请在独立编辑器另存")
+        if not is_authored(sc.get("snapshot")) and is_authored(body.snapshot):
+            return err(409, "历史场景只读迁移，制作场景必须另存为新场景")
+        check_authoring_fields(body.snapshot or sc.get("snapshot"), body.model_dump(exclude_unset=True))
+    except ValueError as exc:
+        text = str(exc)
+        code, _, message = text.partition(":")
+        status = int(code) if code in ("412", "428") else 400
+        return err(status, message if code in ("412", "428") else text, status=status)
     if is_native(sc.get("snapshot")) and any(getattr(body, key) is not None for key in ("snapshot", "map", "environment", "engine")):
         return err(400, "native bind-existing scenes are captured records; the normalized editor cannot alter their source/world constraints")
     # P16: validate the new assignment (project move / code / status /
@@ -2617,6 +2652,8 @@ async def update_scenario(request: Request, scenario_id: str, body: ScenarioUpda
         val = getattr(body, key)
         if val is not None:
             sc[key] = val
+    if is_authored(sc.get("snapshot")):
+        sc.update(copy.deepcopy(authoring_fields(sc["snapshot"])))
     # P16: assignment fields (only the ones explicitly sent).
     # Empty-string projectId is the unassign sentinel ("" -> None).
     if body.projectId is not None:
@@ -2685,6 +2722,15 @@ async def publish_version(request: Request, scenario_id: str):
     sc = scenarios.get(scenario_id)
     if not sc:
         raise HTTPException(404, f"scenario {scenario_id} not found")
+    if is_authored(sc.get("snapshot")):
+        require_explicit_author(request)
+    try:
+        require_authoring_match(sc.get("snapshot"), request.headers.get("if-match") if request is not None else None)
+    except ValueError as exc:
+        text = str(exc)
+        code, _, message = text.partition(":")
+        status = int(code) if code in ("412", "428") else 400
+        return err(status, message if code in ("412", "428") else text, status=status)
     # P05: publishing validates the current snapshot first; an invalid
     # snapshot cannot be published. The new record is immutable.
     if sc.get("snapshot") is not None:

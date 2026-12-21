@@ -1,0 +1,225 @@
+test_bad_field_type_fails (test_management.TestAlgorithmContract.test_bad_field_type_fails) ... ok
+test_good_contract_passes (test_management.TestAlgorithmContract.test_good_contract_passes) ... ok
+test_protocol_none_is_not_connected (test_management.TestAlgorithmContract.test_protocol_none_is_not_connected) ... ok
+test_algorithm_register_and_health_check (test_management.TestHttpManagement.test_algorithm_register_and_health_check) ... ok
+test_audit_log_and_monitoring (test_management.TestHttpManagement.test_audit_log_and_monitoring) ... ok
+test_permissions (test_management.TestHttpManagement.test_permissions) ... ok
+test_plan_create_validation_and_delete_block (test_management.TestHttpManagement.test_plan_create_validation_and_delete_block) ... FAIL
+test_project_archive_blocks_new_scenarios_and_delete (test_management.TestHttpManagement.test_project_archive_blocks_new_scenarios_and_delete) ... ok
+test_project_crud_and_code_uniqueness (test_management.TestHttpManagement.test_project_crud_and_code_uniqueness) ... ok
+test_resource_export_import_and_reference_block (test_management.TestHttpManagement.test_resource_export_import_and_reference_block) ... ok
+test_resource_sensor_environment_validation (test_management.TestHttpManagement.test_resource_sensor_environment_validation) ... ok
+test_resource_vehicle_and_capabilities (test_management.TestHttpManagement.test_resource_vehicle_and_capabilities) ... ok
+test_scenario_code_uniqueness_within_project (test_management.TestHttpManagement.test_scenario_code_uniqueness_within_project) ... ok
+test_scenario_migration_and_filters (test_management.TestHttpManagement.test_scenario_migration_and_filters) ... ok
+test_scenario_unassign_with_empty_string_sentinel (test_management.TestHttpManagement.test_scenario_unassign_with_empty_string_sentinel) ... ok
+test_task_create_validation (test_management.TestHttpManagement.test_task_create_validation) ... ok
+test_task_submit_requires_native_initialization (test_management.TestHttpManagement.test_task_submit_requires_native_initialization) ... ok
+test_vehicle_profile_conflicts_and_atomic_update (test_management.TestHttpManagement.test_vehicle_profile_conflicts_and_atomic_update) ... ok
+test_vehicle_profile_permissions_and_export (test_management.TestHttpManagement.test_vehicle_profile_permissions_and_export) ... ok
+test_vehicle_profile_restart_validates_current_and_history (test_management.TestHttpManagement.test_vehicle_profile_restart_validates_current_and_history) ... ok
+test_vehicle_profile_upgrade_persist_failure_rolls_back (test_management.TestHttpManagement.test_vehicle_profile_upgrade_persist_failure_rolls_back) ... ok
+test_corrupt_file_skipped_in_list_rejected_on_load (test_management.TestManagementStore.test_corrupt_file_skipped_in_list_rejected_on_load) ... Skipping projects file bad.json: projects record is corrupt: bad
+ok
+test_save_load_list_delete (test_management.TestManagementStore.test_save_load_list_delete) ... ok
+test_sensor_and_environment (test_management.TestResourceValidation.test_sensor_and_environment) ... ok
+test_vehicle (test_management.TestResourceValidation.test_vehicle) ... ok
+test_assignment_validation (test_management.TestScenarioMigration.test_assignment_validation) ... ok
+test_derive_code (test_management.TestScenarioMigration.test_derive_code) ... ok
+test_migrate_adds_fields (test_management.TestScenarioMigration.test_migrate_adds_fields) ... ok
+test_derived_status_from_history (test_management.TestTaskAggregation.test_derived_status_from_history) ... ok
+test_execution_config_validation (test_management.TestTaskAggregation.test_execution_config_validation) ... ok
+test_plan_case_validation (test_management.TestTaskAggregation.test_plan_case_validation) ... ok
+test_unknown_run_is_incomplete_never_pass (test_management.TestTaskAggregation.test_unknown_run_is_incomplete_never_pass) ... ok
+test_contract_and_seed_draws (test_run_traffic.TrafficTests.test_contract_and_seed_draws) ... ok
+test_interrupt_and_partial_coverage (test_run_traffic.TrafficTests.test_interrupt_and_partial_coverage) ... ok
+test_publish_replay_and_evaluation (test_run_traffic.TrafficTests.test_publish_replay_and_evaluation) ... FAIL
+test_snapshot_rejects_rehashed_drift_and_mixed_plans (test_run_traffic.TrafficTests.test_snapshot_rejects_rehashed_drift_and_mixed_plans) ... ok
+test_tampering_is_not_silently_ignored (test_run_traffic.TrafficTests.test_tampering_is_not_silently_ignored) ... ok
+test_measured_zero_is_valid_and_distinct_from_missing (test_system_telemetry.EvaluationSystemTelemetryTests.test_measured_zero_is_valid_and_distinct_from_missing) ... FAIL
+test_non_callable_getloadavg_is_unsupported (test_system_telemetry.EvaluationSystemTelemetryTests.test_non_callable_getloadavg_is_unsupported) ... ok
+test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) ... 
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(nan, 1, 2)) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(inf, 1, 2)) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(-1, 1, 2)) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(True, 1, 2)) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=('0.5', 1, 2)) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(None, 1, 2)) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=()) ... FAIL
+  test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=None) ... FAIL
+test_os_exposes_probe_but_reports_unsupported (test_system_telemetry.EvaluationSystemTelemetryTests.test_os_exposes_probe_but_reports_unsupported) ... ok
+test_real_finite_load_is_normalized_without_overwriting_memory (test_system_telemetry.EvaluationSystemTelemetryTests.test_real_finite_load_is_normalized_without_overwriting_memory) ... FAIL
+test_transient_os_failure_is_unavailable_not_zero (test_system_telemetry.EvaluationSystemTelemetryTests.test_transient_os_failure_is_unavailable_not_zero) ... FAIL
+test_windows_missing_getloadavg_is_unsupported_not_error (test_system_telemetry.EvaluationSystemTelemetryTests.test_windows_missing_getloadavg_is_unsupported_not_error) ... ok
+
+======================================================================
+FAIL: test_plan_create_validation_and_delete_block (test_management.TestHttpManagement.test_plan_create_validation_and_delete_block)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_management.py", line 755, in test_plan_create_validation_and_delete_block
+    self.assertEqual(code, 200, plan)
+AssertionError: 400 != 200 : {'code': 400, 'message': 'cases[0].expected: must be an object', 'data': {}, 'traceId': '9a01c396-1779-42b9-81b3-7661222b3583'}
+
+======================================================================
+FAIL: test_publish_replay_and_evaluation (test_run_traffic.TrafficTests.test_publish_replay_and_evaluation)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_run_traffic.py", line 149, in test_publish_replay_and_evaluation
+    self.assertNotEqual(out["verdict"], "passed")
+AssertionError: 'passed' == 'passed'
+
+======================================================================
+FAIL: test_measured_zero_is_valid_and_distinct_from_missing (test_system_telemetry.EvaluationSystemTelemetryTests.test_measured_zero_is_valid_and_distinct_from_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 78, in test_measured_zero_is_valid_and_distinct_from_missing
+    self.assertEqual(sources["nodeInfo"]["load1Min"], 0)
+AssertionError: None != 0
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(nan, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(inf, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(-1, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(True, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=('0.5', 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=(None, 1, 2))
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=())
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_nonfinite_negative_and_malformed_load_do_not_leak_to_json (test_system_telemetry.EvaluationSystemTelemetryTests.test_nonfinite_negative_and_malformed_load_do_not_leak_to_json) (value=None)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 65, in test_nonfinite_negative_and_malformed_load_do_not_leak_to_json
+    self.assert_missing_cpu_keeps_memory(sources, "invalid")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'invalid'
+- unsupported
++ invalid
+
+
+======================================================================
+FAIL: test_real_finite_load_is_normalized_without_overwriting_memory (test_system_telemetry.EvaluationSystemTelemetryTests.test_real_finite_load_is_normalized_without_overwriting_memory)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 70, in test_real_finite_load_is_normalized_without_overwriting_memory
+    self.assertEqual(node["load1Min"], 2.346)
+AssertionError: None != 2.346
+
+======================================================================
+FAIL: test_transient_os_failure_is_unavailable_not_zero (test_system_telemetry.EvaluationSystemTelemetryTests.test_transient_os_failure_is_unavailable_not_zero)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\runners.py", line 118, in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\asyncio\base_events.py", line 691, in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 57, in test_transient_os_failure_is_unavailable_not_zero
+    self.assert_missing_cpu_keeps_memory(sources, "unavailable")
+  File "C:\Users\abc\AppData\Local\Temp\scene-stage1-platform-baseline\services\platform-api\test_system_telemetry.py", line 27, in assert_missing_cpu_keeps_memory
+    self.assertEqual(node["load1MinStatus"], status)
+AssertionError: 'unsupported' != 'unavailable'
+- unsupported
++ unavailable
+
+
+----------------------------------------------------------------------
+Ran 44 tests in 5.119s
+
+FAILED (failures=13)

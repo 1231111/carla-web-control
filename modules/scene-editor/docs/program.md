@@ -24,4 +24,6 @@
 
 所有阶段仅允许上述功能直接相关文件和 PRODUCT_SPEC.md、docs/progress.md、docs/assumptions.md、docs/requirements-matrix.md。新增准确文件列表在每阶段报告登记，超出预期先说明理由。运行工具和新大型二进制位于模块之外，不进 Git。已有受版本管理素材迁移保留 blob 和许可，不重复制造来源。
 
+阶段 1 兼容接线补登记：api/app/main.py；tools/publish-contract.py；contracts/platform-v1.manifest.json；主平台 app/authoring_schema_v1.py、authoring_document_v1.py、authoring_access.py、main.py、execution_preflight.py、scene_models.py；test_authoring_contract.py；release.json；根 .gitattributes。原因是平台须独立验证完整契约、持久化并原子拒绝过期写入，防止模块只能保存在档案而丢字段；运行入口禁止未接入编排被旧投影冒充执行。发布快照由唯一模块契约机械生成且逐摘要校验，人工不双写逻辑。未修改原生冻结/租约/动力学实现。
+
 生产验收始终 false，CARLA 1.0/UE5.8 与 0.9.16 的兼容分别取证。世界写者、租约、身份、代次、停止与清理规则继续生效。

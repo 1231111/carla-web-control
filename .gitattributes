@@ -8,3 +8,9 @@ docs/verification/cloud-fleet-2026-12-15/**/*.json -text whitespace=cr-at-eol
 *.glb binary
 *.onnx binary
 *.wasm binary
+
+# Published scene contracts use LF bytes in every independent release.
+services/platform-api/app/authoring_schema_v1.py text eol=lf
+services/platform-api/app/authoring_document_v1.py text eol=lf
+modules/scene-editor/contracts/platform-v1.manifest.json text eol=lf
+modules/scene-editor/docs/evidence/** -text
