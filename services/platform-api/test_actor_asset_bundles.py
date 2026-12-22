@@ -23,7 +23,7 @@ from test_actor_assets import asset, glb, asgi_request
 
 def sha(raw): return hashlib.sha256(raw).hexdigest()
 
-def candidate(raw=None, *, change=None):
+def candidate(raw=None, *, change=None,frame=None):
     preview = raw or glb()
     fbx = b'Kaydara FBX Binary  \0\x1a\0' + struct.pack('<I',7400) + b'contract-fixture'
     value = asset(sha(preview))
@@ -33,6 +33,10 @@ def candidate(raw=None, *, change=None):
         'dimensions':value['dimensions'],'collision':value['collision'],
         'license':value['license'],'mapping':{},'pbr':{},'engineVerified':False,'productionAccepted':False,
         'artifacts':{'preview':artifact('candidate.glb',preview),'fbx':artifact('candidate.fbx',fbx)}}
+    if frame is not None:
+        measured={'measuredBlender':[0,-1,0],'measuredGLB':[0,0,1]}
+        common.update(coordinateFrame=frame,frameChecks={'glb':measured,
+            'fbx':{**measured,'globalSettings':{'UpAxis':2,'UnitScaleFactor':100}}})
     manifest = json.dumps({**common,'schemaVersion':'aw-hil.blender-manifest/1'}).encode()
     report = {**deepcopy(common),'schemaVersion':'aw-hil.blender-report/1'}
     report['artifacts']['manifest'] = artifact('candidate.manifest.json',manifest)

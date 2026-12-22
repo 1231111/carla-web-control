@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import type { ActorAssetRecord } from './assetTypes'
+import type { RoadPreviewData } from './roads'
+import { SceneViewportController, type ViewActor, type ViewMode, type ViewStats, type PoseUpdate, type RouteUpdate, type SelectionBox } from './sceneViewport'
+
+const props = defineProps<{
+  actors: readonly ViewActor[]
+  assets: readonly ActorAssetRecord[]
+  road: RoadPreviewData | null
+  selectedIds: readonly string[]
+  readonly?: boolean
+}>()
+const emit = defineEmits<{
+  select: [ids: string[]]
+  poses: [updates: PoseUpdate[]]
+  route: [update: RouteUpdate]
+  error: [message: string]
+}>()
+const host = ref<HTMLDivElement>()
+const mode = ref<ViewMode>('move')
+const stats = shallowRef<ViewStats>()
+const selection = shallowRef<SelectionBox>()
+const failure = ref('')
+const toolbar = [
+  { mode: 'move', label: '移动', hint: '拖动对象移动，按住 Ctrl 或 Shift 多选' },
+  { mode: 'rotate', label: '航向', hint: '横向拖动对象调整航向' },
+  { mode: 'route', label: '路线', hint: '单击添加路线点，拖动调整，按 Shift 单击已有点删除' },
+  { mode: 'box', label: '框选', hint: '拖出选框，按住 Shift 追加选择' },
+] as const
+const note = computed(() => props.readonly && mode.value !== 'box' ? '只读 · 单击对象选择，拖动空白区域环视' : toolbar.find(t => t.mode === mode.value)?.hint)
+let viewport: SceneViewportController | undefined
+function cancel() { viewport?.cancel() }
+function focus(ids: readonly string[] = props.selectedIds) { viewport?.focus(ids) }
+function fit() { viewport?.fit() }
+function diagnostics() { return viewport?.diagnostics() }
+function report(message: string) { failure.value = message; if (message) emit('error', message) }
+function choose(tool: ViewMode) {
+  mode.value = tool
+  viewport?.setMode(tool, !!props.readonly)
+}
+function sync() {
+  viewport?.setActors(props.actors, props.assets)
+  viewport?.select(props.selectedIds)
+}
+watch([() => props.actors, () => props.assets], sync, { deep: true })
+watch(() => props.road, road => viewport?.setRoad(road))
+watch(() => props.readonly, () => choose('move'))
+watch(() => props.selectedIds, ids => viewport?.select(ids), { deep: true })
+onMounted(() => {
+  try {
+    viewport = new SceneViewportController(host.value!, {
+      select: ids => emit('select', ids),
+      poses: updates => emit('poses', updates),
+      route: update => emit('route', update),
+      box: value => { selection.value = value },
+      error: report,
+      stats: value => { stats.value = value },
+    })
+    choose('move')
+    viewport.setRoad(props.road)
+    sync()
+  } catch (error) {
+    viewport?.dispose()
+    viewport = undefined
+    report(error instanceof Error ? error.message : '三维视口初始化失败')
+  }
+})
+onBeforeUnmount(() => { viewport?.dispose(); viewport = undefined })
+defineExpose({ focus, fit, diagnostics, cancel })
+</script>
+
+<template>
+  <section class="scene-viewport" data-testid="scene-viewport" :data-stats="JSON.stringify(stats)">
+    <div ref="host" class="drawing" />
+    <div class="toolbar" role="group" aria-label="视口工具">
+      <button v-for="tool in toolbar" :key="tool.mode" type="button"
+        :aria-pressed="mode === tool.mode" :disabled="readonly && tool.mode !== 'box'"
+        :title="tool.hint" :data-testid="'viewport-' + tool.mode" @click="choose(tool.mode)">{{ tool.label }}</button>
+      <button type="button" data-testid="viewport-focus" :disabled="!selectedIds.length" @click="focus()">聚焦</button>
+      <button type="button" data-testid="viewport-fit" @click="fit">全景</button>
+    </div>
+    <div v-if="selection" class="selection" :style="{left: selection.x+'px', top: selection.y+'px', width: selection.width+'px', height: selection.height+'px'}" />
+    <div class="status"><span>{{ failure || note }}</span><span v-if="stats">{{ stats.pendingCount ? '核验中 ' + stats.pendingCount + ' · ' : '' }}可见 {{ stats.visibleCount }} / {{ actors.length }} · {{ stats.fps.toFixed(1) }} FPS</span></div>
+  </section>
+</template>
+
+<style scoped>
+.scene-viewport{height:100%;width:100%;min-height:0;position:relative;overflow:hidden;background:#101926;color:#e2e8f0;font:12px/1.5 system-ui,sans-serif}
+.drawing{position:absolute;inset:0}.drawing :deep(canvas){display:block;width:100%;height:100%;touch-action:none;outline:none}
+.toolbar{display:flex;position:absolute;top:87px;right:14px;padding:7px;gap:4px;background:#10212bdd;border:1px solid #334155;border-radius:10px;max-width:96%;flex-wrap:wrap;justify-content:center}
+.toolbar button{color:inherit;font:inherit;white-space:nowrap;background:none;border:none;border-radius:4px;cursor:pointer;padding:5px 9px}
+.toolbar button:hover:enabled{background:#26374e}.toolbar button[aria-pressed=true]:enabled{background:#215ab6;color:white}.toolbar button:disabled{opacity:.45;cursor:default}
+.status{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;justify-content:space-between;gap:16px;background:#10212be0;padding:6px 12px;border-radius:7px;max-width:calc(100% - 40px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.status span:last-child{white-space:nowrap}.selection{pointer-events:none;box-sizing:border-box;position:absolute;background:#3b82f62b;border:1px solid #60a5fa}
+@media(max-width:1130px){.toolbar{top:142px}.status{left:auto;right:14px;transform:none;max-width:calc(100% - 320px)}}
+@media(max-width:760px){.toolbar{right:8px;top:181px;padding:2px;gap:2px;max-width:calc(100% - 220px)}.toolbar button{padding:2px 4px;font-size:11px}.status{right:8px;max-width:calc(100% - 228px);gap:4px;font-size:10px;flex-wrap:wrap}}
+</style>

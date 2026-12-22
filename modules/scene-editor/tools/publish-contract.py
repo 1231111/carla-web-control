@@ -15,6 +15,8 @@ ROOT = MODULE.parents[1]
 FILES = {
     "schemas.py": "authoring_schema_v1.py",
     "documents.py": "authoring_document_v1.py",
+    "asset_frames.py": "actor_asset_frames.py",
+    "road_material_binding.py": "authoring_road_material_binding.py",
 }
 BANNER = "# Published aw-hil.scene-document/1 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
 

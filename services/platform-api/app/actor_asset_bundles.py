@@ -104,6 +104,8 @@ def validate_bundle(raw: bytes) -> dict:
             'manifestSha256':manifest_digest,'profileSha256':report['profileSha256'],
             'sourceSha256':report['sourceSha256'],'kind':report['kind'],
             'license':{k:report['license'][k] for k in ('name','reference')},
+            'coordinateFrame':report.get('coordinateFrame'),
+            'frameChecks':report.get('frameChecks'),
             'dimensions':Dimensions.model_validate(report['dimensions']).model_dump(mode='json'),
             'collision':Collision.model_validate(report['collision']).model_dump(mode='json')}
 

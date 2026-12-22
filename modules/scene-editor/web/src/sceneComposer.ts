@@ -1,23 +1,301 @@
-import type { ActorAssetRecord } from './assetTypes'
-import type { RoadReference } from './roads'
+/** Pure editable draft, explicit commands and bounded reversible transactions. */
+import { validateFrameDeclaration, type ActorAssetRecord } from './assetTypes'
+import { SCENE_CONTRACT, SCENE_COORDINATES, cloneSceneValue, normalizeActor, normalizeSceneDocument, sameSceneValue,
+  type ActorRole, type JsonValue, type SceneActor, type SceneDocument, type SceneDraft, type SceneEnvironment,
+  type ScenePoint, type ScenePose, type SceneProvenance, type SceneRoadReference, type SceneBehavior } from './sceneDocument'
+export * from './sceneDocument'
+export { readDocument, postDocument } from './sceneDocumentApi'
 
-export type SceneActor = { id:string; role:'ego'|'traffic'|'static'; kind:ActorAssetRecord['kind']; name:string; assetId:string; assetVersion:number; blueprintId:string; pose:{x:number;y:number;z:number;yawDeg:number}; speedMps:number; route:{x:number;y:number;z:number}[]; behaviors:any[] }
-export type SceneDocument = { schemaVersion:'aw-hil.scene-document/1'; name:string; description?:string; coordinateSystem:{type:'ENU';unit:'m';yawConvention:'ccw-from-east';yawUnit:'deg';speedUnit:'m/s';timeUnit:'s'}; road:RoadReference; actors:SceneActor[]; environment:any; durationS:number; provenance:any }
-export type ComposerState = { name:string; description:string; road:RoadReference|null; actors:SceneActor[]; environment:any; durationS:number; selectedIds:string[]; undo:SceneDocument[]; redo:SceneDocument[] }
-const units={type:'ENU' as const,unit:'m' as const,yawConvention:'ccw-from-east' as const,yawUnit:'deg' as const,speedUnit:'m/s' as const,timeUnit:'s' as const}
-const clone=<T,>(v:T):T=>JSON.parse(JSON.stringify(v))
-export function createComposerState():ComposerState{return{name:'未命名真实场景',description:'',road:null,actors:[],environment:{weather:'clear',roadState:'dry'},durationS:60,selectedIds:[],undo:[],redo:[]}}
-export function snapshot(s:ComposerState):SceneDocument{if(!s.road)throw new Error('未绑定已校验道路原件');if(!s.actors.some(a=>a.role==='ego'))throw new Error('必须先登记一辆主车');return{schemaVersion:'aw-hil.scene-document/1',name:s.name,...(s.description?{description:s.description}:{}),coordinateSystem:units,road:clone(s.road),actors:clone(s.actors),environment:clone(s.environment),durationS:s.durationS,provenance:{source:'scene-editor-composer',tool:'web',toolVersion:'1'}}}
-function commit(s:ComposerState){try{s.undo.push(snapshot(s))}catch{s.undo.push({schemaVersion:'aw-hil.scene-document/1',name:s.name,coordinateSystem:units,road:s.road as any,actors:clone(s.actors),environment:clone(s.environment),durationS:s.durationS,provenance:{source:'scene-editor-composer'}})}s.redo=[]}
-export function addActor(s:ComposerState,asset:ActorAssetRecord,role:'ego'|'traffic'|'static',at={x:0,y:0,z:0}){if(role==='ego'&&s.actors.some(a=>a.role==='ego'))throw new Error('场景只能有一辆主车');if(role==='static'&&!['traffic-light','obstacle'].includes(asset.kind))throw new Error('静态角色必须使用交通灯或障碍物资产');if(role!=='static'&&['traffic-light','obstacle'].includes(asset.kind))throw new Error('交通灯和障碍物必须使用静态角色');commit(s);const actor={id:`actor-${Date.now()}-${s.actors.length}`,role,kind:asset.kind,name:asset.name,assetId:asset.assetId,assetVersion:asset.version,blueprintId:asset.blueprintId,pose:{...at,yawDeg:0},speedMps:0,route:[],behaviors:[]};s.actors.push(actor);s.selectedIds=[actor.id];return actor}
-export function updateActor(s:ComposerState,id:string,patch:Partial<SceneActor>){const a=s.actors.find(x=>x.id===id);if(!a)throw new Error('对象不存在');commit(s);Object.assign(a,clone(patch))}
-export function removeActors(s:ComposerState,ids:string[]){if(s.actors.some(a=>ids.includes(a.id)&&a.role==='ego'))throw new Error('主车不能删除');commit(s);s.actors=s.actors.filter(a=>!ids.includes(a.id));s.selectedIds=[]}
-export function copyActors(s:ComposerState,ids:string[]){const rows=s.actors.filter(a=>ids.includes(a.id));if(rows.some(a=>a.role==='ego'))throw new Error('主车不能复制');commit(s);const copies=rows.map((a,i)=>({...clone(a),id:`actor-${Date.now()}-copy-${s.actors.length+i}`,pose:{...a.pose,x:a.pose.x+2,y:a.pose.y+2}}));s.actors.push(...copies);s.selectedIds=copies.map(a=>a.id)}
-export function alignActors(s:ComposerState,axis:'x'|'y'){const rows=s.actors.filter(a=>s.selectedIds.includes(a.id));if(rows.length<2)return;commit(s);const value=rows[0].pose[axis];rows.slice(1).forEach(a=>a.pose[axis]=value)}
-function historySnapshot(s:ComposerState):SceneDocument{return{schemaVersion:'aw-hil.scene-document/1',name:s.name,description:s.description,coordinateSystem:units,road:clone(s.road) as any,actors:clone(s.actors),environment:clone(s.environment),durationS:s.durationS,provenance:{source:'scene-editor-composer'}}}
-export function undo(s:ComposerState){const p=s.undo.pop();if(!p)return;s.redo.push(historySnapshot(s));Object.assign(s,{name:p.name,description:p.description||'',road:clone(p.road),actors:clone(p.actors),environment:clone(p.environment),durationS:p.durationS,selectedIds:[]})}
-export function redo(s:ComposerState){const p=s.redo.pop();if(!p)return;s.undo.push(historySnapshot(s));Object.assign(s,{name:p.name,description:p.description||'',road:clone(p.road),actors:clone(p.actors),environment:clone(p.environment),durationS:p.durationS,selectedIds:[]})}
-export function validateComposer(s:ComposerState){const i:string[]=[];if(!s.road)i.push('未绑定道路');if(!s.actors.some(a=>a.role==='ego'))i.push('缺少主车');if(s.actors.filter(a=>a.role==='ego').length>1)i.push('主车重复');if(!Number.isFinite(s.durationS)||s.durationS<=0)i.push('时长必须大于零');const ids=new Set();for(const a of s.actors){if(ids.has(a.id))i.push('对象编号重复');ids.add(a.id);if(!Number.isFinite(a.pose.yawDeg)||a.pose.yawDeg<-180||a.pose.yawDeg>180)i.push(`${a.name}航向无效`);if(a.kind==='pedestrian'&&a.speedMps>3)i.push(`${a.name}速度超过行人上限`);if(a.route.length===1)i.push(`${a.name}路线至少需要两个点`)}return i}
-export function restoreDocument(s:ComposerState,document:SceneDocument){if(document.schemaVersion!=='aw-hil.scene-document/1')throw new Error('不支持的制作文档版本');Object.assign(s,{name:document.name,description:document.description||'',road:clone(document.road),actors:clone(document.actors),environment:clone(document.environment),durationS:document.durationS,selectedIds:[],undo:[],redo:[]})}
-export async function readDocument(id:string,signal?:AbortSignal){const r=await fetch('/api/v1/scene-editor/documents/'+encodeURIComponent(id),{credentials:'same-origin',signal});const b=await r.json();if(!r.ok||b.code!==0)throw new Error(b.message||'读取场景失败');if(b.data?.readOnly&&!b.data?.document)throw new Error('历史或原生场景仅可只读迁移，请保留原始档案后另存');if(!b.data?.document)throw new Error('场景缺少完整制作文档');return b.data}
-export async function postDocument(document:SceneDocument,signal?:AbortSignal){const r=await fetch('/api/v1/scene-editor/documents',{method:'POST',headers:{'content-type':'application/json'},credentials:'same-origin',signal,body:JSON.stringify({document})});const b=await r.json();if(!r.ok||b.code!==0)throw new Error(b.message||'场景保存失败');const data=b.data;if(!data?.storageVerified||!data.scenarioId||!data.sha256||!data.document)throw new Error('主平台写入回执未确认');const read=await fetch('/api/v1/scene-editor/documents/'+encodeURIComponent(data.scenarioId),{credentials:'same-origin',signal});const back=await read.json();if(!read.ok||back.code!==0||back.data?.sha256!==data.sha256||JSON.stringify(back.data?.document)!==JSON.stringify(data.document))throw new Error('主平台独立读回与写入目标不一致');return data}
+export type SceneFields = Partial<Pick<SceneDraft, 'name' | 'description' | 'environment' | 'durationS' | 'provenance'>>
+export type ComposerMode = 'new' | 'draft' | 'history' | 'legacy' | 'native' | 'migration'
+export interface MigrationActorDraft {
+  id: string; name?: string; role: ActorRole; kind?: SceneActor['kind']; blueprintId?: string
+  pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]; behaviorsResolved: boolean
+  assetId?: string; assetVersion?: number; legacyBehavior: JsonValue; legacyTrigger: JsonValue
+}
+export interface MigrationDraft {
+  name?: string; description?: string; environment?: SceneEnvironment; durationS?: number; road?: SceneRoadReference | null
+  provenance: SceneProvenance; actors: MigrationActorDraft[]; sourceRoad: JsonValue
+}
+export interface ComposerSession {
+  mode: ComposerMode; readOnly: boolean; status: 'idle' | 'loading' | 'validating' | 'saving' | 'saved' | 'unknown' | 'conflict' | 'error'
+  scenarioId?: string; versionId?: string; baseSha256?: string; warnings: string[]; dirty: boolean
+  savedDocument?: SceneDocument; originalSnapshot?: JsonValue; migrationDraft?: MigrationDraft; historyTruncated?: boolean
+}
+export interface HistoryEntry { before: SceneDraft; after: SceneDraft; selectedBefore: string[]; selectedAfter: string[]; bytes: number; label: string; migrationBefore?: MigrationDraft; migrationAfter?: MigrationDraft }
+export interface ComposerState extends SceneDraft { selectedIds: string[]; undo: HistoryEntry[]; redo: HistoryEntry[]; revision: number; session: ComposerSession }
+export type ComposerCommand =
+  | { type: 'scene.update'; patch: SceneFields }
+  | { type: 'scene.edit'; fields?: SceneFields; road?: SceneRoadReference | null }
+  | { type: 'road.bind'; road: SceneRoadReference | null }
+  | { type: 'actors.add'; actors: SceneActor[]; asset: ActorAssetRecord }
+  | { type: 'actors.update'; updates: { id: string; patch: Partial<SceneActor> }[] }
+  | { type: 'actors.move'; poses: { id: string; pose: ScenePose }[] }
+  | { type: 'actors.remove'; ids: string[] }
+  | { type: 'actors.copy'; ids: string[]; offset?: ScenePoint }
+  | { type: 'actors.align'; ids?: string[]; axis: 'x' | 'y' | 'z' }
+  | { type: 'actor.route'; id: string; route: ScenePoint[] }
+  | { type: 'actor.behaviors'; id: string; behaviors: SceneBehavior[] }
+  | { type: 'actor.asset'; id: string; asset: ActorAssetRecord }
+  | { type: 'migration.fields'; patch: MigrationFields }
+  | { type: 'migration.actor'; id: string; patch: MigrationActorFields }
+  | { type: 'migration.asset'; id: string; asset: ActorAssetRecord }
+export type MigrationFields = Partial<Pick<MigrationDraft, 'name' | 'description' | 'environment' | 'durationS' | 'road'>>
+export type MigrationActorFields = Partial<Pick<MigrationActorDraft, 'name' | 'pose' | 'speedMps' | 'route' | 'behaviors' | 'behaviorsResolved'>>
+const MAX_HISTORY_ENTRIES = 128, MAX_HISTORY_BYTES = 32 * 1024 * 1024, MAX_DRAFT_BYTES = 4 * 1024 * 1024
+function freshDraft(): SceneDraft {
+  return { schemaVersion: SCENE_CONTRACT, name: '未命名真实场景', coordinateSystem: cloneSceneValue(SCENE_COORDINATES),
+    road: null, actors: [], environment: { weather: 'clear', roadState: 'dry' }, durationS: 60,
+    provenance: { source: 'scene-editor-composer', tool: 'web', toolVersion: '1' } }
+}
+function freshSession(): ComposerSession { return { mode: 'new', readOnly: false, status: 'idle', warnings: [], dirty: false } }
+function noPendingWrite(state: ComposerState) { if (['saving', 'validating'].includes(state.session.status)) throw new Error('场景写入尚未确认，请先等待并核对结果') }
+export function createComposerState(): ComposerState { return { ...freshDraft(), selectedIds: [], undo: [], redo: [], revision: 0, session: freshSession() } }
+export function resetComposer(state: ComposerState) {
+  noPendingWrite(state)
+  assignDraft(state, freshDraft()); state.selectedIds = []; state.undo = []; state.redo = []; state.session = freshSession(); state.revision++
+}
+export function composerDraft(state: ComposerState): SceneDraft {
+  return cloneSceneValue({ schemaVersion: state.schemaVersion, name: state.name,
+    ...(state.description === undefined ? {} : { description: state.description }), coordinateSystem: state.coordinateSystem,
+    road: state.road, actors: state.actors, environment: state.environment, durationS: state.durationS, provenance: state.provenance })
+}
+function assignDraft(state: ComposerState, draft: SceneDraft) {
+  const copy = cloneSceneValue(draft)
+  if (copy.description === undefined) delete state.description
+  Object.assign(state, copy)
+}
+function editable(state: ComposerState) { if (state.session.readOnly) throw new Error('历史或原生档案只读，请显式解析后另存为新场景') }
+function dirty(state: ComposerState) { state.session.dirty = !sameSceneValue(composerDraft(state), state.session.savedDocument || freshDraft()) }
+function actor(draft: SceneDraft, id: string) {
+  const value = draft.actors.find(row => row.id === id)
+  if (!value) throw new Error('对象不存在：' + id)
+  return value
+}
+function uniqueIds(draft: SceneDraft) {
+  const ids = new Set(draft.actors.map(row => row.id))
+  if (ids.size !== draft.actors.length) throw new Error('对象编号重复')
+  if (draft.actors.filter(row => row.role === 'ego').length > 1) throw new Error('场景只能有一辆主车')
+  for (const row of draft.actors) {
+    if (row.role === 'ego' && row.kind !== 'vehicle') throw new Error('主车必须使用车辆资产')
+    if ((row.role === 'static') !== ['traffic-light', 'obstacle'].includes(row.kind)) throw new Error('静态角色仅用于交通灯或障碍物')
+    for (const behavior of row.behaviors) for (const target of [behavior.targetId, behavior.trigger.targetId]) {
+      if (target !== undefined && (target === row.id || !ids.has(target))) throw new Error(`${row.name}的行为引用自身或不存在的对象`)
+    }
+  }
+}
+function newId(draft: SceneDraft) {
+  if (!globalThis.crypto?.randomUUID) throw new Error('创建对象需要安全上下文中的唯一编号能力')
+  const id = 'actor-' + crypto.randomUUID()
+  if (draft.actors.some(row => row.id === id)) throw new Error('对象编号冲突，请重试本地创建')
+  return id
+}
+function checkedAsset(asset: ActorAssetRecord) {
+  if (asset.available !== true || asset.status === 'retired') throw new Error('资产原件不可用或已退役')
+  if (asset.placementReady === false) throw new Error(asset.frameError || '资产坐标或制作证据尚未通过摆放核验')
+  if (asset.productionBundle && asset.productionBundle.available !== true) throw new Error('资产制作包缺失或未通过核验')
+  validateFrameDeclaration(asset.frameDeclaration, asset.source.sha256)
+}
+function patchActor(draft: SceneDraft, id: string, patch: Partial<SceneActor>) {
+  const current = actor(draft, id)
+  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId'] as const) {
+    if (patch[key] !== undefined && patch[key] !== current[key]) throw new Error('资产身份与角色不能通过普通属性修改，请显式换绑已审核资产')
+  }
+  Object.assign(current, cloneSceneValue(patch))
+}
+function apply(draft: SceneDraft, selected: string[], command: ComposerCommand): string[] {
+  switch (command.type) {
+    case 'scene.update': Object.assign(draft, cloneSceneValue(command.patch)); return selected
+    case 'scene.edit':
+      if (command.fields) Object.assign(draft, cloneSceneValue(command.fields))
+      if (Object.prototype.hasOwnProperty.call(command, 'road')) draft.road = cloneSceneValue(command.road ?? null)
+      return selected
+    case 'road.bind': draft.road = cloneSceneValue(command.road); return selected
+    case 'actors.add':
+      checkedAsset(command.asset)
+      for (const row of command.actors) if (row.assetId !== command.asset.assetId || row.assetVersion !== command.asset.version || row.kind !== command.asset.kind || row.blueprintId !== command.asset.blueprintId)
+        throw new Error('新对象与已审核资产身份不一致')
+      draft.actors.push(...command.actors.map(row => normalizeActor(row))); return command.actors.map(row => row.id)
+    case 'actors.update': for (const update of command.updates) patchActor(draft, update.id, update.patch); return selected
+    case 'actors.move': for (const update of command.poses) actor(draft, update.id).pose = cloneSceneValue(update.pose); return selected
+    case 'actor.route': actor(draft, command.id).route = cloneSceneValue(command.route); return selected
+    case 'actor.behaviors': actor(draft, command.id).behaviors = cloneSceneValue(command.behaviors); return selected
+    case 'actor.asset': {
+      checkedAsset(command.asset)
+      const old = actor(draft, command.id), asset = command.asset
+      const replacement = normalizeActor({ ...old, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId })
+      Object.assign(old, replacement); return selected
+    }
+    case 'actors.remove': {
+      if (draft.actors.some(row => command.ids.includes(row.id) && row.role === 'ego')) throw new Error('主车不能删除')
+      const removed = new Set(command.ids)
+      for (const row of draft.actors.filter(item => !removed.has(item.id))) for (const behavior of row.behaviors) {
+        if ([behavior.targetId, behavior.trigger.targetId].some(target => target !== undefined && removed.has(target)))
+          throw new Error(`对象被${row.name}的行为引用，请先解除引用后删除`)
+      }
+      draft.actors = draft.actors.filter(row => !removed.has(row.id)); return selected.filter(id => !removed.has(id))
+    }
+    case 'actors.copy': {
+      const rows = draft.actors.filter(row => command.ids.includes(row.id))
+      if (rows.some(row => row.role === 'ego')) throw new Error('主车不能复制')
+      const mapping = new Map<string, string>(), offset = command.offset || { x: 2, y: 2, z: 0 }
+      for (const row of rows) mapping.set(row.id, newId(draft))
+      const copies = rows.map(row => {
+        const value = cloneSceneValue(row), id = mapping.get(row.id)
+        if (!id) throw new Error('复制对象编号未生成')
+        value.id = id; value.pose = { ...value.pose, x: value.pose.x + offset.x, y: value.pose.y + offset.y, z: value.pose.z + offset.z }
+        for (const behavior of value.behaviors) {
+          if (behavior.targetId && mapping.has(behavior.targetId)) behavior.targetId = mapping.get(behavior.targetId)
+          if (behavior.trigger.targetId && mapping.has(behavior.trigger.targetId)) behavior.trigger.targetId = mapping.get(behavior.trigger.targetId)
+        }
+        return value
+      })
+      draft.actors.push(...copies); return copies.map(row => row.id)
+    }
+    case 'actors.align': {
+      const rows = draft.actors.filter(row => (command.ids || selected).includes(row.id))
+      if (rows.length > 1) for (const row of rows.slice(1)) row.pose[command.axis] = rows[0]!.pose[command.axis]
+      return selected
+    }
+    case 'migration.fields': case 'migration.actor': case 'migration.asset': return selected
+  }
+}
+function projectedMigration(migration: MigrationDraft): SceneDraft {
+  const draft = freshDraft(); draft.name = migration.name ?? ''; delete draft.description
+  if (migration.description !== undefined) draft.description = migration.description
+  draft.road = cloneSceneValue(migration.road ?? null); draft.provenance = cloneSceneValue(migration.provenance)
+  // Missing values remain visibly incomplete, never valid save defaults.
+  draft.durationS = migration.durationS ?? Number.NaN
+  draft.environment = migration.environment ? cloneSceneValue(migration.environment) : { weather: 'clear' }
+  draft.actors = migration.actors.filter(row => row.assetId !== undefined && row.assetVersion !== undefined && row.kind !== undefined && row.blueprintId !== undefined).map(row => ({
+    id: row.id, name: row.name ?? '', role: row.role, kind: row.kind!, blueprintId: row.blueprintId!, assetId: row.assetId!, assetVersion: row.assetVersion!,
+    pose: cloneSceneValue(row.pose), speedMps: row.speedMps, route: cloneSceneValue(row.route), behaviors: cloneSceneValue(row.behaviors) }))
+  return draft
+}
+function applyMigration(migration: MigrationDraft, command: ComposerCommand) {
+  const get = (id: string) => { const row = migration.actors.find(item => item.id === id); if (!row) throw new Error('迁移对象不存在'); return row }
+  switch (command.type) {
+    case 'migration.fields': Object.assign(migration, cloneSceneValue(command.patch)); return
+    case 'migration.actor': Object.assign(get(command.id), cloneSceneValue(command.patch)); return
+    case 'migration.asset': {
+      checkedAsset(command.asset); const row = get(command.id), asset = command.asset
+      normalizeActor({ id: row.id, role: row.role, name: row.name || asset.name, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version,
+        blueprintId: asset.blueprintId, pose: row.pose, speedMps: row.speedMps, route: row.route, behaviors: row.behaviors })
+      Object.assign(row, { name: row.name || asset.name, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId }); return
+    }
+    case 'actors.move': for (const item of command.poses) get(item.id).pose = cloneSceneValue(item.pose); return
+    case 'actor.route': get(command.id).route = cloneSceneValue(command.route); return
+    case 'actor.behaviors': get(command.id).behaviors = cloneSceneValue(command.behaviors); return
+    default: throw new Error('解析副本请使用专用迁移命令，完成核对后再普通编辑')
+  }
+}
+export function executeCommand(state: ComposerState, command: ComposerCommand) {
+  editable(state)
+  const before = composerDraft(state), after = cloneSceneValue(before), selectedBefore = [...state.selectedIds]
+  const migrationBefore = state.session.mode === 'migration' ? cloneSceneValue(state.session.migrationDraft) : undefined
+  let migrationAfter: MigrationDraft | undefined, selectedAfter: string[]
+  if (migrationBefore) {
+    migrationAfter = cloneSceneValue(migrationBefore); applyMigration(migrationAfter, command)
+    const projected = projectedMigration(migrationAfter)
+    if (projected.description === undefined) delete after.description
+    Object.assign(after, projected); selectedAfter = selectedBefore
+  } else {
+    if (command.type.startsWith('migration.')) throw new Error('请先显式开始旧场景解析')
+    selectedAfter = apply(after, selectedBefore, command); uniqueIds(after)
+  }
+  const size = new TextEncoder().encode(JSON.stringify(after)).length
+  if (size > MAX_DRAFT_BYTES) throw new Error('场景草稿超过4 MiB，不能继续扩展当前文档')
+  if (sameSceneValue(before, after) && sameSceneValue(migrationBefore, migrationAfter)) { state.selectedIds = [...selectedAfter]; return }
+  const entry: HistoryEntry = { before, after, selectedBefore, selectedAfter, bytes: size + new TextEncoder().encode(JSON.stringify(before)).length, label: command.type,
+    ...(migrationBefore && migrationAfter ? { migrationBefore, migrationAfter } : {}) }
+  state.undo.push(entry); state.redo = []
+  let bytes = state.undo.reduce((total, item) => total + item.bytes, 0)
+  while (state.undo.length > MAX_HISTORY_ENTRIES || bytes > MAX_HISTORY_BYTES) {
+    const removed = state.undo.shift(); if (removed) bytes -= removed.bytes
+    state.session.historyTruncated = true
+  }
+  assignDraft(state, after); if (migrationAfter) state.session.migrationDraft = migrationAfter
+  state.selectedIds = [...selectedAfter]; state.revision++; dirty(state)
+}
+export const execute = executeCommand
+export function setSceneFields(state: ComposerState, patch: SceneFields) { executeCommand(state, { type: 'scene.update', patch }) }
+export function editScene(state: ComposerState, edit: { fields?: SceneFields; road?: SceneRoadReference | null }) { executeCommand(state, { type: 'scene.edit', ...edit }) }
+export function setSceneAndRoad(state: ComposerState, fields: SceneFields, road: SceneRoadReference | null) { editScene(state, { fields, road }) }
+export function setRoad(state: ComposerState, road: SceneRoadReference | null) { executeCommand(state, { type: 'road.bind', road }) }
+export function selectActors(state: ComposerState, ids: readonly string[]) { state.selectedIds = [...new Set(ids)].filter(id => (state.session.mode === 'migration' ? state.session.migrationDraft?.actors : state.actors)?.some(row => row.id === id)) }
+export function addActor(state: ComposerState, asset: ActorAssetRecord, role: ActorRole, at: ScenePoint = { x: 0, y: 0, z: 0 }): SceneActor {
+  checkedAsset(asset)
+  const value = normalizeActor({ id: newId(state), role, kind: asset.kind, name: asset.name, assetId: asset.assetId, assetVersion: asset.version,
+    blueprintId: asset.blueprintId, pose: { ...at, yawDeg: 0 }, speedMps: 0, route: [], behaviors: [] })
+  executeCommand(state, { type: 'actors.add', actors: [value], asset }); return state.actors.find(row => row.id === value.id)!
+}
+export function updateActor(state: ComposerState, id: string, patch: Partial<SceneActor>) { executeCommand(state, { type: 'actors.update', updates: [{ id, patch }] }) }
+export function moveActors(state: ComposerState, poses: { id: string; pose: ScenePose }[]) { executeCommand(state, { type: 'actors.move', poses }) }
+export function bindActorAsset(state: ComposerState, id: string, asset: ActorAssetRecord) { executeCommand(state, { type: 'actor.asset', id, asset }) }
+export function setActorRoute(state: ComposerState, id: string, route: ScenePoint[]) { executeCommand(state, { type: 'actor.route', id, route }) }
+export function setActorBehaviors(state: ComposerState, id: string, behaviors: SceneBehavior[]) { executeCommand(state, { type: 'actor.behaviors', id, behaviors }) }
+export function removeActors(state: ComposerState, ids: string[]) { executeCommand(state, { type: 'actors.remove', ids }) }
+export function copyActors(state: ComposerState, ids: string[], offset?: ScenePoint) { executeCommand(state, { type: 'actors.copy', ids, offset }) }
+export function alignActors(state: ComposerState, axis: 'x' | 'y' | 'z') { executeCommand(state, { type: 'actors.align', axis }) }
+export function undo(state: ComposerState) {
+  editable(state); const entry = state.undo.pop(); if (!entry) return
+  state.redo.push(entry); assignDraft(state, entry.before); if (entry.migrationBefore) state.session.migrationDraft = cloneSceneValue(entry.migrationBefore)
+  state.selectedIds = [...entry.selectedBefore]; state.revision++; dirty(state)
+}
+export function redo(state: ComposerState) {
+  editable(state); const entry = state.redo.pop(); if (!entry) return
+  state.undo.push(entry); assignDraft(state, entry.after); if (entry.migrationAfter) state.session.migrationDraft = cloneSceneValue(entry.migrationAfter)
+  state.selectedIds = [...entry.selectedAfter]; state.revision++; dirty(state)
+}
+export function snapshot(state: ComposerState): SceneDocument {
+  if (state.session.mode === 'migration' || state.session.mode === 'legacy' || state.session.mode === 'native') throw new Error('档案仍有未解析字段，请完成显式解析后另存')
+  return normalizeSceneDocument(composerDraft(state))
+}
+export function validateComposer(state: ComposerState): string[] {
+  const issues: string[] = []
+  if (!state.road) issues.push('未绑定道路')
+  if (!state.actors.some(row => row.role === 'ego')) issues.push('缺少主车')
+  if (issues.length) return issues
+  try { snapshot(state) } catch (error) { issues.push(error instanceof Error ? error.message : '场景内容无效') }
+  return issues
+}
+export function installComposerDocument(state: ComposerState, document: SceneDocument, session: ComposerSession) {
+  const canonical = normalizeSceneDocument(document)
+  assignDraft(state, canonical); state.selectedIds = []; state.undo = []; state.redo = []; state.revision++
+  state.session = cloneSceneValue(session); state.session.savedDocument = cloneSceneValue(canonical); state.session.dirty = false
+}
+export function installReadOnlySource(state: ComposerState, session: ComposerSession) {
+  assignDraft(state, freshDraft()); state.selectedIds = []; state.undo = []; state.redo = []; state.revision++; state.session = cloneSceneValue(session)
+}
+export function restoreDocument(state: ComposerState, document: SceneDocument) {
+  editable(state); noPendingWrite(state); const normalized = normalizeSceneDocument(document)
+  assignDraft(state, normalized); state.selectedIds = []; state.undo = []; state.redo = []; state.revision++; state.session = freshSession(); dirty(state)
+}
+export function forkComposer(state: ComposerState, resolvedDocument?: SceneDocument) {
+  noPendingWrite(state)
+  if (!resolvedDocument && (state.session.mode === 'legacy' || state.session.mode === 'native')) throw new Error('旧或原生档案缺少完整制作文档，请显式解析全部缺项后另存')
+  const document = normalizeSceneDocument(resolvedDocument || composerDraft(state))
+  assignDraft(state, document); state.selectedIds = []; state.undo = []; state.redo = []; state.revision++; state.session = freshSession(); dirty(state)
+}
+export function acknowledgeComposerSave(state: ComposerState, document: SceneDocument, scenarioId: string, sha256: string) {
+  state.session = { ...state.session, mode: 'draft', readOnly: false, status: 'saved', scenarioId, baseSha256: sha256,
+    savedDocument: cloneSceneValue(document), warnings: [], dirty: !sameSceneValue(composerDraft(state), document) }
+  delete state.session.versionId
+}
+export function beginLegacyMigration(state: ComposerState) {
+  if (state.session.mode !== 'legacy' || !state.session.migrationDraft) throw new Error('只有旧普通场景可开始显式解析，原生采集档案保持只读')
+  state.session = { ...state.session, mode: 'migration', readOnly: false, status: 'idle', dirty: true }
+  delete state.session.scenarioId; delete state.session.versionId; delete state.session.baseSha256; delete state.session.savedDocument
+  assignDraft(state, projectedMigration(state.session.migrationDraft!)); state.undo = []; state.redo = []; state.selectedIds = []; state.revision++
+}
+export function resolveMigrationActor(state: ComposerState, id: string, asset: ActorAssetRecord) { executeCommand(state, { type: 'migration.asset', id, asset }) }
+export function setMigrationActor(state: ComposerState, id: string, patch: MigrationActorFields) { executeCommand(state, { type: 'migration.actor', id, patch }) }
+export function setMigrationFields(state: ComposerState, patch: MigrationFields) { executeCommand(state, { type: 'migration.fields', patch }) }
+export function finishMigration(state: ComposerState) {
+  const migration = state.session.migrationDraft
+  if (state.session.mode !== 'migration' || !migration) throw new Error('未开始旧场景解析')
+  if (!migration.environment || migration.durationS === undefined || !migration.road) throw new Error('请明确核对环境、道路与时长，不能自动补全')
+  if (migration.actors.some(row => !row.assetId || row.assetVersion === undefined || !row.behaviorsResolved)) throw new Error('每个旧对象都须明确绑定资产版本并复核原始行为')
+  const resolved = projectedMigration(migration), document = normalizeSceneDocument(resolved)
+  forkComposer(state, document)
+}

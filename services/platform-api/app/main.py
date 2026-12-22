@@ -64,6 +64,7 @@ from .standard_scene_files import create_standard_scene_router
 from .actor_assets import ActorAssetRegistry, AssetError, create_actor_asset_router, ASSET_RESOURCE_TYPE
 from .actor_asset_files import ActorAssetFileStore
 from .actor_asset_bundles import ActorAssetBundleStore
+from .authoring_road_material_binding import verify_road_material
 from .replay_store import (
     JsonFileReplayStore, replay_summary,
 )
@@ -942,9 +943,20 @@ app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset
 def _validate_scene_assets(snapshot: dict | None) -> None:
     """Authored scenes reference exact registered versions; no silent substitute."""
     try:
-        _actor_asset_registry.validate_scene(snapshot)
+        _actor_asset_registry.validate_scene(snapshot,require_frame=True)
+        doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
+        road=(doc or {}).get('road') if type(doc)is dict else None
+        if type(road)is dict and road.get('source')=='opendrive':
+            from .standard_scene_files import StandardSceneFiles
+            try:
+                raw=StandardSceneFiles(scenario_storage.data_dir/'source-files').open_drive_for_load(road.get('sourceFileId'))
+            except FileNotFoundError as exc:raise HTTPException(422,'制作场景绑定道路原件不存在') from exc
+            except OSError as exc:raise HTTPException(503,'制作场景绑定道路原件暂不可读取，未保存场景') from exc
+            verify_road_material(raw,road)
     except AssetError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422,str(exc)) from exc
 
 # --- test-task Run aggregation ----------------------------------------------
 
@@ -2326,7 +2338,8 @@ app.include_router(create_standard_scene_router(
 
 @app.get("/api/v1/scenarios")
 async def list_scenarios(projectId: str | None = Query(None),
-                         status: str | None = Query(None)):
+                         status: str | None = Query(None), summary: bool = Query(False),
+                         offset: int = Query(0,ge=0,le=1_000_000),limit: int = Query(100,ge=1,le=200)):
     # P16: filter by project / status (§11 extension).
     out = [{**scenario, "snapshotSchemaVersion": (scenario.get("snapshot") or {}).get("schemaVersion")}
            for scenario in scenarios.values()]
@@ -2334,6 +2347,14 @@ async def list_scenarios(projectId: str | None = Query(None),
         out = [s for s in out if s.get("projectId") == projectId]
     if status is not None:
         out = [s for s in out if s.get("status") == status]
+    if summary is True:
+        out.sort(key=lambda row:(row.get('name') or '',row['id']))
+        total=len(out)
+        keys=('id','name','version','currentVersionId','map','status','updatedAt')
+        rows=[{**{key:copy.deepcopy(row.get(key)) for key in keys},
+               'sourceKind':'native' if is_native(row.get('snapshot')) else 'authored' if is_authored(row.get('snapshot')) else 'legacy'}
+              for row in out[offset:offset+limit]]
+        return ok({'scenarios':rows,'total':total,'offset':offset,'limit':limit})
     return ok({"scenarios": out})
 
 
@@ -2776,10 +2797,13 @@ async def validate_scenario(scenario_id: str):
 
 
 @app.get("/api/v1/scenarios/{scenario_id}/versions")
-async def list_scenario_versions(scenario_id: str):
+async def list_scenario_versions(scenario_id: str, summary: bool = Query(False)):
     if scenario_id not in scenarios:
         raise HTTPException(404, f"scenario {scenario_id} not found")
-    return ok({"versions": list(scenario_versions.get(scenario_id, []))})
+    versions=list(scenario_versions.get(scenario_id, []))
+    if summary is True:
+        return ok({'versions':[{key:row.get(key) for key in ('id','scenarioId','version','createdAt')} for row in versions], 'total':len(versions)})
+    return ok({"versions": versions})
 
 
 @app.get("/api/v1/scenarios/{scenario_id}/versions/{version_id}")

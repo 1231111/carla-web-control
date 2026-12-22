@@ -11,10 +11,21 @@ export interface ActorAssetDocument {
   physics: AssetPhysics[]; license: { name: string; reference: string }
   source: { fileName: string; sha256: string; origin: string; tool?: string | null; toolVersion?: string | null }
 }
+export type FrameVector = [number, number, number]
+export interface AssetFrameBasis { forward: FrameVector; left: FrameVector; up: FrameVector; origin: FrameVector }
+export interface AssetFrameDeclaration {
+  schemaVersion: 'aw-hil.actor-frame/1'; glbSha256: string; unit: 'm'; handedness: 'right'
+  glb: AssetFrameBasis; collision: AssetFrameBasis
+  source: { method: 'blender-profile' | 'manual-review'; reference: string; evidenceSha256?: string | null }
+  engineVerified: false; recordedBy?: string; recordedAt?: string
+}
 export interface ActorAssetRecord extends ActorAssetDocument {
   available: boolean; availabilityError?: string | null; status?: 'active' | 'retired'
   versionNumbers?: number[]; previewUrl?: string; originalUrl?: string
   productionBundle?: AssetProductionBundle
+  frameDeclaration?: AssetFrameDeclaration
+  placementReady?:boolean
+  frameError?:string|null
 }
 export interface AssetProductionUpload {
   bytes: Uint8Array; sha256: string; previewSha256: string; fbxSha256: string; manifestSha256: string; profileSha256: string; sourceSha256: string
@@ -32,6 +43,35 @@ const BASE = '/api/v1/scene-editor/assets', CONTRACT = 'aw-hil.actor-assets/1'
 const shaPattern = /^[0-9a-f]{64}$/, idPattern = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
 const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source']
 export class AssetFailure extends Error { constructor(message: string, public outcomeUnknown = false, public status = 0) { super(message); this.name = 'AssetFailure' } }
+export function validateFrameDeclaration(value: unknown, glbSha256: string): AssetFrameDeclaration {
+  function fail(condition: unknown, message: string): asserts condition { if (!condition) throw new AssetFailure(message) }
+  const record = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+  fail(record(value), '资产缺少可复现的模型坐标声明')
+  fail(Object.keys(value).every(k => ['schemaVersion','glbSha256','unit','handedness','glb','collision','source','engineVerified','recordedBy','recordedAt'].includes(k)), '坐标声明包含未知字段')
+  fail(value.schemaVersion === 'aw-hil.actor-frame/1' && value.glbSha256 === glbSha256 && /^[0-9a-f]{64}$/.test(glbSha256), '模型坐标版本或原件摘要不符')
+  fail(value.unit === 'm' && value.handedness === 'right' && value.engineVerified === false, '坐标必须为米制右手，不能宣称引擎验证通过')
+  const vector = (v: unknown): FrameVector => {
+    fail(Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) <= 1_000_000), '坐标向量必须为有限三元数值')
+    return [v[0],v[1],v[2]] as FrameVector
+  }
+  const basis = (v: unknown): AssetFrameBasis => {
+    fail(record(v) && Object.keys(v).length === 4 && ['forward','left','up','origin'].every(k => Object.prototype.hasOwnProperty.call(v,k)), '坐标基字段不完整')
+    const forward=vector(v.forward),left=vector(v.left),up=vector(v.up),origin=vector(v.origin)
+    const dot=(a:FrameVector,b:FrameVector)=>a.reduce((s,n,i)=>s+n*b[i],0)
+    const cross:FrameVector=[up[1]*forward[2]-up[2]*forward[1],up[2]*forward[0]-up[0]*forward[2],up[0]*forward[1]-up[1]*forward[0]]
+    fail([forward,left,up].every(axis=>Math.abs(dot(axis,axis)-1)<=1e-6) && Math.abs(dot(forward,up))<=1e-6 && cross.every((n,i)=>Math.abs(n-left[i])<=1e-6), '模型坐标轴不是正交右手单位基')
+    return {forward,left,up,origin}
+  }
+  fail(record(value.source) && Object.keys(value.source).every(k=>['method','reference','evidenceSha256'].includes(k)) && ['blender-profile','manual-review'].includes(String(value.source.method)), '坐标声明缺少审核来源')
+  fail(typeof value.source.reference === 'string' && value.source.reference.trim().length>0 && value.source.reference.length<=4096, '坐标审核依据为空或过长')
+  const evidence=value.source.evidenceSha256
+  fail(evidence===undefined || evidence===null || typeof evidence==='string' && /^[0-9a-f]{64}$/.test(evidence), '坐标证据摘要无效')
+  fail(value.recordedBy===undefined || typeof value.recordedBy==='string' && value.recordedBy.trim().length>0 && value.recordedBy.length<=256, '坐标登记人无效')
+  fail(value.recordedAt===undefined || typeof value.recordedAt==='string' && Number.isFinite(Date.parse(value.recordedAt)), '坐标登记时刻无效')
+  return {schemaVersion:'aw-hil.actor-frame/1',glbSha256,unit:'m',handedness:'right',glb:basis(value.glb),collision:basis(value.collision),
+    source:{method:value.source.method as 'blender-profile'|'manual-review',reference:value.source.reference,...(evidence!==undefined?{evidenceSha256:evidence as string|null}:{})},
+    engineVerified:false,...(value.recordedBy!==undefined?{recordedBy:value.recordedBy as string}:{}),...(value.recordedAt!==undefined?{recordedAt:value.recordedAt as string}:{})}
+}
 const own = (v: object, key: PropertyKey) => Object.prototype.hasOwnProperty.call(v, key)
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v)
 const numeric = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
@@ -106,7 +146,10 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
     requireValue(p.url === url || p.url === `${BASE}/${doc.assetId}/versions/${doc.version}/bundles/${p.sha256}`, '平台候选包地址未绑定当前资产版本')
     productionBundle = { sha256: p.sha256, bytes: p.bytes, previewSha256: p.previewSha256, fbxSha256: p.fbxSha256, manifestSha256: p.manifestSha256, profileSha256: p.profileSha256, sourceSha256: p.sourceSha256, url, available: p.available, availabilityError: p.availabilityError }
   }
-  return { ...doc, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}) }
+  const frameDeclaration=row.frameDeclaration===undefined || row.frameDeclaration===null ? undefined : validateFrameDeclaration(row.frameDeclaration,doc.source.sha256)
+  if(row.placementReady!==undefined)requireValue(typeof row.placementReady==='boolean'&&(!row.placementReady||frameDeclaration!==undefined&&row.available===true&&(!productionBundle||productionBundle.available)&&(row.frameError===null||row.frameError===undefined)),'平台摆放准入状态与坐标或原件不符')
+  if(row.frameError!==undefined)requireValue(row.frameError===null||text(row.frameError,4096),'平台坐标错误回执无效')
+  return { ...doc, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}), ...(frameDeclaration?{frameDeclaration}:{}),...(row.placementReady!==undefined?{placementReady:row.placementReady}:{}),...(row.frameError!==undefined?{frameError:row.frameError}:{}) }
 }
 const combined = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(20_000)])
 async function bounded(response: Response, max: number, signal: AbortSignal) {
@@ -270,8 +313,10 @@ function same(a: any, b: any): boolean {
   if (!object(a) || !object(b)) return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => same(v, b[i]))
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => own(b, k) && same(v, b[k]))
 }
-export async function saveAssetDocument(value: unknown, file: File | null, expectedVersion: number | undefined, signal: AbortSignal, bundle?: AssetProductionUpload) {
+export async function saveAssetDocument(value: unknown, file: File | null, expectedVersion: number | undefined, signal: AbortSignal, bundle?: AssetProductionUpload, frame?: AssetFrameDeclaration) {
   const document = validateAssetDocument(value)
+  const submittedFrame=frame===undefined?undefined:validateFrameDeclaration(frame,document.source.sha256)
+  if(submittedFrame&&(submittedFrame.recordedBy!==undefined||submittedFrame.recordedAt!==undefined))throw new AssetFailure('坐标审核人和时刻由主平台记录，不能客户端伪报')
   requireValue(expectedVersion === undefined ? document.version === 1 : document.version === expectedVersion + 1, '新资产从第一版开始，新版本须递增一版')
   let committed = false
   try {
@@ -296,10 +341,14 @@ export async function saveAssetDocument(value: unknown, file: File | null, expec
       const original = await bundleBytes(`/bundles/${bundle.sha256}`, bundle.sha256, signal)
       requireValue(original.length === bundle.bytes.length && original.every((b, i) => b === bundle.bytes[i]), '候选包独立读回字节不一致')
     }
-    const result = await request(expectedVersion === undefined ? '' : `/${encodeURIComponent(document.assetId)}`, signal, { method: expectedVersion === undefined ? 'POST' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ asset: document, ...(expectedVersion === undefined ? {} : { expectedVersion }), ...(bundle ? { bundleSha256: bundle.sha256 } : {}) }) }, true)
+    const result = await request(expectedVersion === undefined ? '' : `/${encodeURIComponent(document.assetId)}`, signal, { method: expectedVersion === undefined ? 'POST' : 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ asset: document, ...(expectedVersion === undefined ? {} : { expectedVersion }), ...(bundle ? { bundleSha256: bundle.sha256 } : {}),...(submittedFrame?{frameDeclaration:submittedFrame}:{}) }) }, true)
     committed = true; requireValue(result.storageVerified === true, '平台未确认资产登记持久化')
     const back = await getAssetVersion(document.assetId, document.version, signal)
     requireValue(same(document, assetDocument(back)), '登记文档与主平台独立读回不一致'); await loadAssetBytes(back, signal)
+    if(submittedFrame){
+      const returned=back.frameDeclaration?Object.fromEntries(Object.entries(back.frameDeclaration).filter(([key])=>key!=='recordedBy'&&key!=='recordedAt')):undefined
+      requireValue(same(returned,submittedFrame),'坐标声明与主平台精确版本独立读回不一致')
+    }
     if (expectedBundle) {
       const p = back.productionBundle
       requireValue(p && p.available && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => p[k as keyof AssetProductionBundle] === expectedBundle[k as keyof typeof expectedBundle]) && p.bytes === (expectedBundle.bytes instanceof Uint8Array ? expectedBundle.bytes.length : expectedBundle.bytes), '登记版本未绑定完整制作候选包')

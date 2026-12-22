@@ -44,4 +44,8 @@
 
 阶段 4 回滚根因补登记：tools/editor.py、tests/test_editor_tools.py与README。实际S4→S3回滚被新增COMMON项错误阻断，已登记原失败。仅对active.json已锁定SHA的历史清单，回退时验证原清单及全部文件，不套用新版新增工具集合；新包verify/提取/首次activate仍要求当前完整13件工具。旧manifest或任一旧文件变动必须拒绝且不改切换指针；不会执行未信任的历史校验脚本，不倒退权威存储。
 
+阶段5在阶段4门禁和提交2e96791后恢复，完整根因设计、准确文件及分工预登记见stage5-design.md。所有持久编辑走纯命令、保存走已有canonical/CAS契约；坐标声明和道路材料新原件分别属于资产/道路版本，不新造第二权威库。前序模型/布局不作无关重构。
+
 阶段 2 页面/交付补登记：web/src/roadRendering.ts、roadRendering.test.ts、RoadStudio.vue、RoadViewport.vue、roads.ts、roads.test.ts；api/app/main.py、site.py、test_site.py；tools/editor.py、tests/test_editor_tools.py；deploy/Dockerfile、docker-compose.yml；README.md。用于真实几何预览、导入字节保真、异步回执与当前产物严格关联、模板/外部原件模式分离及工具源码进入两类制品。最终截图来自隔离真实模块服务和实际 roadgen 产物，不连接现场 CARLA。
+
+阶段5收敛报告已更新为软件门禁通过：模块API241、Web201、类型/构建通过、真实双服务全链通过；主平台887项保留基线13失败+1导入错误。真实CARLA、XOSC/esmini、集群指标仍未验，productionAccepted=false。证据见modules/scene-editor/docs/evidence/stage5-final-*与stage5.md。

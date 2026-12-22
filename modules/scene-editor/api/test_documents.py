@@ -16,7 +16,9 @@ from app.schemas import (ASSET_CONTRACT, DOCUMENT_CONTRACT, READ_ONLY_PHYSICS,
 
 URL = "/api/v1/scene-editor/documents"
 USER = {"X-AW-User": "operator-1", "Authorization": "Bearer test-fixture"}
-XODR = b'<OpenDRIVE><header revMajor="1" revMinor="6"/><road id="1" length="80"/></OpenDRIVE>'
+from test_road_routes import XML as VALID_EXTERNAL_XML
+XODR = (VALID_EXTERNAL_XML.replace('id="0" junction','id="1" junction').replace('length="120"','length="80"')
+        .replace('name="试验路"','name="main"').replace('x="-60"','x="-40"').replace('friction="0.8"','friction="0.35"')).encode('utf-8')
 HASH = sha256(XODR).hexdigest()
 
 

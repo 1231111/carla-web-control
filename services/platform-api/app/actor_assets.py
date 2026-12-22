@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from .actor_asset_files import ActorAssetFileStore, AssetPublicationUnknown, MAX_ASSET_BYTES, SHA_RE, unique
 from .authoring_schema_v1 import ActorAsset
 from .actor_asset_bundles import MAX_BUNDLE_BYTES, FIELDS as BUNDLE_FIELDS
+from .actor_asset_frames import derive_frame, same_axes, validate_frame
 
 ASSET_RESOURCE_TYPE = 'actor-asset'
 CONTRACT = 'aw-hil.actor-assets/1'
@@ -76,6 +77,9 @@ class ActorAssetRegistry:
                         or type(bundle.get('bytes')) is not int or not 0<bundle['bytes']<=MAX_BUNDLE_BYTES
                         or bundle['previewSha256']!=config['source']['sha256']):
                     raise AssetError(409,'资产候选包版本绑定损坏')
+            if item.get('frameDeclaration') is not None:
+                try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
+                except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
         return row
 
     def list(self, kind=None):
@@ -93,6 +97,7 @@ class ActorAssetRegistry:
             if item['version']==version:
                 return {**copy.deepcopy(latest), 'version':version, 'name':item['config']['name'],
                         'productionBundle':copy.deepcopy(item.get('productionBundle')),
+                        'frameDeclaration':copy.deepcopy(item.get('frameDeclaration')),
                         'config':copy.deepcopy(item['config']), 'versionNumbers':list(range(1,latest['version']+1))}
         raise AssetError(404,'未找到资产版本')
 
@@ -111,19 +116,28 @@ class ActorAssetRegistry:
         if row['status']=='retired': available=False; error='asset_retired'
         digest=config['source']['sha256']; base=f"/api/v1/resources/actor-assets/{config['assetId']}/versions/{config['version']}/files/{digest}"
         bundle=row.get('productionBundle'); extra={}
+        bundle_info=None
         if bundle is not None:
             available_bundle=True; bundle_error=None
             try:
-                actual=self.bundle(config,bundle['sha256'])
+                bundle_info=self.bundle_info(config,bundle['sha256'])
+                actual={key:bundle_info[key] for key in BUNDLE_FIELDS}
                 if actual!=bundle: raise AssetError(409,'候选包摘要索引不符')
             except AssetError as exc:
-                available_bundle=False; bundle_error=str(exc)
+                available_bundle=False; bundle_error=str(exc); bundle_info=None
             extra['productionBundle']={**copy.deepcopy(bundle),'available':available_bundle,'availabilityError':bundle_error,
                 'url':f"/api/v1/resources/actor-assets/{quote(config['assetId'],safe='')}/versions/{config['version']}/bundles/{bundle['sha256']}"}
+        try:
+            declaration=self.frame(config,row.get('frameDeclaration'),bundle_info=bundle_info)
+            if declaration is not None: extra['frameDeclaration']=declaration
+            extra['placementReady']=available and declaration is not None and (bundle is None or bundle_info is not None)
+            extra['frameError']=None if declaration is not None else '模型坐标待审核，请登记新版本声明，不能猜朝向'
+        except AssetError as exc:
+            extra.update(placementReady=False,frameError=str(exc))
         return {**config,**extra,'resourceId':row['id'],'status':row['status'],'versionNumbers':row.get('versionNumbers',list(range(1,row['version']+1))),
                 'available':available,'availabilityError':error,'previewUrl':base,'originalUrl':base}
 
-    def bundle(self, asset, digest):
+    def bundle_info(self, asset, digest):
         if self.bundles is None: raise AssetError(501,'候选包存储未接入')
         try: info=self.bundles.inspect(digest)
         except FileNotFoundError as exc: raise AssetError(410,'候选包原件缺失') from exc
@@ -134,7 +148,36 @@ class ActorAssetRegistry:
                 or info['dimensions']!=asset['dimensions'] or info['collision']!=asset['collision']
                 or info['license']!=asset['license']):
             raise AssetError(409,'候选包与资产原件、类型、尺寸、碰撞或许可证声明不一致')
+        return info
+
+    def bundle(self, asset, digest):
+        info=self.bundle_info(asset,digest)
         return {key:info[key] for key in BUNDLE_FIELDS}
+
+    def frame(self,asset,stored=None,*,bundle_info=None,proposed=None,recorder=None):
+        digest=asset['source']['sha256']
+        try:
+            derived=derive_frame(bundle_info,digest) if bundle_info is not None else None
+            current=validate_frame(stored,digest) if stored is not None else None
+            requested=validate_frame(proposed,digest,recorded=False) if proposed is not None else None
+            if derived is not None:
+                if any(value is not None and not same_axes(value,derived) for value in (current,requested)):
+                    raise ValueError('坐标声明与制作包坐标证据不一致')
+                if requested is not None and requested['source']!=derived['source']:
+                    raise ValueError('制作包坐标只能引用其权威报告来源')
+                result=derived
+                if current is not None:
+                    result.update({key:current[key] for key in ('recordedBy','recordedAt') if key in current})
+            else:
+                if requested is not None and requested['source']['method']!='manual-review':
+                    raise ValueError('没有完整制作包不能声明Blender审核坐标')
+                result=requested or current
+                if result is not None and result['source']['method']=='blender-profile' and bundle_info is None:
+                    raise ValueError('坐标依据的制作包不可用')
+            if result is not None and recorder is not None:
+                result={**result,'recordedBy':recorder,'recordedAt':_now()}
+            return copy.deepcopy(result)
+        except ValueError as exc: raise AssetError(422,str(exc)) from exc
 
     def _save(self, record, previous):
         try: self.persist(copy.deepcopy(record),copy.deepcopy(previous))
@@ -147,7 +190,7 @@ class ActorAssetRegistry:
         self.resources[record['id']]=record
         return copy.deepcopy(record)
 
-    def create(self,value,raw=None,*,bundle_sha=None):
+    def create(self,value,raw=None,*,bundle_sha=None,frame=None,recorder=None):
         asset=validate_asset(value)
         if asset['assetId']=='authoring-access': raise AssetError(422,'资产编号占用服务保留路径')
         if asset['version']!=1: raise AssetError(422,'新资产必须从版本 1 开始')
@@ -157,9 +200,12 @@ class ActorAssetRegistry:
         now=_now(); record={'id':asset_resource_id(asset['assetId']),'type':ASSET_RESOURCE_TYPE,'assetId':asset['assetId'],
             'version':1,'name':asset['name'],'config':asset,'history':[],'status':'active','createdAt':now,'updatedAt':now}
         if bundle_sha is not None: record['productionBundle']=self.bundle(asset,bundle_sha)
+        info=self.bundle_info(asset,bundle_sha) if bundle_sha is not None else None
+        declaration=self.frame(asset,bundle_info=info,proposed=frame,recorder=recorder)
+        if declaration is not None: record['frameDeclaration']=declaration
         return self._save(record,None)
 
-    def update(self,asset_id,value,expected,*,bundle_sha=None):
+    def update(self,asset_id,value,expected,*,bundle_sha=None,frame=None,recorder=None):
         current=self._latest(asset_id)
         if expected is None: raise AssetError(428,'更新资产必须携带 expectedVersion')
         if type(expected) is not int or expected!=current['version']: raise AssetError(412,'资产版本已变化，请重新加载')
@@ -170,12 +216,19 @@ class ActorAssetRegistry:
         candidate=copy.deepcopy(current)
         candidate['history']=[{'version':current['version'],'config':copy.deepcopy(current['config']),
                                'productionBundle':copy.deepcopy(current.get('productionBundle')),
+                               'frameDeclaration':copy.deepcopy(current.get('frameDeclaration')),
                                'updatedAt':current['updatedAt']}]+candidate['history']
         candidate.update(version=asset['version'],name=asset['name'],config=asset,updatedAt=_now())
         if bundle_sha is not None: candidate['productionBundle']=self.bundle(asset,bundle_sha)
         elif asset['source']['sha256']!=current['config']['source']['sha256']: candidate.pop('productionBundle',None)
         elif current.get('productionBundle') is not None:
             candidate['productionBundle']=self.bundle(asset,current['productionBundle']['sha256'])
+        binding=candidate.get('productionBundle')
+        info=self.bundle_info(asset,binding['sha256']) if binding is not None else None
+        old_frame=current.get('frameDeclaration') if asset['source']['sha256']==current['config']['source']['sha256'] else None
+        declaration=self.frame(asset,old_frame,bundle_info=info,proposed=frame,recorder=recorder if frame is not None or old_frame is None else None)
+        if declaration is not None: candidate['frameDeclaration']=declaration
+        else: candidate.pop('frameDeclaration',None)
         return self._save(candidate,current)
 
     def delete(self,asset_id,expected):
@@ -187,7 +240,7 @@ class ActorAssetRegistry:
         candidate=copy.deepcopy(current); candidate.update(status='retired',retiredAt=_now(),updatedAt=_now())
         self._save(candidate,current); return {'retired':asset_id,'version':current['version']}
 
-    def validate_scene(self,snapshot):
+    def validate_scene(self,snapshot,*,require_frame=False):
         doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
         if not isinstance(doc,dict): return
         for actor in doc.get('actors',[]):
@@ -197,6 +250,10 @@ class ActorAssetRegistry:
             self._verify_file(config)
             if row.get('productionBundle') is not None:
                 self.bundle(config,row['productionBundle']['sha256'])
+            if require_frame:
+                info=self.bundle_info(config,row['productionBundle']['sha256']) if row.get('productionBundle') else None
+                if self.frame(config,row.get('frameDeclaration'),bundle_info=info) is None:
+                    raise AssetError(409,'场景资产缺少已绑定原件的坐标声明，禁止猜模型朝向')
 
 async def bounded_body(request,limit):
     raw=bytearray()
@@ -287,15 +344,18 @@ def create_actor_asset_router(registry,actor=None,audit=None):
                 operation=f'retire:{asset_id}@{text}'; result=registry.delete(asset_id,int(text) if text else None); committed=True
                 audit_write(who,'retire',asset_id,operation); return success(result)
             body=await json_body(request)
-            allowed={'asset','bundleSha256'} if action=='create' else {'asset','expectedVersion','bundleSha256'}
+            allowed={'asset','bundleSha256','frameDeclaration'} if action=='create' else {'asset','expectedVersion','bundleSha256','frameDeclaration'}
             if set(body)-allowed or 'asset' not in body or type(body['asset']) is not dict: raise AssetError(422,'资产请求字段无效')
             expected=body.get('expectedVersion')
             bundle_sha=body.get('bundleSha256')
+            frame=body.get('frameDeclaration')
+            if 'frameDeclaration' in body and type(frame) is not dict: raise AssetError(422,'frameDeclaration须为明确的坐标声明对象')
             if 'bundleSha256' in body and (type(bundle_sha) is not str or not SHA_RE.fullmatch(bundle_sha)):
                 raise AssetError(422,'bundleSha256 须为完整摘要')
             if expected is not None and (type(expected) is not int or expected<1): raise AssetError(422,'expectedVersion 须为正整数')
             operation=f"{action}:{body['asset'].get('assetId')}@{body['asset'].get('version')}"
-            result=registry.create(body['asset'],bundle_sha=bundle_sha) if action=='create' else registry.update(asset_id,body['asset'],expected,bundle_sha=bundle_sha); committed=True
+            recorder=who.get('id') if type(who) is dict else None
+            result=registry.create(body['asset'],bundle_sha=bundle_sha,frame=frame,recorder=recorder) if action=='create' else registry.update(asset_id,body['asset'],expected,bundle_sha=bundle_sha,frame=frame,recorder=recorder); committed=True
             public=registry.public(registry.get(result['assetId'],result['version']))
             if not public['available'] or (public.get('productionBundle') is not None and not public['productionBundle']['available']):
                 raise AssetError(502,'资产写后原件或候选包未确认',unknown=True,operation=operation)

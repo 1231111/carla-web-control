@@ -21,8 +21,11 @@ from app.scene_models import SceneSnapshot, default_snapshot, validate_snapshot
 import test_execution_preflight as run_tests
 import test_scene_model as legacy_tests
 from test_actor_assets import asset as asset_fixture, glb as glb_fixture
+from test_actor_asset_frames import manual as frame_fixture
 
 BASE, http = legacy_tests.BASE, legacy_tests.http
+ROAD_RAW=b'''<OpenDRIVE><header revMajor="1" revMinor="6" name="material-fixture"/><road name="main" id="1" junction="-1" length="80" rule="RHT"><planView><geometry s="0" x="0" y="0" hdg="0" length="80"><line/></geometry></planView><lanes><laneSection s="0"><left><lane id="1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></left><center><lane id="0" type="none"/></center><right><lane id="-1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></right></laneSection></lanes></road></OpenDRIVE>'''
+ROAD_SHA=hashlib.sha256(ROAD_RAW).hexdigest()
 
 
 def document():
@@ -105,6 +108,34 @@ class AuthoringContractTests(unittest.TestCase):
         spec.loader.exec_module(mod)
         mod.publish(check=True)
 
+    def test_road_storage_failures_reject_before_scene_publication(self):
+        from app.standard_scene_files import StandardSceneFiles
+        raw=document().model_dump(mode='json')
+        raw['road']={'source':'opendrive','fileSha256':ROAD_SHA,'sourceFileId':ROAD_SHA,'roadMu':.4}
+        snapshot=to_snapshot(SceneDocument.model_validate(raw))
+        for failure,status in ((FileNotFoundError(),422),(ValueError('道路原件损坏'),422),
+                               (PermissionError('storage unavailable'),503)):
+            with self.subTest(failure=type(failure).__name__), \
+                    patch.object(main._actor_asset_registry,'validate_scene'), \
+                    patch.object(StandardSceneFiles,'open_drive_for_load',side_effect=failure) as read:
+                with self.assertRaises(HTTPException) as rejected:
+                    main._validate_scene_assets(snapshot)
+                self.assertEqual(status,rejected.exception.status_code)
+                read.assert_called_once_with(ROAD_SHA)
+
+    def test_road_material_guard_rejects_unsupported_lane_sections(self):
+        from app.authoring_road_material_binding import verify_road_material
+        from xml.etree import ElementTree as ET
+        for mutation in ('second-section','nonzero-start','nested-section'):
+            with self.subTest(mutation=mutation):
+                root=ET.fromstring(ROAD_RAW);lanes=root.find('road/lanes');section=lanes.find('laneSection')
+                if mutation=='second-section':lanes.append(deepcopy(section))
+                elif mutation=='nonzero-start':section.set('s','5')
+                else:lanes.remove(section);ET.SubElement(lanes,'unsupported').append(section)
+                encoded=ET.tostring(root);digest=hashlib.sha256(encoded).hexdigest()
+                with self.assertRaisesRegex(ValueError,'唯一从零开始'):
+                    verify_road_material(encoded,{'source':'opendrive','sourceFileId':digest,'fileSha256':digest,'roadMu':.4,'segments':[]})
+
 
 class AuthoringWriterHttpTests(unittest.TestCase):
     @classmethod
@@ -116,6 +147,10 @@ class AuthoringWriterHttpTests(unittest.TestCase):
             legacy_tests.TestHttpScene.setUpClass.__func__(cls)
         cls.addClassCleanup(legacy_tests.TestHttpScene.tearDownClass.__func__, cls)
         cls.register_asset("test-car")
+        request=urllib.request.Request(BASE+'/api/v1/scenarios/source-files?name=authoring-material-fixture.xodr',
+            method='POST',data=ROAD_RAW,headers={'X-AW-User':'admin','Content-Type':'application/xml'})
+        with urllib.request.urlopen(request,timeout=10) as response:
+            if json.loads(response.read())['data']['id']!=ROAD_SHA:raise AssertionError('道路测试原件保存不一致')
 
     @classmethod
     def register_asset(cls, asset_id, *, kind="vehicle"):
@@ -127,7 +162,7 @@ class AuthoringWriterHttpTests(unittest.TestCase):
             if json.loads(response.read())["data"]["storageVerified"] is not True:
                 raise AssertionError("GLB fixture was not confirmed")
         value = asset_fixture(digest, asset_id=asset_id, kind=kind)
-        status, body = cls().write("POST", "/api/v1/resources/actor-assets", {"asset": value})
+        status, body = cls().write("POST", "/api/v1/resources/actor-assets", {"asset": value,"frameDeclaration":frame_fixture(digest)})
         if status != 200 or body["data"]["available"] is not True:
             raise AssertionError(body)
         return value
@@ -218,8 +253,8 @@ class AuthoringWriterHttpTests(unittest.TestCase):
 
     def test_snapshot_only_create_and_import_derive_authoritative_fields(self):
         raw = document().model_dump(mode="json", exclude_none=True)
-        raw["road"] = {"source": "opendrive", "fileSha256": "c" * 64,
-                       "sourceFileId": "c" * 64, "roadMu": 0.4}
+        raw["road"] = {"source": "opendrive", "fileSha256": ROAD_SHA,
+                       "sourceFileId": ROAD_SHA, "roadMu": 0.4}
         raw["environment"] = {"weather": "rain", "rain": 0.7}
         doc = SceneDocument.model_validate(raw)
         for path in ("/api/v1/scenarios", "/api/v1/scenarios/import"):
@@ -232,6 +267,29 @@ class AuthoringWriterHttpTests(unittest.TestCase):
             self.assertEqual(doc, read_document(record["snapshot"]))
             status, _ = self.write("POST", path, {"name": "另一个名字", "snapshot": to_snapshot(doc)})
             self.assertEqual(400, status)
+
+    def test_authoritative_scene_writer_rejects_friction_mismatch_or_missing_source(self):
+        raw=document().model_dump(mode='json')
+        raw['road']={'source':'opendrive','fileSha256':ROAD_SHA,'sourceFileId':ROAD_SHA,'roadMu':.8}
+        wrong=SceneDocument.model_validate(raw)
+        for path in ('/api/v1/scenarios','/api/v1/scenarios/import'):
+            status,body=self.write('POST',path,{'snapshot':to_snapshot(wrong)})
+            self.assertEqual(422,status,body)
+        raw['road'].update(fileSha256='e'*64,sourceFileId='e'*64,roadMu=.4)
+        status,body=self.write('POST','/api/v1/scenarios',{'snapshot':to_snapshot(SceneDocument.model_validate(raw))})
+        self.assertEqual(422,status,body)
+
+    def test_scene_and_version_summary_do_not_ship_full_snapshots(self):
+        status,created=self.write('POST','/api/v1/scenarios',{'snapshot':to_snapshot(document())})
+        self.assertEqual(200,status,created)
+        sid=created['data']['id']
+        page=http('GET','/api/v1/scenarios?summary=true&offset=0&limit=200')[1]['data']
+        self.assertGreaterEqual(page['total'],1)
+        row=next(row for row in page['scenarios'] if row['id']==sid)
+        self.assertNotIn('snapshot',row);self.assertEqual('authored',row['sourceKind'])
+        versions=http('GET',f'/api/v1/scenarios/{sid}/versions?summary=true')[1]['data']
+        self.assertEqual(1,versions['total']);self.assertNotIn('snapshot',versions['versions'][0])
+        self.assertIn('snapshot',http('GET',f'/api/v1/scenarios/{sid}/versions')[1]['data']['versions'][0])
 
 
 class AuthoringExecutionTests(unittest.IsolatedAsyncioTestCase):

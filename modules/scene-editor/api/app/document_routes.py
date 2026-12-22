@@ -136,7 +136,14 @@ class Library:
     async def request(self, method, path, data=None, *, headers=None):
         if method != "GET":
             self.written = True
-        response = await self.client.request(method, SCENARIOS + path, json=data, headers=headers)
+        async with self.client.stream(method, SCENARIOS + path, json=data, headers=headers) as upstream:
+            if upstream.headers.get('content-encoding','identity').lower()!='identity':
+                raise Failure(502,'主场景库返回非约定压缩流')
+            content=bytearray()
+            async for part in upstream.aiter_bytes():
+                if len(content)+len(part)>MAX_DOCUMENT_BYTES*3: raise Failure(502,'主场景库文档回执超出12MiB上限')
+                content.extend(part)
+            response=httpx.Response(upstream.status_code,headers=upstream.headers,content=bytes(content))
         if not response.is_success:
             if method != "GET" and 400 <= response.status_code < 500 and response.status_code != 408:
                 self.written = False  # explicit rejection, no automatic replay
@@ -170,6 +177,10 @@ class Library:
         for index, part in enumerate(road.segments):
             if part.roadId not in lengths or part.endM > lengths[part.roadId]:
                 raise Failure(422, f"摩擦分段 {index + 1} 引用了不存在的道路或超过道路长度")
+        from .roadgen_validate import inspect_xodr
+        try:
+            await asyncio.to_thread(inspect_xodr,bytes(raw),road)
+        except ValueError as exc: raise Failure(422,'道路原件与完整引用不一致：'+str(exc)) from exc
 
     async def read(self, sid, vid=None):
         path = "/" + _identifier(sid)
@@ -239,7 +250,9 @@ def create_document_router(platform_url: str, timeout: float,
                 identities = request.headers.getlist("x-aw-user")
                 if len(identities) != 1 or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,127}", identities[0]):
                     raise Failure(401, "缺少有效的主平台用户身份，禁止匿名保存")
-            raw = await _body(request) if request.method != "GET" else None
+                if len(request.headers.getlist('authorization'))>1:raise Failure(401,'认证头不能重复')
+            async with asyncio.timeout(timeout):
+                raw = await _body(request) if request.method != "GET" else None
             if action == "validate":
                 value = make_envelope(SceneDocument.model_validate(raw))
                 if len(canonical_bytes(value)) > MAX_DOCUMENT_BYTES:
@@ -251,6 +264,7 @@ def create_document_router(platform_url: str, timeout: float,
                 value = migrate_snapshot(raw)
             else:
                 headers = {k: v for k, v in request.headers.items() if k in ("x-aw-user", "authorization")}
+                headers['Accept-Encoding']='identity'
                 async with httpx.AsyncClient(base_url=platform_url, headers=headers, timeout=timeout,
                                              transport=transport(), follow_redirects=False) as client:
                     library = Library(client)
@@ -271,6 +285,10 @@ def create_document_router(platform_url: str, timeout: float,
             failure = Failure(502, "主场景库不可达或请求超时")
         except ValueError as exc:
             failure = Failure(422, str(exc))
+        except RuntimeError as exc:
+            from .roadgen_validate import RoadgenUnavailable
+            if isinstance(exc,RoadgenUnavailable): failure=Failure(501,str(exc))
+            else: failure=Failure(500,'制作契约处理失败，未确认成功')
         unknown = bool(library and library.written)
         status = 502 if unknown else failure.status
         message = f"写入结果未知，请先核对主场景库，禁止自动重发。{failure}" if unknown else str(failure)

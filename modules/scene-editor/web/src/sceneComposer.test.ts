@@ -1,10 +1,89 @@
 import { describe, expect, it } from 'vitest'
-import { addActor, alignActors, copyActors, createComposerState, removeActors, undo, updateActor, validateComposer } from './sceneComposer'
+import { addActor, alignActors, copyActors, createComposerState, removeActors, restoreDocument, snapshot, undo, redo, updateActor, validateComposer,
+  bindActorAsset, beginLegacyMigration, finishMigration, setMigrationActor, setMigrationFields, resolveMigrationActor, executeCommand,
+  editScene, moveActors, selectActors, setActorBehaviors, setActorRoute, setRoad, setSceneFields, installComposerDocument, installReadOnlySource,
+  forkComposer, composerDraft, type SceneDraft, type MigrationDraft } from './sceneComposer'
 import type { ActorAssetRecord } from './assetTypes'
-const asset=(kind:'vehicle'|'pedestrian'='vehicle',id='car'):ActorAssetRecord=>({schemaVersion:'aw-hil.actor-asset/1',assetId:id,version:1,kind,blueprintId:`${kind}.real`,name:kind==='vehicle'?'测试车辆':'测试行人',dimensions:{lengthM:4,widthM:2,heightM:1.5},collision:{shape:'box',dimensions:{lengthM:4,widthM:2,heightM:1.5},center:{x:0,y:0,z:0}},physics:[],license:{name:'已核验',reference:'fixture'},source:{fileName:'real.glb',sha256:'a'.repeat(64),origin:'fixture'},available:true})
+export const asset=(kind:'vehicle'|'pedestrian'='vehicle',id='car'):ActorAssetRecord=>({schemaVersion:'aw-hil.actor-asset/1',assetId:id,version:1,kind,blueprintId:`${kind}.real`,name:kind==='vehicle'?'测试车辆':'测试行人',dimensions:{lengthM:4,widthM:2,heightM:1.5},collision:{shape:'box',dimensions:{lengthM:4,widthM:2,heightM:1.5},center:{x:0,y:0,z:0}},physics:[],license:{name:'已核验',reference:'fixture'},source:{fileName:'real.glb',sha256:'a'.repeat(64),origin:'fixture'},available:true,status:'active',frameDeclaration:{schemaVersion:'aw-hil.actor-frame/1',glbSha256:'a'.repeat(64),unit:'m',handedness:'right',glb:{forward:[1,0,0],left:[0,1,0],up:[0,0,1],origin:[0,0,0]},collision:{forward:[1,0,0],left:[0,1,0],up:[0,0,1],origin:[0,0,0]},source:{method:'manual-review',reference:'explicit contract-fixture axes'},engineVerified:false}})
 describe('真实场景文档编排',()=>{
  it('拒绝无道路或无主车的文档',()=>{const s=createComposerState();expect(validateComposer(s)).toEqual(['未绑定道路','缺少主车']);expect(validateComposer(s)).toContain('未绑定道路')})
  it('100 个真实资产实例可复制、对齐、撤销且保留业务字段',()=>{const s=createComposerState();s.road={schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'a'.repeat(64),sourceFileId:'a'.repeat(64),roadMu:.8,segments:[]};addActor(s,asset(),'ego');for(let i=0;i<99;i++)addActor(s,asset('pedestrian',`ped-${i}`),'traffic',{x:i,y:i,z:0});expect(s.actors).toHaveLength(100);s.selectedIds=s.actors.slice(1,4).map(a=>a.id);alignActors(s,'x');copyActors(s,s.selectedIds);expect(s.actors).toHaveLength(103);undo(s);expect(s.actors).toHaveLength(100)})
  it('主车不可删除，非法速度和航向有中文错误',()=>{const s=createComposerState();s.road={schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'a'.repeat(64),sourceFileId:'a'.repeat(64),roadMu:.8,segments:[]};const a=addActor(s,asset(),'ego');expect(()=>removeActors(s,[a.id])).toThrow('主车');updateActor(s,a.id,{speedMps:4,pose:{x:0,y:0,z:0,yawDeg:200}});expect(validateComposer(s).join('')).toContain('航向无效')})
  it('主车复制与初始撤销不会生成非法双主车或抛异常',()=>{const s=createComposerState();const a=addActor(s,asset(),'ego');expect(()=>copyActors(s,[a.id])).toThrow('主车');undo(s);expect(s.actors).toHaveLength(0)})
+ it('编排保存快照重开逐字段保持一致',()=>{const s=createComposerState();s.road={schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'a'.repeat(64),sourceFileId:'a'.repeat(64),roadMu:.4,segments:[]};const a=addActor(s,asset(),'ego');updateActor(s,a.id,{pose:{x:10,y:20,z:.2,yawDeg:90},route:[{x:10,y:20,z:0},{x:20,y:30,z:0}],behaviors:[{action:'set-speed',speedMps:3,trigger:{type:'time',value:10,comparison:'at-least'}}]});const original=snapshot(s),reopened=createComposerState();restoreDocument(reopened,original);expect(snapshot(reopened)).toEqual(original)})
+})
+
+function ready() {
+ const state=createComposerState();setRoad(state,{schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'c'.repeat(64),sourceFileId:'c'.repeat(64),roadMu:.4,segments:[]})
+ addActor(state,asset(),'ego');return state
+}
+describe('命令、完整历史与只读边界',()=>{
+ it('每种持久编辑命令均可撤销和重做，组合环境与道路只记一次',()=>{
+  const s=ready(), a=addActor(s,asset('vehicle','second'),'traffic'), before=composerDraft(s), count=s.undo.length
+  editScene(s,{fields:{name:'编辑后的名字',description:'',environment:{weather:'fog',timeOfDay:'evening',clockTime:'18:45',rain:.2,snow:0,fog:.8,roadState:'wet',lighting:'dusk'},durationS:120,provenance:{source:'unchanged-author',sourceSha256:'f'.repeat(64),tool:'审核工具',toolVersion:'2'}},road:{schemaVersion:'aw-hil.road-reference/1',source:'carla-map',mapName:'Town03',roadMu:.3,segments:[]}})
+  const edited=composerDraft(s);expect(s.undo.length).toBe(count+1);undo(s);expect(composerDraft(s)).toEqual(before);redo(s);expect(composerDraft(s)).toEqual(edited)
+  const pose={x:3,y:4,z:5,yawDeg:60};moveActors(s,[{id:a.id,pose},{id:s.actors[0]!.id,pose:{x:0,y:1,z:2,yawDeg:-90}}])
+  expect(s.undo.length).toBe(count+2);undo(s);expect(composerDraft(s)).toEqual(edited);redo(s);expect(s.actors.find(row=>row.id===a.id)?.pose).toEqual(pose)
+  const sequence=[()=>updateActor(s,a.id,{name:'新对象名',speedMps:2}),()=>setActorRoute(s,a.id,[{x:0,y:0,z:0},{x:2,y:2,z:0}]),()=>setActorBehaviors(s,a.id,[{action:'stop',trigger:{type:'time',value:1,comparison:'at-least'}}])]
+  for(const command of sequence){const old=composerDraft(s);command();const changed=composerDraft(s);undo(s);expect(composerDraft(s)).toEqual(old);redo(s);expect(composerDraft(s)).toEqual(changed)}
+ })
+ it('来源和缺省/空描述在restore及undo中完整保真',()=>{
+  const s=ready();setSceneFields(s,{description:'',provenance:{source:'imported',sourceSha256:'e'.repeat(64),tool:'original-tool',toolVersion:'8'}})
+  const document=snapshot(s), restored=createComposerState();restoreDocument(restored,document);expect(snapshot(restored)).toEqual(document)
+  setSceneFields(restored,{description:undefined});undo(restored);expect(snapshot(restored)).toEqual(document);redo(restored);expect(snapshot(restored).description).toBeUndefined()
+ })
+ it('缺frame、不可用资产及普通patch重绑均拒绝而不改状态',()=>{
+  const s=ready(), before=composerDraft(s), missing=asset();delete missing.frameDeclaration
+  expect(()=>addActor(s,missing,'traffic')).toThrow('坐标');expect(()=>addActor(s,{...asset(),available:false},'traffic')).toThrow('不可用')
+  expect(()=>updateActor(s,s.actors[0]!.id,{assetId:'not-authorized'})).toThrow('显式换绑');expect(composerDraft(s)).toEqual(before)
+  const next={...asset('vehicle','bound-v2'),version:2};bindActorAsset(s,s.actors[0]!.id,next);expect(s.actors[0]!.assetId).toBe('bound-v2');undo(s);expect(composerDraft(s)).toEqual(before)
+ })
+ it('平台明确placementReady=false时新增和换绑均拒绝，未携带旧可选字段仍兼容',()=>{
+  const s=ready(), before=composerDraft(s), unavailable={...asset('vehicle','not-ready'),placementReady:false,frameError:'坐标证据已被平台锁定'}
+  expect(()=>addActor(s,unavailable,'traffic')).toThrow('坐标证据已被平台锁定')
+  expect(()=>bindActorAsset(s,s.actors[0]!.id,unavailable)).toThrow('坐标证据已被平台锁定')
+  expect(composerDraft(s)).toEqual(before)
+  addActor(s,asset('vehicle','legacy-optional'),'traffic');expect(s.actors).toHaveLength(2)
+ })
+ it('删除被引用对象先拒绝；复制选中对象重映射内部引用并保留外部引用',()=>{
+  const s=ready(), a=addActor(s,asset('vehicle','a'),'traffic'), b=addActor(s,asset('vehicle','b'),'traffic'), ego=s.actors[0]!
+  setActorBehaviors(s,a.id,[{action:'follow',targetId:b.id,trigger:{type:'distance',value:4,targetId:ego.id,comparison:'at-most'}}])
+  const before=composerDraft(s);expect(()=>removeActors(s,[b.id])).toThrow('引用');expect(composerDraft(s)).toEqual(before)
+  copyActors(s,[a.id,b.id]);const copies=s.actors.filter(row=>s.selectedIds.includes(row.id)), ca=copies.find(row=>row.assetId==='a')!,cb=copies.find(row=>row.assetId==='b')!
+  expect(ca.behaviors[0]!.targetId).toBe(cb.id);expect(ca.behaviors[0]!.trigger.targetId).toBe(ego.id)
+  removeActors(s,[ca.id,cb.id]);expect(s.actors).toHaveLength(3);undo(s);expect(s.actors).toHaveLength(5)
+ })
+ it('显式历史会话不可被restore或编辑解除，只能fork为新身份',()=>{
+  const original=ready(), d=snapshot(original), s=createComposerState()
+  installComposerDocument(s,d,{mode:'history',readOnly:true,status:'idle',scenarioId:'old-scene',versionId:'old-version',baseSha256:'a'.repeat(64),warnings:[],dirty:false})
+  expect(()=>setSceneFields(s,{name:'偷偷覆盖'})).toThrow('只读');expect(()=>restoreDocument(s,d)).toThrow('只读');expect(()=>undo(s)).toThrow('只读')
+  forkComposer(s);expect(s.session.mode).toBe('new');expect(s.session.scenarioId).toBeUndefined();expect(snapshot(s)).toEqual(d)
+ })
+ it('128条历史有界且丢弃最老事务明确标记，普通新命令清redo',()=>{
+  const s=ready();for(let i=0;i<140;i++)setSceneFields(s,{name:'场景'+i})
+  expect(s.undo).toHaveLength(128);expect(s.session.historyTruncated).toBe(true);undo(s);expect(s.redo).toHaveLength(1)
+  setSceneFields(s,{name:'新分支'});expect(s.redo).toHaveLength(0)
+ })
+})
+
+describe('旧档案逐项显式解析',()=>{
+ function legacy() {
+  const state=createComposerState(), original={kept:'original evidence'}, migration:MigrationDraft={name:'旧档案',sourceRoad:{mapName:'unknown'},provenance:{source:'legacy-snapshot',sourceSha256:'d'.repeat(64)},actors:[{id:'old-ego',name:'旧主车',role:'ego',kind:'vehicle',blueprintId:'vehicle.old',pose:{x:1,y:2,z:3,yawDeg:0},speedMps:0,route:[],behaviors:[],behaviorsResolved:false,legacyBehavior:'idle',legacyTrigger:null}]}
+  installReadOnlySource(state,{mode:'legacy',readOnly:true,status:'idle',scenarioId:'legacy-source',warnings:['请逐项核对'],originalSnapshot:original,migrationDraft:migration,dirty:false});return state
+ }
+ it('旧副本未解析资产/时长/道路不能保存，不伪填默认值且原档案不动',()=>{
+  const s=legacy(), original=s.session.originalSnapshot;expect(()=>snapshot(s)).toThrow('未解析');expect(()=>forkComposer(s)).toThrow('缺少完整')
+  beginLegacyMigration(s);expect(s.session.scenarioId).toBeUndefined();expect(Number.isNaN(s.durationS)).toBe(true);expect(s.actors).toHaveLength(0)
+  selectActors(s,['old-ego']);expect(s.selectedIds).toEqual(['old-ego']);expect(()=>finishMigration(s)).toThrow('环境、道路与时长')
+  resolveMigrationActor(s,'old-ego',asset());expect(s.actors).toHaveLength(1);undo(s);expect(s.actors).toHaveLength(0);redo(s);expect(s.actors).toHaveLength(1)
+  setMigrationFields(s,{environment:{weather:'cloudy'},durationS:50,road:{schemaVersion:'aw-hil.road-reference/1',source:'carla-map',mapName:'Town01',roadMu:.5,segments:[]}})
+  expect(()=>finishMigration(s)).toThrow('复核');setMigrationActor(s,'old-ego',{behaviorsResolved:true});finishMigration(s)
+  expect(s.session.mode).toBe('new');expect(snapshot(s).durationS).toBe(50);expect(original).toEqual({kept:'original evidence'});expect(snapshot(s).provenance.sourceSha256).toBe('d'.repeat(64))
+ })
+ it('解析副本移动与行为修改进入历史，未知原生档案不自动转换',()=>{
+  const s=legacy();beginLegacyMigration(s);resolveMigrationActor(s,'old-ego',asset());const before=s.session.migrationDraft!.actors[0]!.pose
+  moveActors(s,[{id:'old-ego',pose:{x:10,y:20,z:30,yawDeg:40}}]);undo(s);expect(s.session.migrationDraft!.actors[0]!.pose).toEqual(before)
+  const native=createComposerState();installReadOnlySource(native,{mode:'native',readOnly:true,status:'idle',warnings:[],originalSnapshot:{native:true},dirty:false})
+  expect(()=>beginLegacyMigration(native)).toThrow('原生');expect(()=>forkComposer(native)).toThrow('缺少完整')
+ })
 })

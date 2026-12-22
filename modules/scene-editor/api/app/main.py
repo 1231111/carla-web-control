@@ -7,6 +7,7 @@ upstream status codes, and fails closed (502) when upstream is down.
 """
 from __future__ import annotations
 import os
+import asyncio
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
@@ -52,6 +53,9 @@ async def contract():
                        "/api/v1/scene-editor/roads/import",
                        "/api/v1/scene-editor/roads/store",
                        "/api/v1/scene-editor/roads/export",
+                       "/api/v1/scene-editor/roads/library",
+                       "/api/v1/scene-editor/roads/bound/{sha256}",
+                       "/api/v1/scene-editor/roads/derive-friction",
                        "/api/v1/scene-editor/assets",
                        "/api/v1/scene-editor/assets/files",
                        "/api/v1/scene-editor/assets/files/{sha256}",
@@ -64,19 +68,33 @@ async def contract():
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}
-    body = await request.body()
+    headers['Accept-Encoding']='identity'
+    body = bytearray()
     try:
-        async with httpx.AsyncClient(transport=_transport, timeout=TIMEOUT) as client:
-            upstream = await client.request(request.method, f"{PLATFORM_API_URL}{path}",
-                params=dict(request.query_params), content=body or None, headers=headers)
-    except httpx.HTTPError as exc:
+        async with asyncio.timeout(TIMEOUT):
+            async for chunk in request.stream():
+                if len(body)+len(chunk)>4*1024*1024:
+                    return JSONResponse(status_code=413,content={'code':413,'message':'场景请求超过4MiB','data':None})
+                body.extend(chunk)
+            async with httpx.AsyncClient(transport=_transport, timeout=TIMEOUT,follow_redirects=False) as client:
+                async with client.stream(request.method, f"{PLATFORM_API_URL}{path}",
+                    params=list(request.query_params.multi_items()), content=bytes(body) or None, headers=headers) as upstream:
+                    content=bytearray()
+                    if upstream.headers.get('content-encoding','identity').lower()!='identity':
+                        return JSONResponse(status_code=502,content={'code':502,'message':'主场景库返回非约定压缩流','data':None})
+                    async for chunk in upstream.aiter_bytes():
+                        if len(content)+len(chunk)>16*1024*1024:
+                            return JSONResponse(status_code=502,content={'code':502,'message':'主场景库回执超过16MiB','data':None})
+                        content.extend(chunk)
+                    status=upstream.status_code
+                    mime=upstream.headers.get('content-type','application/json')
+                    response_headers={k:v for k,v in upstream.headers.items()
+                        if k.lower() in ('content-disposition','x-aw-workstation-proxy')}
+    except (httpx.HTTPError,TimeoutError) as exc:
         return JSONResponse(status_code=502, content={
             "code": 502, "message": f"场景库服务不可用: {exc.__class__.__name__}",
             "data": None, "contract": CONTRACT})
-    return Response(content=upstream.content, status_code=upstream.status_code,
-        media_type=upstream.headers.get("content-type", "application/json"),
-        headers={k: v for k, v in upstream.headers.items()
-                 if k.lower() in ("content-disposition", "x-aw-workstation-proxy")})
+    return Response(content=bytes(content),status_code=status,media_type=mime,headers=response_headers)
 
 @app.api_route("/api/v1/scenarios", methods=["GET", "POST"])
 async def scenarios(request: Request):

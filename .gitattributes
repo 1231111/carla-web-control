@@ -10,7 +10,16 @@ docs/verification/cloud-fleet-2026-12-15/**/*.json -text whitespace=cr-at-eol
 *.wasm binary
 
 # Published scene contracts use LF bytes in every independent release.
+modules/scene-editor/api/app/schemas.py text eol=lf
+modules/scene-editor/api/app/documents.py text eol=lf
+modules/scene-editor/api/app/asset_frames.py text eol=lf
+modules/scene-editor/api/app/road_material_binding.py text eol=lf
 services/platform-api/app/authoring_schema_v1.py text eol=lf
 services/platform-api/app/authoring_document_v1.py text eol=lf
+services/platform-api/app/actor_asset_frames.py text eol=lf
+services/platform-api/app/authoring_road_material_binding.py text eol=lf
 modules/scene-editor/contracts/platform-v1.manifest.json text eol=lf
+
+# Blender reports bind the exact bytes of the reviewed profile.
+modules/scene-editor/tools/blender/profiles/*.json text eol=lf
 modules/scene-editor/docs/evidence/** -text

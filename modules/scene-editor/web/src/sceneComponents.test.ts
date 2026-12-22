@@ -1,0 +1,89 @@
+import { createRenderer, h, nextTick, type Component } from 'vue'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import ActorEditorDialog from './ActorEditorDialog.vue'
+import SceneSettingsDialog from './SceneSettingsDialog.vue'
+import SceneRoadPicker from './SceneRoadPicker.vue'
+import AssetSelectionDialog from './AssetSelectionDialog.vue'
+import OpenSceneDialog from './OpenSceneDialog.vue'
+import type { SceneActor } from './sceneComposer'
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn() }))
+vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road }))
+vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions }))
+vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset }))
+
+// Vue's custom renderer exercises component handlers/reactivity without introducing a DOM dependency.
+type Node = { type: string; text: string; props: Record<string, any>; children: Node[]; parent?: Node; tagName: string; options: Node[]; value?: unknown; selected?: boolean; multiple?: boolean; focus(): void; addEventListener(): void; removeEventListener(): void; getAttribute(key: string): unknown }
+const node = (type: string): Node => ({ type, tagName: type.toUpperCase(), text: '', props: {}, children: [], get options() { return this.children.filter(row => row.type === 'option') }, focus() {}, addEventListener() {}, removeEventListener() {}, getAttribute(key) { return this.props[key] } })
+const renderer = createRenderer<Node, Node>({
+  createElement: type => node(type), createText: text => ({ ...node('#text'), text }), createComment: text => ({ ...node('#comment'), text }),
+  setText: (n, text) => { n.text = text }, setElementText: (n, text) => { n.text = text; n.children = [] },
+  parentNode: n => n.parent ?? null, nextSibling: n => n.parent?.children[n.parent.children.indexOf(n) + 1] ?? null,
+  insert(n, p, before) { if (n.parent) n.parent.children.splice(n.parent.children.indexOf(n), 1); n.parent = p; const at = before ? p.children.indexOf(before) : -1; p.children.splice(at < 0 ? p.children.length : at, 0, n) },
+  remove(n) { if (n.parent) n.parent.children.splice(n.parent.children.indexOf(n), 1) }, patchProp: (n, key, _old, value) => { n.props[key] = value; if (key === 'value') n.value = value; if (key === 'multiple') n.multiple = !!value },
+})
+const mounted: ReturnType<typeof renderer.createApp>[] = []
+function mount(component: Component, props: Record<string, unknown>) { const root = node('root'), app = renderer.createApp(component, props); app.mount(root); mounted.push(app); return root }
+function all(root: Node, type?: string): Node[] { return [root, ...root.children.flatMap(child => all(child))].filter(row => !type || row.type === type) }
+const text = (root: Node): string => root.text + root.children.map(text).join('')
+function button(root: Node, label: string) { const found = all(root, 'button').find(row => text(row).trim() === label); expect(found, label).toBeTruthy(); return found! }
+async function click(root: Node, label: string) { button(root, label).props.onClick(); await nextTick() }
+async function settle() { await Promise.resolve(); await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick() }
+function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
+const actor: SceneActor = { id: 'actor-one', name: '测试车', kind: 'vehicle', role: 'ego', assetId: 'asset-one', assetVersion: 1, blueprintId: 'vehicle.fixture', pose: { x: 1, y: 2, z: 0, yawDeg: 10 }, speedMps: 2, route: [], behaviors: [] }
+beforeEach(() => vi.stubGlobal('document', { activeElement: null }))
+afterEach(() => { mounted.splice(0).forEach(app => app.unmount()); vi.clearAllMocks(); vi.unstubAllGlobals() })
+describe('场景组件副本与明确提交', () => {
+  it('对象改字段后取消不改变业务对象，应用只发编辑字段副本', async () => {
+    const input = structuredClone(actor), apply = vi.fn(), close = vi.fn(), root = mount(ActorEditorDialog, { actor: input, actors: [input], onApply: apply, onClose: close })
+    const name = all(root, 'input').find(row => row.props['onUpdate:modelValue'])!; name.props['onUpdate:modelValue']('修改名称'); await nextTick()
+    expect(input.name).toBe('测试车'); await click(root, '取消'); expect(close).toHaveBeenCalledOnce(); expect(apply).not.toHaveBeenCalled()
+    await click(root, '应用修改'); expect(apply).toHaveBeenCalledWith(expect.objectContaining({ id: input.id, name: '修改名称' }))
+    expect(apply.mock.calls[0][0]).not.toHaveProperty('assetId'); expect(apply.mock.calls[0][0]).not.toHaveProperty('blueprintId')
+  })
+  it('触发改为时间移除距离目标，停车移除非零速度，原actor不变', async () => {
+    const input = { ...structuredClone(actor), behaviors: [{ action: 'set-speed' as const, speedMps: 3, trigger: { type: 'distance' as const, value: 2, targetId: 'other', comparison: 'at-least' as const } }] }, apply = vi.fn()
+    const root = mount(ActorEditorDialog, { actor: input, actors: [input], onApply: apply }); all(root, 'button').find(row => text(row).startsWith('触发与动作'))!.props.onClick(); await nextTick()
+    const selects = all(root, 'select'); selects[0].props['onUpdate:modelValue']('stop'); selects[0].props.onChange(); await nextTick(); selects[1].props['onUpdate:modelValue']('time'); selects[1].props.onChange(); await nextTick(); await click(root, '应用修改')
+    const behavior = apply.mock.calls[0][0].behaviors[0]; expect(behavior.speedMps).toBeUndefined(); expect(behavior.trigger.targetId).toBeUndefined(); expect(input.behaviors[0].speedMps).toBe(3)
+  })
+  it('环境表单完整保留可选项，缺失的旧档案天气与时长不自动填默认', async () => {
+    const value = { name: '完整环境', description: '原说明', durationS: 75, environment: { weather: 'rain', rain: .3, snow: .1, fog: .2, clockTime: '12:34', timeOfDay: 'afternoon', lighting: 'day', roadState: 'wet' } }, apply = vi.fn()
+    const root = mount(SceneSettingsDialog, { value, road: null, roadIds: [], onApply: apply }); await click(root, '应用设置'); expect(apply.mock.calls[0][0].fields).toEqual(value)
+    const missing = vi.fn(), empty = mount(SceneSettingsDialog, { value: {}, road: null, roadIds: [], onApply: missing }); await click(empty, '应用设置'); expect(missing.mock.calls[0][0].fields.environment).toEqual({}); expect(missing.mock.calls[0][0].fields.durationS).toBeUndefined()
+  })
+})
+describe('异步选择与未接入状态', () => {
+  it('道路选择旧请求迟到不能覆盖新选择，失败不保留旧可绑定值', async () => {
+    const a = 'a'.repeat(64), b = 'b'.repeat(64), first = deferred<unknown>(), second = deferred<unknown>(), binding = (sha: string) => ({ road: { source: 'opendrive', fileSha256: sha, roadMu: .62, segments: [] }, preview: { roads: [], signals: [] } })
+    calls.roads.mockResolvedValue([{ sha256: a, name: '道路甲', bytes: 100 }, { sha256: b, name: '道路乙', bytes: 100 }]); calls.road.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
+    const bind = vi.fn(), root = mount(SceneRoadPicker, { onBind: bind }); await settle(); const rows = all(root, 'button').filter(row => row.props.class?.includes('road-row'))
+    rows[0].props.onClick(); rows[1].props.onClick(); second.resolve(binding(b)); await settle(); first.resolve(binding(a)); await settle(); await click(root, '绑定此道路'); expect(bind.mock.calls[0][0].road.fileSha256).toBe(b)
+    calls.road.mockRejectedValueOnce(new Error('原件已缺失')); rows[0].props.onClick(); await settle(); expect(button(root, '绑定此道路').props.disabled).toBe(true); expect(text(root)).toContain('原件已缺失')
+  })
+  it('无坐标或缺原件的资产禁止确认，不以蓝图名猜测可用', async () => {
+    const asset = { assetId: 'a', version: 1, name: '未审核车', kind: 'vehicle', license: { name: '测试', reference: 'fixture' }, available: true, status: 'active', versionNumbers: [1], source: { sha256: 'a'.repeat(64) } }
+    calls.asset.mockResolvedValue(asset); const root = mount(AssetSelectionDialog, { assets: [asset], role: 'ego' }); all(root, 'button').find(row => row.props.class?.includes('asset-row'))!.props.onClick(); await settle()
+    expect(text(root)).toContain('坐标待审核'); expect(button(root, '使用所选版本').props.disabled).toBe(true)
+  })
+  it('场景列表错误显示原因，版本请求失败不冒充可选历史', async () => {
+    calls.scenes.mockResolvedValue({ scenarios: [{ id: 's', name: '真实档案', sourceKind: 'authored', version: 1, updatedAt: '2026-12-22', currentVersionId: null }], total: 1, offset: 0, limit: 30 }); calls.versions.mockRejectedValue(new Error('历史版本读取失败'))
+    const root = mount(OpenSceneDialog, {}); await settle(); all(root, 'button').find(row => row.props.class?.includes('scene-row'))!.props.onClick(); await settle(); expect(text(root)).toContain('历史版本读取失败')
+    expect(all(root, 'option')).toHaveLength(1)
+  })
+  it('资产版本请求中改变筛选即取消旧选择并清busy，迟到回执不能复活', async () => {
+    const wait = deferred<unknown>(), asset = { assetId: 'a', version: 1, name: '原件测试车', kind: 'vehicle', license: { name: '测试' }, available: true }
+    calls.asset.mockReturnValue(wait.promise); const choose = vi.fn(), root = mount(AssetSelectionDialog, { assets: [asset], role: 'ego', onChoose: choose })
+    all(root,'button').find(row=>row.props.class?.includes('asset-row'))!.props.onClick(); await nextTick(); expect(text(root)).toContain('正在读取精确资产版本')
+    all(root,'input')[0].props['onUpdate:modelValue']('不存在'); await nextTick(); wait.resolve({...asset,frameDeclaration:{},versionNumbers:[1]}); await settle()
+    expect(text(root)).not.toContain('正在读取精确资产版本'); expect(button(root,'使用所选版本').props.disabled).toBe(true); expect(choose).not.toHaveBeenCalled()
+  })
+  it('只读对象没有应用入口，取消关闭不会提交字段', async () => {
+    const apply=vi.fn(),close=vi.fn(),root=mount(ActorEditorDialog,{actor:structuredClone(actor),actors:[actor],readonly:true,onApply:apply,onClose:close})
+    expect(all(root,'fieldset')[0].props.disabled).toBe(true); expect(all(root,'button').some(row=>text(row)==='应用修改')).toBe(false)
+    await click(root,'关闭'); expect(close).toHaveBeenCalledOnce(); expect(apply).not.toHaveBeenCalled()
+  })
+  it('制作包不可用或placement拒绝时即使有frame也禁止资产确认', async () => {
+    const asset={assetId:'a',version:1,name:'不可摆放资产',kind:'vehicle',license:{name:'测试',reference:'fixture'},source:{sha256:'a'.repeat(64)},available:true,frameDeclaration:{},placementReady:false,versionNumbers:[1],productionBundle:{available:false}}
+    calls.asset.mockResolvedValue(asset); const root=mount(AssetSelectionDialog,{assets:[asset],role:'ego'});all(root,'button').find(row=>row.props.class?.includes('asset-row'))!.props.onClick();await settle();expect(button(root,'使用所选版本').props.disabled).toBe(true)
+  })
+})

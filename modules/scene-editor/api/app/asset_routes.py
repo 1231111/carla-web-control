@@ -11,6 +11,7 @@ from fastapi import APIRouter,Request
 from fastapi.responses import JSONResponse,Response
 from pydantic import ValidationError
 from .schemas import ActorAsset
+from .asset_frames import validate_frame
 
 CONTRACT='aw-hil.actor-assets/1'
 BASE='/api/v1/resources/actor-assets'
@@ -128,6 +129,10 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                                 if canonical!=submitted or row.get('storageVerified')is not True or not available:raise Failure(502,'资产写入读回与提交文档不一致')
                             bound=f'/api/v1/scene-editor/assets/{aid}/versions/{version}/files/{digest}'
                             row['previewUrl']=row['originalUrl']=bound
+                            declaration=row.get('frameDeclaration')
+                            if declaration is not None:
+                                try:row['frameDeclaration']=validate_frame(declaration,digest)
+                                except ValueError:raise Failure(502,'资产坐标声明与精确版本不一致')
                             package=row.get('productionBundle')
                             if package is not None:
                                 fields=('sha256','previewSha256','fbxSha256','manifestSha256','profileSha256','sourceSha256')
@@ -140,6 +145,11 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                             if request.method in ('POST','PUT') and value.get('bundleSha256') is not None:
                                 if not package or package['sha256']!=value['bundleSha256'] or package['available']is not True:
                                     raise Failure(502,'资产候选包绑定未确认')
+                            if request.method in ('POST','PUT') and value.get('frameDeclaration') is not None:
+                                try:submitted_frame=validate_frame(value['frameDeclaration'],digest,recorded=False)
+                                except ValueError:raise Failure(502,'坐标提交文档无效')
+                                returned_frame={key:item for key,item in (row.get('frameDeclaration') or {}).items() if key not in ('recordedBy','recordedAt')}
+                                if returned_frame!=submitted_frame:raise Failure(502,'资产坐标写后读回与目标不符')
                         return JSONResponse(status_code=status,content=payload)
         except Failure as exc:status,message=exc.status,str(exc)
         except(httpx.HTTPError,TimeoutError):status,message=502,'资产服务不可达或请求超时'

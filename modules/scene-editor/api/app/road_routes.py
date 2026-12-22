@@ -47,6 +47,9 @@ class CheckedRoad(ContractModel):
     xodr: str = Field(min_length=1)
     road: RoadReference
 
+class DeriveSurface(Surface):
+    road: RoadReference
+
 
 def _templates():
     designs = (
@@ -175,6 +178,73 @@ def create_road_router(platform_url: str, timeout: float,
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("道路接口超时必须是有限正数")
     router = APIRouter(prefix="/api/v1/scene-editor/roads")
+
+    async def source_bytes(client,digest):
+        if type(digest) is not str or not re.fullmatch('[0-9a-f]{64}',digest): raise Failure(400,'道路摘要无效')
+        async with client.stream('GET',f'{SOURCE_FILES}/{digest}/original') as response:
+            if response.status_code!=200: raise Failure(404 if response.status_code==404 else 502,'主平台道路原件不可读')
+            raw=bytes(await _bounded(response,MAX_XODR_BYTES))
+        if sha256(raw).hexdigest()!=digest: raise Failure(409,'道路原件读回摘要不符')
+        return raw
+
+    async def bindings(request,action,digest=None):
+        writing=False
+        try:
+            headers=_identity(request) if action=='derive' else {'Accept-Encoding':'identity'}
+            if action!='derive':
+                for header in ('x-aw-user','authorization'):
+                    values=request.headers.getlist(header)
+                    if len(values)>1: raise Failure(401,'道路请求身份头不能重复')
+                    if values:headers[header]=values[0]
+            async with asyncio.timeout(timeout):
+                body=DeriveSurface.model_validate(await _body(request)) if action=='derive' else None
+                async with httpx.AsyncClient(base_url=platform_url,headers=headers,timeout=timeout,transport=transport(),follow_redirects=False) as client:
+                    if action=='library':
+                        async with client.stream('GET',SOURCE_FILES) as response:
+                            if response.status_code!=200:raise Failure(502,'主平台道路目录不可读')
+                            envelope=_strict_json(await _bounded(response,1024*1024))
+                        data=envelope.get('data') if type(envelope)is dict and envelope.get('code')==0 else None
+                        rows=data.get('files') if type(data)is dict else None
+                        if type(rows)is not list:raise Failure(502,'主平台道路目录回执无效')
+                        roads=[]
+                        for row in rows:
+                            if type(row)is not dict:raise Failure(502,'主平台道路目录条目无效')
+                            if row.get('format')!='OpenDRIVE':continue
+                            if (not re.fullmatch('[0-9a-f]{64}',str(row.get('id',''))) or type(row.get('bytes'))is not int
+                                    or not 0<row['bytes']<=MAX_XODR_BYTES or type(row.get('fileName'))is not str):
+                                raise Failure(502,'主平台道路目录身份或长度无效')
+                            roads.append({'sha256':row['id'],'name':row['fileName'],'bytes':row['bytes'],'source':'platform-api'})
+                        return _success({'roads':roads})
+                    raw=await source_bytes(client,body.road.sourceFileId if body is not None else digest)
+                    from .road_friction import actual_surface,derive_surface
+                    if action=='load':
+                        road,validation,preview=await asyncio.to_thread(actual_surface,raw)
+                        return _success({'road':road.model_dump(mode='json',exclude_none=True),'preview':preview,
+                                         'validation':validation,'storageVerified':True})
+                    if body.road.source!='opendrive':raise Failure(422,'内置地图没有可派生的道路材料原件')
+                    revised,road,validation,preview=await asyncio.to_thread(derive_surface,raw,body.road,body.roadMu,body.segments)
+                    writing=True
+                    receipt=await _store(client,revised,road)
+                    receipt['data'].update(preview=preview,validation=validation)
+                    return receipt
+        except ValidationError as exc:failure=Failure(422,'道路引用或材料参数无效',issues=validation_issues(exc))
+        except Failure as exc:failure=exc
+        except RoadgenUnavailable as exc:failure=Failure(501,str(exc))
+        except (httpx.HTTPError,TimeoutError):failure=Failure(504,'道路绑定或材料派生超时')
+        except ValueError as exc:failure=Failure(422,str(exc))
+        except (OSError,RuntimeError,KeyError,TypeError):
+            logger.exception('road binding failed: %s',action)
+            failure=Failure(500,'道路绑定或材料派生失败，未确认成功')
+        unknown=writing and not isinstance(failure,WriteRejected)
+        return JSONResponse(status_code=502 if unknown else failure.status,content={'code':502 if unknown else failure.status,
+            'message':('保存结果未知，请按摘要核对，禁止自动重发。' if unknown else '')+str(failure),'outcomeUnknown':unknown,'issues':failure.issues})
+
+    @router.get('/library')
+    async def library(request:Request):return await bindings(request,'library')
+    @router.get('/bound/{digest}')
+    async def bound(request:Request,digest:str):return await bindings(request,'load',digest)
+    @router.post('/derive-friction')
+    async def derive_friction(request:Request):return await bindings(request,'derive')
 
     async def execute(request, action):
         writing = False
