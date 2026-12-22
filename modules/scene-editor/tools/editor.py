@@ -25,7 +25,7 @@ COMMON = (
     "README.md", "deploy/start_scene_editor.sh", "deploy/start_scene_editor.bat",
     "api/requirements.lock", "api/app/site.py", "api/app/main.py", "tools/editor.py",
     "contracts/xosc-1.0.xsd", "contracts/xosc-1.0.lock.json",
-    "tools/configure.py",
+    "tools/configure.py", "tools/carla_import_verify.py",
     "tools/esmini/install.py", "tools/esmini/upstream-lock.json", "tools/esmini/LICENSE.md",
     FOUNDATION, FOUNDATION + ".json",
     "tools/roadgen/generate.py", "tools/roadgen/install.py",

@@ -18,10 +18,15 @@ services/platform-api/app/authoring_schema_v1.py text eol=lf
 services/platform-api/app/authoring_document_v1.py text eol=lf
 services/platform-api/app/actor_asset_frames.py text eol=lf
 services/platform-api/app/authoring_road_material_binding.py text eol=lf
+modules/scene-editor/api/app/authoring_run_contract.py text eol=lf
+services/platform-api/app/authoring_run_contract_v1.py text eol=lf
+services/simulation-service/application/runtime/authoring_schema_v1.py text eol=lf
+services/simulation-service/application/runtime/actor_asset_frames.py text eol=lf
+services/simulation-service/application/runtime/authoring_run_contract_v1.py text eol=lf
 modules/scene-editor/contracts/platform-v1.manifest.json text eol=lf
 
 # Blender reports bind the exact bytes of the reviewed profile.
 modules/scene-editor/tools/blender/profiles/*.json text eol=lf
-modules/scene-editor/docs/evidence/** -text
+modules/scene-editor/docs/evidence/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
 modules/scene-editor/contracts/xosc-1.0.xsd -text
 modules/scene-editor/tools/esmini/LICENSE.md -text

@@ -1959,3 +1959,10 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 正式site包装器补API生命周期，真实平台→权威版本→202作业→esmini3.13.0→CSV时长/实体/stop回读通过；取消已确认清理。未知清理保槽与产物，不用exit0冒充通过。
 - 最终API645/0skip、类型/构建、实际source/runtime两包verify通过。首轮642全绿、随后PID夹具2失败643过日志均保留；原子发布就绪信号修复后完整gate通过，阈值不改。
 - 报告modules/scene-editor/docs/stage2-tool-report.md。现场未切换、ScenarioRunner/CARLA正式制作链及受信部署未验，productionAccepted=false；自验后自动阶段3。
+
+## 2026-12-22 · 场景制作闭环阶段3
+
+- 正式制作计划冻结/条件预检、同写者租约/双文件暂存、四阶段耐久身份交接、原生Actor/天气/动力学/等效μ回读、单时钟执行、清理与归档回放已接软件链。缺真实精确引擎资产审核仍阻断，没有删preflight换取放行。
+- 模块724、Web417、平台相关213通过；类型/构建/机械发布通过。锁定独立运行时环境广域1130通过、1既有雷达fps失败、1官方PythonAPI来源条件跳过；既有失败在阶段2 worktree同环境复现。最终改动定向60通过，新增失败零；未宣称全平台历史失败关闭。
+- 实际Service/Kernel/Provider/Backend隔离组合产生完整及零倍率JSON，平台独立互验；正式HTTP验证器工具26通过，源码/运行包各在主仓外15项协议复验通过。接口替身不算CARLA证据。
+- 总报告modules/scene-editor/docs/stage3-formal-run-report.md。真机窗口、原生资产/物理、8010现场与受信部署仍未验，productionAccepted=false。逐路径本地提交后自动阶段4。

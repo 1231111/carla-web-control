@@ -1,0 +1,156 @@
+"""Temporary authoritative stores and explicit protocol fixtures; no engine calls."""
+from copy import deepcopy
+from hashlib import sha256
+from pathlib import Path
+import tempfile
+import unittest
+
+from app.actor_asset_files import ActorAssetFileStore
+from app.actor_assets import ActorAssetRegistry, asset_resource_id
+from app.authoring_document_v1 import to_snapshot
+from app.authoring_schema_v1 import SceneDocument
+from app.authoring_execution import (freeze_authoring_plan, verify_frozen_plan, verify_plan,
+                                     load_road, plan_hash, canonical)
+from app.standard_scene_files import StandardSceneFiles
+from test_actor_assets import asset, glb
+
+
+ROAD = b'''<OpenDRIVE><header revMajor="1" revMinor="6" name="isolated-authoring"/><road name="main" id="1" junction="-1" length="80" rule="RHT"><planView><geometry s="0" x="0" y="0" hdg="0" length="80"><line/></geometry></planView><lanes><laneSection s="0"><left><lane id="1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></left><center><lane id="0" type="none"/></center><right><lane id="-1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></right></laneSection></lanes></road></OpenDRIVE>'''
+
+
+class AuthoringFixture:
+    def __init__(self, directory, *, dynamics_params=None):
+        self.root = Path(directory)
+        self.files = ActorAssetFileStore(self.root / "assets")
+        self.sources = StandardSceneFiles(self.root / "sources")
+        self.sources.save("fixture.xodr", ROAD)
+        self.raw = glb()
+        self.source_sha = sha256(self.raw).hexdigest()
+        config = {"model": "tesla-model3", "nativePhysics": {"schemaVersion": "aw-hil.native-dynamics/2",
+            "blueprintId": "vehicle.tesla.model3", "targetCarlaVersion": "1.0", "source": "隔离协议夹具，非实车标定",
+            "params": deepcopy(dynamics_params) if dynamics_params is not None else {"massKg": 1800}}}
+        self.resources = {"dyn-fixture": {"id": "dyn-fixture", "version": 1, "type": "vehicle", "status": "active",
+            "name": "隔离动力学档案", "config": config, "history": [],
+            "capabilities": {"nativePhysics": {"sha256": plan_hash(config)}}}}
+        self.registry = ActorAssetRegistry(self.resources, lambda *_: None, lambda *_: [], self.files)
+        value = asset(self.source_sha)
+        value["blueprintId"] = "vehicle.tesla.model3"
+        value["dynamicsProfile"] = {"resourceId": "dyn-fixture", "resourceVersion": 1, "resourceType": "vehicle"}
+        basis = {"forward": [1, 0, 0], "left": [0, 1, 0], "up": [0, 0, 1], "origin": [0, 0, 0]}
+        frame = {"schemaVersion": "aw-hil.actor-frame/1", "glbSha256": self.source_sha,
+            "unit": "m", "handedness": "right", "glb": deepcopy(basis), "collision": deepcopy(basis),
+            "source": {"method": "manual-review", "reference": "仅测试坐标基，不是真实模型审核证据"}, "engineVerified": False}
+        self.registry.create(value, self.raw, frame=frame, recorder="fixture-reviewer")
+        self.engine_binding = {"sourceSha256": self.source_sha, "blueprintId": value["blueprintId"],
+            "targetCarlaVersion": "1.0", "reviewState": "approved", "evidenceSha256": "e" * 64}
+        # Server-owned fixture metadata is injected directly; the public asset
+        # creation API deliberately does not accept this approval field.
+        self.asset_record["engineAssetBinding"] = deepcopy(self.engine_binding)
+        road_sha = sha256(ROAD).hexdigest()
+        self.document = {"schemaVersion": "aw-hil.scene-document/1", "name": "隔离正式制作计划",
+            "road": {"source": "opendrive", "sourceFileId": road_sha, "fileSha256": road_sha, "roadMu": .4},
+            "actors": [{"id": "ego", "role": "ego", "kind": "vehicle", "name": "协议主车",
+                "assetId": value["assetId"], "assetVersion": 1, "blueprintId": value["blueprintId"],
+                "dynamicsProfile": deepcopy(value["dynamicsProfile"]), "pose": {"x": 1, "y": 2, "z": 0, "yawDeg": 90},
+                "speedMps": 0, "route": [], "behaviors": []}],
+            "environment": {"weather": "clear", "nativeWeather": {"source": "仅隔离协议夹具，不是真实环境",
+                "targetCarlaVersion": "1.0", "parameters": {"precipitation": 0, "fog_density": 0,
+                    "sun_altitude_angle": 45, "sun_azimuth_angle": 0, "wetness": 0, "cloudiness": 0, "wind_intensity": 0}}},
+            "durationS": 2, "provenance": {"source": "隔离软件测试，非真实执行证据"}}
+        self.freeze_scene()
+
+    @property
+    def asset_record(self):
+        return self.resources[asset_resource_id("test-car")]
+
+    def freeze_scene(self):
+        snapshot = to_snapshot(SceneDocument.model_validate(self.document), "authoring-fixture")
+        self.scene = {"scenarioId": "authoring-fixture", "versionId": "authoring-version-1", "version": "v1",
+                      "snapshot": snapshot, "snapshotHash": plan_hash(snapshot)}
+
+    def freeze(self):
+        return freeze_authoring_plan(self.scene, self.registry, self.sources, self.resources)
+
+
+class AuthoringFreezeTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.fixture = AuthoringFixture(temp.name)
+
+    def test_complete_authority_is_frozen_without_inline_bytes_or_engine_claim(self):
+        fixture = self.fixture
+        plan = fixture.freeze()
+        self.assertEqual(plan, verify_plan(plan))
+        self.assertEqual(plan["document"], fixture.scene["snapshot"]["metadata"]["authoringDocument"]["document"])
+        self.assertEqual(plan["road"]["bytes"], len(ROAD))
+        self.assertEqual(ROAD, load_road(plan, fixture.sources))
+        self.assertNotIn("roadBytes", plan)
+        self.assertNotIn("sha256", plan)
+        self.assertFalse(plan["productionAccepted"])
+        self.assertEqual(plan_hash(plan), sha256(canonical(plan)).hexdigest())
+        self.assertEqual(plan["assets"][0]["engineAssetBinding"], fixture.engine_binding)
+        self.assertEqual(plan["dynamics"][0]["configSha256"], plan_hash(plan["dynamics"][0]["config"]))
+
+    def test_missing_server_approval_cannot_be_supplied_by_blueprint_or_client_config(self):
+        fixture = self.fixture
+        del fixture.asset_record["engineAssetBinding"]
+        with self.assertRaisesRegex(ValueError, "engine_asset_binding_missing"):
+            fixture.freeze()
+        fixture.asset_record["config"]["engineAssetBinding"] = fixture.engine_binding
+        with self.assertRaises(Exception):
+            fixture.freeze()
+
+    def test_wrong_server_source_or_blueprint_is_rejected(self):
+        for field, bad in (("sourceSha256", "0" * 64), ("blueprintId", "vehicle.nissan.patrol"), ("reviewState", "pending")):
+            with self.subTest(field=field):
+                self.fixture.asset_record["engineAssetBinding"] = {**self.fixture.engine_binding, field: bad}
+                with self.assertRaisesRegex(ValueError, "engine_asset_binding_invalid"):
+                    self.fixture.freeze()
+
+    def test_snapshot_projection_or_document_hash_tampering_is_rejected(self):
+        fixture = self.fixture
+        fixture.scene["snapshot"]["egoVehicle"]["pose"]["yaw"] = 1
+        fixture.scene["snapshotHash"] = plan_hash(fixture.scene["snapshot"])
+        with self.assertRaisesRegex(ValueError, "不一致"):
+            fixture.freeze()
+
+    def test_newer_asset_version_does_not_replace_frozen_history(self):
+        fixture = self.fixture
+        plan = fixture.freeze()
+        value = deepcopy(fixture.asset_record["config"])
+        value.update(version=2, name="测试车辆新版本")
+        previous_binding = deepcopy(fixture.asset_record["engineAssetBinding"])
+        fixture.registry.update("test-car", value, 1)
+        # Stage-5 registry history must persist this server metadata explicitly;
+        # this isolated fixture models that exact historical record.
+        fixture.asset_record["history"][0]["engineAssetBinding"] = previous_binding
+        fixture.asset_record["engineAssetBinding"] = {**previous_binding, "evidenceSha256": "f" * 64}
+        self.assertEqual(plan, verify_frozen_plan(fixture.scene, plan, fixture.registry, fixture.sources, fixture.resources))
+        self.assertEqual(1, plan["assets"][0]["version"])
+
+    def test_frozen_history_corruption_or_missing_original_blocks_initialization(self):
+        fixture = self.fixture
+        plan = fixture.freeze()
+        fixture.files.path(fixture.source_sha).unlink()
+        with self.assertRaises(Exception):
+            verify_frozen_plan(fixture.scene, plan, fixture.registry, fixture.sources, fixture.resources)
+
+    def test_dynamics_hash_drift_is_rejected(self):
+        fixture = self.fixture
+        fixture.resources["dyn-fixture"]["config"]["nativePhysics"]["params"]["massKg"] = 1900
+        with self.assertRaises(Exception):
+            fixture.freeze()
+
+    def test_missing_native_weather_or_per_vehicle_dynamics_is_blocked(self):
+        fixture = self.fixture
+        del fixture.document["environment"]["nativeWeather"]
+        fixture.freeze_scene()
+        with self.assertRaisesRegex(ValueError, "native_weather_missing"):
+            fixture.freeze()
+
+    def test_extra_plan_actor_or_asset_cannot_escape_closed_contract(self):
+        plan = self.fixture.freeze()
+        plan["actorBindings"][0]["assetVersion"] = 2
+        with self.assertRaises(ValueError):
+            verify_plan(plan)

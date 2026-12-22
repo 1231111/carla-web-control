@@ -959,6 +959,26 @@ def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
     except ValueError as exc:
         raise HTTPException(422,str(exc)) from exc
 
+
+def _freeze_authoring_plan(scene, frozen=None):
+    from .authoring_execution import freeze_authoring_plan, verify_frozen_plan
+    from .standard_scene_files import StandardSceneFiles
+    sources = StandardSceneFiles(scenario_storage.data_dir / 'source-files')
+    try:
+        if frozen is not None:
+            return verify_frozen_plan(scene, frozen, _actor_asset_registry, sources, resources)
+        return freeze_authoring_plan(scene, _actor_asset_registry, sources, resources)
+    except (AssetError, FileNotFoundError, OSError) as exc:
+        raise ValueError("authoring_closure：" + str(exc)) from exc
+
+
+def _authoring_inputs(record):
+    from .authoring_execution import load_road
+    from .standard_scene_files import StandardSceneFiles
+    binding = record["executionBinding"]
+    plan = _freeze_authoring_plan(binding["scene"], binding["authoringPlan"])
+    return plan, load_road(plan, StandardSceneFiles(scenario_storage.data_dir / 'source-files'))
+
 # --- test-task Run aggregation ----------------------------------------------
 
 from . import task_domain
@@ -1128,9 +1148,18 @@ class EngineManager:
     async def execution_preflight(self, cfg, *, bound=None):
         if bound is None:
             cfg = _task_run_config(cfg)
+        async def resolve_authoring(scene):
+            task = test_tasks.get(cfg.get("taskId"))
+            frozen = (task or {}).get("frozenInputs")
+            if frozen is not None:
+                if "authoringPlan" not in frozen or content_hash(frozen) != task.get("frozenInputsHash"):
+                    raise ValueError("任务缺少完整冻结制作计划或摘要不符，请重新登记任务")
+                return await asyncio.to_thread(_freeze_authoring_plan, scene, frozen["authoringPlan"])
+            return await asyncio.to_thread(_freeze_authoring_plan, scene)
         report = await execution_preflight(cfg, resolve_scene=self._resolve_binding,
             resolve_algorithm=lambda reference: _resolve_algorithm_version(reference)[0],
-            gateway=gateway_client, bound=bound, transport_enabled=gateway_execution_enabled())
+            gateway=gateway_client, bound=bound, transport_enabled=gateway_execution_enabled(),
+            resolve_authoring=resolve_authoring)
         binding = report["binding"]
         try:
             if bound is not None:
@@ -1164,7 +1193,7 @@ class EngineManager:
     def _gateway_adapter(self):
         if self._gateway_executor is None:
             self._gateway_executor = GatewayExecutionAdapter(gateway_client,
-                checkpoint=lambda record: gateway_recovery.checkpoint(replay_store, record))
+                checkpoint=lambda record: gateway_recovery.checkpoint(replay_store, record), authoring_inputs=_authoring_inputs)
         return self._gateway_executor
 
     async def _gateway_confirmed(self, record, result):
@@ -1183,6 +1212,7 @@ class EngineManager:
             raise
 
     async def _apply_gateway_confirmation(self, record, result):
+        from .authoring_execution import active_identity, record_evidence
         action = result.get("action")
         state = record["gatewayExecution"]
         if action == "release":
@@ -1199,7 +1229,7 @@ class EngineManager:
         if action == "initialize" and emergency_stop.plan(record.get("simulationSnapshot")):
             record["emergencyStopPreparation"] = copy.deepcopy(evidence.get("emergencyStopPreparation"))
         if action in {"step", "advance"}:
-            source = (((record.get("executionBinding") or {}).get("gateway") or {}).get("source") or {})
+            source = active_identity(record)["source"]
             record["bodyVelocityAngle"] = body_velocity_angle(
                 evidence.get("recordedFrame"), evidence, source.get("egoId"))
             if evidence.get("collisionStopRequired") is True:
@@ -1213,7 +1243,7 @@ class EngineManager:
                 clock = evidence["frame"]
                 previous = record.get("lastSensorAlgorithmDecision")
                 try:
-                    gateway = record["executionBinding"]["gateway"]
+                    gateway = active_identity(record)
                     sensors = sensor_rest_sensors(gateway, algorithm["params"]["sensors"])
                     measurement = evidence.get("recordedFrame")
                     previous_clock = result.get("previousClock")
@@ -1289,7 +1319,8 @@ class EngineManager:
             if record["state"] == "CREATED":
                 self._transition(record, "VALIDATING", "resumed confirmed initialization")
                 self._transition(record, "INITIALIZING", "gateway initialization confirmed")
-            self._transition(record, "READY", "provider confirmed existing-session initialization")
+            self._transition(record, "READY", "provider confirmed authored-scene preparation and native readback"
+                if record["executionBinding"].get("authoringPlan") is not None else "provider confirmed existing-session initialization")
             self._start_lease_keepalive(record)
         elif action == "start":
             self._stop_lease_keepalive()
@@ -1366,6 +1397,8 @@ class EngineManager:
                             raw_sensor_archive_error=evidence.get("rawSensorArchiveError") or record.get("rawSensorArchiveError"),
                             collision_evidence=evidence.get("collisionEvidence"),
                             dynamics_receipts=(record.get("gatewayExecution") or {}).get("dynamicsReceipts"),
+                            **({"authoring_evidence": record_evidence(record, cleanup=True)}
+                               if record["executionBinding"].get("authoringPlan") is not None else {}),
                             **({"traffic_cleanup": evidence["trafficCleanup"]} if "trafficCleanup" in evidence else {}))
                 except (OSError, ValueError, KeyError, TypeError):
                     record["replayNote"] = "CARLA replay publication failed; durable checkpoints retained"
@@ -1532,6 +1565,11 @@ class EngineManager:
         allowed = {"initialize": {"CREATED", "INITIALIZING"}, "start": {"READY"},
             "pause": {"RUNNING"}, "resume": {"PAUSED"}, "step": {"PAUSED"},
             "advance": {"RUNNING"}, "stop": {"READY", "RUNNING", "PAUSED", "STOPPING", "FAILED", "STOPPED", "COMPLETED"}}
+        if (action == "stop" and record["state"] == "INITIALIZING"
+                and record["executionBinding"].get("authoringPlan") is not None
+                and (record.get("gatewayExecution") or {}).get("authoringAbortEvidence") is not None
+                and (record.get("gatewayExecution") or {}).get("pending") is None):
+            self._transition(record, "FAILED", "制作准备未成功，原持有者仅可执行受控清理")
         if action not in allowed or record["state"] not in allowed[action]:
             raise _run_illegal(record, action, ", ".join(sorted(allowed.get(action, set()))))
         if record.get("gatewayOutcomeUnknown"):
@@ -1592,6 +1630,8 @@ class EngineManager:
                         "gateway_connected", "gateway_identity", "gateway_clock", "gateway_run_lifecycle"}
                 if sensor_rest:
                     hard.add("gateway_algorithm_sensors")
+                if record["executionBinding"].get("authoringPlan") is not None:
+                    hard.update({"authoring_execution", "authoring_prepare_capability"})
                 checks = {row["name"]: row["passed"] for row in report["checks"]}
                 if checks.get("authoring_execution") is False:
                     raise HTTPException(409, "制作场景须先完成受控导入和引擎回读")
@@ -4175,7 +4215,8 @@ def _build_single_test_task_record(body, existing=None):
     if body.testPlanId and body.testPlanId not in test_plans:
         return err(400, f"testPlanId: test plan {body.testPlanId} not found")
     exec_cfg = copy.deepcopy(body.executionConfig or {})
-    issues = _validate_execution_config(exec_cfg)
+    from .authoring_execution import is_authoring
+    issues = _validate_execution_config(exec_cfg, authoring=is_authoring(scene_version.get("snapshot")))
     try:
         emergency_stop.validate_task(exec_cfg, algorithm if algorithm_ref else None, scene_version.get("snapshot") or {})
         if "brakeTest" in exec_cfg:

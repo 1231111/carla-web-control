@@ -183,16 +183,30 @@ def build_snapshot(binding, cfg, task, resources, evaluation):
                  "dynamicsBinding": bound_dynamics, "dynamicsBindingRequired": required,
                  "sensorAlgorithmKinds": source["params"]["sensors"] if is_sensor_rest(source) else None,
                  "requested": {key: cfg.get(key, value) for key, value in RUN_DEFAULTS.items()}}
+    from .authoring_execution import is_authoring, verify_plan, plan_hash
+    authored = is_authoring(data)
+    if authored:
+        plan = verify_plan(binding.get("authoringPlan"))
+        if binding.get("authoringPlanHash") != plan_hash(plan):
+            raise ValueError("制作运行计划与绑定摘要不一致")
+        document = plan["document"]
+        vehicle = next(actor for actor in document["actors"] if actor["role"] == "ego")
+        dynamics = plan["dynamics"]
+        road = plan["road"]
+        actors = [actor for actor in document["actors"] if actor["role"] != "ego"]
+        actions = [{"actorId": actor["id"], "behaviors": actor["behaviors"]} for actor in document["actors"]]
+        execution.update(authoringPlan=deepcopy(plan), authoringPlanHash=plan_hash(plan),
+                         dynamicsBinding=None, dynamicsBindingRequired=False)
     components = {
         "scene": _component("scene", scene.get("snapshot"), scene.get("versionId"), version),
         # A name or asset pointer cannot establish the hash of the underlying OpenDRIVE bytes.
-        "map": _component("map", {"reference": road, "openDriveSha256": (road or {}).get("opendriveSha256")},
+        "map": _component("map", {"reference": road, "openDriveSha256": (road or {}).get("fileSha256" if authored else "opendriveSha256")},
                           (road or {}).get("nativeName" if native else "mapId"), version),
         "vehicle": _component("vehicle", vehicle, (vehicle or {}).get("actorId" if native else "id"), version),
         "dynamics": _component("dynamics", dynamics, version=version),
         "traffic": _component("traffic", actors, version=version),
         "behaviors": _component("behaviors", actions, version=version),
-        "environment": _component("environment", data.get("nativeWeather" if native else "environment"), version=version),
+        "environment": _component("environment", document["environment"] if authored else data.get("nativeWeather" if native else "environment"), version=version),
         "sensors": _component("sensors", sensors, version=version),
         "faults": _component("faults", cfg.get("faults"), version=version),
         # Full algorithm settings remain in the private execution binding. Do not publish
@@ -259,13 +273,24 @@ def verify_snapshot(snapshot):
     return snapshot
 
 
-def verify_link(snapshot, expected_hash, scenario_id, version_id, scene_hash, algorithm_id, algorithm_hash, gateway):
+def verify_link(snapshot, expected_hash, scenario_id, version_id, scene_hash, algorithm_id, algorithm_hash, gateway, *, authoring_evidence=None):
     components = verify_snapshot(snapshot)["components"]
     execution = components["execution"]["value"]
     if (snapshot["sha256"] != expected_hash or execution["scenarioId"] != scenario_id
             or components["scene"]["id"] != version_id or components["scene"]["sha256"] != scene_hash
-            or components["algorithm"]["value"] != {"reference": algorithm_id, "snapshotHash": algorithm_hash}
-            or execution["gateway"] != _identity(gateway)):
+            or components["algorithm"]["value"] != {"reference": algorithm_id, "snapshotHash": algorithm_hash}):
+        raise ValueError("simulation snapshot differs from Run binding")
+    if authoring_evidence is not None:
+        from .authoring_execution import verify_identity_evidence
+        plan = execution.get("authoringPlan")
+        verify_identity_evidence(plan, gateway, authoring_evidence)
+        flat = authoring_evidence["authoringInitializationCommand"]["binding"]
+        if (execution["gateway"] != _identity(authoring_evidence["originGateway"])
+                or flat.get("algorithmVersionId") != algorithm_id or flat.get("algorithmSnapshotHash") != algorithm_hash
+                or plan["scenarioId"] != scenario_id or plan["scenarioVersionId"] != version_id
+                or plan["sceneSnapshotHash"] != scene_hash):
+            raise ValueError("authoring runtime proof differs from the immutable Run binding")
+    elif execution["gateway"] != _identity(gateway):
         raise ValueError("simulation snapshot differs from Run binding")
 
 
@@ -276,7 +301,26 @@ def verify_replay(record):
     try:
         verify_link(record["simulationSnapshot"], recording["simulationSnapshotHash"], record["scenarioId"],
                     recording["scenarioVersionId"], record["snapshotHash"], recording["algorithmVersionId"],
-                    recording["algorithmSnapshotHash"], recording["gateway"])
+                    recording["algorithmSnapshotHash"], recording["gateway"], authoring_evidence=recording.get("authoringEvidence"))
+        execution = record["simulationSnapshot"]["components"]["execution"]["value"]
+        if execution.get("authoringPlan") is not None:
+            from .authoring_execution import verify_cleanup_evidence
+            evidence = recording.get("authoringEvidence")
+            if not isinstance(evidence, dict):
+                raise ValueError("missing authoring replay preparation and cleanup evidence")
+            verify_cleanup_evidence(execution["authoringPlan"], evidence)
+            flat = evidence["authoringInitializationCommand"]["binding"]
+            if flat["runId"] != record["runId"] or flat["runRecordId"] != record["recordId"]:
+                raise ValueError("authoring replay evidence refers to a different Run")
+            from .authoring_execution import validate_frame as validate_authoring_frame
+            start, end = recording["start"], recording["end"]
+            for row in [*record.get("frames", []), *record.get("unrenderableFrames", [])]:
+                measurement = row["recordedFrame"]
+                if (not start["frame"] < measurement["frame"] <= end["frame"]
+                        or not start["simulationTime"] < measurement["simulationTime"] <= end["simulationTime"]):
+                    raise ValueError("authoring replay frame is outside its Run boundary")
+                validate_authoring_frame(execution["authoringPlan"], evidence["authoringPreparation"], row.get("authoringFrame"),
+                    frame=measurement["frame"], seconds=measurement["simulationTime"], step=measurement["frame"] - start["frame"])
     except (TypeError, KeyError, AttributeError) as exc:
         raise ValueError("incomplete simulation snapshot in replay") from exc
 
@@ -296,6 +340,24 @@ def check_execution(snapshot, binding, *, enforce_dynamics_binding=True):
     mode = next(m for m in snapshot["capabilityRegistry"]["modes"] if m["id"] == snapshot["mode"])
     if mode["status"] not in ("supported", "partial"):
         raise ValueError(mode["reason"])
+    from .authoring_execution import is_authoring, verify_plan, plan_hash
+    if is_authoring(components["scene"]["value"]):
+        execution = components["execution"]["value"]
+        plan = verify_plan(execution.get("authoringPlan"))
+        if (execution.get("authoringPlanHash") != plan_hash(plan)
+                or binding.get("authoringPlanHash") != plan_hash(plan)
+                or binding.get("authoringPlan") != plan
+                or plan["sceneSnapshotHash"] != components["scene"]["sha256"]
+                or plan["scenarioVersionId"] != components["scene"]["id"]
+                or not (binding.get("algorithm") or {}).get("reference")
+                or snapshot["mode"] != "single-ai"):
+            raise ValueError("制作运行计划、场景/算法版本或支持模式不一致")
+        task = components["task"]["value"] or {}
+        if (set(task.get("executionConfig") or {}) - {"mode", "executionTarget", "expectedGateway"}
+                or any(components[key]["value"] is not None for key in ("cloudControl", "bsm", "faults"))
+                or components["resources"]["value"]):
+            raise ValueError("制作任务不接受兼容投影或附加资源覆盖，必须使用完整制作原文")
+        return
     if enforce_dynamics_binding:
         if dynamics_required(snapshot) and dynamics_resource(snapshot) is None:
             raise ValueError(UNBOUND_MESSAGE)

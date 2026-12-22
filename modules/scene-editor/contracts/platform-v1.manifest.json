@@ -3,14 +3,14 @@
   "owner": "modules/scene-editor/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "0cef69268ef58cea60c6fa9023cde881fce03ae3b2d33bda4c3ccebc29bec363",
+      "sourceSha256": "c4f6dcea1a026dc0c1067ddc7767731cac9dfd16d6d9429262c83ff48bd92265",
       "platformFile": "authoring_schema_v1.py",
-      "publishedSha256": "592cd6366eec69c94abd429d0bdad4060d7ead64f8c353ba8f478bcc410e4672"
+      "publishedSha256": "41692f5ef8ad838fd91e9ef965706d9f022ab02d2facd34edde8613b128b3f77"
     },
     "documents.py": {
-      "sourceSha256": "c2053ee06c5927ce5871a5b24b142731951628b3d57482ea9bcc6bcabe0e15fc",
+      "sourceSha256": "cf5f98d4631b1566e21f04693a000855af8e7936db25ffc22382b935cf0ef36b",
       "platformFile": "authoring_document_v1.py",
-      "publishedSha256": "2a2f1287505da66398983cd9bd89ae2353d6cd298c355e699aa3b6cee4887ef8"
+      "publishedSha256": "f2c110e5719bbeaf49ca7a33d88439a82a263068366ee88bcebcc0f1c9bc088f"
     },
     "asset_frames.py": {
       "sourceSha256": "e6737b83915b3f08ec077f2d64c84eb3b39d6ccb85faf9b3ccdf6c0c15e63a8a",
@@ -21,6 +21,25 @@
       "sourceSha256": "b3593a085642609db1c59872236b0dbdef326c12276486b7eeddb99615f1ed38",
       "platformFile": "authoring_road_material_binding.py",
       "publishedSha256": "d028242a2ea66cb0002ad60d4c46b884a396293f9b1c5eb9bcc5078db1f25921"
+    },
+    "authoring_run_contract.py": {
+      "sourceSha256": "2741e4541b38bb96a7c2b6e5fda9c1d869ae9fe32b21bcd0e3e4374dbb074e5a",
+      "platformFile": "authoring_run_contract_v1.py",
+      "publishedSha256": "eb2c07aa027813c84276b65ec53151d9cbfbf2ffb487435fba9eee0e39e2df8a"
+    }
+  },
+  "runtimeFiles": {
+    "schemas.py": {
+      "runtimeFile": "authoring_schema_v1.py",
+      "publishedSha256": "41692f5ef8ad838fd91e9ef965706d9f022ab02d2facd34edde8613b128b3f77"
+    },
+    "asset_frames.py": {
+      "runtimeFile": "actor_asset_frames.py",
+      "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
+    },
+    "authoring_run_contract.py": {
+      "runtimeFile": "authoring_run_contract_v1.py",
+      "publishedSha256": "eb2c07aa027813c84276b65ec53151d9cbfbf2ffb487435fba9eee0e39e2df8a"
     }
   }
 }

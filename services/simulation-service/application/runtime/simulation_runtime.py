@@ -127,6 +127,7 @@ class SimulationRuntime:
         self.clock = WorldClock(world, self.check)
         self.scheduler = ActorScheduler(self.check, carla, apply_batch)
         self.traffic = None
+        self.authoring = None
         self.step = 0
 
     def check(self):
@@ -161,11 +162,14 @@ class SimulationRuntime:
                 raise ExecutionError("hil_locked", "Controller failed, stop submitted without advancing")
         elif observation is not None:
             raise ValueError("Unexpected ECU input")
-        actions = self.traffic.before_step(self.step + 1, defer=True) if self.traffic else ()
+        actions = (self.authoring.actions(self.world.get_snapshot(), self.step + 1) if self.authoring else
+                   self.traffic.before_step(self.step + 1, defer=True) if self.traffic else ())
         self.scheduler.dispatch(vehicles, actions)
 
     def observe(self, snap):
         self.step += 1
+        if self.authoring is not None:
+            return {"authoringFrame": self.authoring.observe(snap)}
         return {"trafficFrame": self.traffic.observe(snap, self.step)} if self.traffic else {}
 
     def cleanup(self, tick):

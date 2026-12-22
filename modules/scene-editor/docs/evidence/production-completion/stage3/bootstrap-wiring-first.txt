@@ -1,0 +1,16 @@
+....F..........................................                          [100%]
+================================== FAILURES ===================================
+_ test_camera_rigid_exclusion_uses_registered_new_camera_before_listener_starts _
+tests\test_authoring_bootstrap.py:154: in test_camera_rigid_exclusion_uses_registered_new_camera_before_listener_starts
+    probe(tmp_path, """
+tests\test_authoring_bootstrap.py:58: in probe
+    assert result.returncode == 0, result.stdout + result.stderr
+E   AssertionError: Traceback (most recent call last):
+E       File "<string>", line 40, in <module>
+E     AssertionError: {'status': 'unavailable', 'source': [17, 7, 1, True], 'reason': 'camera is not rigidly attached to the current ego', 'world_id': '991'}
+E     
+E   assert 1 == 0
+E    +  where 1 = CompletedProcess(args=['C:\\Users\\abc\\.codex\\scene-authoring-program\\stage3-runtime-venv\\Scripts\\python.exe', '-...urce\': [17, 7, 1, True], \'reason\': \'camera is not rigidly attached to the current ego\', \'world_id\': \'991\'}\n').returncode
+=========================== short test summary info ===========================
+FAILED tests/test_authoring_bootstrap.py::test_camera_rigid_exclusion_uses_registered_new_camera_before_listener_starts
+1 failed, 46 passed in 31.53s

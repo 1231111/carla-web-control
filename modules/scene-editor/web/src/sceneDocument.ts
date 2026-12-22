@@ -32,6 +32,7 @@ export interface SceneEnvironment {
   clockTime?: string; rain?: number; snow?: number; fog?: number
   roadState?: 'dry' | 'wet' | 'standing-water' | 'snow-covered' | 'icy'; lighting?: 'day' | 'dusk' | 'night'
   openScenario?: SceneOpenScenarioEnvironment
+  nativeWeather?: { source: string; targetCarlaVersion: '1.0' | '0.9.16'; parameters: Record<string, number> }
 }
 export interface SceneProvenance { source: string; sourceSha256?: string; tool?: string; toolVersion?: string }
 export interface SceneCoordinates { type: 'ENU'; unit: 'm'; yawConvention: 'ccw-from-east'; yawUnit: 'deg'; speedUnit: 'm/s'; timeUnit: 's' }
@@ -153,7 +154,7 @@ function normalizeEnvironmentCatalog(value: unknown): SceneOpenScenarioEnvironme
     roadFrictionScaleFactor: number(v.roadFrictionScaleFactor, field + '.roadFrictionScaleFactor', Number.MIN_VALUE, Number.MAX_VALUE) }
 }
 export function normalizeEnvironment(value: unknown): SceneEnvironment {
-  const v = row(value, ['weather', 'timeOfDay', 'clockTime', 'rain', 'snow', 'fog', 'roadState', 'lighting', 'openScenario'], 'environment')
+  const v = row(value, ['weather', 'timeOfDay', 'clockTime', 'rain', 'snow', 'fog', 'roadState', 'lighting', 'openScenario', 'nativeWeather'], 'environment')
   const result: SceneEnvironment = { weather: choice(v.weather, ['clear', 'cloudy', 'rain', 'snow', 'fog', 'dust', 'night', 'dawn', 'dusk'], 'environment.weather') }
   if (present(v.timeOfDay)) result.timeOfDay = choice(v.timeOfDay, ['day', 'night', 'dawn', 'dusk', 'morning', 'afternoon', 'evening'] as const, 'environment.timeOfDay')
   if (present(v.clockTime)) { check(typeof v.clockTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.clockTime), 'environment.clockTime', '须为有效HH:MM时间'); result.clockTime = v.clockTime }
@@ -161,6 +162,20 @@ export function normalizeEnvironment(value: unknown): SceneEnvironment {
   if (present(v.roadState)) result.roadState = choice(v.roadState, ['dry', 'wet', 'standing-water', 'snow-covered', 'icy'] as const, 'environment.roadState')
   if (present(v.lighting)) result.lighting = choice(v.lighting, ['day', 'dusk', 'night'] as const, 'environment.lighting')
   if (present(v.openScenario)) result.openScenario = normalizeEnvironmentCatalog(v.openScenario)
+  if (present(v.nativeWeather)) {
+    const field = 'environment.nativeWeather', native = row(v.nativeWeather, ['source', 'targetCarlaVersion', 'parameters'], field)
+    const required = ['precipitation', 'fog_density', 'sun_altitude_angle', 'sun_azimuth_angle', 'wetness', 'cloudiness', 'wind_intensity']
+    const allowed = [...required, 'precipitation_deposits', 'fog_distance', 'fog_falloff', 'scattering_intensity', 'mie_scattering_scale', 'rayleigh_scattering_scale', 'dust_storm']
+    const parameters = row(native.parameters, allowed, field + '.parameters'), normalized: Record<string, number> = {}
+    for (const key of required) check(parameters[key] !== undefined, field + '.parameters.' + key, '缺少基础原生天气回读字段')
+    for (const [key, value] of Object.entries(parameters)) {
+      const percentage = ['precipitation', 'fog_density', 'wetness', 'cloudiness', 'wind_intensity', 'precipitation_deposits', 'dust_storm'].includes(key)
+      normalized[key] = number(value, field + '.parameters.' + key, key === 'sun_altitude_angle' ? -90 : 0,
+        key === 'sun_altitude_angle' ? 90 : key === 'sun_azimuth_angle' ? 360 : percentage ? 100 : 1_000_000)
+    }
+    result.nativeWeather = { source: text(native.source, field + '.source'),
+      targetCarlaVersion: choice(native.targetCarlaVersion, ['1.0', '0.9.16'] as const, field + '.targetCarlaVersion'), parameters: normalized }
+  }
   check(result.clockTime === undefined || result.openScenario === undefined || result.clockTime === result.openScenario.dateTime.slice(11, 16), 'environment.clockTime', '须与 OpenSCENARIO dateTime 的时分一致')
   return result
 }

@@ -39,8 +39,8 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
     def authorize(request):
         if not available:
             raise ExecutionError("execution_disabled", "Execution is disabled by deployment configuration", 503)
-        supplied = request.headers.get("X-AIStar-Execution-Key", "")
-        if not hmac.compare_digest(supplied.encode("utf-8"), execution_key.encode("utf-8")):
+        supplied = request.headers.getlist("X-AIStar-Execution-Key")
+        if len(supplied) != 1 or not hmac.compare_digest(supplied[0].encode("utf-8"), execution_key.encode("utf-8")):
             raise ExecutionError("unauthorized", "Deployment execution credential is required", 401)
 
     def decode_object(raw):
@@ -110,6 +110,35 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
     post("/command", service.command, True)
     post("/capture", service.capture, native_read=True)
 
+    if hasattr(service, "preparation_source"):
+        post("/preparation-source", service.preparation_source, native_read=True)
+
+    @router.put("/authoring-inputs/{lease_id}/{fence}/{digest}")
+    async def stage_authoring_input(lease_id: str, fence: int, digest: str, request: Request):
+        try:
+            authorize(request)
+            kinds = request.query_params.getlist("kind")
+            if len(kinds) != 1 or kinds[0] not in ("plan", "road"):
+                raise ExecutionError("invalid_authoring_input", "One plan/road input kind is required", 400)
+            kind = kinds[0]
+            limit = (4 if kind == "plan" else 2) * 1024 * 1024
+            expected_media = "application/json" if kind == "plan" else "application/xml"
+            if request.headers.get("content-type", "").split(";")[0] != expected_media:
+                raise ExecutionError("invalid_authoring_media", "Authoring input media type does not match its kind", 415)
+            raw = bytearray()
+            async with asyncio.timeout(15):
+                async for part in request.stream():
+                    if len(raw) + len(part) > limit:
+                        raise ExecutionError("authoring_input_too_large", "Authoring input exceeds its original bounded budget", 413)
+                    raw.extend(part)
+            return service.stage_authoring_input(lease_id, fence, digest, kind, bytes(raw))
+        except TimeoutError:
+            return failure(ExecutionError("authoring_input_timeout", "Authoring input reception timed out", 408))
+        except ExecutionError as exc:
+            return failure(exc)
+        except MutationDenied as exc:
+            return JSONResponse(status_code=409, content={"status": "rejected", "code": exc.code})
+
     # Hold the same process-local gate as leases and manual controls while the
     # verified launcher is stopping this gateway. Release on a launcher crash.
     def reserve_switch(payload):
@@ -156,7 +185,7 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
         try:
             authorize(request)
             value = service.receipt(command_id)
-            return value if value is not None else missing_receipt(command_id)
+            return JSONResponse(value, headers={"Cache-Control": "no-store"}) if value is not None else missing_receipt(command_id)
         except ExecutionError as exc:
             return failure(exc)
 

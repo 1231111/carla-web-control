@@ -37,7 +37,7 @@ def to_snapshot(document: SceneDocument, scene_id: str = "authoring-draft") -> d
         "metadata": {"name": document.name, "source": AUTHORING_SOURCE,
                      "tags": ["scene-editor"], "authoringDocument": make_envelope(document)},
         "traffic": [], "routes": [], "sensors": [], "events": [], "obstacles": [],
-        "environment": {**document.environment.model_dump(exclude_none=True, exclude={"openScenario"}),
+        "environment": {**document.environment.model_dump(exclude_none=True, exclude={"openScenario", "nativeWeather"}),
                         "roadFriction": document.road.roadMu},
     }
     if document.description is not None:

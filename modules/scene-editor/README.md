@@ -102,6 +102,8 @@ sh deploy/start_scene_editor.sh releases/v1
 
 ## 功能边界
 
+正式制作场景验证器已随源码包和运行包交付：`tools/carla_import_verify.py` 使用平台 HTTP 的已冻结任务/正式 Run/唯一租约链，不能用离线 ZIP 或直连 CARLA 代替。独立命令、原 ID 未知结果对账和逐项报告说明见 [使用流程](docs/user-guide.md)。隔离协议测试不代表真机或生产验收。
+
 - 画布保存存在航向单位与车型映射限制。道路按钮请求摘要，独立生成的 OpenDRIVE 只做离线校验。离线结果不能证明已在 CARLA 装载道路、写入附着系数或导入 FBX 蓝图。
 - OpenSCENARIO 导出只覆盖部分车辆及初始位置，不能证明交通行为、速度、天气、生成道路和运行世界完整绑定。编辑后重新导出，避免引用先前的 XOSC。
 - 部署默认不配置 `ESMINI_BIN`。离线工具须按固定版本安装、文件摘要与真实探针准入，再从权威场景版本提交异步作业；旧直接ScenarioRunner命令入口无论是否配置环境变量都返回blocked，正式执行由平台和唯一运行时租约完成。

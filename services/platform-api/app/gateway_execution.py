@@ -20,6 +20,7 @@ from .simulation_snapshot import dynamics_resource
 from .dynamics_evidence import validate_receipt
 from . import run_traffic
 from .sensor_rest_contract import is_sensor_rest, validate_fault_plan
+from .authoring_run_contract_v1 import AUTHORING_PREPARATION_LIMITS
 
 
 PREFIX = "/api/engine/execution"
@@ -132,9 +133,10 @@ def _control_payload(payload):
 
 
 class GatewayExecutionAdapter:
-    def __init__(self, client, *, wall_clock=time.time, checkpoint=None):
+    def __init__(self, client, *, wall_clock=time.time, checkpoint=None, authoring_inputs=None):
         self.client, self.clock = client, wall_clock
         self.checkpoint = checkpoint
+        self.authoring_inputs = authoring_inputs
         self._busy = False
 
     def _state(self, record):
@@ -159,9 +161,41 @@ class GatewayExecutionAdapter:
                 and all(isinstance(row, dict) and row.get("type") in types for row in contract[side].values())
                 for side in ("input", "output")):
             _fail("a valid bound algorithm contract is required; no runtime is inferred")
+        authoring = binding.get("authoringPlan")
+        state = self._state(record)
+        if authoring is not None:
+            from .authoring_execution import verify_plan, plan_hash, SUPPORT
+            try:
+                verify_plan(authoring)
+                if plan_hash(authoring) != binding.get("authoringPlanHash"):
+                    raise ValueError("制作计划摘要不符")
+            except (ValueError, KeyError, TypeError) as exc:
+                _fail(str(exc))
+            if not state.get("runtimeIdentity"):
+                # A lease excludes fresh native capture. The gateway rechecks
+                # its cached admitted source under that same lease before init.
+                candidate = (binding.get("preparationSource") if state.get("lease") is not None
+                             else await self.client.preparation_source())
+                expected = binding["gateway"]
+                if (not isinstance(candidate, dict) or not candidate["worldConnected"] or any(candidate[key] != expected[key]
+                        for key in ("gatewayId", "source", "sensors"))
+                        or candidate["capabilities"]["authoringPreparation"] is not True
+                        or candidate["capabilities"]["support"] != SUPPORT
+                        or candidate["capabilities"].get(capability) is not True):
+                    _fail("制作准备源、支持域或原始租约锚点已变化")
+                return candidate
+            from .authoring_execution import active_identity
+            try:
+                expected_authoring = active_identity(record)
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                _fail(str(exc))
+            if state.get("authoringCleanup") is not None or state.get("authoringAbortEvidence") is not None:
+                # Native actors are absent after cleanup; ordinary session
+                # connected is correctly false. Release still checks status.
+                return expected_authoring
         session = (await self.client.observe())["session"]
-        if not session["connected"] or not same_gateway(binding["gateway"], session):
-            expected = binding["gateway"]
+        expected = state.get("runtimeIdentity") if authoring is not None else binding["gateway"]
+        if not session["connected"] or not same_gateway(expected, session):
             for field in ("gatewayId", "worldId", "egoId", "cameraId"):
                 before = expected if field == "gatewayId" else expected["source"]
                 now = session if field == "gatewayId" else session.get("source") or {}
@@ -183,6 +217,7 @@ class GatewayExecutionAdapter:
         traffic_hash = self._state(record).get("trafficPlanHash")
         overrides_hash = self._state(record).get("sensorOverridesHash")
         return {"runRecordId": record["id"], "runId": record["pendingRunId"],
+            **({"authoringPlanHash": binding["authoringPlanHash"]} if binding.get("authoringPlanHash") else {}),
             **({"dynamicsResourceHash": content_hash(resource)} if resource else {}),
             **({"sensorFaultHash": fault_hash} if fault_hash else {}),
             **({"trafficPlanHash": traffic_hash} if traffic_hash else {}),
@@ -199,6 +234,14 @@ class GatewayExecutionAdapter:
                 or value.get("phase") not in {"LEASED", *TARGET_STATE.values(), "UNKNOWN"}
                 or not _number(value.get("remainingMs"))):
             raise GatewayOutcomeUnknown()
+        if record["executionBinding"].get("authoringPlan") is not None:
+            from .authoring_execution import identity
+            try:
+                identity(value.get("runtimeIdentity"), allow_missing_ego=True)
+                if type(value.get("sourceHandoffs")) is not list:
+                    raise ValueError("missing authoring lease handoffs")
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                raise GatewayOutcomeUnknown() from exc
         return copy.deepcopy(value)
 
     def _admission(self, response, request, state):
@@ -278,6 +321,7 @@ class GatewayExecutionAdapter:
         state = self._state(record)
         state["lease"] = lease
         if (reconciling and current and not value["inFlight"] and lease["phase"] == "UNKNOWN"
+                and state.get("authoringAbortEvidence") is None
                 and lease.get("recoveryRequired") is True):
             # A worker may still finish after the HTTP deadline. Only a
             # completed worker with unknown native effects requires isolation.
@@ -338,6 +382,8 @@ class GatewayExecutionAdapter:
         state = self._state(record)
         previous = state.get("clock")
         action = pending["action"]
+        if record["executionBinding"].get("authoringPlan") is not None:
+            self._authoring_receipt(record, value, pending)
         fields = {"initialize": "trafficPreparation", "step": "trafficFrame", "advance": "trafficFrame",
                   "stop": "trafficCleanup"}
         traffic_keys = set(result).intersection(fields.values())
@@ -387,6 +433,56 @@ class GatewayExecutionAdapter:
             raise GatewayOutcomeUnknown()
         return copy.deepcopy(value)
 
+    def _authoring_receipt(self, record, receipt, pending):
+        from .authoring_execution import (validate_preparation, validate_cleanup, validate_cleanup_handoff,
+                                         validate_frame, active_identity, validate_abort_cleanup)
+        state = self._state(record)
+        result, action = receipt["result"], pending["action"]
+        plan = record["executionBinding"]["authoringPlan"]
+        try:
+            if action != "stop" and receipt.get("completedAfterDeadline") is not False:
+                raise ValueError("authoring native completion deadline is not confirmed")
+            if action == "initialize":
+                preparation = validate_preparation(plan, self._flat(record), pending["command"],
+                    result.get("authoringPreparation"), result.get("sourceHandoffs"))
+                if (result.get("runtimeIdentity") != preparation["runtimeIdentity"]
+                        or any(result[key] != preparation[key] for key in ("frame", "simulationTime"))
+                        or "cleanupHandoff" in result):
+                    raise ValueError("authoring preparation identity or clock mismatch")
+            else:
+                preparation = state.get("authoringPreparation")
+                if result.get("sourceHandoffs") != state["sourceHandoffs"]:
+                    raise ValueError("original authoring handoff evidence changed")
+                if action == "stop":
+                    if preparation is None:
+                        final = validate_abort_cleanup(plan, state["authoringAbortEvidence"], result.get("authoringCleanup"),
+                                                       pending["command"], result.get("cleanupHandoff"))
+                    else:
+                        validate_cleanup(plan, preparation, result.get("authoringCleanup"))
+                        final = validate_cleanup_handoff(result.get("cleanupHandoff"), self._flat(record),
+                            pending["command"], active_identity(record))
+                    if (result.get("runtimeIdentity") != final or preparation is not None and (
+                            result["frame"] != state["clock"]["frame"] or result["simulationTime"] != state["clock"]["simulationTime"])):
+                        raise ValueError("cleanup ticks leaked into the Run clock or final identity mismatch")
+                else:
+                    if result.get("runtimeIdentity") != active_identity(record) or "cleanupHandoff" in result:
+                        raise ValueError("runtime identity changed without a handoff")
+                    if action in ("step", "advance"):
+                        previous = state["clock"]
+                        if (result["frame"] != previous["frame"] + 1
+                                or abs(result["simulationTime"] - previous["simulationTime"] - .05) > 1e-6):
+                            raise ValueError("authoring clock gap")
+                        validate_frame(plan, preparation, result.get("authoringFrame"), frame=result["frame"],
+                            seconds=result["simulationTime"], step=(state.get("authoringFrame") or {}).get("step", 0) + 1)
+                    elif "authoringFrame" in result:
+                        raise ValueError("unexpected authoring frame on a lifecycle-only action")
+            allowed = ({"authoringPreparation"} if action == "initialize" else {"authoringCleanup"} if action == "stop"
+                       else {"authoringFrame"} if action in ("step", "advance") else set())
+            if set(result).intersection({"authoringPreparation", "authoringCleanup", "authoringFrame"}) != allowed:
+                raise ValueError("authoring phase evidence mismatch")
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+            raise GatewayOutcomeUnknown() from exc
+
     @staticmethod
     def _verify_mass_receipt(record, resource, receipt, phase):
         try:
@@ -407,6 +503,11 @@ class GatewayExecutionAdapter:
                      and "dynamicsReceipt" in (receipt.get("result") or {}))):
             state.setdefault("dynamicsReceipts", {})[pending["action"]] = copy.deepcopy(receipt["result"]["dynamicsReceipt"])
         if receipt["status"] == "rejected":
+            if record["executionBinding"].get("authoringPlan") is not None and pending["action"] == "initialize":
+                # A terminal provider rejection can still own a partially
+                # prepared world. GET the same receipt/status before deciding
+                # whether the original owner may run its explicit cleanup.
+                raise GatewayOutcomeUnknown()
             state["pending"] = None
             if receipt.get("code") == "renew_receipt_exists" and state.get("guardedRenewal"):
                 # The renew arrived between receipt lookup and stop admission.
@@ -422,6 +523,12 @@ class GatewayExecutionAdapter:
         for key in ("trafficPreparation", "trafficFrame", "trafficCleanup"):
             if key in receipt["result"]:
                 state[key] = copy.deepcopy(receipt["result"][key])
+        if record["executionBinding"].get("authoringPlan") is not None:
+            for key in ("runtimeIdentity", "sourceHandoffs", "cleanupHandoff", "authoringPreparation", "authoringFrame", "authoringCleanup"):
+                if key in receipt["result"]:
+                    state[key] = copy.deepcopy(receipt["result"][key])
+            if pending["action"] in ("initialize", "stop"):
+                state["authoringInitializationCommand" if pending["action"] == "initialize" else "authoringStopCommand"] = copy.deepcopy(pending["command"])
         previous_clock = state["clock"]
         state["confirmedPhase"] = receipt["result"]["state"]
         state["clock"] = {"frame": receipt["result"]["frame"],
@@ -437,6 +544,18 @@ class GatewayExecutionAdapter:
         state["leaseRemainingMs"] = lease["remainingMs"]
         if status["inFlight"]:
             _mismatch("inFlight", False, True)
+        if recovery_stop and state.get("authoringAbortEvidence") is not None:
+            from .authoring_execution import validate_abort_evidence
+            try:
+                before = validate_abort_evidence(record["executionBinding"]["authoringPlan"], state["authoringAbortEvidence"],
+                    record_id=record["id"], run_id=record["pendingRunId"])
+                if (lease["phase"] not in ("UNKNOWN", "LEASED") or lease.get("runtimeIdentity") != before
+                        or lease.get("sourceHandoffs") != state["sourceHandoffs"]):
+                    raise ValueError("authoring abort owner changed")
+            except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                _fail(str(exc))
+            state.update(recoveryStop=True, recoveryOnly=True)
+            return
         expired = lease["remainingMs"] <= 0 or lease.get("invalidReason") == "lease_expired"
         if recovery_stop and expired:
             # Original holder only: _status already verified leaseId/fence/
@@ -460,7 +579,8 @@ class GatewayExecutionAdapter:
             # The fresh gateway status already checked lease identity, phase
             # and recovery. The command still rechecks the fence and expiry.
             return
-        request = {"requestId": _admission_id(), "leaseId": lease["leaseId"], "fence": lease["fence"], "ttl": 30.0}
+        ttl = AUTHORING_PREPARATION_LIMITS["leaseSeconds"] if record["executionBinding"].get("authoringPlan") is not None else 30.0
+        request = {"requestId": _admission_id(), "leaseId": lease["leaseId"], "fence": lease["fence"], "ttl": ttl}
         state["pending"] = {"kind": "renew", "request": request}
         response = await self._post(PREFIX + "/lease/renew", request, record)
         self._admission(response, request, state)
@@ -487,9 +607,14 @@ class GatewayExecutionAdapter:
 
     def _lease_confirmation(self, record, receipt, command, elapsed):
         value = receipt.get("leaseConfirmation")
+        fields = _LEASE_CONFIRMATION_FIELDS
+        if record["executionBinding"].get("authoringPlan") is not None:
+            fields = fields | {"runtimeIdentity", "sourceHandoffs"}
+            if command["action"] == "stop":
+                fields = fields | {"cleanupHandoff"}
         if (receipt.get("replayed") is not False or receipt.get("completedAfterDeadline") is not False
                 or elapsed > COMMAND_DEADLINE_SEC or self.clock() > command["deadlineAt"]
-                or not isinstance(value, dict) or set(value) != _LEASE_CONFIRMATION_FIELDS
+                or not isinstance(value, dict) or set(value) != fields
                 or value.get("invalidReason") is not None or value.get("recoveryRequired") is not False):
             raise GatewayOutcomeUnknown()
         lease = self._lease(value, record)
@@ -497,12 +622,24 @@ class GatewayExecutionAdapter:
                 or lease["phase"] != TARGET_STATE[command["action"]] or lease["remainingMs"] <= 0
                 or content_hash(lease["binding"]) != content_hash(command["binding"])):
             raise GatewayOutcomeUnknown()
+        self._authoring_lease_result(record, lease, receipt)
         return lease
 
     def _command_envelope(self, record, action, payload, lease):
+        budget = COMMAND_DEADLINE_SEC
+        if record["executionBinding"].get("authoringPlan") is not None and action in ("initialize", "stop"):
+            budget = AUTHORING_PREPARATION_LIMITS["initializeSeconds" if action == "initialize" else "stopSeconds"]
         return {"commandId": str(uuid.uuid4()), "leaseId": lease["leaseId"], "fence": lease["fence"],
             "binding": self._flat(record), "action": action, "expectedState": lease["phase"],
-            "deadlineAt": self.clock() + COMMAND_DEADLINE_SEC, "payload": payload}
+            "deadlineAt": self.clock() + budget, "payload": payload}
+
+    @staticmethod
+    def _authoring_lease_result(record, lease, receipt):
+        if record["executionBinding"].get("authoringPlan") is not None and receipt["status"] == "succeeded":
+            result = receipt["result"]
+            keys = {"runtimeIdentity", "sourceHandoffs"} | ({"cleanupHandoff"} if "cleanupHandoff" in result else set())
+            if any(lease.get(key) != result.get(key) for key in keys):
+                raise GatewayOutcomeUnknown()
 
     async def _command(self, record, action, payload, timing, *, continuous):
         state = self._state(record)
@@ -523,6 +660,7 @@ class GatewayExecutionAdapter:
         else:
             # Legacy gateways and other actions use a separate lease read.
             status = await self._status(record)
+            self._authoring_lease_result(record, state["lease"], receipt)
             invalid = state["lease"].get("invalidReason")
             if receipt["status"] == "succeeded" and (status["inFlight"]
                     or invalid not in (None, "lease_expired" if action == "stop" else None)
@@ -563,10 +701,23 @@ class GatewayExecutionAdapter:
                 timing["observationMs"] = round((time.perf_counter() - started) * 1000, 3)
             if action == "initialize":
                 binding = record["executionBinding"]
+                authored = binding.get("authoringPlan") is not None
                 payload = {"mode": "bind-existing", "snapshot": binding["scene"]["snapshot"],
                     "snapshotHash": binding["scene"]["snapshotHash"],
                     "algorithmSnapshot": binding["algorithm"]["snapshot"], "controlPolicy": "external-step"}
-                if "simulationSnapshot" in record:
+                authoring_raw = None
+                if authored:
+                    from .authoring_execution import canonical, plan_hash
+                    if self.authoring_inputs is None:
+                        _fail("制作原件权威读取未接入，禁止准备")
+                    plan, road_raw = await asyncio.to_thread(self.authoring_inputs, record)
+                    if plan != binding["authoringPlan"] or plan_hash(plan) != binding["authoringPlanHash"]:
+                        _fail("制作原件与冻结计划不一致")
+                    authoring_raw = canonical(plan), road_raw
+                    payload = {"mode": "authoring-plan", "planHash": binding["authoringPlanHash"],
+                               "snapshotHash": binding["scene"]["snapshotHash"],
+                               "algorithmSnapshot": binding["algorithm"]["snapshot"], "controlPolicy": "external-step"}
+                if "simulationSnapshot" in record and not authored:
                     try:
                         resource = dynamics_resource(record["simulationSnapshot"])
                     except (ValueError, KeyError, TypeError, AttributeError) as exc:
@@ -624,7 +775,8 @@ class GatewayExecutionAdapter:
                         "leaseId": str(uuid.UUID(int=0)), "fence": MAX_SAFE_INTEGER, "phase": "LEASED"})
                     admission["deadlineAt"] = 1.7976931348623157e308
                     encode_execution_body(admission)
-                    request = {"requestId": _admission_id(), "binding": self._flat(record), "ttl": 30.0}
+                    request = {"requestId": _admission_id(), "binding": self._flat(record),
+                               "ttl": AUTHORING_PREPARATION_LIMITS["leaseSeconds"] if authored else 30.0}
                     state["pending"] = {"kind": "acquire", "request": request}
                     response = await self._post(PREFIX + "/lease", request, record)
                     self._admission(response, request, state)
@@ -636,6 +788,12 @@ class GatewayExecutionAdapter:
                     status = await self._status(record)
                     if status["inFlight"] or state["lease"]["phase"] != "LEASED" or state["lease"]["remainingMs"] <= 0:
                         _fail("only a reconciled unexpired LEASED session can resume explicit initialization")
+                if authored:
+                    lease = state["lease"]
+                    await self.client.stage_authoring_input(lease["leaseId"], lease["fence"],
+                        binding["authoringPlanHash"], "plan", authoring_raw[0])
+                    await self.client.stage_authoring_input(lease["leaseId"], lease["fence"],
+                        binding["authoringPlan"]["road"]["fileSha256"], "road", authoring_raw[1])
             elif action == "stop" and state.get("confirmedPhase") == "STOPPED" and state["lease"] is not None:
                 # Idempotent recovery retry: restoration already confirmed.
                 return {"action": "stop", "idempotent": True,
@@ -683,6 +841,16 @@ class GatewayExecutionAdapter:
             lease = state["lease"]
             if status["inFlight"] or lease["phase"] not in {"LEASED", "STOPPED"}:
                 _fail("running or unknown execution cannot release world ownership")
+            if record["executionBinding"].get("authoringPlan") is not None:
+                from .authoring_execution import active_identity
+                if state.get("authoringCleanup") is not None:
+                    if (lease["phase"] != "STOPPED" or lease.get("runtimeIdentity") != active_identity(record)
+                            or lease.get("sourceHandoffs") != state.get("sourceHandoffs")
+                            or lease.get("cleanupHandoff") != state.get("cleanupHandoff")):
+                        _fail("authoring cleanup proof no longer matches the original idle lease")
+                elif (lease["phase"] != "LEASED" or lease.get("sourceHandoffs") != []
+                        or lease.get("runtimeIdentity") != {key: self._flat(record)[key] for key in ("gatewayId", "source", "sensors")}):
+                    _fail("authoring world cannot release without confirmed cleanup")
             request = {"requestId": _admission_id(), "leaseId": lease["leaseId"], "fence": lease["fence"]}
             state["pending"] = {"kind": "release", "request": request}
             response = await self._post(PREFIX + "/lease/release", request, record)
@@ -720,7 +888,10 @@ class GatewayExecutionAdapter:
         try:
             pending = state["pending"]
             try:
-                await self._current(record, require_fresh=False)
+                authoring_pending = (record["executionBinding"].get("authoringPlan") is not None
+                    and pending is not None and pending.get("kind") == "command" and pending.get("action") in ("initialize", "stop"))
+                if not authoring_pending:
+                    await self._current(record, require_fresh=False)
             except EngineGatewayError:
                 # The new gateway cannot advertise the old live session. Its
                 # status may still prove that the prior owner is quarantined.
@@ -785,7 +956,28 @@ class GatewayExecutionAdapter:
                 return {"action": None, "status": "lease_confirmed", "nextAction": "initialize-command" if pending["kind"] == "acquire" else "resubmit-explicit-action"}
             response = await self.client.execute_request("GET", PREFIX + "/receipt/" + pending["command"]["commandId"])
             receipt = self._receipt(response, record, pending)
-            status = await self._status(record, reconciling=True)
+            initial_abort = (record["executionBinding"].get("authoringPlan") is not None and pending["action"] == "initialize"
+                             and receipt["status"] in ("unknown", "rejected"))
+            status = await self._status(record, reconciling=not initial_abort)
+            if initial_abort and not status["inFlight"]:
+                from .authoring_execution import validate_abort_evidence
+                evidence = {"initializationCommand": copy.deepcopy(pending["command"]),
+                            "terminalReceipt": copy.deepcopy(receipt), "status": copy.deepcopy(status)}
+                try:
+                    before = validate_abort_evidence(record["executionBinding"]["authoringPlan"], evidence,
+                        record_id=record["id"], run_id=record["pendingRunId"])
+                except (ValueError, KeyError, TypeError, AttributeError) as exc:
+                    raise GatewayOutcomeUnknown() from exc
+                no_writes = (status["lease"].get("preparationNoWritesConfirmed") is True
+                    and receipt["status"] == "rejected" and status["lease"]["phase"] == "LEASED"
+                    and status["lease"]["sourceHandoffs"] == []
+                    and before == {key: self._flat(record)[key] for key in ("gatewayId", "source", "sensors")})
+                next_action = "authoring-release" if no_writes else "authoring-abort-stop"
+                state.update(authoringAbortEvidence=evidence, runtimeIdentity=before,
+                             sourceHandoffs=copy.deepcopy(status["lease"]["sourceHandoffs"]),
+                             recoveryOnly=True, pending=None, lastReceipt=receipt, authoringAbortNextAction=next_action)
+                return {"action": None, "status": next_action + "-required", "nextAction": next_action}
+            self._authoring_lease_result(record, state["lease"], receipt)
             if receipt["status"] == "succeeded" and (status["inFlight"]
                     or state["lease"].get("invalidReason") not in (None, "lease_expired" if pending["action"] == "stop" else None)
                     or state["lease"]["phase"] != TARGET_STATE[pending["action"]]):

@@ -17,6 +17,7 @@ FILES = {
     "documents.py": "authoring_document_v1.py",
     "asset_frames.py": "actor_asset_frames.py",
     "road_material_binding.py": "authoring_road_material_binding.py",
+    "authoring_run_contract.py": "authoring_run_contract_v1.py",
 }
 BANNER = "# Published aw-hil.scene-document/1 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
 
@@ -25,7 +26,7 @@ def publish(check=False):
     rows = {}
     for source, target in FILES.items():
         raw = (MODULE / "api/app" / source).read_text(encoding="utf-8")
-        body = raw.replace("from .schemas import ", "from .authoring_schema_v1 import ")
+        body = raw.replace("from .schemas import ", "from .authoring_schema_v1 import ").replace("from .asset_frames import ", "from .actor_asset_frames import ")
         published = (BANNER + body).encode("utf-8")
         destination = ROOT / "services/platform-api/app" / target
         if check:
@@ -36,8 +37,19 @@ def publish(check=False):
         rows[source] = {"sourceSha256": hashlib.sha256(raw.encode()).hexdigest(),
                         "platformFile": target,
                         "publishedSha256": hashlib.sha256(published).hexdigest()}
+    runtime_rows = {}
+    for source in ("schemas.py", "asset_frames.py", "authoring_run_contract.py"):
+        target = FILES[source]
+        published = (ROOT / "services/platform-api/app" / target).read_bytes()
+        destination = ROOT / "services/simulation-service/application/runtime" / target
+        if check:
+            if not destination.is_file() or destination.read_bytes() != published:
+                raise ValueError(f"运行时契约发布快照过期：{target}")
+        else:
+            destination.write_bytes(published)
+        runtime_rows[source] = {"runtimeFile": target, "publishedSha256": hashlib.sha256(published).hexdigest()}
     manifest = {"contract": "aw-hil.scene-document/1", "owner": "modules/scene-editor/api/app",
-                "files": rows}
+                "files": rows, "runtimeFiles": runtime_rows}
     path = MODULE / "contracts/platform-v1.manifest.json"
     content = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode()
     if check:

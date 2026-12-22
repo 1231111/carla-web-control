@@ -137,6 +137,7 @@ class CarlaRuntimeProvider:
                  read_profile=None, baseline_factory=None, settings_factory=None, participants=None, traffic_backend=None,
                  raw_sensor_archive=None, live_sensor_frames=None,
                  collision_evidence=None, read_collision_source=None,
+                 authoring_backend=None,
                  wall_clock=time.time, monotonic=time.perf_counter):
         self._runtime, self._session, self._gate, self._ticket = read_runtime, read_session, gate, read_ticket
         self._control_factory, self._profile = control_factory, read_profile
@@ -147,6 +148,7 @@ class CarlaRuntimeProvider:
         self._sensor_primed = False
         self._sensor_algorithm_fault = False
         self._settings_factory = settings_factory
+        self._authoring_backend = authoring_backend
         self._participants = participants
         self._traffic_backend = traffic_backend
         self._simulation = None
@@ -169,6 +171,10 @@ class CarlaRuntimeProvider:
         return self._saved_settings is not None
 
     @property
+    def has_authoring_custody(self):
+        return bool(self._authoring_backend is not None and self._authoring_backend.has_custody)
+
+    @property
     def algorithm_stop_required(self):
         """An acknowledged braking step can still lock further advances."""
         return (self._sensor_algorithm_fault or self._brake_fault is not None or bool(self._mass and self._mass.drift)
@@ -185,7 +191,8 @@ class CarlaRuntimeProvider:
             "algorithmExecution": False, "rawRecording": False,
             "sensorRestAlgorithm": self._live_sensor_frames is not None,
             "emergencyStop60": collision and self._traffic_backend is not None,
-            "collisionEvidence": collision}
+            "collisionEvidence": collision,
+            "authoringPreparation": self._authoring_backend is not None}
 
     def _archive_call(self, operation, *args, **kwargs):
         """An archive failure must not change the outcome of a CARLA command."""
@@ -462,6 +469,78 @@ class CarlaRuntimeProvider:
     def _collision_stop_error():
         return ExecutionNotApplied("native_collision_stop_required", "本次 Run 发生碰撞，请停止并封存已有证据")
 
+    def _authoring_initialize(self, binding, payload, guard):
+        backend = self._authoring_backend
+        if backend is None:
+            raise ExecutionNotApplied("authoring_unavailable", "制作场景正式运行尚未接入")
+        algorithm = payload.get("algorithmSnapshot") if isinstance(payload, dict) else None
+        params = algorithm.get("params") if isinstance(algorithm, dict) else None
+        runtime_kind = params.get("runtime") if isinstance(params, dict) else None
+        if runtime_kind not in {"carla-pid-baseline/v1", SENSOR_ALGORITHM_RUNTIME}:
+            raise ExecutionNotApplied("unsupported_authoring_algorithm", "制作场景需绑定已实现的冻结PID功能基准或传感器算法")
+        if runtime_kind == "carla-pid-baseline/v1" and self._baseline_factory is None:
+            raise ExecutionNotApplied("unsupported_algorithm", "官方PID功能基准未配置")
+        if runtime_kind == SENSOR_ALGORITHM_RUNTIME and self._live_sensor_frames is None:
+            raise ExecutionNotApplied("unsupported_algorithm", "真实传感器算法输入未配置")
+        if self._saved_settings is not None or self._phase not in {"IDLE", "STOPPED"}:
+            raise ExecutionNotApplied("provider_state_conflict", "运行时已有准备或原生设置所有权")
+        backend.retire()
+        prepared = backend.prepare(binding, payload, guard)
+        effective, world, ego = prepared["binding"], prepared["world"], prepared["ego"]
+        self._binding, self._world, self._ego = deepcopy(effective), world, ego
+        self._saved_settings, self._simulation = prepared["savedSettings"], prepared["simulation"]
+        self._mass = self._baseline = self._sensor_algorithm = None
+        if runtime_kind == "carla-pid-baseline/v1":
+            self._baseline = self._baseline_factory(world, ego, deepcopy(algorithm))
+            if self._baseline is None or not callable(getattr(self._baseline, "step", None)):
+                raise ExecutionError("unsupported_algorithm", "官方PID未提供同步纯控制接口")
+            if hasattr(self._baseline, "bind_execution_context"):
+                self._baseline.bind_execution_context(effective)
+        else:
+            self._sensor_algorithm = SensorAlgorithm(algorithm, effective, self._live_sensor_frames)
+            self._check_algorithm_sensors(self._sensor_algorithm, self._runtime(), effective)
+        self._sensor_primed = self._sensor_algorithm_fault = False
+        self._brake_fault = None
+        self._raw_archive_armed, self._raw_archive_error = False, None
+        receipt = prepared["receipt"]
+        self._last_frame, self._last_sim = receipt["frame"], receipt["simulationTime"]
+        self._phase = "READY"
+        return {**self._result("READY", self._last_frame, self._last_sim), "authoringPreparation": receipt}
+
+    def _authoring_stop(self, binding, payload, guard):
+        if self._authoring_backend is None or type(payload) is not dict or payload:
+            raise ExecutionNotApplied("invalid_authoring_stop", "制作停止只接受空对象")
+        if callable(getattr(self._baseline, "close", None)):
+            self._baseline.close()
+        if self._sensor_algorithm is not None:
+            self._sensor_algorithm.close()
+            self._live_sensor_frames.close()
+        raw_archive = None
+        if self._raw_archive_armed:
+            raw_archive = self._archive_call("finish", timeout=RAW_ARCHIVE_STOP_BUDGET_SECONDS)
+            if raw_archive is None and self._raw_archive_error is None:
+                self._raw_archive_error = "raw_sensor_finish_failed"
+            self._raw_archive_armed = False
+        collision = None
+        if self._collision_evidence is not None:
+            self._collision_evidence.restore_async()
+            collision = self._collision_evidence.finish()
+        result = self._authoring_backend.stop(guard)
+        if self._last_frame is not None and self._last_sim is not None:
+            # Preparation/cleanup frames are evidence, outside the business Run.
+            result.update(frame=self._last_frame, simulationTime=self._last_sim)
+        if raw_archive is not None:
+            result["rawSensorArchive"] = raw_archive
+        if self._raw_archive_error:
+            result["rawSensorArchiveError"] = self._raw_archive_error
+        if collision is not None:
+            result["collisionEvidence"] = collision
+        self._saved_settings = None
+        self._world = self._ego = self._binding = self._simulation = None
+        self._baseline = self._sensor_algorithm = None
+        self._phase = "STOPPED"
+        return result
+
     def execute(self, *, binding, action, payload, guard):
         if not self._lock.acquire(blocking=False):
             raise ExecutionNotApplied("provider_busy", "Native provider has an actual operation in flight")
@@ -503,6 +582,11 @@ class CarlaRuntimeProvider:
                 raise
 
         try:
+            if "authoringPlanHash" in binding and action in {"initialize", "stop"}:
+                # Preparation swaps tickets only through the service's durable
+                # handoffs. Never enter the bind-existing context with an old one.
+                return (self._authoring_initialize(binding, payload, guard) if action == "initialize"
+                        else self._authoring_stop(binding, payload, guard))
             ticket = self._ticket()
             with self._gate.execution(ticket), compensate_traffic():
                 runtime = self._guard(binding, guard, ticket)
@@ -851,7 +935,7 @@ class CarlaRuntimeProvider:
                         self._mass.verify(ego)
                     if trial:
                         self._guard_trial_archive(trial, binding["runId"])
-                    if control is not None or simulation.traffic:
+                    if control is not None or simulation.traffic or simulation.authoring:
                         wrote = True  # Scheduler rechecks the current operation immediately before dispatch.
                         simulation.dispatch([(ego, control)] if control is not None else [])
                     mark("applyControlAndGuardMs")
@@ -1027,6 +1111,9 @@ class CarlaRuntimeProvider:
                 self._phase = target
                 return result
         except BaseException as error:
+            if ("authoringPlanHash" in binding and self._authoring_backend is not None
+                    and self._authoring_backend.has_custody):
+                wrote = True
             if advancing_trial:
                 # A sampled decision advanced controller state. Never retry it
                 # against the same input frame, even on a rejected admission.

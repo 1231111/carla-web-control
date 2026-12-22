@@ -28,6 +28,7 @@ MAX_OPENDRIVE_EXECUTION_BYTES = 2 * 1024 * 1024
 MAX_HEADER_BYTES = 16 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
 NATIVE_CAPTURE_PATH = "/api/engine/execution/capture"
+AUTHORING_PREPARATION_PATH = "/api/engine/execution/preparation-source"
 CAPABILITIES = {"observe", "runLifecycle", "synchronousStep", "pause",
                 "rawRecording", "algorithmExecution"}
 
@@ -46,6 +47,75 @@ class GatewayOutcomeUnknown(EngineGatewayError):
     def __init__(self):
         super().__init__("gateway_outcome_unknown", "写请求已发送但无可信回执，禁止重发，请先只读对账")
 
+
+class GatewayInputRejected(EngineGatewayError):
+    """A content-addressed staging request was definitively rejected."""
+
+
+def validate_preparation_source(value):
+    fields = {"schemaVersion", "gatewayId", "worldConnected", "source", "sensors", "clock", "map",
+              "inventorySha256", "ownedStreamIds", "capabilities", "evidenceSha256"}
+    _object(value, fields, "preparation-source")
+    if value["schemaVersion"] != "aw-hil.authoring-preparation-source/1" or type(value["worldConnected"]) is not bool:
+        _invalid("unsupported authoring preparation source")
+    try:
+        if str(uuid.UUID(value["gatewayId"])) != value["gatewayId"]:
+            raise ValueError
+    except (ValueError, TypeError, AttributeError):
+        _invalid("preparation gateway identity must be UUID")
+    source = value["source"]
+    _object(source, {"worldId", "egoId", "cameraId"}, "preparation.source")
+    if source["worldId"] is not None:
+        if (type(source["worldId"]) is not str or not re.fullmatch(r"(?:0|[1-9][0-9]{0,19})", source["worldId"])
+                or int(source["worldId"]) > 2**64 - 1):
+            _invalid("preparation world identity must be uint64 text")
+    if value["worldConnected"] and source["worldId"] is None:
+        _invalid("connected preparation source needs a world")
+    for key in ("egoId", "cameraId"):
+        _number(source[key], "preparation.source." + key, integer=True)
+    _object(value["clock"], {"frame", "simulationTime"}, "preparation.clock")
+    _number(value["clock"]["frame"], "preparation.clock.frame", integer=True)
+    _number(value["clock"]["simulationTime"], "preparation.clock.simulationTime")
+    _object(value["map"], {"name", "opendriveSha256"}, "preparation.map")
+    _text(value["map"]["name"], "preparation.map.name", nullable=True)
+    hashes = [value["inventorySha256"], value["evidenceSha256"]]
+    if value["map"]["opendriveSha256"] is not None:
+        hashes.append(value["map"]["opendriveSha256"])
+    if any(type(item) is not str or not re.fullmatch(r"[0-9a-f]{64}", item) for item in hashes):
+        _invalid("preparation source hashes are invalid")
+    if type(value["ownedStreamIds"]) is not list or len(value["ownedStreamIds"]) > 32:
+        _invalid("preparation stream identities are invalid")
+    for item in value["ownedStreamIds"]:
+        _number(item, "preparation.streamId", nullable=False, integer=True)
+    if len(set(value["ownedStreamIds"])) != len(value["ownedStreamIds"]):
+        _invalid("preparation stream identities are duplicated")
+    sensors = value["sensors"]
+    if type(sensors) is not list or len(sensors) > 32:
+        _invalid("preparation sensor inventory is invalid")
+    kinds = set()
+    for sensor in sensors:
+        _object(sensor, {"kind", "sensorId", "parentId", "generation"}, "preparation.sensor")
+        _text(sensor["kind"], "preparation.sensor.kind", max_length=64)
+        if sensor["kind"] in kinds:
+            _invalid("duplicate preparation sensor kind")
+        kinds.add(sensor["kind"])
+        for key in ("sensorId", "parentId", "generation"):
+            _number(sensor[key], "preparation.sensor." + key, integer=True)
+        if sensor["sensorId"] is not None and (sensor["parentId"] != source["egoId"] or sensor["generation"] is None):
+            _invalid("preparation sensor parent or generation differs")
+    capabilities = value["capabilities"]
+    _object(capabilities, {"authoringPreparation", "runLifecycle", "synchronousStep", "pause", "support"}, "preparation.capabilities")
+    if any(type(capabilities[key]) is not bool for key in capabilities if key != "support") or type(capabilities["support"]) is not dict:
+        _invalid("preparation capabilities require strict booleans and a support contract")
+    try:
+        raw = json.dumps({key: item for key, item in value.items() if key != "evidenceSha256"},
+                         sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()
+    except (TypeError, ValueError, UnicodeError, RecursionError):
+        _invalid("preparation source is not finite JSON")
+    import hashlib
+    if hashlib.sha256(raw).hexdigest() != value["evidenceSha256"]:
+        _invalid("preparation source evidence hash differs")
+    return copy.deepcopy(value)
 
 class GatewayAdmissionRefused(EngineGatewayError):
     """Only a validated response from the admission boundary can prove refusal."""
@@ -354,7 +424,7 @@ class EngineGatewayClient:
                 _invalid("response exceeds 256 KiB")
 
     async def _request(self, scheme, host, port, *, method="GET", path="/api/engine/session", body=None,
-                       execution=False, sent=None, map_identity=None, map_operation=False):
+                       execution=False, sent=None, map_identity=None, map_operation=False, authoring_kind=None):
         writer = None
         try:
             step = _step_connection.get()
@@ -382,17 +452,17 @@ class EngineGatewayClient:
                 key = _execution_key()
                 key_header = f"X-AIStar-Execution-Key: {key}\r\n"
             payload = body or b""
-            media = "application/xml" if map_operation else "application/json"
-            body_header = f"Content-Type: {media}\r\nContent-Length: {len(payload)}\r\n" if method == "POST" else ""
+            media = "application/xml" if map_operation or authoring_kind == "road" else "application/json"
+            body_header = f"Content-Type: {media}\r\nContent-Length: {len(payload)}\r\n" if method in {"POST", "PUT"} else ""
             if map_identity is not None:
                 body_header += f"X-AIStar-Expected-Gateway: {map_identity}\r\n"
             keep = step is not None and (method == "GET" or step.binding is not None)
             request = (f"{method} {path} HTTP/1.1\r\nHost: {authority}:{port}\r\n"
                        f"Accept: application/json\r\nAccept-Encoding: identity\r\n{key_header}{body_header}"
                        f"Connection: {'keep-alive' if keep else 'close'}\r\n\r\n")
-            if sent is not None and method == "POST":
+            if sent is not None and method in {"POST", "PUT"} and path != AUTHORING_PREPARATION_PATH:
                 sent["value"] = True
-            if map_operation and payload:
+            if (map_operation or authoring_kind is not None) and payload:
                 writer.write(request.encode("ascii"))
                 for offset in range(0, len(payload), 64 * 1024):
                     writer.write(payload[offset:offset + 64 * 1024])
@@ -414,10 +484,11 @@ class EngineGatewayClient:
                 raise EngineGatewayError("gateway_unsupported_contract", f"网关未提供 {path}，请检查部署版本和契约")
             capture_rejection = path == NATIVE_CAPTURE_PATH and status in {400, 401, 409, 413, 503}
             map_rejection = map_operation and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
+            input_rejection = authoring_kind is not None and status in {400, 401, 403, 404, 409, 413, 415, 422, 503}
             admission_error = (status in (409, 503) and method == "POST" and path in {
                 "/api/engine/execution/command", "/api/engine/execution/lease",
                 "/api/engine/execution/lease/renew", "/api/engine/execution/lease/release"})
-            if status != 200 and not (capture_rejection or map_rejection or admission_error or receipt_query and status == 404):
+            if status != 200 and not (capture_rejection or map_rejection or input_rejection or admission_error or receipt_query and status == 404):
                 raise EngineGatewayError("gateway_http_error", f"gateway returned HTTP {status}; redirects are not followed")
             headers = {}
             for line in lines[1:-2]:
@@ -442,6 +513,11 @@ class EngineGatewayClient:
                         and value.get("requestId", identifier) == identifier):
                     raise EngineGatewayError("receipt_not_found", f"未找到请求 {identifier} 的回执，请核对租约代次，禁止盲目重发")
                 raise EngineGatewayError("gateway_receipt_unavailable", f"请求 {identifier} 的查询响应无法核验，请人工核对网关")
+            if input_rejection:
+                if (type(value) is dict and set(value) == {"status", "code"} and value["status"] == "rejected"
+                        and type(value["code"]) is str and re.fullmatch(r"[a-z0-9_]{1,64}", value["code"])):
+                    raise GatewayInputRejected(value["code"], "authoring input staging was rejected before native execution")
+                _invalid("invalid authoring staging rejection receipt")
             if admission_error:
                 code = value.get("code") if isinstance(value, dict) else None
                 expected = "command_capacity" if path.endswith("/command") else "request_capacity"
@@ -508,7 +584,7 @@ class EngineGatewayClient:
         """Fixed deployment-origin execution routes, one flight and no retries."""
         fixed_post = {"/api/engine/execution/lease", "/api/engine/execution/lease/renew",
                       "/api/engine/execution/lease/release", "/api/engine/execution/command",
-                      NATIVE_CAPTURE_PATH}
+                      NATIVE_CAPTURE_PATH, AUTHORING_PREPARATION_PATH}
         fixed_get = {"/api/engine/execution/status"}
         uuid_path = re.fullmatch(r"/api/engine/execution/(?:receipt|lease-request)/([0-9a-f-]{36})", path) if isinstance(path, str) else None
         try:
@@ -547,7 +623,33 @@ class EngineGatewayClient:
         path = f"/api/engine/execution/maps/opendrive/{sha256}/{request_id}"
         return await self._execution_request(method, path, body, map_identity=identity, map_operation=True)
 
-    async def _execution_request(self, method, path, body, *, map_identity=None, map_operation=False):
+    async def preparation_source(self):
+        """Observe native preparation handles without forging session.connected."""
+        result = await self.execute_request("POST", AUTHORING_PREPARATION_PATH, {})
+        return validate_preparation_source(result)
+
+    async def stage_authoring_input(self, lease_id, fence, sha256, kind, raw):
+        try:
+            lease_valid = type(lease_id) is str and str(uuid.UUID(lease_id)) == lease_id
+        except ValueError:
+            lease_valid = False
+        limit = 4 * 1024 * 1024 if kind == "plan" else MAX_OPENDRIVE_EXECUTION_BYTES
+        if (not lease_valid or type(fence) is not int or not 0 <= fence <= MAX_SAFE_INTEGER
+                or type(sha256) is not str or not re.fullmatch(r"[0-9a-f]{64}", sha256)
+                or kind not in {"plan", "road"} or type(raw) is not bytes or not 0 < len(raw) <= limit):
+            raise EngineGatewayError("gateway_execution_body", "invalid bounded authoring input identity or bytes")
+        import hashlib
+        if hashlib.sha256(raw).hexdigest() != sha256:
+            raise EngineGatewayError("gateway_execution_body", "authoring input digest differs from bytes")
+        path = f"/api/engine/execution/authoring-inputs/{lease_id}/{fence}/{sha256}?kind={kind}"
+        result = await self._execution_request("PUT", path, raw, authoring_kind=kind)
+        if (type(result) is not dict or set(result) != {"kind", "sha256", "bytes", "stored", "replayed"}
+                or result["kind"] != kind or result["sha256"] != sha256 or type(result["bytes"]) is not int
+                or result["bytes"] != len(raw) or result["stored"] is not True or type(result["replayed"]) is not bool):
+            raise GatewayOutcomeUnknown()
+        return result
+
+    async def _execution_request(self, method, path, body, *, map_identity=None, map_operation=False, authoring_kind=None):
         _execution_key()
         if self._busy or (self._resolver is not None and not self._resolver.done()):
             raise EngineGatewayError("gateway_busy", "one gateway request is already in flight; nothing was queued")
@@ -563,12 +665,15 @@ class EngineGatewayClient:
         sent = {"value": False}
         try:
             async with asyncio.timeout(self.timeout):
+                if authoring_kind is not None:
+                    return await self._request(scheme, host, port, method=method, path=path, body=body,
+                        execution=True, sent=sent, authoring_kind=authoring_kind)
                 if map_operation:
                     return await self._request(scheme, host, port, method=method, path=path, body=body,
                         execution=True, sent=sent, map_identity=map_identity, map_operation=True)
                 return await self._request(scheme, host, port, method=method, path=path, body=body, execution=True, sent=sent)
         except BaseException as exc:
-            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected, GatewayAdmissionRefused)):
+            if isinstance(exc, (GatewayCaptureRejected, GatewayMapRejected, GatewayAdmissionRefused, GatewayInputRejected)):
                 raise
             if sent["value"]:
                 raise GatewayOutcomeUnknown() from None

@@ -216,6 +216,31 @@ class OpenScenarioEnvironment(ContractModel):
         return value
 
 
+NATIVE_WEATHER_REQUIRED = {"precipitation", "fog_density", "sun_altitude_angle", "sun_azimuth_angle",
+                           "wetness", "cloudiness", "wind_intensity"}
+NATIVE_WEATHER_FIELDS = NATIVE_WEATHER_REQUIRED | {"precipitation_deposits", "fog_distance", "fog_falloff",
+    "scattering_intensity", "mie_scattering_scale", "rayleigh_scattering_scale", "dust_storm"}
+
+
+class NativeWeather(ContractModel):
+    source: Text
+    targetCarlaVersion: Literal["1.0", "0.9.16"]
+    parameters: dict[str, float]
+
+    @model_validator(mode="after")
+    def native_fields(self):
+        if not NATIVE_WEATHER_REQUIRED <= self.parameters.keys() or self.parameters.keys() - NATIVE_WEATHER_FIELDS:
+            raise ValueError("原生天气必须包含全部基础回读字段，禁止未知参数")
+        for key, value in self.parameters.items():
+            if not math.isfinite(value):
+                raise ValueError(f"原生天气 {key} 必须是有限数")
+            low, high = (-90, 90) if key == "sun_altitude_angle" else (0, 360) if key == "sun_azimuth_angle" else (0, 100) if key in {
+                "precipitation", "fog_density", "wetness", "cloudiness", "wind_intensity", "precipitation_deposits", "dust_storm"} else (0, 1_000_000)
+            if not low <= value <= high:
+                raise ValueError(f"原生天气 {key} 超出声明字段范围")
+        return self
+
+
 class Environment(ContractModel):
     weather: Literal["clear", "cloudy", "rain", "snow", "fog", "dust", "night", "dawn", "dusk"]
     timeOfDay: Literal["day", "night", "dawn", "dusk", "morning", "afternoon", "evening"] | None = None
@@ -226,12 +251,15 @@ class Environment(ContractModel):
     roadState: Literal["dry", "wet", "standing-water", "snow-covered", "icy"] | None = None
     lighting: Literal["day", "dusk", "night"] | None = None
     openScenario: OpenScenarioEnvironment | None = None
+    nativeWeather: NativeWeather | None = None
 
     @model_serializer(mode="wrap")
     def omit_absent_catalog(self, handler):
         value = handler(self)
         if self.openScenario is None:
             value.pop("openScenario", None)
+        if self.nativeWeather is None:
+            value.pop("nativeWeather", None)
         return value
 
     @model_validator(mode="after")
