@@ -41,6 +41,71 @@ function record(id = 'fixture-asset', version = 1, extra = {}) { return { ...val
 function json(data: unknown, status = 200, extra = {}) { return new Response(JSON.stringify({ contract, code: status === 200 ? 0 : status, data, ...extra }), { status, headers: { 'content-type': 'application/json' } }) }
 function file(bytes = raw, etag = digest, type = 'model/gltf-binary') { return new Response(bytes, { status: 200, headers: { 'content-type': type, etag: `"${etag}"` } }) }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
+function vehicleCatalog() {
+  return { source: 'offline-contract-fixture，不代表真实车型参数',
+    performance: { maxSpeedMps: 40, maxAccelerationMps2: 3, maxDecelerationMps2: 7 },
+    frontAxle: { maxSteering: Math.PI / 2, wheelDiameter: .6, trackWidth: 1.6, positionX: 1.3, positionZ: -.2 },
+    rearAxle: { maxSteering: 0, wheelDiameter: .6, trackWidth: 1.6, positionX: -1.3, positionZ: 0 } }
+}
+function vehicleDoc() {
+  const vehicle = doc(); vehicle.kind = 'vehicle'; vehicle.blueprintId = 'vehicle.catalog.fixture'
+  vehicle.physics = ['wheelWidthM', 'corneringStiffness', 'springRate', 'suspensionDampingRatio'].map(key =>
+    ({ key, value: null, unit: 'fixture', source: 'fixture', effect: 'unavailable', reason: '未接入' }))
+  return vehicle
+}
+
+describe('可选 OpenSCENARIO 车辆目录', () => {
+  it('旧资产不新增目录字段或字节，已有标准化文档往返保持原摘要', () => {
+    const before = validateAssetDocument(doc()), encoded = JSON.stringify(before)
+    expect(Object.prototype.hasOwnProperty.call(before, 'openScenario')).toBe(false)
+    const row = normalizeAsset({ ...before, available: true, status: 'active', versionNumbers: [1] })
+    const after = JSON.stringify(assetDocument(row))
+    expect(after).toBe(encoded)
+    expect(createHash('sha256').update(after).digest('hex')).toBe(createHash('sha256').update(encoded).digest('hex'))
+  })
+  it('只保留明确填写的来源、性能和两轴，标准化回执再取文档不丢失也不共享输入对象', () => {
+    const input = { ...vehicleDoc(), openScenario: vehicleCatalog() }, normalized = validateAssetDocument(input)
+    const row = normalizeAsset({ config: normalized, available: true, status: 'active', versionNumbers: [1] })
+    expect(assetDocument(row).openScenario).toEqual(input.openScenario)
+    input.openScenario.frontAxle.positionX = 999
+    expect(normalized.openScenario?.frontAxle.positionX).toBe(1.3)
+    expect(row.openScenario?.frontAxle.positionX).toBe(1.3)
+  })
+  it.each(['pedestrian', 'cyclist', 'traffic-light', 'obstacle'])('非车辆%s不能携带车辆目录', kind => {
+    expect(() => validateAssetDocument({ ...doc(), kind, openScenario: vehicleCatalog() })).toThrow('只有车辆')
+  })
+  it.each([
+    ['performance', 'maxSpeedMps', 0], ['performance', 'maxAccelerationMps2', -1],
+    ['performance', 'maxDecelerationMps2', Infinity], ['performance', 'maxSpeedMps', '40'],
+    ['performance', 'maxSpeedMps', true], ['performance', 'maxAccelerationMps2', NaN],
+    ['frontAxle', 'maxSteering', -.01], ['rearAxle', 'maxSteering', Math.PI / 2 + .001],
+    ['frontAxle', 'wheelDiameter', 0], ['rearAxle', 'trackWidth', -1],
+    ['frontAxle', 'positionX', Infinity], ['rearAxle', 'positionZ', NaN],
+    ['frontAxle', 'positionZ', '0'], ['rearAxle', 'wheelDiameter', true],
+  ])('拒绝%s.%s无效数值', (section, key, value) => {
+    const input = { ...vehicleDoc(), openScenario: vehicleCatalog() }
+    ;(input.openScenario as any)[section as string][key as string] = value
+    expect(() => validateAssetDocument(input)).toThrow(`OpenSCENARIO ${section}.${key}`)
+  })
+  it.each(['source', 'performance', 'frontAxle', 'rearAxle'])('缺少%s整单拒绝', key => {
+    const input = { ...vehicleDoc(), openScenario: vehicleCatalog() }
+    delete (input.openScenario as any)[key]
+    expect(() => validateAssetDocument(input)).toThrow('OpenSCENARIO')
+  })
+  it.each(['root', 'performance', 'frontAxle', 'rearAxle'])('目录%s未知字段拒绝', key => {
+    const input = { ...vehicleDoc(), openScenario: vehicleCatalog() }
+    const target = key === 'root' ? input.openScenario : (input.openScenario as any)[key]
+    target.unrecognized = 1
+    expect(() => validateAssetDocument(input)).toThrow('不支持的字段')
+  })
+  it('来源为空或过长时拒绝，不补参数来源或默认值', () => {
+    for (const source of [' \t ', 'x'.repeat(257)]) {
+      expect(() => validateAssetDocument({ ...vehicleDoc(), openScenario: { ...vehicleCatalog(), source } })).toThrow('来源')
+    }
+    const legacy = validateAssetDocument(vehicleDoc())
+    expect(legacy.openScenario).toBeUndefined()
+  })
+})
 
 describe('资产文档与可信回执', () => {
   it('车辆精确动力学引用可保存，旧文档不增加字段，非车辆及非法引用拒绝', () => {

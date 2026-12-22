@@ -5,6 +5,15 @@ export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' |
 export interface AssetDimension { lengthM: number; widthM: number; heightM: number }
 export type PhysicsEffect = 'runtime' | 'read-only' | 'asset-reload' | 'unavailable'
 export interface AssetPhysics { key: string; value?: number | null; unit: string; source: string; effect: PhysicsEffect; reason?: string | null }
+export interface OpenScenarioAxle {
+  /** OpenSCENARIO angle in radians; geometry is in metres. */
+  maxSteering: number; wheelDiameter: number; trackWidth: number; positionX: number; positionZ: number
+}
+export interface OpenScenarioVehicle {
+  source: string
+  performance: { maxSpeedMps: number; maxAccelerationMps2: number; maxDecelerationMps2: number }
+  frontAxle: OpenScenarioAxle; rearAxle: OpenScenarioAxle
+}
 export interface ActorAssetDocument {
   schemaVersion: 'aw-hil.actor-asset/1'; assetId: string; version: number; kind: ActorKind
   blueprintId: string; name: string; dimensions: AssetDimension
@@ -12,6 +21,7 @@ export interface ActorAssetDocument {
   physics: AssetPhysics[]; license: { name: string; reference: string }
   source: { fileName: string; sha256: string; origin: string; tool?: string | null; toolVersion?: string | null }
   dynamicsProfile?: DynamicsProfileRef
+  openScenario?: OpenScenarioVehicle
 }
 export type FrameVector = [number, number, number]
 export interface AssetFrameBasis { forward: FrameVector; left: FrameVector; up: FrameVector; origin: FrameVector }
@@ -43,7 +53,7 @@ export const readonlyKeys = ['wheelWidthM', 'corneringStiffness', 'springRate', 
 export const MAX_ASSET_BYTES = 16 * 1024 * 1024
 const BASE = '/api/v1/scene-editor/assets', CONTRACT = 'aw-hil.actor-assets/1'
 const shaPattern = /^[0-9a-f]{64}$/, idPattern = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
-const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile']
+const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile', 'openScenario']
 export class AssetFailure extends Error { constructor(message: string, public outcomeUnknown = false, public status = 0) { super(message); this.name = 'AssetFailure' } }
 export function validateFrameDeclaration(value: unknown, glbSha256: string): AssetFrameDeclaration {
   function fail(condition: unknown, message: string): asserts condition { if (!condition) throw new AssetFailure(message) }
@@ -84,6 +94,27 @@ function dimension(v: unknown, where: string): AssetDimension {
   requireValue(object(v), `${where}缺失`); exact(v, ['lengthM', 'widthM', 'heightM'], where)
   for (const key of ['lengthM', 'widthM', 'heightM']) requireValue(numeric(v[key], Number.MIN_VALUE, 1000), `${where}的长宽高须大于零且不超过 1000 米`)
   return { lengthM: v.lengthM, widthM: v.widthM, heightM: v.heightM }
+}
+function openScenarioVehicle(v: unknown): OpenScenarioVehicle {
+  requireValue(object(v), 'OpenSCENARIO 车辆目录必须是对象')
+  exact(v, ['source', 'performance', 'frontAxle', 'rearAxle'], 'OpenSCENARIO 车辆目录')
+  requireValue(text(v.source), 'OpenSCENARIO 车辆目录须填写可查来源')
+  const p = v.performance
+  requireValue(object(p), 'OpenSCENARIO 性能目录缺失')
+  exact(p, ['maxSpeedMps', 'maxAccelerationMps2', 'maxDecelerationMps2'], 'OpenSCENARIO 性能目录')
+  for (const key of ['maxSpeedMps', 'maxAccelerationMps2', 'maxDecelerationMps2']) {
+    requireValue(numeric(p[key], Number.MIN_VALUE, Number.MAX_VALUE), `OpenSCENARIO performance.${key} 须为有限正数`)
+  }
+  function axle(value: unknown, where: string): OpenScenarioAxle {
+    requireValue(object(value), `OpenSCENARIO ${where} 目录缺失`)
+    exact(value, ['maxSteering', 'wheelDiameter', 'trackWidth', 'positionX', 'positionZ'], `OpenSCENARIO ${where}`)
+    requireValue(numeric(value.maxSteering, 0, Math.PI / 2), `OpenSCENARIO ${where}.maxSteering 须在 0 至 π/2 弧度之间`)
+    for (const key of ['wheelDiameter', 'trackWidth']) requireValue(numeric(value[key], Number.MIN_VALUE, Number.MAX_VALUE), `OpenSCENARIO ${where}.${key} 须为有限正数`)
+    for (const key of ['positionX', 'positionZ']) requireValue(numeric(value[key], -Number.MAX_VALUE, Number.MAX_VALUE), `OpenSCENARIO ${where}.${key} 须为有限坐标`)
+    return { maxSteering: value.maxSteering, wheelDiameter: value.wheelDiameter, trackWidth: value.trackWidth, positionX: value.positionX, positionZ: value.positionZ }
+  }
+  return { source: v.source, performance: { maxSpeedMps: p.maxSpeedMps, maxAccelerationMps2: p.maxAccelerationMps2, maxDecelerationMps2: p.maxDecelerationMps2 },
+    frontAxle: axle(v.frontAxle, 'frontAxle'), rearAxle: axle(v.rearAxle, 'rearAxle') }
 }
 /** Validates metadata only. Geometry, values and licenses are never guessed. */
 export function validateAssetDocument(v: unknown): ActorAssetDocument {
@@ -126,10 +157,12 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   for (const key of ['tool', 'toolVersion']) requireValue(v.source[key] === undefined || v.source[key] === null || text(v.source[key]), '制作工具和版本不能填空文字')
   const dynamicsProfile = v.dynamicsProfile === undefined ? undefined : validateDynamicsProfileRef(v.dynamicsProfile)
   requireValue(!dynamicsProfile || v.kind === 'vehicle', '只有车辆资产可以绑定动力学档案')
+  const openScenario = v.openScenario === undefined || v.openScenario === null ? undefined : openScenarioVehicle(v.openScenario)
+  requireValue(!openScenario || v.kind === 'vehicle', '只有车辆资产可以填写 OpenSCENARIO 车辆目录')
   return { schemaVersion: v.schemaVersion, assetId: v.assetId, version: v.version, kind: v.kind, blueprintId: v.blueprintId, name: v.name, dimensions,
     collision: { shape: c.shape, dimensions: collisionDimensions, center, meshSha256: meshHash }, physics, license: { name: v.license.name, reference: v.license.reference },
     source: { fileName: v.source.fileName, sha256: v.source.sha256, origin: v.source.origin, tool: v.source.tool ?? null, toolVersion: v.source.toolVersion ?? null },
-    ...(dynamicsProfile ? { dynamicsProfile } : {}) }
+    ...(dynamicsProfile ? { dynamicsProfile } : {}), ...(openScenario ? { openScenario } : {}) }
 }
 export function assetDocument(row: ActorAssetDocument): ActorAssetDocument { return validateAssetDocument(Object.fromEntries(fields.map(key => [key, (row as any)[key]]))) }
 export function assetFilePath(v: Pick<ActorAssetDocument, 'assetId' | 'version' | 'source'>) {

@@ -1,6 +1,10 @@
 **
 !api/requirements.lock
 !api/app/**/*.py
+!contracts/*.md
+!contracts/*.json
+!contracts/*.xsd
+!tools/roadgen/**
 !vendor/*.tgz
 !web/package*.json
 !web/*.ts

@@ -1945,3 +1945,10 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - EX-01～06、RUN-01、DEP-01/02在隔离ASGI/测试中复现；工具阻塞、超限全读、未锁工具ready及包漏脚本都有可重跑脚本与原始日志。
 - Web301、配置既有工具后的API287、平台相关80通过，类型/生产构建通过；首轮40项环境失败和root-venv无pytest失败保留，不改判据。未跑全平台，沿用旧全量失败记录。
 - 冻结范围、事实偏离与后续落点见模块docs/production-completion-program.md。现场未部署，productionAccepted=false。阶段0自验通过后自动进入阶段1。
+
+## 2026-12-22 · 场景制作闭环阶段1
+
+- 权威引用导出、真实OSC速度/路线/变速停车触发、完整锁定XSD、资产/坐标/动力学闭包和流式接收已实施；旧导出正文旁路拒绝，旧直接执行HTTP封为501。
+- API519、Web378、相关平台81、类型/构建、机械发布及隔离真实平台HTTP→导出→导入→历史版本不变通过。独立复审发现天气标签/速度上限/旧运行旁路，均保留问题并修复回归。
+- 新可选标准目录缺省不改变旧hash，环境扩展留完整封套；不补造日期/太阳/车型参数。分段μ/未映射动作天气及内置地图缺原件明确拒绝。未运行esmini/ScenarioRunner/CARLA，未部署8010。
+- 报告modules/scene-editor/docs/stage1-authoritative-export.md，证据evidence/production-completion/stage1。自验通过后自动进入阶段2；productionAccepted=false。

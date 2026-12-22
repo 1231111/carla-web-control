@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloneSceneValue, normalizeActor, normalizeBehaviorAction, normalizeBehaviorTrigger, normalizeSceneDocument, sameSceneValue,
+import { cloneSceneValue, normalizeActor, normalizeBehaviorAction, normalizeBehaviorTrigger, normalizeEnvironment, normalizeSceneDocument, sameSceneValue,
   type SceneDocument, type SceneBehavior } from './sceneDocument'
 
 function document(): SceneDocument {
@@ -17,6 +17,62 @@ function document(): SceneDocument {
     environment: { weather: 'snow', timeOfDay: 'morning', clockTime: '07:30', rain: .1, snow: .8, fog: .4, roadState: 'snow-covered', lighting: 'dusk' },
     durationS: 400, provenance: { source: 'reviewed-file', sourceSha256: 'b'.repeat(64), tool: '编辑器', toolVersion: '1.0' } }
 }
+
+function environmentCatalog() {
+  return { source: 'offline-contract-fixture，不代表实测气象', dateTime: '2024-02-29T07:30:05.125',
+    cloudState: 'overcast' as const, sun: { azimuthRad: 0, elevationRad: -.2, intensity: 0 }, fogVisualRangeM: 500, roadFrictionScaleFactor: .7 }
+}
+
+describe('OpenSCENARIO 环境证据目录', () => {
+  it('缺目录的历史场景不新增日期、太阳或雾能见度字段，含目录时文档无损往返', () => {
+    const old = document()
+    expect(normalizeSceneDocument(old)).toEqual(old)
+    expect(Object.prototype.hasOwnProperty.call(normalizeSceneDocument(old).environment, 'openScenario')).toBe(false)
+    const complete = document(); complete.environment.openScenario = environmentCatalog()
+    const normalized = normalizeSceneDocument(complete)
+    expect(normalized).toEqual(complete)
+    complete.environment.openScenario.sun.intensity = 999
+    expect(normalized.environment.openScenario?.sun.intensity).toBe(0)
+  })
+  it('显式clockTime必须与dateTime相同，不自动改写来源中的时分', () => {
+    expect(() => normalizeEnvironment({ weather: 'clear', clockTime: '07:31', openScenario: environmentCatalog() })).toThrow('时分一致')
+    expect(normalizeEnvironment({ weather: 'clear', clockTime: '07:30', openScenario: environmentCatalog() }).openScenario?.dateTime).toBe('2024-02-29T07:30:05.125')
+  })
+  it.each(['2023-02-29T07:30:00', '2024-04-31T07:30:00', '0000-01-01T00:00:00', '2024-02-29T24:00:00',
+    '2024-02-29T07:30:00Z', '2024-02-29T07:30:00+08:00', '2024-02-29 07:30:00', '2024-02-29T07:30', 'not-a-date'])('拒绝无效或含时区日期%s', dateTime => {
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: { ...environmentCatalog(), dateTime } })).toThrow('dateTime')
+  })
+  it.each([
+    ['azimuthRad', -.01], ['azimuthRad', Math.PI * 2 + .001], ['elevationRad', -Math.PI / 2 - .001],
+    ['elevationRad', Math.PI / 2 + .001], ['intensity', -1], ['intensity', Infinity],
+    ['azimuthRad', NaN], ['elevationRad', true], ['intensity', '0'],
+  ])('拒绝太阳%s无效数值', (key, value) => {
+    const catalog = environmentCatalog(); (catalog.sun as any)[key as string] = value
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: catalog })).toThrow(`sun.${key}`)
+  })
+  it.each([0, -1, Infinity, NaN, '500', true])('雾能见度须为有限正数%s', fogVisualRangeM => {
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: { ...environmentCatalog(), fogVisualRangeM } })).toThrow('fogVisualRangeM')
+  })
+  it.each([0, -1, Infinity, NaN, '.7', true])('路面无量纲缩放须为有限正数%s', roadFrictionScaleFactor => {
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: { ...environmentCatalog(), roadFrictionScaleFactor } })).toThrow('roadFrictionScaleFactor')
+  })
+  it.each(['source', 'cloudState', 'dateTime', 'sun', 'fogVisualRangeM', 'roadFrictionScaleFactor'])('缺少%s不补默认证据', key => {
+    const catalog = environmentCatalog(); delete (catalog as any)[key]
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: catalog })).toThrow('environment.openScenario')
+  })
+  it('来源、根目录和太阳字段均严格校验', () => {
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: { ...environmentCatalog(), source: ' \t ' } })).toThrow('source')
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: { ...environmentCatalog(), unrecognized: 1 } })).toThrow('不支持')
+    const catalog = environmentCatalog(); Object.assign(catalog.sun, { unrecognized: 1 })
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: catalog })).toThrow('不支持')
+  })
+  it.each(['skyOff', 'free', 'cloudy', 'overcast', 'rainy'])('显式云况%s按原值保留，不从天气名称猜测', cloudState => {
+    expect(normalizeEnvironment({ weather: 'snow', openScenario: { ...environmentCatalog(), cloudState } }).openScenario?.cloudState).toBe(cloudState)
+  })
+  it.each(['clear', 'snow', true, null])('拒绝不支持的云况%s', cloudState => {
+    expect(() => normalizeEnvironment({ weather: 'clear', openScenario: { ...environmentCatalog(), cloudState } })).toThrow('cloudState')
+  })
+})
 
 describe('SceneDocument完整类型与既有契约', () => {
   it('所有环境、道路、来源及契约允许的行为字段无损往返', () => {

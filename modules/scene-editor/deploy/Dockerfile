@@ -17,6 +17,7 @@ RUN ldconfig
 COPY api/requirements.lock ./
 RUN python -m pip install --no-cache-dir -r requirements.lock && python -m pip check
 COPY api/app/ app/
+COPY contracts/ /editor/contracts/
 COPY tools/roadgen/ /editor/tools/roadgen/
 COPY --from=build /editor/web/dist/ /editor/web/dist/
 ENV SCENE_EDITOR_STATIC_DIR=/editor/web/dist

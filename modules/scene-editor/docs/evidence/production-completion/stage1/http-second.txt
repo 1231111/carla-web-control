@@ -1,0 +1,81 @@
+D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+{
+  "scope": "isolated real HTTP platform and editor API",
+  "productionAccepted": false,
+  "engineVerified": false,
+  "testIdentityOnly": true,
+  "checks": [
+    {
+      "name": "authority-version-asset-original-export",
+      "passed": true,
+      "scenarioId": "ac609048-3c96-4a23-bd48-6dbf73970c10",
+      "scenarioVersionId": "40d48563-c5d7-491f-b436-ab20affd252f",
+      "xoscSha256": "d943da84b379624a24eae6ca3ebb8d72d62583c665756c9b8ddf938ad97b486d",
+      "validation": {
+        "checks": [
+          {
+            "name": "xml-parse",
+            "passed": true
+          },
+          {
+            "name": "finite-numbers",
+            "passed": true
+          },
+          {
+            "name": "entity-references",
+            "passed": true
+          },
+          {
+            "name": "road-reference",
+            "passed": true,
+            "path": "road.xodr"
+          }
+        ],
+        "contract": "aw-hil.scene-export/1",
+        "engineVerified": false,
+        "esmini": {
+          "passed": null,
+          "status": "not-run"
+        },
+        "passed": false,
+        "scenarioRunner": {
+          "passed": null,
+          "status": "not-run"
+        },
+        "structuralPassed": true,
+        "structure": {
+          "passed": true,
+          "status": "passed"
+        },
+        "xsd": {
+          "license": "ASAM License Terms (2017-10-26), marked source file",
+          "passed": true,
+          "sha256": "e75a4475573866acf921db8849d6d5195bd66d155b6bcc78daaeb590b723354a",
+          "source": {
+            "distribution": "scenariogeneration",
+            "distributionFile": "schemas/OpenSCENARIO_1_0.xsd",
+            "distributionSource": "https://pypi.org/project/scenariogeneration/0.16.7/",
+            "recordHash": {
+              "mode": "sha256",
+              "value": "51pEdVc4Zqz5IduISdbVGVvWbRVba8x42q61kLcjNUo"
+            },
+            "version": "0.16.7"
+          },
+          "status": "passed",
+          "version": "1.0.0"
+        },
+        "xsdPassed": true
+      }
+    },
+    {
+      "name": "export-import-local-standard-closure",
+      "passed": true,
+      "engineVerified": false
+    },
+    {
+      "name": "draft-change-keeps-immutable-export",
+      "passed": true
+    }
+  ]
+}

@@ -23,3 +23,4 @@ modules/scene-editor/contracts/platform-v1.manifest.json text eol=lf
 # Blender reports bind the exact bytes of the reviewed profile.
 modules/scene-editor/tools/blender/profiles/*.json text eol=lf
 modules/scene-editor/docs/evidence/** -text
+modules/scene-editor/contracts/xosc-1.0.xsd -text

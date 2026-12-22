@@ -16,9 +16,10 @@ MAX_MANIFEST_BYTES = 256 * 1024
 
 
 class ExportError(ValueError):
-    def __init__(self, code: str, message: str, path: str = "", category: str = "non-retryable"):
+    def __init__(self, code: str, message: str, path: str = "", category: str = "non-retryable", *, status: int = 422):
         super().__init__(message)
         self.code, self.path, self.category = code, path, category
+        self.status = status
 
     def as_dict(self) -> dict[str, Any]:
         return {"code": self.code, "category": self.category, "documentPath": self.path,
@@ -69,11 +70,19 @@ class ExportInput:
     assets: dict[str, dict[str, Any]]
     road_bytes: bytes | None
     road_path: str
+    source_snapshot_sha256: str
+    asset_closures: dict[str, dict[str, Any]]
 
 
 def parse_input(payload: Any) -> ExportInput:
     if not isinstance(payload, dict):
         raise ExportError("invalid_request", "导出请求必须是对象")
+    if payload.get("authoritative") is not True:
+        raise ExportError("authoritative_resolution_required", "导出编译器只接受服务端已读回的不可变版本，不接收客户端草稿")
+    source_sha = require_sha(payload.get("sourceSnapshotSha256"), "sourceSnapshotSha256")
+    closures = payload.get("assetClosures")
+    if type(closures) is not dict:
+        raise ExportError("missing_asset_closure", "缺少服务端精确资产及动力学闭包", "assetClosures")
     scenario_id = payload.get("scenarioId")
     version_id = payload.get("scenarioVersionId")
     if not isinstance(scenario_id, str) or not scenario_id.strip():
@@ -109,13 +118,13 @@ def parse_input(payload: Any) -> ExportInput:
         if digest_bytes(road_bytes) != road_sha:
             raise ExportError("road_hash_mismatch", "道路原件摘要与绑定不一致", "road.fileSha256")
     elif source == "carla-map":
-        road_bytes = None
-        map_name = road.get("mapName")
-        if map_name not in {"Town01", "Town03", "Town05"}:
-            raise ExportError("invalid_map", "内置地图必须是已登记地图", "road.mapName")
+        raise ExportError("missing_road_original", "内置地图缺少可独立复读的权威道路原件，不能导出缺件场景包", "road.mapName", status=409)
     else:
         raise ExportError("invalid_road_source", "道路来源不受支持", "road.source")
-    return ExportInput(scenario_id, version_id, document, document_sha, assets, road_bytes, road_path)
+    if {k: v for k, v in road.items() if k != "path"} != document.get("road"):
+        raise ExportError("road_binding_mismatch", "道路导出绑定与权威制作文档不一致", "road")
+    return ExportInput(scenario_id, version_id, document, document_sha, assets, road_bytes,
+                       road_path, source_sha, closures)
 
 
 def error_response(error: ExportError) -> dict[str, Any]:

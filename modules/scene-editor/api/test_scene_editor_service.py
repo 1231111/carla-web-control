@@ -38,14 +38,17 @@ def test_pipeline_export_validate_execute_not_configured(monkeypatch):
                     {"name": "ego", "position": {"x": 1, "y": 2, "z": 0, "heading": 0}},
                     {"name": "no-pos"}]}}
     r = c.post("/api/v1/scene-pipeline/export-xosc", json={"scenario": scenario})
-    assert r.status_code == 200 and b"<OpenSCENARIO" in r.content
-    assert b'revMinor="0"' in r.content  # locked OpenSCENARIO 1.0 subset
-    assert b"skippedParticipants=1" in r.content and b"Town03.xodr" in r.content
-    v = c.post("/api/v1/scene-pipeline/validate-xosc", content=r.content).json()
+    assert r.status_code == 422 and r.json()["code"] == "authority_reference_required"
+    # Historical serializer coverage stays separate from the HTTP authority
+    # boundary. Its output must never bypass immutable platform version reads.
+    raw = main.pipeline.scenario_to_xosc(scenario)
+    assert b'revMinor="0"' in raw
+    assert b"skippedParticipants=1" in raw and b"Town03.xodr" in raw
+    v = c.post("/api/v1/scene-pipeline/validate-xosc", content=raw).json()
     assert v["structuralPassed"] is True and v["fullyValidated"] is False
     assert v["passed"] is False and v["esmini"]["status"] == "not-configured"
-    e = c.post("/api/v1/scene-pipeline/execute-xosc", content=r.content)
-    assert e.status_code == 501 and e.json()["status"] == "not-configured"
+    e = c.post("/api/v1/scene-pipeline/execute-xosc", content=raw)
+    assert e.status_code == 501 and e.json()["status"] == "blocked"
     bad = c.post("/api/v1/scene-pipeline/validate-xosc", content=b"<x").json()
     assert bad["passed"] is False
     road = c.post("/api/v1/scene-pipeline/validate-xodr",
@@ -82,4 +85,14 @@ def test_subset_guard_rejects_newer_version_and_outside_elements(monkeypatch):
     v2 = c.post("/api/v1/scene-pipeline/validate-xosc", content=outside).json()
     assert v2["structuralPassed"] is False
     e = c.post("/api/v1/scene-pipeline/execute-xosc", content=outside)
-    assert e.json()["status"] == "rejected"
+    assert e.status_code == 501 and e.json()["status"] == "blocked"
+
+
+def test_legacy_execution_cannot_spawn_even_with_an_unlocked_configured_command(monkeypatch):
+    monkeypatch.setenv("SCENARIO_RUNNER_CMD", "fixture-runner --openscenario")
+    def forbidden(*_args, **_kwargs):
+        raise AssertionError("Legacy URL must not invoke any CARLA-writing command")
+    monkeypatch.setattr(main.pipeline, "execute_xosc", forbidden)
+    c = client(lambda _r: (_ for _ in ()).throw(AssertionError("No upstream execution allowed")))
+    response = c.post("/api/v1/scene-pipeline/execute-xosc", content=b"<OpenSCENARIO/>")
+    assert response.status_code == 501 and response.json()["passed"] is False

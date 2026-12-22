@@ -17,11 +17,21 @@ export interface SceneActor {
   dynamicsProfile?: DynamicsProfileRef
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]
 }
+export interface SceneOpenScenarioEnvironment {
+  source: string; dateTime: string
+  cloudState: 'skyOff' | 'free' | 'cloudy' | 'overcast' | 'rainy'
+  /** azimuth/elevation in radians; intensity is illuminance in lux. */
+  sun: { azimuthRad: number; elevationRad: number; intensity: number }
+  fogVisualRangeM: number
+  /** Dimensionless OpenSCENARIO scale, distinct from roadMu; covered by source evidence. */
+  roadFrictionScaleFactor: number
+}
 export interface SceneEnvironment {
   weather: 'clear' | 'cloudy' | 'rain' | 'snow' | 'fog' | 'dust' | 'night' | 'dawn' | 'dusk'
   timeOfDay?: 'day' | 'night' | 'dawn' | 'dusk' | 'morning' | 'afternoon' | 'evening'
   clockTime?: string; rain?: number; snow?: number; fog?: number
   roadState?: 'dry' | 'wet' | 'standing-water' | 'snow-covered' | 'icy'; lighting?: 'day' | 'dusk' | 'night'
+  openScenario?: SceneOpenScenarioEnvironment
 }
 export interface SceneProvenance { source: string; sourceSha256?: string; tool?: string; toolVersion?: string }
 export interface SceneCoordinates { type: 'ENU'; unit: 'm'; yawConvention: 'ccw-from-east'; yawUnit: 'deg'; speedUnit: 'm/s'; timeUnit: 's' }
@@ -124,14 +134,34 @@ export function normalizeRoad(value: unknown): SceneRoadReference {
   return { schemaVersion: 'aw-hil.road-reference/1', source: 'opendrive', fileSha256, sourceFileId: fileSha256, roadMu, segments,
     ...(present(v.parameters) ? { parameters: normalizeParameters(v.parameters) } : {}) }
 }
+function normalizeEnvironmentCatalog(value: unknown): SceneOpenScenarioEnvironment {
+  const field = 'environment.openScenario', v = row(value, ['source', 'cloudState', 'dateTime', 'sun', 'fogVisualRangeM', 'roadFrictionScaleFactor'], field)
+  const source = text(v.source, field + '.source')
+  check(typeof v.dateTime === 'string' && v.dateTime.length <= 64, field + '.dateTime', '须提供无时区的 ISO 8601 本地日期时间')
+  const matched = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?$/.exec(v.dateTime)
+  check(matched, field + '.dateTime', '须为 YYYY-MM-DDTHH:MM:SS 格式，可带小数秒，不含时区')
+  const year = Number(matched[1]), month = Number(matched[2]), day = Number(matched[3])
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  check(year >= 1 && month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1]!, field + '.dateTime', '须为真实日历日期')
+  const sun = row(v.sun, ['azimuthRad', 'elevationRad', 'intensity'], field + '.sun')
+  return { source, dateTime: v.dateTime, cloudState: choice(v.cloudState, ['skyOff', 'free', 'cloudy', 'overcast', 'rainy'], field + '.cloudState'),
+    sun: { azimuthRad: number(sun.azimuthRad, field + '.sun.azimuthRad', 0, 2 * Math.PI),
+      elevationRad: number(sun.elevationRad, field + '.sun.elevationRad', -Math.PI / 2, Math.PI / 2),
+      intensity: number(sun.intensity, field + '.sun.intensity', 0, Number.MAX_VALUE) },
+    fogVisualRangeM: number(v.fogVisualRangeM, field + '.fogVisualRangeM', Number.MIN_VALUE, Number.MAX_VALUE),
+    roadFrictionScaleFactor: number(v.roadFrictionScaleFactor, field + '.roadFrictionScaleFactor', Number.MIN_VALUE, Number.MAX_VALUE) }
+}
 export function normalizeEnvironment(value: unknown): SceneEnvironment {
-  const v = row(value, ['weather', 'timeOfDay', 'clockTime', 'rain', 'snow', 'fog', 'roadState', 'lighting'], 'environment')
+  const v = row(value, ['weather', 'timeOfDay', 'clockTime', 'rain', 'snow', 'fog', 'roadState', 'lighting', 'openScenario'], 'environment')
   const result: SceneEnvironment = { weather: choice(v.weather, ['clear', 'cloudy', 'rain', 'snow', 'fog', 'dust', 'night', 'dawn', 'dusk'], 'environment.weather') }
   if (present(v.timeOfDay)) result.timeOfDay = choice(v.timeOfDay, ['day', 'night', 'dawn', 'dusk', 'morning', 'afternoon', 'evening'] as const, 'environment.timeOfDay')
   if (present(v.clockTime)) { check(typeof v.clockTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.clockTime), 'environment.clockTime', '须为有效HH:MM时间'); result.clockTime = v.clockTime }
   for (const key of ['rain', 'snow', 'fog'] as const) if (present(v[key])) result[key] = number(v[key], 'environment.' + key, 0, 1)
   if (present(v.roadState)) result.roadState = choice(v.roadState, ['dry', 'wet', 'standing-water', 'snow-covered', 'icy'] as const, 'environment.roadState')
   if (present(v.lighting)) result.lighting = choice(v.lighting, ['day', 'dusk', 'night'] as const, 'environment.lighting')
+  if (present(v.openScenario)) result.openScenario = normalizeEnvironmentCatalog(v.openScenario)
+  check(result.clockTime === undefined || result.openScenario === undefined || result.clockTime === result.openScenario.dateTime.slice(11, 16), 'environment.clockTime', '须与 OpenSCENARIO dateTime 的时分一致')
   return result
 }
 export function normalizeBehavior(value: unknown, field = 'behavior'): SceneBehavior {

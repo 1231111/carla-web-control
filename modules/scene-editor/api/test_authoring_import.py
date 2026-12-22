@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from app.authoring_import import validate_import_bundle
 from app.export_contract import ExportError
 from app.xosc_export import export_bundle
-from test_xosc_export import payload
+from test_xosc_export import payload, rehash
 
 
 class AuthoringImportTests(unittest.TestCase):
@@ -38,6 +38,7 @@ class AuthoringImportTests(unittest.TestCase):
         digest = hashlib.sha256(road).hexdigest()
         value["road"] = {"source": "opendrive", "fileSha256": digest,
                           "sourceFileId": digest, "path": "maps/road.xodr", "roadMu": .8}
+        value["document"]["road"] = {key: item for key, item in value["road"].items() if key != "path"}; rehash(value)
         value["roadBytes"] = road.hex()
         bundle, _ = export_bundle(value)
         result = validate_import_bundle(bundle)

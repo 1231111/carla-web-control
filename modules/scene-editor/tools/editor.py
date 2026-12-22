@@ -24,6 +24,7 @@ FOUNDATION = "vendor/aw-hil-editor-foundation-1.0.0.tgz"
 COMMON = (
     "README.md", "deploy/start_scene_editor.sh", "deploy/start_scene_editor.bat",
     "api/requirements.lock", "api/app/site.py", "api/app/main.py", "tools/editor.py",
+    "contracts/xosc-1.0.xsd", "contracts/xosc-1.0.lock.json",
     "tools/configure.py",
     FOUNDATION, FOUNDATION + ".json",
     "tools/roadgen/generate.py", "tools/roadgen/install.py",
@@ -110,7 +111,7 @@ def test():
 def files(kind):
     check_foundation()
     names = set(COMMON)
-    trees = {"api/app": {".py"}, "contracts": {".md", ".json"}, "docs": {".md"}}
+    trees = {"api/app": {".py"}, "contracts": {".md", ".json", ".xsd"}, "docs": {".md"}}
     if kind == "runtime":
         names.update(RUNTIME)
         trees["web/dist"] = ASSETS | {".css", ".js"}
