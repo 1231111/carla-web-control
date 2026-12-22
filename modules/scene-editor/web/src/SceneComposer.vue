@@ -1,16 +1,105 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { RouterLink } from 'vue-router'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
+import { RouterLink, useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { useActorAssets } from './assetTypes'
-import { addActor, alignActors, copyActors, createComposerState, postDocument, removeActors, snapshot, undo, redo, updateActor, validateComposer, type SceneActor } from './sceneComposer'
+import { useActorAssets, type ActorAssetRecord } from './assetTypes'
+import { addActor, alignActors, copyActors, createComposerState, draftSnapshot, editActor, editScene, restoreDocument, selectActors, removeActors, snapshot, undo, redo, updateActor, type SceneActor, type SceneDocument } from './sceneComposer'
 import { geometryBounds, type RoadArtifact } from './roads'
 import { consumeRoadForComposer, roadDigest, verifyRoadArtifact } from './toolRoadTransfer'
 import { ActorObjectLoader, disposeObject, makeRoadMeshes } from './composerViewport'
 import VehicleDynamicsSummary from './VehicleDynamicsSummary.vue'
+import { createComposerSession } from './composerSession'
+import { loadComposerResources } from './composerResources'
 
 const state = reactive(createComposerState()), assets = useActorAssets()
+const route = useRoute(), router = useRouter()
+const restoredAssets = shallowRef<ActorAssetRecord[]>([])
+const allAssets = computed(() => [...new Map([...assets.assets.value, ...restoredAssets.value].map(row => [`${row.assetId}@${row.version}`, row])).values()])
+const resourceBusy = ref(false), resourceError = ref(''), modelError = ref(''), editEpoch = ref(0), library = ref(false), libraryBusy = ref(false)
+const sceneChoice = ref(''), versionChoice = ref(''), lookupId = ref(''), lookupVersion = ref('')
+const renderStats = reactive({ ready: 0, pending: 0, failed: 0, fps: 0, geometries: 0, textures: 0, calls: 0, triangles: 0, frames: 0 })
+let resourceController: AbortController | undefined, resourceGeneration = 0, resourcesKey = ''
+const session = createComposerSession({ capture: () => snapshot(state), captureDraft: () => draftSnapshot(state),
+  restore: async (document, _record, signal) => {
+    cancelRoadBinding()
+    const history = meta.writing ? { undo: clone(state.undo), redo: clone(state.redo), selectedIds: [...state.selectedIds] } : null
+    restoreDocument(state, document)
+    if (history) Object.assign(state, history)
+    await restoreResources(document, signal)
+  } })
+const meta = session.state
+const locked = computed(() => meta.busy || resourceBusy.value || meta.readOnly || meta.writeBlocked)
+const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value))
+function resourceKey() { return JSON.stringify([state.road, [...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort()]) }
+async function restoreResources(document: SceneDocument, parent = lifecycle.signal) {
+  resourceController?.abort(); const controller = resourceController = new AbortController()
+  const signal = AbortSignal.any([parent, controller.signal]), generation = ++resourceGeneration
+  resourcesKey = resourceKey(); resourceBusy.value = true; resourceError.value = ''; modelError.value = ''; restoredAssets.value = []
+  Object.assign(renderStats, { ready: 0, pending: document.actors.length, failed: 0 })
+  activeRoad.value = null; clear(roadRoot); models?.sync()
+  try {
+    const result = await loadComposerResources(document, signal)
+    if (signal.aborted || generation !== resourceGeneration || closed) return
+    restoredAssets.value = result.assets; activeRoad.value = result.roadArtifact
+    if (result.roadArtifact) { roadRoot.add(makeRoadMeshes(result.roadArtifact.preview)); roadSha.value = result.roadArtifact.sha256; fitRoad() }
+    status.value = result.warnings.join('；') || '文档、道路原件与精确资产版本已恢复；模型加载中'
+  } catch (cause) {
+    if (!signal.aborted && generation === resourceGeneration) resourceError.value = (cause instanceof Error ? cause.message : '资源恢复失败') + '；文档已保留，画面未恢复成功。'
+  } finally { if (generation === resourceGeneration) { resourceBusy.value = false; render() } }
+}
+function discardAllowed() { return !(meta.dirty || meta.writeBlocked || meta.writing) || window.confirm(meta.writeBlocked ? '上次写入结果仍未确认。离开前请保留场景编号并核对主平台，确定离开？' : '有未保存的场景修改，是否放弃本地修改？') }
+async function syncAddress() {
+  const query = { ...route.query }; delete query.scenarioId; delete query.versionId
+  if (meta.scenarioId) query.scenarioId = meta.scenarioId
+  if (meta.versionId) query.versionId = meta.versionId
+  await router.replace({ path: '/compose', query })
+}
+async function openScene(id: string, version: string | null = null, confirm = true) {
+  if (meta.busy || !id || confirm && !discardAllowed()) return
+  cancelRoadBinding()
+  error.value = ''
+  try { const record = await session.open(id, version); if (record) { library.value = false; await syncAddress(); await session.listVersions() } }
+  catch (cause) { setError(cause, '打开场景失败') }
+}
+async function showLibrary() {
+  library.value = true; libraryBusy.value = true; error.value = ''
+  try { await session.listScenes(); if (meta.scenarioId) await session.listVersions() }
+  catch (cause) { setError(cause, '读取场景库失败') }
+  finally { libraryBusy.value = false }
+}
+async function save(asNew = false) {
+  if (meta.busy || resourceBusy.value) return
+  error.value = ''
+  try { const result = await (asNew ? session.saveAs() : session.save()); if (result) { status.value = meta.message; await syncAddress(); await session.listVersions() } }
+  catch (cause) { setError(cause, '保存未确认') }
+}
+async function publish() {
+  if (meta.busy || resourceBusy.value) return
+  error.value = ''
+  try { const result = await session.publish(); if (result) { status.value = meta.message; await session.listVersions() } }
+  catch (cause) { setError(cause, '发布未确认') }
+}
+async function reconcile() {
+  error.value = ''
+  try { const result = await session.reconcile(lookupId.value || undefined, lookupVersion.value || undefined); if (result) { await syncAddress(); status.value = meta.message } }
+  catch (cause) { setError(cause, '查证未完成') }
+}
+async function newScene() {
+  if (meta.busy || meta.writeBlocked || !discardAllowed()) return
+  cancelRoadBinding(); resourceGeneration++; resourceController?.abort(); restoredAssets.value = []; resourceBusy.value = false; resourceError.value = ''
+  Object.assign(state, createComposerState()); session.reset(); activeRoad.value = null; clear(roadRoot); roadSha.value = ''; resourcesKey = resourceKey()
+  placing.value = null; error.value = ''; status.value = '新场景未保存，请先绑定道路并点放主车'; render(); await syncAddress()
+}
+function beforeUnload(event: BeforeUnloadEvent) { if (meta.dirty || meta.writeBlocked || meta.writing) { event.preventDefault(); event.returnValue = '' } }
+onBeforeRouteLeave(() => discardAllowed())
+onBeforeRouteUpdate(to => {
+  const same = (to.query.scenarioId || null) === meta.scenarioId && (to.query.versionId || null) === meta.versionId
+  if (same) return true
+  if (meta.busy || resourceBusy.value) { error.value = '请等待当前场景恢复或写入结束，再切换场景'; return false }
+  return discardAllowed()
+})
+
 const selected = computed(() => state.actors.find(actor => state.selectedIds.includes(actor.id)))
 const status = ref('从道路制作页选择“用于场景编排”，载入 roadgen 的真实路网')
 const error = ref(''), settings = ref(false), host = ref<HTMLDivElement>()
@@ -21,6 +110,7 @@ let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene, camera: THREE
 let controls: OrbitControls | undefined, observer: ResizeObserver | undefined, raf = 0, closed = false
 let models: ActorObjectLoader | undefined, roadGeneration = 0
 let bindingRequest: AbortController | undefined
+function cancelRoadBinding() { roadGeneration++; bindingRequest?.abort(); bindingRequest = undefined; placing.value = null }
 const actorRoot = new THREE.Group(), roadRoot = new THREE.Group(), routeRoot = new THREE.Group()
 const ray = new THREE.Raycaster(), pointer = new THREE.Vector2()
 const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), intersection = new THREE.Vector3()
@@ -37,7 +127,7 @@ function renderRoutes() {
       new THREE.LineBasicMaterial({ color: state.selectedIds.includes(actor.id) ? 0x70d7ff : 0x627d8e })))
   }
 }
-function render() { if (!closed) { models?.sync(); if (scene) renderRoutes() } }
+function render() { if (!closed) { if (!resourceBusy.value) models?.sync(); if (scene) renderRoutes() } }
 function fitRoad() {
   const bounds = activeRoad.value && geometryBounds(activeRoad.value.preview)
   if (!bounds || !controls) return
@@ -45,24 +135,27 @@ function fitRoad() {
   camera.position.set(bounds.x + bounds.span * .25, bounds.span * .8, -bounds.y + bounds.span * .55)
   camera.far = Math.max(2000, bounds.span * 10); camera.updateProjectionMatrix(); controls.update()
 }
-async function useRoad(artifact: RoadArtifact) {
+async function useRoad(artifact: RoadArtifact, parent = lifecycle.signal) {
+  if (locked.value) return
   const generation = ++roadGeneration
-  activeRoad.value = artifact; state.road = null; roadSha.value = artifact.sha256
+  const current = () => !closed && !parent.aborted && generation === roadGeneration && !locked.value
+  activeRoad.value = artifact; roadSha.value = artifact.sha256
   clear(roadRoot); roadRoot.add(makeRoadMeshes(artifact.preview)); fitRoad()
   status.value = artifact.storageVerified
     ? '真实路网已载入，正在复核主平台道路原件…'
     : '真实路网已载入，可放置资产。道路尚未登记，请先在道路制作页保存原件再交接'
   if (!artifact.storageVerified) return
   const response = await fetch('/api/v1/scenarios/source-files/' + artifact.sha256 + '/original',
-    { credentials: 'same-origin', redirect: 'error', signal: lifecycle.signal })
+    { credentials: 'same-origin', redirect: 'error', signal: AbortSignal.any([parent, AbortSignal.timeout(20_000)]) })
   if (!response.ok) throw new Error('主平台道路原件无法读回，当前只保留预览')
   const bytes = new Uint8Array(await response.arrayBuffer())
   if (await roadDigest(bytes) !== artifact.sha256) throw new Error('主平台道路原件与当前路网不一致，当前只保留预览')
-  if (closed || generation !== roadGeneration) return
-  state.road = JSON.parse(JSON.stringify(artifact.road))
+  if (!current()) return
+  editScene(state, { road: clone(artifact.road) })
   status.value = 'roadgen 路网与主平台原件一致。点击路面放置资产，拖动模型调整位置；CARLA 加载未验'
 }
 async function bindRoad() {
+  if (locked.value) return
   error.value = ''
   bindingRequest?.abort()
   const request = bindingRequest = new AbortController()
@@ -84,17 +177,16 @@ async function bindRoad() {
     if (!checked.ok || envelope.code !== 0) throw new Error(envelope.message || '道路解析或几何校验失败')
     const artifact = await verifyRoadArtifact(envelope.data)
     if (signal.aborted) return
-    await useRoad({ ...artifact, storageVerified: true })
+    await useRoad({ ...artifact, storageVerified: true }, signal)
     if (!signal.aborted) settings.value = false
   } catch (cause) { if (!closed && !signal.aborted) setError(cause, '道路绑定失败') }
 }
-function chooseActor(id: string, append = false) {
-  state.selectedIds = append ? (state.selectedIds.includes(id) ? state.selectedIds.filter(value => value !== id) : [...state.selectedIds, id]) : [id]
-}
+function chooseActor(id: string, append = false) { selectActors(state, append ? (state.selectedIds.includes(id) ? state.selectedIds.filter(value => value !== id) : [...state.selectedIds, id]) : [id]) }
 function beginPlacement(role: SceneActor['role']) {
   error.value = ''
+  if (locked.value) return
   if (!activeRoad.value) { error.value = '请先从道路制作页载入真实路网'; return }
-  const asset = assets.assets.value.find(value => value.assetId === chosenAsset.value && value.available)
+  const asset = allAssets.value.find(value => `${value.assetId}@${value.version}` === chosenAsset.value && value.available)
   if (!asset) { error.value = '请从主平台选择已登记且原件可用的资产'; return }
   if (role === 'ego' && state.actors.some(actor => actor.role === 'ego')) { error.value = '场景只能有一辆主车'; return }
   if ((role === 'static') !== ['traffic-light', 'obstacle'].includes(asset.kind)) {
@@ -124,16 +216,16 @@ function roadHeading(x: number, y: number) {
   return heading
 }
 function pointerDown(event: PointerEvent) {
-  if (!renderer || event.button !== 0) return
+  if (!renderer || event.button !== 0 || locked.value) return
   setRay(event)
   if (placing.value) {
     const hit = ray.intersectObjects(roadRoot.children, true).find(result => result.object.userData.roadSurface)
     if (!hit) { status.value = '请点击实际道路或人行道表面'; return }
-    const asset = assets.assets.value.find(value => value.assetId === chosenAsset.value && value.available)
+    const asset = allAssets.value.find(value => `${value.assetId}@${value.version}` === chosenAsset.value && value.available)
     if (!asset) { error.value = '所选资产原件已不可用'; placing.value = null; return }
     try {
-      const actor = addActor(state, asset, placing.value, { x: hit.point.x, y: -hit.point.z, z: 0 })
-      actor.pose.yawDeg = roadHeading(actor.pose.x, actor.pose.y)
+      const actor = addActor(state, asset, placing.value, { x: hit.point.x, y: -hit.point.z, z: 0, yawDeg: roadHeading(hit.point.x, -hit.point.z) })
+      void actor
       placing.value = null; status.value = '已按真实路面位置添加登记资产'; render()
     } catch (cause) { setError(cause); placing.value = null }
     return
@@ -157,35 +249,104 @@ function pointerMove(event: PointerEvent) {
   const actor = state.actors.find(value => value.id === dragging!.actorId)
   if (!actor) return
   const point = intersection.clone().add(dragging.offset)
-  actor.pose.x = Math.round(point.x * 100) / 100; actor.pose.y = Math.round(-point.z * 100) / 100
-  render()
+  const object = models?.loaded.get(actor.id)?.object
+  if (object) object.position.set(Math.round(point.x * 100) / 100, actor.pose.z, Math.round(point.z * 100) / 100)
 }
 function finishDrag(event: PointerEvent) {
   if (!dragging || event.pointerId !== dragging.pointerId) return
   const operation = dragging; dragging = null
   const actor = state.actors.find(value => value.id === operation.actorId)
   if (actor) {
-    const finalPose = { ...actor.pose }; actor.pose = operation.original
+    const object = models?.loaded.get(actor.id)?.object
+    const finalPose = object ? { ...actor.pose, x: object.position.x, y: -object.position.z } : operation.original
     if (event.type !== 'pointercancel') updateActor(state, actor.id, { pose: finalPose })
   }
   if (controls) controls.enabled = true
   if (renderer?.domElement.hasPointerCapture(event.pointerId)) renderer.domElement.releasePointerCapture(event.pointerId)
   render()
 }
-function keyDown(event: KeyboardEvent) { if (event.key === 'Escape') { placing.value = null; status.value = '点放已取消' } }
-function operation(action: () => void) { error.value = ''; try { action(); render() } catch (cause) { setError(cause) } }
-function addBehavior() { if (selected.value) selected.value.behaviors.push({ action: 'set-speed', speedMps: 0, trigger: { type: 'time', value: 0, comparison: 'at-least' } }) }
-async function save() {
-  error.value = ''
-  try {
-    const issues = validateComposer(state)
-    if (issues.length) throw new Error(issues.join('；'))
-    const result = await postDocument(snapshot(state), lifecycle.signal)
-    if (!closed) status.value = '已保存并读回主平台摘要 ' + result.sha256
-  } catch (cause) { if (!closed) { setError(cause, '保存失败'); status.value = '保存未确认' } }
+function keyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape') { placing.value = null; return }
+  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    event.preventDefault(); (event.target as HTMLElement)?.blur(); void save(); return
+  }
+  if ((event.ctrlKey || event.metaKey) && !((event.target as HTMLElement)?.matches('input,textarea,select'))) {
+    if (event.key.toLowerCase() === 'z') { event.preventDefault(); operation(() => event.shiftKey ? redo(state) : undo(state)) }
+    if (event.key.toLowerCase() === 'y') { event.preventDefault(); operation(() => redo(state)) }
+  }
+}
+let dialogFocus: HTMLElement | null = null
+watch([library, settings], async ([isLibrary, isSettings]) => {
+  if (isLibrary || isSettings) {
+    dialogFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    await nextTick(); document.querySelector<HTMLElement>('.scrim [role="dialog"]')?.focus()
+  } else if (dialogFocus?.isConnected) dialogFocus.focus()
+})
+function dialogKeys(event: KeyboardEvent) {
+  if (event.key === 'Escape') { event.stopPropagation(); library.value = settings.value = false; return }
+  if (event.key !== 'Tab') return
+  const host = event.currentTarget as HTMLElement
+  const nodes = [...host.querySelectorAll<HTMLElement>('button,input,select,a[href],[tabindex="0"]')]
+    .filter(node => !node.matches(':disabled') && node.getClientRects().length)
+  const first = nodes[0], last = nodes[nodes.length - 1]
+  if (!first) { event.preventDefault(); return }
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === host)) { event.preventDefault(); last?.focus() }
+  else if (!event.shiftKey && (document.activeElement === last || document.activeElement === host)) { event.preventDefault(); first.focus() }
+}
+function operation(action: () => void) { if (locked.value) return; error.value = ''; try { action(); render() } catch (cause) { editEpoch.value++; setError(cause) } }
+function value(event: Event, numeric = false) {
+  const target = event.target as HTMLInputElement | HTMLSelectElement
+  if (!numeric) return target.value
+  if (!target.value.trim() || !Number.isFinite(Number(target.value))) throw new Error('请填写有限数值')
+  return Number(target.value)
+}
+function changeActor(field: 'name' | 'speedMps', event: Event) { operation(() => { if (selected.value) editActor(state, selected.value.id, { [field]: value(event, field !== 'name') }) }) }
+function changePose(field: keyof SceneActor['pose'], event: Event) { operation(() => { if (selected.value) editActor(state, selected.value.id, { pose: { [field]: value(event, true) } }) }) }
+function changeRoute(index: number, field: 'x' | 'y' | 'z', event: Event) { operation(() => {
+  if (!selected.value) return
+  const route = clone(selected.value.route); route[index]![field] = value(event, true) as number
+  editActor(state, selected.value.id, { route })
+}) }
+function addRoute() { operation(() => { if (selected.value) editActor(state, selected.value.id, { route: [...clone(selected.value.route), { x: selected.value.pose.x, y: selected.value.pose.y, z: selected.value.pose.z }] }) }) }
+function removeRoute(index: number) { operation(() => { if (selected.value) editActor(state, selected.value.id, { route: selected.value.route.filter((_, i) => i !== index) }) }) }
+function addBehavior() { operation(() => { if (selected.value) editActor(state, selected.value.id, { behaviors: [...clone(selected.value.behaviors), { action: 'set-speed', speedMps: 0, trigger: { type: 'time', value: 0, comparison: 'at-least' } }] }) }) }
+function changeBehavior(index: number, field: string, event: Event) { operation(() => {
+  if (!selected.value) return
+  const behaviors = clone(selected.value.behaviors), behavior = behaviors[index]!
+  const v = value(event, ['speedMps', 'trigger.value'].includes(field))
+  if (field.startsWith('trigger.')) behavior.trigger[field.slice(8)] = v
+  else behavior[field] = v
+  if (field === 'action') {
+    if (v !== 'follow') delete behavior.targetId
+    if (v === 'set-speed') behavior.speedMps ??= 0
+    else delete behavior.speedMps
+  }
+  if (field === 'trigger.type' && v !== 'distance') delete behavior.trigger.targetId
+  editActor(state, selected.value.id, { behaviors })
+}) }
+function removeBehavior(index: number) { operation(() => { if (selected.value) editActor(state, selected.value.id, { behaviors: selected.value.behaviors.filter((_, i) => i !== index) }) }) }
+function changeScene(field: 'name' | 'description' | 'durationS', event: Event) { operation(() => editScene(state, { [field]: value(event, field === 'durationS') })) }
+function changeEnvironment(field: string, event: Event) { operation(() => editScene(state, { environment: { [field]: value(event) } })) }
+function changeFriction(event: Event) { operation(() => { if (state.road) editScene(state, { road: { ...clone(state.road), roadMu: value(event, true) as number } }) }) }
+function deleteSelected() {
+  operation(() => {
+    try { removeActors(state, state.selectedIds) }
+    catch (cause) { if (cause instanceof Error && cause.message.includes('引用') && window.confirm('所选对象被行为引用，是否一并删除相关行为？')) removeActors(state, state.selectedIds, { removeReferences: true }); else throw cause }
+  })
 }
 watch(() => state.actors, render, { deep: true })
 watch(assets.assets, render)
+watch(() => resourceKey(), () => {
+  if (resourceKey() === resourcesKey || meta.loading || meta.writing) return
+  if (!state.road) { resourcesKey = resourceKey(); activeRoad.value = null; clear(roadRoot); render(); return }
+  void restoreResources(draftSnapshot(state) as SceneDocument)
+})
+watch(() => route.fullPath, () => {
+  const id = typeof route.query.scenarioId === 'string' ? route.query.scenarioId : ''
+  const version = typeof route.query.versionId === 'string' ? route.query.versionId : null
+  if (id && (id !== meta.scenarioId || version !== meta.versionId)) void openScene(id, version, false)
+  else if (!id && meta.scenarioId && !meta.busy) void newScene()
+})
 onMounted(async () => {
   try {
     scene = new THREE.Scene(); scene.background = new THREE.Color(0x101c26)
@@ -193,23 +354,35 @@ onMounted(async () => {
     host.value!.appendChild(renderer.domElement); camera = new THREE.PerspectiveCamera(45, 1, .1, 10000); camera.position.set(20, 30, 30)
     controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true
     scene.add(new THREE.HemisphereLight(0xd8eeff, 0x354840, 2)); scene.add(roadRoot, actorRoot, routeRoot)
-    models = new ActorObjectLoader(actorRoot, () => state.actors, () => assets.assets.value, message => { error.value = message })
+    models = new ActorObjectLoader(actorRoot, () => resourceBusy.value || resourceError.value ? [] : state.actors,
+      () => allAssets.value, message => { modelError.value = message })
     const resize = () => { const rect = host.value!.getBoundingClientRect(); renderer!.setSize(rect.width, rect.height); camera.aspect = rect.width / Math.max(rect.height, 1); camera.updateProjectionMatrix() }
     resize(); observer = new ResizeObserver(resize); observer.observe(host.value!)
     renderer.domElement.addEventListener('pointerdown', pointerDown)
     renderer.domElement.addEventListener('pointermove', pointerMove)
     renderer.domElement.addEventListener('pointerup', finishDrag)
     renderer.domElement.addEventListener('pointercancel', finishDrag)
-    window.addEventListener('keydown', keyDown)
-    const loop = () => { raf = requestAnimationFrame(loop); controls!.update(); renderer!.render(scene, camera) }; loop()
+    window.addEventListener('keydown', keyDown); window.addEventListener('beforeunload', beforeUnload)
+    let frames = 0, previous = performance.now()
+    const loop = () => {
+      raf = requestAnimationFrame(loop); controls!.update(); renderer!.render(scene, camera); frames++
+      const now = performance.now()
+      if (now - previous >= 1000) {
+        Object.assign(renderStats, models?.status || {}, { geometries: renderer!.info.memory.geometries,
+          textures: renderer!.info.memory.textures, calls: renderer!.info.render.calls,
+          triangles: renderer!.info.render.triangles, frames: renderer!.info.render.frame })
+        renderStats.fps = Math.round(frames * 1000 / (now - previous)); previous = now; frames = 0
+      }
+    }; loop()
     void assets.load()
-    const transferred = await consumeRoadForComposer()
-    if (transferred && !closed) await useRoad(transferred)
+    const id = typeof route.query.scenarioId === 'string' ? route.query.scenarioId : ''
+    if (id) await openScene(id, typeof route.query.versionId === 'string' ? route.query.versionId : null, false)
+    else { const transferred = await consumeRoadForComposer(); if (transferred && !closed) await useRoad(transferred) }
   } catch (cause) { if (!closed) setError(cause, '三维编排初始化失败，请检查浏览器图形加速') }
 })
 onBeforeUnmount(() => {
-  closed = true; roadGeneration++; bindingRequest?.abort(); lifecycle.abort(); cancelAnimationFrame(raf)
-  window.removeEventListener('keydown', keyDown)
+  closed = true; session.dispose(); resourceGeneration++; resourceController?.abort(); roadGeneration++; bindingRequest?.abort(); lifecycle.abort(); cancelAnimationFrame(raf)
+  window.removeEventListener('keydown', keyDown); window.removeEventListener('beforeunload', beforeUnload)
   renderer?.domElement.removeEventListener('pointerdown', pointerDown)
   renderer?.domElement.removeEventListener('pointermove', pointerMove)
   renderer?.domElement.removeEventListener('pointerup', finishDrag)
@@ -219,16 +392,44 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <main class="composer">
+  <main class="composer" :data-loading="meta.loading" :data-writing="meta.writing" :data-resources="resourceBusy" :data-readonly="meta.readOnly" :data-dirty="meta.dirty" :data-scenario-id="meta.scenarioId || ''">
     <div ref="host" class="viewport" :class="{ placing: !!placing }" aria-label="基于真实路网的场景编排视口" />
-    <header class="bar"><RouterLink to="/">〈 场景编辑</RouterLink><h1>真实场景编排</h1><span>{{ state.actors.length }} 个对象</span><nav><RouterLink to="/roads">道路制作</RouterLink><RouterLink to="/assets">资产库</RouterLink><RouterLink to="/tools">开源工具</RouterLink><button @click="fitRoad">适应路网</button><button @click="settings = true">场景参数</button><button @click="save" class="primary">保存并读回</button></nav></header>
-    <aside class="left"><h2>登记资产</h2><a class="vehicle-entry" href="/assets?create=vehicle">创建车辆 Actor →</a><select v-model="chosenAsset"><option value="">选择主平台资产</option><option v-for="asset in assets.assets.value" :key="asset.assetId + '@' + asset.version" :value="asset.assetId" :disabled="!asset.available">{{ asset.name }} · v{{ asset.version }}</option></select><div class="actions"><button @click="beginPlacement('ego')">点放主车</button><button @click="beginPlacement('traffic')">点放参与者</button><button @click="beginPlacement('static')">点放静态对象</button></div><p class="hint">{{ placing ? '点击实际路面放置，Esc 取消' : '选择资产后点放，拖动模型调整位置；Shift 点击多选。' }}</p><div v-for="actor in state.actors" :key="actor.id" class="row" :class="{ sel: state.selectedIds.includes(actor.id) }" @click="chooseActor(actor.id, true)"><b>{{ actor.name }}</b><small>{{ actor.role }} · {{ actor.assetId }}@v{{ actor.assetVersion }}</small></div><div class="actions"><button @click="operation(() => undo(state))">撤销</button><button @click="operation(() => redo(state))">重做</button><button @click="operation(() => copyActors(state, state.selectedIds))">复制</button><button @click="operation(() => removeActors(state, state.selectedIds))">删除</button><button @click="operation(() => alignActors(state, 'x'))">X对齐</button></div><p v-if="assets.error.value" class="warning">{{ assets.error.value }}</p></aside>
-    <aside class="right" v-if="selected"><h2>{{ selected.name }}</h2><label>名称<input v-model="selected.name" /></label><label>东 X（米）<input v-model.number="selected.pose.x" type="number" @change="render" /></label><label>北 Y（米）<input v-model.number="selected.pose.y" type="number" @change="render" /></label><label>航向（度）<input v-model.number="selected.pose.yawDeg" type="number" @change="render" /></label><label>速度（米/秒）<input v-model.number="selected.speedMps" type="number" /></label><VehicleDynamicsSummary v-if="selected.kind === 'vehicle'" :key="selected.id" :profile="selected.dynamicsProfile" :blueprint-id="selected.blueprintId" /><button @click="selected.route.push({ x: selected.pose.x, y: selected.pose.y, z: 0 })">添加当前位置为路线点</button><div class="route-point" v-for="(point, i) in selected.route" :key="i"><label>路线 {{ i + 1 }} X<input v-model.number="point.x" type="number" /></label><label>Y<input v-model.number="point.y" type="number" /></label><button @click="selected.route.splice(i, 1)">删除点</button></div><button @click="addBehavior">添加行为</button><div class="behavior" v-for="(behavior, i) in selected.behaviors" :key="i"><label>动作<select v-model="behavior.action"><option value="follow">跟车</option><option value="cut-in">切入</option><option value="cross">横穿</option><option value="wrong-way">逆行</option><option value="run-red-light">闯红灯</option><option value="set-speed">变速</option><option value="stop">停车</option></select></label><label>触发<select v-model="behavior.trigger.type"><option value="time">时间</option><option value="distance">距离</option><option value="speed">速度</option></select></label><label>阈值<input v-model.number="behavior.trigger.value" type="number" /></label><label>比较<select v-model="behavior.trigger.comparison"><option value="at-least">不小于</option><option value="at-most">不大于</option></select></label><label v-if="behavior.trigger.type === 'distance'">参照对象<select v-model="behavior.trigger.targetId"><option v-for="actor in state.actors.filter(actor => actor.id !== selected?.id)" :key="actor.id" :value="actor.id">{{ actor.name }}</option></select></label><label v-if="behavior.action === 'follow'">跟随对象<select v-model="behavior.targetId"><option v-for="actor in state.actors.filter(actor => actor.id !== selected?.id && actor.kind === 'vehicle')" :key="actor.id" :value="actor.id">{{ actor.name }}</option></select></label><label v-if="behavior.action === 'set-speed'">目标速度<input v-model.number="behavior.speedMps" type="number" /></label><button @click="selected.behaviors.splice(i, 1)">删除行为</button></div><p class="hint">资产和蓝图使用登记版本。道路和模型预览不代表已在 CARLA 运行。</p></aside>
-    <footer :class="{ warning: !!error }">{{ error || status }}</footer>
-    <div v-if="settings" class="scrim" @click.self="settings = false"><section class="dialog"><h2>场景参数</h2><p v-if="activeRoad" class="hint">当前路网 {{ activeRoad.sha256.slice(0, 12) }} · {{ state.road ? '主平台已核验' : '仅本次预览，尚未登记' }}</p><label>道路摘要<input v-model="roadSha" /></label><button @click="bindRoad">读取并绘制平台道路</button><label>场景名<input v-model="state.name" /></label><label>天气<select v-model="state.environment.weather"><option value="clear">晴</option><option value="rain">雨</option><option value="fog">雾</option></select></label><label v-if="state.road">路面 μ<input v-model.number="state.road.roadMu" type="number" min="0.1" max="0.9" step="0.05" /></label><label>时长（秒）<input v-model.number="state.durationS" type="number" /></label><button @click="settings = false">完成</button></section></div>
+    <header class="bar"><h1>场景编辑</h1><span class="save-state">{{ meta.readOnly ? '历史只读 · ' + meta.version : meta.dirty ? '有未保存修改' : meta.scenarioId ? '草稿已保存' : '新场景' }}</span>
+      <nav><button :disabled="meta.busy || meta.writeBlocked" @click="newScene">新建</button><button :disabled="meta.busy" @click="showLibrary">打开场景</button><button :disabled="locked || meta.writeBlocked" class="primary" @click="save()">{{ meta.writing ? '写入核验中…' : '保存草稿' }}</button><button :disabled="meta.busy || resourceBusy || meta.writeBlocked" @click="save(true)">另存</button><button :disabled="locked || meta.dirty || !meta.scenarioId || meta.writeBlocked" @click="publish">发布版本</button>
+        <RouterLink to="/roads">道路</RouterLink><RouterLink to="/assets">车辆与资产</RouterLink><RouterLink to="/tools">工具</RouterLink><button @click="settings = true">场景参数</button></nav>
+    </header>
+    <aside class="left"><h2>登记资产</h2><RouterLink class="vehicle-entry" to="/assets?create=vehicle">创建车辆 Actor →</RouterLink>
+      <fieldset :disabled="locked"><select v-model="chosenAsset" aria-label="选择登记资产"><option value="">选择主平台资产</option><option v-for="asset in allAssets" :key="asset.assetId + '@' + asset.version" :value="asset.assetId + '@' + asset.version" :disabled="!asset.available">{{ asset.name }} · v{{ asset.version }}</option></select><div class="actions"><button @click="beginPlacement('ego')">点放主车</button><button @click="beginPlacement('traffic')">点放参与者</button><button @click="beginPlacement('static')">点放静态对象</button></div></fieldset>
+      <p class="hint">{{ placing ? '点击实际路面放置，Esc 取消' : '选择资产点放，拖动模型改位置；Shift 点击多选。' }}</p>
+      <div v-for="actor in state.actors" :key="actor.id" class="row" :class="{ sel: state.selectedIds.includes(actor.id) }" @click="chooseActor(actor.id, $event.shiftKey)"><b>{{ actor.name }}</b><small>{{ actor.role }} · {{ actor.assetId }}@v{{ actor.assetVersion }}</small></div>
+      <div class="actions"><button :disabled="locked || !state.undo.length" @click="operation(() => undo(state))">撤销</button><button :disabled="locked || !state.redo.length" @click="operation(() => redo(state))">重做</button><button :disabled="locked" @click="operation(() => copyActors(state, state.selectedIds))">复制</button><button :disabled="locked" @click="deleteSelected">删除</button><button :disabled="locked" @click="operation(() => alignActors(state, 'x'))">X对齐</button></div>
+      <p class="hint render-stats" :data-ready="renderStats.ready" :data-pending="renderStats.pending" :data-failed="renderStats.failed" :data-fps="renderStats.fps" :data-frames="renderStats.frames" :data-geometries="renderStats.geometries" :data-textures="renderStats.textures" :data-calls="renderStats.calls" :data-triangles="renderStats.triangles">{{ state.actors.length }} 个对象 · {{ renderStats.ready }} 已显示 · {{ renderStats.pending }} 加载中 · {{ renderStats.failed }} 失败 · {{ renderStats.fps }} 帧/秒</p>
+      <button v-if="resourceError" :disabled="meta.busy || resourceBusy" @click="restoreResources(draftSnapshot(state) as SceneDocument)">重读场景资源</button><button v-if="modelError" @click="modelError = ''; models?.retryFailed()">重试模型加载</button><p v-if="resourceError || modelError || assets.error.value" class="warning">{{ resourceError || modelError || assets.error.value }}</p>
+    </aside>
+    <aside v-if="selected" class="right"><h2>{{ selected.name }}</h2><fieldset :key="selected.id + ':' + editEpoch" :disabled="locked">
+      <label>名称<input :value="selected.name" @change="changeActor('name', $event)" /></label>
+      <label v-for="(label,axis) in {x:'东 X（米）',y:'北 Y（米）',z:'高 Z（米）',yawDeg:'航向（度）'}" :key="axis">{{ label }}<input :value="selected.pose[axis]" type="number" step="any" @change="changePose(axis, $event)" /></label>
+      <label>速度（米/秒）<input :value="selected.speedMps" type="number" step="any" @change="changeActor('speedMps', $event)" /></label>
+      <VehicleDynamicsSummary v-if="selected.kind === 'vehicle'" :key="selected.id" :profile="selected.dynamicsProfile" :blueprint-id="selected.blueprintId" />
+      <button @click="addRoute">添加当前位置为路线点</button><div v-for="(point,i) in selected.route" :key="i" class="route-point"><label v-for="axis in (['x','y','z'] as const)" :key="axis">路线 {{ i+1 }} {{ axis.toUpperCase() }}<input :value="point[axis]" type="number" step="any" @change="changeRoute(i,axis,$event)" /></label><button @click="removeRoute(i)">删除点</button></div>
+      <button @click="addBehavior">添加行为</button><div v-for="(behavior,i) in selected.behaviors" :key="i" class="behavior">
+        <label>动作<select :value="behavior.action" aria-label="行为动作" @change="changeBehavior(i,'action',$event)"><option value="follow">跟车</option><option value="cut-in">切入</option><option value="cross">横穿</option><option value="wrong-way">逆行</option><option value="run-red-light">闯红灯</option><option value="set-speed">变速</option><option value="stop">停车</option></select></label>
+        <label>触发<select :value="behavior.trigger.type" aria-label="行为触发" @change="changeBehavior(i,'trigger.type',$event)"><option value="time">时间</option><option value="distance">距离</option><option value="speed">速度</option></select></label>
+        <label>阈值<input :value="behavior.trigger.value" type="number" step="any" @change="changeBehavior(i,'trigger.value',$event)" /></label><label>比较<select :value="behavior.trigger.comparison" aria-label="触发比较" @change="changeBehavior(i,'trigger.comparison',$event)"><option value="at-least">不小于</option><option value="at-most">不大于</option></select></label>
+        <label v-if="behavior.trigger.type === 'distance'">参照对象<select :value="behavior.trigger.targetId || ''" @change="changeBehavior(i,'trigger.targetId',$event)"><option value="" disabled>请选择</option><option v-for="actor in state.actors.filter(a=>a.id!==selected?.id)" :key="actor.id" :value="actor.id">{{ actor.name }}</option></select></label>
+        <label v-if="behavior.action === 'follow'">跟随对象<select :value="behavior.targetId || ''" @change="changeBehavior(i,'targetId',$event)"><option value="" disabled>请选择</option><option v-for="actor in state.actors.filter(a=>a.id!==selected?.id && a.kind==='vehicle')" :key="actor.id" :value="actor.id">{{ actor.name }}</option></select></label>
+        <label v-if="behavior.action === 'set-speed'">目标速度<input :value="behavior.speedMps" type="number" step="any" @change="changeBehavior(i,'speedMps',$event)" /></label><button @click="removeBehavior(i)">删除行为</button>
+      </div></fieldset><p class="hint">资产、道路与动力学使用保存的精确版本；制作意图尚未通过 CARLA 执行验证。</p>
+    </aside>
+    <footer :class="{ warning: !!(error || meta.error || resourceError || modelError) }" role="status">{{ error || meta.error || resourceError || modelError || (meta.loading ? '正在读取场景及精确资源…' : meta.writing ? '正在保存并核对主平台…' : status || meta.message) }}<small v-if="meta.scenarioId"> · {{ meta.scenarioId }}</small></footer>
+    <div v-if="meta.writeBlocked" class="write-lock"><strong>写入结果待查证，已阻止重复提交</strong><p>{{ meta.error }}</p><label>场景编号<input v-model="lookupId" :placeholder="meta.scenarioId || '从场景库核对编号'" /></label><label>版本编号（发布查证）<input v-model="lookupVersion" /></label><button :disabled="meta.busy" @click="reconcile">只读查证</button><button @click="showLibrary">查看场景库</button></div>
+    <div v-if="library" class="scrim" @click.self="library = false"><section class="dialog library-dialog" role="dialog" aria-modal="true" aria-label="打开场景" tabindex="-1" @keydown="dialogKeys"><h2>打开场景与历史版本</h2><button class="close" @click="library = false" aria-label="关闭场景库">×</button><label>场景<select v-model="sceneChoice" aria-label="选择场景"><option value="">请选择</option><option v-for="item in meta.scenes" :key="item.id" :value="item.id">{{ item.name }} · {{ item.id }}</option></select></label><button :disabled="meta.busy || !sceneChoice" @click="openScene(sceneChoice)">打开当前草稿</button><button :disabled="libraryBusy" @click="showLibrary">刷新列表</button><p v-if="!libraryBusy && !meta.scenes.length" class="hint">没有已保存的制作场景；旧原生场景沿用原入口查看。</p>
+      <template v-if="meta.scenarioId"><h3>当前场景历史</h3><label>发布版本<select v-model="versionChoice" aria-label="选择发布版本"><option value="">请选择只读版本</option><option v-for="item in meta.versions" :key="item.id" :value="item.id">{{ item.version }} · {{ item.id }}</option></select></label><button :disabled="meta.busy || !versionChoice" @click="openScene(meta.scenarioId!,versionChoice)">只读打开版本</button><button :disabled="meta.busy" @click="openScene(meta.scenarioId!)">回到当前草稿</button></template><p v-if="meta.readOnly" class="hint">历史不可修改。需要继续编辑请回到当前草稿，或另存为新场景。</p><p v-if="error || meta.error" class="warning">{{ error || meta.error }}</p>
+    </section></div>
+    <div v-if="settings" class="scrim" @click.self="settings = false"><section class="dialog" role="dialog" aria-modal="true" aria-label="场景参数" tabindex="-1" @keydown="dialogKeys"><h2>场景参数</h2><fieldset :key="editEpoch" :disabled="locked"><label>道路摘要<input v-model="roadSha" /></label><button @click="bindRoad">读取并绘制平台道路</button><label>场景名<input :value="state.name" @change="changeScene('name',$event)" /></label><label>说明<input :value="state.description" @change="changeScene('description',$event)" /></label><label>天气<select :value="state.environment.weather" aria-label="天气" @change="changeEnvironment('weather',$event)"><option v-for="(label,key) in {clear:'晴',cloudy:'阴',rain:'雨',snow:'雪',fog:'雾',dust:'沙尘',night:'夜晚',dawn:'黎明',dusk:'黄昏'}" :key="key" :value="key">{{ label }}</option></select></label><label v-if="state.road">路面 μ<input :value="state.road.roadMu" type="number" min="0.1" max="0.9" step="0.05" @change="changeFriction" /></label><label>时长（秒）<input :value="state.durationS" type="number" @change="changeScene('durationS',$event)" /></label></fieldset><p class="hint">天气、摩擦与行为为场景设计。真实引擎生效仍需独立验证。</p><button @click="settings = false">完成</button></section></div>
   </main>
 </template>
 <style scoped>
-.composer{position:fixed;inset:0;background:#08131d;color:#e7f1f5;overflow:hidden;font-family:"Microsoft YaHei",system-ui}.viewport{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#193446 0,#0b1823 48%,#07111a 100%)}.viewport.placing{cursor:crosshair}.bar,.left,.right,.dialog{background:rgba(12,29,41,.94);border:1px solid #29495b;border-radius:10px;box-shadow:0 14px 45px #0005}.bar{position:absolute;top:14px;left:14px;right:14px;min-height:56px;display:flex;align-items:center;gap:14px;padding:8px 16px}.bar a{color:#9db9c7;text-decoration:none;font-size:12px}.bar h1{font-size:18px;margin:0;white-space:nowrap}.bar span{color:#92adba;font-size:12px}.bar nav{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bar nav a{color:#a9c8d7;text-decoration:none;padding:7px 8px;font-size:11px}.bar nav a:hover{color:#fff}.left{position:absolute;top:88px;bottom:62px;left:14px;width:274px;padding:15px;overflow:auto}.right{position:absolute;top:88px;bottom:62px;right:14px;width:274px;padding:15px;overflow:auto}.left h2,.right h2{font-size:15px;margin:0 0 12px}.left>select{width:100%}.vehicle-entry{display:block;margin:0 0 12px;color:#7dd3fc;font-size:12px;text-decoration:none}.row{padding:10px 8px;border-bottom:1px solid #263f4d;cursor:pointer}.row.sel{background:#1a4055;border-radius:6px}.row small{display:block;color:#86a4b3;font-size:10px;margin-top:4px}.actions{display:flex;flex-wrap:wrap;margin-top:8px}.composer button{background:#1a3749;color:#e3f0f4;border:1px solid #2d566d;border-radius:6px;padding:7px 10px;margin:3px;cursor:pointer;font:inherit;font-size:12px}.composer button:hover{background:#24566e}.composer button.primary{background:#1877a8;border-color:#3f9dca}.right label,.dialog label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:10px 0;font-size:12px}.right input,.right select,.dialog input,.dialog select,.left select{background:#163243;color:#eef6f8;border:1px solid #3a6173;border-radius:5px;padding:7px;max-width:140px}.left select{max-width:none}.right input{width:104px}.composer footer{position:absolute;bottom:14px;left:14px;right:14px;padding:10px 13px;color:#a8c1cc;font-size:12px;background:rgba(12,29,41,.94);border:1px solid #29495b;border-radius:8px}.warning{color:#ffc3aa!important}.hint{font-size:11px;line-height:1.7;color:#89a7b6}.route-point,.behavior{border-top:1px solid #2a4859;padding:7px 0}.scrim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#06111acc;z-index:10}.dialog{width:420px;padding:22px}.dialog input{width:230px;max-width:230px}.dialog h2{font-size:18px;margin:0 0 16px}
+.composer{position:fixed;inset:0;background:#08131d;color:#e7f1f5;overflow:hidden;font-family:"Microsoft YaHei",system-ui}.viewport{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%,#193446 0,#0b1823 48%,#07111a 100%)}.viewport.placing{cursor:crosshair}.bar,.left,.right,.dialog{background:rgba(12,29,41,.94);border:1px solid #29495b;border-radius:10px;box-shadow:0 14px 45px #0005}.bar{position:absolute;top:14px;left:14px;right:14px;min-height:56px;display:flex;align-items:center;gap:14px;padding:8px 16px}.bar a{color:#9db9c7;text-decoration:none;font-size:12px}.save-state{min-width:94px}.bar h1{font-size:18px;margin:0;white-space:nowrap}.bar span{color:#92adba;font-size:12px}.bar nav{margin-left:auto;display:flex;align-items:center;gap:6px;flex-wrap:wrap}.bar nav a{color:#a9c8d7;text-decoration:none;padding:7px 8px;font-size:11px}.bar nav a:hover{color:#fff}.left{position:absolute;top:88px;bottom:62px;left:14px;width:274px;padding:15px;overflow:auto}.right{position:absolute;top:88px;bottom:62px;right:14px;width:274px;padding:15px;overflow:auto}.left h2,.right h2{font-size:15px;margin:0 0 12px}.left select{width:100%}.vehicle-entry{display:block;margin:0 0 12px;color:#7dd3fc;font-size:12px;text-decoration:none}.row{padding:10px 8px;border-bottom:1px solid #263f4d;cursor:pointer}.row.sel{background:#1a4055;border-radius:6px}.row small{display:block;color:#86a4b3;font-size:10px;margin-top:4px}.actions{display:flex;flex-wrap:wrap;margin-top:8px}.composer button{background:#1a3749;color:#e3f0f4;border:1px solid #2d566d;border-radius:6px;padding:7px 10px;margin:3px;cursor:pointer;font:inherit;font-size:12px}.composer button:disabled{opacity:.4;cursor:default}.composer fieldset{border:0;padding:0;margin:0;min-width:0}.composer button:hover:not(:disabled){background:#24566e}.composer button.primary{background:#1877a8;border-color:#3f9dca}.right label,.dialog label{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:10px 0;font-size:12px}.right input,.right select,.dialog input,.dialog select,.left select{background:#163243;color:#eef6f8;border:1px solid #3a6173;border-radius:5px;padding:7px;max-width:140px}.left select{max-width:none}.right input{width:104px}.composer footer{position:absolute;bottom:14px;left:14px;right:14px;padding:10px 13px;color:#a8c1cc;font-size:12px;background:rgba(12,29,41,.94);border:1px solid #29495b;border-radius:8px}.warning{color:#ffc3aa!important}.hint{font-size:11px;line-height:1.7;color:#89a7b6}.route-point,.behavior{border-top:1px solid #2a4859;padding:7px 0}.scrim{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#06111acc;z-index:10}.dialog{position:relative;width:460px;max-width:calc(100vw - 64px);max-height:calc(100vh - 90px);overflow:auto;padding:22px}.dialog select{width:260px;max-width:260px}.library-dialog{width:620px}.library-dialog label{align-items:flex-start;flex-direction:column}.library-dialog select{width:100%;max-width:none}.dialog .close{position:absolute;right:12px;top:12px}.write-lock{position:absolute;z-index:15;top:95px;left:calc(50% - 260px);width:490px;padding:18px;border:1px solid #924c40;background:#382824;color:#ffd5c0;border-radius:8px;font-size:12px}.write-lock label{display:block;margin:10px 0}.write-lock input{display:block;box-sizing:border-box;width:100%;padding:6px;background:#1b2835;border:1px solid #77584c;color:#fff}.render-stats{font-variant-numeric:tabular-nums}.dialog input{width:230px;max-width:230px}.dialog h2{font-size:18px;margin:0 0 16px}
 @media(max-width:1150px){.bar{flex-wrap:wrap}.bar nav{margin-left:0}.left,.right{top:128px;width:230px}}@media(max-width:760px){.left{width:190px}.right{width:205px}.bar{gap:8px}.bar nav{gap:3px}.bar span{display:none}}
 </style>

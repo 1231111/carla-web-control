@@ -394,7 +394,7 @@
 | §78.11 / 制作阶段 2 | roadgen 六模板、OpenDRIVE 1.6、几何拓扑/摩擦校验、原件导入与预览 | 软件校验和独立模块已通过，CARLA 加载未验 | [阶段报告](../modules/scene-editor/docs/stage2.md)、[道路契约](../modules/scene-editor/contracts/road-authoring-v1.md)。六模板真实生成及字节读回通过，工具和 XSD 版本摘要锁定，productionAccepted=false。 |
 | §78.11 / 制作阶段 3 | Actor 资产登记/版本/许可/真实 GLB 预览、引用删除保护 | 软件门禁通过，CARLA待验 | [收敛报告](../modules/scene-editor/docs/stage3-convergence.md)。模块139后端/61前端、真实上传v1→v2→v1、进程重启字节与版本一致；平台842项保留既有13断言失败/1导入错误，未改判据。productionAccepted=false。 |
 | §78.11 / 制作阶段 4 | Blender 无头导入、分件、绑骨、碰撞/PBR 检查、完整包版本登记 | 离线软件门禁通过，CARLA未验 | [收敛报告](../modules/scene-editor/docs/stage4-convergence.md)。3样本双格式真实复读/8步登记/跨进程重启包字节一致，231后端/108前端及独立双包/跨版回滚通过。878平台保留既有13断言失败/1导入错误；UE扩展材质映射、原生Actor/物理回读未验，productionAccepted=false。 |
-| §78.11 / 制作阶段 5 | SceneDocument 编排画布、路线/行为/环境、保存读回 | 部分检查点，暂停至前序放行 | [阶段报告](../modules/scene-editor/docs/stage5.md)。缺条件更新/完整撤销/拖拽实例化及100 Actor渲染证据，productionAccepted=false。 |
+| §78.11、§78.14 / 制作阶段 5 | SceneDocument 编排、完整撤销、同场景更新/发布/重开、精确资源恢复 | 软件门禁通过，运行闭环待验 | [收敛报告](../modules/scene-editor/docs/stage5-convergence.md)。216Web/262后端包、真实保存重开及冲突/未知写，RTX3080的100真实GLB实例渲染与清理复验通过；非CARLA百车或生产性能，productionAccepted=false。 |
 
 | §78.12 | 已选开源工具接入场景编辑，roadgen 道路交接、Blender 候选转换、工具状态和认证登记入口 | 模块 API 18 项、道路/资产回归 46 项、Web 59 项与构建通过；roadgen 已安装，Blender 未配置 | [开源工具集成范围](../modules/scene-editor/docs/open-source-integration.md)。Blender 实机转换、CARLA 导入、资产动态行为和生产验收待完成。 |
 | §78.13 | 手动创建车辆 Actor、动力学分组设计及精确版本关联 | 软件链与隔离浏览器通过，现场未部署 | [手动车辆设计与实测](../modules/scene-editor/docs/manual-vehicle-authoring.md)。模块后端/包262项、前端139项及新增响应式回归、平台121项/118子测试通过；CARLA蓝图、碰撞、动力学实效和生产验收待验。 |

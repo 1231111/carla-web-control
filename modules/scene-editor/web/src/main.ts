@@ -11,17 +11,19 @@ import PipelineStatus from './PipelineStatus.vue'
 
 initTheme()
 const canvas = () => import('./CanvasEditor.vue')
+const compose = () => import('./SceneComposer.vue')
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', component: canvas },
+    { path: '/', redirect: to => ({ path: '/compose', query: to.query, hash: to.hash }) },
+    { path: '/canvas-legacy', component: canvas },
     { path: '/tools', component: () => import('./ToolStudio.vue') },
     { path: '/roads', component: () => import('./RoadStudio.vue') },
     { path: '/assets', component: () => import('./AssetLibrary.vue') },
-    { path: '/compose', component: () => import('./SceneComposer.vue') },
+    { path: '/compose', component: compose },
     { path: '/pipeline', component: PipelineStatus },
     { path: '/workstation', component: LegacyEditor },
-    { path: '/:pathMatch(.*)*', component: canvas },
+    { path: '/:pathMatch(.*)*', redirect: '/compose' },
   ],
 })
 createApp({ render: () => h(RouterView) }).use(createPinia()).use(router).use(ElementPlus).mount('#app')

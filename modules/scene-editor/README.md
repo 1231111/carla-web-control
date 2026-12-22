@@ -2,6 +2,8 @@
 
 本目录是独立安装和交付边界。编辑器维护画布与离线生成工具，主平台持有唯一的场景库、版本、权限和运行记录，仿真网关独占世界控制权。部署阶段保持 `productionAccepted=false`。
 
+默认入口现进入 `/compose` 完整场景文档编排，可打开场景、保存同编号草稿、发布、只读历史及另存；`scenarioId` 和可选 `versionId` 支持直接链接。旧画布保留于 `/canvas-legacy`。道路、车辆、路线、行为和环境编辑支持有界撤销/重做，保存重开按精确资产版本恢复。冲突保留本地，未知写入锁定并提供只读查证；这些能力不代表新制作场景已经可以在CARLA执行。见[阶段5收敛与实测](docs/stage5-convergence.md)。
+
 [本阶段验证](docs/isolation-verification.md) · [地图与 Actor 制作路线](docs/asset-workflow.md) · [接口契约](contracts/API.md)
 
 ## 从源码安装
