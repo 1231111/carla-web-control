@@ -401,3 +401,5 @@
 | §78.11 / 制作阶段 6（离线导出） | aw-hil.scene-export/1、OpenSCENARIO 1.0 子集、XODR/XOSC 安全校验与 esmini 未配置门禁 | 离线软件门禁通过；esmini/ScenarioRunner/CARLA 未验 | [阶段报告](../modules/scene-editor/docs/stage6.md) · [契约](../modules/scene-editor/contracts/scene-export-v1.md)。API 250、定向导出 9；行为映射明确拒绝；productionAccepted=false。 |
 
 | §78.11 / 制作阶段 7（离线导入） | scene-import/1 固定包准入、CARLA GPU 导入/回读/清理脚本 | 离线门禁通过；CARLA 真机未验 | [阶段报告](../modules/scene-editor/docs/stage7.md) · [契约](../modules/scene-editor/contracts/scene-import-v1.md)。API 256、导入定向 15；productionAccepted=false。 |
+
+| §78.11 / 制作阶段 8（产品化） | 独立模块交付、中文页面审计、使用流程、打包与回滚说明 | 软件交付文档通过；CARLA/集群/生产未验 | [阶段报告](../modules/scene-editor/docs/stage8.md) · [使用流程](../modules/scene-editor/docs/user-guide.md)。Web 201、API 256、独立包回滚证据沿用；productionAccepted=false。 |

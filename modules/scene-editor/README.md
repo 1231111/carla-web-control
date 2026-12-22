@@ -2,7 +2,7 @@
 
 本目录是独立安装和交付边界。编辑器维护画布与离线生成工具，主平台持有唯一的场景库、版本、权限和运行记录，仿真网关独占世界控制权。部署阶段保持 `productionAccepted=false`。
 
-[本阶段验证](docs/isolation-verification.md) · [地图与 Actor 制作路线](docs/asset-workflow.md) · [接口契约](contracts/API.md)
+[本阶段验证](docs/isolation-verification.md) · [地图与 Actor 制作路线](docs/asset-workflow.md) · [接口契约](contracts/API.md) · [使用流程](docs/user-guide.md) · [阶段 8 报告](docs/stage8.md)
 
 ## 从源码安装
 
