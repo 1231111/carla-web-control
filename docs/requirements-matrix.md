@@ -397,3 +397,5 @@
 | §78.11 / 制作阶段 5 | SceneDocument 编排画布、路线/行为/环境、保存读回 | 部分检查点，暂停至前序放行 | [阶段报告](../modules/scene-editor/docs/stage5.md)。缺条件更新/完整撤销/拖拽实例化及100 Actor渲染证据，productionAccepted=false。 |
 
 | §78.11 / 制作阶段 5（收敛） | SceneDocument 编排画布、真实资产/道路绑定、行为路线环境编辑、保存读回、历史保护与迁移 | 软件门禁通过；CARLA/XOSC/集群未验 | [阶段报告](../modules/scene-editor/docs/stage5.md) · [最终证据](../modules/scene-editor/docs/evidence/stage5-final-checks.json)。模块 API 241、Web 201、类型/构建通过；平台基线失败单列；productionAccepted=false。 |
+
+| §78.11 / 制作阶段 6（离线导出） | aw-hil.scene-export/1、OpenSCENARIO 1.0 子集、XODR/XOSC 安全校验与 esmini 未配置门禁 | 离线软件门禁通过；esmini/ScenarioRunner/CARLA 未验 | [阶段报告](../modules/scene-editor/docs/stage6.md) · [契约](../modules/scene-editor/contracts/scene-export-v1.md)。API 250、定向导出 9；行为映射明确拒绝；productionAccepted=false。 |

@@ -16,6 +16,7 @@ from .document_routes import create_document_router
 from .road_routes import create_road_router
 from .asset_routes import create_asset_router
 from .blender_routes import create_blender_router
+from .export_routes import create_export_router
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -31,6 +32,7 @@ app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _tr
 app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_export_router())
 
 @app.get("/health")
 async def health():
@@ -64,7 +66,11 @@ async def contract():
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
                        "/api/v1/scene-editor/blender/profiles",
-                       "/api/v1/scene-editor/blender/process"]}
+                       "/api/v1/scene-editor/blender/process",
+                       "/api/v1/scene-export/contract",
+                       "/api/v1/scene-export/validate",
+                       "/api/v1/scene-export/bundle",
+                       "/api/v1/scene-export/esmini"]}
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}

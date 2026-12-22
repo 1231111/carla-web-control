@@ -1897,3 +1897,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 场景编辑画布完成软件收敛：SceneDocument/1 编排、真实 Actor 资产版本与坐标声明、主平台唯一道路原件/μ 绑定、环境/行为/路线编辑、撤销重做、条件保存、独立读回、历史保护和 legacy 显式迁移。
 - 模块 API 241 项、Web 201 项、类型检查/生产构建通过；真实双服务浏览器链创建→读回→重开→更新→历史→迁移通过，0 pageerror；三份 S4 资产坐标复读和道路守卫边界复核通过。独立源码/运行包与 S4→S5→S4→S5 切换回滚证据通过。
 - 平台全量 887 项仍保留基线 13 个断言失败和 1 个既有 httpx2 导入错误；未改断言、阈值或无关业务。真实 CARLA 生成/位姿回读、XOSC/esmini 和集群硬指标未验，productionAccepted=false。见 [阶段报告](../modules/scene-editor/docs/stage5.md) 与证据目录。
+
+## 2026-12-22 · 真实场景制作阶段 6（离线导出门禁）
+
+- 新增 `aw-hil.scene-export/1` 正式导出边界：场景/不可变版本/文档摘要/道路原件/精确资产目录强制绑定；OpenSCENARIO 1.0 受限子集、XODR 逐字节封装、成员摘要和安全 XML 守卫已实现。
+- 行为动作当前全部拒绝，避免把未实现语义写成可执行；航向仅在 XOSC WorldPosition 处度转弧度一次。esmini 未配置明确返回 not-configured/null，不计通过；自定义道路按引用路径暂存，输出超限安全终止。
+- 模块 API 全量 250 项、导出定向 9 项、py_compile 通过。未下载/运行 esmini，未调用 ScenarioRunner/CARLA，真实复读与生产验收仍待阶段 7，productionAccepted=false。见[阶段报告](../modules/scene-editor/docs/stage6.md)。
