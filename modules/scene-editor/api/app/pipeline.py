@@ -6,16 +6,14 @@ Truevision free tier is non-commercial, neither enters the delivery chain):
 - Generate: scenariogeneration (MPL-2.0) emits OpenSCENARIO locked to the
   1.0 subset ScenarioRunner implements; elements outside the subset are
   rejected by the subset guard, never silently dropped.
-- Validate: esmini (MPL-2.0), invoked only when ESMINI_BIN is configured
-  and executable; otherwise validation reports not-configured, never pass.
-- Execute: CARLA ScenarioRunner (MIT; CARLA 1.0 uses its ue58-dev branch),
-  invoked only when SCENARIO_RUNNER_CMD is configured; otherwise execution
-  is refused with an explicit not-configured error. No fake runs.
+- Validate: the legacy URL performs only local structure/XSD checks. A
+  separate authoritative-version job runs the pinned esmini offline player.
+- Execute: direct ScenarioRunner commands are blocked. Formal CARLA runs
+  must use the platform's immutable bindings and the single runtime lease.
 - Road editing: interface reserved (.xodr validation only).
 """
 from __future__ import annotations
-import hashlib, os, re, shutil, subprocess, tempfile, threading
-from pathlib import Path
+import hashlib, re, threading
 from xml.etree import ElementTree as ET
 
 PIPELINE_CONTRACT = "aw-hil.scene-pipeline/1"
@@ -29,10 +27,10 @@ ROUTE = [
      "note": "锁定 1.0 子集，子集外元素拦截报错"},
     {"stage": "validate", "tool": "esmini", "license": "MPL-2.0",
      "output": "storyboard 校验结论", "status": "env-gated",
-     "note": "配置 ESMINI_BIN 后真校验，未配置明确未接入"},
+     "note": "只从权威版本提交离线作业，文件锁与真实版本探针通过后运行并复核产物"},
     {"stage": "execute", "tool": "CARLA ScenarioRunner", "license": "MIT",
-     "output": "CARLA 内执行与判定", "status": "env-gated",
-     "note": "配置 SCENARIO_RUNNER_CMD 后真执行；CARLA 1.0 用 ue58-dev 分支"},
+     "output": "CARLA 内执行与判定", "status": "not-integrated",
+     "note": "旧命令入口已封闭；正式执行须走主平台冻结、唯一运行时租约及原生回读"},
     {"stage": "road-edit", "tool": "自研参数化模板（直路/弯路/十字路口）",
      "license": "自有", "output": "OpenDRIVE 1.6 .xodr",
      "status": "implemented", "note": "一期模板生成+离线校验；CARLA 真机加载未验，左转连接路二期"},
@@ -151,7 +149,8 @@ def _subset_check(root) -> dict:
                    int(header.get("revMinor", "0")))
         except ValueError:
             rev = None
-    outside = sorted({el.tag for el in root.iter()} - OSC_1_0_SUBSET)
+    from .xosc_validation import ALLOWED
+    outside = sorted({el.tag for el in root.iter()} - ALLOWED)
     passed = rev == (OSC_REV_MAJOR, OSC_REV_MINOR) and not outside
     detail = f"rev={rev}" + (f" 子集外元素={outside}" if outside else "")
     return {"name": "osc-1.0-subset", "passed": passed, "detail": detail}
@@ -176,56 +175,25 @@ def validate_xosc(raw: bytes) -> dict:
     checks.append({"name": "road-network-ref",
                    "passed": bool(logic is not None and logic.get("filepath")),
                    "detail": logic.get("filepath") if logic is not None else None})
-    esmini_bin = os.environ.get("ESMINI_BIN", "")
-    if esmini_bin and (shutil.which(esmini_bin) or Path(esmini_bin).is_file()):
-        with tempfile.TemporaryDirectory() as td:
-            p = Path(td) / "scene.xosc"
-            p.write_bytes(raw)
-            try:
-                r = subprocess.run([esmini_bin, "--osc", str(p), "--headless"],
-                                   capture_output=True, text=True, timeout=60)
-                esmini = {"status": "ran", "exitCode": r.returncode,
-                          "passed": r.returncode == 0,
-                          "stderrTail": r.stderr[-500:]}
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                esmini = {"status": "error", "passed": False,
-                          "detail": str(exc)}
-    else:
-        esmini = {"status": "not-configured", "passed": None,
-                  "detail": "ESMINI_BIN 未配置，esmini 校验未接入，不计通过"}
-    structural = all(c["passed"] for c in checks)
+    from .xosc_validation import validate_xosc as standard_validate
+    standard = standard_validate(raw)
+    structural = all(c["passed"] for c in checks) and standard["structuralPassed"]
     return {"contract": PIPELINE_CONTRACT,
             "sha256": hashlib.sha256(raw).hexdigest(),
-            "structuralPassed": structural, "checks": checks,
-            "esmini": esmini,
-            "passed": structural and esmini.get("passed") is True,
-            "fullyValidated": esmini.get("status") == "ran"}
+            "structuralPassed": structural, "xsdPassed": standard["xsdPassed"],
+            "checks": checks + standard["checks"], "xsd": standard["xsd"],
+            "esmini": {"status": "not-run", "passed": None,
+                       "detail": "请从主平台不可变版本提交离线校验作业"},
+            "scenarioRunner": {"status": "not-run", "passed": None},
+            "passed": False, "fullyValidated": False, "engineVerified": False}
+
 
 def execute_xosc(raw: bytes, timeout: float = 300) -> dict:
-    """ScenarioRunner execution; refuse explicitly when not configured."""
-    subset = validate_xosc(raw)
-    if not subset["structuralPassed"]:
-        return {"contract": PIPELINE_CONTRACT, "status": "rejected",
-                "detail": "未通过 1.0 子集守卫，拒绝执行",
-                "checks": subset["checks"]}
-    cmd = os.environ.get("SCENARIO_RUNNER_CMD", "").strip()
-    if not cmd:
-        return {"contract": PIPELINE_CONTRACT, "status": "not-configured",
-                "detail": "SCENARIO_RUNNER_CMD 未配置，ScenarioRunner 执行未接入，未伪造运行"}
-    with tempfile.TemporaryDirectory() as td:
-        p = Path(td) / "scene.xosc"
-        p.write_bytes(raw)
-        try:
-            r = subprocess.run(cmd.split() + ["--openscenario", str(p)],
-                               capture_output=True, text=True, timeout=timeout)
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            return {"contract": PIPELINE_CONTRACT, "status": "error",
-                    "detail": str(exc)}
-        return {"contract": PIPELINE_CONTRACT, "status": "ran",
-                "exitCode": r.returncode, "passed": r.returncode == 0,
-                "stdoutTail": r.stdout[-1000:],
-                "stderrTail": r.stderr[-1000:],
-                "sha256": hashlib.sha256(raw).hexdigest()}
+    """Historical pure API: never launch a second CARLA world writer."""
+    return {"contract": PIPELINE_CONTRACT, "status": "blocked", "passed": False,
+            "engineVerified": False,
+            "detail": "正式执行须通过测试任务冻结与仿真运行时租约，禁止直接启动ScenarioRunner"}
+
 
 def validate_xodr(raw: bytes) -> dict:
     """Offline road validation: geometry continuity, lanes, junction refs,

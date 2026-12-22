@@ -21,9 +21,9 @@
 
 | 方法及相对路径 | 请求与响应 |
 |---|---|
-| `POST export-xosc` | JSON 提供 `scenario` 对象或 `scenarioId`，后者从主平台读取。返回 OpenSCENARIO 1.0 子集 XML 附件和 `X-Scene-Pipeline`。缺少有效场景返回 400，生成依赖不可用返回 501 |
-| `POST validate-xosc` | 提交 XML 字节。结构检查结果见 `checks` 和 `structuralPassed`。只有结构通过且 esmini 成功退出，`passed` 才为真。`fullyValidated` 仅指 esmini 已执行。XML 解析失败时返回 `passed=false` 和 `esmini.status=not-run`，部分字段缺省 |
-| `POST execute-xosc` | 现有执行入口仅以 `structuralPassed` 为守卫。可解析但结构不符返回 `rejected`。结构通过且未配置执行器返回 501 和 `not-configured`。HTTP 200 还可能表示 `error` 或 `ran`，须检查状态与退出码。共享仿真环境禁止配置外部执行器直接写在用世界 |
+| `POST export-xosc` | JSON只接受`scenarioId/scenarioVersionId/options:{}`，同权威导出边界；客户端正文/目录拒绝。返回完整XSD通过的OSC子集附件；未支持语义明确拒绝 |
+| `POST validate-xosc` | 有界XML字节，仅本地结构/完整XSD，四级结果分别标记；`passed/fullyValidated=false`。真实esmini必须从权威版本提交异步作业 |
+| `POST execute-xosc` | 始终501/blocked，设置`SCENARIO_RUNNER_CMD`也不执行命令。正式运行须走主平台任务冻结与唯一运行时租约 |
 | `GET road-templates` | 获取模板契约和 `straight`、`curve`、`cross` 三类参数清单。十字路口含直行和右转共 8 条连接路，未生成左转连接路 |
 | `POST generate-road` | JSON 提供 `template` 和可选 `params`。返回 OpenDRIVE 1.6 附件、`X-Road-Template` 和 `X-Road-Sha256`。指定 `format=summary` 时返回带 `sha256` 和 `validation` 的摘要，省略 `xodr`。未知模板或越界参数返回 400 |
 | `POST validate-xodr` | 提交 XML 字节，离线检查几何、车道宽度、摩擦设计值及路口引用等。检查 `passed` 和 `checks`，可解析时按原始字节计算 `sha256`。离线通过不代表 CARLA 已加载或已回读摩擦系数 |
@@ -33,3 +33,9 @@
 ## 静态站点
 
 `app.site:app` 仅为 `/`、`/pipeline`、`/workstation` 的 GET 和 HEAD 请求提供入口页。公开资源必须位于 `assets/`、`models/`、`textures/` 或 `backgrounds/`。缺失文件、未知页面、未知 API 返回 404，已知 API 的错误方法仍按原路由返回 405。开发入口 `app.main:app` 不注册静态页面。
+
+## 离线工具作业
+
+POST `/api/v1/scene-export/esmini`沿用权威sceneId/version请求；提交成功202，不表示工具通过。GET `/api/v1/scene-editor/tool-jobs/{jobId}`查询，POST同路径`/cancel`取消；未配置/未锁501，忙503，非所有者404。作业记录含输入SHA、锁证据、状态、取消意图、退出码、stdout/stderr、产物SHA与复验结果和清理确认。只有进程树/目录清理明确、记录复验通过才SUCCEEDED；未知保锁。取消请求不冒充CANCELLED。
+
+状态：QUEUED→RUNNING→VALIDATING→SUCCEEDED/FAILED/TIMED_OUT/CANCELLED；QUEUED仅已准入准备期，没有等待队列。版本探针与运行共用同一进程槽。ScenarioRunner任意命令不是离线解析契约，也不是世界租约，旧入口被封闭。

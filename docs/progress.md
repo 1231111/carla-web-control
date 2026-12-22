@@ -1952,3 +1952,10 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - API519、Web378、相关平台81、类型/构建、机械发布及隔离真实平台HTTP→导出→导入→历史版本不变通过。独立复审发现天气标签/速度上限/旧运行旁路，均保留问题并修复回归。
 - 新可选标准目录缺省不改变旧hash，环境扩展留完整封套；不补造日期/太阳/车型参数。分段μ/未映射动作天气及内置地图缺原件明确拒绝。未运行esmini/ScenarioRunner/CARLA，未部署8010。
 - 报告modules/scene-editor/docs/stage1-authoritative-export.md，证据evidence/production-completion/stage1。自验通过后自动进入阶段2；productionAccepted=false。
+
+## 2026-12-22 · 场景制作闭环阶段2
+
+- 异步离线工具作业、查询/取消/生命周期、单槽、有限输出、Job进程树所有权、锁定官方esmini版本探针和产物复验落地；原同步命令路径移除，三启动入口固定workers1。
+- 正式site包装器补API生命周期，真实平台→权威版本→202作业→esmini3.13.0→CSV时长/实体/stop回读通过；取消已确认清理。未知清理保槽与产物，不用exit0冒充通过。
+- 最终API645/0skip、类型/构建、实际source/runtime两包verify通过。首轮642全绿、随后PID夹具2失败643过日志均保留；原子发布就绪信号修复后完整gate通过，阈值不改。
+- 报告modules/scene-editor/docs/stage2-tool-report.md。现场未切换、ScenarioRunner/CARLA正式制作链及受信部署未验，productionAccepted=false；自验后自动阶段3。

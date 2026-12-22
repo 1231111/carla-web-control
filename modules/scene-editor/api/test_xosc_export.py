@@ -3,8 +3,6 @@ import json
 import math
 import unittest
 from unittest.mock import patch
-from unittest.mock import MagicMock
-import io
 import os
 import sys
 from zipfile import ZipFile
@@ -118,30 +116,12 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(result["status"], "not-configured")
         self.assertIsNone(result["passed"])
 
-    def test_esmini_stages_custom_road_at_logic_path(self):
-        value = payload(); road = b"<OpenDRIVE/>"
-        value["road"] = {"source": "opendrive", "fileSha256": hashlib.sha256(road).hexdigest(),
-                          "sourceFileId": hashlib.sha256(road).hexdigest(), "path": "maps/road.xodr", "roadMu": .8}
-        value["document"]["road"] = {key: item for key, item in value["road"].items() if key != "path"}; rehash(value)
-        value["roadBytes"] = road.hex()
-        raw, _ = export_xosc(value)
-        process = MagicMock(); process.stdout = io.BytesIO(); process.stderr = io.BytesIO()
-        process.poll.side_effect = [None, 0]; process.returncode = 0
-        def start(args, **kwargs):
-            self.assertEqual((Path(kwargs["cwd"]) / "maps/road.xodr").read_bytes(), road)
-            return process
-        from pathlib import Path
-        with patch.dict(os.environ, {"ESMINI_BIN": sys.executable}, clear=False), patch("app.offline_tool_runner.subprocess.Popen", side_effect=start):
-            self.assertTrue(run_esmini(raw, road)["passed"])
-
-    def test_esmini_output_limit_is_a_failure(self):
+    def test_sync_esmini_cannot_start_even_a_configured_python_command(self):
         raw, _ = export_xosc(payload())
-        process = MagicMock(); process.stdout = io.BytesIO(b"x" * (MAX_OUTPUT + 1)); process.stderr = io.BytesIO()
-        process.poll.side_effect = [None, 0]; process.returncode = 0
-        with patch.dict(os.environ, {"ESMINI_BIN": sys.executable}, clear=False), patch("app.offline_tool_runner.subprocess.Popen", return_value=process):
+        with patch.dict(os.environ, {"ESMINI_BIN": sys.executable}, clear=False):
             result = run_esmini(raw)
-        self.assertEqual(result["status"], "output-limit")
-        self.assertFalse(result["passed"])
+        self.assertEqual(result["status"], "async-required")
+        self.assertIsNone(result["passed"])
 
     def test_xml_guard_rejects_dtd_and_unknown_element(self):
         self.assertFalse(validate_xosc(b'<!DOCTYPE x [<!ENTITY x "x">]><OpenSCENARIO/>')["structuralPassed"])

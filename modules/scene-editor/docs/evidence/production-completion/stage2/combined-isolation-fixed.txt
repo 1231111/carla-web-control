@@ -1,0 +1,156 @@
+============================= test session starts =============================
+platform win32 -- Python 3.12.14, pytest-8.4.2, pluggy-1.7.0 -- D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Scripts\python.exe
+rootdir: D:\AI-STAR v1\carla-web-control\modules\scene-editor\api
+plugins: anyio-4.16.0
+collecting ... collected 137 items
+
+test_tool_process.py::test_normal_output_keeps_both_complete_bounded_streams_and_nonzero_exit PASSED
+test_tool_process.py::test_arguments_are_passed_without_shell_interpretation PASSED
+test_tool_process.py::test_each_output_stream_limit_is_enforced_before_retaining_excess[1] PASSED
+test_tool_process.py::test_each_output_stream_limit_is_enforced_before_retaining_excess[2] PASSED
+test_tool_process.py::test_exact_stream_limits_are_allowed_and_not_combined PASSED
+test_tool_process.py::test_timeout_kills_real_parent_child_grandchild_and_waits PASSED
+test_tool_process.py::test_parent_exit_never_abandons_child_even_if_it_does_not_hold_pipes[False] PASSED
+test_tool_process.py::test_parent_exit_never_abandons_child_even_if_it_does_not_hold_pipes[True] PASSED
+test_tool_process.py::test_external_cancellation_is_structured_and_loop_keeps_serving PASSED
+test_tool_process.py::test_async_task_cancellation_waits_for_tree_and_returns_cleanup_evidence PASSED
+test_tool_process.py::test_pre_cancelled_does_not_start_a_process PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[command] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[empty] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[argument] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[nul] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[cwd] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[timeout] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[nan] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[bool] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[limit] PASSED
+test_tool_process.py::test_invalid_command_inputs_are_errors_without_native_execution[event] PASSED
+test_tool_process.py::test_missing_executable_returns_error_without_owned_resources PASSED
+test_tool_process.py::test_windows_process_cannot_execute_before_job_assignment PASSED
+test_tool_process.py::test_failed_job_assignment_never_resumes_suspended_child PASSED
+test_tool_process.py::test_resource_close_failure_never_reports_cleanup_confirmed PASSED
+test_tool_process.py::test_reader_start_failure_reaps_suspended_process_and_closes_unowned_pipe PASSED
+test_tool_process.py::test_resume_failure_never_claims_execution_or_leaves_a_process PASSED
+test_tool_process.py::test_windows_expired_launch_deadline_never_resumes_child PASSED
+test_tool_process.py::test_windows_repeated_processes_release_job_and_parent_handles PASSED
+test_tool_jobs.py::test_submission_returns_before_runner_and_tracks_until_completion PASSED
+test_tool_jobs.py::test_simultaneous_submissions_admit_one_and_have_no_waiting_queue PASSED
+test_tool_jobs.py::test_foreign_owner_cannot_query_cancel_or_discover_job PASSED
+test_tool_jobs.py::test_input_and_returned_snapshots_are_isolated_from_mutation PASSED
+test_tool_jobs.py::test_cancel_is_intent_until_runner_confirms_cleanup PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result0-SUCCEEDED] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result1-FAILED] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result2-TIMED_OUT] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result3-CANCELLED] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result4-FAILED] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result5-FAILED] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result6-FAILED] PASSED
+test_tool_jobs.py::test_terminal_result_mapping_preserves_runner_evidence[result7-FAILED] PASSED
+test_tool_jobs.py::test_unconfirmed_cleanup_marks_failed_and_blocks_new_admission[result0] PASSED
+test_tool_jobs.py::test_unconfirmed_cleanup_marks_failed_and_blocks_new_admission[result1] PASSED
+test_tool_jobs.py::test_unconfirmed_cleanup_marks_failed_and_blocks_new_admission[result2] PASSED
+test_tool_jobs.py::test_unconfirmed_cleanup_marks_failed_and_blocks_new_admission[not a structured result] PASSED
+test_tool_jobs.py::test_runner_exception_is_not_claimed_as_cleaned_up PASSED
+test_tool_jobs.py::test_validation_phase_cannot_regress_to_running PASSED
+test_tool_jobs.py::test_worker_thread_phase_callback_is_delivered_to_owning_loop PASSED
+test_tool_jobs.py::test_completed_records_are_bounded_by_count_and_ttl PASSED
+test_tool_jobs.py::test_active_and_unconfirmed_records_do_not_expire PASSED
+test_tool_jobs.py::test_large_results_evict_old_records_by_bytes_without_keeping_unbounded_output PASSED
+test_tool_jobs.py::test_close_signals_cancel_and_waits_for_cleanup_before_returning PASSED
+test_tool_jobs.py::test_oversized_tool_evidence_rejected_before_runner_without_consuming_slot PASSED
+test_tool_jobs.py::test_shutdown_timeout_keeps_active_ownership_and_does_not_cancel_runner_task PASSED
+test_tool_jobs.py::test_invalid_admission_never_starts_runner[invalid user-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-evidence0-identity_required] PASSED
+test_tool_jobs.py::test_invalid_admission_never_starts_runner[owner-uppercaseSHA-evidence1-invalid_input_sha256] PASSED
+test_tool_jobs.py::test_invalid_admission_never_starts_runner[owner-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-evidence2-invalid_tool_evidence] PASSED
+test_tool_jobs.py::test_invalid_admission_never_starts_runner[owner-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-evidence3-invalid_tool_job] PASSED
+test_tool_lock.py::test_unconfigured_is_not_ready_and_never_spawns PASSED
+test_tool_lock.py::test_free_commands_and_path_lookup_are_rejected_without_spawning[esmini] PASSED
+test_tool_lock.py::test_free_commands_and_path_lookup_are_rejected_without_spawning[esmini --version] PASSED
+test_tool_lock.py::test_free_commands_and_path_lookup_are_rejected_without_spawning[python -c pass] PASSED
+test_tool_lock.py::test_free_commands_and_path_lookup_are_rejected_without_spawning["C:\\fake\\esmini.exe" --version] PASSED
+test_tool_lock.py::test_complete_byte_lock_and_real_probe_are_both_required PASSED
+test_tool_lock.py::test_installation_or_lock_tampering_fails_before_probe[missing] PASSED
+test_tool_lock.py::test_installation_or_lock_tampering_fails_before_probe[modified] PASSED
+test_tool_lock.py::test_installation_or_lock_tampering_fails_before_probe[wrong-size] PASSED
+test_tool_lock.py::test_installation_or_lock_tampering_fails_before_probe[duplicate] PASSED
+test_tool_lock.py::test_installation_or_lock_tampering_fails_before_probe[unlocked-version] PASSED
+test_tool_lock.py::test_installation_or_lock_tampering_fails_before_probe[arbitrary-probe] PASSED
+test_tool_lock.py::test_exit_zero_without_locked_version_or_confirmed_cleanup_is_not_ready[changes0] PASSED
+test_tool_lock.py::test_exit_zero_without_locked_version_or_confirmed_cleanup_is_not_ready[changes1] PASSED
+test_tool_lock.py::test_exit_zero_without_locked_version_or_confirmed_cleanup_is_not_ready[changes2] PASSED
+test_tool_lock.py::test_exit_zero_without_locked_version_or_confirmed_cleanup_is_not_ready[changes3] PASSED
+test_tool_lock.py::test_exit_zero_without_locked_version_or_confirmed_cleanup_is_not_ready[changes4] PASSED
+test_tool_lock.py::test_exit_zero_without_locked_version_or_confirmed_cleanup_is_not_ready[changes5] PASSED
+test_tool_lock.py::test_exit_zero_without_records_is_a_failure_and_custom_road_path_is_staged PASSED
+test_tool_lock.py::test_invalid_record_cannot_pass_even_if_process_returns_zero[missing-column] PASSED
+test_tool_lock.py::test_invalid_record_cannot_pass_even_if_process_returns_zero[nonfinite] PASSED
+test_tool_lock.py::test_invalid_record_cannot_pass_even_if_process_returns_zero[duration-short] PASSED
+test_tool_lock.py::test_invalid_record_cannot_pass_even_if_process_returns_zero[wrong-entity] PASSED
+test_tool_lock.py::test_valid_fixture_record_has_finite_time_entities_and_hashes_without_engine_claim PASSED
+test_tool_lock.py::test_same_process_slot_covers_status_probe_and_execution PASSED
+test_tool_lock.py::test_byte_admission_does_not_start_a_probe_or_claim_ready PASSED
+test_tool_lock.py::test_cancellation_during_version_probe_is_cancelled_only_after_confirmed_cleanup PASSED
+test_tool_lock.py::test_unconfirmed_probe_cleanup_keeps_global_quota_locked PASSED
+test_tool_lock.py::test_unconfirmed_process_cleanup_keeps_artifacts_and_global_quota PASSED
+test_tool_lock.py::test_input_changes_during_process_execution_invalidate_success PASSED
+test_tool_lock.py::test_oversized_record_requests_process_tree_cancellation_before_validation PASSED
+test_tool_lock.py::test_triggered_speed_action_must_appear_in_the_record PASSED
+test_tool_job_routes.py::test_authoritative_submit_202_can_be_read_then_succeed PASSED
+test_tool_job_routes.py::test_cancel_is_owned_idempotent_and_releases_slot_only_after_confirmed_cleanup PASSED
+test_tool_job_routes.py::test_query_and_cancel_foreign_job_are_indistinguishable_from_unknown PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers0-submit] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers0-read] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers0-cancel] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers1-submit] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers1-read] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers1-cancel] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers2-submit] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers2-read] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers2-cancel] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers3-submit] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers3-read] PASSED
+test_tool_job_routes.py::test_missing_or_duplicate_identity_is_401[headers3-cancel] PASSED
+test_tool_job_routes.py::test_double_submission_has_one_runner_and_no_waiting_queue PASSED
+test_tool_job_routes.py::test_unconfirmed_cleanup_fails_and_blocks_future_submissions PASSED
+test_tool_job_routes.py::test_main_lifespan_shutdown_cancels_owned_job_and_waits_for_cleanup PASSED
+test_tool_job_routes.py::test_unconfigured_tool_is_501_without_platform_read_or_runner PASSED
+test_tool_job_routes.py::test_unlocked_tool_is_501_without_platform_read_or_runner PASSED
+test_tool_job_routes.py::test_production_wrapper_owns_the_same_api_manager_and_cancel_lifecycle PASSED
+test_tool_job_routes.py::test_production_wrapper_shutdown_cancels_the_same_active_manager PASSED
+test_tool_job_routes.py::test_three_second_async_job_keeps_health_and_scene_reads_responsive {"scope": "isolated-ASGI-async-runner-fixture", "liveRequests": 0, "toolProcesses": 0, "healthMs": 6.789, "sceneGetMs": 5.705, "jobMs": 3000.0}
+PASSED
+test_scene_editor_service.py::test_health_and_contract PASSED
+test_scene_editor_service.py::test_proxy_preserves_identity_status_and_path PASSED
+test_scene_editor_service.py::test_versions_route_and_upstream_down_fail_closed PASSED
+test_scene_editor_service.py::test_pipeline_export_validate_execute_not_configured PASSED
+test_scene_editor_service.py::test_subset_guard_rejects_newer_version_and_outside_elements PASSED
+test_scene_editor_service.py::test_legacy_execution_cannot_spawn_even_with_an_unlocked_configured_command PASSED
+test_tool_routes.py::test_tool_inventory_never_claims_missing_external_tools_ready PASSED
+test_tool_routes.py::test_blender_inventory_checks_pinned_executable_and_actual_version PASSED
+test_tool_routes.py::test_glb_external_resources_and_invalid_document_are_rejected[change0] PASSED
+test_tool_routes.py::test_glb_external_resources_and_invalid_document_are_rejected[change1] PASSED
+test_tool_routes.py::test_glb_external_resources_and_invalid_document_are_rejected[change2] PASSED
+test_tool_routes.py::test_glb_external_resources_and_invalid_document_are_rejected[change3] PASSED
+test_tool_routes.py::test_old_conversion_is_explicitly_unsupported_and_points_to_audited_workflow[?source=C:/private/model.glb-model/gltf-binary-ignored] PASSED
+test_tool_routes.py::test_old_conversion_is_explicitly_unsupported_and_points_to_audited_workflow[?kind=script-model/gltf-binary-ignored] PASSED
+test_tool_routes.py::test_old_conversion_is_explicitly_unsupported_and_points_to_audited_workflow[?kind=obstacle-application/json-{}] PASSED
+test_tool_routes.py::test_old_conversion_is_explicitly_unsupported_and_points_to_audited_workflow[?kind=vehicle-model/gltf-binary-invalid] PASSED
+test_tool_routes.py::test_old_conversion_is_explicitly_unsupported_and_points_to_audited_workflow[?kind=pedestrian-model/gltf-binary-] PASSED
+test_tool_routes.py::test_old_conversion_is_explicitly_unsupported_and_points_to_audited_workflow[?kind=traffic-light-model/gltf-binary-glTF\x02\x00\x00\x00L\x00\x00\x008\x00\x00\x00JSON{"asset":{"version":"2.0"},"meshes":[{"primitives":[]}]}] PASSED
+test_tool_routes.py::test_retired_conversion_never_buffers_body_or_allocates_native_resources PASSED
+test_tool_routes.py::test_rejected_old_endpoint_leaves_audited_workflow_available_and_cleans_files PASSED
+test_site.py::test_optional_wrapper_preserves_api_only_routes PASSED
+test_site.py::test_static_root_serves_known_pages_and_assets PASSED
+test_site.py::test_static_site_does_not_turn_unknown_api_or_page_into_spa PASSED
+
+============================== warnings summary ===============================
+..\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+..\.venv\Lib\site-packages\fastapi\testclient.py:1
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+====================== 137 passed, 2 warnings in 28.19s =======================

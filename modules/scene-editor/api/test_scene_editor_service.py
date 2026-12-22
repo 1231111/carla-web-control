@@ -45,8 +45,16 @@ def test_pipeline_export_validate_execute_not_configured(monkeypatch):
     assert b'revMinor="0"' in raw
     assert b"skippedParticipants=1" in raw and b"Town03.xodr" in raw
     v = c.post("/api/v1/scene-pipeline/validate-xosc", content=raw).json()
-    assert v["structuralPassed"] is True and v["fullyValidated"] is False
-    assert v["passed"] is False and v["esmini"]["status"] == "not-configured"
+    assert v["structuralPassed"] is False and v["fullyValidated"] is False
+    assert v["passed"] is False and v["esmini"]["status"] == "not-run"
+    # The historical serializer lacks the modern provenance/closure. Only the
+    # authoritative compiler emits the currently admitted standard subset.
+    from test_xosc_export import payload
+    from app.xosc_export import export_xosc
+    compiled, _ = export_xosc(payload())
+    checked = c.post("/api/v1/scene-pipeline/validate-xosc", content=compiled).json()
+    assert checked["structuralPassed"] is True and checked["xsdPassed"] is True
+    assert checked["passed"] is False and checked["esmini"]["status"] == "not-run"
     e = c.post("/api/v1/scene-pipeline/execute-xosc", content=raw)
     assert e.status_code == 501 and e.json()["status"] == "blocked"
     bad = c.post("/api/v1/scene-pipeline/validate-xosc", content=b"<x").json()

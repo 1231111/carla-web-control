@@ -28,6 +28,7 @@ from .tool_routes import create_tool_router
 from .blender_routes import create_blender_router
 from .export_routes import create_export_router
 from .import_routes import create_import_router
+from .tool_job_routes import create_tool_job_router
 from .vehicle_dynamics_routes import create_vehicle_dynamics_router
 
 CONTRACT = "aw-hil.scene-editor/1"
@@ -48,6 +49,7 @@ app.include_router(create_tool_router())
 app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_export_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_import_router())
+app.include_router(create_tool_job_router())
 app.include_router(create_vehicle_dynamics_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 
 @app.get("/health")
@@ -87,6 +89,8 @@ async def contract():
                        "/api/v1/scene-export/validate",
                        "/api/v1/scene-export/bundle",
                        "/api/v1/scene-export/esmini",
+                       "/api/v1/scene-editor/tool-jobs/{jobId}",
+                       "/api/v1/scene-editor/tool-jobs/{jobId}/cancel",
                        "/api/v1/scene-import/contract",
                        "/api/v1/scene-import/validate",
                        "/api/v1/scene-editor/vehicle-dynamics",

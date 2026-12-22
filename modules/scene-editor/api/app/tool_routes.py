@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from . import blender_pipeline
 from .roadgen_validate import configuration, RoadgenUnavailable
+from .tool_lock import esmini_status
 
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 BLENDER_VERSION = "4.5.18"
@@ -82,14 +83,7 @@ def tools_status():
     except metadata.PackageNotFoundError:
         generator = _tool("scenariogeneration", "scenariogeneration", "0.16.7", "MPL-2.0", "unavailable",
                           "未安装标准文件生成库")
-    configured = os.environ.get("ESMINI_BIN", "")
-    if configured:
-        executable = shutil.which(configured) or (configured if Path(configured).is_file() else None)
-        validator = _tool("esmini", "esmini", None, "MPL-2.0", "ready" if executable else "unavailable",
-                          "已配置离线校验程序，实际校验结果须逐场景核对" if executable else "未找到已配置的校验程序")
-    else:
-        validator = _tool("esmini", "esmini", None, "MPL-2.0", "not-configured", "未配置离线标准场景校验器")
-    return [_roadgen_status(), _blender_status(), generator, validator]
+    return [_roadgen_status(), _blender_status(), generator]
 
 
 def validate_glb(raw, limit=MAX_SOURCE_BYTES):
@@ -135,7 +129,10 @@ def create_tool_router():
 
     @router.get("")
     async def tools():
-        return {"code": 0, "message": "成功", "data": {"tools": await asyncio.to_thread(tools_status)}}
+        rows, validator = await asyncio.gather(asyncio.to_thread(tools_status), esmini_status())
+        state = validator["status"] if validator["status"] in ("ready", "not-configured", "unavailable") else "unavailable"
+        rows.append(_tool("esmini", "esmini", validator.get("version"), "MPL-2.0", state, validator["detail"]))
+        return {"code": 0, "message": "成功", "data": {"tools": rows}}
 
     @router.post("/blender/convert")
     async def convert():

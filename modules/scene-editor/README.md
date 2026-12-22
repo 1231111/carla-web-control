@@ -104,7 +104,7 @@ sh deploy/start_scene_editor.sh releases/v1
 
 - 画布保存存在航向单位与车型映射限制。道路按钮请求摘要，独立生成的 OpenDRIVE 只做离线校验。离线结果不能证明已在 CARLA 装载道路、写入附着系数或导入 FBX 蓝图。
 - OpenSCENARIO 导出只覆盖部分车辆及初始位置，不能证明交通行为、速度、天气、生成道路和运行世界完整绑定。编辑后重新导出，避免引用先前的 XOSC。
-- 部署默认不配置 `ESMINI_BIN` 或 `SCENARIO_RUNNER_CMD`。原可选执行入口由环境变量控制，未走正式 S1 冻结与租约流程。不得配置其控制现场世界。HTTP 200 也可能带有拒绝或错误状态，需查看结果。正式执行仍须由平台和仿真网关完成。
+- 部署默认不配置 `ESMINI_BIN`。离线工具须按固定版本安装、文件摘要与真实探针准入，再从权威场景版本提交异步作业；旧直接ScenarioRunner命令入口无论是否配置环境变量都返回blocked，正式执行由平台和唯一运行时租约完成。
 - roadgen 六模板制作已接入 `/roads`，使用官方 Windows/Pyodide 实物版本 `0.47.3-dev.3`，原始 1.7 与规范化 1.6 原件及摘要分别保留。首次安装工具见下方；Blender Actor 流水线仍按后续阶段独立验收。独立部署验证不涉及集群性能和生产验收。
 
 ### 道路制作工具
@@ -171,3 +171,18 @@ HTTP 不接受客户端脚本、本地路径或 `.blend`。MakeHuman 可信制�
 先保存动力学档案，再保存车辆资产并独立读回。在 `/compose` 中选择车辆点放，实例继承该资产版本的动力学引用；修改设计需先登记车辆新版本，旧版本保持原引用。原生动力学档案当前支持 Model 3、Patrol，其他蓝图不能套用这两种车型参数。四项轮胎/悬架参数只读或未接入，设计值不等于 CARLA 已生效。模型须由制作流程明确轴向、原点和米制单位，编辑器不会猜测第三方模型的物理坐标。
 
 接口与验证边界见 [手动车辆设计](docs/manual-vehicle-authoring.md) 和 [动力学引用契约](contracts/vehicle-dynamics-v1.md)。本次隔离双服务浏览器验证不改现场 8000/8001 或 CARLA；使用现有部署流程发布同一版本的主平台与场景模块后，才能通过受信身份入口使用新字段。
+
+## 锁定esmini离线作业（功能阶段）
+
+使用现有Python在模块目录运行，安装目录必须在源码之外：
+
+```powershell
+python tools/esmini/install.py --home C:\aw-hil-tools\esmini-3.13.0 --archive C:\downloads\esmini-bin_Windows.zip
+$env:ESMINI_BIN='C:\aw-hil-tools\esmini-3.13.0\bin\esmini.exe'
+```
+
+发行包、必需文件、版本与许可证摘要见tools/esmini/upstream-lock.json。仅当前已核Windows x86_64发行受支持；Docker/Linux不可把Windows EXE当作ready。安装器不修改PATH、不重启现场。状态ready须完整文件SHA及实际版本探针，探针实测退出码4294967295并具有精确TAG/REV，不能以退出0或文件存在代替。
+
+POST `/api/v1/scene-export/esmini`只接权威场景/版本，202返回jobId/statusUrl/cancelUrl；GET状态URL、POST取消URL均校验同一所有者。进程内单活动槽、等待0，三部署入口显式workers=1。终态记录64条/3600秒/8MiB，未确认清理的作业不淘汰、不释放执行槽。正式Starlette静态wrapper与API运行相同生命周期协调器。
+
+工具输出双流各512KiB、CSV/dat各8MiB、有界运行60秒；超限/超时/取消通过所属进程树回收。通过还要求锁定CSV版本、实体/时钟/有限值/起始与触发速度独立回读、达到声明时长和清理确认。退出0但产物无效仍失败。CSV路线跟踪、真实模型、物理精度不因离线播放器通过变为已验。

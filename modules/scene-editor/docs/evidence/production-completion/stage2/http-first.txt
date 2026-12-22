@@ -1,0 +1,8 @@
+D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+Traceback (most recent call last):
+  File "D:\AI-STAR v1\carla-web-control\modules\scene-editor\docs\evidence\production-completion\stage2\verify-http.py", line 175, in <module>
+    check(cancelled["status"] == "CANCELLED" and cancelled["cleanupConfirmed"] is True, str(cancelled)[:1200])
+  File "D:\AI-STAR v1\carla-web-control\modules\scene-editor\docs\evidence\production-completion\stage2\verify-http.py", line 42, in check
+    raise AssertionError(message)
+AssertionError: {'cancelRequested': True, 'cleanupConfirmed': True, 'createdAt': '2026-12-22T07:05:31.389107+00:00', 'finishedAt': '2026-12-22T07:05:31.522905+00:00', 'inputSha256': '5933e8f674f06154744413a47a90e0b827a02c8b4f6d00b7f6b0934bf208e6a9', 'jobId': 'f97e090b-91c3-4f5c-be40-b772e52f4d1c', 'result': {'cleanupConfirmed': True, 'contract': 'aw-hil.scene-export/1', 'detail': 'esmini未锁定、安装不完整或真实版本探针失败；禁止执行', 'engineVerified': False, 'passed': False, 'productionAccepted': False, 'status': 'unavailable'}, 'startedAt': '2026-12-22T07:05:31.390106+00:00', 'status': 'FAILED', 'toolEvidence': {'executable': 'C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned\\bin\\esmini.exe', 'lockSha256': '4a620bd05544bfa4cf75b3b5c8104a5579ad5352db3dc58047422c72db8f3563', 'passed': None, 'probeStatus': 'pending', 'root': 'C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\esmini-3.13.0-pinned', 'status': 'unprobed', 'tool': 'esmini', 'version': '3.13.0'}}

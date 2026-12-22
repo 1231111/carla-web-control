@@ -19,8 +19,9 @@ RUN python -m pip install --no-cache-dir -r requirements.lock && python -m pip c
 COPY api/app/ app/
 COPY contracts/ /editor/contracts/
 COPY tools/roadgen/ /editor/tools/roadgen/
+COPY tools/esmini/ /editor/tools/esmini/
 COPY --from=build /editor/web/dist/ /editor/web/dist/
 ENV SCENE_EDITOR_STATIC_DIR=/editor/web/dist
 USER 65534:65534
 EXPOSE 8010
-CMD ["python", "-I", "-B", "-m", "uvicorn", "app.site:app", "--app-dir", ".", "--host", "0.0.0.0", "--port", "8010"]
+CMD ["python", "-I", "-B", "-m", "uvicorn", "app.site:app", "--app-dir", ".", "--host", "0.0.0.0", "--port", "8010", "--workers", "1"]
