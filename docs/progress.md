@@ -1903,3 +1903,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 新增 `aw-hil.scene-export/1` 正式导出边界：场景/不可变版本/文档摘要/道路原件/精确资产目录强制绑定；OpenSCENARIO 1.0 受限子集、XODR 逐字节封装、成员摘要和安全 XML 守卫已实现。
 - 行为动作当前全部拒绝，避免把未实现语义写成可执行；航向仅在 XOSC WorldPosition 处度转弧度一次。esmini 未配置明确返回 not-configured/null，不计通过；自定义道路按引用路径暂存，输出超限安全终止。
 - 模块 API 全量 250 项、导出定向 9 项、py_compile 通过。未下载/运行 esmini，未调用 ScenarioRunner/CARLA，真实复读与生产验收仍待阶段 7，productionAccepted=false。见[阶段报告](../modules/scene-editor/docs/stage6.md)。
+
+## 2026-12-22 · 真实场景制作阶段 7（离线导入准入）
+
+- 新增 `aw-hil.scene-import/1` 只读导入契约：固定 ZIP 成员/路径/摘要、XOSC 身份闭包、资产蓝图闭包和道路原件逐字节检查；新增 `/api/v1/scene-import/validate`，不保存、不创建 Run、不接引擎。
+- 新增 `tools/carla_import_verify.py` 真机脚本，提供连接、道路加载、明确蓝图、Actor 生成、逐项位姿/航向回读和 finally 清理，输出 PASS/FAIL，productionAccepted 恒为 false。当前无 CARLA GPU 运行窗口，脚本未实跑。
+- 导入定向 14 项、模块 API 全量 255 项通过，2 个既有依赖弃用警告；真实 CARLA/ScenarioRunner/任务联动未验。见[阶段报告](../modules/scene-editor/docs/stage7.md)。
