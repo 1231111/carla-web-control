@@ -1,0 +1,14 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run src/sceneRoadTransfer.test.ts
+
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/package-merge-20261222T0511/merged-final-source/web
+
+ ✓ src/sceneRoadTransfer.test.ts (7 tests) 81ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  13:04:22
+   Duration  860ms (transform 149ms, setup 0ms, collect 263ms, tests 81ms, environment 0ms, prepare 148ms)
+

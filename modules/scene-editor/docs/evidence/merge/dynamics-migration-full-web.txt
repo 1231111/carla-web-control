@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/merge-best-20261222/modules/scene-editor/web
+
+·························································································································································································································································
+
+ Test Files  22 passed (22)
+      Tests  249 passed (249)
+   Start at  12:54:31
+   Duration  3.37s (transform 5.93s, setup 0ms, collect 14.78s, tests 4.07s, environment 4ms, prepare 3.56s)

@@ -6,6 +6,7 @@ import SceneSettingsDialog, { type SceneSettingsApply } from './SceneSettingsDia
 import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
+import RoadTransferDialog from './RoadTransferDialog.vue'
 import { assetKindLabels, getAssetVersion, useActorAssets, type ActorAssetRecord } from './assetTypes'
 import { addActor, alignActors, bindActorAsset, copyActors, createComposerState, editScene, forkComposer, moveActors, normalizeActor,
   removeActors, selectActors, setActorRoute, setRoad, undo, redo, updateActor, validateComposer, beginLegacyMigration, finishMigration,
@@ -15,13 +16,16 @@ import { loadComposerDocument, saveComposerDocument, saveComposerAsNew } from '.
 import { deriveRoadFriction, loadSavedRoad } from './sceneRoadBinding'
 import type { RoadPreviewData } from './roads'
 import { sceneEntryTarget } from './sceneEntry'
+import { applyComposerRoadTransfer, prepareComposerRoadTransfer, type ComposerRoadTransfer } from './sceneRoadTransfer'
 
 // Treat the root as an object to avoid Vue recursively expanding arbitrary archived JSON in its TypeScript unwrap type.
 const state = reactive<object>(createComposerState()) as ComposerState, catalog = useActorAssets(), exactAssets = shallowRef<ActorAssetRecord[]>([]), roadPreview = shallowRef<RoadPreviewData | null>(null)
 const viewport = ref<InstanceType<typeof SceneViewport>>(), status = ref('选择道路与已登记资产，开始编排真实场景文档。'), error = ref(''), busy = ref(false), resourceBusy = ref(false)
 const settings = ref(false), roadPicker = ref(false), assetPicker = ref(false), openPicker = ref(false), actorDialog = shallowRef<SceneActor | MigrationActorDraft | null>(null), actorError = ref(''), settingsError = ref(''), assetError = ref(''), bindingTarget = ref(''), query = ref(''), objectsCollapsed = ref(false)
 const pendingOpen = shallowRef<{ id: string; versionId?: string } | null>(null), confirmNew = ref(false), confirmRemove = ref(false), saveAsDialog = ref(false), saveAsName = ref(''), showOriginal = ref(false)
+const pendingRoadTransfer = shallowRef<ComposerRoadTransfer | null>(null), transferBusy = ref(false), transferError = ref('')
 const controller = new AbortController(); let resourceController: AbortController | undefined, resourceRevision = 0, closed = false
+let transferController: AbortController | undefined, transferRevision = 0
 const assetMetadata = new Map<string, ActorAssetRecord>(); let previewSha = ''
 const migration = computed(() => state.session.mode === 'migration'), readOnly = computed(() => state.session.readOnly)
 const sceneTitle = computed(() => {
@@ -81,6 +85,29 @@ async function resources(force = false) {
 }
 watch(() => `${state.road?.source === 'opendrive' ? state.road.fileSha256 : state.road?.source ?? ''}|${[...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort().join(',')}`, () => void resources())
 function bindRoad(binding: Awaited<ReturnType<typeof loadSavedRoad>>) { perform(() => migration.value ? setMigrationFields(state, { road: binding.road }) : setRoad(state, binding.road), '道路原件已核验并绑定，可撤销。'); if (!error.value) { roadPreview.value = binding.preview; roadPicker.value = false; viewport.value?.fit() } }
+async function receiveRoadTransfer(incomingScene = false) {
+  try {
+    const offer = await prepareComposerRoadTransfer(state, { incomingScene, signal: controller.signal })
+    if (!closed && offer) { pendingRoadTransfer.value = offer; transferError.value = ''; status.value = '道路制作结果已独立核验，请确认是否绑定到当前场景。' }
+  } catch (e) { if (!closed && !controller.signal.aborted) error.value = failure(e) }
+}
+function cancelRoadTransfer() {
+  transferRevision++; transferController?.abort(); pendingRoadTransfer.value = null; transferError.value = ''
+  if (transferBusy.value) { transferBusy.value = false; busy.value = false }
+}
+async function confirmRoadTransfer() {
+  const offer = pendingRoadTransfer.value
+  if (!offer || busy.value) return
+  const request = transferController = new AbortController(), signal = AbortSignal.any([controller.signal, request.signal]), revision = ++transferRevision
+  transferBusy.value = busy.value = true; transferError.value = ''
+  try {
+    const binding = await applyComposerRoadTransfer(state, offer, signal)
+    if (closed || signal.aborted || revision !== transferRevision) return
+    roadPreview.value = binding.preview; previewSha = offer.sha256; pendingRoadTransfer.value = null
+    status.value = '道路制作结果已再次独立读回并绑定到当前场景，可撤销；对象和其他编辑已保留。'; viewport.value?.fit()
+  } catch (e) { if (!closed && !signal.aborted && revision === transferRevision) transferError.value = failure(e) }
+  finally { if (!closed && revision === transferRevision) transferBusy.value = busy.value = false }
+}
 async function applySettings(value: SceneSettingsApply) {
   const revision = state.revision, sourceRoad = migration.value ? state.session.migrationDraft?.road : state.road; settingsError.value = ''; busy.value = true
   try {
@@ -118,14 +145,14 @@ function keys(event: KeyboardEvent) {
 function beforeUnload(event: BeforeUnloadEvent) { if (state.session.dirty) { event.preventDefault(); event.returnValue = '' } }
 onMounted(() => {
   void catalog.load(); window.addEventListener('keydown', keys); window.addEventListener('beforeunload', beforeUnload)
-  try { const target = sceneEntryTarget(window.location.search); if (target) void open(target) }
-  catch (e) { error.value = failure(e); status.value = '场景链接未打开，未选择替代场景。' }
+  try { const target = sceneEntryTarget(window.location.search); if (target) { void receiveRoadTransfer(true); void open(target) } else void receiveRoadTransfer() }
+  catch (e) { void receiveRoadTransfer(true); error.value = failure(e); status.value = '场景链接未打开，未选择替代场景。' }
 })
-onBeforeUnmount(() => { closed = true; resourceRevision++; controller.abort(); resourceController?.abort(); window.removeEventListener('keydown', keys); window.removeEventListener('beforeunload', beforeUnload) })
+onBeforeUnmount(() => { closed = true; resourceRevision++; transferRevision++; controller.abort(); transferController?.abort(); resourceController?.abort(); window.removeEventListener('keydown', keys); window.removeEventListener('beforeunload', beforeUnload) })
 </script>
 <template>
   <main class="composer" data-testid="scene-composer"><SceneViewport ref="viewport" :actors="renderActors" :assets="exactAssets" :road="roadPreview" :selected-ids="state.selectedIds" :readonly="readOnly||busy" @select="choose" @poses="onPoses" @route="onRoute" @error="error=$event"/>
-    <header class="bar floating"><a href="/">〈 场景编辑</a><div class="scene-name"><h1>{{ sceneTitle }}</h1><span>{{ readOnly?'只读':migration?'待解析副本':state.session.dirty?'有未保存修改':saveLabel }} · {{ rows.length }} 个对象</span></div><nav><button @click="newScene()" :disabled="busy">新建</button><button @click="openPicker=true" :disabled="busy">打开</button><button @click="startSaveAs" :disabled="busy||migration">另存为</button><button @click="settings=true" :disabled="busy">场景与环境</button><a href="/tools" target="_blank" rel="noopener">开源工具 ↗</a><a href="/assets" target="_blank" rel="noopener">资产库 ↗</a><button class="primary" @click="save()" :disabled="readOnly||busy||migration">{{ busy?'处理中…':'保存并读回' }}</button></nav></header>
+    <header class="bar floating"><a href="/">〈 场景编辑</a><div class="scene-name"><h1>{{ sceneTitle }}</h1><span>{{ readOnly?'只读':migration?'待解析副本':state.session.dirty?'有未保存修改':saveLabel }} · {{ rows.length }} 个对象</span></div><nav><button @click="newScene()" :disabled="busy">新建</button><button @click="openPicker=true" :disabled="busy">打开</button><button @click="startSaveAs" :disabled="busy||migration">另存为</button><button @click="settings=true" :disabled="busy">场景与环境</button><a href="/tools" target="_blank" rel="noopener">开源工具 ↗</a><a href="/assets?create=vehicle" target="_blank" rel="noopener">创建车辆 ↗</a><a href="/assets" target="_blank" rel="noopener">资产库 ↗</a><button class="primary" @click="save()" :disabled="readOnly||busy||migration">{{ busy?'处理中…':'保存并读回' }}</button></nav></header>
     <section class="operations floating" aria-label="编排操作"><button @click="roadPicker=true" :disabled="readOnly||busy">{{ state.road?'更换道路':'选择道路' }}</button><button @click="beginAdd" :disabled="readOnly||busy||migration">添加对象</button><span class="separator"/><button @click="perform(()=>undo(state))" :disabled="readOnly||busy||!state.undo.length" title="Ctrl+Z">撤销</button><button @click="perform(()=>redo(state))" :disabled="readOnly||busy||!state.redo.length" title="Ctrl+Y">重做</button><span class="separator"/><button @click="perform(()=>copyActors(state,state.selectedIds))" :disabled="readOnly||busy||migration||!state.selectedIds.length">复制</button><button @click="confirmRemove=true" :disabled="readOnly||busy||migration||!state.selectedIds.length">删除</button><button @click="perform(()=>alignActors(state,'x'))" :disabled="readOnly||busy||migration||state.selectedIds.length<2">东向对齐</button><button @click="perform(()=>alignActors(state,'y'))" :disabled="readOnly||busy||migration||state.selectedIds.length<2">北向对齐</button><button @click="check">校验</button></section>
     <aside class="objects floating" :class="{collapsed:objectsCollapsed}"><div class="objects-head"><button @click="objectsCollapsed=!objectsCollapsed" :aria-expanded="!objectsCollapsed">{{ objectsCollapsed?'展开对象':'场景对象' }}<span>{{ rows.length }}</span></button><span v-if="!objectsCollapsed">已选 {{ state.selectedIds.length }}</span></div><template v-if="!objectsCollapsed"><input v-model="query" aria-label="搜索场景对象" placeholder="搜索对象名称"/><div class="object-list"><p v-if="!filtered.length" class="empty">{{ rows.length?'没有匹配对象':'选择已登记资产添加对象，未生成占位模型。' }}</p><button v-for="actor in filtered" :key="actor.id" class="object-row" :class="{selected:state.selectedIds.includes(actor.id)}" @click="chooseRow(actor.id,$event)" @dblclick="choose([actor.id]);editSelected()"><strong>{{ actor.name||'名称待补充' }}</strong><small>{{ roles[actor.role] }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本未绑定' }}</small><span v-if="!exactAssets.some(asset=>asset.assetId===actor.assetId&&asset.version===actor.assetVersion&&ready(asset))" class="unavailable">{{ resourceBusy?'核验中':'原件或坐标待处理' }}</span><span v-if="migration&&'behaviorsResolved' in actor&&!actor.behaviorsResolved" class="unavailable">原行为待复核</span></button></div><div v-if="selected" class="selected-actions"><button @click="editSelected">{{ readOnly?'查看对象':'编辑对象' }}</button><button @click="beginBinding" :disabled="readOnly||busy">{{ migration?'明确绑定资产':'换绑资产版本' }}</button><button @click="viewport?.focus()">聚焦</button><button v-if="migration" @click="perform(()=>setMigrationActor(state,selected!.id,{behaviorsResolved:true}),'已明确复核当前对象的动作与触发。')">确认行为已复核</button></div></template></aside>
     <section v-if="readOnly||migration" class="readonly-note floating"><b>{{ migration?'旧档案解析副本':state.session.mode==='history'?'历史版本只读':state.session.mode==='legacy'?'旧场景档案只读':'原生场景原件只读' }}</b><span>{{ migration?'逐对象明确绑定版本、复核行为；补道路、环境与时长后形成新场景。':'原始快照保持不变；编辑需另存为新场景。' }}</span><button @click="showOriginal=true">原始档案与待处理项</button><button v-if="state.session.mode==='legacy'" @click="perform(()=>beginLegacyMigration(state),'已建立待解析副本，未改写原始档案。')">建立解析副本</button><button v-if="migration" class="primary" @click="perform(()=>finishMigration(state),'解析完成，已成为新的制作场景；请保存并读回。')">完成解析为新场景</button></section>
@@ -135,6 +162,7 @@ onBeforeUnmount(() => { closed = true; resourceRevision++; controller.abort(); r
     <SceneRoadPicker v-if="roadPicker" @close="roadPicker=false" @bind="bindRoad"/>
     <AssetSelectionDialog v-if="assetPicker" :assets="catalog.assets.value" :title="bindingTarget?'显式绑定资产版本':'添加场景对象'" :role="bindingTarget?selected?.role:undefined" :loading="catalog.loading.value" :error="assetError||catalog.error.value" @close="assetPicker=false" @refresh="catalog.load()" @choose="useAsset"/>
     <OpenSceneDialog v-if="openPicker" @close="openPicker=false" @open="open"/>
+    <RoadTransferDialog v-if="pendingRoadTransfer" :offer="pendingRoadTransfer" :busy="transferBusy" :error="transferError" @close="cancelRoadTransfer" @confirm="confirmRoadTransfer"/>
     <div v-if="pendingOpen||confirmNew||confirmRemove||saveAsDialog||showOriginal" class="scrim" @keydown.esc="pendingOpen=null;confirmNew=false;confirmRemove=false;saveAsDialog=false;showOriginal=false"><section class="small-dialog floating" :class="{original:showOriginal}" role="dialog" aria-modal="true"><template v-if="pendingOpen||confirmNew"><h2>当前有未保存修改</h2><p>打开或新建会放弃当前编辑内容。当前内容尚未写回主平台。</p><div class="dialog-actions"><button @click="pendingOpen=null;confirmNew=false">继续编辑</button><button class="danger" @click="pendingOpen?open(pendingOpen,true):newScene(true)">放弃并继续</button></div></template><template v-else-if="confirmRemove"><h2>删除所选对象</h2><p>将删除 {{ state.selectedIds.length }} 个所选对象。主车和仍被其他动作引用的对象会由模型保护，失败不会局部删除。</p><div class="dialog-actions"><button @click="confirmRemove=false">取消</button><button class="danger" @click="perform(()=>removeActors(state,state.selectedIds),'所选对象已删除，可撤销。');confirmRemove=false">删除</button></div></template><template v-else-if="saveAsDialog"><h2>另存为新场景</h2><p>主平台生成新的场景身份；当前版本和历史档案保持不变。</p><label>新场景名称<input v-model="saveAsName" maxlength="256"/></label><p v-if="['legacy','native'].includes(state.session.mode)" class="warning">此档案尚未完成逐项解析，不能直接另存为完整制作场景。</p><div class="dialog-actions"><button @click="saveAsDialog=false">取消</button><button class="primary" @click="confirmSaveAs" :disabled="busy||!saveAsName.trim()||['legacy','native'].includes(state.session.mode)">另存并读回</button></div></template><template v-else><h2>原始档案与待处理项</h2><p v-for="(warning,index) in state.session.warnings" :key="index" class="warning">{{ warning }}</p><pre>{{ JSON.stringify(state.session.originalSnapshot,null,2) }}</pre><div class="dialog-actions"><button @click="showOriginal=false">关闭</button></div></template></section></div>
   </main>
 </template>

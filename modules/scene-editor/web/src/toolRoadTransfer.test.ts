@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { consumeRoadForComposer, MAX_ROAD_TRANSFER_BYTES, roadDigest, roadPlacement, storeRoadForComposer, verifyRoadArtifact } from './toolRoadTransfer'
+import { consumeRoadForComposer, MAX_ROAD_TRANSFER_BYTES, MAX_ROAD_TRANSFER_AGE_MS, roadDigest, roadPlacement, storeRoadForComposer, verifyRoadArtifact } from './toolRoadTransfer'
 import type { RoadArtifact } from './roads'
 
 function memory() {
@@ -50,5 +50,18 @@ describe('roadgen 到编排画布的临时道路交接', () => {
     const input = await artifact()
     expect(roadPlacement(input.preview)).toEqual({ x: 0, y: -1.75, z: 0, yawDeg: 0 })
     expect(roadPlacement(null)).toBeNull()
+  })
+  it('过期、未来及缺少时间的旧会话均一次清除，不能在后续入口复活', async () => {
+    const input = await artifact(), storage = memory(), createdAt = 1000
+    for (const now of [createdAt - 1, createdAt + MAX_ROAD_TRANSFER_AGE_MS + 1]) {
+      await storeRoadForComposer(input, storage, createdAt)
+      await expect(consumeRoadForComposer(storage, now)).rejects.toThrow('过期或时间无效')
+      expect(storage.entries.size).toBe(0)
+    }
+    await storeRoadForComposer(input, storage, createdAt)
+    const key = [...storage.entries.keys()][0], legacy = JSON.parse(storage.getItem(key)!)
+    delete legacy.createdAt; storage.setItem(key, JSON.stringify(legacy))
+    await expect(consumeRoadForComposer(storage, createdAt)).rejects.toThrow('过期或时间无效')
+    expect(storage.entries.size).toBe(0)
   })
 })

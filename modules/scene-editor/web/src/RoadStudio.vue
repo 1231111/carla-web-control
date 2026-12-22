@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { consumeRoadForComposer, storeRoadForComposer } from './toolRoadTransfer'
+import { discardRoadForComposer, storeRoadForComposer } from './toolRoadTransfer'
 import RoadViewport from './RoadViewport.vue'
 import { resizeFromHandle, useRoadDraft } from './roads'
 
@@ -53,9 +53,10 @@ async function compose() {
   if (!target || !usable.value || transferring.value) return
   transferring.value = true; error.value = ''
   try {
+    if (!target.storageVerified) throw new Error('请先保存主平台原件，逐字节读回确认后再用于场景编排')
     await storeRoadForComposer(target)
     if (artifact.value !== target || !usable.value) {
-      await consumeRoadForComposer()
+      discardRoadForComposer()
       throw new Error('道路参数已变化，请使用当前已校验的产物')
     }
     await router.push('/compose')

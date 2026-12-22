@@ -2,7 +2,8 @@ import type { RoadArtifact, RoadPreviewData, XY } from './roads'
 
 const KEY = 'aw-hil.road-to-composer/1'
 export const MAX_ROAD_TRANSFER_BYTES = 4 * 1024 * 1024
-type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
+export const MAX_ROAD_TRANSFER_AGE_MS = 30 * 60 * 1000
+export type SessionStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 const encoder = new TextEncoder()
 
 function requireRoad(condition: unknown, detail: string): asserts condition {
@@ -60,8 +61,9 @@ export async function verifyRoadArtifact(value: unknown): Promise<RoadArtifact> 
   return artifact
 }
 
-export async function storeRoadForComposer(artifact: RoadArtifact, storage: SessionStore = sessionStorage) {
-  const value = { format: KEY, artifact }
+export async function storeRoadForComposer(artifact: RoadArtifact, storage: SessionStore = sessionStorage, now = Date.now()) {
+  requireRoad(Number.isSafeInteger(now) && now >= 0, '道路交接时间无效')
+  const value = { format: KEY, createdAt: now, artifact }
   const raw = JSON.stringify(value)
   requireRoad(encoder.encode(raw).length <= MAX_ROAD_TRANSFER_BYTES, '道路预览超过临时交接上限，请缩小路网')
   await verifyRoadArtifact(artifact)
@@ -69,14 +71,23 @@ export async function storeRoadForComposer(artifact: RoadArtifact, storage: Sess
   catch { throw new Error('浏览器临时空间不足，未打开新的编排画布') }
 }
 
-export async function consumeRoadForComposer(storage: SessionStore = sessionStorage): Promise<RoadArtifact | null> {
+export function discardRoadForComposer(storage: SessionStore = sessionStorage): boolean {
+  const exists = storage.getItem(KEY) !== null
+  storage.removeItem(KEY)
+  return exists
+}
+
+export async function consumeRoadForComposer(storage: SessionStore = sessionStorage, now = Date.now()): Promise<RoadArtifact | null> {
   const raw = storage.getItem(KEY)
   if (raw === null) return null
   storage.removeItem(KEY)
   requireRoad(encoder.encode(raw).length <= MAX_ROAD_TRANSFER_BYTES, '临时道路交接超过上限')
-  let value: { format?: unknown; artifact?: unknown }
+  let value: { format?: unknown; createdAt?: unknown; artifact?: unknown }
   try { value = JSON.parse(raw) } catch { throw new Error('临时道路交接数据已损坏') }
   requireRoad(value?.format === KEY, '不支持的道路交接版本')
+  requireRoad(typeof value.createdAt === 'number' && Number.isSafeInteger(value.createdAt)
+    && Number.isSafeInteger(now) && value.createdAt >= 0 && value.createdAt <= now
+    && now - value.createdAt <= MAX_ROAD_TRANSFER_AGE_MS, '道路交接已过期或时间无效，请从道路制作页重新交接')
   return verifyRoadArtifact(value.artifact)
 }
 

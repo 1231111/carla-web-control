@@ -1,0 +1,1050 @@
+{
+  "format": "aw-hil.scene-editor.merge-packages/1",
+  "sourceRoot": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222",
+  "productionAccepted": false,
+  "commands": [
+    {
+      "name": "source-pack",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "pack-source",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source.zip"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 1.72,
+      "log": "packages/source-pack.log"
+    },
+    {
+      "name": "runtime-pack",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "pack-runtime",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime.zip"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 1.859,
+      "log": "packages/runtime-pack.log"
+    },
+    {
+      "name": "source-zip-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source.zip",
+        "--sha256",
+        "bde156bebf13661913b04c04e9f4c19089b92a14bac8faa805fea8dd26a503c9"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.505,
+      "log": "packages/source-zip-verify.log"
+    },
+    {
+      "name": "source-extract",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "extract",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source.zip",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source",
+        "--sha256",
+        "bde156bebf13661913b04c04e9f4c19089b92a14bac8faa805fea8dd26a503c9"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 3.71,
+      "log": "packages/source-extract.log"
+    },
+    {
+      "name": "source-tree-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source",
+        "--sha256",
+        "fe7c94f30d27342696abe91a804e0dde285754d44e30c3becf7d9f9c62201e08"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.513,
+      "log": "packages/source-tree-verify.log"
+    },
+    {
+      "name": "runtime-zip-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime.zip",
+        "--sha256",
+        "eedef39d9294fe16b0219487b48793ca92bb91b41260841fb0822ad83e1facb1"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.536,
+      "log": "packages/runtime-zip-verify.log"
+    },
+    {
+      "name": "runtime-extract",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "extract",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime.zip",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+        "--sha256",
+        "eedef39d9294fe16b0219487b48793ca92bb91b41260841fb0822ad83e1facb1"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 2.802,
+      "log": "packages/runtime-extract.log"
+    },
+    {
+      "name": "runtime-tree-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+        "--sha256",
+        "3d27ab2fb0ba06211324bf0a1d500d62fcafeed830a438bd8fee0291a51d8c4a"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.527,
+      "log": "packages/runtime-tree-verify.log"
+    },
+    {
+      "name": "runtime-clean-install",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime\\tools\\editor.py",
+        "install"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+      "exitCode": 0,
+      "durationS": 75.84,
+      "log": "packages/runtime-clean-install.log"
+    },
+    {
+      "name": "runtime-postinstall-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+        "--sha256",
+        "3d27ab2fb0ba06211324bf0a1d500d62fcafeed830a438bd8fee0291a51d8c4a"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.531,
+      "log": "packages/runtime-postinstall-verify.log"
+    },
+    {
+      "name": "source-clean-install",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source\\tools\\editor.py",
+        "install",
+        "--dev"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source",
+      "exitCode": 0,
+      "durationS": 121.039,
+      "log": "packages/source-clean-install.log"
+    },
+    {
+      "name": "source-typecheck",
+      "command": [
+        "C:/Program Files/nodejs/npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source\\web",
+      "exitCode": 0,
+      "durationS": 13.585,
+      "log": "packages/source-typecheck.log"
+    },
+    {
+      "name": "source-build",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source\\tools\\editor.py",
+        "build"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source",
+      "exitCode": 0,
+      "durationS": 25.826,
+      "log": "packages/source-build.log"
+    },
+    {
+      "name": "source-web-tests",
+      "command": [
+        "C:/Program Files/nodejs/npm.cmd",
+        "test"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source\\web",
+      "exitCode": 0,
+      "durationS": 7.132,
+      "log": "packages/source-web-tests.log"
+    },
+    {
+      "name": "source-api-tests",
+      "command": [
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source\\.venv\\Scripts\\python.exe",
+        "-B",
+        "-m",
+        "pytest",
+        "-ra",
+        "-p",
+        "no:cacheprovider",
+        ".",
+        "../tests"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source\\api",
+      "exitCode": 0,
+      "durationS": 49.592,
+      "log": "packages/source-api-tests.log"
+    },
+    {
+      "name": "source-postinstall-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source",
+        "--sha256",
+        "fe7c94f30d27342696abe91a804e0dde285754d44e30c3becf7d9f9c62201e08"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.542,
+      "log": "packages/source-postinstall-verify.log"
+    },
+    {
+      "name": "s5-extract",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-editor.py",
+        "extract",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\pkg-s5-261222T022201\\s5-runtime.zip",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime",
+        "--sha256",
+        "fd4e204bbb392ac83e503b817bea78d19186330ceb26185fba79499d1c0c13d0"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 2.849,
+      "log": "packages/s5-extract.log"
+    },
+    {
+      "name": "s5-clean-install",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime\\tools\\editor.py",
+        "install"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime",
+      "exitCode": 0,
+      "durationS": 70.103,
+      "log": "packages/s5-clean-install.log"
+    },
+    {
+      "name": "s5-initial-activate",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime\\tools\\editor.py",
+        "activate",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime",
+        "--state",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\state"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.549,
+      "log": "packages/s5-initial-activate.log"
+    },
+    {
+      "name": "merged-upgrade-activate",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime\\tools\\editor.py",
+        "activate",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+        "--state",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\state"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.568,
+      "log": "packages/merged-upgrade-activate.log"
+    },
+    {
+      "name": "s5-rollback",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime\\tools\\editor.py",
+        "rollback",
+        "--state",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\state"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.529,
+      "log": "packages/s5-rollback.log"
+    },
+    {
+      "name": "merged-final-activate",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime\\tools\\editor.py",
+        "activate",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+        "--state",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\state"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "durationS": 0.535,
+      "log": "packages/merged-final-activate.log"
+    },
+    {
+      "name": "final-source-pack",
+      "exitCode": 0,
+      "log": "packages/final-source-pack.log",
+      "reusedVerifiedOutput": true
+    },
+    {
+      "name": "final-source-zip-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source.zip",
+        "--sha256",
+        "e9a2279119bbe44d13dc8b97e6a8e190da422730603994178abf523b9968dfc6"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "log": "packages/final-source-zip-verify.log"
+    },
+    {
+      "name": "final-source-extract-tree-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source",
+        "--sha256",
+        "33058c34e0effee3460cf0e8a64bc207a002c3c91f8e66b5a638c739d062335b"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "log": "packages/final-source-extract-tree-verify.log"
+    },
+    {
+      "name": "final-source-typecheck",
+      "command": [
+        "C:/Program Files/nodejs/npm.cmd",
+        "run",
+        "typecheck"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source\\web",
+      "exitCode": 0,
+      "log": "packages/final-source-typecheck.log"
+    },
+    {
+      "name": "final-source-transfer-tests",
+      "command": [
+        "C:/Program Files/nodejs/npm.cmd",
+        "test",
+        "--",
+        "src/sceneRoadTransfer.test.ts"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source\\web",
+      "exitCode": 0,
+      "log": "packages/final-source-transfer-tests.log"
+    },
+    {
+      "name": "final-source-tree-verify",
+      "command": [
+        "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\.venv\\Scripts\\python.exe",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor\\tools\\editor.py",
+        "verify",
+        "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source",
+        "--sha256",
+        "33058c34e0effee3460cf0e8a64bc207a002c3c91f8e66b5a638c739d062335b"
+      ],
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\merge-best-20261222\\modules\\scene-editor",
+      "exitCode": 0,
+      "log": "packages/final-source-tree-verify.log"
+    }
+  ],
+  "phases": [
+    {
+      "name": "s5-initial",
+      "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime",
+      "manifestSha256": "6a04ea90bfdd3edb03ff51ee6489e1ec4e32231a11b850bef8bd658988228460",
+      "pid": 25640,
+      "port": 59147,
+      "requests": [
+        {
+          "path": "/health",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 82,
+          "sha256": "3bfd5dfc85d0dbff14d7b43b2429e66b2ee87a74df965350390b4cd24cfe1861",
+          "json": {
+            "status": "ok",
+            "contract": "aw-hil.scene-editor/1",
+            "upstream": "http://127.0.0.1:9"
+          }
+        },
+        {
+          "path": "/compose",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 357,
+          "sha256": "f148f3d0396f96a0d64f87a4ecd76ab6080c7ba607b5f573bd9289086b3eeda3",
+          "json": null
+        },
+        {
+          "path": "/tools",
+          "status": 404,
+          "bytes": 22,
+          "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d"
+        },
+        {
+          "path": "/api/v1/scene-editor/tools",
+          "status": 404,
+          "bytes": 22,
+          "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d"
+        },
+        {
+          "path": "/api/v1/scene-editor/contract",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 2188,
+          "sha256": "1a97ac7c826c3291d77653d5efdbe928af9e9bacc3934b12f94ecf933e04773e",
+          "json": {
+            "contract": "aw-hil.scene-editor/1",
+            "scenarioSource": "platform-api",
+            "pipeline": "aw-hil.scene-pipeline/1",
+            "route": [
+              {
+                "stage": "edit",
+                "tool": "自研网页画布",
+                "license": "自有",
+                "output": "参与者位姿/速度 + 地图/天气/时长",
+                "status": "implemented",
+                "note": "独立模块画布编辑，可保存场景库"
+              },
+              {
+                "stage": "generate",
+                "tool": "scenariogeneration",
+                "license": "MPL-2.0",
+                "output": "OpenSCENARIO 1.0 .xosc",
+                "status": "implemented",
+                "note": "锁定 1.0 子集，子集外元素拦截报错"
+              },
+              {
+                "stage": "validate",
+                "tool": "esmini",
+                "license": "MPL-2.0",
+                "output": "storyboard 校验结论",
+                "status": "env-gated",
+                "note": "配置 ESMINI_BIN 后真校验，未配置明确未接入"
+              },
+              {
+                "stage": "execute",
+                "tool": "CARLA ScenarioRunner",
+                "license": "MIT",
+                "output": "CARLA 内执行与判定",
+                "status": "env-gated",
+                "note": "配置 SCENARIO_RUNNER_CMD 后真执行；CARLA 1.0 用 ue58-dev 分支"
+              },
+              {
+                "stage": "road-edit",
+                "tool": "自研参数化模板（直路/弯路/十字路口）",
+                "license": "自有",
+                "output": "OpenDRIVE 1.6 .xodr",
+                "status": "implemented",
+                "note": "一期模板生成+离线校验；CARLA 真机加载未验，左转连接路二期"
+              }
+            ],
+            "routes": [
+              "/api/v1/scenarios",
+              "/api/v1/scenarios/{id}",
+              "/api/v1/scenarios/{id}/versions",
+              "/api/v1/scene-pipeline/export-xosc",
+              "/api/v1/scene-pipeline/validate-xosc",
+              "/api/v1/scene-pipeline/execute-xosc",
+              "/api/v1/scene-pipeline/validate-xodr",
+              "/api/v1/scene-pipeline/road-templates",
+              "/api/v1/scene-pipeline/generate-road",
+              "/api/v1/scene-editor/roads/templates",
+              "/api/v1/scene-editor/roads/generate",
+              "/api/v1/scene-editor/roads/import",
+              "/api/v1/scene-editor/roads/store",
+              "/api/v1/scene-editor/roads/export",
+              "/api/v1/scene-editor/roads/library",
+              "/api/v1/scene-editor/roads/bound/{sha256}",
+              "/api/v1/scene-editor/roads/derive-friction",
+              "/api/v1/scene-editor/assets",
+              "/api/v1/scene-editor/assets/files",
+              "/api/v1/scene-editor/assets/files/{sha256}",
+              "/api/v1/scene-editor/assets/bundles",
+              "/api/v1/scene-editor/assets/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+              "/api/v1/scene-editor/blender/profiles",
+              "/api/v1/scene-editor/blender/process"
+            ]
+          }
+        }
+      ],
+      "passed": true,
+      "exitCode": 1,
+      "stopped": true,
+      "serverLog": "packages/s5-initial-server.log"
+    },
+    {
+      "name": "merged-upgrade",
+      "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+      "manifestSha256": "3d27ab2fb0ba06211324bf0a1d500d62fcafeed830a438bd8fee0291a51d8c4a",
+      "pid": 16716,
+      "port": 51039,
+      "requests": [
+        {
+          "path": "/health",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 82,
+          "sha256": "3bfd5dfc85d0dbff14d7b43b2429e66b2ee87a74df965350390b4cd24cfe1861",
+          "json": {
+            "status": "ok",
+            "contract": "aw-hil.scene-editor/1",
+            "upstream": "http://127.0.0.1:9"
+          }
+        },
+        {
+          "path": "/compose",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 357,
+          "sha256": "70f279fce97ba57b7a57742bdeebafd8d586c19684672fb6aeefd31733e53837",
+          "json": null
+        },
+        {
+          "path": "/tools",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 357,
+          "sha256": "70f279fce97ba57b7a57742bdeebafd8d586c19684672fb6aeefd31733e53837",
+          "json": null
+        },
+        {
+          "path": "/api/v1/scene-editor/tools",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 756,
+          "sha256": "82abd3912d54f0a5c1cfdfb45597d2f53bd0f55bfd8637c613b03bf5e3cc98f2",
+          "json": {
+            "code": 0,
+            "message": "成功",
+            "data": {
+              "tools": [
+                {
+                  "id": "roadgen",
+                  "name": "roadgen",
+                  "version": "0.47.3-dev.3",
+                  "license": "Apache-2.0",
+                  "status": "ready",
+                  "detail": "工具、Pyodide 与 ASAM 校验文件摘要已核验"
+                },
+                {
+                  "id": "blender",
+                  "name": "Blender",
+                  "version": "4.5.18",
+                  "license": "GPL-3.0-or-later",
+                  "status": "ready",
+                  "detail": "工具摘要及版本已核验；车辆、行人和灯使用已审核配置制作完整候选包"
+                },
+                {
+                  "id": "scenariogeneration",
+                  "name": "scenariogeneration",
+                  "version": "0.16.7",
+                  "license": "MPL-2.0",
+                  "status": "ready",
+                  "detail": "标准文件生成库已安装，当前导出范围以接口契约为准"
+                },
+                {
+                  "id": "esmini",
+                  "name": "esmini",
+                  "version": null,
+                  "license": "MPL-2.0",
+                  "status": "not-configured",
+                  "detail": "未配置离线标准场景校验器"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "path": "/api/v1/scene-editor/contract",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 2533,
+          "sha256": "817bf6b8542d1141851cd8608dd912c7cff4b0bc0d7cbcefbe12238bd5900fa5",
+          "json": {
+            "contract": "aw-hil.scene-editor/1",
+            "scenarioSource": "platform-api",
+            "pipeline": "aw-hil.scene-pipeline/1",
+            "route": [
+              {
+                "stage": "edit",
+                "tool": "自研网页画布",
+                "license": "自有",
+                "output": "参与者位姿/速度 + 地图/天气/时长",
+                "status": "implemented",
+                "note": "独立模块画布编辑，可保存场景库"
+              },
+              {
+                "stage": "generate",
+                "tool": "scenariogeneration",
+                "license": "MPL-2.0",
+                "output": "OpenSCENARIO 1.0 .xosc",
+                "status": "implemented",
+                "note": "锁定 1.0 子集，子集外元素拦截报错"
+              },
+              {
+                "stage": "validate",
+                "tool": "esmini",
+                "license": "MPL-2.0",
+                "output": "storyboard 校验结论",
+                "status": "env-gated",
+                "note": "配置 ESMINI_BIN 后真校验，未配置明确未接入"
+              },
+              {
+                "stage": "execute",
+                "tool": "CARLA ScenarioRunner",
+                "license": "MIT",
+                "output": "CARLA 内执行与判定",
+                "status": "env-gated",
+                "note": "配置 SCENARIO_RUNNER_CMD 后真执行；CARLA 1.0 用 ue58-dev 分支"
+              },
+              {
+                "stage": "road-edit",
+                "tool": "自研参数化模板（直路/弯路/十字路口）",
+                "license": "自有",
+                "output": "OpenDRIVE 1.6 .xodr",
+                "status": "implemented",
+                "note": "一期模板生成+离线校验；CARLA 真机加载未验，左转连接路二期"
+              }
+            ],
+            "routes": [
+              "/api/v1/scenarios",
+              "/api/v1/scenarios/{id}",
+              "/api/v1/scenarios/{id}/versions",
+              "/api/v1/scene-pipeline/export-xosc",
+              "/api/v1/scene-pipeline/validate-xosc",
+              "/api/v1/scene-pipeline/execute-xosc",
+              "/api/v1/scene-pipeline/validate-xodr",
+              "/api/v1/scene-pipeline/road-templates",
+              "/api/v1/scene-pipeline/generate-road",
+              "/api/v1/scene-editor/roads/templates",
+              "/api/v1/scene-editor/roads/generate",
+              "/api/v1/scene-editor/roads/import",
+              "/api/v1/scene-editor/roads/store",
+              "/api/v1/scene-editor/roads/export",
+              "/api/v1/scene-editor/roads/library",
+              "/api/v1/scene-editor/roads/bound/{sha256}",
+              "/api/v1/scene-editor/roads/derive-friction",
+              "/api/v1/scene-editor/assets",
+              "/api/v1/scene-editor/assets/files",
+              "/api/v1/scene-editor/assets/files/{sha256}",
+              "/api/v1/scene-editor/assets/bundles",
+              "/api/v1/scene-editor/assets/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+              "/api/v1/scene-editor/blender/profiles",
+              "/api/v1/scene-editor/blender/process",
+              "/api/v1/scene-export/contract",
+              "/api/v1/scene-export/validate",
+              "/api/v1/scene-export/bundle",
+              "/api/v1/scene-export/esmini",
+              "/api/v1/scene-import/contract",
+              "/api/v1/scene-import/validate",
+              "/api/v1/scene-editor/vehicle-dynamics",
+              "/api/v1/scene-editor/vehicle-dynamics/capabilities",
+              "/api/v1/scene-editor/vehicle-dynamics/{id}/versions/{version}"
+            ]
+          }
+        }
+      ],
+      "passed": true,
+      "exitCode": 1,
+      "stopped": true,
+      "serverLog": "packages/merged-upgrade-server.log"
+    },
+    {
+      "name": "s5-rollback",
+      "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime",
+      "manifestSha256": "6a04ea90bfdd3edb03ff51ee6489e1ec4e32231a11b850bef8bd658988228460",
+      "pid": 18300,
+      "port": 51066,
+      "requests": [
+        {
+          "path": "/health",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 82,
+          "sha256": "3bfd5dfc85d0dbff14d7b43b2429e66b2ee87a74df965350390b4cd24cfe1861",
+          "json": {
+            "status": "ok",
+            "contract": "aw-hil.scene-editor/1",
+            "upstream": "http://127.0.0.1:9"
+          }
+        },
+        {
+          "path": "/compose",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 357,
+          "sha256": "f148f3d0396f96a0d64f87a4ecd76ab6080c7ba607b5f573bd9289086b3eeda3",
+          "json": null
+        },
+        {
+          "path": "/tools",
+          "status": 404,
+          "bytes": 22,
+          "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d"
+        },
+        {
+          "path": "/api/v1/scene-editor/tools",
+          "status": 404,
+          "bytes": 22,
+          "sha256": "37ec4665a8102d115ffd1ac20dae94c98b4dac64b0c1a68228aa2a531caeb35d"
+        },
+        {
+          "path": "/api/v1/scene-editor/contract",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 2188,
+          "sha256": "1a97ac7c826c3291d77653d5efdbe928af9e9bacc3934b12f94ecf933e04773e",
+          "json": {
+            "contract": "aw-hil.scene-editor/1",
+            "scenarioSource": "platform-api",
+            "pipeline": "aw-hil.scene-pipeline/1",
+            "route": [
+              {
+                "stage": "edit",
+                "tool": "自研网页画布",
+                "license": "自有",
+                "output": "参与者位姿/速度 + 地图/天气/时长",
+                "status": "implemented",
+                "note": "独立模块画布编辑，可保存场景库"
+              },
+              {
+                "stage": "generate",
+                "tool": "scenariogeneration",
+                "license": "MPL-2.0",
+                "output": "OpenSCENARIO 1.0 .xosc",
+                "status": "implemented",
+                "note": "锁定 1.0 子集，子集外元素拦截报错"
+              },
+              {
+                "stage": "validate",
+                "tool": "esmini",
+                "license": "MPL-2.0",
+                "output": "storyboard 校验结论",
+                "status": "env-gated",
+                "note": "配置 ESMINI_BIN 后真校验，未配置明确未接入"
+              },
+              {
+                "stage": "execute",
+                "tool": "CARLA ScenarioRunner",
+                "license": "MIT",
+                "output": "CARLA 内执行与判定",
+                "status": "env-gated",
+                "note": "配置 SCENARIO_RUNNER_CMD 后真执行；CARLA 1.0 用 ue58-dev 分支"
+              },
+              {
+                "stage": "road-edit",
+                "tool": "自研参数化模板（直路/弯路/十字路口）",
+                "license": "自有",
+                "output": "OpenDRIVE 1.6 .xodr",
+                "status": "implemented",
+                "note": "一期模板生成+离线校验；CARLA 真机加载未验，左转连接路二期"
+              }
+            ],
+            "routes": [
+              "/api/v1/scenarios",
+              "/api/v1/scenarios/{id}",
+              "/api/v1/scenarios/{id}/versions",
+              "/api/v1/scene-pipeline/export-xosc",
+              "/api/v1/scene-pipeline/validate-xosc",
+              "/api/v1/scene-pipeline/execute-xosc",
+              "/api/v1/scene-pipeline/validate-xodr",
+              "/api/v1/scene-pipeline/road-templates",
+              "/api/v1/scene-pipeline/generate-road",
+              "/api/v1/scene-editor/roads/templates",
+              "/api/v1/scene-editor/roads/generate",
+              "/api/v1/scene-editor/roads/import",
+              "/api/v1/scene-editor/roads/store",
+              "/api/v1/scene-editor/roads/export",
+              "/api/v1/scene-editor/roads/library",
+              "/api/v1/scene-editor/roads/bound/{sha256}",
+              "/api/v1/scene-editor/roads/derive-friction",
+              "/api/v1/scene-editor/assets",
+              "/api/v1/scene-editor/assets/files",
+              "/api/v1/scene-editor/assets/files/{sha256}",
+              "/api/v1/scene-editor/assets/bundles",
+              "/api/v1/scene-editor/assets/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+              "/api/v1/scene-editor/blender/profiles",
+              "/api/v1/scene-editor/blender/process"
+            ]
+          }
+        }
+      ],
+      "passed": true,
+      "exitCode": 1,
+      "stopped": true,
+      "serverLog": "packages/s5-rollback-server.log"
+    },
+    {
+      "name": "merged-final",
+      "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+      "manifestSha256": "3d27ab2fb0ba06211324bf0a1d500d62fcafeed830a438bd8fee0291a51d8c4a",
+      "pid": 29472,
+      "port": 56521,
+      "requests": [
+        {
+          "path": "/health",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 82,
+          "sha256": "3bfd5dfc85d0dbff14d7b43b2429e66b2ee87a74df965350390b4cd24cfe1861",
+          "json": {
+            "status": "ok",
+            "contract": "aw-hil.scene-editor/1",
+            "upstream": "http://127.0.0.1:9"
+          }
+        },
+        {
+          "path": "/compose",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 357,
+          "sha256": "70f279fce97ba57b7a57742bdeebafd8d586c19684672fb6aeefd31733e53837",
+          "json": null
+        },
+        {
+          "path": "/tools",
+          "status": 200,
+          "contentType": "text/html; charset=utf-8",
+          "bytes": 357,
+          "sha256": "70f279fce97ba57b7a57742bdeebafd8d586c19684672fb6aeefd31733e53837",
+          "json": null
+        },
+        {
+          "path": "/api/v1/scene-editor/tools",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 756,
+          "sha256": "82abd3912d54f0a5c1cfdfb45597d2f53bd0f55bfd8637c613b03bf5e3cc98f2",
+          "json": {
+            "code": 0,
+            "message": "成功",
+            "data": {
+              "tools": [
+                {
+                  "id": "roadgen",
+                  "name": "roadgen",
+                  "version": "0.47.3-dev.3",
+                  "license": "Apache-2.0",
+                  "status": "ready",
+                  "detail": "工具、Pyodide 与 ASAM 校验文件摘要已核验"
+                },
+                {
+                  "id": "blender",
+                  "name": "Blender",
+                  "version": "4.5.18",
+                  "license": "GPL-3.0-or-later",
+                  "status": "ready",
+                  "detail": "工具摘要及版本已核验；车辆、行人和灯使用已审核配置制作完整候选包"
+                },
+                {
+                  "id": "scenariogeneration",
+                  "name": "scenariogeneration",
+                  "version": "0.16.7",
+                  "license": "MPL-2.0",
+                  "status": "ready",
+                  "detail": "标准文件生成库已安装，当前导出范围以接口契约为准"
+                },
+                {
+                  "id": "esmini",
+                  "name": "esmini",
+                  "version": null,
+                  "license": "MPL-2.0",
+                  "status": "not-configured",
+                  "detail": "未配置离线标准场景校验器"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "path": "/api/v1/scene-editor/contract",
+          "status": 200,
+          "contentType": "application/json",
+          "bytes": 2533,
+          "sha256": "817bf6b8542d1141851cd8608dd912c7cff4b0bc0d7cbcefbe12238bd5900fa5",
+          "json": {
+            "contract": "aw-hil.scene-editor/1",
+            "scenarioSource": "platform-api",
+            "pipeline": "aw-hil.scene-pipeline/1",
+            "route": [
+              {
+                "stage": "edit",
+                "tool": "自研网页画布",
+                "license": "自有",
+                "output": "参与者位姿/速度 + 地图/天气/时长",
+                "status": "implemented",
+                "note": "独立模块画布编辑，可保存场景库"
+              },
+              {
+                "stage": "generate",
+                "tool": "scenariogeneration",
+                "license": "MPL-2.0",
+                "output": "OpenSCENARIO 1.0 .xosc",
+                "status": "implemented",
+                "note": "锁定 1.0 子集，子集外元素拦截报错"
+              },
+              {
+                "stage": "validate",
+                "tool": "esmini",
+                "license": "MPL-2.0",
+                "output": "storyboard 校验结论",
+                "status": "env-gated",
+                "note": "配置 ESMINI_BIN 后真校验，未配置明确未接入"
+              },
+              {
+                "stage": "execute",
+                "tool": "CARLA ScenarioRunner",
+                "license": "MIT",
+                "output": "CARLA 内执行与判定",
+                "status": "env-gated",
+                "note": "配置 SCENARIO_RUNNER_CMD 后真执行；CARLA 1.0 用 ue58-dev 分支"
+              },
+              {
+                "stage": "road-edit",
+                "tool": "自研参数化模板（直路/弯路/十字路口）",
+                "license": "自有",
+                "output": "OpenDRIVE 1.6 .xodr",
+                "status": "implemented",
+                "note": "一期模板生成+离线校验；CARLA 真机加载未验，左转连接路二期"
+              }
+            ],
+            "routes": [
+              "/api/v1/scenarios",
+              "/api/v1/scenarios/{id}",
+              "/api/v1/scenarios/{id}/versions",
+              "/api/v1/scene-pipeline/export-xosc",
+              "/api/v1/scene-pipeline/validate-xosc",
+              "/api/v1/scene-pipeline/execute-xosc",
+              "/api/v1/scene-pipeline/validate-xodr",
+              "/api/v1/scene-pipeline/road-templates",
+              "/api/v1/scene-pipeline/generate-road",
+              "/api/v1/scene-editor/roads/templates",
+              "/api/v1/scene-editor/roads/generate",
+              "/api/v1/scene-editor/roads/import",
+              "/api/v1/scene-editor/roads/store",
+              "/api/v1/scene-editor/roads/export",
+              "/api/v1/scene-editor/roads/library",
+              "/api/v1/scene-editor/roads/bound/{sha256}",
+              "/api/v1/scene-editor/roads/derive-friction",
+              "/api/v1/scene-editor/assets",
+              "/api/v1/scene-editor/assets/files",
+              "/api/v1/scene-editor/assets/files/{sha256}",
+              "/api/v1/scene-editor/assets/bundles",
+              "/api/v1/scene-editor/assets/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
+              "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+              "/api/v1/scene-editor/blender/profiles",
+              "/api/v1/scene-editor/blender/process",
+              "/api/v1/scene-export/contract",
+              "/api/v1/scene-export/validate",
+              "/api/v1/scene-export/bundle",
+              "/api/v1/scene-export/esmini",
+              "/api/v1/scene-import/contract",
+              "/api/v1/scene-import/validate",
+              "/api/v1/scene-editor/vehicle-dynamics",
+              "/api/v1/scene-editor/vehicle-dynamics/capabilities",
+              "/api/v1/scene-editor/vehicle-dynamics/{id}/versions/{version}"
+            ]
+          }
+        }
+      ],
+      "passed": true,
+      "exitCode": 1,
+      "stopped": true,
+      "serverLog": "packages/merged-final-server.log"
+    }
+  ],
+  "source": {
+    "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source.zip",
+    "sha256": "e9a2279119bbe44d13dc8b97e6a8e190da422730603994178abf523b9968dfc6",
+    "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source",
+    "manifestSha256": "33058c34e0effee3460cf0e8a64bc207a002c3c91f8e66b5a638c739d062335b",
+    "repackedForFinalTest": true,
+    "changedPathsFromVerifiedSource": [
+      "docs/merge-report.md",
+      "web/src/sceneRoadTransfer.test.ts"
+    ],
+    "productionFilesEqual": true,
+    "dependencyReuse": "moved only extracted .venv and web/node_modules; no second npm ci"
+  },
+  "runtime": {
+    "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime.zip",
+    "sha256": "eedef39d9294fe16b0219487b48793ca92bb91b41260841fb0822ad83e1facb1",
+    "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-runtime",
+    "manifestSha256": "3d27ab2fb0ba06211324bf0a1d500d62fcafeed830a438bd8fee0291a51d8c4a"
+  },
+  "previous": {
+    "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\tools\\pkg-s5-261222T022201\\s5-runtime.zip",
+    "sha256": "fd4e204bbb392ac83e503b817bea78d19186330ceb26185fba79499d1c0c13d0",
+    "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\s5-runtime",
+    "manifestSha256": "6a04ea90bfdd3edb03ff51ee6489e1ec4e32231a11b850bef8bd658988228460"
+  },
+  "passed": true,
+  "initialSource": {
+    "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source.zip",
+    "sha256": "bde156bebf13661913b04c04e9f4c19089b92a14bac8faa805fea8dd26a503c9",
+    "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-source",
+    "manifestSha256": "fe7c94f30d27342696abe91a804e0dde285754d44e30c3becf7d9f9c62201e08"
+  },
+  "liveSourceMatchesFinalArchive": true,
+  "sourceVerification": {
+    "initialSnapshotFullWebPassed": 252,
+    "initialSnapshotFullApiToolPassed": 287,
+    "finalSourceFocusedRoadTransferPassed": 7,
+    "typecheck": "passed",
+    "build": "passed before only test/document recapture",
+    "strictFinalRecaptureFirstAttempt": "stopped on report document difference; original failed log retained as packages/final-source.log; accepted test+docs only after comparison",
+    "finalProductionDrift": []
+  },
+  "noLiveServiceChanges": true,
+  "allOwnedProcessesStopped": true,
+  "artifactDirectory": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511"
+}

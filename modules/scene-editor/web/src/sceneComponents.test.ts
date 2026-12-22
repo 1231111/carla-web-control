@@ -6,14 +6,15 @@ import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
 import SceneComposer from './SceneComposer.vue'
-import { installReadOnlySource, type ComposerState, type SceneActor } from './sceneComposer'
-const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), loadCatalog: vi.fn() }))
+import { installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn() }))
 vi.mock('./SceneViewport.vue', () => ({ default: { render: () => null, methods: { fit() {}, focus() {}, cancel() {} } } }))
 vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road }))
 vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions,
   loadComposerDocument: calls.loadDocument, saveComposerDocument: vi.fn(), saveComposerAsNew: vi.fn() }))
 vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset,
   useActorAssets: () => ({ assets: { value: [] }, loading: { value: false }, error: { value: '' }, load: calls.loadCatalog }) }))
+vi.mock('./sceneRoadTransfer', () => ({ prepareComposerRoadTransfer: calls.prepareTransfer, applyComposerRoadTransfer: calls.applyTransfer }))
 
 // Vue's custom renderer exercises component handlers/reactivity without introducing a DOM dependency.
 type Node = { type: string; text: string; props: Record<string, any>; children: Node[]; parent?: Node; tagName: string; options: Node[]; value?: unknown; selected?: boolean; multiple?: boolean; focus(): void; addEventListener(): void; removeEventListener(): void; getAttribute(key: string): unknown }
@@ -35,8 +36,43 @@ async function settle() { await Promise.resolve(); await Promise.resolve(); awai
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
 const actor: SceneActor = { id: 'actor-one', name: '测试车', kind: 'vehicle', role: 'ego', assetId: 'asset-one', assetVersion: 1, blueprintId: 'vehicle.fixture', pose: { x: 1, y: 2, z: 0, yawDeg: 10 }, speedMps: 2, route: [], behaviors: [] }
 beforeEach(() => {
+  calls.prepareTransfer.mockReset().mockResolvedValue(null); calls.applyTransfer.mockReset()
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+})
+
+describe('道路制作结果进入新版画布', () => {
+  const binding = { road: { schemaVersion: 'aw-hil.road-reference/1' as const, source: 'opendrive' as const, sourceFileId: 'a'.repeat(64), fileSha256: 'a'.repeat(64), roadMu: .62, segments: [] }, preview: { roads: [{ id: '0' }], signals: [] } }
+  const offer = { sha256: 'a'.repeat(64), binding, context: '', hadRoad: false, actorCount: 0, hadUnsavedChanges: false }
+  it('挂载只展示核验后的确认意图，取消不修改场景，入口可发现手动车辆创建', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return offer })
+    const root = mount(SceneComposer, {}); await settle()
+    expect(text(root)).toContain('使用道路制作结果'); expect(text(root)).toContain('实际路面 μ 0.62')
+    expect(state?.road).toBeNull(); expect(calls.applyTransfer).not.toHaveBeenCalled()
+    expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === '_blank')).toBe(true)
+    await click(root, '取消'); expect(state?.road).toBeNull(); expect(text(root)).not.toContain('使用道路制作结果'); expect(calls.applyTransfer).not.toHaveBeenCalled()
+  })
+  it('用户确认才执行纯命令绑定，保存/历史原有链不替换', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return offer })
+    calls.road.mockResolvedValueOnce({ ...binding, preview: { roads: [], signals: [] } })
+    calls.applyTransfer.mockImplementationOnce(async (value: ComposerState) => { setRoad(value, binding.road); return { ...binding, preview: { roads: [], signals: [] } } })
+    const root = mount(SceneComposer, {}); await settle(); await click(root, '确认绑定道路'); await settle()
+    expect(calls.applyTransfer).toHaveBeenCalledOnce(); expect(state?.road?.roadMu).toBe(.62); expect(state?.undo).toHaveLength(1)
+    expect(text(root)).toContain('再次独立读回并绑定'); expect(text(root)).not.toContain('使用道路制作结果')
+  })
+  it('合法及非法深链接都优先处理身份并清除交接，不弹出替换道路', async () => {
+    window.location.search = '?scenarioId=target-scene'
+    calls.loadDocument.mockResolvedValueOnce(undefined)
+    const root = mount(SceneComposer, {}); await settle()
+    expect(calls.prepareTransfer).toHaveBeenLastCalledWith(expect.any(Object), expect.objectContaining({ incomingScene: true }))
+    expect(text(root)).not.toContain('使用道路制作结果')
+    window.location.search = '?scenarioId=one&scenarioId=two'
+    const invalid = mount(SceneComposer, {}); await settle()
+    expect(calls.prepareTransfer).toHaveBeenLastCalledWith(expect.any(Object), expect.objectContaining({ incomingScene: true }))
+    expect(text(invalid)).toContain('参数重复'); expect(calls.loadDocument).toHaveBeenCalledOnce()
+  })
 })
 afterEach(() => { mounted.splice(0).forEach(app => app.unmount()); vi.clearAllMocks(); vi.unstubAllGlobals() })
 describe('场景组件副本与明确提交', () => {

@@ -98,7 +98,7 @@ function create() { editRevision++; draft.value = blank(); expectedVersion.value
 function createVehicle(asset?: ActorAssetRecord) { vehicleVersion.value = asset; vehicleDialog.value = true }
 async function vehicleSaved(asset: ActorAssetRecord) {
   vehicleDialog.value = false; vehicleVersion.value = undefined
-  actionStatus.value = `车辆「${asset.name}」第 ${asset.version} 版及动力学引用已保存并独立读回，可在场景编排中点放。`
+  actionStatus.value = `车辆「${asset.name}」第 ${asset.version} 版及动力学引用已保存并独立读回。请在资产详情完成坐标审核；审核通过的精确版本才能添加到场景。`
   await load(kind.value); await choose(asset.assetId, asset.version)
 }
 function registerCandidate(candidate: BlenderCandidate) { create(); draft.value = structuredClone(candidate.document); rawFile.value = candidate.file; productionBundle.value = candidate.bundle; blenderDialog.value = false }

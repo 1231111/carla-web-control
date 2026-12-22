@@ -126,7 +126,9 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
       const old = actor(draft, command.id), asset = command.asset
       const replacement = normalizeActor({ ...old, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId,
         dynamicsProfile: asset.dynamicsProfile })
-      Object.assign(old, replacement); return selected
+      // The normalized actor is complete. Replacing it also removes optional fields
+      // omitted by the newly bound asset instead of retaining the previous version.
+      draft.actors[draft.actors.indexOf(old)] = replacement; return selected
     }
     case 'actors.remove': {
       if (draft.actors.some(row => command.ids.includes(row.id) && row.role === 'ego')) throw new Error('主车不能删除')
@@ -171,6 +173,7 @@ function projectedMigration(migration: MigrationDraft): SceneDraft {
   draft.environment = migration.environment ? cloneSceneValue(migration.environment) : { weather: 'clear' }
   draft.actors = migration.actors.filter(row => row.assetId !== undefined && row.assetVersion !== undefined && row.kind !== undefined && row.blueprintId !== undefined).map(row => ({
     id: row.id, name: row.name ?? '', role: row.role, kind: row.kind!, blueprintId: row.blueprintId!, assetId: row.assetId!, assetVersion: row.assetVersion!,
+    ...(row.dynamicsProfile === undefined ? {} : { dynamicsProfile: cloneSceneValue(row.dynamicsProfile) }),
     pose: cloneSceneValue(row.pose), speedMps: row.speedMps, route: cloneSceneValue(row.route), behaviors: cloneSceneValue(row.behaviors) }))
   return draft
 }
@@ -181,9 +184,10 @@ function applyMigration(migration: MigrationDraft, command: ComposerCommand) {
     case 'migration.actor': Object.assign(get(command.id), cloneSceneValue(command.patch)); return
     case 'migration.asset': {
       checkedAsset(command.asset); const row = get(command.id), asset = command.asset
-      normalizeActor({ id: row.id, role: row.role, name: row.name || asset.name, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version,
-        blueprintId: asset.blueprintId, pose: row.pose, speedMps: row.speedMps, route: row.route, behaviors: row.behaviors })
-      Object.assign(row, { name: row.name || asset.name, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId }); return
+      const normalized = normalizeActor({ id: row.id, role: row.role, name: row.name || asset.name, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version,
+        blueprintId: asset.blueprintId, dynamicsProfile: asset.dynamicsProfile, pose: row.pose, speedMps: row.speedMps, route: row.route, behaviors: row.behaviors })
+      migration.actors[migration.actors.indexOf(row)] = { ...normalized, behaviorsResolved: row.behaviorsResolved,
+        legacyBehavior: cloneSceneValue(row.legacyBehavior), legacyTrigger: cloneSceneValue(row.legacyTrigger) }; return
     }
     case 'actors.move': for (const item of command.poses) get(item.id).pose = cloneSceneValue(item.pose); return
     case 'actor.route': get(command.id).route = cloneSceneValue(command.route); return

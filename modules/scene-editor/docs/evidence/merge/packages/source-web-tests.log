@@ -1,0 +1,37 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/package-merge-20261222T0511/merged-source/web
+
+ ✓ src/vehicleDynamics.test.ts (12 tests) 16ms
+ ✓ src/sceneDocument.test.ts (17 tests) 13ms
+ ✓ src/toolRoadTransfer.test.ts (5 tests) 52ms
+ ✓ src/sceneComposer.test.ts (18 tests) 186ms
+ ✓ src/assetTypes.test.ts (48 tests) 230ms
+ ✓ src/toolIntegration.test.ts (8 tests) 226ms
+ ✓ src/sceneRoadTransfer.test.ts (6 tests) 94ms
+ ✓ src/blenderAssets.test.ts (19 tests) 189ms
+ ✓ src/sceneDocumentApi.test.ts (28 tests) 435ms
+ ✓ src/sceneAssetCache.test.ts (7 tests) 18ms
+ ✓ src/sceneViewport.test.ts (7 tests) 34ms
+ ✓ src/sceneRoadBinding.test.ts (6 tests) 21ms
+ ✓ src/roads.test.ts (17 tests) 745ms
+   ✓ 道路编辑的并发与失败边界 > 初次模板断连后可手工重连，自动生成经过原件校验的道路  443ms
+ ✓ src/assetFrame.test.ts (9 tests) 11ms
+ ✓ src/assetFrameDeclaration.test.ts (2 tests) 5ms
+ ✓ src/canvasModel.test.ts (4 tests) 4ms
+ ✓ src/scene3dMath.test.ts (3 tests) 4ms
+ ✓ src/legacyEditor.test.ts (11 tests) 4ms
+ ✓ src/roadRendering.test.ts (2 tests) 4ms
+ ✓ src/sceneComponents.test.ts (17 tests) 86ms
+ ✓ src/sceneEntry.test.ts (4 tests) 329ms
+   ✓ 独立场景编辑入口 > 根入口保留场景、精确版本、附加参数和锚点进入新编排页  323ms
+ ✓ src/isolation.test.ts (2 tests) 70ms
+
+ Test Files  22 passed (22)
+      Tests  252 passed (252)
+   Start at  13:00:51
+   Duration  3.95s (transform 6.93s, setup 0ms, collect 14.31s, tests 2.77s, environment 4ms, prepare 6.03s)
+

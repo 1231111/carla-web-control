@@ -1,0 +1,42 @@
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/merge-best-20261222/modules/scene-editor/web
+
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 所有环境、道路、来源及契约允许的行为字段无损往返 4ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 只补合同明确默认值，绝不补道路、资产版本或时长 2ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 内置地图与外部引用保持互斥，μ分段和道路参数严格验证 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：NaN 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：boolean 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：extra 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：role 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：one-point 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：static 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：cyclist 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：self 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：follow-kind 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非法文档：late-time 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 切换触发清除非法参照，动作保留契约允许字段但stop移除非零速度 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 车辆动力学引用按精确资源版本往返，旧文档不生成空字段 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 拒绝非车辆或非正整数动力学引用 0ms
+ ✓ src/sceneDocument.test.ts > SceneDocument完整类型与既有契约 > 比较忽略键顺序但不忽略数组顺序、缺字段与bool数值差异 0ms
+ ✓ src/sceneComposer.test.ts > 真实场景文档编排 > 拒绝无道路或无主车的文档 3ms
+ ✓ src/sceneComposer.test.ts > 真实场景文档编排 > 100 个真实资产实例可复制、对齐、撤销且保留业务字段 91ms
+ ✓ src/sceneComposer.test.ts > 真实场景文档编排 > 主车不可删除，非法速度和航向有中文错误 2ms
+ ✓ src/sceneComposer.test.ts > 真实场景文档编排 > 主车复制与初始撤销不会生成非法双主车或抛异常 1ms
+ ✓ src/sceneComposer.test.ts > 真实场景文档编排 > 编排保存快照重开逐字段保持一致 1ms
+ ✓ src/sceneComposer.test.ts > 真实场景文档编排 > 车辆动力学精确版本随资产进入文档并支持换绑撤销 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 每种持久编辑命令均可撤销和重做，组合环境与道路只记一次 2ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 来源和缺省/空描述在restore及undo中完整保真 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 缺frame、不可用资产及普通patch重绑均拒绝而不改状态 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 换绑无动力学档案资产清除旧引用且撤销重做完整恢复 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 复制车辆动力学引用与输入及历史深隔离 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 平台明确placementReady=false时新增和换绑均拒绝，未携带旧可选字段仍兼容 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 删除被引用对象先拒绝；复制选中对象重映射内部引用并保留外部引用 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 显式历史会话不可被restore或编辑解除，只能fork为新身份 1ms
+ ✓ src/sceneComposer.test.ts > 命令、完整历史与只读边界 > 128条历史有界且丢弃最老事务明确标记，普通新命令清redo 8ms
+ ✓ src/sceneComposer.test.ts > 旧档案逐项显式解析 > 旧副本未解析资产/时长/道路不能保存，不伪填默认值且原档案不动 3ms
+ ✓ src/sceneComposer.test.ts > 旧档案逐项显式解析 > 解析副本移动与行为修改进入历史，未知原生档案不自动转换 1ms
+
+ Test Files  2 passed (2)
+      Tests  34 passed (34)
+   Start at  12:50:21
+   Duration  1.07s (transform 405ms, setup 0ms, collect 578ms, tests 131ms, environment 0ms, prepare 306ms)

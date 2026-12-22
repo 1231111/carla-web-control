@@ -39,6 +39,30 @@ describe('命令、完整历史与只读边界',()=>{
   expect(()=>updateActor(s,s.actors[0]!.id,{assetId:'not-authorized'})).toThrow('显式换绑');expect(composerDraft(s)).toEqual(before)
   const next={...asset('vehicle','bound-v2'),version:2};bindActorAsset(s,s.actors[0]!.id,next);expect(s.actors[0]!.assetId).toBe('bound-v2');undo(s);expect(composerDraft(s)).toEqual(before)
  })
+ it('换绑无动力学档案资产清除旧引用且撤销重做完整恢复',()=>{
+  const s=ready(), profile={resourceId:'vehicle-profile',resourceVersion:3,resourceType:'vehicle' as const}
+  const id=s.actors[0]!.id, withProfile={...asset('vehicle','with-profile'),dynamicsProfile:profile}
+  bindActorAsset(s,id,withProfile);const before=composerDraft(s)
+  bindActorAsset(s,id,asset('vehicle','without-profile'))
+  const changed=composerDraft(s), changedActor=changed.actors.find(row=>row.id===id)!
+  expect(changedActor.assetId).toBe('without-profile')
+  expect(Object.prototype.hasOwnProperty.call(changedActor,'dynamicsProfile')).toBe(false)
+  expect(Object.prototype.hasOwnProperty.call(snapshot(s).actors[0]!,'dynamicsProfile')).toBe(false)
+  undo(s);expect(composerDraft(s)).toEqual(before);expect(s.actors[0]!.dynamicsProfile).toEqual(profile)
+  redo(s);expect(composerDraft(s)).toEqual(changed);expect(Object.prototype.hasOwnProperty.call(s.actors[0]!,'dynamicsProfile')).toBe(false)
+ })
+ it('复制车辆动力学引用与输入及历史深隔离',()=>{
+  const s=ready(), profile={resourceId:'vehicle-profile',resourceVersion:3,resourceType:'vehicle' as const}
+  const source=addActor(s,{...asset('vehicle','profile-traffic'),dynamicsProfile:profile},'traffic')
+  expect(source.dynamicsProfile).not.toBe(profile)
+  profile.resourceVersion=99;expect(source.dynamicsProfile!.resourceVersion).toBe(3)
+  copyActors(s,[source.id]);const copy=s.actors.find(row=>s.selectedIds.includes(row.id))!, original=s.actors.find(row=>row.id===source.id)!
+  expect(copy.dynamicsProfile).toEqual(original.dynamicsProfile);expect(copy.dynamicsProfile).not.toBe(original.dynamicsProfile)
+  // Mutating a test-held copy must not alter the source or immutable command history.
+  copy.dynamicsProfile!.resourceVersion=42;expect(original.dynamicsProfile!.resourceVersion).toBe(3)
+  undo(s);expect(s.actors.find(row=>row.id===source.id)!.dynamicsProfile!.resourceVersion).toBe(3)
+  redo(s);expect(s.actors.find(row=>row.id===copy.id)!.dynamicsProfile!.resourceVersion).toBe(3)
+ })
  it('平台明确placementReady=false时新增和换绑均拒绝，未携带旧可选字段仍兼容',()=>{
   const s=ready(), before=composerDraft(s), unavailable={...asset('vehicle','not-ready'),placementReady:false,frameError:'坐标证据已被平台锁定'}
   expect(()=>addActor(s,unavailable,'traffic')).toThrow('坐标证据已被平台锁定')
@@ -86,5 +110,23 @@ describe('旧档案逐项显式解析',()=>{
   moveActors(s,[{id:'old-ego',pose:{x:10,y:20,z:30,yawDeg:40}}]);undo(s);expect(s.session.migrationDraft!.actors[0]!.pose).toEqual(before)
   const native=createComposerState();installReadOnlySource(native,{mode:'native',readOnly:true,status:'idle',warnings:[],originalSnapshot:{native:true},dirty:false})
   expect(()=>beginLegacyMigration(native)).toThrow('原生');expect(()=>forkComposer(native)).toThrow('缺少完整')
+ })
+ it('旧场景显式解析保留审核资产动力学精确引用，清除与历史可逆且不改原档案',()=>{
+  const s=legacy(), original=s.session.originalSnapshot, profile={resourceId:'vehicle-profile',resourceVersion:7,resourceType:'vehicle' as const}
+  beginLegacyMigration(s);resolveMigrationActor(s,'old-ego',{...asset('vehicle','profiled-asset'),dynamicsProfile:profile})
+  expect(s.session.migrationDraft!.actors[0]!.dynamicsProfile).toEqual(profile)
+  expect(s.actors[0]!.dynamicsProfile).toEqual(profile)
+  profile.resourceVersion=99;expect(s.actors[0]!.dynamicsProfile!.resourceVersion).toBe(7)
+  const withProfile=composerDraft(s)
+  resolveMigrationActor(s,'old-ego',asset('vehicle','unprofiled-asset'))
+  expect(Object.prototype.hasOwnProperty.call(s.session.migrationDraft!.actors[0]!,'dynamicsProfile')).toBe(false)
+  expect(Object.prototype.hasOwnProperty.call(s.actors[0]!,'dynamicsProfile')).toBe(false)
+  undo(s);expect(composerDraft(s)).toEqual(withProfile);expect(s.session.migrationDraft!.actors[0]!.dynamicsProfile!.resourceVersion).toBe(7)
+  redo(s);expect(Object.prototype.hasOwnProperty.call(s.actors[0]!,'dynamicsProfile')).toBe(false)
+  undo(s)
+  setMigrationFields(s,{environment:{weather:'clear'},durationS:50,road:{schemaVersion:'aw-hil.road-reference/1',source:'carla-map',mapName:'Town01',roadMu:.5,segments:[]}})
+  setMigrationActor(s,'old-ego',{behaviorsResolved:true});finishMigration(s)
+  expect(snapshot(s).actors[0]!.dynamicsProfile).toEqual({resourceId:'vehicle-profile',resourceVersion:7,resourceType:'vehicle'})
+  expect(original).toEqual({kept:'original evidence'});expect(s.session.scenarioId).toBeUndefined()
  })
 })

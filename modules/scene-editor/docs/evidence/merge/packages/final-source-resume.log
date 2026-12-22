@@ -1,0 +1,13 @@
+PASS {
+  "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source.zip",
+  "sha256": "e9a2279119bbe44d13dc8b97e6a8e190da422730603994178abf523b9968dfc6",
+  "release": "C:\\Users\\abc\\.codex\\scene-authoring-program\\package-merge-20261222T0511\\merged-final-source",
+  "manifestSha256": "33058c34e0effee3460cf0e8a64bc207a002c3c91f8e66b5a638c739d062335b",
+  "repackedForFinalTest": true,
+  "changedPathsFromVerifiedSource": [
+    "docs/merge-report.md",
+    "web/src/sceneRoadTransfer.test.ts"
+  ],
+  "productionFilesEqual": true,
+  "dependencyReuse": "moved only extracted .venv and web/node_modules; no second npm ci"
+}
