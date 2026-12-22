@@ -125,7 +125,7 @@ def _plan(raw: bytes, manifest: dict[str, Any], names: list[str]) -> dict[str, A
             if not isinstance(source, str) or not source:
                 raise ExportError("missing_provenance", "XOSC 实体缺少源 Actor 身份", "scene.xosc/Entities")
             entity_ids.append(source)
-    if entity_ids != asset_ids and set(entity_ids) != set(asset_ids):
+    if len(entity_ids) != len(asset_ids) or set(entity_ids) != set(asset_ids):
         raise ExportError("asset_closure_mismatch", "清单 assets 与 XOSC 实体身份不一致", "manifest.assets")
     return {"contract": IMPORT_CONTRACT, "status": "validated-offline", "engineVerified": False,
             "scenarioId": scenario_id, "scenarioVersionId": version_id,

@@ -1908,4 +1908,4 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 - 新增 `aw-hil.scene-import/1` 只读导入契约：固定 ZIP 成员/路径/摘要、XOSC 身份闭包、资产蓝图闭包和道路原件逐字节检查；新增 `/api/v1/scene-import/validate`，不保存、不创建 Run、不接引擎。
 - 新增 `tools/carla_import_verify.py` 真机脚本，提供连接、道路加载、明确蓝图、Actor 生成、逐项位姿/航向回读和 finally 清理，输出 PASS/FAIL，productionAccepted 恒为 false。当前无 CARLA GPU 运行窗口，脚本未实跑。
-- 导入定向 14 项、模块 API 全量 255 项通过，2 个既有依赖弃用警告；真实 CARLA/ScenarioRunner/任务联动未验。见[阶段报告](../modules/scene-editor/docs/stage7.md)。
+- 导入定向 15 项、模块 API 全量 256 项通过，2 个既有依赖弃用警告；真实 CARLA/ScenarioRunner/任务联动未验。见[阶段报告](../modules/scene-editor/docs/stage7.md)。
