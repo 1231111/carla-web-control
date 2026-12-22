@@ -10,6 +10,7 @@ export type SceneFields = Partial<Pick<SceneDraft, 'name' | 'description' | 'env
 export type ComposerMode = 'new' | 'draft' | 'history' | 'legacy' | 'native' | 'migration'
 export interface MigrationActorDraft {
   id: string; name?: string; role: ActorRole; kind?: SceneActor['kind']; blueprintId?: string
+  dynamicsProfile?: SceneActor['dynamicsProfile']
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]; behaviorsResolved: boolean
   assetId?: string; assetVersion?: number; legacyBehavior: JsonValue; legacyTrigger: JsonValue
 }
@@ -98,8 +99,8 @@ function checkedAsset(asset: ActorAssetRecord) {
 }
 function patchActor(draft: SceneDraft, id: string, patch: Partial<SceneActor>) {
   const current = actor(draft, id)
-  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId'] as const) {
-    if (patch[key] !== undefined && patch[key] !== current[key]) throw new Error('资产身份与角色不能通过普通属性修改，请显式换绑已审核资产')
+  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile'] as const) {
+    if (Object.prototype.hasOwnProperty.call(patch, key) && !sameSceneValue(patch[key], current[key])) throw new Error('资产身份与角色不能通过普通属性修改，请显式换绑已审核资产')
   }
   Object.assign(current, cloneSceneValue(patch))
 }
@@ -113,7 +114,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
     case 'road.bind': draft.road = cloneSceneValue(command.road); return selected
     case 'actors.add':
       checkedAsset(command.asset)
-      for (const row of command.actors) if (row.assetId !== command.asset.assetId || row.assetVersion !== command.asset.version || row.kind !== command.asset.kind || row.blueprintId !== command.asset.blueprintId)
+      for (const row of command.actors) if (row.assetId !== command.asset.assetId || row.assetVersion !== command.asset.version || row.kind !== command.asset.kind || row.blueprintId !== command.asset.blueprintId || !sameSceneValue(row.dynamicsProfile, command.asset.dynamicsProfile))
         throw new Error('新对象与已审核资产身份不一致')
       draft.actors.push(...command.actors.map(row => normalizeActor(row))); return command.actors.map(row => row.id)
     case 'actors.update': for (const update of command.updates) patchActor(draft, update.id, update.patch); return selected
@@ -123,7 +124,8 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
     case 'actor.asset': {
       checkedAsset(command.asset)
       const old = actor(draft, command.id), asset = command.asset
-      const replacement = normalizeActor({ ...old, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId })
+      const replacement = normalizeActor({ ...old, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId,
+        dynamicsProfile: asset.dynamicsProfile })
       Object.assign(old, replacement); return selected
     }
     case 'actors.remove': {
@@ -226,7 +228,7 @@ export function selectActors(state: ComposerState, ids: readonly string[]) { sta
 export function addActor(state: ComposerState, asset: ActorAssetRecord, role: ActorRole, at: ScenePoint = { x: 0, y: 0, z: 0 }): SceneActor {
   checkedAsset(asset)
   const value = normalizeActor({ id: newId(state), role, kind: asset.kind, name: asset.name, assetId: asset.assetId, assetVersion: asset.version,
-    blueprintId: asset.blueprintId, pose: { ...at, yawDeg: 0 }, speedMps: 0, route: [], behaviors: [] })
+    blueprintId: asset.blueprintId, ...(asset.dynamicsProfile === undefined ? {} : { dynamicsProfile: asset.dynamicsProfile }), pose: { ...at, yawDeg: 0 }, speedMps: 0, route: [], behaviors: [] })
   executeCommand(state, { type: 'actors.add', actors: [value], asset }); return state.actors.find(row => row.id === value.id)!
 }
 export function updateActor(state: ComposerState, id: string, patch: Partial<SceneActor>) { executeCommand(state, { type: 'actors.update', updates: [{ id, patch }] }) }

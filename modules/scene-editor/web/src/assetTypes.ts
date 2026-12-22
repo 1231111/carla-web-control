@@ -1,4 +1,5 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
+import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDynamics'
 
 export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' | 'obstacle'
 export interface AssetDimension { lengthM: number; widthM: number; heightM: number }
@@ -10,6 +11,7 @@ export interface ActorAssetDocument {
   collision: { shape: string; dimensions: AssetDimension; center: { x: number; y: number; z: number }; meshSha256?: string | null }
   physics: AssetPhysics[]; license: { name: string; reference: string }
   source: { fileName: string; sha256: string; origin: string; tool?: string | null; toolVersion?: string | null }
+  dynamicsProfile?: DynamicsProfileRef
 }
 export type FrameVector = [number, number, number]
 export interface AssetFrameBasis { forward: FrameVector; left: FrameVector; up: FrameVector; origin: FrameVector }
@@ -41,7 +43,7 @@ export const readonlyKeys = ['wheelWidthM', 'corneringStiffness', 'springRate', 
 export const MAX_ASSET_BYTES = 16 * 1024 * 1024
 const BASE = '/api/v1/scene-editor/assets', CONTRACT = 'aw-hil.actor-assets/1'
 const shaPattern = /^[0-9a-f]{64}$/, idPattern = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
-const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source']
+const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile']
 export class AssetFailure extends Error { constructor(message: string, public outcomeUnknown = false, public status = 0) { super(message); this.name = 'AssetFailure' } }
 export function validateFrameDeclaration(value: unknown, glbSha256: string): AssetFrameDeclaration {
   function fail(condition: unknown, message: string): asserts condition { if (!condition) throw new AssetFailure(message) }
@@ -122,9 +124,12 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(text(v.source.fileName) && text(v.source.origin), '源文件名与来源必填')
   requireValue(typeof v.source.sha256 === 'string' && shaPattern.test(v.source.sha256), '源文件摘要须为 64 位小写十六进制')
   for (const key of ['tool', 'toolVersion']) requireValue(v.source[key] === undefined || v.source[key] === null || text(v.source[key]), '制作工具和版本不能填空文字')
+  const dynamicsProfile = v.dynamicsProfile === undefined ? undefined : validateDynamicsProfileRef(v.dynamicsProfile)
+  requireValue(!dynamicsProfile || v.kind === 'vehicle', '只有车辆资产可以绑定动力学档案')
   return { schemaVersion: v.schemaVersion, assetId: v.assetId, version: v.version, kind: v.kind, blueprintId: v.blueprintId, name: v.name, dimensions,
     collision: { shape: c.shape, dimensions: collisionDimensions, center, meshSha256: meshHash }, physics, license: { name: v.license.name, reference: v.license.reference },
-    source: { fileName: v.source.fileName, sha256: v.source.sha256, origin: v.source.origin, tool: v.source.tool ?? null, toolVersion: v.source.toolVersion ?? null } }
+    source: { fileName: v.source.fileName, sha256: v.source.sha256, origin: v.source.origin, tool: v.source.tool ?? null, toolVersion: v.source.toolVersion ?? null },
+    ...(dynamicsProfile ? { dynamicsProfile } : {}) }
 }
 export function assetDocument(row: ActorAssetDocument): ActorAssetDocument { return validateAssetDocument(Object.fromEntries(fields.map(key => [key, (row as any)[key]]))) }
 export function assetFilePath(v: Pick<ActorAssetDocument, 'assetId' | 'version' | 'source'>) {

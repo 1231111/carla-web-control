@@ -18,7 +18,7 @@ from starlette.staticfiles import StaticFiles
 
 from .main import app as api
 
-_SPA_PAGES = ("/", "/roads", "/assets", "/compose", "/pipeline", "/workstation", "/canvas-legacy")
+_SPA_PAGES = ("/", "/tools", "/roads", "/assets", "/compose", "/pipeline", "/workstation", "/canvas-legacy")
 _STATIC_ROOTS = ("assets", "models", "textures", "backgrounds")
 
 

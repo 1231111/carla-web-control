@@ -68,6 +68,18 @@ describe('SceneDocument完整类型与既有契约', () => {
     const follow = normalizeBehaviorAction({ action: 'stop', trigger: { type: 'time', value: 0, comparison: 'at-least' } }, 'follow')
     expect(() => normalizeActor({ ...document().actors[0], behaviors: [follow] })).toThrow('跟车')
   })
+  it('车辆动力学引用按精确资源版本往返，旧文档不生成空字段', () => {
+    const original = document(); const profile = { resourceId: 'vehicle-profile', resourceVersion: 7, resourceType: 'vehicle' as const }
+    original.actors[0]!.dynamicsProfile = profile
+    expect(normalizeSceneDocument(original).actors[0]!.dynamicsProfile).toEqual(profile)
+    const old = normalizeSceneDocument(document()); expect(Object.prototype.hasOwnProperty.call(old.actors[0]!, 'dynamicsProfile')).toBe(false)
+  })
+  it('拒绝非车辆或非正整数动力学引用', () => {
+    const bad = document(); Object.assign(bad.actors[1]!, { dynamicsProfile: { resourceId: 'profile', resourceVersion: 0, resourceType: 'vehicle' } })
+    expect(() => normalizeSceneDocument(bad)).toThrow('动力学档案')
+    const wrongKind = document(); Object.assign(wrongKind.actors[1]!, { kind: 'pedestrian', dynamicsProfile: { resourceId: 'profile', resourceVersion: 1, resourceType: 'vehicle' } })
+    expect(() => normalizeSceneDocument(wrongKind)).toThrow('动力学档案')
+  })
   it('比较忽略键顺序但不忽略数组顺序、缺字段与bool数值差异', () => {
     expect(sameSceneValue({ a: 1, b: 2 }, { b: 2, a: 1 })).toBe(true)
     expect(sameSceneValue({ a: undefined }, {})).toBe(false)

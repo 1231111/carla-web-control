@@ -940,19 +940,20 @@ def _actor_asset_auth(request: Request, action: str):
 app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
 
 
-def _validate_scene_assets(snapshot: dict | None) -> None:
+def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
     """Authored scenes reference exact registered versions; no silent substitute."""
     try:
-        _actor_asset_registry.validate_scene(snapshot,require_frame=True)
-        doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
-        road=(doc or {}).get('road') if type(doc)is dict else None
-        if type(road)is dict and road.get('source')=='opendrive':
-            from .standard_scene_files import StandardSceneFiles
-            try:
-                raw=StandardSceneFiles(scenario_storage.data_dir/'source-files').open_drive_for_load(road.get('sourceFileId'))
-            except FileNotFoundError as exc:raise HTTPException(422,'制作场景绑定道路原件不存在') from exc
-            except OSError as exc:raise HTTPException(503,'制作场景绑定道路原件暂不可读取，未保存场景') from exc
-            verify_road_material(raw,road)
+        _actor_asset_registry.validate_scene(snapshot, require_frame=verify_files, verify_files=verify_files)
+        if verify_files:
+            doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
+            road=(doc or {}).get('road') if type(doc)is dict else None
+            if type(road)is dict and road.get('source')=='opendrive':
+                from .standard_scene_files import StandardSceneFiles
+                try:
+                    raw=StandardSceneFiles(scenario_storage.data_dir/'source-files').open_drive_for_load(road.get('sourceFileId'))
+                except FileNotFoundError as exc:raise HTTPException(422,'制作场景绑定道路原件不存在') from exc
+                except OSError as exc:raise HTTPException(503,'制作场景绑定道路原件暂不可读取，未保存场景') from exc
+                verify_road_material(raw,road)
     except AssetError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     except ValueError as exc:
@@ -2347,6 +2348,8 @@ async def list_scenarios(projectId: str | None = Query(None),
         out = [s for s in out if s.get("projectId") == projectId]
     if status is not None:
         out = [s for s in out if s.get("status") == status]
+    for scenario in out:
+        _validate_scene_assets(scenario.get("snapshot"), verify_files=False)
     if summary is True:
         out.sort(key=lambda row:(row.get('name') or '',row['id']))
         total=len(out)
@@ -2675,6 +2678,7 @@ async def get_scenario(scenario_id: str):
     sc = scenarios.get(scenario_id)
     if not sc:
         raise HTTPException(404, f"scenario {scenario_id} not found")
+    _validate_scene_assets(sc.get("snapshot"), verify_files=False)
     return ok({**sc, "snapshotSchemaVersion": (sc.get("snapshot") or {}).get("schemaVersion")})
 
 
@@ -2800,7 +2804,9 @@ async def validate_scenario(scenario_id: str):
 async def list_scenario_versions(scenario_id: str, summary: bool = Query(False)):
     if scenario_id not in scenarios:
         raise HTTPException(404, f"scenario {scenario_id} not found")
-    versions=list(scenario_versions.get(scenario_id, []))
+    versions = list(scenario_versions.get(scenario_id, []))
+    for version in versions:
+        _validate_scene_assets(version.get("snapshot"), verify_files=False)
     if summary is True:
         return ok({'versions':[{key:row.get(key) for key in ('id','scenarioId','version','createdAt')} for row in versions], 'total':len(versions)})
     return ok({"versions": versions})
@@ -2812,6 +2818,7 @@ async def get_scenario_version(scenario_id: str, version_id: str):
         raise HTTPException(404, f"scenario {scenario_id} not found")
     for rec in scenario_versions.get(scenario_id, []):
         if rec["id"] == version_id:
+            _validate_scene_assets(rec.get("snapshot"), verify_files=False)
             return ok(rec)
     raise HTTPException(404, f"version {version_id} not found")
 
@@ -3492,6 +3499,16 @@ async def update_resource(request: Request, resource_id: str, body: ResourceUpda
                 vehicle_physics.check_profile_update(rec["config"], body.config, rec["version"], body.expectedVersion)
             except ValueError as exc:
                 return err(409, str(exc), status=409)
+    if (rec["type"] == "vehicle" and body.config is not None
+            and body.config != rec["config"]):
+        next_history = ([{"version": rec["version"]}]
+                        + rec.get("history", []))[:RESOURCE_HISTORY_LIMIT]
+        retained = {rec["version"] + 1, *(row["version"] for row in next_history)}
+        blocked = [ref for ref in _resource_references(resource_id)
+                   if type(ref.get("resourceVersion")) is int
+                   and ref["resourceVersion"] not in retained]
+        if blocked:
+            return err(409, "更新将淘汰被车辆资产或场景引用的动力学版本，请另建档案", status=409)
     previous = copy.deepcopy(rec)
     if body.name is not None:
         rec["name"] = body.name.strip() or rec["name"]

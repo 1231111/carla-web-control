@@ -15,6 +15,8 @@ from .actor_asset_files import ActorAssetFileStore, AssetPublicationUnknown, MAX
 from .authoring_schema_v1 import ActorAsset
 from .actor_asset_bundles import MAX_BUNDLE_BYTES, FIELDS as BUNDLE_FIELDS
 from .actor_asset_frames import derive_frame, same_axes, validate_frame
+from .dynamics_contract import validate_profile as validate_dynamics_profile
+from .execution_preflight import content_hash
 
 ASSET_RESOURCE_TYPE = 'actor-asset'
 CONTRACT = 'aw-hil.actor-assets/1'
@@ -36,6 +38,68 @@ def validate_asset(value: dict) -> dict:
 
 def asset_resource_id(asset_id): return 'actor-asset-' + hashlib.sha256(asset_id.encode('utf-8')).hexdigest()
 
+
+def resolve_vehicle_dynamics(resources, reference, blueprint):
+    """Resolve an exact version; never substitute the current car or profile.
+
+    The asset pins the returned digest outside its public authoring document.
+    No second configuration or physics writer is created here.
+    """
+    identity, version = reference['resourceId'], reference['resourceVersion']
+    resource = resources.get(identity)
+    if (not isinstance(resource, dict) or resource.get('id') != identity
+            or resource.get('type') != 'vehicle' or resource.get('status') != 'active'):
+        raise AssetError(409, '车辆动力学档案不存在、已退役或资源类型不符')
+    history = resource.get('history', [])
+    if not isinstance(history, list):
+        raise AssetError(409, '车辆动力学档案历史无效')
+    candidates = [row for row in [resource, *history] if isinstance(row, dict)
+                  and type(row.get('version')) is int and row['version'] == version]
+    if len(candidates) != 1:
+        raise AssetError(409, '车辆动力学精确版本缺失或重复，禁止用当前版替代')
+    config = candidates[0].get('config')
+    try:
+        profile = validate_dynamics_profile(config, enforce_capability=False)
+        digest = content_hash(config)
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
+        raise AssetError(409, '车辆动力学档案内容损坏') from exc
+    if profile['blueprintId'] != blueprint:
+        raise AssetError(409, '车辆动力学档案蓝图与车辆资产蓝图不匹配')
+    if candidates[0] is resource:
+        declared = ((resource.get('capabilities') or {}).get('nativePhysics') or {}).get('sha256')
+        if declared != digest:
+            raise AssetError(409, '车辆动力学档案配置与登记摘要不一致')
+    return digest
+
+
+def referenced_dynamics_versions(resources, scenarios, scenario_versions, resource_id):
+    """All pinned asset and scene versions, including retired/history records."""
+    output = []
+
+    def add(reference, kind, identity, name=None):
+        if isinstance(reference, dict) and reference.get('resourceId') == resource_id:
+            output.append({'type': kind, 'id': identity, 'name': name,
+                           'resourceVersion': reference.get('resourceVersion')})
+
+    for resource in resources.values():
+        if resource.get('type') != ASSET_RESOURCE_TYPE:
+            continue
+        for row in [resource, *resource.get('history', [])]:
+            config = row.get('config') or {}
+            add(config.get('dynamicsProfile'), 'actor-asset', resource.get('assetId'), config.get('name'))
+
+    def scene(snapshot, kind, identity, name):
+        document = ((((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document') or {})
+        for actor in document.get('actors') or []:
+            add(actor.get('dynamicsProfile'), kind, identity, name)
+
+    for row in scenarios.values():
+        scene(row.get('snapshot'), 'scenario', row.get('id'), row.get('name'))
+    for records in scenario_versions.values():
+        for row in records:
+            scene(row.get('snapshot'), 'scenario-version', row.get('id'), row.get('name'))
+    return output
+
 class ActorAssetRegistry:
     """persist(record,previous) must durably save only, without publishing memory.
 
@@ -47,6 +111,17 @@ class ActorAssetRegistry:
         self.bundles=bundles
 
     def _rows(self): return [r for r in self.resources.values() if r.get('type') == ASSET_RESOURCE_TYPE]
+
+    def _verify_dynamics(self, asset, expected=None, *, pinned=False):
+        reference = asset.get('dynamicsProfile')
+        if reference is None:
+            if expected is not None:
+                raise AssetError(409, '车辆资产动力学绑定摘要缺少对应引用')
+            return None
+        digest = resolve_vehicle_dynamics(self.resources, reference, asset['blueprintId'])
+        if pinned and expected != digest:
+            raise AssetError(409, '车辆资产绑定的动力学版本内容摘要不一致，禁止替换历史')
+        return digest
 
     def validate_loaded(self):
         """Fail startup validation on corrupt identities/history; never auto-migrate."""
@@ -70,6 +145,7 @@ class ActorAssetRegistry:
             config=validate_asset(item.get('config'))
             if config['assetId']!=asset_id or config['version']!=row['version']-index or item.get('version')!=config['version']:
                 raise AssetError(409,'资产版本历史不连续或内容身份不符')
+            self._verify_dynamics(config,item.get('dynamicsProfileSha256'),pinned=True)
             bundle=item.get('productionBundle')
             if bundle is not None:
                 if (type(bundle) is not dict or set(bundle)!=set(BUNDLE_FIELDS)
@@ -96,6 +172,7 @@ class ActorAssetRegistry:
         for item in [latest]+latest['history']:
             if item['version']==version:
                 return {**copy.deepcopy(latest), 'version':version, 'name':item['config']['name'],
+                        'dynamicsProfileSha256':item.get('dynamicsProfileSha256'),
                         'productionBundle':copy.deepcopy(item.get('productionBundle')),
                         'frameDeclaration':copy.deepcopy(item.get('frameDeclaration')),
                         'config':copy.deepcopy(item['config']), 'versionNumbers':list(range(1,latest['version']+1))}
@@ -195,10 +272,12 @@ class ActorAssetRegistry:
         if asset['assetId']=='authoring-access': raise AssetError(422,'资产编号占用服务保留路径')
         if asset['version']!=1: raise AssetError(422,'新资产必须从版本 1 开始')
         if any(row.get('assetId')==asset['assetId'] for row in self._rows()): raise AssetError(409,'资产编号已存在或已退役，禁止重绑')
+        dynamics_digest=self._verify_dynamics(asset)
         if raw is not None: self.files.write(raw,asset['source']['sha256'])
         self._verify_file(asset)
         now=_now(); record={'id':asset_resource_id(asset['assetId']),'type':ASSET_RESOURCE_TYPE,'assetId':asset['assetId'],
             'version':1,'name':asset['name'],'config':asset,'history':[],'status':'active','createdAt':now,'updatedAt':now}
+        if dynamics_digest is not None: record['dynamicsProfileSha256']=dynamics_digest
         if bundle_sha is not None: record['productionBundle']=self.bundle(asset,bundle_sha)
         info=self.bundle_info(asset,bundle_sha) if bundle_sha is not None else None
         declaration=self.frame(asset,bundle_info=info,proposed=frame,recorder=recorder)
@@ -212,13 +291,17 @@ class ActorAssetRegistry:
         if current['status']!='active': raise AssetError(409,'退役资产禁止更新或重新绑定')
         asset=validate_asset(value)
         if asset['assetId']!=asset_id or asset['version']!=current['version']+1: raise AssetError(422,'资产编号须保持不变，版本须递增一版')
+        dynamics_digest=self._verify_dynamics(asset)
         self._verify_file(asset)
         candidate=copy.deepcopy(current)
         candidate['history']=[{'version':current['version'],'config':copy.deepcopy(current['config']),
                                'productionBundle':copy.deepcopy(current.get('productionBundle')),
                                'frameDeclaration':copy.deepcopy(current.get('frameDeclaration')),
+                               **({'dynamicsProfileSha256':current['dynamicsProfileSha256']} if 'dynamicsProfileSha256' in current else {}),
                                'updatedAt':current['updatedAt']}]+candidate['history']
         candidate.update(version=asset['version'],name=asset['name'],config=asset,updatedAt=_now())
+        if dynamics_digest is not None: candidate['dynamicsProfileSha256']=dynamics_digest
+        else: candidate.pop('dynamicsProfileSha256',None)
         if bundle_sha is not None: candidate['productionBundle']=self.bundle(asset,bundle_sha)
         elif asset['source']['sha256']!=current['config']['source']['sha256']: candidate.pop('productionBundle',None)
         elif current.get('productionBundle') is not None:
@@ -240,15 +323,25 @@ class ActorAssetRegistry:
         candidate=copy.deepcopy(current); candidate.update(status='retired',retiredAt=_now(),updatedAt=_now())
         self._save(candidate,current); return {'retired':asset_id,'version':current['version']}
 
-    def validate_scene(self,snapshot,*,require_frame=False):
+    def validate_scene(self,snapshot,*,require_frame=False,verify_files=True):
         doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
         if not isinstance(doc,dict): return
         for actor in doc.get('actors',[]):
+            if not verify_files and actor.get('dynamicsProfile') is None:
+                # Existing metadata-only reads did not require asset files or a
+                # present legacy registry row. Add only the new binding check.
+                resource=self.resources.get(asset_resource_id(actor.get('assetId',''))) or {}
+                candidates=[resource,*resource.get('history',[])]
+                declared=next((item.get('config',{}).get('dynamicsProfile') for item in candidates
+                               if item.get('version')==actor.get('assetVersion')),None)
+                if declared is None: continue
             row=self.get(actor.get('assetId'),actor.get('assetVersion')); config=row['config']
             if row['status']!='active' or config['kind']!=actor.get('kind') or config['blueprintId']!=actor.get('blueprintId'):
                 raise AssetError(409,'场景 Actor 资产版本、种类或蓝图不符，或已退役')
-            self._verify_file(config)
-            if row.get('productionBundle') is not None:
+            if actor.get('dynamicsProfile')!=config.get('dynamicsProfile'):
+                raise AssetError(409,'场景车辆动力学引用必须与所用资产精确版本的默认档案一致')
+            if verify_files: self._verify_file(config)
+            if verify_files and row.get('productionBundle') is not None:
                 self.bundle(config,row['productionBundle']['sha256'])
             if require_frame:
                 info=self.bundle_info(config,row['productionBundle']['sha256']) if row.get('productionBundle') else None

@@ -4,7 +4,7 @@ from __future__ import annotations
 import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator, model_serializer
 
 DOCUMENT_CONTRACT = "aw-hil.scene-document/1"
 ROAD_CONTRACT = "aw-hil.road-reference/1"
@@ -144,6 +144,12 @@ class Behavior(ContractModel):
         return self
 
 
+class VehicleDynamicsReference(ContractModel):
+    resourceId: Identifier
+    resourceVersion: Version
+    resourceType: Literal["vehicle"] = "vehicle"
+
+
 class Actor(ContractModel):
     id: Identifier
     role: Literal["ego", "traffic", "static"]
@@ -152,13 +158,23 @@ class Actor(ContractModel):
     assetId: Identifier
     assetVersion: Version
     blueprintId: Identifier
+    dynamicsProfile: VehicleDynamicsReference | None = None
     pose: Pose
     speedMps: Speed
     route: list[Point] = Field(default_factory=list, max_length=4096)
     behaviors: list[Behavior] = Field(default_factory=list, max_length=256)
 
+    @model_serializer(mode="wrap")
+    def omit_absent_dynamics(self, handler):
+        value = handler(self)
+        if self.dynamicsProfile is None:
+            value.pop("dynamicsProfile", None)
+        return value
+
     @model_validator(mode="after")
     def role_constraints(self):
+        if self.dynamicsProfile is not None and self.kind != "vehicle":
+            raise ValueError("仅车辆可绑定动力学档案")
         if self.role == "ego" and self.kind != "vehicle":
             raise ValueError("主车必须使用车辆资产")
         if (self.role == "static") != (self.kind in ("traffic-light", "obstacle")):
@@ -302,9 +318,19 @@ class ActorAsset(ContractModel):
     physics: list[PhysicalParameter] = Field(max_length=64)
     license: License
     source: AssetSource
+    dynamicsProfile: VehicleDynamicsReference | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_absent_dynamics(self, handler):
+        value = handler(self)
+        if self.dynamicsProfile is None:
+            value.pop("dynamicsProfile", None)
+        return value
 
     @model_validator(mode="after")
     def distinct_parameters(self):
+        if self.dynamicsProfile is not None and self.kind != "vehicle":
+            raise ValueError("仅车辆资产可绑定动力学档案")
         keys = {p.key for p in self.physics}
         if len(keys) != len(self.physics):
             raise ValueError("物理参数重复")

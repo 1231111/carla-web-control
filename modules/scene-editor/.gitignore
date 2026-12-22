@@ -1,0 +1,5 @@
+.local-tools.json
+.venv/
+web/node_modules/
+web/dist/
+releases/

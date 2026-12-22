@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { consumeRoadForComposer, storeRoadForComposer } from './toolRoadTransfer'
 import RoadViewport from './RoadViewport.vue'
 import { resizeFromHandle, useRoadDraft } from './roads'
 
-const { templates, request, external, artifact, stale, usable, busy, storing, message, error, writeError,
+const { templates, request, external, artifact, stale, usable, busy, storing, connecting, message, error, writeError,
   choose, loadTemplates, generate, store, exportRoad } = useRoadDraft()
+const router = useRouter(), transferring = ref(false)
 const settings = ref(true), details = ref(false), selectedRoad = ref(''), importInput = ref<HTMLInputElement>()
 const activeTemplate = computed(() => templates.value.find(t => t.id === request.value?.parameters.template))
 const selected = computed(() => artifact.value?.preview.roads.find(r => r.id === selectedRoad.value))
@@ -40,6 +43,25 @@ function importRoad(event: Event) {
   external.value = file
   void generate()
 }
+async function reconnect() {
+  if (connecting.value || busy.value) return
+  await loadTemplates()
+  if (request.value && !error.value) await generate()
+}
+async function compose() {
+  const target = artifact.value
+  if (!target || !usable.value || transferring.value) return
+  transferring.value = true; error.value = ''
+  try {
+    await storeRoadForComposer(target)
+    if (artifact.value !== target || !usable.value) {
+      await consumeRoadForComposer()
+      throw new Error('道路参数已变化，请使用当前已校验的产物')
+    }
+    await router.push('/compose')
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : '道路交接失败' }
+  finally { transferring.value = false }
+}
 onMounted(loadTemplates)
 </script>
 
@@ -50,9 +72,10 @@ onMounted(loadTemplates)
     <header class="floating toolbar">
       <a href="/" class="return">〈 场景编辑</a><span class="divider" />
       <h1>道路制作</h1><span class="subtitle">OpenDRIVE 1.6</span>
-      <nav><button @click="settings = true">道路参数</button><button @click="importInput?.click()" :disabled="busy || !request">导入原件</button>
+      <nav><button v-if="!request || error" @click="reconnect" :disabled="connecting || busy">{{ connecting ? '正在连接…' : '重新连接道路服务' }}</button><button @click="settings = true">道路参数</button><button @click="importInput?.click()" :disabled="busy || !request">导入原件</button>
         <button :disabled="!usable || storing" @click="download">导出道路</button>
-        <button :disabled="!usable || storing" class="primary" @click="store">保存主平台原件</button></nav>
+        <button :disabled="!usable || storing" @click="store">保存主平台原件</button>
+        <button :disabled="!usable || storing || transferring" class="primary" @click="compose">{{ transferring ? '道路交接中…' : '用于场景编排' }}</button></nav>
       <input ref="importInput" type="file" accept=".xodr" hidden @change="importRoad" />
     </header>
     <div class="floating state" role="status"><span class="dot" :class="{ pending: busy || stale }" />
@@ -105,7 +128,7 @@ onMounted(loadTemplates)
           </template>
           <p class="note wide">路面 μ 是制作设计值。运行时仅能等效换算轮胎摩擦倍率并逐轮回读。地图物理材质和制动距离标定未验。信号位置记录在道路文件中，灯具由资产与场景编排阶段接入。</p>
         </div>
-        <p v-else class="empty">{{ error || '正在读取模板…' }}</p>
+        <div v-else class="empty"><p>{{ error || '正在读取模板…' }}</p><button @click="reconnect" :disabled="connecting">{{ connecting ? '正在连接…' : '重新连接道路服务' }}</button></div>
         <footer><span>{{ external ? '外部原件' : activeTemplate?.name || '' }} · {{ busy ? '正在校验…' : external ? '修改后自动核对' : '修改后自动生成' }}</span><button class="primary" @click="settings = false">查看路网</button></footer>
       </section>
     </div>
@@ -113,15 +136,6 @@ onMounted(loadTemplates)
 </template>
 
 <style scoped>
-.studio{position:fixed;inset:0;overflow:hidden;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#e8f0f5;background:#162228}
-.floating{background:rgba(15,26,36,.83);backdrop-filter:blur(20px);border-radius:14px;box-shadow:0 12px 50px #0003}
-.toolbar{position:absolute;top:20px;left:22px;right:22px;min-height:58px;display:flex;align-items:center;padding:0 18px;gap:14px}
-h1{font-size:18px;font-weight:600;margin:0}.return{color:#a8bbc8;text-decoration:none;font-size:13px}.divider{height:20px;border-left:1px solid #4a5e6b}.subtitle{color:#8fa6b6;font-size:12px}
-nav{margin-left:auto;display:flex;gap:8px}button{border:0;border-radius:7px;background:#2b3c49;color:#dfeaf0;padding:8px 12px;cursor:pointer;font:inherit;font-size:12px;white-space:nowrap}button:hover{background:#3a5265}button:disabled{opacity:.4;cursor:not-allowed}.primary{background:#2673b4;color:white}.primary:hover{background:#3287cb}
-.state{position:absolute;left:24px;top:94px;display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:12px;color:#b4c6d2}.dot{width:6px;height:6px;border-radius:50%;background:#6abfa2}.dot.pending{background:#e4b46c}.state span:last-child{color:#7f9baa}
-.road-list{position:absolute;right:24px;top:94px;width:260px;padding:16px}.list-title{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:12px}.list-title small{color:#8ca3b3}.list-title button{margin-left:auto;padding:5px 8px;background:transparent;color:#90bbd9}.road-list select{width:100%}.road-list p{font-size:11px;color:#8da5b4;line-height:1.8;margin:12px 0 0}dl{display:grid;grid-template-columns:76px 1fr;font-size:11px;line-height:1.8;gap:8px;margin:12px 0 0;padding-top:12px;border-top:1px dashed #3d5361}dt{color:#8fa6b6}dd{margin:0}.hash{overflow-wrap:anywhere;color:#a4bdcb}
-.status{position:absolute;bottom:22px;right:24px;max-width:65%;padding:10px 14px;display:flex;align-items:center;gap:12px;font-size:12px;color:#aac0cc}.failure{position:absolute;top:142px;left:24px;max-width:calc(100% - 380px);padding:12px 18px;border-radius:10px;background:#502925ed;color:#ffcfb9;font-size:12px;line-height:1.7;z-index:30;overflow-wrap:anywhere}.failure button{margin-left:15px;background:transparent}
-.scrim{position:absolute;inset:0;background:#07101b5c;display:flex;align-items:center;justify-content:center;z-index:20}.config{width:680px;max-width:calc(100vw - 40px);max-height:calc(100vh - 64px);display:flex;flex-direction:column}.config>header{display:flex;align-items:flex-start;justify-content:space-between;padding:22px 24px 14px}h2{font-size:18px;margin:0 0 8px}.config header p{font-size:12px;color:#8fa6b6;margin:0}.config header button{background:transparent;font-size:22px;padding:0 4px;color:#8fa6b6}.fields{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;padding:12px 24px 20px}.fields label{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#b3c4d0;gap:10px}.wide{grid-column:1/-1}input,select{font:inherit;font-size:12px;background:#223644;color:#e9f0f4;border:1px solid #3b5362;border-radius:6px;padding:7px 9px;box-sizing:border-box}input{width:100px}select{min-width:100px}.wide>select{width:220px}.section-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;border-top:1px dashed #3d5361;padding-top:16px;margin-top:2px;color:#b3c4d0}.section-head button{background:transparent;color:#91c3e5;padding:4px 0}.segment{display:flex;align-items:center;gap:10px}.segment label{flex-direction:column;align-items:flex-start;gap:5px;min-width:0;flex:1}.segment input{width:100%}.segment button{padding:5px 8px;margin-top:18px;background:transparent}.note{font-size:11px;color:#8da5b4;line-height:1.8;margin:0;padding-top:4px}.config>footer{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 20px;border-top:1px dashed #3d536155}.config footer span{font-size:11px;color:#8da5b4}.empty{padding:24px;color:#9fb4c1}
-@media(max-width:1000px){.subtitle{display:none}.toolbar{gap:8px;padding:10px}.toolbar nav{gap:4px}.road-list{width:210px}.status{max-width:52%}}
-@media(max-width:720px){.toolbar{flex-wrap:wrap;left:12px;right:12px;top:12px}.toolbar nav{width:100%;margin-left:0;justify-content:flex-end}.state{top:128px;left:12px}.road-list{right:12px;top:180px;width:180px}.fields{gap:12px;grid-template-columns:1fr}.wide{grid-column:auto}.config>header{padding:18px}.failure{left:12px;right:12px;max-width:none;top:auto;bottom:90px}.status{bottom:60px;left:12px;right:12px;max-width:none}.view-tools{bottom:10px}.config{max-height:calc(100vh - 32px)}}
+.studio{position:fixed;inset:0;overflow:hidden;font-family:"Microsoft YaHei",system-ui,sans-serif;color:#e8f0f5;background:#0a1721}.floating{background:rgba(12,28,40,.94);border:1px solid #29495b;border-radius:10px;box-shadow:0 14px 45px #0005}.toolbar{position:absolute;top:14px;left:14px;right:14px;min-height:56px;display:flex;align-items:center;padding:8px 16px;gap:13px}h1{font-size:18px;font-weight:600;margin:0}.return{color:#a8c0cc;text-decoration:none;font-size:12px}.divider{height:20px;border-left:1px solid #45606d}.subtitle{color:#8da7b5;font-size:11px}nav{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap}button{border:1px solid #31566c;border-radius:6px;background:#1a3749;color:#e2eef3;padding:8px 11px;cursor:pointer;font:inherit;font-size:11px;white-space:nowrap}button:hover:not(:disabled){background:#24556c}button:disabled{opacity:.42;cursor:not-allowed}.primary{background:#1977a9;border-color:#3c9dcc}.state{position:absolute;left:14px;top:86px;display:flex;align-items:center;gap:9px;padding:9px 12px;font-size:11px;color:#b0c6d0}.dot{width:6px;height:6px;border-radius:50%;background:#6abfa2}.dot.pending{background:#e4b46c}.state span:last-child{color:#809daa}.road-list{position:absolute;right:14px;top:86px;width:270px;padding:15px}.list-title{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:10px}.list-title small{color:#8ca3b3}.list-title button{margin-left:auto;padding:5px 8px;background:transparent;border-color:transparent;color:#91c7e4}.road-list select{width:100%}.road-list p{font-size:11px;color:#8da5b4;line-height:1.75;margin:12px 0 0}dl{display:grid;grid-template-columns:76px 1fr;font-size:11px;line-height:1.8;gap:8px;margin:12px 0 0;padding-top:12px;border-top:1px dashed #3d5361}dt{color:#8fa6b6}dd{margin:0}.hash{overflow-wrap:anywhere;color:#a4bdcb}.status{position:absolute;bottom:14px;right:14px;max-width:62%;padding:10px 13px;display:flex;align-items:center;gap:10px;font-size:11px;color:#aac0cc}.failure{position:absolute;top:132px;left:14px;max-width:calc(100% - 380px);padding:11px 15px;border-radius:8px;background:#512a28ed;color:#ffcfbe;font-size:11px;line-height:1.7;z-index:30;overflow-wrap:anywhere}.failure button{margin-left:14px;background:transparent;border-color:transparent}.scrim{position:absolute;inset:0;background:#06111acc;display:flex;align-items:center;justify-content:center;z-index:20}.config{width:680px;max-width:calc(100vw - 32px);max-height:calc(100vh - 40px);display:flex;flex-direction:column}.config>header{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 22px 13px}h2{font-size:17px;margin:0 0 7px}.config header p{font-size:11px;color:#8fa6b6;margin:0}.config header button{background:transparent;border-color:transparent;font-size:22px;padding:0 4px;color:#8fa6b6}.fields{overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:13px 25px;padding:12px 22px 18px}.fields label{display:flex;align-items:center;justify-content:space-between;font-size:11px;color:#b3c4d0;gap:10px}.wide{grid-column:1/-1}input,select{font:inherit;font-size:11px;background:#172f3e;color:#e9f0f4;border:1px solid #39586a;border-radius:6px;padding:7px;box-sizing:border-box}input{width:100px}select{min-width:100px}.wide>select{width:220px}.section-head{display:flex;justify-content:space-between;align-items:center;font-size:11px;border-top:1px dashed #3d5361;padding-top:14px;margin-top:2px;color:#b3c4d0}.section-head button{background:transparent;border-color:transparent;color:#91c3e5;padding:4px 0}.segment{display:flex;align-items:center;gap:9px}.segment label{flex-direction:column;align-items:flex-start;gap:5px;min-width:0;flex:1}.segment input{width:100%}.segment button{padding:5px 8px;margin-top:18px;background:transparent;border-color:transparent}.note{font-size:10px;color:#8da5b4;line-height:1.8;margin:0;padding-top:4px}.config>footer{display:flex;justify-content:space-between;align-items:center;padding:13px 22px 18px;border-top:1px dashed #3d536155}.config footer span{font-size:10px;color:#8da5b4}.empty{padding:24px;color:#9fb4c1}
+@media(max-width:1000px){.subtitle{display:none}.toolbar{gap:7px;padding:9px}.toolbar nav{gap:4px}.road-list{width:225px}.status{max-width:52%}}@media(max-width:720px){.toolbar{flex-wrap:wrap;left:10px;right:10px;top:10px}.toolbar nav{width:100%;margin-left:0;justify-content:flex-end}.state{top:124px;left:10px}.road-list{right:10px;top:172px;width:190px}.fields{gap:11px;grid-template-columns:1fr}.wide{grid-column:auto}.config>header{padding:16px}.failure{left:10px;right:10px;max-width:none;top:auto;bottom:84px}.status{bottom:54px;left:10px;right:10px;max-width:none}.config{max-height:calc(100vh - 24px)}}
 </style>

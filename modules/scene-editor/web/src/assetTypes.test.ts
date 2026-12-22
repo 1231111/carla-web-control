@@ -43,6 +43,18 @@ function file(bytes = raw, etag = digest, type = 'model/gltf-binary') { return n
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
 
 describe('资产文档与可信回执', () => {
+  it('车辆精确动力学引用可保存，旧文档不增加字段，非车辆及非法引用拒绝', () => {
+    const old = validateAssetDocument(doc())
+    expect(Object.prototype.hasOwnProperty.call(old, 'dynamicsProfile')).toBe(false)
+    const vehicle = doc(); vehicle.kind = 'vehicle'; vehicle.blueprintId = 'vehicle.tesla.model3'
+    vehicle.physics = ['wheelWidthM','corneringStiffness','springRate','suspensionDampingRatio'].map(key => ({ key, value: null, unit: 'fixture', source: 'fixture', effect: 'unavailable', reason: '未接入' }))
+    vehicle.dynamicsProfile = { resourceId: 'vehicle-profile', resourceVersion: 3, resourceType: 'vehicle' }
+    expect(validateAssetDocument(vehicle).dynamicsProfile).toEqual(vehicle.dynamicsProfile)
+    const obstacle = doc(); obstacle.dynamicsProfile = vehicle.dynamicsProfile
+    expect(() => validateAssetDocument(obstacle)).toThrow('只有车辆')
+    vehicle.dynamicsProfile.resourceVersion = 0
+    expect(() => validateAssetDocument(vehicle)).toThrow('精确')
+  })
   it('拒绝缺许可、伪造物理可写、字符串尺寸和未知字段，不补猜测数值', () => {
     const a = doc(); a.license.reference = ''; expect(() => validateAssetDocument(a)).toThrow('许可')
     const b = doc(); b.dimensions.lengthM = '1'; expect(() => validateAssetDocument(b)).toThrow('长宽高')

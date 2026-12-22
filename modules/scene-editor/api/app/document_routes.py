@@ -182,6 +182,40 @@ class Library:
             await asyncio.to_thread(inspect_xodr,bytes(raw),road)
         except ValueError as exc: raise Failure(422,'道路原件与完整引用不一致：'+str(exc)) from exc
 
+    async def check_vehicle_dynamics(self, document: SceneDocument):
+        """Read the exact pinned asset when this document declares dynamics.
+
+        The platform's single writer also checks actors with omitted references,
+        so an old client cannot bypass a vehicle asset's required default profile.
+        """
+        checked = {}
+        for actor in document.actors:
+            if actor.dynamicsProfile is None:
+                continue
+            key = (actor.assetId, actor.assetVersion)
+            if key not in checked:
+                async with self.client.stream("GET", f"/api/v1/resources/actor-assets/{actor.assetId}",
+                        params={"version": actor.assetVersion}, headers={"Accept-Encoding": "identity"}) as response:
+                    if response.status_code != 200:
+                        raise Failure(409, "车辆资产的精确版本或动力学档案无法读回核对")
+                    if (response.headers.get("content-encoding", "identity").lower() != "identity"
+                            or response.headers.get("content-type", "").split(";")[0] != "application/json"):
+                        raise Failure(502, "车辆资产回执类型或编码不符")
+                    raw = bytearray()
+                    async for part in response.aiter_bytes():
+                        if len(raw) + len(part) > 1024 * 1024:
+                            raise Failure(502, "车辆资产回执超过 1 MiB")
+                        raw.extend(part)
+                value = _strict_json(raw)
+                row = value.get("data") if isinstance(value, dict) and value.get("code") == 0 else None
+                if (not isinstance(row, dict) or row.get("assetId") != actor.assetId
+                        or row.get("version") != actor.assetVersion or row.get("kind") != "vehicle"
+                        or row.get("blueprintId") != actor.blueprintId or row.get("available") is not True):
+                    raise Failure(409, "车辆资产、蓝图或动力学绑定未确认")
+                checked[key] = row.get("dynamicsProfile")
+            if checked[key] != actor.dynamicsProfile.model_dump(mode="json"):
+                raise Failure(409, "场景车辆动力学引用与资产精确版本的默认档案不一致")
+
     async def read(self, sid, vid=None):
         path = "/" + _identifier(sid)
         if vid is not None:
@@ -200,6 +234,7 @@ class Library:
         data.update(scenarioId=sid, versionId=vid, version=row.get("version"), engineVerified=False)
         if "document" in data:
             data["readOnly"] = vid is not None
+            await self.check_vehicle_dynamics(SceneDocument.model_validate(data["document"]))
         return data
 
     async def write(self, payload, sid=None, *, publish=False):
@@ -216,6 +251,7 @@ class Library:
         if len(canonical_bytes(target)) > MAX_DOCUMENT_BYTES:
             raise Failure(413, "标准化后的制作文档超过 4 MiB")
         await self.check_road(document.road)
+        await self.check_vehicle_dynamics(document)
         if publish:
             result = await self.request("POST", f"/{sid}/versions", headers=headers)
             record = result.get("versionRecord")

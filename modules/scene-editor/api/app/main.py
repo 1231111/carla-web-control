@@ -11,13 +11,20 @@ import asyncio
 import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
+from .tool_configuration import configure_tools
+
+configure_tools()
+
 from . import pipeline, road_templates
 from .document_routes import create_document_router
 from .road_routes import create_road_router
 from .asset_routes import create_asset_router
+from .tool_routes import create_tool_router
+
 from .blender_routes import create_blender_router
 from .export_routes import create_export_router
 from .import_routes import create_import_router
+from .vehicle_dynamics_routes import create_vehicle_dynamics_router
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -32,9 +39,12 @@ def set_transport(t):  # test seam
 app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_tool_router())
+
 app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_export_router())
 app.include_router(create_import_router())
+app.include_router(create_vehicle_dynamics_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 
 @app.get("/health")
 async def health():
@@ -74,7 +84,10 @@ async def contract():
                        "/api/v1/scene-export/bundle",
                        "/api/v1/scene-export/esmini",
                        "/api/v1/scene-import/contract",
-                       "/api/v1/scene-import/validate"]}
+                       "/api/v1/scene-import/validate",
+                       "/api/v1/scene-editor/vehicle-dynamics",
+                       "/api/v1/scene-editor/vehicle-dynamics/capabilities",
+                       "/api/v1/scene-editor/vehicle-dynamics/{id}/versions/{version}"]}
 
 async def _proxy(request: Request, path: str):
     headers = {k: v for k, v in request.headers.items() if k.lower() in FORWARD_HEADERS}

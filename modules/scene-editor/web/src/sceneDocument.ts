@@ -1,5 +1,6 @@
 /** SceneDocument/1 codecs: domain data only, no renderer or transport objects. */
 import type { ActorKind } from './assetTypes'
+import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDynamics'
 import type { FrictionSegment, RoadParameters, RoadReference } from './roads'
 
 export const SCENE_CONTRACT = 'aw-hil.scene-document/1' as const
@@ -13,6 +14,7 @@ export interface SceneTrigger { type: TriggerType; value: number; targetId?: str
 export interface SceneBehavior { action: BehaviorAction; trigger: SceneTrigger; targetId?: string; speedMps?: number }
 export interface SceneActor {
   id: string; role: ActorRole; kind: ActorKind; name: string; assetId: string; assetVersion: number; blueprintId: string
+  dynamicsProfile?: DynamicsProfileRef
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]
 }
 export interface SceneEnvironment {
@@ -158,17 +160,24 @@ export function normalizeBehaviorTrigger(behavior: SceneBehavior, type: TriggerT
   return result
 }
 export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
-  const v = row(value, ['id', 'role', 'kind', 'name', 'assetId', 'assetVersion', 'blueprintId', 'pose', 'speedMps', 'route', 'behaviors'], field)
+  const v = row(value, ['id', 'role', 'kind', 'name', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'pose', 'speedMps', 'route', 'behaviors'], field)
   check(typeof v.assetVersion === 'number' && Number.isInteger(v.assetVersion) && v.assetVersion >= 1 && v.assetVersion <= 2 ** 31 - 1, field + '.assetVersion', '资产版本须为必填正整数')
+  let dynamicsProfile: DynamicsProfileRef | undefined
+  if (v.dynamicsProfile !== undefined) {
+    try { dynamicsProfile = validateDynamicsProfileRef(v.dynamicsProfile) }
+    catch (error) { throw new SceneValidationError([{ field: field + '.dynamicsProfile', message: error instanceof Error ? error.message : '动力学档案无效' }]) }
+  }
   const actor: SceneActor = { id: identifier(v.id, field + '.id'), role: choice(v.role, ['ego', 'traffic', 'static'], field + '.role'),
     kind: choice(v.kind, ['vehicle', 'pedestrian', 'cyclist', 'traffic-light', 'obstacle'], field + '.kind'), name: text(v.name, field + '.name'),
     assetId: identifier(v.assetId, field + '.assetId'), assetVersion: number(v.assetVersion, field + '.assetVersion', 1, 2 ** 31 - 1), blueprintId: identifier(v.blueprintId, field + '.blueprintId'),
+    ...(dynamicsProfile === undefined ? {} : { dynamicsProfile }),
     pose: normalizePose(v.pose, field + '.pose'), speedMps: number(v.speedMps, field + '.speedMps', 0, 60),
     route: list(v.route === undefined ? [] : v.route, 4096, field + '.route').map((p, i) => normalizePoint(p, `${field}.route.${i}`)),
     behaviors: list(v.behaviors === undefined ? [] : v.behaviors, 256, field + '.behaviors').map((b, i) => normalizeBehavior(b, `${field}.behaviors.${i}`)) }
   check(Number.isInteger(actor.assetVersion), field + '.assetVersion', '资产版本须为整数')
   check(actor.id !== 'scene' && !actor.id.startsWith('route:'), field + '.id', '对象编号占用平台保留名称')
   check(actor.role !== 'ego' || actor.kind === 'vehicle', field + '.role', '主车必须使用车辆资产')
+  check(actor.dynamicsProfile === undefined || actor.kind === 'vehicle', field + '.dynamicsProfile', '只有车辆可绑定动力学档案')
   check((actor.role === 'static') === ['traffic-light', 'obstacle'].includes(actor.kind), field + '.role', '静态角色仅用于交通灯或障碍物')
   check(actor.role !== 'static' || !actor.speedMps && !actor.route.length && !actor.behaviors.length, field, '静态对象不能设置速度、路线或驾驶动作')
   check(actor.route.length !== 1 && !actor.route.some((point, i) => i > 0 && sameSceneValue(point, actor.route[i - 1])), field + '.route', '路线至少两个点且相邻点不能重复')

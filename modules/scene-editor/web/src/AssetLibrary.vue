@@ -3,6 +3,9 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import AssetPreview from './AssetPreview.vue'
 import AssetFrameReview from './AssetFrameReview.vue'
 import BlenderAssetDialog from './BlenderAssetDialog.vue'
+import VehicleActorDialog from './VehicleActorDialog.vue'
+import VehicleDynamicsSelect from './VehicleDynamicsSelect.vue'
+import VehicleDynamicsEditor from './VehicleDynamicsEditor.vue'
 import { readProductionLicense, type BlenderCandidate, type BlenderLicense } from './blenderAssets'
 import { AssetFailure, assetDocument, assetKindLabels, effectLabels, getAssetVersion, loadProductionBundle, physicsLabels,
   readAssetFile, readonlyKeys, retireAsset, saveAssetDocument, useActorAssets, validateAssetDocument,
@@ -21,6 +24,7 @@ async function frameSaved(row:ActorAssetRecord){frameReview.value=false;actionSt
 const actionError = ref(''), actionStatus = ref(''), writing = ref(false), dialog = ref(false), confirmRetire = ref(false)
 const draft = ref<AssetDraft | null>(null), expectedVersion = ref<number | undefined>(), rawFile = shallowRef<File | null>(null), fileBusy = ref(false)
 const blenderDialog = ref(false), productionBundle = shallowRef<AssetProductionUpload | undefined>()
+const vehicleDialog = ref(false), vehicleVersion = shallowRef<ActorAssetRecord | undefined>()
 const bundleDownloading = ref(false)
 const licenseBusy = ref(false), licenseView = shallowRef<{ name: string; version: number; sha256: string; terms: BlenderLicense } | null>(null)
 const licenseHost = ref<HTMLElement>(); let licensePreviousFocus: HTMLElement | null = null
@@ -91,10 +95,17 @@ function blank(): AssetDraft {
     license: { name: '', reference: '' }, source: { fileName: '', sha256: '', origin: '', tool: null, toolVersion: null } }
 }
 function create() { editRevision++; draft.value = blank(); expectedVersion.value = undefined; rawFile.value = null; productionBundle.value = undefined; jsonError.value = ''; dialog.value = true }
+function createVehicle(asset?: ActorAssetRecord) { vehicleVersion.value = asset; vehicleDialog.value = true }
+async function vehicleSaved(asset: ActorAssetRecord) {
+  vehicleDialog.value = false; vehicleVersion.value = undefined
+  actionStatus.value = `车辆「${asset.name}」第 ${asset.version} 版及动力学引用已保存并独立读回，可在场景编排中点放。`
+  await load(kind.value); await choose(asset.assetId, asset.version)
+}
 function registerCandidate(candidate: BlenderCandidate) { create(); draft.value = structuredClone(candidate.document); rawFile.value = candidate.file; productionBundle.value = candidate.bundle; blenderDialog.value = false }
 async function newVersion() {
   const target = selected.value, selection = selectionRevision
   if (!target) return
+  if (target.kind === 'vehicle') { createVehicle(target); return }
   writing.value = true; actionError.value = ''
   try {
     const current = await getAssetVersion(target.assetId, undefined, controller.signal)
@@ -105,6 +116,7 @@ async function newVersion() {
   } catch (e) { if (!controller.signal.aborted && selectionRevision === selection && selected.value === target) actionError.value = failure(e) } finally { writing.value = false }
 }
 function changeKind() {
+  if (draft.value?.kind !== 'vehicle' && draft.value) delete draft.value.dynamicsProfile
   if (draft.value?.kind === 'vehicle') for (const key of readonlyKeys) if (!draft.value.physics.some(p => p.key === key)) draft.value.physics.push({ key, value: null, unit: '', source: '', effect: 'unavailable', reason: 'CARLA 运行时忽略写入，回读仍是蓝图原值' })
 }
 function addPhysics() {
@@ -146,6 +158,7 @@ async function save() {
   jsonError.value = ''; writing.value = true
   try {
     const document = validateAssetDocument(draft.value)
+    if (document.kind === 'vehicle' && !document.dynamicsProfile) throw new AssetFailure('请先为车辆选择或设计动力学档案，再保存车辆资产')
     const back = await saveAssetDocument(document, rawFile.value, expectedVersion.value, controller.signal, productionBundle.value)
     dialog.value = false; editRevision++; rawFile.value = null; productionBundle.value = undefined
     actionStatus.value = `资产「${back.name}」第 ${back.version} 版已保存并独立读回，未声称引擎导入成功`
@@ -163,13 +176,13 @@ async function retire() {
   } catch (e) { actionError.value = failure(e) } finally { writing.value = false }
 }
 function safeLicenseLink(value: string) { try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? url.href : null } catch { return null } }
-onMounted(() => void load())
+onMounted(() => { void load(); if (new URLSearchParams(window.location.search).get('create') === 'vehicle') createVehicle() })
 onBeforeUnmount(() => { controller.abort(); detailController?.abort(); bundleController?.abort(); if (downloadUrl) URL.revokeObjectURL(downloadUrl); editRevision++ })
 </script>
 
 <template>
   <main class="library">
-    <header class="top floating"><a href="/">〈 场景编辑</a><span class="divider"/><h1>参与者资产库</h1><span class="sub">唯一主平台登记库</span><nav><button @click="refresh" :disabled="loading || writing">重新读取</button><button @click="blenderDialog = true" :disabled="writing">Blender 制作</button><button class="primary" @click="create" :disabled="writing">登记资产</button></nav></header>
+    <header class="top floating"><a href="/">〈 场景编辑</a><span class="divider"/><h1>参与者资产库</h1><span class="sub">唯一主平台登记库</span><nav><a href="/tools">开源工具</a><a href="/compose">场景编排</a><button @click="refresh" :disabled="loading || writing">重新读取</button><button @click="blenderDialog = true" :disabled="writing">Blender 制作</button><button @click="create" :disabled="writing">登记其他资产</button><button class="primary" @click="createVehicle()" :disabled="writing">创建车辆</button></nav></header>
     <section class="filters floating"><label>分类<select v-model="kind"><option value="">全部分类</option><option v-for="(label,id) in assetKindLabels" :key="id" :value="id">{{ label }}</option></select></label><label>检索<input v-model="search" placeholder="中文名或资产编号"/></label><span>{{ status }}</span></section>
     <section class="content">
       <aside class="asset-list floating" aria-label="资产列表"><p v-if="error" class="error" role="alert">{{ error }}</p><p v-else-if="!loading && !filtered.length" class="empty">{{ assets.length ? '没有符合条件的资产' : '资产库为空。请登记有许可、来源和实际原件的资产。' }}</p><button v-for="asset in filtered" :key="asset.assetId" class="asset-row" :class="{active:selectionId===asset.assetId}" @click="choose(asset.assetId)" :disabled="writing"><span>{{ assetKindLabels[asset.kind] }}</span><strong>{{ asset.name }}</strong><small>第 {{ asset.version }} 版 · {{ asset.license.name }}</small><em>{{ asset.status === 'retired' ? '已退役' : asset.available ? '原件已核验' : '原件不可用' }}</em></button></aside>
@@ -177,6 +190,7 @@ onBeforeUnmount(() => { controller.abort(); detailController?.abort(); bundleCon
         <header class="detail-head"><div><h2>{{ selected.name }}</h2><p>{{ assetKindLabels[selected.kind] }} · {{ selected.status === 'retired' ? '已退役' : '登记资料，待引擎验证' }}</p></div><label>版本<select v-model.number="choiceVersion" @change="choose(selected.assetId, choiceVersion)" :disabled="writing"><option v-for="n in selected.versionNumbers" :key="n" :value="n">第 {{ n }} 版</option></select></label><button @click="newVersion" :disabled="!editable">登记新版本</button><button @click="frameReview=true" :disabled="!editable||selected.version!==latest?.version">坐标审核</button><button class="danger" @click="confirmRetire = true" :disabled="!editable || selected.version !== latest?.version">退役资产</button></header>
         <div class="detail-main"><AssetPreview :asset="selected"/><section class="metadata"><dl><dt>资产编号</dt><dd>{{ selected.assetId }}</dd><dt>蓝图标识（待引擎核验）</dt><dd>{{ selected.blueprintId }}</dd><dt>几何尺寸</dt><dd>{{ selected.dimensions.lengthM }} × {{ selected.dimensions.widthM }} × {{ selected.dimensions.heightM }} 米</dd><dt>碰撞体制作声明</dt><dd>{{ shapeLabels[selected.collision.shape] }} · {{ selected.collision.dimensions.lengthM }} × {{ selected.collision.dimensions.widthM }} × {{ selected.collision.dimensions.heightM }} 米</dd><dt>许可证</dt><dd><a v-if="safeLicenseLink(selected.license.reference)" :href="safeLicenseLink(selected.license.reference)!" target="_blank" rel="noreferrer">{{ selected.license.name }}</a><span v-else>{{ selected.license.name }}</span><small>{{ selected.license.reference }}</small></dd><dt>源文件与来源</dt><dd>{{ selected.source.fileName }}<small>{{ selected.source.origin }}</small></dd><dt>文件摘要</dt><dd class="hash">{{ selected.source.sha256 }}</dd></dl><p class="warning">原件可读仅表示制作文件完整，不代表蓝图存在、碰撞体或物理参数已在 CARLA 生效。</p><p class="warning" v-if="!selected.available">当前原件未通过核验或已退役，不能作为可用资产添加到场景。</p></section></div>
         <section v-if="selected.productionBundle" class="bundle-details"><div><h3>制作包与完整许可记录</h3><span :class="selected.productionBundle.available ? 'bundle-ready' : 'warning'">{{ selected.productionBundle.available ? '当前版本制作包可读取，下载时重新核验' : '制作包不可用' }}</span><button @click="showLicense" :disabled="writing || bundleDownloading || licenseBusy || !selected.productionBundle.available">{{ licenseBusy ? '许可核验中…' : '许可与署名' }}</button><button @click="downloadBundle" :disabled="writing || bundleDownloading || licenseBusy || !selected.productionBundle.available">{{ bundleDownloading ? '整包核验中…' : '下载制作包' }}</button></div><p class="hash">{{ selected.productionBundle.sha256 }}</p><p v-if="!selected.productionBundle.available" class="error">{{ selected.productionBundle.availabilityError || '制作包缺失或尚未核验，不能下载' }}</p><p class="note">包含 FBX、GLB、清单与报告；完整版权、署名及变更说明见制作包。仅为制作候选，仍待 CARLA 导入核验。</p></section>
+        <section v-if="selected.kind === 'vehicle'" class="physics"><h3>车辆动力学档案</h3><VehicleDynamicsSelect :blueprint-id="selected.blueprintId" :model-value="selected.dynamicsProfile" disabled/><p class="note">场景实例继承此资产精确版本的动力学。修改设计请创建车辆新版本，已保存历史不变。</p></section>
         <section class="physics"><h3>物理参数与生效边界</h3><div v-for="p in selected.physics" :key="p.key" class="parameter"><b>{{ physicsLabels[p.key] }}</b><span>{{ p.value === null || p.value === undefined ? '未接入' : `${p.value} ${p.unit}` }}</span><span>{{ effectLabels[p.effect] }}</span><small>来源：{{ p.source }}<template v-if="p.reason">；{{ p.reason }}</template></small></div><p v-if="!selected.physics.length" class="note">此资产未登记物理参数。</p></section>
       </div><p v-else class="empty">选择资产，核对版本、来源和真实原件预览。</p></section>
     </section>
@@ -193,8 +207,10 @@ onBeforeUnmount(() => { controller.abort(); detailController?.abort(); bundleCon
         <div class="section-title"><b>来源与许可</b></div><div class="two"><label class="full">源文件来源<input v-model="draft.source.origin" :disabled="writing" placeholder="可核验的项目地址或来源记录"/></label><label>许可证名称<input v-model="draft.license.name" :disabled="writing"/></label><label>许可证原文或出处<input v-model="draft.license.reference" :disabled="writing"/></label><label>制作工具（可选）<input v-model="draft.source.tool" :disabled="writing" @change="draft.source.tool ||= null"/></label><label>工具版本（可选）<input v-model="draft.source.toolVersion" :disabled="writing" @change="draft.source.toolVersion ||= null"/></label></div>
         <div class="section-title"><b>已核验几何尺寸（米）</b></div><div class="triple"><label>长<input v-model.number="draft.dimensions.lengthM" type="number" step="any" :disabled="writing"/></label><label>宽<input v-model.number="draft.dimensions.widthM" type="number" step="any" :disabled="writing"/></label><label>高<input v-model.number="draft.dimensions.heightM" type="number" step="any" :disabled="writing"/></label></div><div class="section-title"><b>碰撞体制作声明</b><select v-model="draft.collision.shape" @change="!['convex-hull','mesh'].includes(draft.collision.shape) && (draft.collision.meshSha256 = null)" :disabled="writing"><option disabled value="">选择已核验形状</option><option v-for="(label,key) in shapeLabels" :key="key" :value="key">{{ label }}</option></select></div><div class="triple"><label>长<input v-model.number="draft.collision.dimensions.lengthM" type="number" step="any" :disabled="writing"/></label><label>宽<input v-model.number="draft.collision.dimensions.widthM" type="number" step="any" :disabled="writing"/></label><label>高<input v-model.number="draft.collision.dimensions.heightM" type="number" step="any" :disabled="writing"/></label><label>局部中心 X<input v-model.number="draft.collision.center.x" type="number" step="any" :disabled="writing"/></label><label>局部中心 Y<input v-model.number="draft.collision.center.y" type="number" step="any" :disabled="writing"/></label><label>局部中心 Z<input v-model.number="draft.collision.center.z" type="number" step="any" :disabled="writing"/></label></div><label v-if="['convex-hull','mesh'].includes(draft.collision.shape)" class="stack">碰撞网格摘要<input v-model="draft.collision.meshSha256" :disabled="writing"/></label>
         </fieldset>
+        <section v-if="draft.kind === 'vehicle'"><div class="section-title"><b>车辆动力学设计</b></div><VehicleDynamicsEditor :blueprint-id="draft.blueprintId" v-model="draft.dynamicsProfile" :disabled="writing"/></section>
         <div class="section-title"><b>物理参数</b><div><select v-model="newKey" :disabled="writing"><option v-for="key in draftParameters" :key="key" :value="key">{{ physicsLabels[key] }}</option></select><button @click="addPhysics" :disabled="writing || !draftParameters.length">添加参数</button></div></div><p class="note">四项轮胎与悬架参数仅能登记只读或未接入信息。字段登记不会向引擎写值。</p><fieldset v-for="(p,i) in draft.physics" :key="p.key"><legend>{{ physicsLabels[p.key] }}</legend><div class="two"><label>生效方式<select v-model="p.effect" @change="changeEffect(p)" :disabled="writing"><option v-for="(label,id) in effectLabels" :key="id" :value="id" :disabled="readonlyKeys.includes(p.key) && !['read-only','unavailable'].includes(id) || p.key==='wheelbaseM' && id==='runtime'">{{ label }}</option></select></label><label>数值<input v-model.number="p.value" type="number" step="any" :disabled="writing || p.effect==='unavailable'" :placeholder="p.effect==='unavailable' ? '未接入不填数值' : '填写有来源的数值'"/></label><label>单位<input v-model="p.unit" :disabled="writing"/></label><label>来源<input v-model="p.source" :disabled="writing"/></label><label class="full">原因说明<input v-model="p.reason" :disabled="writing"/></label></div><button v-if="!readonlyKeys.includes(p.key) || draft.kind !== 'vehicle'" @click="draft.physics.splice(i,1)" :disabled="writing">移除此参数</button></fieldset><p v-if="jsonError" class="error" role="alert">{{ jsonError }}</p></div>
       <footer><span>历史版本不会覆盖。失败或结果未知时禁止自动重发。</span><button @click="closeDialog" :disabled="writing">取消</button><button class="primary" @click="save" :disabled="writing || fileBusy">{{ writing ? '保存与读回中…' : '保存并读回核验' }}</button></footer></section></div>
+    <VehicleActorDialog v-if="vehicleDialog" :asset="vehicleVersion" @close="vehicleDialog = false; vehicleVersion = undefined" @saved="vehicleSaved"/>
     <div v-if="confirmRetire && selected" class="scrim"><section class="confirm floating" role="dialog" aria-modal="true" aria-labelledby="retire-title"><h2 id="retire-title">退役「{{ selected.name }}」</h2><p>平台会重新检查当前场景和全部历史版本引用。存在引用时拒绝退役；成功后保留历史资料与原件。</p><p v-if="actionError" class="error">{{ actionError }}</p><footer><button @click="confirmRetire = false" :disabled="writing">取消</button><button class="danger" @click="retire" :disabled="writing">{{ writing ? '核对中…' : '确认退役' }}</button></footer></section></div>
   </main>
 </template>

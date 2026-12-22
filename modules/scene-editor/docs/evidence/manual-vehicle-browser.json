@@ -1,0 +1,64 @@
+{
+  "scope": "isolated real HTTP and browser; no production or CARLA writes",
+  "viewport": {
+    "width": 1920,
+    "height": 1080
+  },
+  "creation": {
+    "success": true,
+    "pageErrors": [],
+    "horizontalOverflow": false,
+    "assetId": "manual-car-ui",
+    "dynamicsProfile": {
+      "resourceId": "b03f52cb-61bb-4267-ab1e-5b5460085b84",
+      "resourceVersion": 1,
+      "resourceType": "vehicle"
+    }
+  },
+  "versionAndScene": {
+    "errors": [],
+    "stages": [
+      {
+        "name": "asset-history",
+        "old": {
+          "resourceId": "b03f52cb-61bb-4267-ab1e-5b5460085b84",
+          "resourceVersion": 1,
+          "resourceType": "vehicle"
+        },
+        "latest": {
+          "resourceId": "b03f52cb-61bb-4267-ab1e-5b5460085b84",
+          "resourceVersion": 2,
+          "resourceType": "vehicle"
+        }
+      },
+      {
+        "name": "placed-and-saved",
+        "scenarioId": "b34793c9-a9fd-423f-be03-ed00971fa536",
+        "dynamics": {
+          "resourceId": "b03f52cb-61bb-4267-ab1e-5b5460085b84",
+          "resourceVersion": 2,
+          "resourceType": "vehicle"
+        },
+        "storageVerified": true
+      }
+    ],
+    "narrow": {
+      "dialog": {
+        "x": 15,
+        "y": 15,
+        "width": 610,
+        "height": 870
+      },
+      "overflow": false
+    },
+    "success": true
+  },
+  "fixture": {
+    "model": "Electric Fastback by vinish.dev",
+    "license": "CC BY 4.0",
+    "source": "https://vinish.dev/free-3d-models/realistic-cars",
+    "note": "existing visual model; target blueprint and numeric design inputs are isolated UI verification data, not physical calibration"
+  },
+  "engineVerified": false,
+  "productionAccepted": false
+}

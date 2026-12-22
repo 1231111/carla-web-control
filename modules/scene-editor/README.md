@@ -109,6 +109,10 @@ sh deploy/start_scene_editor.sh releases/v1
 
 ### 道路制作工具
 
+打开 `/roads`，在“道路参数”中选择直路、弯路、十字路口、丁字路口、环岛或匝道并入，调整对应长度、半径、车道数和宽度。参数变化会重新调用 roadgen，待“几何校验通过”后点击“查看路网”。可拖动蓝色控制点调整模板尺寸，滚轮缩放，拖动空白旋转视角。生成结果可导出 OpenDRIVE，或交接至“用于场景编排”。当前支持模板参数编辑，尚未实现任意手绘路网。
+
+若提示道路服务不可用，先确认独立场景 API 已启动，再点击“重新连接道路服务”。仅启动 Vite 页面不会启动 API。通过 `tools/configure.py --roadgen-home <绝对路径>` 保存的本机工具配置会在 API 下次启动时读取，配置文件不进入发布包。
+
 工具运行目录必须在模块源码/制品之外，Node.js 24 在 PATH 中。先执行安装，再设置运行环境，生成/导入/导出前都会核验实际工具与 ASAM XSD。无需另启道路服务。
 
 ```powershell
@@ -120,6 +124,22 @@ deploy/start_scene_editor.bat
 离线安装可追加 `--cache <目录> --offline`，缓存需有 `wheel/`、`xsd/` 及已预热的 npm 缓存。安装不会修改系统环境，不下载来源不明文件；文件长度或摘要不一致即失败。ASAM 条款与上游文件头保留，安装所需的官方地址、提交及摘要在 `tools/roadgen/upstream-lock.json`。
 
 容器部署将已安装工具目录以只读卷挂至 `/var/lib/aw-hil/roadgen`。设置 `SCENE_EDITOR_ROADGEN_HOME_HOST` 为宿主安装目录，容器使用 Node 24；本轮没有可用 Docker 引擎，镜像实际构建/启动仍待验。缺工具明确返回 501。主平台写入需由可信认证入口注入身份，浏览器不会自报管理员身份。
+
+## 开源工具工作台
+
+打开 /tools 可核查四个工具的本机状态并进入制作操作。roadgen 由现有锁定的 Pyodide 发行包生成 OpenDRIVE；Blender 制作复用下文的审核配置、完整包与资产登记流程。旧 `/tools/blender/convert` 通用转换原型返回 `410 unsupported`，避免绕过审核配置或丢失完整制作包。scenariogeneration 状态用于标准文件生成，esmini 只在显式配置后参与离线校验。
+
+工具安装在模块目录之外。Blender 安装目录必须使用官方 ZIP，安装脚本会核对大小、SHA-256、压缩包路径和版本。
+
+Windows 示例
+
+py -3.12 tools/blender/install.py --home C:/aw-hil-tools/blender-4.5.18
+py -3.12 tools/roadgen/install.py --home C:/aw-hil-tools/roadgen-0.47.3-dev.3 --cache C:/aw-hil-cache/roadgen --offline
+py -3.12 tools/configure.py --blender C:/aw-hil-tools/blender-4.5.18/blender.exe --roadgen-home C:/aw-hil-tools/roadgen-0.47.3-dev.3
+
+也可以由进程管理器直接注入 SCENE_EDITOR_BLENDER 和 SCENE_EDITOR_ROADGEN_HOME。未配置的工具显示未配置，制作返回明确错误。浏览器会校验完整候选包、释放旧预览；登记复用主平台原件、完整包及精确资产版本的保存与独立读回，失败结果不会自动重试。
+
+道路制作页的已校验结果可以临时交接到 /compose，编排画布会按真实车道边缘绘制路网并在平台原件再次读回一致时写入文档道路引用。临时交接不建立第二个场景库。CARLA 地图加载、蓝图生成、碰撞和动态行为仍需单独验证。
 
 ### Blender 资产制作
 
@@ -143,3 +163,11 @@ HTTP 不接受客户端脚本、本地路径或 `.blend`。MakeHuman 可信制�
 完整包契约见 [Blender制作与留存](contracts/blender-authoring-v1.md)。输入上限16MiB、候选包及解压总量64MiB、单作业槽；无工具501、忙503、超时504，取消/断连回收作业后清理。平台角色服务不可用或权限不足时默认拒绝。Docker 当前为 Linux 基础镜像，不能运行 Windows 便携 EXE；未核验 Linux Blender 构建前该容器的制作能力明确未接入，不把宿主 Windows EXE 挂进去冒充可运行。
 
 导出的 FBX 如含 `glTF_*` 补充 PBR 通道，必须按清单在 UE 材质导入阶段映射；`requiresShaderMapping=true` 是待接入标识。候选包制作、登记和只读预览不代表 CARLA 蓝图已打包、可生成 Actor 或动力学已验收。`productionAccepted=false`。
+
+### 手动创建车辆 Actor
+
+打开 `/assets` 点击“创建车辆”，或直接访问 `/assets?create=vehicle`。三个步骤依次填写真实 GLB 与来源许可、米制尺寸与碰撞声明、车辆动力学。动力学可以选择已有精确版本，也可按服务器能力矩阵手动设计整车、质心、动力总成、转向和四轮参数；曲线与齿比使用表格，只有明确勾选的字段写入。没有内置的真实车型参数默认值。
+
+先保存动力学档案，再保存车辆资产并独立读回。在 `/compose` 中选择车辆点放，实例继承该资产版本的动力学引用；修改设计需先登记车辆新版本，旧版本保持原引用。原生动力学档案当前支持 Model 3、Patrol，其他蓝图不能套用这两种车型参数。四项轮胎/悬架参数只读或未接入，设计值不等于 CARLA 已生效。模型须由制作流程明确轴向、原点和米制单位，编辑器不会猜测第三方模型的物理坐标。
+
+接口与验证边界见 [手动车辆设计](docs/manual-vehicle-authoring.md) 和 [动力学引用契约](contracts/vehicle-dynamics-v1.md)。本次隔离双服务浏览器验证不改现场 8000/8001 或 CARLA；使用现有部署流程发布同一版本的主平台与场景模块后，才能通过受信身份入口使用新字段。

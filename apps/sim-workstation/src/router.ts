@@ -88,7 +88,8 @@ export const router = createRouter({
       meta: { title: '场景编辑', standalone: true, requiresAuth: false },
       beforeEnter: to => {
         const external = sceneEditorExternalUrl(
-          import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined, to.query, to.hash)
+          import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined,
+          to.query, to.hash)
         if (external && typeof window !== 'undefined') { window.location.assign(external); return false }
         return true
       } },
