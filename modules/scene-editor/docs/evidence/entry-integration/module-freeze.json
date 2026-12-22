@@ -1,0 +1,30 @@
+[
+  {
+    "path": "modules/scene-editor/web/src/main.ts",
+    "sha256": "5759ffad19ef049a07128361df5637d87dd1e2b59030d54d3fa7c6af40f7281c"
+  },
+  {
+    "path": "modules/scene-editor/web/src/SceneComposer.vue",
+    "sha256": "50801949b54f88eecdd74801b80b9b48cb2865f5eb58f141c4ff2b9e143ecc8d"
+  },
+  {
+    "path": "modules/scene-editor/web/src/sceneEntry.ts",
+    "sha256": "a581262eb913eebbdfee48cc8d2253ab2360b01c3ec3f0a0051dc4d5762faa86"
+  },
+  {
+    "path": "modules/scene-editor/web/src/sceneEntry.test.ts",
+    "sha256": "05f03dc6d21c58573825c4e395fd62df16a4922f3253d67bc74ad4ed006fffe1"
+  },
+  {
+    "path": "modules/scene-editor/web/src/sceneComponents.test.ts",
+    "sha256": "ceed6c7f4e582b9c9a56001d8fa711e5aa2c928086a5b30d961a0630fbbdc1c6"
+  },
+  {
+    "path": "modules/scene-editor/api/app/site.py",
+    "sha256": "62f2a968de8bfedb0a92e527074a119a4f73db36e57e201fdb39a8fc9a2c789f"
+  },
+  {
+    "path": "modules/scene-editor/api/test_site.py",
+    "sha256": "477a43e890021b8226be2fc18c6e5c36b04ecf19a450c42f65e14beb26a67a0b"
+  }
+]

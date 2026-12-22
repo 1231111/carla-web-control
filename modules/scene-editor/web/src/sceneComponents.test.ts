@@ -5,11 +5,15 @@ import SceneSettingsDialog from './SceneSettingsDialog.vue'
 import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
-import type { SceneActor } from './sceneComposer'
-const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn() }))
+import SceneComposer from './SceneComposer.vue'
+import { installReadOnlySource, type ComposerState, type SceneActor } from './sceneComposer'
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), loadCatalog: vi.fn() }))
+vi.mock('./SceneViewport.vue', () => ({ default: { render: () => null, methods: { fit() {}, focus() {}, cancel() {} } } }))
 vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road }))
-vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions }))
-vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset }))
+vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions,
+  loadComposerDocument: calls.loadDocument, saveComposerDocument: vi.fn(), saveComposerAsNew: vi.fn() }))
+vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset,
+  useActorAssets: () => ({ assets: { value: [] }, loading: { value: false }, error: { value: '' }, load: calls.loadCatalog }) }))
 
 // Vue's custom renderer exercises component handlers/reactivity without introducing a DOM dependency.
 type Node = { type: string; text: string; props: Record<string, any>; children: Node[]; parent?: Node; tagName: string; options: Node[]; value?: unknown; selected?: boolean; multiple?: boolean; focus(): void; addEventListener(): void; removeEventListener(): void; getAttribute(key: string): unknown }
@@ -30,7 +34,10 @@ async function click(root: Node, label: string) { button(root, label).props.onCl
 async function settle() { await Promise.resolve(); await Promise.resolve(); await nextTick(); await Promise.resolve(); await nextTick() }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
 const actor: SceneActor = { id: 'actor-one', name: '测试车', kind: 'vehicle', role: 'ego', assetId: 'asset-one', assetVersion: 1, blueprintId: 'vehicle.fixture', pose: { x: 1, y: 2, z: 0, yawDeg: 10 }, speedMps: 2, route: [], behaviors: [] }
-beforeEach(() => vi.stubGlobal('document', { activeElement: null }))
+beforeEach(() => {
+  vi.stubGlobal('document', { activeElement: null })
+  vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+})
 afterEach(() => { mounted.splice(0).forEach(app => app.unmount()); vi.clearAllMocks(); vi.unstubAllGlobals() })
 describe('场景组件副本与明确提交', () => {
   it('对象改字段后取消不改变业务对象，应用只发编辑字段副本', async () => {
@@ -85,5 +92,57 @@ describe('异步选择与未接入状态', () => {
   it('制作包不可用或placement拒绝时即使有frame也禁止资产确认', async () => {
     const asset={assetId:'a',version:1,name:'不可摆放资产',kind:'vehicle',license:{name:'测试',reference:'fixture'},source:{sha256:'a'.repeat(64)},available:true,frameDeclaration:{},placementReady:false,versionNumbers:[1],productionBundle:{available:false}}
     calls.asset.mockResolvedValue(asset); const root=mount(AssetSelectionDialog,{assets:[asset],role:'ego'});all(root,'button').find(row=>row.props.class?.includes('asset-row'))!.props.onClick();await settle();expect(button(root,'使用所选版本').props.disabled).toBe(true)
+  })
+})
+
+describe('场景库链接进入新编排页', () => {
+  it('挂载时通过原有加载链读取指定场景与精确版本', async () => {
+    window.location.search = '?scenarioId=sc-1&versionId=version-2'
+    calls.loadDocument.mockResolvedValue(undefined)
+    mount(SceneComposer, {}); await settle()
+    expect(calls.loadDocument).toHaveBeenCalledOnce()
+    expect(calls.loadDocument).toHaveBeenCalledWith(expect.any(Object), 'sc-1', expect.objectContaining({ versionId: 'version-2', signal: expect.any(AbortSignal) }))
+  })
+
+  it('无编号不误开场景，重复编号显示错误而不调用读取', async () => {
+    mount(SceneComposer, {}); await settle(); expect(calls.loadDocument).not.toHaveBeenCalled()
+    window.location.search = '?scenarioId=sc-1&scenarioId=sc-2'
+    const root = mount(SceneComposer, {}); await settle()
+    expect(calls.loadDocument).not.toHaveBeenCalled(); expect(text(root)).toContain('参数重复，未打开场景')
+  })
+
+  it('指定场景读取失败显示原因，不回落到旧页或任意其他场景', async () => {
+    window.location.search = '?scenarioId=sc-missing'
+    calls.loadDocument.mockRejectedValueOnce(new Error('指定场景不存在'))
+    const root = mount(SceneComposer, {}); await settle()
+    expect(calls.loadDocument).toHaveBeenCalledOnce(); expect(text(root)).toContain('指定场景不存在')
+  })
+
+  it('只读旧档案标题使用读回名称，未用新建默认名替代或写回业务文档', async () => {
+    window.location.search = '?scenarioId=sc-old'
+    let loadedState: ComposerState | undefined
+    calls.loadDocument.mockImplementationOnce(async (state: ComposerState) => {
+      loadedState = state
+      installReadOnlySource(state, { mode: 'legacy', readOnly: true, status: 'idle', dirty: false, warnings: [],
+        scenarioId: 'sc-old', originalSnapshot: { metadata: { name: 'City Intersection Cruise' } },
+        migrationDraft: { name: 'City Intersection Cruise', actors: [], sourceRoad: null, provenance: { source: 'legacy' } } })
+    })
+    const root = mount(SceneComposer, {}); await settle()
+    expect(text(all(root, 'h1')[0])).toBe('City Intersection Cruise')
+    expect(loadedState?.name).toBe('未命名真实场景'); expect(loadedState?.session.readOnly).toBe(true)
+  })
+
+  it('无名旧档案及原生档案使用各自明确标题，合法原生名称来自原始快照', async () => {
+    window.location.search = '?scenarioId=sc-archive'
+    for (const [mode, originalSnapshot, expected] of [
+      ['legacy', { metadata: {} }, '旧档案待补名称'],
+      ['native', { metadata: { name: '原生采集路口' } }, '原生采集路口'],
+      ['native', { metadata: { name: ['不合法名称'] } }, '原生场景档案'],
+    ] as const) {
+      calls.loadDocument.mockImplementationOnce(async (state: ComposerState) => installReadOnlySource(state,
+        { mode, readOnly: true, status: 'idle', dirty: false, warnings: [], originalSnapshot: JSON.parse(JSON.stringify(originalSnapshot)) }))
+      const root = mount(SceneComposer, {}); await settle()
+      expect(text(all(root, 'h1')[0])).toBe(expected)
+    }
   })
 })

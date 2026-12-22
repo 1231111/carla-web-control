@@ -4,6 +4,12 @@
 
 [本阶段验证](docs/isolation-verification.md) · [地图与 Actor 制作路线](docs/asset-workflow.md) · [接口契约](contracts/API.md) · [使用流程](docs/user-guide.md) · [阶段 8 报告](docs/stage8.md)
 
+## 主平台打开新版编辑器
+
+独立服务启动后，访问服务根地址会进入 `/compose` 新编排页。主平台的“场景编辑”只跳转到本模块，不再在未配置时展示旧工作站。主平台开发环境将 `apps/sim-workstation/.env.example` 中的编辑器地址复制到同目录 `.env.local`；静态部署则在构建时注入实际公开地址 `VITE_SCENE_EDITOR_URL`。修改开发配置后需重载 Vite。
+
+从场景库传入的 `scenarioId` 和可选 `versionId` 会交给现有主平台读回链；没有编号时新建空白场景，编号无效或读取失败会显示原因。旧主站页面仍在 `/scenario-editor/legacy`，模块旧画布只在 `/canvas-legacy`。正式入口不会选择这些旧页面作为替代。模块保持独立启动，主平台不负责启动或停止它。
+
 ## 从源码安装
 
 使用带 venv 和 pip 的 Python 3.12、Node.js 24、npm 11。从本目录运行。Windows 可将 `python` 换成 `py -3.12`。安装需访问已批准的 npm 和 Python 软件源，或事先备齐相应缓存和轮包。

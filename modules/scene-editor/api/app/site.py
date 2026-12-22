@@ -2,7 +2,7 @@
 
 The API application remains available as ``app.main:app`` for development and
 contract tests.  Production can use this wrapper with ``SCENE_EDITOR_STATIC_DIR``
-pointing at the built web directory.  Only the editor's three documented SPA
+pointing at the built web directory.  Only the editor's documented SPA
 entries fall back to ``index.html``.  API paths and unknown pages never fall
 back to a page, which keeps a missing resource or route an explicit 404.
 """
@@ -18,7 +18,7 @@ from starlette.staticfiles import StaticFiles
 
 from .main import app as api
 
-_SPA_PAGES = ("/", "/roads", "/assets", "/compose", "/pipeline", "/workstation")
+_SPA_PAGES = ("/", "/roads", "/assets", "/compose", "/pipeline", "/workstation", "/canvas-legacy")
 _STATIC_ROOTS = ("assets", "models", "textures", "backgrounds")
 
 

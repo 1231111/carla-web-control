@@ -10,6 +10,8 @@ env/
 
 # Node
 node_modules/
+apps/sim-workstation/.env.local
+apps/sim-workstation/.env.*.local
 
 # IDE
 .idea/

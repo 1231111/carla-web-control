@@ -4,6 +4,8 @@ import { createRouter, createWebHistory, type RouteLocationRaw, type RouteRecord
 import AdminLayout from './app/layout/AdminLayout.vue'
 import NotFoundView from './app/views/NotFoundView.vue'
 import { DASHBOARD_NAV } from './app/layout/nav'
+import { sceneEditorExternalUrl } from './app/sceneEditorEntry'
+export { sceneEditorExternalUrl } from './app/sceneEditorEntry'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -18,6 +20,7 @@ const DashboardView = () => import('./modules/dashboard/views/DashboardView.vue'
 const resourceView = () => import('./modules/resource-library/views/ResourceLibraryView.vue')
 const tasksView = () => import('./modules/tasks/views/TasksView.vue')
 const sceneEditorView = () => import('./modules/workstation/views/Workstation.vue')
+const sceneEditorEntry = () => import('./app/views/SceneEditorEntry.vue')
 const serviceConsoleView = () => import('./modules/service-consoles/views/ServiceConsoleView.vue')
 const serviceRoute = (
   id: string, title: string, module: string,
@@ -25,15 +28,6 @@ const serviceRoute = (
   path: `services/${id}`, name: `service-${id}`, component: serviceConsoleView,
   props: { serviceId: id }, meta: { title, module, requiresAuth: false },
 })
-/** 独立部署的场景编辑模块地址；未配置时用内置编辑页（兼容）。 */
-export function sceneEditorExternalUrl(
-  base: string | undefined, query: Record<string, unknown>, hash: string): string | null {
-  if (!base) return null
-  const url = new URL(base)
-  for (const [k, v] of Object.entries(query)) if (v != null) url.searchParams.set(k, String(v))
-  url.hash = hash
-  return url.toString()
-}
 type PageLoader = () => Promise<{ default: unknown }>
 const page = (path: string, title: string, component: PageLoader): RouteRecordRaw => ({
   path, name: path, component: component as RouteRecordSingleView['component'],
@@ -90,7 +84,7 @@ export const router = createRouter({
     { path: '/sim-workstation', name: 'sim-workstation',
       redirect: to => legacyRedirect('/',
         to.query.panel === 'control' ? { panel: 'control' } : {})(to) },
-    { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorView,
+    { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorEntry,
       meta: { title: '场景编辑', standalone: true, requiresAuth: false },
       beforeEnter: to => {
         const external = sceneEditorExternalUrl(
