@@ -1,0 +1,166 @@
+{
+  "scope": "Final-code independent readback of retained real artifacts after receipt-loss/cancellation guards were added. No additional Blender execution. Actual execution script hashes are unchanged from real-blender-results.json. Final orchestration source hashes include the additional malformed-lock and shared tool-inventory safeguards; retained artifact bytes did not change.",
+  "samples": [
+    {
+      "kind": "vehicle",
+      "passed": true,
+      "bundle": {
+        "sha256": "a23aafdb9fdb23108635c56fb650ef3c5964dae5d7a5b5cfe008c8079da2b795",
+        "bytes": 19238367,
+        "previewSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+        "fbxSha256": "e5fc7a1a182c846a0a52b4a030b9ea87b2dafece7bbb563f287b8b523a9ef3c4",
+        "manifestSha256": "7a743adab5970cb3d2949fc0b6cc11a54561c17e91f938828bbaae1d90986562",
+        "profileSha256": "eac6b8f378db473fd1a3a76b34995fffaaffd29d88ef57784bcc0be0646b669b",
+        "sourceSha256": "c272098089d78c5cd9fd9f24ff50ee8acf8d932c55f2d55fc10adb6c8998966b"
+      },
+      "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage5-blender-20261222T100056Z\\vehicle\\candidate.zip",
+      "members": [
+        {
+          "name": "candidate.glb",
+          "bytes": 14156688,
+          "crc32": "7622edfc",
+          "sha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1"
+        },
+        {
+          "name": "candidate.fbx",
+          "bytes": 13310028,
+          "crc32": "19326048",
+          "sha256": "e5fc7a1a182c846a0a52b4a030b9ea87b2dafece7bbb563f287b8b523a9ef3c4"
+        },
+        {
+          "name": "candidate.manifest.json",
+          "bytes": 51282,
+          "crc32": "a467c539",
+          "sha256": "7a743adab5970cb3d2949fc0b6cc11a54561c17e91f938828bbaae1d90986562"
+        },
+        {
+          "name": "report.json",
+          "bytes": 94340,
+          "crc32": "22940e06",
+          "sha256": "1e67a120c9dc8f4e5c8079f87a64ee3eab7f1d7ce85c56380ddf44f26578a85a"
+        }
+      ],
+      "actualToolScriptHashesStillMatch": true,
+      "probeCleanupConfirmed": true,
+      "processCleanupConfirmed": true,
+      "independentHumanQualityReview": false,
+      "engineVerified": false,
+      "productionAccepted": false
+    },
+    {
+      "kind": "pedestrian",
+      "passed": true,
+      "bundle": {
+        "sha256": "29bbf9a61fb4fe856d9f756da2f5b45ee6ff3dc157f638b6fbeb802a0f934a59",
+        "bytes": 26299809,
+        "previewSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+        "fbxSha256": "689faff39881c3fc2c24f9e888b8f2960e8e7487e242a52de3d955adcaff3cb0",
+        "manifestSha256": "a29abfd6ac034b779bc023d7fa3736c2ead79bf3844e41701f3782972753675f",
+        "profileSha256": "7a7dcadc2a29cca7d2394050025cb75a270f0285035438393458f997ac6c3410",
+        "sourceSha256": "0de6587a9c1225c19ac17253687def1cdd58b1b24c3b8e2f6f31a008277b46b7"
+      },
+      "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage5-blender-20261222T100056Z\\pedestrian\\candidate.zip",
+      "members": [
+        {
+          "name": "candidate.glb",
+          "bytes": 13870500,
+          "crc32": "96b29382",
+          "sha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35"
+        },
+        {
+          "name": "candidate.fbx",
+          "bytes": 14364668,
+          "crc32": "80c178ce",
+          "sha256": "689faff39881c3fc2c24f9e888b8f2960e8e7487e242a52de3d955adcaff3cb0"
+        },
+        {
+          "name": "candidate.manifest.json",
+          "bytes": 11803,
+          "crc32": "62ef1fd4",
+          "sha256": "a29abfd6ac034b779bc023d7fa3736c2ead79bf3844e41701f3782972753675f"
+        },
+        {
+          "name": "report.json",
+          "bytes": 24141,
+          "crc32": "0d408895",
+          "sha256": "6328c979066824b6a5cbfbcb48a2dcd53ecf8d4e9fc70c2256a895f4863581a0"
+        }
+      ],
+      "actualToolScriptHashesStillMatch": true,
+      "probeCleanupConfirmed": true,
+      "processCleanupConfirmed": true,
+      "independentHumanQualityReview": false,
+      "engineVerified": false,
+      "productionAccepted": false
+    },
+    {
+      "kind": "traffic-light",
+      "passed": true,
+      "bundle": {
+        "sha256": "0dd5290e9aa28379c69fa20f872ed6ac4c1791de80b15d263739f58bcda37573",
+        "bytes": 5678300,
+        "previewSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+        "fbxSha256": "d0a44d8006591605b72376fe1ae048195327ef07518635e47472aa98f61ae8a9",
+        "manifestSha256": "9242c5d8e5856873e5e3a64d98ef770a3ec167eca31941e7641c0739b0b25e66",
+        "profileSha256": "9d80dd9744a7901a60acf0cf85b278d55293e0d66cb9786b776d0480dcb29102",
+        "sourceSha256": "a86d844e21f31c67bfcccf8d3d7d42d7dd2c35d903f093ce33e473c312cbb592"
+      },
+      "archive": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage5-blender-20261222T100056Z\\traffic-light\\candidate.zip",
+      "members": [
+        {
+          "name": "candidate.glb",
+          "bytes": 2957296,
+          "crc32": "31261548",
+          "sha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d"
+        },
+        {
+          "name": "candidate.fbx",
+          "bytes": 2927612,
+          "crc32": "d6d1ddf3",
+          "sha256": "d0a44d8006591605b72376fe1ae048195327ef07518635e47472aa98f61ae8a9"
+        },
+        {
+          "name": "candidate.manifest.json",
+          "bytes": 15624,
+          "crc32": "2e874852",
+          "sha256": "9242c5d8e5856873e5e3a64d98ef770a3ec167eca31941e7641c0739b0b25e66"
+        },
+        {
+          "name": "report.json",
+          "bytes": 30624,
+          "crc32": "a82c5417",
+          "sha256": "895ce7a0a5b39070f30b1d50da108b62fe203d412d6130e9b64145e37133960d"
+        }
+      ],
+      "actualToolScriptHashesStillMatch": true,
+      "probeCleanupConfirmed": true,
+      "processCleanupConfirmed": true,
+      "independentHumanQualityReview": false,
+      "engineVerified": false,
+      "productionAccepted": false
+    }
+  ],
+  "orchestrationSourceHashesAtFinalReadback": [
+    {
+      "path": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\api\\app\\blender_pipeline.py",
+      "bytes": 33019,
+      "sha256": "188a8c210297188a4a29cb148844a7fbb397a6f37c52c2461d6aadf9925cec47"
+    },
+    {
+      "path": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\api\\app\\blender_routes.py",
+      "bytes": 13346,
+      "sha256": "7ff6209e95db2433e167d99a54f18e70f12aaed18d03831ee5be890f9a11e9f1"
+    },
+    {
+      "path": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\api\\app\\tool_routes.py",
+      "bytes": 7579,
+      "sha256": "5fe0519dae74d0c4850e6a83d8cd7fc937280078e927615c163dae9048c47a4b"
+    },
+    {
+      "path": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor\\api\\app\\tool_process.py",
+      "bytes": 16857,
+      "sha256": "4e13af07d84cc8d106c6ca90a99bd452bf15a92c4cba0f01a071d007438d0924"
+    }
+  ],
+  "productionAccepted": false
+}

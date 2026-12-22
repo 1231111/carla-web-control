@@ -52,6 +52,8 @@ def _road_material_data(raw,reference):
     except (expat.ExpatError,LookupError) as exc:raise ValueError('道路原件XML无效') from exc
     require(roads and len(roads)<=512 and sum(r['length'] for r in roads.values())<=100_000,'道路集合或总长无效')
     require(any(r['lanes'] for r in roads.values()) and all(r['geometries'] and r['sections'] for r in roads.values()),'道路缺少真实几何、车道分段或可行驶车道')
+    for road in roads.values():
+        require(len(road['lanes']) <= 64, '道路材料索引的可行驶车道数超过64条上限')
     parts={}
     for segment in segments:
         require(type(segment)is dict and set(segment)=={'roadId','startM','endM','roadMu'},'道路分段字段不完整')

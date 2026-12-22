@@ -9,7 +9,6 @@ import os
 from pathlib import Path
 import shutil
 import struct
-import subprocess
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -26,15 +25,6 @@ BLENDER_VERSION = "4.5.18"
 def _tool(identifier, name, version, license, status, detail):
     return dict(id=identifier, name=name, version=version, license=license,
                 status=status, detail=detail)
-
-
-def _version(executable):
-    result = subprocess.run([str(executable), "--version"], capture_output=True,
-                            text=True, encoding="utf-8", errors="replace", timeout=5, check=False)
-    lines = result.stdout.splitlines()
-    if result.returncode or not lines:
-        raise ValueError("无法读取工具版本")
-    return lines[0][:160]
 
 
 def _roadgen_status():
@@ -73,13 +63,12 @@ def _blender_status():
         return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "not-configured",
                      "未配置 Blender 可执行文件")
     try:
-        path = blender_pipeline.blender_executable()
-        first = _version(path)
-        if not first.startswith("Blender " + BLENDER_VERSION + " ") and first != "Blender " + BLENDER_VERSION:
-            raise ValueError("Blender 版本不符")
-        return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "ready",
-                     "工具摘要及版本已核验；车辆、行人和灯使用已审核配置制作完整候选包")
-    except (OSError, ValueError, subprocess.SubprocessError, blender_pipeline.BlenderUnavailable):
+        evidence = asyncio.run(blender_pipeline.blender_status())
+        ready = evidence.get("status") == "ready" and evidence.get("cleanupConfirmed") is True
+        return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "ready" if ready else "unavailable",
+                     "工具摘要及实际构建已核验；车辆、行人和灯使用已审核配置制作完整候选包" if ready
+                     else evidence.get("detail") or "Blender 真实版本或进程清理未确认")
+    except (OSError, ValueError, RuntimeError):
         return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "unavailable",
                      "Blender 不可执行或摘要/版本不符，需要锁定的 4.5.18 LTS")
 

@@ -17,9 +17,9 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.requests import ClientDisconnect
 
 from .asset_routes import CONTRACT as PLATFORM_CONTRACT, USER, unique
-from .blender_pipeline import (BlenderBusy, BlenderUnavailable, MAX_ARTIFACT_BYTES,
+from .blender_pipeline import (BlenderBusy, BlenderCleanupUnknown, BlenderUnavailable, MAX_ARTIFACT_BYTES,
                                MAX_SOURCE_BYTES, STOP_TIMEOUT_S, TIMEOUT_S,
-                               _artifact, _json_file, blender_executable, export, package_candidate, profile_path)
+                               _artifact, _json_file, blender_status, export, package_candidate, profile_path)
 
 CONTRACT = 'aw-hil.blender-assets/1'
 logger = logging.getLogger(__name__)
@@ -76,6 +76,19 @@ async def wait_worker(request, job, cancelled):
         await asyncio.gather(disconnect, return_exceptions=True)
 
 
+def _cleanup_unknown(job):
+    # A returned/cancelled thread task alone says nothing about native children.
+    return job.cancelled() or isinstance(job.exception(), BlenderCleanupUnknown)
+
+
+def _retain_directory(directory, profile_id):
+    # TemporaryDirectory's GC finalizer must not revoke an unknown child's
+    # ownership after the request loses its reference to this object.
+    directory._finalizer.detach()
+    logger.error('Blender native cleanup unconfirmed; quota locked and inputs retained: profile=%s directory=%s',
+                 profile_id, directory.name)
+
+
 def create_blender_router(platform_url: str, timeout: float, transport):
     if not math.isfinite(timeout) or timeout <= 0: raise ValueError('制作授权超时须为有限正数')
     router = APIRouter(prefix='/api/v1/scene-editor/blender')
@@ -112,18 +125,19 @@ def create_blender_router(platform_url: str, timeout: float, transport):
         except (httpx.HTTPError, TimeoutError, ValueError, UnicodeError, RecursionError) as exc:
             raise AccessFailure(502, '主平台制作权限服务不可达或回执无效') from exc
 
-    def failure(status, message):
+    def failure(status, message, *, cleanup_confirmed=True):
         return JSONResponse(status_code=status, content={'code': status, 'message': message,
-                            'contract': CONTRACT, 'engineVerified': False, 'productionAccepted': False})
+                            'contract': CONTRACT, 'engineVerified': False, 'productionAccepted': False,
+                            'cleanupConfirmed': cleanup_confirmed})
 
     @router.get('/profiles')
     async def profiles(request: Request):
         try:
             await authorise(request)
             rows = []
-            tool_error = None
-            try: await asyncio.to_thread(blender_executable)
-            except BlenderUnavailable as exc: tool_error = str(exc)
+            tool = await blender_status()
+            tool_error = (None if tool.get('status') == 'ready' and tool.get('cleanupConfirmed') is True
+                          else tool.get('detail') or 'Blender 真实版本或进程清理未确认')
             for profile_id, label in (('vehicle', '车辆'), ('pedestrian', '行人'), ('traffic-light', '交通灯')):
                 try:
                     data, _ = _json_file(profile_path(profile_id), 256 * 1024)
@@ -133,13 +147,15 @@ def create_blender_router(platform_url: str, timeout: float, transport):
                 except BlenderUnavailable:
                     rows.append({'id': profile_id, 'name': label, 'available': False, 'reason': '未部署制作配置'})
             return {'code': 0, 'message': '成功', 'contract': CONTRACT,
-                    'data': {'profiles': rows, 'contract': CONTRACT, 'engineVerified': False}}
+                    'data': {'profiles': rows, 'contract': CONTRACT, 'engineVerified': False,
+                             'tool': {key: tool.get(key) for key in ('status', 'version', 'build', 'cleanupConfirmed', 'detail')}}}
         except AccessFailure as exc: return failure(exc.status, str(exc))
         except (RuntimeError, ValueError, KeyError, OSError): return failure(500, '制作配置无效，未返回虚假可用状态')
 
     @router.post('/process')
     async def process(request: Request, profileId: str):
         directory, job, cancelled, leased = None, None, threading.Event(), False
+        cleanup_confirmed = True
         try:
             await authorise(request)
             if not admission.acquire(blocking=False): raise BlenderBusy('资产制作或下载槽已满')
@@ -181,6 +197,7 @@ def create_blender_router(platform_url: str, timeout: float, transport):
             return response
         except AccessFailure as exc: status, message = exc.status, str(exc)
         except BlenderUnavailable as exc: status, message = 501, str(exc)
+        except BlenderCleanupUnknown as exc: status, message = 503, str(exc)
         except BlenderBusy as exc: status, message = 503, str(exc)
         except ClientDisconnect: status, message = 499, '客户端已断开，制作已取消'
         except TimeoutError: status, message = 504, '资产制作超时，未确认导出'
@@ -197,16 +214,23 @@ def create_blender_router(platform_url: str, timeout: float, transport):
                     owned = directory
                     logger.error('Blender worker termination not confirmed; cleanup deferred: profile=%s directory=%s', profileId, owned.name)
                     def finish(completed):
-                        if not completed.cancelled(): completed.exception()
+                        if _cleanup_unknown(completed):
+                            _retain_directory(owned, profileId)
+                            return
                         try: owned.cleanup()
                         finally: admission.release()
                     job.add_done_callback(finish)
                     directory = None
                     leased = False
-            elif job is not None and not job.cancelled(): job.exception()
+                    cleanup_confirmed = False
+            if job is not None and job.done() and _cleanup_unknown(job):
+                cleanup_confirmed = False
+                if directory: _retain_directory(directory, profileId)
+                directory = None
+                leased = False
             try:
                 if directory: directory.cleanup()
             finally:
                 if leased: admission.release()
-        return failure(status, message)
+        return failure(status, message, cleanup_confirmed=cleanup_confirmed)
     return router

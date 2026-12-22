@@ -46,6 +46,15 @@ class AuthoringFixture:
         # Server-owned fixture metadata is injected directly; the public asset
         # creation API deliberately does not accept this approval field.
         self.asset_record["engineAssetBinding"] = deepcopy(self.engine_binding)
+        # Explicit isolated human-review protocol fixture. This triangle and
+        # synthetic native binding are never evidence of real model approval.
+        self.registry.review_quality(value['assetId'], 1, {
+            'expectedLatestVersion': 1,
+            'expectedContextSha256': self.registry.public(self.registry.get(value['assetId']))['qualityContextSha256'],
+            'decision': 'approved',
+            'checks': {key: 'passed' for key in ('parts', 'rig', 'collision', 'pbr', 'frame', 'license')},
+            'reference': '隔离协议夹具：显式人工审核替身；不是真实Blender、CARLA或生产审核证据',
+        }, 'fixture-reviewer')
         road_sha = sha256(ROAD).hexdigest()
         self.document = {"schemaVersion": "aw-hil.scene-document/1", "name": "隔离正式制作计划",
             "road": {"source": "opendrive", "sourceFileId": road_sha, "fileSha256": road_sha, "roadMu": .4},
@@ -122,9 +131,9 @@ class AuthoringFreezeTests(unittest.TestCase):
         value.update(version=2, name="测试车辆新版本")
         previous_binding = deepcopy(fixture.asset_record["engineAssetBinding"])
         fixture.registry.update("test-car", value, 1)
-        # Stage-5 registry history must persist this server metadata explicitly;
-        # this isolated fixture models that exact historical record.
-        fixture.asset_record["history"][0]["engineAssetBinding"] = previous_binding
+        self.assertEqual(previous_binding, fixture.asset_record["history"][0]["engineAssetBinding"])
+        self.assertNotIn('qualityReview', fixture.asset_record)
+        self.assertNotIn('engineAssetBinding', fixture.asset_record)
         fixture.asset_record["engineAssetBinding"] = {**previous_binding, "evidenceSha256": "f" * 64}
         self.assertEqual(plan, verify_frozen_plan(fixture.scene, plan, fixture.registry, fixture.sources, fixture.resources))
         self.assertEqual(1, plan["assets"][0]["version"])

@@ -5,7 +5,8 @@ import asyncio
 import json
 from pathlib import Path
 import struct
-from unittest.mock import patch
+import threading
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi import FastAPI
@@ -32,8 +33,9 @@ def client():
 def test_tool_inventory_never_claims_missing_external_tools_ready(client, monkeypatch):
     for key in ('SCENE_EDITOR_BLENDER', 'SCENE_EDITOR_ROADGEN_HOME', 'ESMINI_BIN'):
         monkeypatch.delenv(key, raising=False)
-    with patch.object(tools.subprocess, 'run', side_effect=AssertionError('No tools configured')):
+    with patch.object(tools.blender_pipeline, 'run_process', new_callable=AsyncMock) as spawn:
         response = client.get('/api/v1/scene-editor/tools')
+    spawn.assert_not_awaited()
     rows = {row['id']: row for row in response.json()['data']['tools']}
     assert set(rows) == {'roadgen', 'blender', 'scenariogeneration', 'esmini'}
     assert all(rows[k]['status'] == 'not-configured' for k in ('roadgen', 'blender', 'esmini'))
@@ -42,16 +44,39 @@ def test_tool_inventory_never_claims_missing_external_tools_ready(client, monkey
 def test_blender_inventory_checks_pinned_executable_and_actual_version(client, monkeypatch, tmp_path):
     executable = tmp_path / 'blender.exe'; executable.write_bytes(b'not executed')
     monkeypatch.setenv('SCENE_EDITOR_BLENDER', str(executable))
+    monkeypatch.delenv('SCENE_EDITOR_ROADGEN_HOME', raising=False)
+    monkeypatch.setattr(tools.blender_pipeline, '_SLOT', threading.BoundedSemaphore(1))
+    probe = {'status': 'ran', 'exitCode': 0, 'cleanupConfirmed': True,
+             'stdout': 'Blender 4.5.18 LTS\n build hash: 4b433dc91dcc\n build platform: Windows\n build type: Release\n', 'stderr': ''}
     with patch.object(tools.blender_pipeline, 'blender_executable', return_value=executable) as pinned:
-        with patch.object(tools, '_version', return_value='Blender 4.5.18 LTS'):
+        with patch.object(tools.blender_pipeline, 'run_process', new_callable=AsyncMock, return_value=probe) as spawn:
             row = next(r for r in client.get('/api/v1/scene-editor/tools').json()['data']['tools'] if r['id'] == 'blender')
             assert row['status'] == 'ready' and '审核配置' in row['detail']
             pinned.assert_called_once()
-        with patch.object(tools, '_version', return_value='Blender 4.4.0'):
+            assert spawn.await_args.args[0] == [str(executable), '--version']
+        with patch.object(tools.blender_pipeline, 'run_process', new_callable=AsyncMock, return_value={**probe, 'stdout': 'Blender 4.5.18 LTS\n'}):
             assert next(r for r in client.get('/api/v1/scene-editor/tools').json()['data']['tools'] if r['id'] == 'blender')['status'] == 'unavailable'
     with patch.object(tools.blender_pipeline, 'blender_executable', side_effect=tools.blender_pipeline.BlenderUnavailable('摘要不符')):
-        with patch.object(tools, '_version', side_effect=AssertionError('Unpinned binary must not run')):
+        with patch.object(tools.blender_pipeline, 'run_process', new_callable=AsyncMock) as spawn:
             assert next(r for r in client.get('/api/v1/scene-editor/tools').json()['data']['tools'] if r['id'] == 'blender')['status'] == 'unavailable'
+            spawn.assert_not_awaited()
+
+
+def test_blender_inventory_busy_or_cleanup_unknown_does_not_start_another_probe(monkeypatch):
+    monkeypatch.setenv('SCENE_EDITOR_BLENDER', 'nominal-path-not-opened-while-busy')
+    slot = threading.BoundedSemaphore(1); slot.acquire(blocking=False)
+    monkeypatch.setattr(tools.blender_pipeline, '_SLOT', slot)
+    with patch.object(tools.blender_pipeline, 'run_process', new_callable=AsyncMock) as spawn:
+        row = tools._blender_status()
+        assert row['status'] == 'unavailable' and '槽' in row['detail']
+        spawn.assert_not_awaited()
+
+
+def test_blender_inventory_cannot_publish_unconfirmed_ready(monkeypatch):
+    monkeypatch.setenv('SCENE_EDITOR_BLENDER', 'nominal-protocol-fixture')
+    with patch.object(tools.blender_pipeline, 'blender_status', new_callable=AsyncMock,
+                      return_value={'status': 'ready', 'cleanupConfirmed': False}):
+        assert tools._blender_status()['status'] == 'unavailable'
 
 
 @pytest.mark.parametrize('change', [

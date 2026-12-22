@@ -9,7 +9,7 @@ import math
 import os
 from pathlib import Path
 import re
-import subprocess
+import shutil
 import sys
 import tempfile
 import threading
@@ -21,6 +21,7 @@ from urllib.parse import quote
 import httpx
 from .schemas import ActorAsset, Collision, Dimensions
 from .asset_routes import CONTRACT as PLATFORM_CONTRACT, unique
+from .tool_process import MAX_OUTPUT, run_process
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools/blender"
@@ -29,11 +30,22 @@ MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
 TIMEOUT_S = 300
 MAX_JSON_BYTES = 1024 * 1024
 STOP_TIMEOUT_S = 15
+PROBE_TIMEOUT_S = 5
+LOCKED_VERSION = "4.5.18 LTS"
+LOCKED_BUILD = "4b433dc91dcc"
+LOCKED_EXECUTABLE_SHA256 = "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f"
 _SLOT = threading.BoundedSemaphore(1)
 
 
 class BlenderUnavailable(RuntimeError): pass
 class BlenderBusy(RuntimeError): pass
+class BlenderCleanupUnknown(RuntimeError):
+    """The process tree may still own inputs; keep its quota and directory."""
+
+    def __init__(self, message, *, process=None):
+        super().__init__(message)
+        self.process = process
+
 class RegistrationUnknown(RuntimeError): pass
 class RegistrationRejected(ValueError): pass
 
@@ -48,46 +60,85 @@ def profile_path(profile_id: str) -> Path:
 
 
 def blender_executable() -> Path:
+    """Nominal byte admission only. Readiness additionally requires a real probe."""
     configured = os.environ.get("SCENE_EDITOR_BLENDER", "")
     path = Path(configured)
     if not configured or not path.is_absolute() or not path.is_file() or path.is_symlink():
         raise BlenderUnavailable("Blender 4.5.18 LTS 未接入，请配置 SCENE_EDITOR_BLENDER")
     try:
-        lock = json.loads((TOOLS / "blender-lock.json").read_bytes())
+        lock, _ = _json_file(TOOLS / "blender-lock.json", 256 * 1024)
+        if (lock.get("version") != LOCKED_VERSION or lock.get("build") != LOCKED_BUILD
+                or lock.get("platform") != "Windows x64"
+                or lock.get("executableSha256") != LOCKED_EXECUTABLE_SHA256):
+            raise BlenderUnavailable("Blender 版本锁与已核版本、构建或摘要不一致")
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
-        expected = lock.get("executableSha256") or (lock.get("blender") or {}).get("executableSha256")
-        if digest.lower() != str(expected).lower():
+        if digest != lock["executableSha256"]:
             raise BlenderUnavailable("Blender 可执行文件与核验摘要不一致")
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
+        if isinstance(exc, BlenderUnavailable): raise
         raise BlenderUnavailable("Blender 版本锁或可执行文件不可读") from exc
-    return path
+    return path.resolve()
 
 
-def _stop_tree(process):
-    if process.poll() is not None: return
-    tree_error = None
+def _environment():
+    # No user Python/Blender preload or arbitrary caller environment is inherited.
+    return {key: os.environ[key] for key in ("PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR") if key in os.environ}
+
+
+def _process_summary(process):
+    summary = {key: process.get(key) for key in ("status", "exitCode", "cleanupConfirmed", "durationMs", "detail")}
+    for key in ("stdout", "stderr"):
+        raw = process.get(key, "").encode("utf-8")
+        summary[key] = raw[:8192].decode("utf-8", "replace")
+        summary[key + "Bytes"] = len(raw)
+        summary[key + "Sha256"] = hashlib.sha256(raw).hexdigest()
+        summary[key + "Truncated"] = len(raw) > 8192
+    return summary
+
+
+async def _probe_owned(executable, *, cancelled=None, timeout=PROBE_TIMEOUT_S):
+    """Caller holds _SLOT. A lost native cleanup keeps the probe directory."""
+    directory = Path(tempfile.mkdtemp(prefix="awhil-blender-probe-"))
+    cleanup = False
     try:
-        if os.name == "nt":
-            stopped = subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
-                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     timeout=10, check=False)
-            if stopped.returncode and process.poll() is None:
-                raise RuntimeError("系统未确认 Blender 进程树终止")
-        else:
-            import signal
-            try: os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                if process.poll() is None: raise
-    except (OSError, subprocess.TimeoutExpired, RuntimeError) as exc:
-        tree_error = exc
-        if process.poll() is None: process.kill()
+        process = await run_process([str(executable), "--version"], cwd=directory,
+                                    timeout=timeout, max_output=64 * 1024,
+                                    cancel_event=cancelled, env=_environment())
+        cleanup = process.get("cleanupConfirmed") is True
+        lines = [line.strip() for line in process.get("stdout", "").splitlines()]
+        ready = (cleanup and process.get("status") == "ran" and process.get("exitCode") == 0
+                 and lines.count("Blender " + LOCKED_VERSION) == 1
+                 and lines.count("build hash: " + LOCKED_BUILD) == 1
+                 and "build platform: Windows" in lines and "build type: Release" in lines)
+        return {"status": "ready" if ready else "unavailable", "version": LOCKED_VERSION if ready else None,
+                "build": LOCKED_BUILD if ready else None, "cleanupConfirmed": cleanup,
+                "executableSha256": LOCKED_EXECUTABLE_SHA256, "probe": _process_summary(process),
+                "detail": "锁定文件摘要及实际版本构建已核验" if ready else "Blender 真实版本探针失败或构建不匹配",
+                **({"preservedArtifactDirectory": str(directory)} if not cleanup else {})}
     finally:
-        try: process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill(); process.wait(timeout=5)
-    if tree_error is not None:
-        raise RuntimeError("Blender 主进程已回收，但子进程树终止未获系统确认") from tree_error
+        if cleanup: shutil.rmtree(directory)
+
+
+async def blender_status():
+    """A real, bounded version probe shares the same single process quota."""
+    if not _SLOT.acquire(blocking=False):
+        return {"status": "busy", "version": None, "cleanupConfirmed": True,
+                "detail": "资产制作执行槽繁忙或先前清理未确认，未启动额外探针"}
+    release = True
+    try:
+        executable = await asyncio.to_thread(blender_executable)
+        release = False
+        evidence = await _probe_owned(executable)
+        release = evidence.get("cleanupConfirmed") is True
+        return evidence
+    except BlenderUnavailable as exc:
+        return {"status": "unavailable", "version": None, "cleanupConfirmed": True, "detail": str(exc)}
+    except (OSError, RuntimeError, ValueError):
+        return {"status": "unavailable", "version": None, "cleanupConfirmed": release,
+                "detail": "Blender 版本探针或资源清理未确认，禁止执行"}
+    finally:
+        if release: _SLOT.release()
 
 
 def _json_file(path, limit=MAX_JSON_BYTES):
@@ -276,43 +327,78 @@ def export(kind: str, source: str, output: str, report: str, *, profile_id: str 
         raise ValueError("制作输出已存在，拒绝覆盖已确认产物")
     executable, profile = blender_executable(), profile_path(profile_id or kind)
     if not _SLOT.acquire(blocking=False): raise BlenderBusy("资产制作执行槽已满")
-    process = None
+    release = True
     try:
         output_path.parent.mkdir(parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix="awhil-blender-log-") as directory:
-            log = Path(directory) / "process.log"
-            command = [sys.executable, "-B", str(TOOLS / "run.py"), "--blender", str(executable),
-                       "--kind", kind, "--profile", str(profile), "--source", str(source_path),
-                       "--output", str(output_path), "--report", str(report_path)]
-            env = {k: os.environ[k] for k in ("PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR") if k in os.environ}
-            deadline = time.monotonic() + TIMEOUT_S
-            with log.open("wb") as stream:
-                process = subprocess.Popen(command, stdout=stream, stderr=subprocess.STDOUT,
-                                           env=env, start_new_session=os.name != "nt")
-                try:
-                    while process.poll() is None:
-                        if cancelled is not None and cancelled.is_set():
-                            raise RuntimeError("Blender 制作已取消，未确认导出")
-                        if time.monotonic() >= deadline: raise TimeoutError("Blender 制作超时，未确认导出")
-                        if log.stat().st_size > 8 * 1024 * 1024:
-                            raise RuntimeError("Blender 日志超出上限，制作已停止")
-                        try: process.wait(timeout=.2)
-                        except subprocess.TimeoutExpired: pass
-                finally: _stop_tree(process)
-            if not report_path.is_file() or report_path.stat().st_size > 1024 * 1024:
-                raise RuntimeError("Blender 未提供有效的有界报告")
-            result = json.loads(report_path.read_bytes())
-            if process.returncode or result.get("status") != "passed":
-                message = result.get("message") or "Blender 检查或导出未通过"
-                if result.get("classification") == "unavailable": raise BlenderUnavailable(message)
-                if result.get("classification") == "timeout": raise TimeoutError(message)
-                raise ValueError(message)
-        return validate_package(output_path, report_path, kind=kind,
-                                source_sha256=hashlib.sha256(source_path.read_bytes()).hexdigest(), profile=profile)
-    finally:
+        deadline = time.monotonic() + TIMEOUT_S
+        release = False
         try:
-            if process: _stop_tree(process)
-        finally: _SLOT.release()
+            tool = asyncio.run(_probe_owned(executable, cancelled=cancelled, timeout=min(PROBE_TIMEOUT_S, TIMEOUT_S)))
+        except BaseException as exc:
+            raise BlenderCleanupUnknown('Blender 版本探针未交还清理回执，保留输入及执行槽') from exc
+        if type(tool) is not dict:
+            raise BlenderCleanupUnknown('Blender 版本探针回执无效，保留输入及执行槽')
+        release = tool.get('cleanupConfirmed') is True
+        if not release:
+            raise BlenderCleanupUnknown('Blender 版本探针进程树清理未确认，保留输入及执行槽', process=tool)
+        if cancelled is not None and cancelled.is_set():
+            raise RuntimeError('Blender 制作已取消，未确认导出')
+        if tool.get('status') != 'ready':
+            if (tool.get('probe') or {}).get('status') == 'timeout':
+                raise TimeoutError('Blender 真实版本探针超时，未确认导出')
+            raise BlenderUnavailable(tool.get('detail') or 'Blender 真实版本探针未通过')
+        remaining = deadline - time.monotonic()
+        if remaining <= 0: raise TimeoutError('Blender 制作总时限已到')
+        command = [sys.executable, '-I', '-B', str(TOOLS / 'run.py'), '--blender', str(executable),
+                   '--kind', kind, '--profile', str(profile), '--source', str(source_path),
+                   '--output', str(output_path), '--report', str(report_path)]
+        release = False
+        try:
+            process = asyncio.run(run_process(command, cwd=output_path.parent, timeout=remaining,
+                                              cancel_event=cancelled, max_output=MAX_OUTPUT, env=_environment()))
+        except BaseException as exc:
+            raise BlenderCleanupUnknown('Blender 制作未交还清理回执，保留输入及执行槽') from exc
+        if type(process) is not dict:
+            raise BlenderCleanupUnknown('Blender 制作进程回执无效，保留输入及执行槽')
+        release = process.get('cleanupConfirmed') is True
+        if not release:
+            raise BlenderCleanupUnknown('Blender 制作进程树清理未确认，保留输入及执行槽', process=_process_summary(process))
+        if process.get('status') == 'timeout': raise TimeoutError('Blender 制作超时，未确认导出')
+        if process.get('status') == 'cancelled' or cancelled is not None and cancelled.is_set():
+            raise RuntimeError('Blender 制作已取消，未确认导出')
+        if process.get('status') == 'output-limit': raise RuntimeError('Blender 单路日志超过512 KiB，制作已停止')
+        if process.get('status') != 'ran': raise RuntimeError('Blender 进程未正常结束，未确认导出')
+        result, _ = _json_file(report_path)
+        if process.get('exitCode') != 0 or result.get('status') != 'passed':
+            message = result.get('message') or 'Blender 检查或导出未通过'
+            if result.get('classification') == 'unavailable': raise BlenderUnavailable(message)
+            if result.get('classification') == 'timeout': raise TimeoutError(message)
+            raise ValueError(message)
+        receipt = validate_package(output_path, report_path, kind=kind,
+                                   source_sha256=hashlib.sha256(source_path.read_bytes()).hexdigest(), profile=profile)
+        if cancelled is not None and cancelled.is_set():
+            raise RuntimeError('Blender 产物复验期间已取消，未确认导出')
+        # Add bounded orchestration evidence after independently verifying the
+        # tool report. Neither an exit code nor this probe is model approval.
+        receipt['toolExecution'] = {'tool': tool, 'process': _process_summary(process)}
+        staged_report = report_path.with_suffix('.execution.json')
+        staged_owned = False
+        try:
+            with staged_report.open('x', encoding='utf-8') as stream:
+                staged_owned = True
+                json.dump(receipt, stream, ensure_ascii=False, allow_nan=False, indent=2)
+                stream.write('\n')
+            _json_file(staged_report)
+            staged_report.replace(report_path)
+        finally:
+            if staged_owned: staged_report.unlink(missing_ok=True)
+        verified = validate_package(output_path, report_path, kind=kind,
+                                    source_sha256=hashlib.sha256(source_path.read_bytes()).hexdigest(), profile=profile)
+        if cancelled is not None and cancelled.is_set():
+            raise RuntimeError('Blender 产物复验期间已取消，未确认导出')
+        return verified
+    finally:
+        if release: _SLOT.release()
 
 
 def register_candidate(output: str, asset: dict, *, platform_url: str, user: str,

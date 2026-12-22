@@ -18,7 +18,8 @@ import xml.etree.ElementTree as ET
 from .authoring_document_v1 import read_document, canonical_sha256
 from .authoring_schema_v1 import ActorAsset, AUTHORING_SOURCE
 from .actor_asset_frames import validate_frame as validate_asset_frame
-from .actor_assets import resolve_vehicle_dynamics
+from .actor_assets import resolve_vehicle_dynamics, AssetError
+from .actor_asset_reviews import validate_engine_binding
 from .dynamics_contract import validate_profile
 from .authoring_run_contract_v1 import (ENGINE_PLAN_SCHEMA as SCHEMA, MAX_PLAN_BYTES,
     AUTHORING_SUPPORT as SUPPORT, AUTHORING_TOLERANCES as TOLERANCES,
@@ -39,15 +40,7 @@ def _require(value, message):
 
 
 def _engine_binding(value, config):
-    fields = {"sourceSha256", "blueprintId", "targetCarlaVersion", "reviewState", "evidenceSha256"}
-    _require(type(value) is dict and set(value) == fields, "engine_asset_binding_missing：资产精确版本缺少原生模型审核绑定，未接入")
-    _require(value["sourceSha256"] == config["source"]["sha256"]
-             and value["blueprintId"] == config["blueprintId"]
-             and value["targetCarlaVersion"] in ("1.0", "0.9.16")
-             and value["reviewState"] == "approved"
-             and type(value["evidenceSha256"]) is str and SHA.fullmatch(value["evidenceSha256"]),
-             "engine_asset_binding_invalid：原生模型审核绑定与资产原件、蓝图或版本不一致")
-    return deepcopy(value)
+    return validate_engine_binding(value, config)
 
 
 def _support(document):
@@ -71,7 +64,10 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
              and scene.get("snapshotHash") == plan_hash(snapshot), "authoring_version：需要一致的不可变场景版本和原件摘要")
     document = read_document(snapshot)
     _support(document)
-    registry.validate_scene(snapshot, require_frame=True, verify_files=True)
+    try:
+        registry.validate_scene(snapshot, require_frame=True, verify_files=True)
+    except AssetError as exc:
+        raise ValueError(str(exc)) from exc
     doc = document.model_dump(mode="json", exclude_none=True)
     road = doc["road"]
     raw = source_files.open_drive_for_load(road["sourceFileId"])
@@ -86,13 +82,13 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
             _require(row["status"] == "active" and config["assetId"] == actor.assetId
                      and config["version"] == actor.assetVersion and config["kind"] == actor.kind
                      and config["blueprintId"] == actor.blueprintId, "authoring_asset：资产精确版本、种类或蓝图不符")
-            # get() historically projects latest metadata. Read approval only
-            # from the exact history record until that API gains this field.
-            latest = registry._latest(actor.assetId)
-            records = [entry for entry in [latest, *latest.get("history", [])]
-                       if entry.get("version") == actor.assetVersion]
-            _require(len(records) == 1, "authoring_asset：资产版本记录缺失或重复")
-            binding = _engine_binding(records[0].get("engineAssetBinding"), config)
+            # Human quality and native engine approval are independent gates.
+            # The plan's established native binding wire format stays frozen.
+            try:
+                registry.require_quality_review(row)
+            except AssetError as exc:
+                raise ValueError(str(exc)) from exc
+            binding = _engine_binding(row.get("engineAssetBinding"), config)
             original = registry.files.read(config["source"]["sha256"])
             _require(sha256(original).hexdigest() == config["source"]["sha256"], "authoring_asset：资产原件摘要不符")
             frame = validate_asset_frame(row.get("frameDeclaration"), config["source"]["sha256"])

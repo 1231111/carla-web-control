@@ -1,5 +1,7 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
 import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDynamics'
+import { parseEditorJson } from './editorHttp'
+import { normalizeQualityReview, matchesQualitySubmission, verifyQualityDigest, type AssetQualityReview, type QualitySubmission } from './assetQuality'
 
 export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' | 'obstacle'
 export interface AssetDimension { lengthM: number; widthM: number; heightM: number }
@@ -38,6 +40,9 @@ export interface ActorAssetRecord extends ActorAssetDocument {
   frameDeclaration?: AssetFrameDeclaration
   placementReady?:boolean
   frameError?:string|null
+  qualityContextSha256?: string
+  qualityReview?: AssetQualityReview | null
+  formalReviewReady?: boolean
 }
 export interface AssetProductionUpload {
   bytes: Uint8Array; sha256: string; previewSha256: string; fbxSha256: string; manifestSha256: string; profileSha256: string; sourceSha256: string
@@ -187,7 +192,18 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
   const frameDeclaration=row.frameDeclaration===undefined || row.frameDeclaration===null ? undefined : validateFrameDeclaration(row.frameDeclaration,doc.source.sha256)
   if(row.placementReady!==undefined)requireValue(typeof row.placementReady==='boolean'&&(!row.placementReady||frameDeclaration!==undefined&&row.available===true&&(!productionBundle||productionBundle.available)&&(row.frameError===null||row.frameError===undefined)),'平台摆放准入状态与坐标或原件不符')
   if(row.frameError!==undefined)requireValue(row.frameError===null||text(row.frameError,4096),'平台坐标错误回执无效')
-  return { ...doc, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}), ...(frameDeclaration?{frameDeclaration}:{}),...(row.placementReady!==undefined?{placementReady:row.placementReady}:{}),...(row.frameError!==undefined?{frameError:row.frameError}:{}) }
+  const quality: Pick<ActorAssetRecord, 'qualityReview' | 'qualityContextSha256' | 'formalReviewReady'> = {}
+  if (row.qualityContextSha256 !== undefined) {
+    requireValue(typeof row.qualityContextSha256 === 'string' && shaPattern.test(row.qualityContextSha256), '平台审核上下文摘要无效')
+    quality.qualityContextSha256 = row.qualityContextSha256
+    try { quality.qualityReview = row.qualityReview === null || row.qualityReview === undefined ? null : normalizeQualityReview(row.qualityReview, { ...doc, productionBundle }, row.qualityContextSha256) }
+    catch (error) { throw new AssetFailure(error instanceof Error ? error.message : '平台审核回执无效') }
+  } else requireValue(row.qualityReview === undefined || row.qualityReview === null, '审核回执缺少精确版本上下文')
+  if (row.formalReviewReady !== undefined) {
+    requireValue(typeof row.formalReviewReady === 'boolean' && (!row.formalReviewReady || quality.qualityReview?.decision === 'approved' && row.placementReady === true), '平台审核就绪状态不一致')
+    quality.formalReviewReady = row.formalReviewReady
+  }
+  return { ...doc, ...quality, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}), ...(frameDeclaration?{frameDeclaration}:{}),...(row.placementReady!==undefined?{placementReady:row.placementReady}:{}),...(row.frameError!==undefined?{frameError:row.frameError}:{}) }
 }
 const combined = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(20_000)])
 async function bounded(response: Response, max: number, signal: AbortSignal) {
@@ -302,10 +318,10 @@ async function request(path: string, signal: AbortSignal, init: RequestInit = {}
   try { response = await fetch(BASE + path, { ...init, credentials: 'same-origin', redirect: 'error', signal: combined(signal) }) }
   catch { throw new AssetFailure(writing ? '写入结果未知，请按编号与摘要查询主平台，禁止自动重发' : '资产服务不可达或请求超时', writing) }
   let body: any
-  try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(response, 4 * 1024 * 1024, signal))) }
+  try { body = parseEditorJson(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(response, 4 * 1024 * 1024, signal))) }
   catch { throw new AssetFailure(writing ? '写入回执不完整，结果未知，禁止自动重发' : '平台资产回执无法读取', writing) }
   if (!response.ok || body?.code !== 0) {
-    const unknown = writing && body?.outcomeUnknown !== false
+    const unknown = writing && !(response.status >= 400 && response.status < 500 && body?.contract === CONTRACT && body?.code === response.status && body?.outcomeUnknown === false)
     const message = response.status === 401 ? '未接入有效的主平台身份，无法操作资产' : response.status === 410 ? '资产原件已缺失，不能使用' : typeof body?.message === 'string' ? body.message : `资产服务拒绝请求（${response.status}）`
     throw new AssetFailure(unknown ? `${message}。写入结果未知，禁止自动重发` : message, unknown, response.status)
   }
@@ -316,7 +332,25 @@ export async function assetRequest<T>(path: string, signal: AbortSignal): Promis
 export async function getAssetVersion(id: string, version: number | undefined, signal: AbortSignal) {
   requireValue(idPattern.test(id), '资产编号无效')
   const row = normalizeAsset(await request(`/${encodeURIComponent(id)}${version === undefined ? '' : `?version=${version}`}`, signal))
+  if (row.qualityReview) await verifyQualityDigest(row.qualityReview)
   requireValue(row.assetId === id && (version === undefined || row.version === version), '平台返回了错误的资产或版本'); return row
+}
+export async function submitAssetQualityReview(asset: ActorAssetRecord, target: QualitySubmission, signal: AbortSignal) {
+  requireValue(asset.qualityContextSha256 === target.expectedContextSha256, '审核目标上下文已变化，请重新读取')
+  const path = `/${encodeURIComponent(asset.assetId)}/versions/${asset.version}/quality-review`
+  let accepted = false
+  try {
+    const response = await request(path, signal, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(target) }, true)
+    accepted = true
+    const written = normalizeAsset(response)
+    const back = await getAssetVersion(asset.assetId, asset.version, signal)
+    requireValue(written.assetId === asset.assetId && written.version === asset.version && back.qualityReview && written.qualityReview && matchesQualitySubmission(back.qualityReview, target) && back.qualityReview.sha256 === written.qualityReview.sha256, '人工审核写后精确版本读回不符')
+    await verifyQualityDigest(back.qualityReview)
+    return back
+  } catch (error) {
+    if (error instanceof AssetFailure && !accepted) throw error
+    throw new AssetFailure(error instanceof Error ? error.message : '审核写入尚未确认', true)
+  }
 }
 async function fileBytes(path: string, digest: string, signal: AbortSignal) {
   let response: Response

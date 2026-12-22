@@ -83,6 +83,7 @@ async def contract():
                        "/api/v1/scene-editor/assets/bundles/{sha256}",
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/bundles/{sha256}",
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
+                       "/api/v1/scene-editor/assets/{assetId}/versions/{version}/quality-review",
                        "/api/v1/scene-editor/blender/profiles",
                        "/api/v1/scene-editor/blender/process",
                        "/api/v1/scene-export/contract",

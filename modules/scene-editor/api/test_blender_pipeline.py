@@ -2,14 +2,22 @@ import os
 import hashlib
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import threading
 import zipfile
 import pytest
 from app import blender_pipeline as pipeline
+from app import tool_process
 from app.blender_pipeline import BlenderUnavailable, export, register_candidate
 from test_asset_routes import RAW
+
+
+@pytest.fixture(autouse=True)
+def isolated_blender_quota(monkeypatch):
+    # Cleanup-unknown tests deliberately retain their application-owned quota.
+    monkeypatch.setattr(pipeline, '_SLOT', threading.BoundedSemaphore(1))
 
 def test_missing_blender_is_explicit(monkeypatch, tmp_path):
     monkeypatch.setenv('SCENE_EDITOR_BLENDER', str(tmp_path/'missing-blender.exe'))
@@ -163,6 +171,10 @@ def fault_worker(monkeypatch, tmp_path, script='import time\ntime.sleep(120)\n')
     monkeypatch.setattr(pipeline, 'TOOLS', tools)
     monkeypatch.setattr(pipeline, 'blender_executable', lambda: Path(sys.executable))
     monkeypatch.setattr(pipeline, 'profile_path', lambda _: profile)
+    async def probed(*args, **kwargs):
+        return {'status': 'ready', 'version': pipeline.LOCKED_VERSION, 'build': pipeline.LOCKED_BUILD,
+                'cleanupConfirmed': True, 'probe': {'status': 'ran'}}
+    monkeypatch.setattr(pipeline, '_probe_owned', probed)
     return source
 
 
@@ -182,34 +194,123 @@ def test_output_directory_failure_never_leaks_the_execution_slot(monkeypatch, tm
     assert_slot_available()
 
 
-@pytest.mark.parametrize('mode', ['cancel', 'timeout', 'crash', 'stop-error'])
+@pytest.mark.parametrize('mode', ['cancel', 'timeout', 'crash'])
 def test_real_fault_worker_is_reaped_and_slot_is_reusable(monkeypatch, tmp_path, mode):
     source = fault_worker(monkeypatch, tmp_path, 'raise SystemExit(3)' if mode == 'crash' else 'import time\ntime.sleep(120)')
     processes = []; spawn = subprocess.Popen
     def capture(*args, **kwargs):
         process = spawn(*args, **kwargs); processes.append(process); return process
-    monkeypatch.setattr(pipeline.subprocess, 'Popen', capture)
+    monkeypatch.setattr(tool_process.subprocess, 'Popen', capture)
     cancelled = threading.Event()
-    if mode in ('cancel', 'stop-error'): cancelled.set()
-    if mode == 'timeout': monkeypatch.setattr(pipeline, 'TIMEOUT_S', .01)
-    if mode == 'stop-error':
-        stop = pipeline._stop_tree
-        def error_after_reap(process): stop(process); raise RuntimeError('injected cleanup failure after reap')
-        monkeypatch.setattr(pipeline, '_stop_tree', error_after_reap)
+    if mode == 'cancel': cancelled.set()
+    if mode == 'timeout': monkeypatch.setattr(pipeline, 'TIMEOUT_S', .1)
     with pytest.raises((RuntimeError, TimeoutError)):
         export('vehicle', str(source), str(tmp_path / 'out.glb'), str(tmp_path / 'report.json'), cancelled=cancelled)
-    assert processes and all(process.poll() is not None for process in processes)
+    assert (processes or mode == 'cancel') and all(process.poll() is not None for process in processes)
     assert_slot_available()
 
 
-def test_tree_stop_error_still_reaps_the_parent_and_reports_uncertainty(monkeypatch):
-    process = subprocess.Popen([sys.executable, '-B', '-c', 'import time; time.sleep(120)'], start_new_session=os.name != 'nt')
-    try:
-        if os.name == 'nt':
-            monkeypatch.setattr(pipeline.subprocess, 'run', lambda *a, **k: (_ for _ in ()).throw(subprocess.TimeoutExpired('taskkill', 10)))
-        else:
-            monkeypatch.setattr(pipeline.os, 'killpg', lambda *a: (_ for _ in ()).throw(OSError('injected kill failure')))
-        with pytest.raises(RuntimeError, match='未获系统确认'): pipeline._stop_tree(process)
-        assert process.poll() is not None
-    finally:
-        if process.poll() is None: process.kill(); process.wait(timeout=5)
+def test_timeout_reaps_real_blender_wrapper_child_and_grandchild(monkeypatch, tmp_path):
+    from test_tool_process import tree_script, assert_tree_gone
+    command = tree_script(tmp_path)
+    source = fault_worker(monkeypatch, tmp_path, Path(command[1]).read_text())
+    monkeypatch.setattr(pipeline, 'TIMEOUT_S', 3)
+    with pytest.raises(TimeoutError):
+        export('vehicle', str(source), str(tmp_path / 'out.glb'), str(tmp_path / 'report.json'))
+    assert_tree_gone(tmp_path)
+    assert_slot_available()
+
+
+@pytest.mark.parametrize('stream', [1, 2])
+def test_blender_each_log_stream_is_bounded_and_killed(monkeypatch, tmp_path, stream):
+    from test_tool_process import alive
+    script = f"import os,time,pathlib\npathlib.Path('worker.pid').write_text(str(os.getpid()))\nos.write({stream},b'x'*600000)\ntime.sleep(60)\n"
+    source = fault_worker(monkeypatch, tmp_path, script)
+    with pytest.raises(RuntimeError, match='512 KiB'):
+        export('vehicle', str(source), str(tmp_path / 'out.glb'), str(tmp_path / 'report.json'))
+    assert not alive(int((tmp_path / 'worker.pid').read_text()))
+    assert_slot_available()
+
+
+def test_unknown_native_cleanup_preserves_quota_and_input(monkeypatch, tmp_path):
+    source = fault_worker(monkeypatch, tmp_path)
+    async def unknown(*args, **kwargs):
+        return {'status': 'error', 'exitCode': None, 'stdout': '', 'stderr': '', 'cleanupConfirmed': False}
+    monkeypatch.setattr(pipeline, 'run_process', unknown)
+    with pytest.raises(pipeline.BlenderCleanupUnknown, match='清理未确认'):
+        export('vehicle', str(source), str(tmp_path / 'out.glb'), str(tmp_path / 'report.json'))
+    assert source.exists() and not pipeline._SLOT.acquire(blocking=False)
+
+
+@pytest.mark.parametrize('phase', ['probe', 'execution'])
+def test_lost_process_receipt_is_cleanup_unknown_and_never_frees_quota(monkeypatch, tmp_path, phase):
+    source = fault_worker(monkeypatch, tmp_path)
+    async def lost(*args, **kwargs): raise RuntimeError('Injected lost native receipt')
+    monkeypatch.setattr(pipeline, '_probe_owned' if phase == 'probe' else 'run_process', lost)
+    with pytest.raises(pipeline.BlenderCleanupUnknown, match='未交还清理回执'):
+        export('vehicle', str(source), str(tmp_path / 'out.glb'), str(tmp_path / 'report.json'))
+    assert source.exists() and not pipeline._SLOT.acquire(blocking=False)
+
+
+def test_exit_zero_with_no_bound_report_is_not_success(monkeypatch, tmp_path):
+    source = fault_worker(monkeypatch, tmp_path, 'print("zero is not validation")')
+    with pytest.raises(RuntimeError, match='JSON 原件缺失'):
+        export('vehicle', str(source), str(tmp_path / 'out.glb'), str(tmp_path / 'report.json'))
+    assert_slot_available()
+
+
+def protocol_export_worker(monkeypatch, tmp_path):
+    fixture = package_fixture(tmp_path / 'protocol-template')
+    output = tmp_path / 'delivery' / 'candidate.glb'
+    report = output.parent / 'report.json'
+    monkeypatch.setattr(pipeline, 'TOOLS', fixture['tools'])
+    monkeypatch.setattr(pipeline, 'blender_executable', lambda: Path(sys.executable))
+    monkeypatch.setattr(pipeline, 'profile_path', lambda _: fixture['profile'])
+    async def probed(*args, **kwargs):
+        return {'status': 'ready', 'cleanupConfirmed': True, 'detail': 'protocol fixture only'}
+    async def make(*args, **kwargs):
+        for path in (fixture['output'], fixture['output'].with_suffix('.fbx'),
+                     fixture['output'].with_suffix('.manifest.json'), fixture['report']):
+            shutil.copyfile(path, output.parent / path.name)
+        return {'status': 'ran', 'exitCode': 0, 'cleanupConfirmed': True, 'durationMs': 1,
+                'stdout': 'a' * 10000, 'stderr': 'protocol fixture only'}
+    monkeypatch.setattr(pipeline, '_probe_owned', probed)
+    monkeypatch.setattr(pipeline, 'run_process', make)
+    return fixture, output, report
+
+
+def test_verified_export_records_bounded_process_summary_and_repackages(monkeypatch, tmp_path):
+    fixture, output, report = protocol_export_worker(monkeypatch, tmp_path)
+    result = export(fixture['kind'], str(fixture['source']), str(output), str(report))
+    summary = result['toolExecution']['process']
+    assert summary['stdout'] == 'a' * 8192 and summary['stdoutTruncated'] is True
+    assert summary['stdoutBytes'] == 10000 and summary['stdoutSha256'] == hashlib.sha256(b'a' * 10000).hexdigest()
+    assert summary['cleanupConfirmed'] is True and result['engineVerified'] is False
+    pipeline.package_candidate(output, report, output.with_suffix('.zip'), kind=fixture['kind'],
+                                source_sha256=fixture['source_sha256'], profile=fixture['profile'])
+    assert not report.with_suffix('.execution.json').exists()
+    assert_slot_available()
+
+
+def test_execution_evidence_staging_refuses_existing_file_without_deleting_it(monkeypatch, tmp_path):
+    fixture, output, report = protocol_export_worker(monkeypatch, tmp_path)
+    output.parent.mkdir()
+    staged = report.with_suffix('.execution.json'); staged.write_bytes(b'previous-confirmed-evidence')
+    with pytest.raises(FileExistsError):
+        export(fixture['kind'], str(fixture['source']), str(output), str(report))
+    assert staged.read_bytes() == b'previous-confirmed-evidence'
+    assert_slot_available()
+
+
+def test_cancellation_during_artifact_validation_never_returns_passed(monkeypatch, tmp_path):
+    fixture, output, report = protocol_export_worker(monkeypatch, tmp_path)
+    cancelled = threading.Event()
+    validate_original = pipeline.validate_package
+    def stop_during(*args, **kwargs):
+        receipt = validate_original(*args, **kwargs)
+        cancelled.set()
+        return receipt
+    monkeypatch.setattr(pipeline, 'validate_package', stop_during)
+    with pytest.raises(RuntimeError, match='复验期间已取消'):
+        export(fixture['kind'], str(fixture['source']), str(output), str(report), cancelled=cancelled)
+    assert_slot_available()

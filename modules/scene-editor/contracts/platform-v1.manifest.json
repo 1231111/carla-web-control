@@ -18,9 +18,9 @@
       "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
     },
     "road_material_binding.py": {
-      "sourceSha256": "5a1b6780a24012f988f80b6c7bfec37c89e630d447bf541f7c4cc31c92954fb3",
+      "sourceSha256": "e085c15afcb7ff5ac879953c315073b713fb795b3eac622e4ed834def478ec80",
       "platformFile": "authoring_road_material_binding.py",
-      "publishedSha256": "e19a888f5a138f2515c27edfb541d95eb9fffd8422d6553ec3e697aec9a7a9b5"
+      "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
     },
     "authoring_run_contract.py": {
       "sourceSha256": "49284e0fac855ecdd637ef8eaa8529739b8623fcc936b2592a125c4a6fe390e4",
@@ -39,7 +39,7 @@
     },
     "road_material_binding.py": {
       "runtimeFile": "authoring_road_material_binding.py",
-      "publishedSha256": "e19a888f5a138f2515c27edfb541d95eb9fffd8422d6553ec3e697aec9a7a9b5"
+      "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
     },
     "authoring_run_contract.py": {
       "runtimeFile": "authoring_run_contract_v1.py",
