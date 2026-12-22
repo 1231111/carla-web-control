@@ -1939,3 +1939,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 先留失败再修：模块Web全量301项、API/工具287项、类型/生产构建通过，0跳过。未知写404或相似记录不认定未执行；64项满载只读拒绝、不淘汰未决、不抛渲染异常、旧句柄不能绕锁。
 - 真实临时双服务/浏览器验证后退取消/保存失败/保存并读回后离开/明确放弃、子写期间父取消换步和资产提交受阻、坐标与动力学写后回读丢失锁定/重开/精确只读核对且不重发、工具实际15秒超时与手工刷新、1920/640布局。独立新环境安装与旧版→新版→旧版→新版启服回滚证据纳入报告。
 - [整改结果与证据](../modules/scene-editor/docs/production-transactions-report.md)、[逐环生产复审](../modules/scene-editor/docs/production-acceptance-audit.md)。跨刷新稳定操作号/持久对账、通用资产其他未知路径、权威导出/标准动作/XSD/esmini、受信部署及CARLA/任务链仍未闭环。现场服务未切换，productionAccepted=false；既有主站3/平台13失败沿用基线，不改判据或称全平台通过。
+## 2026-12-22 · 场景制作功能闭环阶段0
+
+- 已fetch核对origin/master，实际基线40cd136，本地/远程0/0，分支codex/scene-authoring-production-20261222；既有脚本/运行状态/PDF删除保留。
+- EX-01～06、RUN-01、DEP-01/02在隔离ASGI/测试中复现；工具阻塞、超限全读、未锁工具ready及包漏脚本都有可重跑脚本与原始日志。
+- Web301、配置既有工具后的API287、平台相关80通过，类型/生产构建通过；首轮40项环境失败和root-venv无pytest失败保留，不改判据。未跑全平台，沿用旧全量失败记录。
+- 冻结范围、事实偏离与后续落点见模块docs/production-completion-program.md。现场未部署，productionAccepted=false。阶段0自验通过后自动进入阶段1。

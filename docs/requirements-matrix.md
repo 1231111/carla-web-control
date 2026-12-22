@@ -413,3 +413,11 @@
 | 两版本集成复验 | Web253/API及工具287、类型/构建、平台定向182通过；真实浏览器手动车辆/动力学→坐标审核→道路交接→保存重开、独立双包安装及回滚验证。平台全量906保留原13失败记录、主站1153保留原3失败。见 [合并报告](../modules/scene-editor/docs/merge-report.md)，productionAccepted=false。 |
 
 | §78.14 / V1.2.66 | 场景编辑事务与SPA离开保护、未知结果只读精确核对、有限HTTP回执 | 模块Web301/API工具287、类型/构建通过，浏览器故障注入及独立包回滚留证 | [整改报告](../modules/scene-editor/docs/production-transactions-report.md)。跨会话持久对账、通用资产其他写路径及正式导出/工具/CARLA/部署仍按[生产复审](../modules/scene-editor/docs/production-acceptance-audit.md)整改；productionAccepted=false。 |
+## V1.2.67 场景制作功能闭环（2026-12-22）
+
+| 需求 | 当前状态 | 证据/门禁 |
+|---|---|---|
+| EX-01～06 / RUN-01 / DEP-01～02 | 已复现，尚未关闭 | modules/scene-editor/docs/production-completion-program.md与evidence/production-completion/stage0 |
+| 阶段0基线 | 通过 | Web301，配置工具后API287，平台相关80；类型/构建通过，原始环境失败保留 |
+| 正式场景制作到CARLA/任务报告 | 未接入完整链 | 须同写者租约、冻结/生成/回读/清理；禁止删预检阻断 |
+| 人车工具与8010部署 | 仍未完整可用 | 功能验证先行；受信部署阶段7，未经阶段验证不得称可用 |
