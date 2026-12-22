@@ -111,7 +111,8 @@ class Platform:
 
     def freeze(self):
         model = SceneDocument.model_validate(self.document)
-        self.version = {"id": VID, "scenarioId": SID, "version": "v2", "snapshot": to_snapshot(model, SID)}
+        self.version = {"id": VID, "scenarioId": SID, "version": "v2", "snapshot": to_snapshot(model, SID),
+                        "createdAt": "2026-12-22T12:00:00.123456+00:00"}  # Explicit protocol fixture time.
 
     def bind_dynamics(self):
         reference = {"resourceId": "dynamics-fixture", "resourceVersion": 2, "resourceType": "vehicle"}
@@ -188,7 +189,7 @@ def test_exact_immutable_version_and_asset_bytes_form_closure(platform):
         VERSION_PATH, ASSET_PATH, f"{ASSET_PATH}/versions/2/files/{SOURCE_SHA}", ROAD_PATH]
 
 
-@pytest.mark.parametrize("extra", ["document", "assets", "road", "documentSha256", "authoritative", "sourceSnapshotSha256"])
+@pytest.mark.parametrize("extra", ["document", "assets", "road", "documentSha256", "authoritative", "sourceSnapshotSha256", "generatedAt"])
 def test_client_supplied_body_catalog_or_authority_is_rejected_before_network(platform, extra):
     response = platform.client().post("/api/v1/scene-export/bundle", json={**REFERENCE, extra: {}}, headers=dict(IDENTITY))
     assert response.status_code == 422

@@ -1,4 +1,4 @@
-import { saveAssetDocument, type ActorAssetRecord, type AssetDimension } from './assetTypes'
+import { saveAssetDocument, validateAssetDocument, type ActorAssetRecord, type AssetDimension } from './assetTypes'
 import { verifyBlenderPackage, type BlenderCandidate, type BlenderLicense } from './blenderAssets'
 import { editorJsonRequest } from './editorHttp'
 
@@ -7,7 +7,7 @@ export interface OpenTool {
   name: string
   version: string
   license: string
-  status: 'ready' | 'not-configured' | 'unavailable'
+  status: 'ready' | 'not-configured' | 'unavailable' | 'busy'
   detail: string
 }
 
@@ -40,7 +40,7 @@ export async function readOpenTools(signal?: AbortSignal): Promise<OpenTool[]> {
   const expected = ['roadgen', 'blender', 'scenariogeneration', 'esmini']
   if (!Array.isArray(tools) || tools.length !== expected.length
       || expected.some(id => tools.filter(tool => object(tool) && tool.id === id).length !== 1)
-      || tools.some(tool => !object(tool) || !['ready', 'not-configured', 'unavailable'].includes(String(tool.status))
+      || tools.some(tool => !object(tool) || !['ready', 'not-configured', 'unavailable', 'busy'].includes(String(tool.status))
         || !(tool.version === null || tool.version === undefined || typeof tool.version === 'string')
         || !['name', 'license', 'detail'].every(key => typeof tool[key] === 'string' && tool[key].trim())))
     throw new Error('工具状态不完整，未确认开源工具就绪')
@@ -53,15 +53,20 @@ export async function convertModel(_file: File, _kind: ConversionKind, _signal?:
 }
 
 /** Reuse package verification and the authoritative versioned asset workflow. */
-export async function registerBlenderCandidate(candidate: BlenderCandidate, identity: CandidateIdentity, signal: AbortSignal) {
+export async function prepareBlenderRegistration(candidate: BlenderCandidate, identity: CandidateIdentity, signal: AbortSignal) {
   const verified = await verifyBlenderPackage(candidate.packageBytes, candidate.packageSha256, {
     id: 'verified-candidate', name: '已制作候选', kind: candidate.document.kind,
     available: true, sourceSha256: candidate.bundle.sourceSha256,
     license: candidate.manifest.license as BlenderLicense,
   }, candidate.bundle.sourceSha256, signal)
-  const document = {
+  const document = validateAssetDocument({
     ...verified.document,
     assetId: identity.assetId.trim(), name: identity.name.trim(), blueprintId: identity.blueprintId.trim(),
-  }
-  return saveAssetDocument(document, verified.file, undefined, signal, verified.bundle)
+  })
+  signal.throwIfAborted()
+  return { document, file: verified.file, bundle: verified.bundle }
+}
+export async function registerBlenderCandidate(candidate: BlenderCandidate, identity: CandidateIdentity, signal: AbortSignal) {
+  const ready = await prepareBlenderRegistration(candidate, identity, signal)
+  return saveAssetDocument(ready.document, ready.file, undefined, signal, ready.bundle)
 }

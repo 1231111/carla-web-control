@@ -1,0 +1,3 @@
+package=C:\Users\abc\.codex\scene-authoring-program\production-completion-stage6-packages\editor-source.zip
+sha256=84713403f9a7850e07b3c746cea4002cb2f0d5bdc83e772b67f2a19fd71f36c6
+files=350

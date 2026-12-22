@@ -1,0 +1,248 @@
+{
+  "scope": "independent packages; no live restart/deployment/CARLA",
+  "productionAccepted": false,
+  "commands": [
+    {
+      "name": "pack-source",
+      "exitCode": 0,
+      "durationS": 4.875,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "pack-source.txt"
+    },
+    {
+      "name": "verify-source-archive",
+      "exitCode": 0,
+      "durationS": 0.953,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "verify-source-archive.txt"
+    },
+    {
+      "name": "extract-source",
+      "exitCode": 0,
+      "durationS": 7.891,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "extract-source.txt"
+    },
+    {
+      "name": "source-clean-install",
+      "exitCode": 0,
+      "durationS": 239.75,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\source",
+      "log": "source-clean-install.txt"
+    },
+    {
+      "name": "source-build",
+      "exitCode": 0,
+      "durationS": 35.188,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\source",
+      "log": "source-build.txt"
+    },
+    {
+      "name": "source-web-tests",
+      "exitCode": 0,
+      "durationS": 12.734,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\source\\web",
+      "log": "source-web-tests.txt"
+    },
+    {
+      "name": "source-protocol-tests",
+      "exitCode": 0,
+      "durationS": 15.172,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\source",
+      "log": "source-protocol-tests.txt"
+    },
+    {
+      "name": "source-verify",
+      "exitCode": 0,
+      "durationS": 1.391,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "source-verify.txt"
+    },
+    {
+      "name": "pack-runtime",
+      "exitCode": 0,
+      "durationS": 5.375,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\source",
+      "log": "pack-runtime.txt"
+    },
+    {
+      "name": "verify-runtime-archive",
+      "exitCode": 0,
+      "durationS": 0.984,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "verify-runtime-archive.txt"
+    },
+    {
+      "name": "extract-runtime",
+      "exitCode": 0,
+      "durationS": 5.86,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "extract-runtime.txt"
+    },
+    {
+      "name": "runtime-clean-install",
+      "exitCode": 0,
+      "durationS": 117.031,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\runtime",
+      "log": "runtime-clean-install.txt"
+    },
+    {
+      "name": "runtime-verify",
+      "exitCode": 0,
+      "durationS": 1.172,
+      "cwd": "D:\\AI-STAR v1\\carla-web-control\\modules\\scene-editor",
+      "log": "runtime-verify.txt"
+    },
+    {
+      "name": "source-verifier-help",
+      "exitCode": 0,
+      "durationS": 0.829,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\source",
+      "log": "source-verifier-help.txt"
+    },
+    {
+      "name": "runtime-verifier-help",
+      "exitCode": 0,
+      "durationS": 0.75,
+      "cwd": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\runtime",
+      "log": "runtime-verifier-help.txt"
+    }
+  ],
+  "startup": [
+    {
+      "kind": "source",
+      "port": 65519,
+      "checks": [
+        {
+          "path": "/health",
+          "status": 200,
+          "bytes": 82,
+          "sha256": "3bfd5dfc85d0dbff14d7b43b2429e66b2ee87a74df965350390b4cd24cfe1861"
+        },
+        {
+          "path": "/compose",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/assets",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/roads",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/tools",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/pipeline",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/api/v1/scene-editor/contract",
+          "status": 200,
+          "bytes": 2771,
+          "sha256": "450ee50f4ca81697e4e5f263c4d5a2e854a544b70a79dded9d045de80fe81647"
+        },
+        {
+          "path": "/api/v1/scene-editor/assets",
+          "status": 401
+        },
+        {
+          "path": "/api/v1/missing",
+          "status": 404
+        },
+        {
+          "path": "/missing",
+          "status": 404
+        }
+      ],
+      "passed": true,
+      "stopped": true
+    },
+    {
+      "kind": "runtime",
+      "port": 64070,
+      "checks": [
+        {
+          "path": "/health",
+          "status": 200,
+          "bytes": 82,
+          "sha256": "3bfd5dfc85d0dbff14d7b43b2429e66b2ee87a74df965350390b4cd24cfe1861"
+        },
+        {
+          "path": "/compose",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/assets",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/roads",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/tools",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/pipeline",
+          "status": 200,
+          "bytes": 357,
+          "sha256": "1fa9dbc2bc073df575904d292a4dd3569155db797c69fc869c97d4d49a9c0a66"
+        },
+        {
+          "path": "/api/v1/scene-editor/contract",
+          "status": 200,
+          "bytes": 2771,
+          "sha256": "450ee50f4ca81697e4e5f263c4d5a2e854a544b70a79dded9d045de80fe81647"
+        },
+        {
+          "path": "/api/v1/scene-editor/assets",
+          "status": 401
+        },
+        {
+          "path": "/api/v1/missing",
+          "status": 404
+        },
+        {
+          "path": "/missing",
+          "status": 404
+        }
+      ],
+      "passed": true,
+      "stopped": true
+    }
+  ],
+  "artifacts": {
+    "source": {
+      "path": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\editor-source.zip",
+      "sha256": "84713403f9a7850e07b3c746cea4002cb2f0d5bdc83e772b67f2a19fd71f36c6"
+    },
+    "runtime": {
+      "path": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage6-packages\\editor-runtime.zip",
+      "sha256": "263b3f6ed11305c45b740d1227f5f25f156761344306a5c70e685acd0e103965"
+    }
+  },
+  "passed": true
+}

@@ -7,6 +7,7 @@ deployment is a separate gate; a caller header is not proof of authentication.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 from hashlib import sha256
 import math
 import re
@@ -28,6 +29,21 @@ USER = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,127}$")
 MAX_JSON = 12 * 1024 * 1024
 MAX_ASSET = 16 * 1024 * 1024
 MAX_BUNDLE = 64 * 1024 * 1024
+
+
+def version_generated_at(value):
+    """A real immutable-version timestamp, never browser/environment/clock time."""
+    try:
+        if (type(value) is not str or len(value) > 64 or not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,6})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value)):
+            raise ValueError("missing or ambiguous timezone timestamp")
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("timezone missing")
+        return parsed.astimezone(timezone.utc).isoformat(timespec="microseconds")
+    except (ValueError, OverflowError) as exc:
+        raise ExportError("invalid_version_created_at", "权威不可变版本缺少有效且带时区的创建时间，不能固定导出身份",
+                          "version.createdAt", status=409) from exc
 
 
 def export_reference(payload):
@@ -109,6 +125,7 @@ class ExportLibrary:
                 or not re.fullmatch(r"v[1-9][0-9]*", str(version.get("version", "")))
                 or type(snapshot) is not dict or snapshot.get("sceneId") != sid):
             raise ExportError("version_identity_mismatch", "主平台返回了错误的场景版本", status=409)
+        generated_at = version_generated_at(version.get("createdAt"))
         try:
             document = read_document(snapshot)
         except ValueError as exc:
@@ -176,7 +193,7 @@ class ExportLibrary:
                 "road": {**road, "path": "road.xodr"},
                 **({"roadBytes": road_bytes.hex()} if road_bytes is not None else {}),
                 "sourceSnapshotSha256": digest_bytes(canonical_bytes(snapshot)),
-                "authoritative": True, "assetClosures": closures}
+                "authoritative": True, "assetClosures": closures, "generatedAt": generated_at}
 
 
 async def resolve_authoritative_export(request, payload, platform_url, timeout, transport):

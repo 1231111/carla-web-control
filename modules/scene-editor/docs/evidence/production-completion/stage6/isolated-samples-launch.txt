@@ -1,0 +1,56 @@
+{
+  "scope": "disposable real candidates; explicit test admin; no engine or live writes",
+  "platform": {
+    "pid": 28168,
+    "port": 55645,
+    "url": "http://127.0.0.1:55645",
+    "scope": "isolated test admin; engine disabled; not product trust"
+  },
+  "editor": {
+    "pid": 34588,
+    "port": 56697,
+    "url": "http://127.0.0.1:56697",
+    "scope": "isolated test admin; engine disabled; not product trust"
+  },
+  "work": "C:\\Users\\abc\\.codex\\scene-authoring-program\\stage6-ui",
+  "samplesRoot": "C:\\Users\\abc\\.codex\\scene-authoring-program\\production-completion-stage5-blender-20261222T100056Z",
+  "samples": [
+    {
+      "assetId": "stage5-real-vehicle",
+      "version": 1,
+      "sourceSha256": "684c8afcc409603f724415664b0011e563451b6584aa25195c7872395266b0b1",
+      "bundleSha256": "a23aafdb9fdb23108635c56fb650ef3c5964dae5d7a5b5cfe008c8079da2b795",
+      "qualityReview": null,
+      "formalReviewReady": false,
+      "blueprintId": "unmapped.stage5.vehicle",
+      "placementReady": true,
+      "engineVerified": false,
+      "productionAccepted": false
+    },
+    {
+      "assetId": "stage5-real-pedestrian",
+      "version": 1,
+      "sourceSha256": "d006648469ccaa6219aeef3cead0ee37f715146fd6a8859b7525d8b33b17ca35",
+      "bundleSha256": "29bbf9a61fb4fe856d9f756da2f5b45ee6ff3dc157f638b6fbeb802a0f934a59",
+      "qualityReview": null,
+      "formalReviewReady": false,
+      "blueprintId": "unmapped.stage5.pedestrian",
+      "placementReady": true,
+      "engineVerified": false,
+      "productionAccepted": false
+    },
+    {
+      "assetId": "stage5-real-traffic-light",
+      "version": 1,
+      "sourceSha256": "a1f0229a9bcbde2b7c78e5111b7fa3831068b2ba58a06364107524b919e6152d",
+      "bundleSha256": "0dd5290e9aa28379c69fa20f872ed6ac4c1791de80b15d263739f58bcda37573",
+      "qualityReview": null,
+      "formalReviewReady": false,
+      "blueprintId": "unmapped.stage5.traffic-light",
+      "placementReady": true,
+      "engineVerified": false,
+      "productionAccepted": false
+    }
+  ],
+  "productionAccepted": false
+}

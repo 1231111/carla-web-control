@@ -142,7 +142,7 @@ onBeforeUnmount(() => { closed = true; revision++; interruptAuthoringWrite(trans
 </script>
 <template>
   <div class="vehicle-scrim"><section ref="dialogHost" class="vehicle-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-create-title" tabindex="-1" @keydown="keys">
-    <header><div><h2 id="vehicle-create-title">{{ asset ? '车辆 Actor · 设计新版本' : '手动创建车辆 Actor' }}</h2><p>真实模型、几何碰撞与版本化动力学组成车辆设计。保存后须在资产库完成坐标审核，审核通过的精确版本才能添加到场景。</p></div><button type="button" aria-label="关闭车辆创建" :disabled="operationPending" @click="close">×</button></header>
+    <header><div><h2 id="vehicle-create-title">{{ asset ? '车辆参与者 · 设计新版本' : '手动创建车辆参与者' }}</h2><p>真实模型、几何碰撞与版本化动力学组成车辆设计。保存后须在资产库完成坐标审核，审核通过的精确版本才能添加到场景。</p></div><button type="button" aria-label="关闭车辆创建" :disabled="operationPending" @click="close">×</button></header>
     <nav aria-label="车辆创建步骤"><button v-for="(title,index) in stepTitles" :key="title" :class="{active:step===index}" :aria-current="step === index ? 'step' : undefined" type="button" :disabled="operationPending || unknown || loading" @click="navigate(index)"><span>{{ index + 1 }}</span>{{ title }}</button></nav>
     <div class="body"><div class="model-preview"><AssetPreview v-if="preview || asset" :asset="preview ? null : asset" :bytes="preview"/><div v-else class="preview-empty">选择真实 GLB 后显示模型预览</div><p class="hint">预览显示上传原件；模型按制作模板的轴向、原点和米制单位导出。页面不通过自动缩放或居中修改物理几何。</p><dl><dt>资产版本</dt><dd>{{ draft.version }}</dd><dt>源文件</dt><dd>{{ draft.source.fileName || '未选择' }}</dd><dt>文件摘要</dt><dd class="hash">{{ draft.source.sha256 || '待读取原件' }}</dd><dt>状态</dt><dd>制作设计 · CARLA 导入及动力学实效待验证</dd></dl></div>
       <div class="fields">
