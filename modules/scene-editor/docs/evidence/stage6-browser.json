@@ -1,0 +1,158 @@
+{
+  "date": "2026-12-22",
+  "stage": "6-export-readiness-checkpoint",
+  "stageGatePassed": false,
+  "engineVerified": false,
+  "productionAccepted": false,
+  "web": {
+    "testsPassed": 223,
+    "typecheckPassed": true,
+    "buildPassed": true,
+    "knownWarning": "existing chunks larger than 500 kB"
+  },
+  "apiAndPackage": {
+    "testsPassed": 280,
+    "newPreflightTests": 18
+  },
+  "isolation": {
+    "platformPort": 18082,
+    "editorPort": 18083,
+    "carlaContacted": false,
+    "productionDeploymentChanged": false
+  },
+  "browser": {
+    "errors": [],
+    "nonGetRequests": [
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/documents/validate"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/roads/import"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/exports/preflight"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/exports/preflight"
+      },
+      {
+        "method": "POST",
+        "path": "/api/v1/scene-editor/exports/preflight"
+      }
+    ],
+    "stages": [
+      {
+        "name": "actual-exact-reference-check",
+        "checks": [
+          {
+            "name": "document-contract",
+            "passed": true,
+            "detail": "完整制作文档已通过现有严格契约校验",
+            "sha256": "2eabe795ef1f92309f2cc73cebdcfa1fd4c75bfacc028db5ee8ff4bd80bb1c94"
+          },
+          {
+            "name": "road-original",
+            "passed": true,
+            "detail": "已读回道路原件并核对 XSD、几何/拓扑、生成参数及摩擦声明",
+            "sha256": "59363346af5c28439d8fb905c07f798346a75eba7bf4a4060428a7e214ec1ef7"
+          },
+          {
+            "name": "asset:manual-car-ui@2",
+            "passed": true,
+            "detail": "精确资产元数据和实际 GLB 字节摘要已核对",
+            "sha256": "d7dae8863d0b6fc4fd42a6201b19f86cb67f3e3497fbe385d602396941939929"
+          },
+          {
+            "name": "dynamics:b03f52cb-61bb-4267-ab1e-5b5460085b84@2",
+            "passed": true,
+            "detail": "精确动力学版本、蓝图及主平台配置摘要已核对",
+            "sha256": "16013fbb27fbdb9cb1c1f2d0f7ec1280bc048767e78dcd6d14af618c79a4a36a"
+          }
+        ],
+        "issues": [
+          {
+            "field": "document.actors.0.assetId",
+            "code": "missing-design-data",
+            "message": "现资产契约尚未建模 XOSC VehicleCategory 及其依据；不能把所有车辆固定成 car"
+          },
+          {
+            "field": "document.actors.0.assetId",
+            "code": "missing-design-data",
+            "message": "现资产契约尚未建模 XOSC 标准参考系、原点及与模型/碰撞框架的映射；碰撞中心不能直接冒充标准包围盒中心"
+          },
+          {
+            "field": "document.actors.0.assetId",
+            "code": "missing-design-data",
+            "message": "XOSC 1.0 Axles 必需前/后轴各五项有来源属性：maxSteering（弧度）、wheelDiameter、trackWidth、positionX、positionZ；现资产契约未建模。Blender 轮转小样角不是最大转角，世界轮心缺少同帧 Actor 变换时不能换算局部轴位"
+          },
+          {
+            "field": "document.actors.0.assetId",
+            "code": "missing-design-data",
+            "message": "XOSC 1.0 Performance 必需有来源的 maxSpeed（m/s）、maxAcceleration（m/s²）、maxDeceleration（m/s²）；现资产契约未建模，不能用初速、参数上界或质量推定"
+          },
+          {
+            "field": "document.actors.0.dynamicsProfile",
+            "code": "xosc10-extension-required",
+            "message": "XOSC 1.0 无完整 CARLA 动力学字段，需经规范扩展与引用清单无损保留；尚未实现完整编译与复读"
+          },
+          {
+            "field": "document.actors.0.behaviors.0.trigger.comparison",
+            "code": "xosc10-inclusive-rule-compiler-missing",
+            "message": "at-least/at-most 需在 XOSC 1.0 编译为严格比较与相等条件的 OR；尚未实现，不得修改阈值近似"
+          },
+          {
+            "field": "document.actors.0.route",
+            "code": "route-compiler-missing",
+            "message": "完整路线及 Actor 引用须编译并复读核对，当前旧导出器不保留这些字段"
+          },
+          {
+            "field": "document.environment.rain",
+            "code": "missing-design-data",
+            "message": "降水天气缺少明确强度，不能自动套用固定值"
+          },
+          {
+            "field": "tools.esmini",
+            "code": "tool-not-configured",
+            "message": "未配置 esmini，尚未进行标准场景实际校验"
+          },
+          {
+            "field": "export.compiler",
+            "code": "full-compiler-not-implemented",
+            "message": "完整 SceneDocument 到 XOSC 1.0 的无损编译、原件打包及独立复读未实现，当前不生成部分场景冒充成功"
+          }
+        ],
+        "ready": false
+      },
+      {
+        "name": "close-cancels-pending-result",
+        "passed": true
+      },
+      {
+        "name": "undo-invalidates-inflight-result",
+        "passed": true
+      },
+      {
+        "name": "no-authority-store-write",
+        "beforeSha": "2eabe795ef1f92309f2cc73cebdcfa1fd4c75bfacc028db5ee8ff4bd80bb1c94",
+        "afterSha": "2eabe795ef1f92309f2cc73cebdcfa1fd4c75bfacc028db5ee8ff4bd80bb1c94",
+        "unchangedFiles": 64,
+        "storageTreeSha": "9627e3af6522cb274215cf23282925d485a315983a162da90953cfdb6a60e987",
+        "passed": true
+      }
+    ],
+    "success": true
+  },
+  "screenshots": [
+    "%TEMP%/aw-scene-s5-20261222/scene-export-check.png"
+  ],
+  "limitations": [
+    "Standard vehicle export metadata not modeled",
+    "Complete semantic compiler and independent reread not implemented",
+    "esmini actual validation not configured",
+    "Stage 7 and production acceptance remain blocked"
+  ]
+}
