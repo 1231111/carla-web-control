@@ -133,3 +133,14 @@ describe('场景库受控通信', () => {
     expect(comparableDocument({ reference: { resourceVersion: 1 } })).not.toBe(comparableDocument({ reference: { resourceVersion: 2 } }))
   })
 })
+
+
+it('身份校验明确未转发的503不锁未知写，普通业务503仍保留未知', async () => {
+  const doc = sceneDocument()
+  for (const identity of [true, false]) {
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => String(input).endsWith('/validate')
+      ? reply(validated(doc)) : reply(null, 503, { outcomeUnknown: false, ...(identity ? { contract: 'aw-hil.scene-editor-session/1' } : {}) })) as unknown as typeof fetch
+    await expect(createComposerApi(fetcher).create(doc)).rejects.toMatchObject({ status: 503, outcomeUnknown: !identity })
+    expect(fetcher).toHaveBeenCalledTimes(2)
+  }
+})

@@ -38,6 +38,45 @@ def compile_fixture(document):
     return compile_document(document, {"car@1": {"standardDefinition": standard_definition()}}, b"<road/>" )
 
 
+def asset_metadata():
+    import hashlib
+    from test_documents import asset
+    from test_asset_routes import RAW
+    metadata = asset()
+    metadata.update(assetId='car', version=1)
+    metadata['source']['sha256'] = hashlib.sha256(RAW).hexdigest()
+    metadata['standardDefinition'] = {
+        **standard_definition(), 'modelSha256': metadata['source']['sha256'],
+        'modelToVehicle': {'translationM': {'x': 0, 'y': 0, 'z': 0},
+                           'rotationDeg': {'x': 0, 'y': 0, 'z': 0}, 'rotationOrder': 'XYZ'}}
+    return metadata
+
+
+def package_fixture():
+    import hashlib
+    from test_asset_routes import RAW
+    from test_road_routes import RAW as ROAD_RAW
+    document = scene()
+    document.road.fileSha256 = document.road.sourceFileId = hashlib.sha256(ROAD_RAW).hexdigest()
+    metadata = asset_metadata()
+    raw = compile_document(document, {'car@1': metadata}, ROAD_RAW)
+    return package(document, raw, ROAD_RAW, {'car@1': RAW}, {}, asset_metadata={'car@1': metadata})[0]
+
+
+def rewrite_package(blob, member, change):
+    import io, json, zipfile, hashlib
+    with zipfile.ZipFile(io.BytesIO(blob)) as source:
+        files = {name: source.read(name) for name in source.namelist()}
+    files[member] = change(files[member])
+    manifest = json.loads(files['manifest.json'])
+    manifest['files'][member] = {'bytes': len(files[member]), 'sha256': hashlib.sha256(files[member]).hexdigest()}
+    files['manifest.json'] = json.dumps(manifest).encode()
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as target:
+        for name, raw in files.items(): target.writestr(name, raw)
+    return output.getvalue()
+
+
 def test_compiles_explicit_vehicle_and_parse_roundtrips_real_xosc10_xsd():
     from app.authoring_export import validate_xosc_bytes
     raw=compile_fixture(scene())
@@ -82,6 +121,29 @@ def test_unknown_behavior_never_disappears_from_output():
     with pytest.raises(ExportFailure): compile_fixture(scene(behavior))
 
 
+def test_speed_action_never_silently_ignores_a_different_actor_target():
+    value = scene().model_dump(mode='json')
+    target = deepcopy(value['actors'][0]); target.update(id='lead', role='traffic')
+    value['actors'].append(target)
+    value['actors'][0]['behaviors'] = [{'action': 'set-speed', 'targetId': 'lead', 'speedMps': 4,
+        'trigger': {'type': 'time', 'value': 1, 'comparison': 'at-least'}}]
+    document = SceneDocument.model_validate(value)
+    with pytest.raises(ExportFailure, match='禁止忽略目标'):
+        compile_fixture(document)
+
+
+def test_distance_condition_keeps_saved_intent_but_never_guesses_bbox_or_center_distance():
+    value = scene().model_dump(mode='json')
+    target = deepcopy(value['actors'][0]); target.update(id='lead', role='traffic')
+    value['actors'].append(target)
+    value['actors'][0]['behaviors'] = [{'action': 'stop',
+        'trigger': {'type': 'distance', 'targetId': 'lead', 'value': 5, 'comparison': 'at-most'}}]
+    document = SceneDocument.model_validate(value)
+    assert document.actors[0].behaviors[0].trigger.targetId == 'lead'
+    with pytest.raises(ExportFailure, match='禁止猜测中心或外壳距离'):
+        compile_fixture(document)
+
+
 def test_reverse_time_action_order_is_rejected_instead_of_reordered_or_overlapped():
     value = scene().model_dump(mode="json")
     first = {"action": "set-speed", "speedMps": 4, "trigger": {"type": "time", "value": 2, "comparison": "at-least"}}
@@ -98,7 +160,7 @@ def test_package_independent_readback_preserves_document_asset_metadata_and_exac
     from test_asset_routes import RAW
     from test_road_routes import RAW as ROAD_RAW, ROAD
     doc=scene();doc.road.fileSha256=doc.road.sourceFileId=hashlib.sha256(ROAD_RAW).hexdigest()
-    metadata={'assetId':'car','version':1,'blueprintId':'vehicle.tesla.model3','source':{'sha256':hashlib.sha256(RAW).hexdigest()},'standardDefinition':standard_definition()}
+    metadata=asset_metadata()
     raw=compile_document(doc,{'car@1':metadata},ROAD_RAW)
     blob,manifest=package(doc,raw,ROAD_RAW,{'car@1':RAW},{},asset_metadata={'car@1':metadata})
     back=verify_package(blob)
@@ -146,7 +208,7 @@ def test_valid_xml_with_removed_initial_speed_is_rejected_by_package_semantic_re
     from test_asset_routes import RAW
     from test_road_routes import RAW as ROAD_RAW
     document=scene();document.road.fileSha256=document.road.sourceFileId=hashlib.sha256(ROAD_RAW).hexdigest()
-    metadata={'assetId':'car','version':1,'blueprintId':'vehicle.tesla.model3','source':{'sha256':hashlib.sha256(RAW).hexdigest()},'standardDefinition':standard_definition()}
+    metadata=asset_metadata()
     root=ET.fromstring(compile_document(document,{'car@1':metadata},ROAD_RAW))
     private=root.find('./Storyboard/Init/Actions/Private')
     for action in list(private):
@@ -155,3 +217,74 @@ def test_valid_xml_with_removed_initial_speed_is_rejected_by_package_semantic_re
     blob,_=package(document,altered,ROAD_RAW,{'car@1':RAW},{},asset_metadata={'car@1':metadata})
     # Hashes and XSD remain valid; independent semantic comparison must fail.
     with pytest.raises(ExportFailure,match='初速'):verify_package(blob)
+
+
+@pytest.mark.parametrize('change', ['license', 'unknown', 'model-hash', 'kind'])
+def test_metadata_must_pass_full_asset_contract_even_when_payload_hashes_match(change):
+    import json
+    from app.authoring_export import verify_package
+    def mutate(raw):
+        value = json.loads(raw)
+        if change == 'license': del value['license']
+        elif change == 'unknown': value['unexpectedField'] = 'silently ignored before'
+        elif change == 'model-hash': value['standardDefinition']['modelSha256'] = '0' * 64
+        elif change == 'kind': value['kind'] = 'pedestrian'
+        return json.dumps(value).encode()
+    changed = rewrite_package(package_fixture(), 'assets/car@1.json', mutate)
+    with pytest.raises(ExportFailure, match='完整唯一制作契约'):
+        verify_package(changed)
+
+
+def test_duplicate_json_keys_do_not_disappear_during_package_readback():
+    from app.authoring_export import verify_package
+    changed = rewrite_package(package_fixture(), 'assets/car@1.json',
+                              lambda raw: b'{"assetId":"hidden",' + raw[1:])
+    with pytest.raises(ExportFailure, match='重复字段'):
+        verify_package(changed)
+
+
+def test_zip_member_budget_is_checked_before_any_member_is_inflated(monkeypatch):
+    import io, zipfile
+    from app import authoring_export as exporter
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as target:
+        target.writestr('manifest.json', b'{}')
+        target.writestr('assets/car@1.glb', b'0' * 1025)
+    monkeypatch.setattr(exporter, 'MAX_FILE', 1024)
+    monkeypatch.setattr(zipfile.ZipFile, 'read', lambda *args, **kwargs: pytest.fail('oversized ZIP was inflated'))
+    with pytest.raises(ExportFailure, match='单件字节'):
+        exporter.verify_package(output.getvalue())
+
+
+def test_generator_compile_and_parse_share_the_process_version_lock(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    import threading
+    from app import authoring_export as exporter
+    from app.pipeline import _gen_lock
+    from scenariogeneration.xosc.utils import VersionBase
+    original_compile = exporter._compile_document
+    raw = compile_fixture(scene())
+    parsing = threading.Event(); release = threading.Event(); compiling = threading.Event()
+    def parse(_):
+        assert _gen_lock.locked()
+        VersionBase().setVersion(1, 3)
+        parsing.set()
+        assert release.wait(2)
+        VersionBase().setVersion(1, 0)
+        return object()
+    def compile(*args, **kwargs):
+        compiling.set()
+        assert VersionBase.version_minor == 0
+        return original_compile(*args, **kwargs)
+    monkeypatch.setattr(xosc, 'ParseOpenScenario', parse)
+    monkeypatch.setattr(exporter, '_compile_document', compile)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        parsed = pool.submit(exporter.validate_xosc_bytes, raw)
+        assert parsing.wait(2)
+        generated = pool.submit(compile_fixture, scene())
+        try:
+            assert not compiling.wait(.05)
+        finally:
+            release.set()
+        assert parsed.result(2)['parsed'] is True
+        assert b'revMinor="0"' in generated.result(2)

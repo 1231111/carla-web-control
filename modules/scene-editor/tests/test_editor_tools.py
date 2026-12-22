@@ -99,6 +99,22 @@ class EditorToolTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             editor.verify_archive(path, "0" * 64)
 
+    def test_source_and_runtime_preserve_model_license_and_source_documents(self):
+        required = ('cesium-man/LOGO-LICENSE.txt', 'cesium-man/source.json',
+                    'cesium-man/upstream-metadata.json', 'kenney-traffic-light/LICENSE.txt',
+                    'kenney-traffic-light/source.json')
+        for tree in ('public', 'dist'):
+            for relative in required:
+                path = self.module / 'web' / tree / 'models/source-catalog' / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(('source-license:' + relative).encode())
+        for kind, tree in (('source', 'public'), ('runtime', 'dist')):
+            archive, _ = self.package(kind, kind + '-model-license.zip')
+            with zipfile.ZipFile(archive) as package:
+                for relative in required:
+                    name = 'web/' + tree + '/models/source-catalog/' + relative
+                    self.assertEqual(package.read(name), ('source-license:' + relative).encode())
+
     def test_runtime_extract_and_rollback(self):
         archive, digest = self.package("runtime", "runtime.zip")
         state = self.temp / "state"

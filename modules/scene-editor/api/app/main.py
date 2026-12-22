@@ -24,6 +24,7 @@ from .blender_routes import create_blender_router
 from .vehicle_dynamics_routes import create_vehicle_dynamics_router
 from .export_readiness import create_export_readiness_router
 from .export_routes import create_authoring_export_router
+from .editor_session import EditorSessions, EditorSessionMiddleware
 
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -34,6 +35,11 @@ _transport: httpx.AsyncBaseTransport | None = None
 
 def set_transport(t):  # test seam
     global _transport; _transport = t
+
+editor_sessions = EditorSessions(PLATFORM_API_URL, TIMEOUT, lambda: _transport,
+    public_origin=os.environ.get("SCENE_EDITOR_PUBLIC_ORIGIN", ""))
+app.add_middleware(EditorSessionMiddleware, authority=editor_sessions)
+app.include_router(editor_sessions.router())
 
 app.include_router(create_document_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_road_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
@@ -53,7 +59,7 @@ async def health():
 async def contract():
     return {"contract": CONTRACT, "scenarioSource": "platform-api",
             "pipeline": pipeline.PIPELINE_CONTRACT, "route": pipeline.ROUTE,
-            "routes": ["/api/v1/scenarios", "/api/v1/scenarios/{id}",
+            "routes": ["/api/v1/scene-editor/session", "/api/v1/scenarios", "/api/v1/scenarios/{id}",
                        "/api/v1/scenarios/{id}/versions",
                        "/api/v1/scene-pipeline/export-xosc",
                        "/api/v1/scene-pipeline/validate-xosc",

@@ -1,0 +1,70 @@
+{
+  "models": [
+    {
+      "kind": "vehicle",
+      "title": "电动快背轿车",
+      "status": "制作候选原件已核验 · 待 CARLA 导入验证\n适配模型",
+      "canvasCount": 1
+    },
+    {
+      "kind": "pedestrian",
+      "title": "写实成人行人",
+      "status": "制作候选原件已核验 · 待 CARLA 导入验证\n适配模型",
+      "canvasCount": 1
+    },
+    {
+      "kind": "traffic-light",
+      "title": "交通灯工程模型",
+      "status": "制作候选原件已核验 · 待 CARLA 导入验证\n适配模型",
+      "canvasCount": 1
+    }
+  ],
+  "licenses": [
+    {
+      "path": "/models/source-catalog/rocketbox-adult/source.json",
+      "status": 200,
+      "bytes": 4042
+    },
+    {
+      "path": "/models/source-catalog/rocketbox-adult/LICENSE.md",
+      "status": 200,
+      "bytes": 1066
+    },
+    {
+      "path": "/models/source-catalog/aw-hil-traffic-light-design/SOURCE-NOTICE.txt",
+      "status": 200,
+      "bytes": 454
+    }
+  ],
+  "sourceResponses": [
+    {
+      "path": "/models/concept-sedan/concept-sedan.glb",
+      "status": 200
+    },
+    {
+      "path": "/models/concept-sedan/concept-sedan.glb",
+      "status": 200
+    },
+    {
+      "path": "/models/source-catalog/rocketbox-adult/rocketbox-male-adult-01.glb",
+      "status": 200
+    },
+    {
+      "path": "/models/source-catalog/aw-hil-traffic-light-design/aw-hil-traffic-light-design.glb",
+      "status": 200
+    },
+    {
+      "path": "/models/concept-sedan/concept-sedan.glb",
+      "status": 200
+    }
+  ],
+  "errors": [],
+  "overflow": {
+    "width": 620,
+    "viewport": 640,
+    "scrollWidth": 618,
+    "clientWidth": 618
+  },
+  "unauthenticatedAssetStatus": 401,
+  "url": "http://127.0.0.1:8010/compose?models=1"
+}

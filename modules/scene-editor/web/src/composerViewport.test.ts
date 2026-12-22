@@ -97,6 +97,17 @@ describe('真实路网与异步模型实例', () => {
     expect(geometryDispose).toHaveBeenCalledOnce(); expect(materialDispose).toHaveBeenCalledOnce()
     expect(textureDispose).toHaveBeenCalledOnce(); expect(close).toHaveBeenCalledOnce()
   })
+  it('行人预览共享骨骼的GPU骨纹理在清理时只释放一次', () => {
+    const root = new THREE.Group(), skeleton = new THREE.Skeleton([new THREE.Bone()])
+    skeleton.computeBoneTexture()
+    const texture = skeleton.boneTexture!, release = vi.spyOn(texture, 'dispose')
+    for (let i = 0; i < 2; i++) {
+      const mesh = new THREE.SkinnedMesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial())
+      mesh.skeleton = skeleton; root.add(mesh)
+    }
+    disposeObject(root)
+    expect(release).toHaveBeenCalledOnce(); expect(skeleton.boneTexture).toBeNull()
+  })
   it('100个同版本Actor只读取/解析一次，完成状态对应100个独立实例', async () => {
     const asset = await fixture(), fetcher = transport([asset]), actors = Array.from({ length: 100 }, (_, i) => actor(1, 'actor-' + i))
     const root = new THREE.Group(); let active = 0, max = 0

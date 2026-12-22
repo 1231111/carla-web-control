@@ -45,3 +45,8 @@
 阶段 4 回滚根因补登记：tools/editor.py、tests/test_editor_tools.py与README。实际S4→S3回滚被新增COMMON项错误阻断，已登记原失败。仅对active.json已锁定SHA的历史清单，回退时验证原清单及全部文件，不套用新版新增工具集合；新包verify/提取/首次activate仍要求当前完整13件工具。旧manifest或任一旧文件变动必须拒绝且不改切换指针；不会执行未信任的历史校验脚本，不倒退权威存储。
 
 阶段 2 页面/交付补登记：web/src/roadRendering.ts、roadRendering.test.ts、RoadStudio.vue、RoadViewport.vue、roads.ts、roads.test.ts；api/app/main.py、site.py、test_site.py；tools/editor.py、tests/test_editor_tools.py；deploy/Dockerfile、docker-compose.yml；README.md。用于真实几何预览、导入字节保真、异步回执与当前产物严格关联、模板/外部原件模式分离及工具源码进入两类制品。最终截图来自隔离真实模块服务和实际 roadgen 产物，不连接现场 CARLA。
+
+
+2026-12-23实际入口修复补登记：模块`api/app/editor_session.py`、`web/src/EditorIdentityGate.vue`、`editorIdentity.ts`及装配；平台`app/scene_identity.py`及main路由；模块`SourceModelLibrary.vue`、`sourceModels.ts`、`web/public/models/source-catalog/*`、资产库来源入口；编排聚焦与显式版本替换。原因是实际8010旧版、身份断链使资产401，源模型在别机报告并未部署到本机。沿用既有平台身份验证器及唯一资产库，来源目录只读且登记需原权限。完整天气定义只投影到authoringDocument，避免泄漏旧快照字段导致保存400。边界/验证见本轮报告；CARLA及生产门禁不变。
+
+原创交通灯`model-sources/traffic-light/`和MIT Rocketbox转换`model-sources/rocketbox/`随源码包交付，运行包只含GLB和完整许可/原件来源/报告；不将原始大型FBX/TGA工具库或Blender程序打入仓库。来源目录主入口使用写实成人和详细灯具，先前骨骼/低多边形示例仅保留来源记录，不替代最终模型。

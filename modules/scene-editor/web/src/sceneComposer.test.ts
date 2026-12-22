@@ -1,7 +1,7 @@
 import { reactive } from 'vue'
 import { describe, expect, it } from 'vitest'
 import { addActor, alignActors, COMPOSER_HISTORY_LIMIT, copyActors, createComposerState, draftSnapshot, editActor, editScene,
-  removeActors, undo, redo, snapshot, restoreDocument, selectActors, updateActor, validateComposer,
+  removeActors, replaceActorAssetVersion, undo, redo, snapshot, restoreDocument, selectActors, updateActor, validateComposer,
   type ComposerState, type SceneActor, type SceneDocument } from './sceneComposer'
 import type { ActorAssetRecord } from './assetTypes'
 
@@ -230,5 +230,31 @@ describe('精确资产、动力学绑定与文档恢复', () => {
     expect(snapshot(restored)).toEqual(original)
     const incomplete = { ...original, actors: [] }
     expect(() => restoreDocument(restored, incomplete)).toThrow('缺少主车')
+  })
+})
+
+
+describe('精确资产版本替换', () => {
+  const replacement = () => ({ ...asset(), status: 'active' as const, physics: ['wheelWidthM','corneringStiffness','springRate','suspensionDampingRatio'].map(key => ({ key, value: null, unit: '未接入', source: 'fixture', effect: 'unavailable' as const, reason: '未接入' })) })
+  it('保留主车身份、位姿、路线和行为引用，版本及动力学整体替换并可撤销重做', () => {
+    const { state, egoId } = ready()
+    const other = addActor(state, asset('vehicle', 'lead'), 'traffic')
+    editActor(state, egoId, { pose: { x: 12, yawDeg: 25 }, route: route(), behaviors: [speedBehavior()] })
+    editActor(state, other.id, { behaviors: [{ action: 'follow', targetId: egoId, trigger: { type: 'distance', value: 4, comparison: 'at-most', targetId: egoId } }] })
+    const before = snapshot(state), next = { ...replacement(), version: 2, blueprintId: 'vehicle.updated', dynamicsProfile: { resourceId: 'dyn', resourceVersion: 3, resourceType: 'vehicle' as const } }
+    replaceActorAssetVersion(state, egoId, next)
+    expect(actor(state, egoId)).toEqual({ ...before.actors[0], assetVersion: 2, blueprintId: 'vehicle.updated', dynamicsProfile: next.dynamicsProfile })
+    expect(actor(state, other.id).behaviors[0].targetId).toBe(egoId)
+    undo(state); expect(snapshot(state)).toEqual(before)
+    redo(state); expect(actor(state, egoId).assetVersion).toBe(2)
+    replaceActorAssetVersion(state, egoId, replacement())
+    expect(actor(state, egoId).dynamicsProfile).toBeUndefined()
+  })
+  it('无效、退役、缺件、跨资产、跨种类和相同版本均原子拒绝', () => {
+    const { state, egoId } = ready(), before = stable(state), next = { ...replacement(), version: 2 }
+    for (const bad of [{ ...next, status: 'retired' }, { ...next, available: false }, { ...next, assetId: 'elsewhere' }, { ...next, kind: 'pedestrian' }, { ...next, version: 1 }, { ...next, version: 0 }]) {
+      expect(() => replaceActorAssetVersion(state, egoId, bad as ActorAssetRecord)).toThrow()
+      expect(stable(state)).toBe(before)
+    }
   })
 })

@@ -71,7 +71,8 @@ export function createComposerApi(fetcher: typeof fetch = (...args) => fetch(...
       const envelope = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw))
       assert(object(envelope) && Number.isInteger(envelope.code), '场景服务 JSON 回执无效')
       if (!response.ok || envelope.code !== 0) {
-        const known = response.status >= 400 && response.status < 500 && response.status !== 408 && envelope.outcomeUnknown === false
+        const identityRejected = envelope.contract === 'aw-hil.scene-editor-session/1' && envelope.code === response.status && response.status >= 400 && envelope.outcomeUnknown === false
+        const known = identityRejected || response.status >= 400 && response.status < 500 && response.status !== 408 && envelope.outcomeUnknown === false
         const details = Array.isArray(envelope.issues) ? envelope.issues.map((issue: any) => `${issue.field || ''}：${issue.message || ''}`).join('；') : ''
         throw new ComposerFailure((envelope.message || `场景请求失败（${response.status}）`) + (details ? `。${details}` : ''),
           response.status, writing && !known)

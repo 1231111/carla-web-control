@@ -12,13 +12,17 @@ from xml.etree import ElementTree as ET
 
 from scenariogeneration import xosc
 
-from .schemas import SceneDocument
-from .pipeline import OSC_REV_MAJOR, OSC_REV_MINOR
+from .schemas import ActorAsset, SceneDocument
+from .pipeline import OSC_REV_MAJOR, OSC_REV_MINOR, _gen_lock
 from .vehicle_dynamics_routes import config_digest, native_config, DynamicsFailure
 
 CONTRACT = "aw-hil.authoring-export/1"
 MAX_PACKAGE = 64 * 1024 * 1024
 MAX_FILE = 16 * 1024 * 1024
+# Upstream originals/metadata share the existing 96 MiB read budget. Generated
+# XML/document add at most 4 MiB each, CSV 16 MiB, and manifest 16 MiB.
+MAX_UNCOMPRESSED = (96 + 4 + 4 + 16 + 16) * 1024 * 1024
+MAX_MEMBERS = 3 * 4096 + 5
 ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$")
 MAPPING_BOUNDARIES = [
     "CARLA blueprint and native dynamics remain exact sidecar references; esmini does not apply CARLA physics",
@@ -30,6 +34,21 @@ MAPPING_BOUNDARIES = [
 class ExportFailure(Exception):
     def __init__(self, code, message, field=None):
         super().__init__(message); self.code, self.field = code, field
+
+
+def _json(raw):
+    def pairs(items):
+        value = {}
+        for key, item in items:
+            if key in value:
+                raise ValueError("duplicate key")
+            value[key] = item
+        return value
+    try:
+        return json.loads(raw, object_pairs_hook=pairs,
+                          parse_constant=lambda _: (_ for _ in ()).throw(ValueError("non-finite number")))
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ExportFailure("package-readback-failed", "包内JSON无效、重复字段或含非有限数值") from exc
 
 
 def _name(value):
@@ -95,9 +114,8 @@ def _condition(trigger, actor_name, names, predecessor=None):
         if trigger.type == "time": cond = xosc.SimulationTimeCondition(trigger.value, rule)
         elif trigger.type == "speed": cond = xosc.SpeedCondition(trigger.value, rule)
         elif trigger.type == "distance":
-            target = names[trigger.targetId]
-            cond = xosc.RelativeDistanceCondition(trigger.value, rule, xosc.RelativeDistanceType.cartesianDistance,
-                                                  target, freespace=True)
+            raise ExportFailure("distance-semantics-incomplete",
+                "距离触发尚未定义参考点、空间投影及包围盒间距规则，禁止猜测中心或外壳距离", actor_name)
         else: raise ExportFailure("unsupported-trigger", "未知触发器类型", actor_name)
         if trigger.type in ("distance", "speed"):
             wrapped = xosc.EntityTrigger("trigger", 0, xosc.ConditionEdge.none, cond, actor_name)
@@ -117,6 +135,13 @@ def _condition(trigger, actor_name, names, predecessor=None):
 
 
 def compile_document(document: SceneDocument, assets: dict[str, dict], road: bytes, *, source_rows: dict | None = None):
+    # scenariogeneration stores its version in VersionBase, process-wide.
+    with _gen_lock:
+        xosc.VersionBase().setVersion(OSC_REV_MAJOR, OSC_REV_MINOR)
+        return _compile_document(document, assets, road, source_rows=source_rows)
+
+
+def _compile_document(document: SceneDocument, assets: dict[str, dict], road: bytes, *, source_rows: dict | None = None):
     if document.road.source != "opendrive": raise ExportFailure("builtin-road-original-missing", "只允许绑定可读回 OpenDRIVE 原件")
     names = {actor.id: _name(actor.id) for actor in document.actors}
     entities, init = xosc.Entities(), xosc.Init()
@@ -148,6 +173,9 @@ def compile_document(document: SceneDocument, assets: dict[str, dict], road: byt
         for behavior in actor.behaviors:
             if behavior.action not in ("set-speed", "stop"):
                 raise ExportFailure("behavior-semantics-incomplete", f"行为 {behavior.action} 尚无无损 XOSC 1.0 映射", actor.id)
+            if behavior.targetId is not None:
+                raise ExportFailure("behavior-semantics-incomplete",
+                    "变速或停车动作携带了另一对象目标，尚无明确执行语义，禁止忽略目标后导出", actor.id)
             if behavior.trigger.type == "time":
                 if behavior.trigger.value < prior_time:
                     raise ExportFailure("behavior-order-ambiguous", "同一 Actor 的时间动作必须按非递减触发时刻编排，逆序动作拒绝导出", actor.id)
@@ -197,6 +225,25 @@ def compile_document(document: SceneDocument, assets: dict[str, dict], road: byt
     return raw
 
 
+def _check_payload_budget(sizes):
+    fixed_limits = {"scene.xosc": 4 * 1024 * 1024,
+                    "road.xodr": 2 * 1024 * 1024,
+                    "document.json": 4 * 1024 * 1024,
+                    "manifest.json": MAX_FILE,
+                    "validation/trajectory.csv": MAX_FILE}
+    if len(sizes) > MAX_MEMBERS or sum(sizes.values()) > MAX_UNCOMPRESSED:
+        raise ExportFailure("package-size-limit", "导出包成员数量或解压总字节超过约定预算")
+    for name, size in sizes.items():
+        limit = fixed_limits.get(name)
+        if limit is None:
+            if re.fullmatch(r"assets/[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}@[1-9][0-9]*\.glb", name):
+                limit = MAX_FILE
+            elif re.fullmatch(r"(?:assets|dynamics)/[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}@[1-9][0-9]*\.json", name):
+                limit = 1024 * 1024
+        if limit is None or not 0 < size <= limit:
+            raise ExportFailure("package-size-limit", "导出包成员名称或单件字节超过约定预算")
+
+
 def package(document, xosc_bytes, road, assets, dynamics, *, asset_metadata=None, validation=None):
     files = {"scene.xosc": xosc_bytes, "road.xodr": road,
              "document.json": json.dumps(document.model_dump(mode="json",exclude_none=True), ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()}
@@ -221,6 +268,7 @@ def package(document, xosc_bytes, road, assets, dynamics, *, asset_metadata=None
                 "mappingBoundaries": MAPPING_BOUNDARIES,
                 "engineVerified": False, "productionAccepted": False}
     files["manifest.json"] = json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2).encode()
+    _check_payload_budget({name: len(raw) for name, raw in files.items()})
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, raw in files.items(): archive.writestr(name, raw)
@@ -240,7 +288,8 @@ def validate_xosc_bytes(raw: bytes):
     schema.assertValid(root)
     with tempfile.TemporaryDirectory(prefix="aw-hil-xosc-read-") as directory:
         source = Path(directory) / "scene.xosc"; source.write_bytes(raw)
-        parsed = xosc.ParseOpenScenario(str(source))
+        with _gen_lock:
+            parsed = xosc.ParseOpenScenario(str(source))
         if parsed is None: raise ExportFailure("xosc-readback-failed", "标准文档复读为空")
     return {"xsdPassed": True, "parsed": True, "schemaSha256": hashlib.sha256(schema_path.read_bytes()).hexdigest()}
 
@@ -318,10 +367,17 @@ def _verify_dynamics(profile, reference, blueprint):
 
 def verify_package(blob):
     """Reopen archive and verify every payload digest, exact references and XML."""
+    if not isinstance(blob, bytes) or len(blob) > MAX_PACKAGE:
+        raise ExportFailure("package-size-limit", "导出包超过 64 MiB")
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         if len(archive.namelist()) != len(set(archive.namelist())): raise ExportFailure("package-readback-failed", "包内成员重复")
+        # Inspect the central directory before inflating any JSON, GLB or CSV.
+        # A tiny compressed archive must not bypass the original byte budgets.
+        _check_payload_budget({item.filename: item.file_size for item in archive.infolist()})
+        if any(item.flag_bits & 1 or item.is_dir() for item in archive.infolist()):
+            raise ExportFailure("package-readback-failed", "导出包不接受加密成员或目录")
         try:
-            manifest = json.loads(archive.read("manifest.json"))
+            manifest = _json(archive.read("manifest.json"))
         except (KeyError, ValueError, UnicodeError, TypeError) as exc:
             raise ExportFailure("package-readback-failed", "导出清单不是有效JSON") from exc
         if (not isinstance(manifest, dict) or manifest.get("contract") != CONTRACT
@@ -341,7 +397,19 @@ def verify_package(blob):
             raw = archive.read(name)
             if len(raw) != receipt.get("bytes") or hashlib.sha256(raw).hexdigest() != receipt.get("sha256"):
                 raise ExportFailure("package-readback-failed", "包内字节摘要与清单不符")
-        document = SceneDocument.model_validate(json.loads(archive.read("document.json")))
+        document = SceneDocument.model_validate(_json(archive.read("document.json")))
+        payloads = {"scene.xosc", "road.xodr", "document.json"}
+        for actor in document.actors:
+            payloads.update({f"assets/{actor.assetId}@{actor.assetVersion}.json",
+                             f"assets/{actor.assetId}@{actor.assetVersion}.glb"})
+            if actor.dynamicsProfile:
+                ref = actor.dynamicsProfile
+                payloads.add(f"dynamics/{ref.resourceId}@{ref.resourceVersion}.json")
+        validation = manifest.get("validation")
+        if isinstance(validation, dict) and validation.get("csvFile") == "validation/trajectory.csv":
+            payloads.add("validation/trajectory.csv")
+        if set(manifest["files"]) != payloads:
+            raise ExportFailure("package-readback-failed", "包内文件不完全对应制作文档的精确引用")
         road = archive.read("road.xodr")
         if hashlib.sha256(road).hexdigest() != document.road.fileSha256: raise ExportFailure("package-readback-failed", "路网原件与文档不符")
         raw = archive.read("scene.xosc"); checks = validate_xosc_bytes(raw)
@@ -355,10 +423,19 @@ def verify_package(blob):
             entity=root.find(f"./Entities/ScenarioObject[@name='{name}']")
             if entity is None: raise ExportFailure('package-readback-failed','导出Actor身份丢失')
             metadata_name=f'assets/{actor.assetId}@{actor.assetVersion}.json'
-            metadata=json.loads(archive.read(metadata_name))
-            if metadata.get('assetId')!=actor.assetId or metadata.get('version')!=actor.assetVersion or metadata.get('blueprintId')!=actor.blueprintId:
+            try:
+                metadata=ActorAsset.model_validate(_json(archive.read(metadata_name))).model_dump(mode='json',exclude_none=True)
+            except (ValueError, TypeError) as exc:
+                raise ExportFailure('package-readback-failed','资产metadata未通过完整唯一制作契约') from exc
+            if (metadata.get('assetId')!=actor.assetId or metadata.get('version')!=actor.assetVersion
+                    or metadata.get('blueprintId')!=actor.blueprintId or metadata.get('kind')!=actor.kind
+                    or metadata.get('dynamicsProfile') != (actor.dynamicsProfile.model_dump(mode='json') if actor.dynamicsProfile else None)):
                 raise ExportFailure('package-readback-failed','资产metadata与Actor精确引用不符')
             asset_raw=archive.read(f'assets/{actor.assetId}@{actor.assetVersion}.glb')
+            if (len(asset_raw) < 12 or asset_raw[:4] != b'glTF'
+                    or int.from_bytes(asset_raw[4:8], 'little') != 2
+                    or int.from_bytes(asset_raw[8:12], 'little') != len(asset_raw)):
+                raise ExportFailure('package-readback-failed','资产原件不是完整GLB')
             if hashlib.sha256(asset_raw).hexdigest()!=(metadata.get('source')or{}).get('sha256'):
                 raise ExportFailure('package-readback-failed','资产原件与metadata摘要不符')
             position=root.find(f"./Storyboard/Init/Actions/Private[@entityRef='{name}']/PrivateAction/TeleportAction/Position/WorldPosition")
@@ -372,13 +449,13 @@ def verify_package(blob):
                 pos=element.find('./Position/WorldPosition')
                 if pos is None or any(not math.isclose(float(pos.get(k,'nan')),getattr(point,k),abs_tol=1e-9) for k in ('x','y','z')): raise ExportFailure('package-readback-failed','Actor路线坐标不一致')
             if actor.dynamicsProfile:
-                profile=json.loads(archive.read(f'dynamics/{actor.dynamicsProfile.resourceId}@{actor.dynamicsProfile.resourceVersion}.json'))
+                profile=_json(archive.read(f'dynamics/{actor.dynamicsProfile.resourceId}@{actor.dynamicsProfile.resourceVersion}.json'))
                 if metadata.get('dynamicsProfile') != actor.dynamicsProfile.model_dump(mode='json'):
                     raise ExportFailure('package-readback-failed','资产metadata动力学引用与Actor不符')
                 _verify_dynamics(profile, actor.dynamicsProfile, actor.blueprintId)
         # Regenerate from independently read JSON metadata, then compare the
         # semantically significant XML tree after removing timestamp only.
-        metadata={f'{actor.assetId}@{actor.assetVersion}':json.loads(archive.read(f'assets/{actor.assetId}@{actor.assetVersion}.json')) for actor in document.actors}
+        metadata={f'{actor.assetId}@{actor.assetVersion}':_json(archive.read(f'assets/{actor.assetId}@{actor.assetVersion}.json')) for actor in document.actors}
         expected=ET.fromstring(compile_document(document,metadata,road))
         for tree in (root,expected):
             header=tree.find('FileHeader')

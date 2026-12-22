@@ -1,0 +1,55 @@
+{
+  "method": "Independent Three GLTFLoader parse, skeleton.update, Box3.setFromObject(scene,true); geometry only image decoding skipped for this check",
+  "meshes": [
+    {
+      "name": "Mesh",
+      "vertices": 2599,
+      "triangles": 3939,
+      "skinned": true
+    },
+    {
+      "name": "Mesh_1",
+      "vertices": 1662,
+      "triangles": 3007,
+      "skinned": true
+    },
+    {
+      "name": "Mesh_2",
+      "vertices": 542,
+      "triangles": 494,
+      "skinned": true
+    }
+  ],
+  "boneCount": 80,
+  "materials": [
+    "m002_body",
+    "m002_head",
+    "m002_opacity"
+  ],
+  "coordinateSystem": "glTF right-handed Y-up; source FBX dimensions retained, physical unit/orientation unreviewed for engine",
+  "bbox": {
+    "min": [
+      -0.6741140105804371,
+      -0.0009262752752235981,
+      -0.14381256934336017
+    ],
+    "max": [
+      0.6741142867897644,
+      1.822752401692284,
+      0.1959724071844833
+    ],
+    "extent": [
+      1.3482282973702016,
+      1.8236786769675075,
+      0.33978497652784345
+    ],
+    "center": [
+      1.3810466364949647e-7,
+      0.9109130632085303,
+      0.026079918920561565
+    ]
+  },
+  "animations": 0,
+  "engineVerified": false,
+  "productionAccepted": false
+}

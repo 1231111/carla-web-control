@@ -183,6 +183,12 @@ def design_issues(document):
                 "XOSC 对象分类、质量、模型框架及引用尚缺有来源的导出元数据，禁止把所有 Actor 转成通用车辆")
         for action_index, behavior in enumerate(actor.behaviors):
             prefix = field + f".behaviors.{action_index}"
+            if behavior.trigger.type == "distance":
+                add(prefix + ".trigger", "distance-semantics-incomplete",
+                    "距离触发尚未定义参考点、空间投影及包围盒间距规则，禁止猜测中心或外壳距离")
+            if behavior.action in ("set-speed", "stop") and behavior.targetId is not None:
+                add(prefix + ".targetId", "behavior-semantics-incomplete",
+                    "变速或停车动作携带另一对象目标，尚无明确执行语义，禁止忽略目标")
             if behavior.action in ("follow", "cut-in", "cross", "wrong-way", "run-red-light"):
                 add(prefix + ".action", "behavior-semantics-incomplete",
                     f"{behavior.action} 尚缺可无歧义映射到 XOSC 1.0 的目标距离、轨迹、车道或信号控制参数，禁止静默丢弃或猜测")

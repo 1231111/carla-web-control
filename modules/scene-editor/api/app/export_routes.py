@@ -1,6 +1,6 @@
 """Bounded read-only authoring package export."""
 from __future__ import annotations
-import asyncio, hashlib, io, json, math, os, tempfile, threading
+import asyncio, hashlib, io, json, logging, math, os, re, tempfile, threading
 from pathlib import Path
 import httpx
 from fastapi import APIRouter, Request
@@ -17,6 +17,7 @@ from .esmini_runner import run_esmini, EsminiError
 
 EXPORT_CONTRACT = "aw-hil.authoring-export/1"
 MAX_JSON = 1024 * 1024
+logger = logging.getLogger(__name__)
 
 
 async def _run_esmini_cancelable(xosc_bytes: bytes, road: bytes, duration_s: float):
@@ -51,7 +52,8 @@ def create_authoring_export_router(platform_url: str, timeout: float, transport)
     async def export_package(request: Request):
         try:
             users, auth = request.headers.getlist("x-aw-user"), request.headers.getlist("authorization")
-            if len(users) != 1 or not USER.fullmatch(users[0]) or len(auth) > 1:
+            if (len(users) != 1 or not USER.fullmatch(users[0]) or len(auth) > 1
+                    or auth and not re.fullmatch(r"[ -~]+", auth[0])):
                 raise ReadinessFailure("identity-required", "导出需要唯一且有效的主平台登录身份", 401)
             if request.query_params or request.headers.getlist("content-type") != ["application/json"] or 'content-encoding' in request.headers:
                 raise ReadinessFailure("invalid-export-request", "导出只接受未压缩的 document JSON，不接受路径或命令", 400)
@@ -119,6 +121,7 @@ def create_authoring_export_router(platform_url: str, timeout: float, transport)
             return JSONResponse(status_code=getattr(exc, "status", 422), content={"code":getattr(exc,"status",422),"message":str(exc),"data":None,"outcomeUnknown":False})
         except (httpx.HTTPError, TimeoutError):
             return JSONResponse(status_code=502, content={"code":502,"message":"主平台原件读取或导出超时，未生成导出包","data":None,"outcomeUnknown":False})
-        except Exception as exc:
-            return JSONResponse(status_code=422, content={"code":422,"message":"导出编译或独立复读失败：" + str(exc)[:400],"data":None,"outcomeUnknown":False})
+        except Exception:
+            logger.exception("标准导出编译或独立复读失败，未生成可交付包")
+            return JSONResponse(status_code=422, content={"code":422,"message":"导出编译或独立复读失败，未生成可交付包","data":None,"outcomeUnknown":False})
     return router

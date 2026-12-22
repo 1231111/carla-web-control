@@ -50,6 +50,24 @@ class AuthoringContractTests(unittest.TestCase):
         self.assertEqual(source["metadata"]["authoringDocument"], restored["metadata"]["authoringDocument"])
         self.assertEqual(90, restored["egoVehicle"]["pose"]["yaw"])
 
+    def test_standard_environment_is_preserved_in_envelope_and_legacy_projection_stays_strict(self):
+        raw = document().model_dump(mode="json", exclude_none=True)
+        raw["environment"] = {"weather": "clear", "clockTime": "12:00", "standardDefinition": {
+            "schemaVersion": "aw-hil.standard-environment-definition/1", "dateTime": "2026-12-23T12:00:00",
+            "animation": False, "cloudState": "free", "sun": {"intensityLux": 100000, "azimuthRad": 1.1, "elevationRad": .8},
+            "fogVisualRangeM": 10000, "precipitation": {"type": "dry", "intensity": 0},
+            "source": {"kind": "design", "reference": "isolated protocol design; not measured weather"}}}
+        original = SceneDocument.model_validate(raw)
+        snapshot = to_snapshot(original)
+        self.assertNotIn("standardDefinition", snapshot["environment"])
+        self.assertEqual([], validate_snapshot(snapshot))
+        restored = SceneSnapshot.model_validate(snapshot).model_dump(mode="json")
+        self.assertEqual(original, read_document(restored))
+        self.assertEqual(make_envelope(original)["sha256"], make_envelope(read_document(restored))["sha256"])
+        invalid = deepcopy(snapshot)
+        invalid["environment"]["standardDefinition"] = raw["environment"]["standardDefinition"]
+        self.assertTrue(any(item.field == "environment.standardDefinition" for item in validate_snapshot(invalid)))
+
     def test_tampering_and_projection_mismatch_are_rejected(self):
         for target in ("hash", "pose", "static", "source", "schema"):
             snap = to_snapshot(document())

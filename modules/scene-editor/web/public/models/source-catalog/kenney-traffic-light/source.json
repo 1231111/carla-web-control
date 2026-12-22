@@ -1,0 +1,101 @@
+{
+  "schemaVersion": "aw-hil.source-model-candidate/1",
+  "id": "kenney-traffic-light",
+  "name": "Kenney 三色交通灯设计模型",
+  "kind": "traffic-light",
+  "file": "traffic-light.glb",
+  "url": "/models/source-catalog/kenney-traffic-light/traffic-light.glb",
+  "bytes": 31828,
+  "sha256": "a62ca67bd509523464c817735a5768295c5f3a183fcf143cdfa6e6b0714c9bdf",
+  "author": "Kenney",
+  "license": {
+    "name": "CC0-1.0",
+    "reference": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "attribution": "Created/distributed by Kenney. City Kit Roads 2.2. CC0; attribution is appreciated, not required.",
+    "restrictions": [
+      "Low-polygon authored design sample, not a calibrated real-road traffic signal.",
+      "No red/amber/green control channel or CARLA blueprint has been verified.",
+      "Original source scale retained; no guessed enlargement or forward direction."
+    ]
+  },
+  "sourceUrl": "https://kenney.nl/assets/city-kit-roads",
+  "originalUrl": "https://kenney.nl/assets/city-kit-roads",
+  "changes": "Embedded the package original Textures/colormap.png in a GLB bufferView; geometry, node transforms, UVs and material definitions unchanged. Original GLB and PNG retained.",
+  "geometry": {
+    "file": "traffic-light.glb",
+    "method": "Three.js GLTFLoader; source node transforms; updateWorldMatrix; SkinnedMesh skeleton update; Box3.setFromObject(scene,true); textures skipped for geometry read only",
+    "coordinateSystem": "glTF 2.0 right-handed Y-up, authored source units; real-world scale and forward orientation unreviewed",
+    "boundingBox": {
+      "min": [
+        -0.07259999960660934,
+        2.2558181451276527e-17,
+        -0.044999998062849045
+      ],
+      "max": [
+        0.044999998062849045,
+        0.5149999856948853,
+        0.044999998062849045
+      ],
+      "center": [
+        -0.01380000077188015,
+        0.2574999928474426,
+        0
+      ],
+      "extent": [
+        0.11759999766945839,
+        0.5149999856948853,
+        0.08999999612569809
+      ]
+    },
+    "meshCount": 1,
+    "meshes": [
+      {
+        "name": "traffic-light_1",
+        "vertices": 360,
+        "triangles": 212,
+        "skinned": false,
+        "box": {
+          "min": [
+            -0.07259999960660934,
+            2.2558181451276527e-17,
+            -0.044999998062849045
+          ],
+          "max": [
+            0.044999998062849045,
+            0.5149999856948853,
+            0.044999998062849045
+          ]
+        }
+      }
+    ],
+    "animationClips": 0
+  },
+  "editorMapping": {
+    "model": "glTF X/Y/Z",
+    "editorENU": [
+      "X",
+      "-Z",
+      "Y"
+    ],
+    "forward": "unresolved",
+    "scaleChange": null,
+    "dimensionsMeaning": "Source-unit AABB projection only. Unit scale and forward unresolved; no metre dimensions or collision values are populated in the pending draft."
+  },
+  "collision": {
+    "status": "unconfigured",
+    "source": "Source AABB report only, no physical collision model assigned",
+    "engineVerified": false
+  },
+  "draft": "asset-draft.json",
+  "status": "candidate-unregistered",
+  "engineVerified": false,
+  "productionAccepted": false,
+  "archive": {
+    "url": "https://kenney.nl/assets/city-kit-roads",
+    "member": "Models/GLB format/traffic-light.glb",
+    "sha256": "374a4552115cbd11b4ec5c930ee31a533562dc78a09af249a655d03f7ea3b959",
+    "originalGlbSha256": "6c9ee253b7370e1043168493b2e662b349484a0cdd02100cff04d9d8d1bd9abb",
+    "textureSha256": "a48e2962661ae44368ffddf3054f80ed8491d082b757dcc3011184cd9a98b185"
+  },
+  "draftStatus": "Pending registration form, not valid ActorAsset, never automatically submitted"
+}

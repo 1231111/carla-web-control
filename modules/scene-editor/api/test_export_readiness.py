@@ -212,6 +212,17 @@ def test_design_diagnostics_reject_undefined_behaviors_and_environment_values():
         assert required in text
 
 
+def test_distance_diagnostic_does_not_select_an_undefined_distance_reference():
+    value = document()
+    target = deepcopy(value['actors'][0]); target.update(id='lead', role='traffic')
+    value['actors'].append(target)
+    value['actors'][0]['behaviors'] = [{'action': 'stop', 'trigger': {
+        'type': 'distance', 'targetId': 'lead', 'value': 5, 'comparison': 'at-most'}}]
+    issues = readiness.design_issues(SceneDocument.model_validate(value))
+    assert any(issue['code'] == 'distance-semantics-incomplete'
+               and issue['field'] == 'document.actors.0.behaviors.0.trigger' for issue in issues)
+
+
 def test_reused_vehicle_asset_standard_definition_clears_all_instance_design_issues():
     value = document()
     second = deepcopy(value["actors"][0])

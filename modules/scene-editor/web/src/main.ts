@@ -8,7 +8,10 @@ import '@aw-hil/editor-foundation/theme/tokens.css'
 import { initTheme } from '@aw-hil/editor-foundation/theme/theme'
 import LegacyEditor from './LegacyEditor.vue'
 import PipelineStatus from './PipelineStatus.vue'
+import EditorIdentityGate from './EditorIdentityGate.vue'
+import { installEditorIdentityTransport } from './editorIdentity'
 
+installEditorIdentityTransport()
 initTheme()
 const canvas = () => import('./CanvasEditor.vue')
 const compose = () => import('./SceneComposer.vue')
@@ -26,4 +29,5 @@ const router = createRouter({
     { path: '/:pathMatch(.*)*', redirect: '/compose' },
   ],
 })
-createApp({ render: () => h(RouterView) }).use(createPinia()).use(router).use(ElementPlus).mount('#app')
+createApp({ render: () => h(EditorIdentityGate, null, { default: () => h(RouterView) }) })
+  .use(createPinia()).use(router).use(ElementPlus).mount('#app')

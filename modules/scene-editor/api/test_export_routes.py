@@ -83,3 +83,27 @@ def test_export_does_not_bypass_asset_hash_and_identity_checks():
             result=client.post(BASE,headers=HEADERS,json=payload())
     assert result.status_code==409
     assert all(call.method=='GET' for call in calls)
+
+
+def test_export_rejects_invalid_authorization_header_before_forwarding():
+    calls = []
+    app = FastAPI()
+    app.include_router(create_authoring_export_router('http://platform.invalid', 3,
+                       lambda: httpx.MockTransport(handler(calls))))
+    with TestClient(app) as client:
+        result = client.post(BASE, headers={**HEADERS, 'Authorization': 'Bearer hidden\x01token'}, json=payload())
+    assert result.status_code == 401
+    assert calls == []
+    assert 'hidden' not in result.text
+
+
+def test_unexpected_export_failure_never_exposes_internal_exception_contents():
+    app = FastAPI()
+    app.include_router(create_authoring_export_router('http://platform.invalid', 3,
+                       lambda: httpx.MockTransport(handler([]))))
+    with patch('app.export_routes.inspect_xodr', side_effect=RuntimeError('private-path-and-credentials')):
+        with TestClient(app) as client:
+            result = client.post(BASE, headers=HEADERS, json=payload())
+    assert result.status_code == 422
+    assert 'private-path' not in result.text
+    assert result.json()['outcomeUnknown'] is False

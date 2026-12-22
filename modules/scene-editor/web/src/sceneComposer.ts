@@ -1,4 +1,4 @@
-import type { ActorAssetRecord } from './assetTypes'
+import { assetDocument, type ActorAssetRecord } from './assetTypes'
 import type { FrictionSegment, RoadReference } from './roads'
 import type { DynamicsProfileRef } from './vehicleDynamics'
 import { validateEnvironmentConsistency } from './standardEnvironment'
@@ -259,6 +259,21 @@ export function editActor(state: ComposerState, id: string, patch: ActorEdit) {
       if (!object(pose)) throw new Error('对象位姿修改无效')
       target.pose = { ...target.pose, ...clone(pose) }
     }
+  })
+}
+/** Explicit immutable-version replacement; actor identity and references stay intact. */
+export function replaceActorAssetVersion(state: ComposerState, id: string, asset: ActorAssetRecord) {
+  const actor = state.actors.find(row => row.id === id)
+  if (!actor) throw new Error('对象不存在')
+  const document = assetDocument(asset)
+  if (asset.available !== true || asset.status !== 'active') throw new Error('只能使用已登记且原件可用的有效资产版本')
+  if (document.assetId !== actor.assetId || document.kind !== actor.kind) throw new Error('版本替换只能使用同一资产和同一种类')
+  if (document.version === actor.assetVersion) throw new Error('对象已使用该资产版本')
+  return command(state, next => {
+    const target = next.actors.find(row => row.id === id)!
+    target.assetVersion = document.version; target.blueprintId = document.blueprintId
+    delete target.dynamicsProfile
+    if (document.dynamicsProfile) target.dynamicsProfile = clone(document.dynamicsProfile)
   })
 }
 export const updateActor = editActor

@@ -401,3 +401,7 @@
 | §78.13 | 手动创建车辆 Actor、动力学分组设计及精确版本关联 | 软件链与隔离浏览器通过，现场未部署 | [手动车辆设计与实测](../modules/scene-editor/docs/manual-vehicle-authoring.md)。模块后端/包262项、前端139项及新增响应式回归、平台121项/118子测试通过；CARLA蓝图、碰撞、动力学实效和生产验收待验。 |
 
 | §78.15、§78.16 / 制作阶段 6续作 | 标准车辆/环境定义、完整XOSC包、XSD/独立复读、真实esmini逐帧证据 | 真实工具及自定义夹具通过；当前业务场景缺项，阶段整体未放行 | [阶段6报告](../modules/scene-editor/docs/stage6.md)、[esmini记录](../modules/scene-editor/docs/stage6-esmini.md)。Web257、模块325、平台51/87子断言通过；官方esmini锁定并真实302帧/完整时钟回读。当前场景仍缺车辆类别/参考系/轴系/性能、标准环境和雨强度，CARLA/生产仍未验。 |
+
+
+| §78.17 | 8010实际入口/真实来源模型可见性、既有身份衔接、显式资产版本替换 | 只读三类网格已现场显示；身份代码完成，现场策略待用户决定 | [本轮报告](../modules/scene-editor/docs/model-visibility-2026-12-23.md)。匿名资产仍401，不以来源样例冒充生产Actor，CARLA及生产未验。 |
+| §78.16 / S6续作 | 完整标准天气保存保真、真实浏览器保存到esmini ZIP下载与独立复读 | 隔离真实业务样本通过，完整阶段仍有未映射项 | [独立验包](../modules/scene-editor/docs/evidence/stage6-real-package-2026-12-23.json)。302行真实输出不代替CARLA导入、物理、运行归档验收。 |

@@ -1,0 +1,57 @@
+{
+  "xsdPassed": true,
+  "parsed": true,
+  "validated": true,
+  "documentSha": null,
+  "zipSha256": "f3f10ab32b4a026be9e89984f8002e441af1c8476e0b98f13d91500b62731f0a",
+  "zipBytes": 2187407,
+  "members": [
+    "scene.xosc",
+    "road.xodr",
+    "document.json",
+    "assets/manual-car-ui@3.glb",
+    "assets/manual-car-ui@3.json",
+    "dynamics/b03f52cb-61bb-4267-ab1e-5b5460085b84@2.json",
+    "validation/trajectory.csv",
+    "manifest.json"
+  ],
+  "validation": {
+    "csvBytes": 106560,
+    "csvFile": "validation/trajectory.csv",
+    "csvSha256": "a5cab44ee0c6427f0230d3a34eb12e702f6d9587d363d19a46cbfad96cadce81",
+    "durationS": 3.0,
+    "entities": {
+      "actor_6163746f722d313739373837353231343231342d30": {
+        "first": {
+          "headingRad": 0.0,
+          "speedMps": 2.0,
+          "time": 0.0,
+          "x": 0.0,
+          "y": -1.75,
+          "z": 0.0
+        },
+        "last": {
+          "headingRad": 0.0,
+          "speedMps": 4.0,
+          "time": 3.01,
+          "x": 10.04,
+          "y": -1.75,
+          "z": 0.0
+        },
+        "rowCount": 302
+      }
+    },
+    "logBytes": 5632,
+    "logSha256": "1c593455777a0942768c0433c874d3956d8bed8d9e9489440b2c2585ff99aab8",
+    "passed": true,
+    "processSucceeded": true,
+    "rowCount": 302,
+    "simEndTime": 3.01,
+    "status": "passed",
+    "stdoutTail": "r_white.osgb to vehicle actor_6163746f722d313739373837353231343231342d30\r\n[] [info] Add and deactivate new object \"actor_6163746f722d313739373837353231343231342d30\" (id 0)\r\n[] [info] Parsing global action EnvironmentAction\r\n[] [warn] cloudState is deprecated in v1.2. Use fractionalCloudCover instead, Accepting it anyway.\r\n[] [warn] In Precipitation, intensity is deprecated in v1.1. Use precipitationIntensity instead, Accepting it anyway.\r\n[] [info] 0 parameters\r\n[0.000] [info] Log all vehicle data in csv file\r\n[0.000] [info] Init EnvironmentAction initState -> startTransition -> runningState\r\n[0.000] [info] Init EnvironmentAction runningState -> stopTransition -> completeState\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 TeleportAction initState -> startTransition -> runningState\r\n[0.000] [info] Starting teleport Action\r\n[0.000] [info] actor_6163746f722d313739373837353231343231342d30 New position:\r\n[0.000] [info] Pos(0.00, -1.75, 0.00) Rot(0.00, 0.00, 0.00) roadId 0 laneId -1 s 60.00 offset -0.00 t -1.75\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 TeleportAction runningState -> endTransition -> completeState\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 LongitudinalAction initState -> startTransition -> runningState\r\n[0.000] [info] Init actor_6163746f722d313739373837353231343231342d30 LongitudinalAction runningState -> endTransition -> completeState\r\n[0.000] [info] storyBoard initState -> startTransition -> runningState\r\n[0.000] [info] aw-hil-behaviors initState -> startTransition -> runningState\r\n[0.000] [info] aw-hil-act initState -> initToStandbyTransition -> standbyState\r\n[0.010] [info] act_start: true, delay: 0.00, 0.0100 > 0.0000, edge: none\r\n[0.010] [info] Trigger /------------------------------------------------\r\n[0.010] [info] Group 0:\r\n[0.010] [info] act_start: true\r\n[0.010] [info] Trigger  ------------------------------------------------/\r\n[0.010] [info] aw-hil-act standbyState -> startTransition -> runningState\r\n[0.010] [info] actor_6163746f722d313739373837353231343231342d30-group-0 initState -> startTransition -> runningState\r\n[0.010] [info] actor_6163746f722d313739373837353231343231342d30-maneuver-0 initState -> startTransition -> runningState\r\n[0.010] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 initState -> initToStandbyTransition -> standbyState\r\n[1.000] [info] trigger: true, delay: 0.00, 1.0000 == 1.0000, edge: none\r\n[1.000] [info] Trigger /------------------------------------------------\r\n[1.000] [info] Group 0:\r\n[1.000] [info] trigger: false\r\n[1.000] [info] Group 1:\r\n[1.000] [info] trigger: true\r\n[1.000] [info] Trigger  ------------------------------------------------/\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 standbyState -> startTransition -> runningState\r\n[1.000] [info] behavior initState -> startTransition -> runningState\r\n[1.000] [info] behavior runningState -> endTransition -> completeState\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 complete after 1 execution\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30_set-speed_0 runningState -> endTransition -> completeState\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30-maneuver-0 runningState -> endTransition -> completeState\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30-group-0 complete after 1 execution\r\n[1.000] [info] actor_6163746f722d313739373837353231343231342d30-group-0 runningState -> endTransition -> completeState\r\n[1.000] [info] aw-hil-act runningState -> endTransition -> completeState\r\n[1.000] [info] aw-hil-behaviors runningState -> endTransition -> completeState\r\n[3.010] [info] end: true, delay: 0.00, 3.0100 > 3.0000, edge: rising\r\n[3.010] [info] Trigger /------------------------------------------------\r\n[3.010] [info] Group 0:\r\n[3.010] [info] end: true\r\n[3.010] [info] Trigger  ------------------------------------------------/\r\n[3.010] [info] storyBoard runningState -> stopTransition -> completeState\r\n[3.010] [info] Closing\r\n",
+    "toolSha256": "e25af38534a33e13260b77998462f18d35812bfe9e500aa9d554bf49c76769f8",
+    "version": "3.9.0",
+    "xodrSha256": "59363346af5c28439d8fb905c07f798346a75eba7bf4a4060428a7e214ec1ef7",
+    "xoscSha256": "b5407e984bcc03e5074e547c1f660bc4f7d4d5fcd8f1daf7d534a717dba13520"
+  }
+}

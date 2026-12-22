@@ -3,8 +3,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowR
 import { RouterLink, useRoute, useRouter, onBeforeRouteLeave, onBeforeRouteUpdate } from 'vue-router'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { useActorAssets, type ActorAssetRecord } from './assetTypes'
-import { addActor, alignActors, copyActors, createComposerState, draftSnapshot, editActor, editScene, restoreDocument, selectActors, removeActors, snapshot, undo, redo, updateActor, type SceneActor, type SceneDocument } from './sceneComposer'
+import { getAssetVersion, useActorAssets, type ActorAssetRecord } from './assetTypes'
+import { addActor, alignActors, copyActors, createComposerState, draftSnapshot, editActor, editScene, replaceActorAssetVersion, restoreDocument, selectActors, removeActors, snapshot, undo, redo, updateActor, type SceneActor, type SceneDocument } from './sceneComposer'
 import { geometryBounds, type RoadArtifact } from './roads'
 import { consumeRoadForComposer, roadDigest, verifyRoadArtifact } from './toolRoadTransfer'
 import { ActorObjectLoader, disposeObject, makeRoadMeshes } from './composerViewport'
@@ -138,6 +138,37 @@ onBeforeRouteUpdate(to => {
 })
 
 const selected = computed(() => state.actors.find(actor => state.selectedIds.includes(actor.id)))
+const replacementVersion = ref(''), replacingVersion = ref(false)
+const replacementVersions = computed(() => selected.value ? [...new Set([
+  ...allAssets.value.filter(row => row.assetId === selected.value!.assetId).flatMap(row => row.versionNumbers || [row.version]),
+])].filter(version => version !== selected.value!.assetVersion).sort((a, b) => b - a) : [])
+watch(() => selected.value?.id + ':' + selected.value?.assetVersion, () => { replacementVersion.value = '' })
+async function changeAssetVersion() {
+  const actor = selected.value
+  if (!actor || locked.value || replacingVersion.value || !replacementVersion.value) return
+  const id = actor.id, previousVersion = actor.assetVersion, version = Number(replacementVersion.value)
+  const scenarioId = meta.scenarioId, versionId = meta.versionId
+  replacingVersion.value = true; error.value = ''
+  try {
+    const asset = await getAssetVersion(actor.assetId, version, lifecycle.signal)
+    if (closed || locked.value || selected.value !== actor || meta.scenarioId !== scenarioId || meta.versionId !== versionId || selected.value.assetVersion !== previousVersion) return
+    if (!window.confirm(`将“${actor.name}”从 v${previousVersion} 改为 v${version}？位置、路线、行为和对象编号保留；模型原点、坐标、蓝图和动力学随新版本变化，请核对。可撤销。`)) return
+    replaceActorAssetVersion(state, id, asset)
+    restoredAssets.value = [...restoredAssets.value.filter(row => row.assetId !== asset.assetId || row.version !== asset.version), asset]
+    status.value = `已显式采用 ${asset.assetId}@v${asset.version}，正在恢复精确模型；请核对位置与参数`
+    render()
+  } catch (cause) { if (!closed && !lifecycle.signal.aborted) setError(cause, '资产版本读取失败') }
+  finally { replacingVersion.value = false }
+}
+function focusModels(selectedOnly = true) {
+  if (!camera || !controls || !models) return
+  const box = new THREE.Box3()
+  for (const [id, entry] of models.loaded) if (!selectedOnly || state.selectedIds.includes(id)) box.expandByObject(entry.object)
+  if (box.isEmpty()) { error.value = '请先选择已显示的模型，再聚焦；可检查模型加载状态'; return }
+  const center = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), distance = Math.max(size.length() * 1.5, 4)
+  controls.target.copy(center); camera.position.copy(center).add(new THREE.Vector3(distance, distance * .65, distance))
+  camera.far = Math.max(2000, distance * 20); camera.updateProjectionMatrix(); controls.update()
+}
 const status = ref('从道路制作页选择“用于场景编排”，载入 roadgen 的真实路网')
 const error = ref(''), settings = ref(false), host = ref<HTMLDivElement>()
 const roadSha = ref(''), chosenAsset = ref(''), placing = ref<SceneActor['role'] | null>(null)
@@ -436,8 +467,10 @@ onBeforeUnmount(() => {
       <nav><button :disabled="meta.busy || meta.writeBlocked" @click="newScene">新建</button><button :disabled="meta.busy" @click="showLibrary">打开场景</button><button :disabled="locked || meta.writeBlocked" class="primary" @click="save()">{{ meta.writing ? '写入核验中…' : '保存草稿' }}</button><button :disabled="meta.busy || resourceBusy || meta.writeBlocked" @click="save(true)">另存</button><button :disabled="locked || meta.dirty || !meta.scenarioId || meta.writeBlocked" @click="publish">发布版本</button>
         <button :disabled="meta.busy || resourceBusy || exportBusy || packageBusy" @click="checkExport">导出检查</button><button :disabled="meta.busy || resourceBusy || exportBusy || packageBusy || !exportResult?.ready" @click="downloadPackage">下载标准包</button><RouterLink to="/roads">道路</RouterLink><RouterLink to="/assets">车辆与资产</RouterLink><RouterLink to="/tools">工具</RouterLink><button @click="settings = true">场景参数</button></nav>
     </header>
-    <aside class="left"><h2>登记资产</h2><RouterLink class="vehicle-entry" to="/assets?create=vehicle">创建车辆 Actor →</RouterLink>
+    <aside class="left"><h2>登记资产</h2><button :disabled="assets.loading.value || resourceBusy" @click="assets.load()">{{ assets.loading.value ? '读取中…' : '刷新资产' }}</button><RouterLink class="vehicle-entry" to="/assets?create=vehicle">创建车辆 Actor →</RouterLink>
       <fieldset :disabled="locked"><select v-model="chosenAsset" aria-label="选择登记资产"><option value="">选择主平台资产</option><option v-for="asset in allAssets" :key="asset.assetId + '@' + asset.version" :value="asset.assetId + '@' + asset.version" :disabled="!asset.available">{{ asset.name }} · v{{ asset.version }}</option></select><div class="actions"><button @click="beginPlacement('ego')">点放主车</button><button @click="beginPlacement('traffic')">点放参与者</button><button @click="beginPlacement('static')">点放静态对象</button></div></fieldset>
+      <p class="hint" v-if="!assets.loading.value && !assets.error.value">车辆 {{ assets.assets.value.filter(a=>a.kind==='vehicle' && a.available).length }} · 行人 {{ assets.assets.value.filter(a=>a.kind==='pedestrian' && a.available).length }} · 交通灯 {{ assets.assets.value.filter(a=>a.kind==='traffic-light' && a.available).length }}<br v-if="!assets.assets.value.length"/><span v-if="!assets.assets.value.length">资产库尚无已登记模型，请进入“车辆与资产”制作或登记真实原件。</span></p>
+      <div class="actions"><button :disabled="!renderStats.ready" @click="focusModels(false)">查看全部模型</button><button :disabled="!state.selectedIds.length" @click="focusModels()">聚焦选中</button><button :disabled="!activeRoad" @click="fitRoad">查看路网</button></div>
       <p class="hint">{{ placing ? '点击实际路面放置，Esc 取消' : '选择资产点放，拖动模型改位置；Shift 点击多选。' }}</p>
       <div v-for="actor in state.actors" :key="actor.id" class="row" :class="{ sel: state.selectedIds.includes(actor.id) }" @click="chooseActor(actor.id, $event.shiftKey)"><b>{{ actor.name }}</b><small>{{ actor.role }} · {{ actor.assetId }}@v{{ actor.assetVersion }}</small></div>
       <div class="actions"><button :disabled="locked || !state.undo.length" @click="operation(() => undo(state))">撤销</button><button :disabled="locked || !state.redo.length" @click="operation(() => redo(state))">重做</button><button :disabled="locked" @click="operation(() => copyActors(state, state.selectedIds))">复制</button><button :disabled="locked" @click="deleteSelected">删除</button><button :disabled="locked" @click="operation(() => alignActors(state, 'x'))">X对齐</button></div>
@@ -445,6 +478,7 @@ onBeforeUnmount(() => {
       <button v-if="resourceError" :disabled="meta.busy || resourceBusy" @click="restoreResources(draftSnapshot(state) as SceneDocument)">重读场景资源</button><button v-if="modelError" @click="modelError = ''; models?.retryFailed()">重试模型加载</button><p v-if="resourceError || modelError || assets.error.value" class="warning">{{ resourceError || modelError || assets.error.value }}</p>
     </aside>
     <aside v-if="selected" class="right"><h2>{{ selected.name }}</h2><fieldset :key="selected.id + ':' + editEpoch" :disabled="locked">
+      <p class="hint">{{ selected.assetId }} · v{{ selected.assetVersion }}</p><label>资产版本<select v-model="replacementVersion" aria-label="替换资产版本"><option value="">请选择精确版本</option><option v-for="version in replacementVersions" :key="version" :value="String(version)">v{{ version }}</option></select></label><button :disabled="!replacementVersion || replacingVersion" @click="changeAssetVersion">{{ replacingVersion ? '读取版本中…' : '采用所选版本' }}</button><button @click="focusModels()">聚焦模型</button>
       <label>名称<input :value="selected.name" @change="changeActor('name', $event)" /></label>
       <label v-for="(label,axis) in {x:'东 X（米）',y:'北 Y（米）',z:'高 Z（米）',yawDeg:'航向（度）'}" :key="axis">{{ label }}<input :value="selected.pose[axis]" type="number" step="any" @change="changePose(axis, $event)" /></label>
       <label>速度（米/秒）<input :value="selected.speedMps" type="number" step="any" @change="changeActor('speedMps', $event)" /></label>

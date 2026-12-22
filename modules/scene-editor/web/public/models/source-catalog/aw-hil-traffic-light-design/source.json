@@ -1,0 +1,116 @@
+{
+  "schemaVersion": "aw-hil.source-model-candidate/1",
+  "id": "aw-hil-traffic-light-design",
+  "name": "AW-HIL 交通灯工程设计",
+  "kind": "traffic-light",
+  "file": "aw-hil-traffic-light-design.glb",
+  "url": "/models/source-catalog/aw-hil-traffic-light-design/aw-hil-traffic-light-design.glb",
+  "bytes": 1025272,
+  "sha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+  "author": "AW-HIL project",
+  "license": {
+    "name": "Project-owned original design",
+    "reference": "SOURCE-NOTICE.txt",
+    "attribution": "Authored by this project; no third-party mesh/texture",
+    "restrictions": [
+      "Project asset use follows project source/asset license",
+      "No claim of measured hardware dimensions, photometry or certification"
+    ]
+  },
+  "sourceUrl": "create_traffic_light_design.py",
+  "originalUrl": null,
+  "changes": "Original parameterized geometry authored with Blender4.5.18, no borrowed asset or fixed preview. Separate pole, base, bolt, lens, gasket, visor and housing meshes. Lenses remain unlit.",
+  "tool": {
+    "version": "4.5.18 LTS",
+    "build": "4b433dc91dcc",
+    "exeSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f"
+  },
+  "design": {
+    "schemaVersion": "aw-hil.original-model-design/1",
+    "source": "AW-HIL project engineering design",
+    "parameters": {
+      "poleHeightM": 4.2,
+      "poleRadiusM": 0.057,
+      "baseWidthM": 0.32,
+      "baseHeightM": 0.055,
+      "headWidthM": 0.34,
+      "headHeightM": 1.08,
+      "headDepthM": 0.22,
+      "headCenterHeightM": 3.38,
+      "lensRadiusM": 0.105,
+      "lensSpacingM": 0.31,
+      "visorDepthM": 0.16,
+      "cylinderSegments": 64
+    },
+    "designFrame": {
+      "unit": "m",
+      "forward": "+X",
+      "left": "+Y",
+      "up": "+Z",
+      "origin": "pole base center on mounting surface"
+    },
+    "notMeasured": true,
+    "lightState": "three lenses remain unlit authored materials; no signal controller",
+    "glbBytes": 1025272,
+    "glbSha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+    "tool": "4.5.18 LTS",
+    "buildHash": "4b433dc91dcc",
+    "engineVerified": false,
+    "productionAccepted": false
+  },
+  "geometry": {
+    "method": "Independent Three GLTFLoader parse; Box3.setFromObject(scene,true)",
+    "meshes": 52,
+    "vertices": 30171,
+    "triangles": 24932,
+    "materials": [
+      "Galvanized_steel_design",
+      "Black_housing_design",
+      "Dark_lens_gasket",
+      "red_unlit_lens_design",
+      "amber_unlit_lens_design",
+      "green_unlit_lens_design"
+    ],
+    "lenses": [
+      "red_full_lens_mesh",
+      "amber_full_lens_mesh",
+      "green_full_lens_mesh"
+    ],
+    "coordinateSystem": "glTF right-handed Y-up in authored metres; source script +X forward/+Y left/+Z up",
+    "bbox": {
+      "min": [
+        -0.1599999964237213,
+        0,
+        -0.23000000417232513
+      ],
+      "max": [
+        0.5,
+        4.199999809265137,
+        0.23000000417232513
+      ],
+      "extent": [
+        0.6599999964237213,
+        4.199999809265137,
+        0.46000000834465027
+      ],
+      "center": [
+        0.17000000178813934,
+        2.0999999046325684,
+        0
+      ]
+    },
+    "animations": 0
+  },
+  "status": "candidate-unregistered",
+  "registrationAllowed": false,
+  "reviewRequired": [
+    "Engine blueprint identity",
+    "Collision design and application",
+    "Unit/orientation acceptance for runtime adapter"
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "sourceScript": "modules/scene-editor/model-sources/traffic-light/create_traffic_light_design.py",
+  "sourceBlend": "modules/scene-editor/model-sources/traffic-light/aw-hil-traffic-light-design.blend",
+  "sourceProject": "modules/scene-editor/model-sources/traffic-light/aw-hil-traffic-light-design.blend"
+}
