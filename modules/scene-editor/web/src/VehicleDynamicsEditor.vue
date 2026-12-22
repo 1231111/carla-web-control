@@ -3,15 +3,23 @@ import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue
 import DynamicsValueInput from './DynamicsValueInput.vue'
 import VehicleDynamicsSelect from './VehicleDynamicsSelect.vue'
 import { buildDynamicsConfig, dynamicsDraftFromProfile, dynamicsModel, emptyDynamicsDraft, fieldCapability, loadVehicleDynamicsCapabilities,
-  readVehicleDynamics, saveVehicleDynamics, VehicleDynamicsFailure, wheelPositions,
-  type DynamicsCapability, type DynamicsProfileRef, type VehicleDynamicsCapabilities, type VehicleDynamicsProfile } from './vehicleDynamics'
+  readVehicleDynamics, loadVehicleDynamics, saveVehicleDynamics, VehicleDynamicsFailure, wheelPositions,
+  type DynamicsCapability, type DynamicsProfileRef, type NativeDynamicsConfig, type VehicleDynamicsCapabilities, type VehicleDynamicsProfile } from './vehicleDynamics'
+import { authoringWriteState, beginAuthoringCheck, beginAuthoringWrite, finishAuthoringCheck, finishAuthoringWrite, interruptAuthoringWrite,
+  operationState, sameAuthoringValue, writeBlocked, type AuthoringOperation } from './authoringWriteState'
 
 const props = defineProps<{ blueprintId: string; modelValue?: DynamicsProfileRef; disabled?: boolean }>()
-const emit = defineEmits<{ 'update:modelValue': [value: DynamicsProfileRef | undefined] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: DynamicsProfileRef | undefined]; 'operation-state': [value: AuthoringOperation] }>()
 const matrix = shallowRef<VehicleDynamicsCapabilities | null>(null), previous = shallowRef<VehicleDynamicsProfile | undefined>()
-const draft = reactive(emptyDynamicsDraft(props.blueprintId)), editing = ref(false), busy = ref(false), loading = ref(false)
-const error = ref(''), status = ref(''), locked = ref(false), selectorRevision = ref(0)
-const controller = new AbortController(); let revision = 0
+const draft = reactive(emptyDynamicsDraft(props.blueprintId)), editing = ref(false), loading = ref(false)
+const error = ref(''), status = ref(''), selectorRevision = ref(0)
+interface WriteTarget { name: string; config: NativeDynamicsConfig; previous?: VehicleDynamicsProfile }
+const transaction = computed(() => reactive(authoringWriteState<WriteTarget>('vehicle-dynamics:' + props.blueprintId)))
+const busy = computed(() => operationState(transaction.value).pending), locked = computed(() => operationState(transaction.value).unknown)
+const capacityBlocked = computed(() => transaction.value.phase === 'blocked')
+const unresolvedTarget = computed(() => JSON.stringify(transaction.value.target, null, 2))
+const controller = new AbortController(); let revision = 0, closed = false
+watch(() => operationState(transaction.value), value => emit('operation-state', value), { immediate: true, flush: 'sync' })
 const groups = [
   { name: '车身与空气阻力', keys: ['massKg', 'centerOfMassM', 'dragCoefficient'] },
   { name: '动力总成与传动', keys: ['maxRpm', 'maxTorqueNm', 'torqueCurve', 'finalRatio', 'forwardGearRatios', 'reverseGearRatios', 'useAutomaticGears', 'gearChangeTimeS', 'revUpMoi'] },
@@ -35,8 +43,8 @@ async function capabilities() {
   finally { loading.value = false }
 }
 async function begin(update = false) {
-  if (props.disabled || busy.value || !modelSupported.value) return
-  const current = ++revision; error.value = ''; status.value = ''; locked.value = false; previous.value = undefined
+  if (props.disabled || writeBlocked(transaction.value) || loading.value || !modelSupported.value) return
+  const current = ++revision; error.value = ''; status.value = ''; previous.value = undefined
   Object.assign(draft, emptyDynamicsDraft(props.blueprintId)); editing.value = true
   if (!matrix.value) await capabilities()
   if (current !== revision || controller.signal.aborted) return
@@ -52,28 +60,55 @@ async function begin(update = false) {
   }
 }
 async function save() {
-  if (busy.value || loading.value || locked.value || props.disabled) return
+  if (busy.value || loading.value || writeBlocked(transaction.value) || props.disabled) return
   error.value = ''
   let config
   try { config = buildDynamicsConfig(draft, matrix.value) } catch (cause) { error.value = cause instanceof Error ? cause.message : '参数校验失败'; return }
-  busy.value = true; status.value = '正在向主平台保存设计档案并独立读回…'
+  const state = transaction.value, target: WriteTarget = JSON.parse(JSON.stringify({ name: draft.name.trim(), config, ...(previous.value ? { previous: previous.value } : {}) }))
+  let generation:number|undefined;const blueprint = props.blueprintId
+  status.value = '正在向主平台保存设计档案并独立读回…'
   try {
-    const row = await saveVehicleDynamics(draft.name, config, previous.value, controller.signal)
-    if (controller.signal.aborted) return
+    generation=beginAuthoringWrite(state,target)
+    const row = await saveVehicleDynamics(target.name, target.config, target.previous, controller.signal)
+    if (!finishAuthoringWrite(state, generation, 'confirmed') || closed || controller.signal.aborted || props.blueprintId !== blueprint) return
     emit('update:modelValue', { resourceId: row.resourceId, resourceVersion: row.resourceVersion, resourceType: 'vehicle' })
     selectorRevision.value++; editing.value = false
     status.value = `已保存「${row.name}」第 ${row.resourceVersion} 版；仍需保存车辆资产才能绑定。未向 CARLA 写入。`
   } catch (cause) {
-    if (!controller.signal.aborted) { error.value = cause instanceof Error ? cause.message : '保存未确认'; locked.value = cause instanceof VehicleDynamicsFailure && cause.outcomeUnknown; status.value = locked.value ? '结果未知，已锁定重复提交，请先刷新档案核对主平台。' : '设计档案未保存，输入已保留。' }
-  } finally { busy.value = false }
+    const message = cause instanceof Error ? cause.message : '保存未确认', unknown = cause instanceof VehicleDynamicsFailure ? cause.outcomeUnknown : true
+    if (generation!==undefined&&finishAuthoringWrite(state, generation, unknown ? 'unknown' : 'rejected', message) && !closed && props.blueprintId === blueprint) {
+      error.value = message; status.value = unknown ? '结果未知，已在本会话保留提交目标；只能只读核对，关闭再开不会解除。' : '设计档案未保存，输入已保留。'
+    }else if(generation===undefined&&!closed)error.value=message
+  }
 }
-watch(() => props.blueprintId, () => { revision++; editing.value = false; previous.value = undefined; error.value = ''; status.value = '' })
-onBeforeUnmount(() => { revision++; controller.abort() })
+async function reconcile() {
+  if (transaction.value.phase !== 'unknown') return
+  const state = transaction.value, target = state.target!, generation = beginAuthoringCheck(state), blueprint = props.blueprintId
+  error.value = ''
+  try {
+    if (!target.previous) {
+      const rows = await loadVehicleDynamics(controller.signal)
+      finishAuthoringCheck(state, generation, false, `只读目录已返回 ${rows.length} 项。新建写入未取得可靠资源编号，不能据相似记录或未找到判断执行结果；提交目标继续保留。`)
+      return
+    }
+    const reference: DynamicsProfileRef = { resourceId: target.previous.resourceId, resourceVersion: target.previous.resourceVersion + 1, resourceType: 'vehicle' }
+    const row = await readVehicleDynamics(reference, controller.signal)
+    const matched = row.name === target.name && row.blueprintId === target.config.nativePhysics.blueprintId && sameAuthoringValue(row.config, target.config)
+    if (!finishAuthoringCheck(state, generation, matched, matched ? '原提交目标的精确版本已独立读回确认' : '精确版本内容与提交目标不一致，继续保留未决写入') || closed || blueprint !== props.blueprintId) return
+    emit('update:modelValue', reference); selectorRevision.value++; editing.value = false; status.value = '原写入精确版本已只读核对确认，未重发写请求。'
+  } catch (cause) {
+    finishAuthoringCheck(state, generation, false, (cause instanceof Error ? cause.message : '只读核对未完成') + '；未找到不表示未执行，未解除未知锁')
+  }
+}
+watch(() => props.blueprintId, (_value, old) => { interruptAuthoringWrite(reactive(authoringWriteState('vehicle-dynamics:' + old))); revision++; editing.value = false; previous.value = undefined; error.value = ''; status.value = '' })
+onBeforeUnmount(() => { closed = true; revision++; interruptAuthoringWrite(transaction.value); controller.abort() })
 </script>
 <template>
   <section class="dynamics-editor">
-    <VehicleDynamicsSelect :key="selectorRevision" :blueprint-id="blueprintId" :model-value="modelValue" :disabled="disabled || busy" @update:model-value="emit('update:modelValue', $event)"/>
-    <div class="design-actions"><button type="button" :disabled="disabled || busy || !modelSupported" @click="begin()">新建动力学设计</button><button v-if="modelValue" type="button" :disabled="disabled || busy || !modelSupported" @click="begin(true)">从此档案设计新版本</button></div>
+    <VehicleDynamicsSelect :key="selectorRevision" :blueprint-id="blueprintId" :model-value="modelValue" :disabled="disabled || busy || locked || capacityBlocked" @update:model-value="emit('update:modelValue', $event)"/>
+    <div class="design-actions"><button type="button" :disabled="disabled || busy || locked || capacityBlocked || loading || !modelSupported" @click="begin()">新建动力学设计</button><button v-if="modelValue" type="button" :disabled="disabled || busy || locked || capacityBlocked || loading || !modelSupported" @click="begin(true)">从此档案设计新版本</button></div>
+    <p v-if="capacityBlocked" role="alert" class="warning">{{ transaction.detail }}</p>
+    <section v-if="locked" class="read-only"><h4>结果未知 · 未决写入保留</h4><p>重新打开设计不能解除此锁。只读核对不会重发写入；未找到记录不能证明没有执行。</p><textarea aria-label="动力学未决提交目标" readonly :value="unresolvedTarget"/><button type="button" :disabled="busy" @click="reconcile">{{ busy?'只读核对中…':'只读核对原提交目标' }}</button><p>{{ transaction.detail }}</p></section>
     <p v-if="!modelSupported" class="warning">当前蓝图尚未接入原生动力学档案。支持车型由既有平台资源契约限定为 Tesla Model 3 和 Nissan Patrol；不得套用其他车型参数。</p>
     <div v-if="editing" class="design-form"><header><h3>{{ previous ? '动力学设计 · 新版本' : '新建动力学设计' }}</h3><button type="button" :disabled="busy" @click="editing = false">收起设计</button></header>
       <div class="identity"><label>档案名称<input v-model="draft.name" :disabled="busy || locked" maxlength="256" placeholder="填写车辆及参数工况名称"/></label><label>目标 CARLA 版本<select aria-label="目标 CARLA 版本" v-model="draft.targetCarlaVersion" :disabled="busy || locked || !matrix"><option disabled value="">请选择目标版本</option><option v-for="version in matrix?.targetCarlaVersions" :key="version" :value="version">{{ version }}</option></select></label><label class="wide">参数来源<input v-model="draft.source" :disabled="busy || locked" maxlength="160" placeholder="实测档案、厂家资料或明确标识的工程设计记录"/></label></div>

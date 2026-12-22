@@ -6,12 +6,16 @@ import SceneRoadPicker from './SceneRoadPicker.vue'
 import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
 import SceneComposer from './SceneComposer.vue'
-import { installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
-const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn() }))
+import { editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
+const routeHooks = vi.hoisted(() => ({ leave: [] as Array<(to: { fullPath: string }) => Promise<boolean>>, update: [] as Array<(to: { fullPath: string }, from: { fullPath: string }) => Promise<boolean>> }))
+vi.mock('vue-router', async original => ({ ...await original<typeof import('vue-router')>(),
+  onBeforeRouteLeave: (callback: typeof routeHooks.leave[number]) => routeHooks.leave.push(callback),
+  onBeforeRouteUpdate: (callback: typeof routeHooks.update[number]) => routeHooks.update.push(callback) }))
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn() }))
 vi.mock('./SceneViewport.vue', () => ({ default: { render: () => null, methods: { fit() {}, focus() {}, cancel() {} } } }))
 vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road }))
 vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions,
-  loadComposerDocument: calls.loadDocument, saveComposerDocument: vi.fn(), saveComposerAsNew: vi.fn() }))
+  loadComposerDocument: calls.loadDocument, saveComposerDocument: calls.saveDocument, saveComposerAsNew: vi.fn() }))
 vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset,
   useActorAssets: () => ({ assets: { value: [] }, loading: { value: false }, error: { value: '' }, load: calls.loadCatalog }) }))
 vi.mock('./sceneRoadTransfer', () => ({ prepareComposerRoadTransfer: calls.prepareTransfer, applyComposerRoadTransfer: calls.applyTransfer }))
@@ -36,9 +40,45 @@ async function settle() { await Promise.resolve(); await Promise.resolve(); awai
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
 const actor: SceneActor = { id: 'actor-one', name: '测试车', kind: 'vehicle', role: 'ego', assetId: 'asset-one', assetVersion: 1, blueprintId: 'vehicle.fixture', pose: { x: 1, y: 2, z: 0, yawDeg: 10 }, speedMps: 2, route: [], behaviors: [] }
 beforeEach(() => {
+  routeHooks.leave.length = 0; routeHooks.update.length = 0
   calls.prepareTransfer.mockReset().mockResolvedValue(null); calls.applyTransfer.mockReset()
+  calls.saveDocument.mockReset()
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+})
+
+describe('场景路由离开保护', () => {
+  it('浏览器SPA返回时等待明确确认，取消保留草稿；放弃才放行', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle(); editScene(state!, { fields: { name: '未保存的实际编辑' } }); await settle()
+    expect(routeHooks.leave).toHaveLength(1)
+    const cancelled = routeHooks.leave[0]!({ fullPath: '/roads' }); await settle(); expect(text(root)).toContain('离开场景编辑')
+    await click(root, '继续编辑'); expect(await cancelled).toBe(false); expect(state!.name).toBe('未保存的实际编辑')
+    const allowed = routeHooks.leave[0]!({ fullPath: '/roads' }); await settle(); await click(root, '放弃编辑并离开'); expect(await allowed).toBe(true)
+  })
+  it('保存失败保留当前页，结果未知禁止新建或打开旁路解除', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle(); editScene(state!, { fields: { name: '保留失败草稿' } })
+    calls.saveDocument.mockRejectedValueOnce(new Error('测试注入：写入未确认'))
+    const navigation = routeHooks.leave[0]!({ fullPath: '/assets' }); await settle(); await click(root, '保存并离开'); await settle()
+    expect(text(root)).toContain('保存未确认'); expect(text(root)).toContain('离开场景编辑'); expect(state!.name).toBe('保留失败草稿')
+    await click(root, '继续编辑'); expect(await navigation).toBe(false)
+    state!.session.status = 'unknown'; await click(root, '新建'); await click(root, '打开'); expect(state!.session.status).toBe('unknown'); expect(state!.name).toBe('保留失败草稿')
+  })
+  it('同路由身份更新经过确认后读取目标；只改锚点不会重置，非法身份不切换', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle(); editScene(state!, { fields: { name: '查询参数前的编辑' } })
+    const navigation = routeHooks.update[0]!({ fullPath: '/compose?scenarioId=new-scene' }, { fullPath: '/compose' }); await settle()
+    expect(calls.loadDocument).not.toHaveBeenCalled(); await click(root, '放弃编辑并离开'); await settle(); expect(await navigation).toBe(true); expect(calls.loadDocument).toHaveBeenCalledWith(state, 'new-scene', expect.any(Object))
+    const count = calls.loadDocument.mock.calls.length
+    expect(await routeHooks.update[0]!({ fullPath: '/compose?scenarioId=new-scene#panel' }, { fullPath: '/compose?scenarioId=new-scene' })).toBe(true)
+    expect(calls.loadDocument).toHaveBeenCalledTimes(count)
+    expect(await routeHooks.update[0]!({ fullPath: '/compose?scenarioId=a&scenarioId=b' }, { fullPath: '/compose' })).toBe(false)
+    expect(text(root)).toContain('参数重复')
+  })
 })
 
 describe('道路制作结果进入新版画布', () => {

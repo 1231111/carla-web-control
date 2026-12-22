@@ -7,10 +7,35 @@ const contract = 'aw-hil.vehicle-dynamics/1', blueprint = 'vehicle.tesla.model3'
 function matrix(): VehicleDynamicsCapabilities { return { schemaVersion: 'aw-hil.dynamics-capability-matrix/1', targetCarlaVersions: ['1.0', '0.9.16'], productionAccepted: false, note: '仅契约夹具', parameters: ['massKg','centerOfMassM','torqueCurve','forwardGearRatios','reverseGearRatios','useAutomaticGears','wheels.maxBrakeTorqueNm','wheels.absEnabled'].map(key => ({ key, labelZh: key, unit: '', versions: { '1.0': { status: 'supported', evidence: 'offline fixture' }, '0.9.16': { status: key === 'massKg' || key === 'useAutomaticGears' ? 'supported' : 'needs-verification', evidence: 'offline fixture' } } })) } }
 function config(): NativeDynamicsConfig { return { model: 'tesla-model3', nativePhysics: { schemaVersion: 'aw-hil.native-dynamics/2', blueprintId: blueprint, targetCarlaVersion: '1.0', source: '用户填写 · 离线契约夹具', params: { massKg: 1800 } } } }
 function row(version = 1): VehicleDynamicsProfile { return { resourceId: 'vehicle-fixture', resourceVersion: version, resourceType: 'vehicle', name: '测试动力学档案', blueprintId: blueprint, config: config(), sha256: 'a'.repeat(64) } }
-function response(data: unknown, status = 200, extra = {}) { return new Response(JSON.stringify({ contract, code: status === 200 ? 0 : status, data, ...extra }), { status }) }
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+function response(data: unknown, status = 200, extra = {}) { return new Response(JSON.stringify({ contract, code: status === 200 ? 0 : status, data, ...extra }), { status, headers: { 'content-type': 'application/json' } }) }
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('手动车辆动力学设计', () => {
+  it('动力学回执超过1MiB时拒绝，不把超限载荷作为可用精确版本', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ ...row(), unused: 'x'.repeat(1024 * 1024) })))
+    await expect(readVehicleDynamics(row())).rejects.toThrow()
+  })
+  it('动力学正文停滞受原20秒总时限约束，写后不自动重试', async () => {
+    vi.useFakeTimers(); const canceled = vi.fn()
+    const stream = new ReadableStream<Uint8Array>({ cancel: canceled })
+    const transport = vi.fn(async () => new Response(stream, { headers: { 'content-type': 'application/json' } })); vi.stubGlobal('fetch', transport)
+    const pending = saveVehicleDynamics(row().name, config()), rejected = expect(pending).rejects.toMatchObject({ outcomeUnknown: true })
+    await vi.advanceTimersByTimeAsync(20_001); await rejected
+    expect(canceled).toHaveBeenCalledTimes(1); expect(stream.locked).toBe(false); expect(transport).toHaveBeenCalledTimes(1)
+  })
+  it.each(['{"code":0,"code":0,"contract":"aw-hil.vehicle-dynamics/1","data":{}}', '{"code":0,"data":{},"hidden":1e400}'])('严格回执拒绝重复键及隐藏非有限数值', async text => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(text, { headers: { 'content-type': 'application/json' } })))
+    await expect(saveVehicleDynamics(row().name, config())).rejects.toMatchObject({ outcomeUnknown: true })
+  })
+  it('主平台明确拒绝保持确定结果，成功畸形或408仍保持未知', async () => {
+    const transport = vi.fn().mockResolvedValueOnce(response(null,409,{ message:'版本冲突',outcomeUnknown:false }))
+      .mockResolvedValueOnce(response(null,408)).mockResolvedValueOnce(response(null,200))
+    vi.stubGlobal('fetch',transport)
+    await expect(saveVehicleDynamics(row().name,config())).rejects.toMatchObject({outcomeUnknown:false})
+    await expect(saveVehicleDynamics(row().name,config())).rejects.toMatchObject({outcomeUnknown:true})
+    await expect(saveVehicleDynamics(row().name,config())).rejects.toMatchObject({outcomeUnknown:true})
+    expect(transport).toHaveBeenCalledTimes(3)
+  })
   it('未输入车辆参数时不生成质量、轮胎或悬架默认值，取消勾选即排除', () => {
     const draft = emptyDynamicsDraft(blueprint)
     draft.targetCarlaVersion = '1.0'; draft.source = '明确的工程设计记录'

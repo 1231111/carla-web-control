@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/production-transactions-20261222/modules/scene-editor/web
+
+ ✓ src/authoringWriteState.test.ts > 会话未决写事务登记 > 提交目标深克隆，未知不能重开；只读未找到或内容不符仍保持锁 5ms
+ ✓ src/authoringWriteState.test.ts > 会话未决写事务登记 > 退出在途操作保留未知，迟到确认或旧核对回执不能解除新代锁 0ms
+ ✓ src/authoringWriteState.test.ts > 会话未决写事务登记 > 64项有界，满时不淘汰未决目标；完成项才允许回收 5ms
+ ✓ src/authoringWriteState.test.ts > 会话未决写事务登记 > 已回收句柄不能在登记外发起写入，重新获取scope才创建受跟踪操作 1ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 动力学写结果未知后重新开始设计不能解除锁，关闭再开仍保持未决 43ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 动力学子写入在途时父向导取消与换步不销毁事务 17ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 坐标审核写结果未知不允许重发，重开锁保留且只有完整精确读回可确认 10ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 车辆资产未知可以明确退出，但重开原目标仍锁定且只读精确核对后才确认 13ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 组件代次改变后迟到的动力学成功不会绑定到新蓝图 3ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 新建动力学没有可靠资源编号时，目录相似项不能解除未知锁 4ms
+ ✓ src/authoringTransactions.test.ts > 制作写事务生产边界 > 会话容量满拒绝呈现为只读提示，过期组件句柄不能在登记外发写 4ms
+
+ Test Files  2 passed (2)
+      Tests  11 passed (11)
+   Start at  13:39:49
+   Duration  1.92s (transform 716ms, setup 0ms, collect 1.18s, tests 107ms, environment 0ms, prepare 437ms)
+

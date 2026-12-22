@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
 import AssetPreview from './AssetPreview.vue'
 import VehicleDynamicsEditor from './VehicleDynamicsEditor.vue'
-import { AssetFailure, assetDocument, getAssetVersion, physicsLabels, readAssetFile, readonlyKeys, saveAssetDocument,
-  validateAssetDocument, type ActorAssetDocument, type ActorAssetRecord } from './assetTypes'
+import { AssetFailure, assetDocument, getAssetVersion, loadAssetBytes, loadProductionBundle, physicsLabels, readAssetFile, readonlyKeys, saveAssetDocument,
+  validateAssetDocument, type ActorAssetDocument, type ActorAssetRecord, type AssetProductionBundle } from './assetTypes'
 import { readVehicleDynamics } from './vehicleDynamics'
+import { authoringWriteState, beginAuthoringCheck, beginAuthoringWrite, finishAuthoringCheck, finishAuthoringWrite, interruptAuthoringWrite,
+  operationState, sameAuthoringValue, type AuthoringOperation } from './authoringWriteState'
 
 const props = defineProps<{ asset?: ActorAssetRecord }>()
-const emit = defineEmits<{ close: []; saved: [asset: ActorAssetRecord] }>()
+const emit = defineEmits<{ close: []; saved: [asset: ActorAssetRecord]; 'operation-state': [value: AuthoringOperation] }>()
 type Dimensions = { lengthM: number | null; widthM: number | null; heightM: number | null }
 type Draft = Omit<ActorAssetDocument, 'dimensions' | 'collision'> & { dimensions: Dimensions; collision: { shape: string; dimensions: Dimensions; center: { x: number | null; y: number | null; z: number | null }; meshSha256?: string | null } }
 const dimensions = (): Dimensions => ({ lengthM: null, widthM: null, heightM: null })
@@ -19,10 +21,20 @@ function blank(): Draft { return { schemaVersion: 'aw-hil.actor-asset/1', assetI
 const draft = ref<Draft>(props.asset ? structuredClone(assetDocument(props.asset)) : blank()), expectedVersion = ref<number>()
 const file = shallowRef<File | null>(null), preview = shallowRef<Uint8Array | null>(null), step = ref(0)
 const busy = ref(false), fileBusy = ref(false), loading = ref(false), error = ref(''), status = ref(''), locked = ref(false)
+const childOperation = ref<AuthoringOperation>({ pending: false, unknown: false }), exitWarning = ref(false)
+interface WriteTarget { document: ActorAssetDocument; productionBundle?: AssetProductionBundle }
+const transaction = computed(() => reactive(authoringWriteState<WriteTarget>('vehicle-asset:' + draft.value.assetId)))
+const knownChild = computed(() => operationState(reactive(authoringWriteState('vehicle-dynamics:' + draft.value.blueprintId))))
+const operationPending = computed(() => busy.value || childOperation.value.pending || knownChild.value.pending || operationState(transaction.value).pending)
+const unknown = computed(() => childOperation.value.unknown || knownChild.value.unknown || operationState(transaction.value).unknown)
+const capacityBlocked = computed(() => transaction.value.phase === 'blocked' || reactive(authoringWriteState('vehicle-dynamics:' + draft.value.blueprintId)).phase === 'blocked')
+const editLocked = computed(() => locked.value || operationPending.value || unknown.value || capacityBlocked.value)
+watch(() => ({ pending: operationPending.value, unknown: unknown.value }), value => emit('operation-state', value), { immediate: true, flush: 'sync' })
 const dialogHost = ref<HTMLElement>(), fileInput = ref<HTMLInputElement>(), controller = new AbortController()
 const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
 const stepTitles = ['模型与身份', '尺寸与碰撞', '动力学设计']
 const readonlyParameters = computed(() => draft.value.physics.filter(p => readonlyKeys.includes(p.key)))
+watch(() => knownChild.value.unknown, unresolved => { if (unresolved) step.value = 2 }, { immediate: true })
 let revision = 0, closed = false
 async function initialize() {
   if (!props.asset) return
@@ -60,6 +72,7 @@ function validateStep(index: number) {
   }
 }
 function navigate(target: number) {
+  if (operationPending.value || unknown.value) return
   error.value = ''
   try { for (let i = 0; i < target; i++) validateStep(i); step.value = target }
   catch (cause) { error.value = cause instanceof Error ? cause.message : '请补全当前步骤' }
@@ -74,22 +87,43 @@ function changeBlueprint() {
   status.value = '目标蓝图已改变，请重新选择同蓝图动力学档案。原件和设计数值未据此推断。'
 }
 async function save() {
-  if (busy.value || fileBusy.value || loading.value || locked.value) return
+  if (operationPending.value || unknown.value || capacityBlocked.value || fileBusy.value || loading.value || locked.value) return
   error.value = ''
   try { validateStep(0); validateStep(1); if (!draft.value.dynamicsProfile) throw new Error('请先选择或创建同蓝图的动力学档案') }
   catch (cause) { error.value = cause instanceof Error ? cause.message : '车辆设计未完整'; return }
+  const document = validateAssetDocument(draft.value), state = transaction.value
+  const target: WriteTarget = { document, ...(props.asset?.productionBundle && props.asset.source.sha256 === document.source.sha256 ? { productionBundle: props.asset.productionBundle } : {}) }
+  let generation: number | undefined
   busy.value = true; status.value = '正在核对动力学版本、上传原件并保存车辆资产…'
   try {
-    const dynamics = await readVehicleDynamics(draft.value.dynamicsProfile!, controller.signal)
-    if (dynamics.blueprintId !== draft.value.blueprintId) throw new Error('车辆蓝图与动力学档案不一致，不能保存')
-    const document = validateAssetDocument(draft.value)
+    const dynamics = await readVehicleDynamics(document.dynamicsProfile!, controller.signal)
+    if (closed || controller.signal.aborted) return
+    if (dynamics.blueprintId !== document.blueprintId) throw new Error('车辆蓝图与动力学档案不一致，不能保存')
+    generation = beginAuthoringWrite(state, target)
     const back = await saveAssetDocument(document, file.value, expectedVersion.value, controller.signal)
-    if (!closed) emit('saved', back)
+    if (finishAuthoringWrite(state, generation, 'confirmed') && !closed) emit('saved', back)
   } catch (cause) {
-    if (!closed && !controller.signal.aborted) { error.value = cause instanceof Error ? cause.message : '车辆保存未确认'; locked.value = cause instanceof AssetFailure && cause.outcomeUnknown; status.value = locked.value ? '保存结果未知，已锁定重复提交。请关闭后按车辆编号和版本核对主平台。' : '保存未完成，已保留当前车辆设计。' }
+    const message = cause instanceof Error ? cause.message : '车辆保存未确认', uncertain = generation !== undefined && (cause instanceof AssetFailure ? cause.outcomeUnknown : true)
+    if (generation !== undefined) finishAuthoringWrite(state, generation, uncertain ? 'unknown' : 'rejected', message)
+    if (!closed && !controller.signal.aborted) { error.value = message; status.value = uncertain ? '保存结果未知，提交目标在本会话保留；请只读核对，禁止重复提交。' : '保存未完成，已保留当前车辆设计。' }
   } finally { busy.value = false }
 }
-function close() { if (!busy.value) emit('close') }
+async function reconcile() {
+  const state = transaction.value
+  if (state.phase !== 'unknown') return
+  const target = state.target!, generation = beginAuthoringCheck(state)
+  try {
+    const row = await getAssetVersion(target.document.assetId, target.document.version, controller.signal)
+    if (!sameAuthoringValue(assetDocument(row), target.document)) throw new Error('精确资产版本与原提交目标不一致')
+    await loadAssetBytes(row, controller.signal)
+    if (target.productionBundle) {
+      if (!row.productionBundle || !['sha256','previewSha256','fbxSha256','manifestSha256','profileSha256','sourceSha256','bytes'].every(key => row.productionBundle![key as keyof AssetProductionBundle] === target.productionBundle![key as keyof AssetProductionBundle])) throw new Error('精确版本的制作包与原目标不一致')
+      await loadProductionBundle(row, controller.signal)
+    }
+    if (finishAuthoringCheck(state, generation, true, '原提交精确版本与原件已独立读回确认') && !closed) emit('saved', row)
+  } catch (cause) { finishAuthoringCheck(state, generation, false, (cause instanceof Error ? cause.message : '核对未完成') + '；未找到不表示未执行，未知锁保留') }
+}
+function close() { if (operationPending.value) return; if (unknown.value) exitWarning.value = true; else emit('close') }
 function keys(event: KeyboardEvent) {
   if (event.key === 'Escape') { event.preventDefault(); close(); return }
   if (event.key !== 'Tab') return
@@ -99,20 +133,21 @@ function keys(event: KeyboardEvent) {
   else if (!event.shiftKey && (document.activeElement === last || document.activeElement === dialogHost.value)) { event.preventDefault(); first.focus() }
 }
 onMounted(async () => { await nextTick(); dialogHost.value?.focus(); void initialize() })
-onBeforeUnmount(() => { closed = true; revision++; controller.abort(); if (previousFocus?.isConnected) previousFocus.focus() })
+onBeforeUnmount(() => { closed = true; revision++; interruptAuthoringWrite(transaction.value); controller.abort(); if (previousFocus?.isConnected) previousFocus.focus() })
 </script>
 <template>
   <div class="vehicle-scrim"><section ref="dialogHost" class="vehicle-dialog" role="dialog" aria-modal="true" aria-labelledby="vehicle-create-title" tabindex="-1" @keydown="keys">
-    <header><div><h2 id="vehicle-create-title">{{ asset ? '车辆 Actor · 设计新版本' : '手动创建车辆 Actor' }}</h2><p>真实模型、几何碰撞与版本化动力学组成车辆设计。保存后须在资产库完成坐标审核，审核通过的精确版本才能添加到场景。</p></div><button type="button" aria-label="关闭车辆创建" :disabled="busy" @click="close">×</button></header>
-    <nav aria-label="车辆创建步骤"><button v-for="(title,index) in stepTitles" :key="title" :class="{active:step===index}" :aria-current="step === index ? 'step' : undefined" type="button" :disabled="busy || loading" @click="navigate(index)"><span>{{ index + 1 }}</span>{{ title }}</button></nav>
+    <header><div><h2 id="vehicle-create-title">{{ asset ? '车辆 Actor · 设计新版本' : '手动创建车辆 Actor' }}</h2><p>真实模型、几何碰撞与版本化动力学组成车辆设计。保存后须在资产库完成坐标审核，审核通过的精确版本才能添加到场景。</p></div><button type="button" aria-label="关闭车辆创建" :disabled="operationPending" @click="close">×</button></header>
+    <nav aria-label="车辆创建步骤"><button v-for="(title,index) in stepTitles" :key="title" :class="{active:step===index}" :aria-current="step === index ? 'step' : undefined" type="button" :disabled="operationPending || unknown || loading" @click="navigate(index)"><span>{{ index + 1 }}</span>{{ title }}</button></nav>
     <div class="body"><div class="model-preview"><AssetPreview v-if="preview || asset" :asset="preview ? null : asset" :bytes="preview"/><div v-else class="preview-empty">选择真实 GLB 后显示模型预览</div><p class="hint">预览显示上传原件；模型按制作模板的轴向、原点和米制单位导出。页面不通过自动缩放或居中修改物理几何。</p><dl><dt>资产版本</dt><dd>{{ draft.version }}</dd><dt>源文件</dt><dd>{{ draft.source.fileName || '未选择' }}</dd><dt>文件摘要</dt><dd class="hash">{{ draft.source.sha256 || '待读取原件' }}</dd><dt>状态</dt><dd>制作设计 · CARLA 导入及动力学实效待验证</dd></dl></div>
       <div class="fields">
-        <section v-if="step===0" class="step"><h3>模型、身份与来源</h3><div class="two"><label>中文车辆名称<input v-model="draft.name" :disabled="busy || locked" maxlength="128" placeholder="例如 测试车辆一号"/></label><label>车辆资产编号<input v-model="draft.assetId" :readonly="!!asset" :disabled="busy || locked" maxlength="128"/></label><label class="wide">目标 CARLA 蓝图<input aria-label="目标 CARLA 蓝图" v-model="draft.blueprintId" list="vehicle-blueprints" :disabled="busy || locked" placeholder="选择已接入车型或填写实际蓝图" @change="changeBlueprint"/><datalist id="vehicle-blueprints"><option value="vehicle.tesla.model3">Tesla Model 3</option><option value="vehicle.nissan.patrol">Nissan Patrol</option></datalist></label><label class="wide">原件来源<input v-model="draft.source.origin" :disabled="busy || locked" placeholder="来源网址或授权文件记录"/></label><label>许可证名称<input v-model="draft.license.name" :disabled="busy || locked"/></label><label>许可证依据<input v-model="draft.license.reference" :disabled="busy || locked" placeholder="可复核的许可文件或链接"/></label></div><input ref="fileInput" type="file" accept=".glb,model/gltf-binary" hidden @change="selectFile"/><button type="button" class="upload" :disabled="busy || fileBusy || locked" @click="fileInput?.click()">{{ fileBusy ? '读取模型中…' : file || asset ? '更换实际车辆 GLB' : '选择实际车辆 GLB' }}</button><p class="hint">原件须为自包含 glTF 2.0 二进制，最多 16 MiB。蓝图标识为目标引用，登记不会创建 CARLA 蓝图。已接入动力学车型限定为 Model 3 和 Patrol。</p></section>
-        <section v-else-if="step===1" class="step"><h3>米制尺寸与碰撞声明</h3><p class="hint">填写来自建模档案或测量记录的尺寸，坐标与导出模板保持一致。碰撞声明保存后仍需引擎导入回读。</p><h4>车身几何（米）</h4><div class="triple"><label>长度<input v-model.number="draft.dimensions.lengthM" type="number" step="any" :disabled="busy || locked"/></label><label>宽度<input v-model.number="draft.dimensions.widthM" type="number" step="any" :disabled="busy || locked"/></label><label>高度<input v-model.number="draft.dimensions.heightM" type="number" step="any" :disabled="busy || locked"/></label></div><label class="stack">碰撞体形状<select aria-label="碰撞体形状" v-model="draft.collision.shape" :disabled="busy || locked" @change="!['convex-hull','mesh'].includes(draft.collision.shape) && (draft.collision.meshSha256 = undefined)"><option disabled value="">选择已制作的碰撞形状</option><option value="box">长方体</option><option value="capsule">胶囊体</option><option value="convex-hull">凸包网格</option><option value="mesh">网格</option></select></label><div class="triple"><label>碰撞长度<input v-model.number="draft.collision.dimensions.lengthM" type="number" step="any" :disabled="busy || locked"/></label><label>碰撞宽度<input v-model.number="draft.collision.dimensions.widthM" type="number" step="any" :disabled="busy || locked"/></label><label>碰撞高度<input v-model.number="draft.collision.dimensions.heightM" type="number" step="any" :disabled="busy || locked"/></label><label>中心东坐标<input v-model.number="draft.collision.center.x" type="number" step="any" :disabled="busy || locked"/></label><label>中心北坐标<input v-model.number="draft.collision.center.y" type="number" step="any" :disabled="busy || locked"/></label><label>中心高程<input v-model.number="draft.collision.center.z" type="number" step="any" :disabled="busy || locked"/></label></div><label v-if="['convex-hull','mesh'].includes(draft.collision.shape)" class="stack">碰撞网格摘要<input v-model="draft.collision.meshSha256" :disabled="busy || locked"/></label><h4>轮胎与悬架原始参数记录</h4><details v-for="(parameter,index) in readonlyParameters" :key="parameter.key"><summary>{{ physicsLabels[parameter.key] }} · {{ parameter.effect === 'unavailable' ? '未接入' : '只读记录' }}</summary><div class="two"><label>记录状态<select :aria-label="`${physicsLabels[parameter.key]}记录状态`" :value="parameter.effect" :disabled="busy || locked" @change="changePhysicsEffect(index, ($event.target as HTMLSelectElement).value)"><option value="unavailable">未接入</option><option value="read-only">有来源的只读值</option></select></label><label>数值（{{ parameter.unit }}）<input v-model.number="parameter.value" type="number" step="any" :disabled="busy || locked || parameter.effect === 'unavailable'"/></label><label class="wide">来源<input v-model="parameter.source" :disabled="busy || locked"/></label><label class="wide">原因<input v-model="parameter.reason" :disabled="busy || locked"/></label></div></details><p class="hint">上述四项不能经 CARLA 运行时写入；没有原生数据时保持未接入并省略数值。其他历史资产说明保留，原生参数写入以绑定的动力学档案为准。</p></section>
-        <section v-else class="step"><h3>绑定车辆动力学设计</h3><p class="hint">选择已有精确版本，或按车型与目标 CARLA 版本手工设计。修改档案后需保存车辆新版本；场景实例继承此绑定。</p><VehicleDynamicsEditor :blueprint-id="draft.blueprintId" v-model="draft.dynamicsProfile" :disabled="busy || locked"/><p class="hint">档案保存仅持久化设计。质量、质心、轮胎、悬架和制动的真实效果仍需正式运行时逐字段应用、回读及恢复验证。</p></section>
+        <section v-if="step===0" class="step"><h3>模型、身份与来源</h3><div class="two"><label>中文车辆名称<input v-model="draft.name" :disabled="editLocked" maxlength="128" placeholder="例如 测试车辆一号"/></label><label>车辆资产编号<input v-model="draft.assetId" :readonly="!!asset" :disabled="editLocked" maxlength="128"/></label><label class="wide">目标 CARLA 蓝图<input aria-label="目标 CARLA 蓝图" v-model="draft.blueprintId" list="vehicle-blueprints" :disabled="editLocked" placeholder="选择已接入车型或填写实际蓝图" @change="changeBlueprint"/><datalist id="vehicle-blueprints"><option value="vehicle.tesla.model3">Tesla Model 3</option><option value="vehicle.nissan.patrol">Nissan Patrol</option></datalist></label><label class="wide">原件来源<input v-model="draft.source.origin" :disabled="editLocked" placeholder="来源网址或授权文件记录"/></label><label>许可证名称<input v-model="draft.license.name" :disabled="editLocked"/></label><label>许可证依据<input v-model="draft.license.reference" :disabled="editLocked" placeholder="可复核的许可文件或链接"/></label></div><input ref="fileInput" type="file" accept=".glb,model/gltf-binary" hidden @change="selectFile"/><button type="button" class="upload" :disabled="editLocked || fileBusy" @click="fileInput?.click()">{{ fileBusy ? '读取模型中…' : file || asset ? '更换实际车辆 GLB' : '选择实际车辆 GLB' }}</button><p class="hint">原件须为自包含 glTF 2.0 二进制，最多 16 MiB。蓝图标识为目标引用，登记不会创建 CARLA 蓝图。已接入动力学车型限定为 Model 3 和 Patrol。</p></section>
+        <section v-else-if="step===1" class="step"><h3>米制尺寸与碰撞声明</h3><p class="hint">填写来自建模档案或测量记录的尺寸，坐标与导出模板保持一致。碰撞声明保存后仍需引擎导入回读。</p><h4>车身几何（米）</h4><div class="triple"><label>长度<input v-model.number="draft.dimensions.lengthM" type="number" step="any" :disabled="editLocked"/></label><label>宽度<input v-model.number="draft.dimensions.widthM" type="number" step="any" :disabled="editLocked"/></label><label>高度<input v-model.number="draft.dimensions.heightM" type="number" step="any" :disabled="editLocked"/></label></div><label class="stack">碰撞体形状<select aria-label="碰撞体形状" v-model="draft.collision.shape" :disabled="editLocked" @change="!['convex-hull','mesh'].includes(draft.collision.shape) && (draft.collision.meshSha256 = undefined)"><option disabled value="">选择已制作的碰撞形状</option><option value="box">长方体</option><option value="capsule">胶囊体</option><option value="convex-hull">凸包网格</option><option value="mesh">网格</option></select></label><div class="triple"><label>碰撞长度<input v-model.number="draft.collision.dimensions.lengthM" type="number" step="any" :disabled="editLocked"/></label><label>碰撞宽度<input v-model.number="draft.collision.dimensions.widthM" type="number" step="any" :disabled="editLocked"/></label><label>碰撞高度<input v-model.number="draft.collision.dimensions.heightM" type="number" step="any" :disabled="editLocked"/></label><label>中心东坐标<input v-model.number="draft.collision.center.x" type="number" step="any" :disabled="editLocked"/></label><label>中心北坐标<input v-model.number="draft.collision.center.y" type="number" step="any" :disabled="editLocked"/></label><label>中心高程<input v-model.number="draft.collision.center.z" type="number" step="any" :disabled="editLocked"/></label></div><label v-if="['convex-hull','mesh'].includes(draft.collision.shape)" class="stack">碰撞网格摘要<input v-model="draft.collision.meshSha256" :disabled="editLocked"/></label><h4>轮胎与悬架原始参数记录</h4><details v-for="(parameter,index) in readonlyParameters" :key="parameter.key"><summary>{{ physicsLabels[parameter.key] }} · {{ parameter.effect === 'unavailable' ? '未接入' : '只读记录' }}</summary><div class="two"><label>记录状态<select :aria-label="`${physicsLabels[parameter.key]}记录状态`" :value="parameter.effect" :disabled="editLocked" @change="changePhysicsEffect(index, ($event.target as HTMLSelectElement).value)"><option value="unavailable">未接入</option><option value="read-only">有来源的只读值</option></select></label><label>数值（{{ parameter.unit }}）<input v-model.number="parameter.value" type="number" step="any" :disabled="editLocked || parameter.effect === 'unavailable'"/></label><label class="wide">来源<input v-model="parameter.source" :disabled="editLocked"/></label><label class="wide">原因<input v-model="parameter.reason" :disabled="editLocked"/></label></div></details><p class="hint">上述四项不能经 CARLA 运行时写入；没有原生数据时保持未接入并省略数值。其他历史资产说明保留，原生参数写入以绑定的动力学档案为准。</p></section>
+        <section v-else class="step"><h3>绑定车辆动力学设计</h3><p class="hint">选择已有精确版本，或按车型与目标 CARLA 版本手工设计。修改档案后需保存车辆新版本；场景实例继承此绑定。</p><VehicleDynamicsEditor :blueprint-id="draft.blueprintId" v-model="draft.dynamicsProfile" :disabled="busy || locked || operationState(transaction).unknown" @operation-state="childOperation = $event"/><p class="hint">档案保存仅持久化设计。质量、质心、轮胎、悬架和制动的真实效果仍需正式运行时逐字段应用、回读及恢复验证。</p></section>
       </div></div>
     <p v-if="error" class="error" role="alert">{{ error }}</p><p v-if="status" class="status" role="status">{{ status }}</p>
-    <footer><span>第 {{ step + 1 }} / 3 步 · {{ draft.name || '未命名车辆' }}</span><button type="button" :disabled="busy" @click="close">取消</button><button v-if="step>0" type="button" :disabled="busy || loading" @click="navigate(step-1)">上一步</button><button v-if="step<2" type="button" class="primary" :disabled="busy || fileBusy || loading || locked" @click="navigate(step+1)">下一步</button><button v-else type="button" class="primary" :disabled="busy || fileBusy || loading || locked" @click="save">{{ busy ? '保存与核验中…' : '创建车辆并独立读回' }}</button></footer>
+    <p v-if="capacityBlocked" role="alert" class="error">当前编辑登记不可用，未受理写入。请先核对已有未决目标，或关闭后重新打开已回收的编辑句柄。</p><section v-if="transaction.phase === 'unknown' || transaction.phase === 'checking'" class="status"><b>车辆写入结果未知</b><p>{{ transaction.detail }}</p><textarea aria-label="车辆未决提交目标" readonly :value="JSON.stringify(transaction.target,null,2)"/><button :disabled="operationPending" @click="reconcile">只读核对车辆精确版本</button></section><section v-if="exitWarning" class="status" role="alert"><p>仍有未决写入。退出不会认定成功或失败，也不会解除本会话的未知锁。重新打开同一目标后继续只读核对。</p><button @click="exitWarning=false">继续核对</button><button @click="emit('close')">确认退出并保留未决记录</button></section>
+    <footer><span>第 {{ step + 1 }} / 3 步 · {{ draft.name || '未命名车辆' }}</span><button type="button" :disabled="operationPending" @click="close">取消</button><button v-if="step>0" type="button" :disabled="operationPending || unknown || loading" @click="navigate(step-1)">上一步</button><button v-if="step<2" type="button" class="primary" :disabled="editLocked || fileBusy || loading" @click="navigate(step+1)">下一步</button><button v-else type="button" class="primary" :disabled="editLocked || fileBusy || loading" @click="save">{{ busy ? '保存与核验中…' : '创建车辆并独立读回' }}</button></footer>
   </section></div>
 </template>
 <style scoped>

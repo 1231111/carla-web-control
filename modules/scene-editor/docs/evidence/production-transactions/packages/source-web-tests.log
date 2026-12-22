@@ -1,0 +1,44 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/package-production-transactions-20261222T0559/source/web
+
+ ✓ src/sceneDocument.test.ts (17 tests) 58ms
+ ✓ src/vehicleDynamics.test.ts (17 tests) 179ms
+ ✓ src/roads.test.ts (17 tests) 813ms
+   ✓ 道路编辑的并发与失败边界 > 初次模板断连后可手工重连，自动生成经过原件校验的道路  448ms
+ ✓ src/assetTypes.test.ts (48 tests) 389ms
+ ✓ src/blenderAssets.test.ts (19 tests) 851ms
+ ✓ src/sceneRoadTransfer.test.ts (7 tests) 288ms
+ ✓ src/toolIntegration.test.ts (9 tests) 858ms
+ ✓ src/sceneComposer.test.ts (18 tests) 978ms
+   ✓ 真实场景文档编排 > 100 个真实资产实例可复制、对齐、撤销且保留业务字段  670ms
+ ✓ src/sceneAssetCache.test.ts (7 tests) 271ms
+ ✓ src/sceneViewport.test.ts (7 tests) 391ms
+ ✓ src/authoringTransactions.test.ts (7 tests) 588ms
+ ✓ src/sceneDocumentApi.test.ts (28 tests) 2568ms
+   ✓ 故障、代次与有界调用 > 信封元数据超过文档上限但未超过回执边界时完整读取：4194305字节  531ms
+   ✓ 故障、代次与有界调用 > 信封元数据超过文档上限但未超过回执边界时完整读取：12582912字节  1404ms
+ ✓ src/editorHttp.test.ts (17 tests) 226ms
+ ✓ src/toolRoadTransfer.test.ts (5 tests) 354ms
+ ✓ src/sceneLeaveGuard.test.ts (11 tests) 21ms
+ ✓ src/sceneComponents.test.ts (20 tests) 814ms
+ ✓ src/sceneRoadBinding.test.ts (6 tests) 141ms
+ ✓ src/authoringWriteState.test.ts (4 tests) 74ms
+ ✓ src/assetFrame.test.ts (9 tests) 83ms
+ ✓ src/canvasModel.test.ts (4 tests) 59ms
+ ✓ src/legacyEditor.test.ts (11 tests) 97ms
+ ✓ src/assetFrameDeclaration.test.ts (2 tests) 66ms
+ ✓ src/scene3dMath.test.ts (3 tests) 43ms
+ ✓ src/roadRendering.test.ts (2 tests) 20ms
+ ✓ src/sceneEntry.test.ts (4 tests) 1113ms
+   ✓ 独立场景编辑入口 > 根入口保留场景、精确版本、附加参数和锚点进入新编排页  1094ms
+ ✓ src/isolation.test.ts (2 tests) 247ms
+
+ Test Files  26 passed (26)
+      Tests  301 passed (301)
+   Start at  13:47:56
+   Duration  13.32s (transform 13.92s, setup 0ms, collect 48.06s, tests 11.59s, environment 25ms, prepare 24.51s)
+

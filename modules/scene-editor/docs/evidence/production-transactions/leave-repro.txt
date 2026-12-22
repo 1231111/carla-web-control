@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 C:/Users/abc/.codex/scene-authoring-program/production-transactions-20261222/modules/scene-editor/web
+
+ ❯ src/sceneComponents.test.ts (18 tests | 1 failed | 17 skipped) 33ms
+   × 场景路由离开保护 > 浏览器SPA返回时等待明确确认，取消保留草稿；放弃才放行 31ms
+     → expected [] to have a length of 1 but got +0
+   ↓ 道路制作结果进入新版画布 > 挂载只展示核验后的确认意图，取消不修改场景，入口可发现手动车辆创建
+   ↓ 道路制作结果进入新版画布 > 用户确认才执行纯命令绑定，保存/历史原有链不替换
+   ↓ 道路制作结果进入新版画布 > 合法及非法深链接都优先处理身份并清除交接，不弹出替换道路
+   ↓ 场景组件副本与明确提交 > 对象改字段后取消不改变业务对象，应用只发编辑字段副本
+   ↓ 场景组件副本与明确提交 > 触发改为时间移除距离目标，停车移除非零速度，原actor不变
+   ↓ 场景组件副本与明确提交 > 环境表单完整保留可选项，缺失的旧档案天气与时长不自动填默认
+   ↓ 异步选择与未接入状态 > 道路选择旧请求迟到不能覆盖新选择，失败不保留旧可绑定值
+   ↓ 异步选择与未接入状态 > 无坐标或缺原件的资产禁止确认，不以蓝图名猜测可用
+   ↓ 异步选择与未接入状态 > 场景列表错误显示原因，版本请求失败不冒充可选历史
+   ↓ 异步选择与未接入状态 > 资产版本请求中改变筛选即取消旧选择并清busy，迟到回执不能复活
+   ↓ 异步选择与未接入状态 > 只读对象没有应用入口，取消关闭不会提交字段
+   ↓ 异步选择与未接入状态 > 制作包不可用或placement拒绝时即使有frame也禁止资产确认
+   ↓ 场景库链接进入新编排页 > 挂载时通过原有加载链读取指定场景与精确版本
+   ↓ 场景库链接进入新编排页 > 无编号不误开场景，重复编号显示错误而不调用读取
+   ↓ 场景库链接进入新编排页 > 指定场景读取失败显示原因，不回落到旧页或任意其他场景
+   ↓ 场景库链接进入新编排页 > 只读旧档案标题使用读回名称，未用新建默认名替代或写回业务文档
+   ↓ 场景库链接进入新编排页 > 无名旧档案及原生档案使用各自明确标题，合法原生名称来自原始快照
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/sceneComponents.test.ts > 场景路由离开保护 > 浏览器SPA返回时等待明确确认，取消保留草稿；放弃才放行
+AssertionError: expected [] to have a length of 1 but got +0
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ src/sceneComponents.test.ts:54:30
+     52|     calls.prepareTransfer.mockImplementationOnce(async (value: Compose…
+     53|     const root = mount(SceneComposer, {}); await settle(); editScene(s…
+     54|     expect(routeHooks.leave).toHaveLength(1)
+       |                              ^
+     55|     const cancelled = routeHooks.leave[0]!({ fullPath: '/roads' }); aw…
+     56|     await click(root, '继续编辑'); expect(await cancelled).toBe(false); ex…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 17 skipped (18)
+   Start at  13:26:17
+   Duration  2.96s (transform 951ms, setup 0ms, collect 2.24s, tests 33ms, environment 0ms, prepare 156ms)
+

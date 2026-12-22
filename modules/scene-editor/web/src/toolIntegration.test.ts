@@ -59,9 +59,19 @@ async function candidate() {
 }
 function json(data: unknown, status = 200) { return new Response(JSON.stringify({ code: status === 200 ? 0 : status, contract, data }), { status, headers: { 'content-type': 'application/json' } }) }
 
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('工具状态与旧入口拒绝', () => {
+  it('工具响应头已到而正文永不结束时仍在15秒总时限内失败并取消读取', async () => {
+    vi.useFakeTimers(); const canceled = vi.fn()
+    const stream = new ReadableStream<Uint8Array>({ cancel: canceled })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(stream, { headers: { 'content-type': 'application/json' } })))
+    let completed = false
+    const pending = readOpenTools().catch(() => { completed = true })
+    await vi.advanceTimersByTimeAsync(15_001)
+    expect(completed).toBe(true); expect(canceled).toHaveBeenCalledTimes(1)
+    await pending
+  })
   it('缺少或重复的工具状态不能显示全部就绪', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => json({ tools: [] })))
     await expect(readOpenTools()).rejects.toThrow('工具状态不完整')

@@ -1,5 +1,6 @@
 import { saveAssetDocument, type ActorAssetRecord, type AssetDimension } from './assetTypes'
 import { verifyBlenderPackage, type BlenderCandidate, type BlenderLicense } from './blenderAssets'
+import { editorJsonRequest } from './editorHttp'
 
 export interface OpenTool {
   id: 'roadgen' | 'blender' | 'scenariogeneration' | 'esmini'
@@ -28,22 +29,22 @@ export interface ModelCandidate {
 export interface CandidateIdentity { assetId: string; name: string; blueprintId: string }
 
 export async function readOpenTools(signal?: AbortSignal): Promise<OpenTool[]> {
-  const response = await fetch('/api/v1/scene-editor/tools', {
-    credentials: 'same-origin', redirect: 'error', signal,
-  })
-  const envelope = await response.json().catch(() => null)
+  const { response, envelope: value } = await editorJsonRequest('/api/v1/scene-editor/tools', { timeoutMs: 15_000, maxBytes: 1024 * 1024, signal })
+  const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
+  const envelope = object(value) ? value : null
   if (!response.ok || envelope?.code !== 0) {
     if (response.status === 401 || response.status === 403) throw new Error('请通过已登录的主平台入口查看工具')
-    throw new Error(envelope?.message || `工具请求未完成（${response.status}）`)
+    throw new Error(typeof envelope?.message === 'string' ? envelope.message : `工具请求未完成（${response.status}）`)
   }
-  const tools = envelope.data?.tools
+  const tools = object(envelope.data) ? envelope.data.tools : undefined
   const expected = ['roadgen', 'blender', 'scenariogeneration', 'esmini']
   if (!Array.isArray(tools) || tools.length !== expected.length
-      || expected.some(id => tools.filter(tool => tool?.id === id).length !== 1)
-      || tools.some(tool => !tool || !['ready', 'not-configured', 'unavailable'].includes(tool.status)
+      || expected.some(id => tools.filter(tool => object(tool) && tool.id === id).length !== 1)
+      || tools.some(tool => !object(tool) || !['ready', 'not-configured', 'unavailable'].includes(String(tool.status))
+        || !(tool.version === null || tool.version === undefined || typeof tool.version === 'string')
         || !['name', 'license', 'detail'].every(key => typeof tool[key] === 'string' && tool[key].trim())))
     throw new Error('工具状态不完整，未确认开源工具就绪')
-  return tools
+  return tools as OpenTool[]
 }
 
 /** Reject the old GLB-only workflow rather than lose profile and bundle evidence. */

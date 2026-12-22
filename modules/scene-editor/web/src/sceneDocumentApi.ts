@@ -3,6 +3,7 @@ import { acknowledgeComposerSave, installComposerDocument, installReadOnlySource
   type ComposerState, type MigrationDraft, type MigrationActorDraft } from './sceneComposer'
 import { SCENE_CONTRACT, cloneSceneValue, isSceneRecord, normalizeEnvironment, normalizePoint, normalizeSceneDocument, sameSceneValue,
   type JsonValue, type SceneDocument, type ScenePose } from './sceneDocument'
+import { parseEditorJson } from './editorHttp'
 
 const BASE = '/api/v1/scene-editor/documents', MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
 const MAX_RECEIPT_BYTES = 12 * 1024 * 1024, TOTAL_TIMEOUT_MS = 15_000
@@ -37,27 +38,6 @@ function jsonValue(value: unknown, depth = 0): JsonValue {
 function warnings(value: unknown): string[] {
   if (!Array.isArray(value) || value.some(item => typeof item !== 'string')) throw new SceneDocumentFailure('档案警告字段不完整')
   return [...value] as string[]
-}
-function strictJson(text: string): unknown {
-  const value: unknown = JSON.parse(text)
-  const stack: { object: boolean; key: boolean; names: Set<string> }[] = []
-  for (let i = 0; i < text.length; i++) {
-    const token = text[i]
-    if (token === '"') {
-      const start = i++
-      while (i < text.length && text[i] !== '"') { if (text[i] === '\\') i++; i++ }
-      const top = stack.at(-1)
-      if (top?.object && top.key) {
-        const name: unknown = JSON.parse(text.slice(start, i + 1))
-        if (typeof name !== 'string' || top.names.has(name)) throw new SceneDocumentFailure('场景回执含重复JSON字段')
-        top.names.add(name); top.key = false
-      }
-    } else if (token === '{' || token === '[') stack.push({ object: token === '{', key: token === '{', names: new Set() })
-    else if (token === '}' || token === ']') stack.pop()
-    else if (token === ',' && stack.at(-1)?.object) stack[stack.length - 1]!.key = true
-  }
-  jsonValue(value) // Full-tree depth and finite-number check, including unused fields.
-  return value
 }
 interface Operation { signal: AbortSignal; attempted: boolean; close: () => void }
 function operation(signal?: AbortSignal): Operation {
@@ -102,7 +82,7 @@ async function call(op: Operation, path: string, method = 'GET', body?: unknown)
   try {
     if (response.headers.get('content-type')?.split(';')[0].trim() !== 'application/json'
         || !['identity', null].includes(response.headers.get('content-encoding'))) throw new Error('响应类型不符')
-    envelope = strictJson(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(response, op.signal)))
+    envelope = parseEditorJson(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(response, op.signal)))
   } catch { throw new SceneDocumentFailure('场景回执不完整或超限，请核对主平台', op.attempted) }
   if (!isSceneRecord(envelope) || typeof envelope.code !== 'number' || !Number.isInteger(envelope.code)) throw new SceneDocumentFailure('场景回执信封无效', op.attempted)
   if (!response.ok || envelope.code !== 0) {

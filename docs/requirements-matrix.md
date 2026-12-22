@@ -411,3 +411,5 @@
 | 两版本择优合并 | 保留本地 S5/S6–8 入口、严格模型、保存读回、历史保护和真实资产/道路守卫；接入远程工具工作台、道路传递、手动车辆与动力学引用。见 `modules/scene-editor/docs/merge-design.md`。 |
 | 合并边界 | 未接入 CARLA、XOSC/esmini、集群硬指标和生产签收，不改变旧失败断言，不把离线工具或 UI 视为运行通过。 |
 | 两版本集成复验 | Web253/API及工具287、类型/构建、平台定向182通过；真实浏览器手动车辆/动力学→坐标审核→道路交接→保存重开、独立双包安装及回滚验证。平台全量906保留原13失败记录、主站1153保留原3失败。见 [合并报告](../modules/scene-editor/docs/merge-report.md)，productionAccepted=false。 |
+
+| §78.14 / V1.2.66 | 场景编辑事务与SPA离开保护、未知结果只读精确核对、有限HTTP回执 | 模块Web301/API工具287、类型/构建通过，浏览器故障注入及独立包回滚留证 | [整改报告](../modules/scene-editor/docs/production-transactions-report.md)。跨会话持久对账、通用资产其他写路径及正式导出/工具/CARLA/部署仍按[生产复审](../modules/scene-editor/docs/production-acceptance-audit.md)整改；productionAccepted=false。 |

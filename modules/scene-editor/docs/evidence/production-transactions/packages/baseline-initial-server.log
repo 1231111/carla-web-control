@@ -1,0 +1,11 @@
+INFO:     Started server process [29364]
+INFO:     Waiting for application startup.
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://127.0.0.1:58388 (Press CTRL+C to quit)
+INFO:     127.0.0.1:64212 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64214 - "GET /health HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64216 - "GET /compose HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64218 - "GET /tools HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64220 - "GET /api/v1/scene-editor/tools HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64222 - "GET /api/v1/scene-editor/contract HTTP/1.1" 200 OK
+INFO:     127.0.0.1:64224 - "GET /api/v1/missing HTTP/1.1" 404 Not Found

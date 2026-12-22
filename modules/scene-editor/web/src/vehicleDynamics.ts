@@ -1,4 +1,5 @@
 /** Authoring client for the platform's existing versioned vehicle resources. */
+import { editorJsonRequest, EditorHttpFailure } from './editorHttp'
 export interface DynamicsProfileRef { resourceId: string; resourceVersion: number; resourceType: 'vehicle' }
 export interface NativeDynamicsConfig {
   model: string
@@ -105,17 +106,18 @@ function same(a: unknown, b: unknown): boolean {
 }
 async function request(path: string, signal?: AbortSignal, init: RequestInit = {}, writing = false) {
   try {
-    const response = await fetch(base + path, { ...init, credentials: 'same-origin', redirect: 'error', signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20_000)]) : AbortSignal.timeout(20_000) })
-    const body = await response.json().catch(() => null)
+    const { response, envelope } = await editorJsonRequest(base + path, { timeoutMs: 20_000, maxBytes: 1024 * 1024, signal, init, writing })
+    const body = object(envelope) ? envelope : null
     if (!response.ok || body?.code !== 0) {
       const unknown = writing && (body?.outcomeUnknown !== false && (response.status >= 500 || response.status === 408 || response.ok))
-      throw new VehicleDynamicsFailure(body?.message || (response.status === 401 || response.status === 403 ? '请通过有权编辑车辆资源的已登录入口访问' : '动力学请求未确认'), unknown)
+      throw new VehicleDynamicsFailure(typeof body?.message === 'string' && body.message ? body.message : (response.status === 401 || response.status === 403 ? '请通过有权编辑车辆资源的已登录入口访问' : '动力学请求未确认'), unknown)
     }
-    if (body.contract !== contract || !object(body.data)) throw new VehicleDynamicsFailure('动力学接口契约或回执不完整', writing)
+    if (body?.contract !== contract || !object(body.data)) throw new VehicleDynamicsFailure('动力学接口契约或回执不完整', writing)
     return body.data
   } catch (error) {
     if (error instanceof VehicleDynamicsFailure) throw error
-    throw new VehicleDynamicsFailure(writing ? '动力学写入结果未知，请查询主平台后再操作，禁止自动重发' : '动力学服务未连接或响应无法读取', writing)
+    const unknown = error instanceof EditorHttpFailure ? error.outcomeUnknown : writing
+    throw new VehicleDynamicsFailure(unknown ? '动力学写入结果未知，请查询主平台后再操作，禁止自动重发' : '动力学服务未连接、已取消、超时或回执超限', unknown)
   }
 }
 function profile(value: unknown): VehicleDynamicsProfile {
