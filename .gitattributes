@@ -23,6 +23,7 @@ services/platform-api/app/authoring_run_contract_v1.py text eol=lf
 services/simulation-service/application/runtime/authoring_schema_v1.py text eol=lf
 services/simulation-service/application/runtime/actor_asset_frames.py text eol=lf
 services/simulation-service/application/runtime/authoring_run_contract_v1.py text eol=lf
+services/simulation-service/application/runtime/authoring_road_material_binding.py text eol=lf
 modules/scene-editor/contracts/platform-v1.manifest.json text eol=lf
 
 # Blender reports bind the exact bytes of the reviewed profile.

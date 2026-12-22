@@ -93,6 +93,24 @@ def test_arguments_are_passed_without_shell_interpretation(tmp_path):
     assert sorted(path.name for path in tmp_path.iterdir()) == []
 
 
+def test_explicit_unicode_environment_isolated_from_parent_and_untrusted_preload(tmp_path, monkeypatch):
+    monkeypatch.setenv("NODE_OPTIONS", "--require=untrusted-parent-preload")
+    original = dict(os.environ)
+    supplied = {key: value for key, value in os.environ.items() if key in {"SystemRoot", "PATH", "TEMP", "TMP"}}
+    supplied["AW_HIL_TOOL_UNICODE"] = "道路验证-测试"
+    result = run([sys.executable, "-c", "import os,json;print(json.dumps([os.environ.get('AW_HIL_TOOL_UNICODE'),os.environ.get('NODE_OPTIONS')]))"],
+                 tmp_path, env=supplied)
+    assert result["status"] == "ran" and result["exitCode"] == 0 and result["cleanupConfirmed"]
+    assert json.loads(result["stdout"]) == ["道路验证-测试", None]
+    assert dict(os.environ) == original
+
+
+@pytest.mark.parametrize("env", [{"": "x"}, {"a=b": "x"}, {"a": "x\0"}, {"a": 1}, []])
+def test_invalid_environment_never_starts_native_process(tmp_path, env):
+    result = run([sys.executable, "-c", "raise AssertionError('must not run')"], tmp_path, env=env)
+    assert result["status"] == "error" and result["pid"] is None and result["cleanupConfirmed"]
+
+
 @pytest.mark.parametrize("stream", [1, 2])
 def test_each_output_stream_limit_is_enforced_before_retaining_excess(tmp_path, stream):
     result = run([sys.executable, "-c", f"import os,time; os.write({stream},b'x'*100000); time.sleep(60)"],

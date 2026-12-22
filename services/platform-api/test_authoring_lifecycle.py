@@ -381,6 +381,114 @@ class AuthoringLifecycleTests(unittest.IsolatedAsyncioTestCase):
         validate_cleanup(plan, prepared, stopped["authoringCleanup"])
         validate_cleanup_handoff(stopped["cleanupHandoff"], command["binding"], value["stopCommand"], prepared["runtimeIdentity"])
 
+    async def test_segmented_archive_retains_frame_and_terminal_proof_and_rejects_tamper(self):
+        import app.carla_run_archive as archive_module
+        path = Path(__file__).resolve().parents[2] / "modules/scene-editor/docs/evidence/production-completion/stage4/segmented-road-interoperability.json"
+        value = json.loads(path.read_text(encoding="utf-8"))
+        command, plan = value["initializeCommand"], value["plan"]
+        prep = value["initializeReceipt"]["result"]["authoringPreparation"]
+        advance = value["advanceReceipt"]["result"]
+        stop = value["stopReceipt"]["result"]
+        evidence = {"originGateway": {key: command["binding"][key] for key in ("gatewayId", "source", "sensors")},
+            "authoringPlanHash": plan_hash(plan), "authoringInitializationCommand": command,
+            "authoringPreparation": prep, "sourceHandoffs": value["initializeReceipt"]["result"]["sourceHandoffs"],
+            "authoringStopCommand": value["stopCommand"], "authoringCleanup": stop["authoringCleanup"],
+            "cleanupHandoff": stop["cleanupHandoff"]}
+        snapshot = {"components": {"execution": {"value": {"authoringPlan": plan}}}}
+        header = {"recordId": command["binding"]["runRecordId"], "runId": command["binding"]["runId"],
+            "start": {"frame": prep["frame"], "simulationTime": prep["simulationTime"]},
+            "authoringEvidence": {key: evidence[key] for key in ("originGateway", "authoringPlanHash", "authoringInitializationCommand", "authoringPreparation", "sourceHandoffs")}}
+        row = {"recordedFrame": {"frame": advance["frame"], "simulationTime": advance["simulationTime"]},
+               "authoringFrame": advance["authoringFrame"]}
+        archive_module._verify_authoring_frame(snapshot, header, row, row["recordedFrame"])
+        archive_module._verify_authoring_terminal(snapshot, header, evidence)
+        for mutate in (lambda item: item["actors"][0]["wheels"][0].update(requestedMu=.4),
+                       lambda item: item["actors"][0]["wheels"][0].update(segmentIndex=99)):
+            bad = deepcopy(row); mutate(bad["authoringFrame"]["roadGripFrame"])
+            with self.assertRaises(ValueError): archive_module._verify_authoring_frame(snapshot, header, bad, bad["recordedFrame"])
+        # Build a fully lawful Run around the actual isolated coordinator
+        # receipts. UUIDs, source scene digest, native clocks and proofs are
+        # unchanged. No safety validator or persistence limit is patched.
+        flat = command["binding"]
+        original = {key: flat[key] for key in ("gatewayId", "source", "sensors")}
+        scene = {"scenarioId": plan["scenarioId"], "versionId": plan["scenarioVersionId"], "version": "v1",
+                 "snapshot": value["sceneSnapshot"], "snapshotHash": plan["sceneSnapshotHash"]}
+        binding = {"scene": scene, "algorithm": {"reference": flat["algorithmVersionId"],
+            "snapshotHash": flat["algorithmSnapshotHash"], "snapshot": value["algorithmSnapshot"]},
+            "gateway": original, "authoringPlan": plan, "authoringPlanHash": plan_hash(plan)}
+        evaluation = simulation_snapshot.freeze_evaluation({}, {"id": "fixture-rule", "version": 1, "metrics": ["speed"]}, {"speed": {"unit": "m/s"}})
+        snapshot = simulation_snapshot.build_snapshot(binding, {"mode": "single-ai", "executionTarget": "carla-gateway"}, None, [], evaluation)
+        binding["simulationSnapshotHash"] = snapshot["sha256"]
+        record = {"id": flat["runRecordId"], "runId": flat["runId"], "pendingRunId": flat["runId"],
+            "scenarioId": plan["scenarioId"], "versionId": plan["scenarioVersionId"], "version": "v1",
+            "scenarioName": "isolated support2 protocol fixture", "snapshotHash": plan["sceneSnapshotHash"],
+            "taskId": None, "algorithmVersionId": flat["algorithmVersionId"], "executionTarget": "carla-gateway",
+            **simulation_snapshot.RUN_DEFAULTS, "executionBinding": binding, "simulationSnapshot": snapshot,
+            "gatewayExecution": {"runtimeIdentity": stop["runtimeIdentity"], "authoringInitializationCommand": command,
+                "authoringPreparation": prep, "sourceHandoffs": evidence["sourceHandoffs"], "authoringCleanup": stop["authoringCleanup"],
+                "authoringStopCommand": value["stopCommand"], "cleanupHandoff": stop["cleanupHandoff"]}}
+        # Archive construction occurs at confirmed start, before owned actors
+        # are cleaned, using the real initialized identity and preparation.
+        before_stop = deepcopy(record)
+        before_stop["gatewayExecution"]["runtimeIdentity"] = prep["runtimeIdentity"]
+        for key in ("authoringCleanup", "authoringStopCommand", "cleanupHandoff"):
+            before_stop["gatewayExecution"].pop(key)
+        store = JsonFileReplayStore(self.fixture.root / "segmented-replays")
+        archive = CarlaRunArchive(store, before_stop, {"frame": prep["frame"], "simulationTime": prep["simulationTime"]})
+        for advance_receipt in value.get("advanceReceipts", [value["advanceReceipt"]]):
+            archive.append(advance_receipt)
+        published = archive.finish("isolated support2 confirmed stop", "2026-12-22", authoring_evidence=record_evidence(record, cleanup=True))
+        self.assertIsNotNone(published)
+        self.assertEqual(advance["authoringFrame"]["roadGripFrame"], published["frames"][0]["authoringFrame"]["roadGripFrame"])
+        self.assertEqual(evidence, published["recording"]["authoringEvidence"])
+        simulation_snapshot.verify_replay(published)
+        independently_read = store.load(flat["runId"])
+        self.assertEqual(published, independently_read)
+        simulation_snapshot.verify_replay(independently_read)
+        corrupted = deepcopy(published)
+        corrupted["frames"][0]["authoringFrame"]["roadGripFrame"]["actors"][0]["wheels"][0]["requestedMu"] = .4
+        with self.assertRaises(ValueError): simulation_snapshot.verify_replay(corrupted)
+        if len(published["frames"]) > 1:
+            corrupted = deepcopy(published)
+            corrupted["frames"][1]["authoringFrame"]["roadGripFrame"]["actors"][0]["wheels"][0]["previousTargetMultiplier"] = .99
+            with self.assertRaises(ValueError): simulation_snapshot.verify_replay(corrupted)
+            self.assertEqual(.5, published["frames"][1]["authoringFrame"]["roadGripFrame"]["actors"][0]["wheels"][0]["targetMultiplier"])
+        result_file = path.parent / "segmented-platform-published-replay.json"
+        result_file.write_text(json.dumps(published, sort_keys=True, indent=2), encoding="utf-8")
+
+    async def test_segmented_plan_requires_source2_but_uniform_still_uses_original_domain(self):
+        from app.execution_preflight import preflight as execution_preflight
+        from app.authoring_run_contract_v1 import SEGMENTED_AUTHORING_SUPPORT
+        path = Path(__file__).resolve().parents[2] / "modules/scene-editor/docs/evidence/production-completion/stage4/segmented-road-interoperability.json"
+        value = json.loads(path.read_text(encoding="utf-8"))
+        plan = value["plan"]
+        scene = {"scenarioId": plan["scenarioId"], "versionId": plan["scenarioVersionId"], "snapshot": value["sceneSnapshot"], "snapshotHash": plan["sceneSnapshotHash"]}
+        algorithm = {"id": "fixture", "version": 1, "name": "Explicit protocol fixture", "type": "control", "protocol": "http",
+                     "params": {}, "environment": {}, "contract": {"input": {"ego": {"type": "object"}}, "output": {"control": {"type": "object"}}}}
+        gateway = Mock(preparation_source=AsyncMock(return_value=preparation()))
+        cfg = {"scenarioId": scene["scenarioId"], "versionId": scene["versionId"], "algorithmVersionId": "fixture@v1", "executionTarget": "carla-gateway"}
+        kwargs = {"resolve_scene": lambda *args: scene, "resolve_algorithm": lambda reference: algorithm,
+                  "gateway": gateway, "transport_enabled": True, "resolve_authoring": lambda scene: plan}
+        blocked = await execution_preflight(cfg, **kwargs)
+        self.assertFalse(next(row for row in blocked["checks"] if row["name"] == "authoring_prepare_capability")["passed"])
+        gateway.preparation_source.return_value["capabilities"]["segmentedAuthoringSupport2"] = deepcopy(SEGMENTED_AUTHORING_SUPPORT)
+        accepted = await execution_preflight(cfg, **kwargs)
+        self.assertTrue(next(row for row in accepted["checks"] if row["name"] == "authoring_prepare_capability")["passed"])
+
+    async def test_segmented_zero_actual_runtime_receipts_pass_independent_platform_checks(self):
+        from app.authoring_execution import validate_cleanup_handoff
+        path = Path(__file__).resolve().parents[2] / "modules/scene-editor/docs/evidence/production-completion/stage4/segmented-zero-interoperability.json"
+        value = json.loads(path.read_text(encoding="utf-8"))
+        plan, command = value["plan"], value["initializeCommand"]
+        result = value["initializeReceipt"]["result"]
+        prepared = validate_preparation(plan, command["binding"], command, result["authoringPreparation"], result["sourceHandoffs"])
+        stopped = value["stopReceipt"]["result"]
+        validate_cleanup(plan, prepared, stopped["authoringCleanup"])
+        validate_cleanup_handoff(stopped["cleanupHandoff"], command["binding"], value["stopCommand"], prepared["runtimeIdentity"])
+        advanced = value["advanceReceipt"]["result"]
+        validate_frame(plan, prepared, advanced["authoringFrame"], frame=advanced["frame"], seconds=advanced["simulationTime"], step=1)
+        self.assertEqual([0.] * 4, [wheel["readbackMultiplier"] for wheel in prepared["roadGripFrame"]["actors"][0]["wheels"]])
+
     async def test_task_preflight_and_run_freeze_same_original_document_and_exact_plan(self):
         from app import main
         from app.models import TestTaskCreate

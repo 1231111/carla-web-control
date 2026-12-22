@@ -50,6 +50,17 @@ class SourceBoundaryTests(unittest.TestCase):
         with self.assertRaises(EngineGatewayError):
             encode_execution_body({"body": "x" * 65536})
 
+    def test_optional_segmented_domain_is_exact_and_uniform_source_stays_readable(self):
+        from app.authoring_run_contract_v1 import SEGMENTED_AUTHORING_SUPPORT
+        value = preparation()
+        self.assertEqual(value, validate_preparation_source(value))
+        value["capabilities"]["segmentedAuthoringSupport2"] = deepcopy(SEGMENTED_AUTHORING_SUPPORT)
+        value["evidenceSha256"] = plan_hash({key: item for key, item in value.items() if key != "evidenceSha256"})
+        self.assertEqual(value, validate_preparation_source(value))
+        value["capabilities"]["segmentedAuthoringSupport2"]["segmentedRoadMu"] = False
+        value["evidenceSha256"] = plan_hash({key: item for key, item in value.items() if key != "evidenceSha256"})
+        with self.assertRaises(EngineGatewayError): validate_preparation_source(value)
+
 
 class InputBoundaryTests(unittest.IsolatedAsyncioTestCase):
     async def test_preparation_reader_calls_only_fixed_empty_read_protocol(self):

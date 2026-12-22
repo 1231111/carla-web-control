@@ -190,6 +190,7 @@ function stateOperation(state: ComposerState, signal?: AbortSignal) {
     close: () => { op.close(); signal?.removeEventListener('abort', abort) } }
 }
 export async function loadComposerDocument(state: ComposerState, scenarioId: string, options: { versionId?: string; signal?: AbortSignal } = {}) {
+  if (state.session.status === 'unknown') throw new SceneDocumentFailure('场景写入结果未知，请先核对主平台，不能切换场景', true)
   if (['saving', 'validating'].includes(state.session.status)) throw new SceneDocumentFailure('当前写入尚未确认，不能切换场景')
   const task = stateOperation(state, options.signal), revision = state.revision; state.session.status = 'loading'
   try {

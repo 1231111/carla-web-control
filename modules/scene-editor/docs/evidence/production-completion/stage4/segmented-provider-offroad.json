@@ -1,0 +1,13 @@
+{
+  "cases": [
+    {
+      "code": "authoring_grip_projection",
+      "name": "offroad",
+      "ownershipRetained": true,
+      "physicsWrites": [],
+      "status": "unknown"
+    }
+  ],
+  "fixture": "isolated provider/backend substitute; no CARLA acceptance",
+  "productionAccepted": false
+}

@@ -22,7 +22,8 @@ from .actor_assets import resolve_vehicle_dynamics
 from .dynamics_contract import validate_profile
 from .authoring_run_contract_v1 import (ENGINE_PLAN_SCHEMA as SCHEMA, MAX_PLAN_BYTES,
     AUTHORING_SUPPORT as SUPPORT, AUTHORING_TOLERANCES as TOLERANCES,
-    canonical_plan as canonical, plan_hash, validate_authoring_plan)
+    SEGMENTED_AUTHORING_SUPPORT, canonical_plan as canonical, plan_hash, validate_authoring_plan)
+from .authoring_road_material_binding import build_road_material_index
 
 MAX_ROAD_BYTES = 2 * 1024 * 1024
 SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -50,8 +51,7 @@ def _engine_binding(value, config):
 
 
 def _support(document):
-    _require(document.road.source == "opendrive" and not document.road.segments,
-             "authoring_support：正式制作运行需要均匀μ的权威OpenDRIVE原件，分段μ尚未接入")
+    _require(document.road.source == "opendrive", "authoring_support：正式制作运行需要权威OpenDRIVE原件")
     environment = document.environment.model_dump(mode="json", exclude_none=True)
     _require(type(environment.get("nativeWeather")) is dict,
              "native_weather_missing：缺少有来源的CARLA原生天气参数，不能将OSC参数冒充生效")
@@ -132,7 +132,9 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
               "road": {**{key: deepcopy(road[key]) for key in ("source", "sourceFileId", "fileSha256", "roadMu")},
                        "segments": deepcopy(road.get("segments", [])), "bytes": len(raw),
                        "semanticSha256": road_semantic_hash(raw)}, "assets": assets, "dynamics": dynamics,
-              "actorBindings": bindings, "support": deepcopy(SUPPORT), "productionAccepted": False}
+              "actorBindings": bindings, "support": deepcopy(SEGMENTED_AUTHORING_SUPPORT if road.get("segments") else SUPPORT), "productionAccepted": False}
+    if road.get("segments"):
+        result["roadMaterialIndex"] = build_road_material_index(raw, road)
     verify_plan(result)
     return result
 
@@ -279,6 +281,9 @@ def validate_preparation(plan, flat, command, value, handoffs):
     fields = {"schemaVersion", "planSha256", "sourceSnapshotHash", "documentSha256", "admittedIdentity",
               "runtimeIdentity", "world", "actors", "environment", "roadMu", "frame", "simulationTime",
               "checks", "cleanupPolicy", "productionAccepted", "transaction"}
+    segmented = bool(plan["document"]["road"].get("segments"))
+    if segmented:
+        fields.add("roadGripFrame")
     _require(type(value) is dict and set(value) == fields and value["schemaVersion"] == "aw-hil.authoring-preparation/1"
              and value["productionAccepted"] is False and value["planSha256"] == plan_hash(plan)
              and value["sourceSnapshotHash"] == plan["sceneSnapshotHash"]
@@ -356,6 +361,9 @@ def validate_preparation(plan, flat, command, value, handoffs):
     _require(len(mu["actors"]) == len(vehicle_specs), "authoring_preparation：路面μ逐车证据不完整")
     mu_actors = {row.get("instanceId"): row for row in mu["actors"] if type(row) is dict}
     _require(set(mu_actors) == {row["id"] for row in vehicle_specs}, "authoring_preparation：路面μ实例身份缺失或重复")
+    if segmented:
+        validate_road_grip_frame(plan, value, value.get("roadGripFrame"), phase="preparation", frame=value["frame"], seconds=value["simulationTime"])
+        _require(value["transaction"].get("roadGripFrame") == value["roadGripFrame"], "authoring_preparation：原生分段等效原件与外层证明不符")
     for actor in vehicle_specs:
         row = mu_actors[actor["id"]]
         _require(type(row) is dict and set(row) == {"instanceId", "nativeActorId", "baselineFriction", "targetFriction", "readbackFriction"}
@@ -371,12 +379,14 @@ def validate_preparation(plan, flat, command, value, handoffs):
         supplied = {wheel["position"]: wheel for wheel in params.get("wheels", [])}
         for index, position in enumerate(("FL", "FR", "RL", "RR")):
             base = supplied.get(position, {}).get("frictionMultiplier", row["baselineFriction"][index])
-            expected = base * plan["road"]["roadMu"] / .8
+            selected_mu = (_grip_actor(value["roadGripFrame"], actor["id"])["wheels"][index]["requestedMu"]
+                           if segmented else plan["road"]["roadMu"])
+            expected = base * selected_mu / .8
             _require(math.isclose(row["targetFriction"][index], expected, rel_tol=1e-6)
                      and math.isclose(row["readbackFriction"][index], expected, rel_tol=1e-6),
                      "authoring_preparation：路面μ等效目标或原生回读不符")
         receipt = actual_actors[actor["id"]]["dynamicsReceipt"]
-        derived = _derived_dynamics(plan, actor, row, receipt)
+        derived = _derived_dynamics(plan, actor, row, receipt, grip=value.get("roadGripFrame"))
         from .dynamics_evidence import validate_receipt
         validate_receipt(derived, receipt.get("beforeMassKg"), receipt, "applied")
         _require(receipt["preparationFrames"][-1]["frame"] < value["frame"]
@@ -403,7 +413,8 @@ def validate_preparation(plan, flat, command, value, handoffs):
     # Cross-check the retained native rows; this view is only a validator input,
     # and never becomes a replacement native receipt or persisted frame.
     validate_frame(plan, value, {"frame": raw["frame"], "simulationTime": raw["simulationTime"], "step": 0,
-        "actors": raw.get("actors"), "triggeredActions": [], "productionAccepted": False},
+        "actors": raw.get("actors"), "triggeredActions": [], "productionAccepted": False,
+        **({"roadGripFrame": raw.get("roadGripFrame")} if segmented else {})},
         frame=value["frame"], seconds=value["simulationTime"], step=0)
     placements = raw.get("placementReadback")
     native_rows = {row["actorId"]: row for row in raw["actors"]}
@@ -418,7 +429,7 @@ def validate_preparation(plan, flat, command, value, handoffs):
     return deepcopy(value)
 
 
-def _derived_dynamics(plan, actor, mu, receipt):
+def _derived_dynamics(plan, actor, mu, receipt, *, grip=None):
     reference = actor["dynamicsProfile"]
     profile = next(row for row in plan["dynamics"]
         if (row["resourceId"], row["resourceVersion"]) == (reference["resourceId"], reference["resourceVersion"]))
@@ -433,7 +444,8 @@ def _derived_dynamics(plan, actor, mu, receipt):
         base = entry.get("frictionMultiplier", native_before.get(position, {}).get("frictionMultiplier"))
         _require(_finite(base) and 0 <= base <= 10 and math.isclose(base, mu["baselineFriction"][index], rel_tol=1e-6, abs_tol=1e-9),
                  "authoring_dynamics：μ基线未绑定精确档案或原生动力学基线")
-        entry["frictionMultiplier"] = base * plan["road"]["roadMu"] / .8
+        selected_mu = _grip_actor(grip, actor["id"])["wheels"][index]["requestedMu"] if grip is not None else plan["road"]["roadMu"]
+        entry["frictionMultiplier"] = base * selected_mu / .8
         combined.append(entry)
     params["wheels"] = combined
     # Verification-only expectation. The actual resource and its source SHA
@@ -479,7 +491,7 @@ def validate_cleanup(plan, preparation, value):
             _require(type(receipt) is dict and receipt.pop("fullPhysicsReadbackMatched", None) is True,
                      "authoring_cleanup：完整原生物理恢复回读未确认")
             from .dynamics_evidence import validate_receipt
-            validate_receipt(_derived_dynamics(plan, actor, mu, previous["dynamicsReceipt"]),
+            validate_receipt(_derived_dynamics(plan, actor, mu, previous["dynamicsReceipt"], grip=preparation.get("roadGripFrame")),
                 previous["dynamicsReceipt"]["beforeMassKg"], receipt, "restored", applied=previous["dynamicsReceipt"])
     expected_sensors = {row["sensorId"] for row in preparation["runtimeIdentity"]["sensors"] if row["sensorId"] is not None}
     sensors = value["sensorIdsRemoved"]
@@ -671,8 +683,11 @@ def verify_cleanup_evidence(plan, evidence):
     return validate_cleanup_handoff(evidence.get("cleanupHandoff"), initialize["binding"], command, preparation["runtimeIdentity"])
 
 
-def validate_frame(plan, preparation, value, *, frame, seconds, step):
+def validate_frame(plan, preparation, value, *, frame, seconds, step, previous_grip=None):
     fields = {"frame", "simulationTime", "step", "actors", "triggeredActions", "productionAccepted"}
+    segmented = bool(plan["document"]["road"].get("segments"))
+    if segmented:
+        fields.add("roadGripFrame")
     _require(type(value) is dict and set(value) == fields and type(value["frame"]) is int and value["frame"] == frame
              and _finite(value["simulationTime"]) and value["simulationTime"] == seconds
              and type(value["step"]) is int and value["step"] == step and value["productionAccepted"] is False,
@@ -701,4 +716,92 @@ def validate_frame(plan, preparation, value, *, frame, seconds, step):
         _require(type(row) is dict and set(row) == {"actorId", "index"} and row["actorId"] in specs
                  and type(row["index"]) is int and 0 <= row["index"] < len(specs[row["actorId"]]["behaviors"]),
                  "authoring_frame：动作证据未绑定冻结行为")
+    if segmented:
+        # step=0 is the retained raw preparation view, checked separately
+        # through the complete preparation evidence rather than a fake step.
+        phase = "preparation" if step == 0 else "step"
+        validate_road_grip_frame(plan, preparation, value.get("roadGripFrame"), phase=phase, frame=frame, seconds=seconds,
+                                previous=previous_grip or (preparation.get("roadGripFrame") if step == 1 else None))
+    return deepcopy(value)
+
+
+def _grip_actor(grip, actor_id):
+    return next(row for row in grip["actors"] if row["instanceId"] == actor_id)
+
+
+def _grip_interval(plan, projection):
+    _require(type(projection) is dict and set(projection) == {"roadId", "sectionId", "laneId", "sM"}
+             and type(projection["roadId"]) is str and type(projection["sectionId"]) is int
+             and type(projection["laneId"]) is int and _finite(projection["sM"]), "road_grip：车道投影字段或类型无效")
+    road = next((row for row in plan["roadMaterialIndex"]["roads"] if row["roadId"] == projection["roadId"]), None)
+    _require(road is not None and projection["sectionId"] == road["sectionId"] and projection["laneId"] in road["laneIds"]
+             and 0 <= projection["sM"] < road["lengthM"], "road_grip：投影不是权威道路有效行驶车道")
+    parts = [row for row in road["intervals"] if row["startM"] <= projection["sM"] < row["endM"]]
+    _require(len(parts) == 1, "road_grip：投影无法唯一匹配半开区间")
+    return parts[0]
+
+
+def validate_road_grip_frame(plan, preparation, value, *, phase, frame, seconds, previous=None):
+    fields = {"schemaVersion", "implementation", "sourceSha256", "semanticSha256", "worldId", "frame", "simulationTime", "phase", "physicalContactVerified", "actors"}
+    _require(type(value) is dict and set(value) == fields and value["schemaVersion"] == "aw-hil.road-grip-frame/2"
+             and value["implementation"] == "wheel-center-lane-projected-equivalent-tire-friction"
+             and value["sourceSha256"] == plan["road"]["fileSha256"] and value["semanticSha256"] == plan["road"]["semanticSha256"]
+             and value["worldId"] == preparation["runtimeIdentity"]["source"]["worldId"]
+             and type(value["frame"]) is int and value["frame"] == frame and _finite(value["simulationTime"])
+             and value["simulationTime"] == seconds and value["phase"] == phase and value["physicalContactVerified"] is False,
+             "road_grip：逐轮等效证据来源、帧或真实性标识不符")
+    specs = {row["id"]: row for row in plan["document"]["actors"] if row["kind"] == "vehicle"}
+    actors = value["actors"]
+    _require(type(actors) is list and len(actors) == len(specs) and {row.get("instanceId") for row in actors if type(row) is dict} == set(specs),
+             "road_grip：逐车证据缺失或重复")
+    native = {row["instanceId"]: row for row in preparation["actors"]}
+    for row in actors:
+        aid = row["instanceId"]
+        spec, initial = specs[aid], native[aid]
+        ref = spec["dynamicsProfile"]
+        profile = next(item for item in plan["dynamics"] if (item["resourceId"], item["resourceVersion"]) == (ref["resourceId"], ref["resourceVersion"]))
+        _require(set(row) == {"instanceId", "nativeActorId", "resourceSha256", "inputClock", "appliedForFrame", "readbackClock", "wheels"}
+                 and type(row["nativeActorId"]) is int and row["nativeActorId"] == initial["nativeActorId"]
+                 and row["resourceSha256"] == profile["configSha256"], "road_grip：原生车辆或档案身份不符")
+        before, after = row["inputClock"], row["readbackClock"]
+        _require(type(before) is dict and set(before) == {"frame", "simulationTime"}
+                 and type(before["frame"]) is int and before["frame"] >= 0 and _finite(before["simulationTime"])
+                 and before["simulationTime"] >= 0 and before["frame"] < frame
+                 and type(row["appliedForFrame"]) is int and row["appliedForFrame"] == before["frame"] + 1
+                 and after == {"frame": frame, "simulationTime": seconds}
+                 and abs(seconds - before["simulationTime"] - (frame - before["frame"]) * .05) <= 1e-6
+                 and (phase == "preparation" or row["appliedForFrame"] == frame), "road_grip：输入、应用或回读时钟不符")
+        wheels = row["wheels"]
+        _require(type(wheels) is list and len(wheels) == 4 and [wheel.get("position") for wheel in wheels if type(wheel) is dict] == ["FL", "FR", "RL", "RR"],
+                 "road_grip：逐轮顺序或清单不完整")
+        declared = {wheel["position"]: wheel for wheel in profile["config"]["nativePhysics"]["params"].get("wheels", [])}
+        baseline = {wheel["position"]: wheel for wheel in initial["dynamicsReceipt"]["beforeParams"]["wheels"]}
+        for index, wheel in enumerate(wheels):
+            _require(set(wheel) == {"position", "centerWorldM", "projection", "segmentIndex", "requestedMu", "baselineSource", "baselineMultiplier",
+                "previousTargetMultiplier", "targetMultiplier", "readbackMultiplier", "observedCenterWorldM", "observedProjection", "observedSegmentIndex"},
+                "road_grip：逐轮证明字段不完整")
+            for key in ("centerWorldM", "observedCenterWorldM"):
+                _require(type(wheel[key]) is dict and set(wheel[key]) == {"x", "y", "z"} and all(_finite(number) for number in wheel[key].values()),
+                         "road_grip：原生轮心世界坐标非有限")
+            selected = _grip_interval(plan, wheel["projection"])
+            observed = _grip_interval(plan, wheel["observedProjection"])
+            position = wheel["position"]
+            source = "frozen-dynamics" if "frictionMultiplier" in declared.get(position, {}) else "native-readback"
+            base = declared.get(position, {}).get("frictionMultiplier", baseline[position]["frictionMultiplier"])
+            target = base * selected["roadMu"] / .8
+            _require(wheel["segmentIndex"] == selected["segmentIndex"] and type(wheel["segmentIndex"]) is type(selected["segmentIndex"])
+                     and wheel["observedSegmentIndex"] == observed["segmentIndex"]
+                     and type(wheel["observedSegmentIndex"]) is type(observed["segmentIndex"])
+                     and wheel["requestedMu"] == selected["roadMu"] and wheel["baselineSource"] == source
+                     and _finite(wheel["baselineMultiplier"]) and math.isclose(wheel["baselineMultiplier"], base, rel_tol=1e-6, abs_tol=1e-9)
+                     and all(_finite(wheel[key]) and 0 <= wheel[key] <= 10 for key in ("previousTargetMultiplier", "targetMultiplier", "readbackMultiplier"))
+                     and 0 <= target <= 10 and math.isclose(wheel["targetMultiplier"], target, rel_tol=1e-6, abs_tol=1e-9)
+                     and math.isclose(wheel["readbackMultiplier"], target, rel_tol=1e-6, abs_tol=1e-9)
+                     and (phase != "preparation" or selected["roadMu"] == observed["roadMu"]),
+                     "road_grip：半开区间、固定基线、等效目标或原生回读不符")
+            expected_previous = (baseline[position]["frictionMultiplier"] if phase == "preparation" else
+                _grip_actor(previous, aid)["wheels"][index]["targetMultiplier"] if previous is not None else None)
+            if expected_previous is not None:
+                _require(math.isclose(wheel["previousTargetMultiplier"], expected_previous, rel_tol=1e-6, abs_tol=1e-9),
+                         "road_grip：逐轮前目标与原始基线或上个确认帧不符")
     return deepcopy(value)

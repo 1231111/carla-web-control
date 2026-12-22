@@ -4,7 +4,8 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { createHash } = require('node:crypto')
 const lock = require('./upstream-lock.json')
-const home = process.env.SCENE_EDITOR_ROADGEN_HOME
+const mode = process.argv[2]
+const home = process.argv[3]
 let initialized = false
 
 function verify(file, expected) {
@@ -16,6 +17,9 @@ function verify(file, expected) {
 }
 
 async function main() {
+  if (!['--probe', '--generate'].includes(mode) || !home || !path.isAbsolute(home) || process.argv.length !== 4) {
+    throw Error('固定道路工具模式和安装目录无效')
+  }
   const wheel = 'wheel/' + lock.wheel.file
   verify(wheel, lock.wheel.sha256)
   for (const [file, digest] of Object.entries(lock.runtimeFiles)) verify(file, digest)
@@ -30,7 +34,12 @@ async function main() {
     throw Error('roadgen 版本不符')
   }
   initialized = true
-  const input = fs.readFileSync(0)
+  process.stdout.write(JSON.stringify({ node: process.version, pyodide: py.version,
+    roadgen: py.runPython('roadgen.__version__') }) + '\n')
+  if (mode === '--probe') {
+    return
+  }
+  const input = fs.readFileSync('parameters.json')
   if (!input.length || input.length > 65536) throw Error('道路参数长度超出限制')
   py.FS.writeFile('parameters.json', input)
   py.runPython(fs.readFileSync(path.join(__dirname, 'generate.py'), 'utf8'))

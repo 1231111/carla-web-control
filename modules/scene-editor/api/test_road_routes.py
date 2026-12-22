@@ -255,11 +255,11 @@ def test_unavailable_generator_is_explicit(monkeypatch):
 def test_busy_or_timeout_does_not_retry(monkeypatch, error, status):
     attempts = []
 
-    def unavailable(*args):
+    async def unavailable(*args, **kwargs):
         attempts.append(args)
         raise error
 
-    monkeypatch.setattr(routes, "generate", unavailable)
+    monkeypatch.setattr(routes, "generate_async", unavailable)
     api = client()
     defaults = checked(api.get(URL + "/templates"))["templates"][0]["defaults"]
     result = api.post(URL + "/generate", json=defaults)

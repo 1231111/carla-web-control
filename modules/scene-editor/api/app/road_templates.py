@@ -166,15 +166,45 @@ def generate_road(template_id: str, params: dict | None = None) -> dict:
         raise ValueError(f"未知道路模板：{template_id}")
     ET.indent(root, space="  ")
     raw = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-    check = validate_road_xodr(raw)
+    check = _legacy_structure(raw)
     if not check["passed"]:
         raise ValueError(f"生成道路未通过离线校验：{check['detail']}")
     return {"contract": ROAD_CONTRACT, "xodr": raw,
             "sha256": hashlib.sha256(raw).hexdigest(),
             "roadMu": mu, "laneWidthM": lane_width,
-            "validation": check, **summary}
+            "validation": check, "validationLevel": "legacy-structural",
+            "standardValidation": _standard_road_xodr(raw), **summary}
 
 def validate_road_xodr(raw: bytes) -> dict:
+    legacy = _legacy_structure(raw)
+    standard = _standard_road_xodr(raw)
+    return {**legacy, **standard, "legacyStructuralValidation": legacy, "standardValidation": standard,
+            "engineVerified": False}
+
+
+def _standard_road_xodr(raw: bytes) -> dict:
+    """Compatibility envelope backed by the same full modern validator."""
+    from .roadgen_validate import inspect_xodr, RoadgenUnavailable
+    digest = hashlib.sha256(raw).hexdigest()
+    try:
+        result, _ = inspect_xodr(raw)
+        return {**result,
+                "contract": ROAD_CONTRACT, "validationLevel": "xsd-and-semantic",
+                "structuralPassed": True, "xsdPassed": True,
+                "detail": "完整OpenDRIVE 1.6.1及受支持语义校验通过；CARLA真机未验"}
+    except RoadgenUnavailable as exc:
+        return {"contract": ROAD_CONTRACT, "passed": False, "structuralPassed": False,
+                "xsdPassed": None, "validationLevel": "unavailable", "sha256": digest,
+                "checks": [{"name": "xsd-1.6.1", "passed": False, "detail": str(exc)}],
+                "engineVerified": False, "detail": str(exc)}
+    except (ValueError, TypeError, KeyError) as exc:
+        return {"contract": ROAD_CONTRACT, "passed": False, "structuralPassed": False,
+                "xsdPassed": False, "validationLevel": "xsd-and-semantic", "sha256": digest,
+                "checks": [{"name": "xsd-and-semantic", "passed": False, "detail": str(exc)}],
+                "engineVerified": False, "detail": str(exc)}
+
+
+def _legacy_structure(raw: bytes) -> dict:
     """Offline structural validation: header, geometry continuity, lanes,
     junction references, lane friction material. No engine involved."""
     checks = []

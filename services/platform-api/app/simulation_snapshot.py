@@ -314,13 +314,18 @@ def verify_replay(record):
                 raise ValueError("authoring replay evidence refers to a different Run")
             from .authoring_execution import validate_frame as validate_authoring_frame
             start, end = recording["start"], recording["end"]
-            for row in [*record.get("frames", []), *record.get("unrenderableFrames", [])]:
+            previous_grip = evidence["authoringPreparation"].get("roadGripFrame")
+            previous_frame = start["frame"]
+            for row in sorted([*record.get("frames", []), *record.get("unrenderableFrames", [])], key=lambda item: item["recordedFrame"]["frame"]):
                 measurement = row["recordedFrame"]
                 if (not start["frame"] < measurement["frame"] <= end["frame"]
                         or not start["simulationTime"] < measurement["simulationTime"] <= end["simulationTime"]):
                     raise ValueError("authoring replay frame is outside its Run boundary")
                 validate_authoring_frame(execution["authoringPlan"], evidence["authoringPreparation"], row.get("authoringFrame"),
-                    frame=measurement["frame"], seconds=measurement["simulationTime"], step=measurement["frame"] - start["frame"])
+                    frame=measurement["frame"], seconds=measurement["simulationTime"], step=measurement["frame"] - start["frame"],
+                    previous_grip=previous_grip if measurement["frame"] == previous_frame + 1 else None)
+                previous_frame = measurement["frame"]
+                previous_grip = row["authoringFrame"].get("roadGripFrame")
     except (TypeError, KeyError, AttributeError) as exc:
         raise ValueError("incomplete simulation snapshot in replay") from exc
 

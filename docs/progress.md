@@ -1966,3 +1966,9 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 - 模块724、Web417、平台相关213通过；类型/构建/机械发布通过。锁定独立运行时环境广域1130通过、1既有雷达fps失败、1官方PythonAPI来源条件跳过；既有失败在阶段2 worktree同环境复现。最终改动定向60通过，新增失败零；未宣称全平台历史失败关闭。
 - 实际Service/Kernel/Provider/Backend隔离组合产生完整及零倍率JSON，平台独立互验；正式HTTP验证器工具26通过，源码/运行包各在主仓外15项协议复验通过。接口替身不算CARLA证据。
 - 总报告modules/scene-editor/docs/stage3-formal-run-report.md。真机窗口、原生资产/物理、8010现场与受信部署仍未验，productionAccepted=false。逐路径本地提交后自动阶段4。
+
+## 2026-12-22 · 场景制作闭环阶段4
+
+- 六模板道路、完整材料/XODR校验、真实锁定esmini六模板+分段离线复读、support2分段μ正式软件链、逐轮轮心投影/恢复/归档及画布原子交互已完成软件门禁。分段μ明确是等效轮胎倍率，接触材料/物理精度未验；交通灯只承诺静态位姿。
+- 道路/兼容/进程专项198通过，材料index146通过；runtime95、platform126、Web443通过，类型/生产构建/机械发布通过。真实浏览器100对象在3840×2160缓冲、13.2M三角形、97–98 draws下前台46–56FPS；约1FPS初始样本保留，不改画质、不做性能招标结论。保存/拖动/撤销重做/独立读回重开证据已留。
+- 报告modules/scene-editor/docs/stage4-formal-road-editor-report.md及stage4-segmented-runtime.md。现场CARLA/资产引擎绑定/物理接触/8010/受信部署未验，productionAccepted=false；提交后自动进入阶段5建模资产。

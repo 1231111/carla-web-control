@@ -1,0 +1,3704 @@
+{
+  "advanceReceipt": {
+    "code": null,
+    "commandId": "60707713-1495-4fa1-b4bb-748ce66ff2cf",
+    "completedAfterDeadline": false,
+    "leaseConfirmation": {
+      "binding": {
+        "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+        "algorithmVersionId": "algorithm-fixture@v1",
+        "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "scenarioVersionId": "v-fixture",
+        "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": null,
+          "worldId": "1"
+        }
+      },
+      "fence": 1,
+      "invalidReason": null,
+      "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+      "phase": "RUNNING",
+      "recoveryRequired": false,
+      "remainingMs": 119906.00000000268,
+      "runtimeIdentity": {
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": 101,
+          "worldId": "2"
+        }
+      },
+      "sourceHandoffs": [
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "stage": "streams-retired"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "stage": "world-loaded"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "stage": "ego-created"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "stage": "sensors-created"
+        }
+      ]
+    },
+    "replayed": false,
+    "result": {
+      "algorithmStep": {
+        "control": {
+          "brake": 0.0,
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "observation": {
+          "frame": 13,
+          "simulationTime": 0.6500000000000001
+        },
+        "timing": {
+          "totalMs": 0.0
+        }
+      },
+      "authoringFrame": {
+        "actors": [
+          {
+            "actorId": "ego",
+            "assetId": "car-fixture",
+            "assetSha256": "34c7f5086ab2e62d560fdb70927f6cffe1393342c6d326b843db347c134c4deb",
+            "assetVersion": 1,
+            "blueprintId": "vehicle.tesla.model3",
+            "nativeActorId": 101,
+            "sourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+            "speedMps": 1.0,
+            "vx": 1.0,
+            "vy": 0.0,
+            "vz": 0.0,
+            "x": 8.64,
+            "y": -2.0,
+            "yawDeg": -0.0,
+            "z": 0.5
+          }
+        ],
+        "frame": 14,
+        "productionAccepted": false,
+        "roadGripFrame": {
+          "actors": [
+            {
+              "appliedForFrame": 14,
+              "inputClock": {
+                "frame": 13,
+                "simulationTime": 0.6500000000000001
+              },
+              "instanceId": "ego",
+              "nativeActorId": 101,
+              "readbackClock": {
+                "frame": 14,
+                "simulationTime": 0.7000000000000002
+              },
+              "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+              "wheels": [
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 9.99,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 10.040000000000001,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 10.040000000000001,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": null,
+                  "position": "FL",
+                  "previousTargetMultiplier": 0.25,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 9.99,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 9.99,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 10.040000000000001,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 10.040000000000001,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": null,
+                  "position": "FR",
+                  "previousTargetMultiplier": 0.25,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 9.99,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 7.1899999999999995,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 7.24,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.24,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": 0,
+                  "position": "RL",
+                  "previousTargetMultiplier": 0.25,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.1899999999999995,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 7.1899999999999995,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 7.24,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.24,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": 0,
+                  "position": "RR",
+                  "previousTargetMultiplier": 0.25,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.1899999999999995,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                }
+              ]
+            }
+          ],
+          "frame": 14,
+          "implementation": "wheel-center-lane-projected-equivalent-tire-friction",
+          "phase": "step",
+          "physicalContactVerified": false,
+          "schemaVersion": "aw-hil.road-grip-frame/2",
+          "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+          "simulationTime": 0.7000000000000002,
+          "sourceSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+          "worldId": "2"
+        },
+        "simulationTime": 0.7000000000000002,
+        "step": 1,
+        "triggeredActions": []
+      },
+      "controlPolicy": "external-step",
+      "frame": 14,
+      "recordedFrame": {
+        "control": {
+          "brake": 0.0,
+          "source": "algorithm",
+          "steer": 0.0,
+          "throttle": 0.0
+        },
+        "ego": {
+          "actorId": 101,
+          "ax": 0.0,
+          "ay": 0.0,
+          "az": 0.0,
+          "pitch": 0.0,
+          "roll": 0.0,
+          "vx": 1.0,
+          "vy": 0.0,
+          "vz": 0.0,
+          "wx": 0.0,
+          "wy": 0.0,
+          "wz": 0.0,
+          "x": 8.64,
+          "y": -2.0,
+          "yaw": -0.0,
+          "z": 0.5
+        },
+        "frame": 14,
+        "schemaVersion": "aw-hil.carla-run-frame/1",
+        "simulationTime": 0.7000000000000002,
+        "wallStepMs": 0.07850000110920519
+      },
+      "runtimeIdentity": {
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": 101,
+          "worldId": "2"
+        }
+      },
+      "simulationTime": 0.7000000000000002,
+      "sourceHandoffs": [
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "stage": "streams-retired"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "stage": "world-loaded"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "stage": "ego-created"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "stage": "sensors-created"
+        }
+      ],
+      "state": "RUNNING"
+    },
+    "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+    "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+    "status": "succeeded"
+  },
+  "advanceReceipts": [
+    {
+      "code": null,
+      "commandId": "60707713-1495-4fa1-b4bb-748ce66ff2cf",
+      "completedAfterDeadline": false,
+      "leaseConfirmation": {
+        "binding": {
+          "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+          "algorithmVersionId": "algorithm-fixture@v1",
+          "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "scenarioVersionId": "v-fixture",
+          "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": null,
+            "worldId": "1"
+          }
+        },
+        "fence": 1,
+        "invalidReason": null,
+        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+        "phase": "RUNNING",
+        "recoveryRequired": false,
+        "remainingMs": 119906.00000000268,
+        "runtimeIdentity": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "sourceHandoffs": [
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "stage": "streams-retired"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "stage": "world-loaded"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "stage": "ego-created"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "stage": "sensors-created"
+          }
+        ]
+      },
+      "replayed": false,
+      "result": {
+        "algorithmStep": {
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "observation": {
+            "frame": 13,
+            "simulationTime": 0.6500000000000001
+          },
+          "timing": {
+            "totalMs": 0.0
+          }
+        },
+        "authoringFrame": {
+          "actors": [
+            {
+              "actorId": "ego",
+              "assetId": "car-fixture",
+              "assetSha256": "34c7f5086ab2e62d560fdb70927f6cffe1393342c6d326b843db347c134c4deb",
+              "assetVersion": 1,
+              "blueprintId": "vehicle.tesla.model3",
+              "nativeActorId": 101,
+              "sourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "speedMps": 1.0,
+              "vx": 1.0,
+              "vy": 0.0,
+              "vz": 0.0,
+              "x": 8.64,
+              "y": -2.0,
+              "yawDeg": -0.0,
+              "z": 0.5
+            }
+          ],
+          "frame": 14,
+          "productionAccepted": false,
+          "roadGripFrame": {
+            "actors": [
+              {
+                "appliedForFrame": 14,
+                "inputClock": {
+                  "frame": 13,
+                  "simulationTime": 0.6500000000000001
+                },
+                "instanceId": "ego",
+                "nativeActorId": 101,
+                "readbackClock": {
+                  "frame": 14,
+                  "simulationTime": 0.7000000000000002
+                },
+                "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+                "wheels": [
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 9.99,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 10.040000000000001,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 10.040000000000001,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": null,
+                    "position": "FL",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 9.99,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 9.99,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 10.040000000000001,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 10.040000000000001,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": null,
+                    "position": "FR",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 9.99,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 7.1899999999999995,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 7.24,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.24,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "RL",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.1899999999999995,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 7.1899999999999995,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 7.24,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.24,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "RR",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.1899999999999995,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  }
+                ]
+              }
+            ],
+            "frame": 14,
+            "implementation": "wheel-center-lane-projected-equivalent-tire-friction",
+            "phase": "step",
+            "physicalContactVerified": false,
+            "schemaVersion": "aw-hil.road-grip-frame/2",
+            "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+            "simulationTime": 0.7000000000000002,
+            "sourceSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+            "worldId": "2"
+          },
+          "simulationTime": 0.7000000000000002,
+          "step": 1,
+          "triggeredActions": []
+        },
+        "controlPolicy": "external-step",
+        "frame": 14,
+        "recordedFrame": {
+          "control": {
+            "brake": 0.0,
+            "source": "algorithm",
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "ego": {
+            "actorId": 101,
+            "ax": 0.0,
+            "ay": 0.0,
+            "az": 0.0,
+            "pitch": 0.0,
+            "roll": 0.0,
+            "vx": 1.0,
+            "vy": 0.0,
+            "vz": 0.0,
+            "wx": 0.0,
+            "wy": 0.0,
+            "wz": 0.0,
+            "x": 8.64,
+            "y": -2.0,
+            "yaw": -0.0,
+            "z": 0.5
+          },
+          "frame": 14,
+          "schemaVersion": "aw-hil.carla-run-frame/1",
+          "simulationTime": 0.7000000000000002,
+          "wallStepMs": 0.07850000110920519
+        },
+        "runtimeIdentity": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "simulationTime": 0.7000000000000002,
+        "sourceHandoffs": [
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "stage": "streams-retired"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "stage": "world-loaded"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "stage": "ego-created"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "stage": "sensors-created"
+          }
+        ],
+        "state": "RUNNING"
+      },
+      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "status": "succeeded"
+    },
+    {
+      "code": null,
+      "commandId": "9160d805-dfb6-42ac-8e9d-7c1b8f993abe",
+      "completedAfterDeadline": false,
+      "leaseConfirmation": {
+        "binding": {
+          "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+          "algorithmVersionId": "algorithm-fixture@v1",
+          "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "scenarioVersionId": "v-fixture",
+          "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": null,
+            "worldId": "1"
+          }
+        },
+        "fence": 1,
+        "invalidReason": null,
+        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+        "phase": "RUNNING",
+        "recoveryRequired": false,
+        "remainingMs": 119906.00000000268,
+        "runtimeIdentity": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "sourceHandoffs": [
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "stage": "streams-retired"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "stage": "world-loaded"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "stage": "ego-created"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "stage": "sensors-created"
+          }
+        ]
+      },
+      "replayed": false,
+      "result": {
+        "algorithmStep": {
+          "control": {
+            "brake": 0.0,
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "observation": {
+            "frame": 14,
+            "simulationTime": 0.7000000000000002
+          },
+          "timing": {
+            "totalMs": 0.0
+          }
+        },
+        "authoringFrame": {
+          "actors": [
+            {
+              "actorId": "ego",
+              "assetId": "car-fixture",
+              "assetSha256": "34c7f5086ab2e62d560fdb70927f6cffe1393342c6d326b843db347c134c4deb",
+              "assetVersion": 1,
+              "blueprintId": "vehicle.tesla.model3",
+              "nativeActorId": 101,
+              "sourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "speedMps": 1.0,
+              "vx": 1.0,
+              "vy": 0.0,
+              "vz": 0.0,
+              "x": 8.690000000000001,
+              "y": -2.0,
+              "yawDeg": -0.0,
+              "z": 0.5
+            }
+          ],
+          "frame": 15,
+          "productionAccepted": false,
+          "roadGripFrame": {
+            "actors": [
+              {
+                "appliedForFrame": 15,
+                "inputClock": {
+                  "frame": 14,
+                  "simulationTime": 0.7000000000000002
+                },
+                "instanceId": "ego",
+                "nativeActorId": 101,
+                "readbackClock": {
+                  "frame": 15,
+                  "simulationTime": 0.7500000000000002
+                },
+                "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+                "wheels": [
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 10.040000000000001,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 10.090000000000002,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 10.090000000000002,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": null,
+                    "position": "FL",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 10.040000000000001,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.5,
+                    "requestedMu": 0.4,
+                    "segmentIndex": null,
+                    "targetMultiplier": 0.5
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 10.040000000000001,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 10.090000000000002,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 10.090000000000002,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": null,
+                    "position": "FR",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 10.040000000000001,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.5,
+                    "requestedMu": 0.4,
+                    "segmentIndex": null,
+                    "targetMultiplier": 0.5
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 7.24,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 7.290000000000001,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.290000000000001,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "RL",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.24,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 7.24,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 7.290000000000001,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.290000000000001,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "RR",
+                    "previousTargetMultiplier": 0.25,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.24,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  }
+                ]
+              }
+            ],
+            "frame": 15,
+            "implementation": "wheel-center-lane-projected-equivalent-tire-friction",
+            "phase": "step",
+            "physicalContactVerified": false,
+            "schemaVersion": "aw-hil.road-grip-frame/2",
+            "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+            "simulationTime": 0.7500000000000002,
+            "sourceSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+            "worldId": "2"
+          },
+          "simulationTime": 0.7500000000000002,
+          "step": 2,
+          "triggeredActions": []
+        },
+        "controlPolicy": "external-step",
+        "frame": 15,
+        "recordedFrame": {
+          "control": {
+            "brake": 0.0,
+            "source": "algorithm",
+            "steer": 0.0,
+            "throttle": 0.0
+          },
+          "ego": {
+            "actorId": 101,
+            "ax": 0.0,
+            "ay": 0.0,
+            "az": 0.0,
+            "pitch": 0.0,
+            "roll": 0.0,
+            "vx": 1.0,
+            "vy": 0.0,
+            "vz": 0.0,
+            "wx": 0.0,
+            "wy": 0.0,
+            "wz": 0.0,
+            "x": 8.690000000000001,
+            "y": -2.0,
+            "yaw": -0.0,
+            "z": 0.5
+          },
+          "frame": 15,
+          "schemaVersion": "aw-hil.carla-run-frame/1",
+          "simulationTime": 0.7500000000000002,
+          "wallStepMs": 0.07969999933266081
+        },
+        "runtimeIdentity": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "simulationTime": 0.7500000000000002,
+        "sourceHandoffs": [
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "stage": "streams-retired"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "1"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "stage": "world-loaded"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": null,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "stage": "ego-created"
+          },
+          {
+            "after": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "before": {
+              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "sensors": [],
+              "source": {
+                "cameraId": null,
+                "egoId": 101,
+                "worldId": "2"
+              }
+            },
+            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "fence": 1,
+            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "stage": "sensors-created"
+          }
+        ],
+        "state": "RUNNING"
+      },
+      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "status": "succeeded"
+    }
+  ],
+  "algorithmSnapshot": {
+    "contract": {
+      "input": {
+        "observation": {
+          "type": "object"
+        }
+      },
+      "output": {
+        "control": {
+          "type": "object"
+        }
+      }
+    },
+    "id": "algorithm-fixture",
+    "params": {
+      "runtime": "carla-pid-baseline/v1"
+    },
+    "provenance": "explicit protocol substitute, not an AI or native controller",
+    "version": 1
+  },
+  "initializeCommand": {
+    "action": "initialize",
+    "binding": {
+      "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+      "algorithmVersionId": "algorithm-fixture@v1",
+      "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+      "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "scenarioVersionId": "v-fixture",
+      "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+      "sensors": [],
+      "source": {
+        "cameraId": null,
+        "egoId": null,
+        "worldId": "1"
+      }
+    },
+    "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+    "deadlineAt": 1797931506.403836,
+    "expectedState": "LEASED",
+    "fence": 1,
+    "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+    "payload": {
+      "algorithmSnapshot": {
+        "contract": {
+          "input": {
+            "observation": {
+              "type": "object"
+            }
+          },
+          "output": {
+            "control": {
+              "type": "object"
+            }
+          }
+        },
+        "id": "algorithm-fixture",
+        "params": {
+          "runtime": "carla-pid-baseline/v1"
+        },
+        "provenance": "explicit protocol substitute, not an AI or native controller",
+        "version": 1
+      },
+      "controlPolicy": "external-step",
+      "mode": "authoring-plan",
+      "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+      "snapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942"
+    }
+  },
+  "initializeReceipt": {
+    "code": null,
+    "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+    "completedAfterDeadline": false,
+    "leaseConfirmation": {
+      "binding": {
+        "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+        "algorithmVersionId": "algorithm-fixture@v1",
+        "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "scenarioVersionId": "v-fixture",
+        "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": null,
+          "worldId": "1"
+        }
+      },
+      "fence": 1,
+      "invalidReason": null,
+      "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+      "phase": "READY",
+      "recoveryRequired": false,
+      "remainingMs": 119906.00000000268,
+      "runtimeIdentity": {
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": 101,
+          "worldId": "2"
+        }
+      },
+      "sourceHandoffs": [
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "stage": "streams-retired"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "stage": "world-loaded"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "stage": "ego-created"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "stage": "sensors-created"
+        }
+      ]
+    },
+    "replayed": false,
+    "result": {
+      "authoringPreparation": {
+        "actors": [
+          {
+            "assetId": "car-fixture",
+            "assetSourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+            "assetVersion": 1,
+            "blueprintId": "vehicle.tesla.model3",
+            "currentPoseENU": {
+              "x": 8.59,
+              "y": 2.0,
+              "yawDeg": 0.0,
+              "z": 0.5
+            },
+            "dynamicsReceipt": {
+              "beforeMassKg": 1500.0,
+              "beforeParams": {
+                "massKg": 1500.0,
+                "wheels": [
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FR"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RR"
+                  }
+                ]
+              },
+              "blueprintId": "vehicle.tesla.model3",
+              "carlaServerVersion": "1.0.0",
+              "driftDetected": false,
+              "dynamicsSchemaVersion": "aw-hil.native-dynamics/2",
+              "paramsApplied": [
+                "massKg",
+                "wheels.FL.frictionMultiplier",
+                "wheels.FR.frictionMultiplier",
+                "wheels.RL.frictionMultiplier",
+                "wheels.RR.frictionMultiplier"
+              ],
+              "preparationFrames": [
+                {
+                  "frame": 11,
+                  "readbackMassKg": 1600.0,
+                  "simulationTime": 0.55
+                },
+                {
+                  "frame": 12,
+                  "readbackMassKg": 1600.0,
+                  "simulationTime": 0.6000000000000001
+                }
+              ],
+              "readbackMassKg": 1600.0,
+              "readbackParams": {
+                "massKg": 1600.0,
+                "wheels": [
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "FL"
+                  },
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "FR"
+                  },
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "RL"
+                  },
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "RR"
+                  }
+                ]
+              },
+              "resourceId": "dyn-fixture",
+              "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+              "resourceVersion": 1,
+              "state": "applied",
+              "targetCarlaVersion": "1.0",
+              "targetMassKg": 1600.0
+            },
+            "frameDeclarationSha256": "7a15f336ad56df6d398baa9ff7a54399d23d7b510ae6bb0f1a2bfc028c450ef1",
+            "instanceId": "ego",
+            "nativeActorId": 101,
+            "poseENU": {
+              "x": 8.59,
+              "y": 2.0,
+              "yawDeg": 0.0,
+              "z": 0.5
+            },
+            "speedMps": 0.0
+          }
+        ],
+        "admittedIdentity": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": null,
+            "worldId": "1"
+          }
+        },
+        "checks": [
+          {
+            "actual": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+            "expected": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+            "field": "world",
+            "passed": true
+          },
+          {
+            "actual": 1,
+            "expected": 1,
+            "field": "actors",
+            "passed": true
+          },
+          {
+            "actual": {
+              "cloudiness": 0.0,
+              "fog_density": 0.0,
+              "precipitation": 0.0,
+              "sun_altitude_angle": 0.0,
+              "sun_azimuth_angle": 0.0,
+              "wetness": 0.0,
+              "wind_intensity": 0.0
+            },
+            "expected": {
+              "cloudiness": 0.0,
+              "fog_density": 0.0,
+              "precipitation": 0.0,
+              "sun_altitude_angle": 0.0,
+              "sun_azimuth_angle": 0.0,
+              "wetness": 0.0,
+              "wind_intensity": 0.0
+            },
+            "field": "environment",
+            "passed": true
+          },
+          {
+            "actual": [
+              [
+                0.25,
+                0.25,
+                0.25,
+                0.25
+              ]
+            ],
+            "expected": [
+              [
+                0.25,
+                0.25,
+                0.25,
+                0.25
+              ]
+            ],
+            "field": "roadMu",
+            "passed": true
+          }
+        ],
+        "cleanupPolicy": "owned-actors-and-restore-native/v1",
+        "documentSha256": "8232192b0d5f9f2c543af7a7fa20438837e17731233e3a10f523a0c9bcd7b7da",
+        "environment": {
+          "parameters": {
+            "cloudiness": 0.0,
+            "fog_density": 0.0,
+            "precipitation": 0.0,
+            "sun_altitude_angle": 0.0,
+            "sun_azimuth_angle": 0.0,
+            "wetness": 0.0,
+            "wind_intensity": 0.0
+          },
+          "readbackHash": "187326460a2a2563e7518ce3f17608fce341a98056e09559e1c95203f76c5b92",
+          "requestedHash": "187326460a2a2563e7518ce3f17608fce341a98056e09559e1c95203f76c5b92"
+        },
+        "frame": 13,
+        "planSha256": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "productionAccepted": false,
+        "roadGripFrame": {
+          "actors": [
+            {
+              "appliedForFrame": 11,
+              "inputClock": {
+                "frame": 10,
+                "simulationTime": 0.5
+              },
+              "instanceId": "ego",
+              "nativeActorId": 101,
+              "readbackClock": {
+                "frame": 13,
+                "simulationTime": 0.6500000000000001
+              },
+              "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+              "wheels": [
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 9.99,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 9.99,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 9.99,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": 0,
+                  "position": "FL",
+                  "previousTargetMultiplier": 1.0,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 9.99,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 9.99,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 9.99,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 9.99,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": 0,
+                  "position": "FR",
+                  "previousTargetMultiplier": 1.0,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 9.99,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 7.1899999999999995,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 7.1899999999999995,
+                    "y": -2.8,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.1899999999999995,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": 0,
+                  "position": "RL",
+                  "previousTargetMultiplier": 1.0,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.1899999999999995,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "centerWorldM": {
+                    "x": 7.1899999999999995,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedCenterWorldM": {
+                    "x": 7.1899999999999995,
+                    "y": -1.2,
+                    "z": 0.85
+                  },
+                  "observedProjection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.1899999999999995,
+                    "sectionId": 0
+                  },
+                  "observedSegmentIndex": 0,
+                  "position": "RR",
+                  "previousTargetMultiplier": 1.0,
+                  "projection": {
+                    "laneId": -1,
+                    "roadId": "1",
+                    "sM": 7.1899999999999995,
+                    "sectionId": 0
+                  },
+                  "readbackMultiplier": 0.25,
+                  "requestedMu": 0.2,
+                  "segmentIndex": 0,
+                  "targetMultiplier": 0.25
+                }
+              ]
+            }
+          ],
+          "frame": 13,
+          "implementation": "wheel-center-lane-projected-equivalent-tire-friction",
+          "phase": "preparation",
+          "physicalContactVerified": false,
+          "schemaVersion": "aw-hil.road-grip-frame/2",
+          "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+          "simulationTime": 0.6500000000000001,
+          "sourceSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+          "worldId": "2"
+        },
+        "roadMu": {
+          "actors": [
+            {
+              "baselineFriction": [
+                1.0,
+                1.0,
+                1.0,
+                1.0
+              ],
+              "instanceId": "ego",
+              "nativeActorId": 101,
+              "readbackFriction": [
+                0.25,
+                0.25,
+                0.25,
+                0.25
+              ],
+              "targetFriction": [
+                0.25,
+                0.25,
+                0.25,
+                0.25
+              ]
+            }
+          ],
+          "method": "equivalent-tire-friction",
+          "requestedMu": 0.4
+        },
+        "runtimeIdentity": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "schemaVersion": "aw-hil.authoring-preparation/1",
+        "simulationTime": 0.6500000000000001,
+        "sourceSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+        "transaction": {
+          "actors": [
+            {
+              "actorId": "ego",
+              "assetId": "car-fixture",
+              "assetSha256": "34c7f5086ab2e62d560fdb70927f6cffe1393342c6d326b843db347c134c4deb",
+              "assetVersion": 1,
+              "blueprintId": "vehicle.tesla.model3",
+              "nativeActorId": 101,
+              "sourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+              "speedMps": 0.0,
+              "vx": 0.0,
+              "vy": -0.0,
+              "vz": 0.0,
+              "x": 8.59,
+              "y": -2.0,
+              "yawDeg": -0.0,
+              "z": 0.5
+            }
+          ],
+          "controllerEvidence": {},
+          "dynamicsReceipts": {
+            "ego": {
+              "beforeMassKg": 1500.0,
+              "beforeParams": {
+                "massKg": 1500.0,
+                "wheels": [
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FR"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RR"
+                  }
+                ]
+              },
+              "blueprintId": "vehicle.tesla.model3",
+              "carlaServerVersion": "1.0.0",
+              "driftDetected": false,
+              "dynamicsSchemaVersion": "aw-hil.native-dynamics/2",
+              "paramsApplied": [
+                "massKg",
+                "wheels.FL.frictionMultiplier",
+                "wheels.FR.frictionMultiplier",
+                "wheels.RL.frictionMultiplier",
+                "wheels.RR.frictionMultiplier"
+              ],
+              "preparationFrames": [
+                {
+                  "frame": 11,
+                  "readbackMassKg": 1600.0,
+                  "simulationTime": 0.55
+                },
+                {
+                  "frame": 12,
+                  "readbackMassKg": 1600.0,
+                  "simulationTime": 0.6000000000000001
+                }
+              ],
+              "readbackMassKg": 1600.0,
+              "readbackParams": {
+                "massKg": 1600.0,
+                "wheels": [
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "FL"
+                  },
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "FR"
+                  },
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "RL"
+                  },
+                  {
+                    "frictionMultiplier": 0.25,
+                    "position": "RR"
+                  }
+                ]
+              },
+              "resourceId": "dyn-fixture",
+              "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+              "resourceVersion": 1,
+              "state": "applied",
+              "targetCarlaVersion": "1.0",
+              "targetMassKg": 1600.0
+            }
+          },
+          "engineVerified": false,
+          "environmentCoverage": {
+            "dateTimeOrIlluminanceApplied": false,
+            "exportOnlyFields": [],
+            "nativeReadbackFields": [
+              "cloudiness",
+              "fog_density",
+              "precipitation",
+              "sun_altitude_angle",
+              "sun_azimuth_angle",
+              "wetness",
+              "wind_intensity"
+            ]
+          },
+          "frame": 13,
+          "placementReadback": {
+            "ego": {
+              "dimensions": {
+                "heightM": 1.5,
+                "lengthM": 4.0,
+                "widthM": 2.0
+              },
+              "matched": true,
+              "observedCarlaPose": {
+                "x": 8.59,
+                "y": -2.0,
+                "yaw": -0.0,
+                "z": 0.5
+              },
+              "requestedCarlaPose": {
+                "x": 8.59,
+                "y": -2.0,
+                "yaw": -0.0,
+                "z": 0.5
+              }
+            }
+          },
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "productionAccepted": false,
+          "readbackTolerances": {
+            "initialSpeedMps": 0.05,
+            "positionM": 0.02,
+            "weather": 0.0001,
+            "yawDeg": 0.1
+          },
+          "roadGripFrame": {
+            "actors": [
+              {
+                "appliedForFrame": 11,
+                "inputClock": {
+                  "frame": 10,
+                  "simulationTime": 0.5
+                },
+                "instanceId": "ego",
+                "nativeActorId": 101,
+                "readbackClock": {
+                  "frame": 13,
+                  "simulationTime": 0.6500000000000001
+                },
+                "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+                "wheels": [
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 9.99,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 9.99,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 9.99,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "FL",
+                    "previousTargetMultiplier": 1.0,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 9.99,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 9.99,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 9.99,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 9.99,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "FR",
+                    "previousTargetMultiplier": 1.0,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 9.99,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 7.1899999999999995,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 7.1899999999999995,
+                      "y": -2.8,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.1899999999999995,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "RL",
+                    "previousTargetMultiplier": 1.0,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.1899999999999995,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  },
+                  {
+                    "baselineMultiplier": 1.0,
+                    "baselineSource": "native-readback",
+                    "centerWorldM": {
+                      "x": 7.1899999999999995,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedCenterWorldM": {
+                      "x": 7.1899999999999995,
+                      "y": -1.2,
+                      "z": 0.85
+                    },
+                    "observedProjection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.1899999999999995,
+                      "sectionId": 0
+                    },
+                    "observedSegmentIndex": 0,
+                    "position": "RR",
+                    "previousTargetMultiplier": 1.0,
+                    "projection": {
+                      "laneId": -1,
+                      "roadId": "1",
+                      "sM": 7.1899999999999995,
+                      "sectionId": 0
+                    },
+                    "readbackMultiplier": 0.25,
+                    "requestedMu": 0.2,
+                    "segmentIndex": 0,
+                    "targetMultiplier": 0.25
+                  }
+                ]
+              }
+            ],
+            "frame": 13,
+            "implementation": "wheel-center-lane-projected-equivalent-tire-friction",
+            "phase": "preparation",
+            "physicalContactVerified": false,
+            "schemaVersion": "aw-hil.road-grip-frame/2",
+            "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+            "simulationTime": 0.6500000000000001,
+            "sourceSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+            "worldId": "2"
+          },
+          "roadMuEquivalence": {
+            "ego": {
+              "contract": "aw-hil.road-grip/1",
+              "implementation": "equivalent-tire-friction-not-native-contact-material",
+              "referenceMu": 0.8,
+              "requestedMu": 0.4,
+              "wheels": [
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "position": "FL",
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "position": "FR",
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "position": "RL",
+                  "targetMultiplier": 0.25
+                },
+                {
+                  "baselineMultiplier": 1.0,
+                  "baselineSource": "native-readback",
+                  "position": "RR",
+                  "targetMultiplier": 0.25
+                }
+              ]
+            }
+          },
+          "schemaVersion": "aw-hil.authoring-preparation/1",
+          "simulationTime": 0.6500000000000001,
+          "visualAssetEquivalenceVerified": false,
+          "weather": {
+            "cloudiness": 0.0,
+            "fog_density": 0.0,
+            "precipitation": 0.0,
+            "sun_altitude_angle": 0.0,
+            "sun_azimuth_angle": 0.0,
+            "wetness": 0.0,
+            "wind_intensity": 0.0
+          }
+        },
+        "world": {
+          "nativeReadback": {
+            "inputSemanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+            "mapName": "SegmentedFixture",
+            "opendriveSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+            "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856"
+          },
+          "opendriveSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+          "worldId": "2"
+        }
+      },
+      "controlPolicy": "external-step",
+      "frame": 13,
+      "runtimeIdentity": {
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": 101,
+          "worldId": "2"
+        }
+      },
+      "simulationTime": 0.6500000000000001,
+      "sourceHandoffs": [
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "stage": "streams-retired"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "stage": "world-loaded"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "stage": "ego-created"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "stage": "sensors-created"
+        }
+      ],
+      "state": "READY"
+    },
+    "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+    "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+    "status": "succeeded"
+  },
+  "plan": {
+    "actorBindings": [
+      {
+        "actorId": "ego",
+        "assetId": "car-fixture",
+        "assetVersion": 1,
+        "dynamicsRef": {
+          "resourceId": "dyn-fixture",
+          "resourceType": "vehicle",
+          "resourceVersion": 1
+        }
+      }
+    ],
+    "assets": [
+      {
+        "assetId": "car-fixture",
+        "assetSha256": "34c7f5086ab2e62d560fdb70927f6cffe1393342c6d326b843db347c134c4deb",
+        "config": {
+          "assetId": "car-fixture",
+          "blueprintId": "vehicle.tesla.model3",
+          "collision": {
+            "center": {
+              "x": 0.0,
+              "y": 0.0,
+              "z": 0.75
+            },
+            "dimensions": {
+              "heightM": 1.5,
+              "lengthM": 4.0,
+              "widthM": 2.0
+            },
+            "shape": "box"
+          },
+          "dimensions": {
+            "heightM": 1.5,
+            "lengthM": 4.0,
+            "widthM": 2.0
+          },
+          "dynamicsProfile": {
+            "resourceId": "dyn-fixture",
+            "resourceType": "vehicle",
+            "resourceVersion": 1
+          },
+          "kind": "vehicle",
+          "license": {
+            "name": "\u4ec5\u9694\u79bb\u6d4b\u8bd5",
+            "reference": "test_authoring_transaction.py"
+          },
+          "name": "\u9694\u79bb\u6d4b\u8bd5\u8f66\u8f86",
+          "physics": [
+            {
+              "effect": "unavailable",
+              "key": "wheelWidthM",
+              "reason": "\u672a\u63a5\u5165",
+              "source": "\u9694\u79bb\u6d4b\u8bd5",
+              "unit": "\u672a\u63a5\u5165"
+            },
+            {
+              "effect": "unavailable",
+              "key": "corneringStiffness",
+              "reason": "\u672a\u63a5\u5165",
+              "source": "\u9694\u79bb\u6d4b\u8bd5",
+              "unit": "\u672a\u63a5\u5165"
+            },
+            {
+              "effect": "unavailable",
+              "key": "springRate",
+              "reason": "\u672a\u63a5\u5165",
+              "source": "\u9694\u79bb\u6d4b\u8bd5",
+              "unit": "\u672a\u63a5\u5165"
+            },
+            {
+              "effect": "unavailable",
+              "key": "suspensionDampingRatio",
+              "reason": "\u672a\u63a5\u5165",
+              "source": "\u9694\u79bb\u6d4b\u8bd5",
+              "unit": "\u672a\u63a5\u5165"
+            }
+          ],
+          "schemaVersion": "aw-hil.actor-asset/1",
+          "source": {
+            "fileName": "fixture.glb",
+            "origin": "\u663e\u5f0f\u6d4b\u8bd5\u5939\u5177",
+            "sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+          },
+          "version": 1
+        },
+        "engineAssetBinding": {
+          "blueprintId": "vehicle.tesla.model3",
+          "evidenceSha256": "9999999999999999999999999999999999999999999999999999999999999999",
+          "reviewState": "approved",
+          "sourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "targetCarlaVersion": "1.0"
+        },
+        "frameDeclaration": {
+          "collision": {
+            "forward": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "left": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "up": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "engineVerified": false,
+          "glb": {
+            "forward": [
+              1.0,
+              0.0,
+              0.0
+            ],
+            "left": [
+              0.0,
+              1.0,
+              0.0
+            ],
+            "origin": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "up": [
+              0.0,
+              0.0,
+              1.0
+            ]
+          },
+          "glbSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "handedness": "right",
+          "schemaVersion": "aw-hil.actor-frame/1",
+          "source": {
+            "method": "manual-review",
+            "reference": "\u9694\u79bb\u6d4b\u8bd5\u5750\u6807\u58f0\u660e\u975e\u771f\u5b9e\u6a21\u578b\u5ba1\u6838"
+          },
+          "unit": "m"
+        },
+        "sourceSha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "version": 1
+      }
+    ],
+    "document": {
+      "actors": [
+        {
+          "assetId": "car-fixture",
+          "assetVersion": 1,
+          "behaviors": [],
+          "blueprintId": "vehicle.tesla.model3",
+          "dynamicsProfile": {
+            "resourceId": "dyn-fixture",
+            "resourceType": "vehicle",
+            "resourceVersion": 1
+          },
+          "id": "ego",
+          "kind": "vehicle",
+          "name": "\u9694\u79bb\u4e3b\u8f66",
+          "pose": {
+            "x": 8.59,
+            "y": 2.0,
+            "yawDeg": 0.0,
+            "z": 0.5
+          },
+          "role": "ego",
+          "route": [],
+          "speedMps": 0.0
+        }
+      ],
+      "coordinateSystem": {
+        "speedUnit": "m/s",
+        "timeUnit": "s",
+        "type": "ENU",
+        "unit": "m",
+        "yawConvention": "ccw-from-east",
+        "yawUnit": "deg"
+      },
+      "durationS": 5.0,
+      "environment": {
+        "nativeWeather": {
+          "parameters": {
+            "cloudiness": 0.0,
+            "fog_density": 0.0,
+            "precipitation": 0.0,
+            "sun_altitude_angle": 0.0,
+            "sun_azimuth_angle": 0.0,
+            "wetness": 0.0,
+            "wind_intensity": 0.0
+          },
+          "source": "\u9694\u79bb\u534f\u8bae\u6d4b\u8bd5\u975e\u6c14\u8c61\u6807\u5b9a",
+          "targetCarlaVersion": "1.0"
+        },
+        "weather": "clear"
+      },
+      "name": "\u9694\u79bb\u4e8b\u52a1\u6d4b\u8bd5",
+      "provenance": {
+        "source": "\u663e\u5f0f\u9694\u79bb\u63a5\u53e3\u5939\u5177\u975e\u4eff\u771f\u8bc1\u636e"
+      },
+      "road": {
+        "fileSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+        "roadMu": 0.4,
+        "schemaVersion": "aw-hil.road-reference/1",
+        "segments": [
+          {
+            "endM": 10.0,
+            "roadId": "1",
+            "roadMu": 0.2,
+            "startM": 0.0
+          }
+        ],
+        "source": "opendrive",
+        "sourceFileId": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a"
+      },
+      "schemaVersion": "aw-hil.scene-document/1"
+    },
+    "documentSha256": "8232192b0d5f9f2c543af7a7fa20438837e17731233e3a10f523a0c9bcd7b7da",
+    "dynamics": [
+      {
+        "config": {
+          "model": "tesla-model3",
+          "nativePhysics": {
+            "blueprintId": "vehicle.tesla.model3",
+            "params": {
+              "massKg": 1600.0
+            },
+            "schemaVersion": "aw-hil.native-dynamics/2",
+            "source": "\u9694\u79bb\u534f\u8bae\u6d4b\u8bd5\u975e\u6807\u5b9a",
+            "targetCarlaVersion": "1.0"
+          }
+        },
+        "configSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+        "resourceId": "dyn-fixture",
+        "resourceVersion": 1
+      }
+    ],
+    "productionAccepted": false,
+    "road": {
+      "bytes": 456,
+      "fileSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+      "roadMu": 0.4,
+      "segments": [
+        {
+          "endM": 10.0,
+          "roadId": "1",
+          "roadMu": 0.2,
+          "startM": 0.0
+        }
+      ],
+      "semanticSha256": "021fdd1206d647568dceb747e23c18f41ae4df4d8c5fd1bcd598704452d05856",
+      "source": "opendrive",
+      "sourceFileId": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a"
+    },
+    "roadMaterialIndex": {
+      "roads": [
+        {
+          "intervals": [
+            {
+              "endM": 10.0,
+              "roadMu": 0.2,
+              "segmentIndex": 0,
+              "startM": 0.0
+            },
+            {
+              "endM": 40.0,
+              "roadMu": 0.4,
+              "segmentIndex": null,
+              "startM": 10.0
+            }
+          ],
+          "laneIds": [
+            -1
+          ],
+          "lengthM": 40.0,
+          "roadId": "1",
+          "sectionId": 0
+        }
+      ],
+      "schemaVersion": "aw-hil.road-material-index/1",
+      "sourceSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a"
+    },
+    "scenarioId": "scene-fixture",
+    "scenarioVersionId": "v-fixture",
+    "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+    "schemaVersion": "aw-hil.authoring-plan/1",
+    "support": {
+      "actions": [
+        "set-speed",
+        "stop"
+      ],
+      "actorKinds": [
+        "vehicle",
+        "pedestrian",
+        "traffic-light",
+        "obstacle"
+      ],
+      "coordinateSystem": "ENU",
+      "dynamicSignals": false,
+      "modes": [
+        "single-ai"
+      ],
+      "roadMuMethod": "wheel-center-lane-projected-equivalent-tire-friction",
+      "roadSources": [
+        "opendrive"
+      ],
+      "segmentedRoadMu": true,
+      "sensorConfiguration": false,
+      "triggers": [
+        "time",
+        "speed",
+        "distance"
+      ],
+      "uniformRoadMu": true,
+      "version": 2
+    }
+  },
+  "sceneSnapshot": {
+    "coordinateSystem": {
+      "origin": {
+        "x": 0,
+        "y": 0,
+        "z": 0
+      },
+      "type": "ENU",
+      "unit": "m",
+      "yawConvention": "ccw-from-east"
+    },
+    "egoVehicle": {
+      "behavior": "idle",
+      "dynamics": {},
+      "id": "ego",
+      "model": "vehicle.tesla.model3",
+      "name": "\u9694\u79bb\u4e3b\u8f66",
+      "pose": {
+        "x": 8.59,
+        "y": 2.0,
+        "yaw": 0.0,
+        "z": 0.5
+      },
+      "role": "ego",
+      "routeId": null,
+      "speedMps": 0.0
+    },
+    "environment": {
+      "roadFriction": 0.4,
+      "weather": "clear"
+    },
+    "events": [],
+    "map": {
+      "mapId": "OpenDRIVE/15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a"
+    },
+    "metadata": {
+      "authoringDocument": {
+        "contract": "aw-hil.scene-document/1",
+        "document": {
+          "actors": [
+            {
+              "assetId": "car-fixture",
+              "assetVersion": 1,
+              "behaviors": [],
+              "blueprintId": "vehicle.tesla.model3",
+              "dynamicsProfile": {
+                "resourceId": "dyn-fixture",
+                "resourceType": "vehicle",
+                "resourceVersion": 1
+              },
+              "id": "ego",
+              "kind": "vehicle",
+              "name": "\u9694\u79bb\u4e3b\u8f66",
+              "pose": {
+                "x": 8.59,
+                "y": 2.0,
+                "yawDeg": 0.0,
+                "z": 0.5
+              },
+              "role": "ego",
+              "route": [],
+              "speedMps": 0.0
+            }
+          ],
+          "coordinateSystem": {
+            "speedUnit": "m/s",
+            "timeUnit": "s",
+            "type": "ENU",
+            "unit": "m",
+            "yawConvention": "ccw-from-east",
+            "yawUnit": "deg"
+          },
+          "durationS": 5.0,
+          "environment": {
+            "nativeWeather": {
+              "parameters": {
+                "cloudiness": 0.0,
+                "fog_density": 0.0,
+                "precipitation": 0.0,
+                "sun_altitude_angle": 0.0,
+                "sun_azimuth_angle": 0.0,
+                "wetness": 0.0,
+                "wind_intensity": 0.0
+              },
+              "source": "\u9694\u79bb\u534f\u8bae\u6d4b\u8bd5\u975e\u6c14\u8c61\u6807\u5b9a",
+              "targetCarlaVersion": "1.0"
+            },
+            "weather": "clear"
+          },
+          "name": "\u9694\u79bb\u4e8b\u52a1\u6d4b\u8bd5",
+          "provenance": {
+            "source": "\u663e\u5f0f\u9694\u79bb\u63a5\u53e3\u5939\u5177\u975e\u4eff\u771f\u8bc1\u636e"
+          },
+          "road": {
+            "fileSha256": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a",
+            "roadMu": 0.4,
+            "schemaVersion": "aw-hil.road-reference/1",
+            "segments": [
+              {
+                "endM": 10.0,
+                "roadId": "1",
+                "roadMu": 0.2,
+                "startM": 0.0
+              }
+            ],
+            "source": "opendrive",
+            "sourceFileId": "15034181c1e9c16db6055873caca7ac836c5d3d710e12f4217da1df05983176a"
+          },
+          "schemaVersion": "aw-hil.scene-document/1"
+        },
+        "sha256": "8232192b0d5f9f2c543af7a7fa20438837e17731233e3a10f523a0c9bcd7b7da"
+      },
+      "name": "\u9694\u79bb\u4e8b\u52a1\u6d4b\u8bd5",
+      "source": "scene-editor-document/1",
+      "tags": [
+        "scene-editor"
+      ]
+    },
+    "obstacles": [],
+    "routes": [],
+    "sceneId": "scene-fixture",
+    "schemaVersion": "1.0",
+    "sensors": [],
+    "traffic": []
+  },
+  "stopCommand": {
+    "action": "stop",
+    "binding": {
+      "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+      "algorithmVersionId": "algorithm-fixture@v1",
+      "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+      "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "scenarioVersionId": "v-fixture",
+      "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+      "sensors": [],
+      "source": {
+        "cameraId": null,
+        "egoId": null,
+        "worldId": "1"
+      }
+    },
+    "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+    "deadlineAt": 1797931446.5085783,
+    "expectedState": "RUNNING",
+    "fence": 1,
+    "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+    "payload": {}
+  },
+  "stopReceipt": {
+    "code": null,
+    "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+    "completedAfterDeadline": false,
+    "leaseConfirmation": {
+      "binding": {
+        "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
+        "algorithmVersionId": "algorithm-fixture@v1",
+        "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "scenarioVersionId": "v-fixture",
+        "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": null,
+          "worldId": "1"
+        }
+      },
+      "cleanupHandoff": {
+        "after": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": null,
+            "worldId": "2"
+          }
+        },
+        "before": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "commandFingerprint": "261f685e1d70d40a50767188d26324389112ba72023bc3488e62bf0fb6b44e36",
+        "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+        "fence": 1,
+        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+        "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+        "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "sha256": "5edc27f44c084dc09081e298639b52941e3fdbd92912226d2be0cfbf9d88891a",
+        "stage": "actors-cleaned"
+      },
+      "fence": 1,
+      "invalidReason": null,
+      "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+      "phase": "STOPPED",
+      "recoveryRequired": false,
+      "remainingMs": 119875.0,
+      "runtimeIdentity": {
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": null,
+          "worldId": "2"
+        }
+      },
+      "sourceHandoffs": [
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "stage": "streams-retired"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "stage": "world-loaded"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "stage": "ego-created"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "stage": "sensors-created"
+        }
+      ]
+    },
+    "replayed": false,
+    "result": {
+      "authoringCleanup": {
+        "actors": [
+          {
+            "absentFrames": [
+              21,
+              22
+            ],
+            "destroyed": true,
+            "instanceId": "ego",
+            "nativeActorId": 101
+          }
+        ],
+        "cleanupConfirmed": true,
+        "dynamicsRestored": true,
+        "environmentRestored": true,
+        "inputReleasePolicy": "same-lease-release",
+        "inputsReleased": false,
+        "planSha256": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "productionAccepted": false,
+        "schemaVersion": "aw-hil.authoring-cleanup/1",
+        "sensorIdsRemoved": [],
+        "settingsRestored": true,
+        "transaction": {
+          "allCustodyCleanupChecks": [
+            {
+              "frame": 21,
+              "inSnapshot": [],
+              "inWorldRegistry": [],
+              "liveActors": []
+            },
+            {
+              "frame": 22,
+              "inSnapshot": [],
+              "inWorldRegistry": [],
+              "liveActors": []
+            }
+          ],
+          "brakeConfirmed": true,
+          "cleanupChecks": [
+            {
+              "frame": 19,
+              "inWorldRegistry": [],
+              "remaining": []
+            },
+            {
+              "frame": 20,
+              "inWorldRegistry": [],
+              "remaining": []
+            }
+          ],
+          "custody": {
+            "actorIds": {
+              "ego": 101
+            },
+            "ownedActorIds": [
+              101
+            ],
+            "sensorIds": [],
+            "transactionPrepared": true,
+            "unknownNativeWrite": false
+          },
+          "destroyedActorIds": [
+            101
+          ],
+          "dynamicsRestored": {
+            "ego": {
+              "beforeMassKg": 1500.0,
+              "beforeParams": {
+                "massKg": 1500.0,
+                "wheels": [
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FR"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RR"
+                  }
+                ]
+              },
+              "blueprintId": "vehicle.tesla.model3",
+              "carlaServerVersion": "1.0.0",
+              "driftDetected": false,
+              "dynamicsSchemaVersion": "aw-hil.native-dynamics/2",
+              "fullPhysicsReadbackMatched": true,
+              "paramsApplied": [
+                "massKg",
+                "wheels.FL.frictionMultiplier",
+                "wheels.FR.frictionMultiplier",
+                "wheels.RL.frictionMultiplier",
+                "wheels.RR.frictionMultiplier"
+              ],
+              "preparationFrames": [
+                {
+                  "frame": 17,
+                  "readbackMassKg": 1500.0,
+                  "simulationTime": 0.8500000000000003
+                },
+                {
+                  "frame": 18,
+                  "readbackMassKg": 1500.0,
+                  "simulationTime": 0.9000000000000004
+                }
+              ],
+              "readbackMassKg": 1500.0,
+              "readbackParams": {
+                "massKg": 1500.0,
+                "wheels": [
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "FR"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RL"
+                  },
+                  {
+                    "frictionMultiplier": 1.0,
+                    "position": "RR"
+                  }
+                ]
+              },
+              "resourceId": "dyn-fixture",
+              "resourceSha256": "b8b2b20c9384453ece8ce484163397bb34983706dff91a1112e291f842e57205",
+              "resourceVersion": 1,
+              "state": "restored",
+              "targetCarlaVersion": "1.0",
+              "targetMassKg": 1600.0
+            }
+          },
+          "errors": [],
+          "frame": 22,
+          "partialPreparation": false,
+          "restored": true,
+          "simulationTime": 1.1000000000000005,
+          "unknownNativeWrite": false,
+          "weatherRestored": true
+        }
+      },
+      "cleanupHandoff": {
+        "after": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": null,
+            "worldId": "2"
+          }
+        },
+        "before": {
+          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "sensors": [],
+          "source": {
+            "cameraId": null,
+            "egoId": 101,
+            "worldId": "2"
+          }
+        },
+        "commandFingerprint": "261f685e1d70d40a50767188d26324389112ba72023bc3488e62bf0fb6b44e36",
+        "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+        "fence": 1,
+        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+        "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+        "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "sha256": "5edc27f44c084dc09081e298639b52941e3fdbd92912226d2be0cfbf9d88891a",
+        "stage": "actors-cleaned"
+      },
+      "controlPolicy": "external-step",
+      "frame": 15,
+      "runtimeIdentity": {
+        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "sensors": [],
+        "source": {
+          "cameraId": null,
+          "egoId": null,
+          "worldId": "2"
+        }
+      },
+      "simulationTime": 0.7500000000000002,
+      "sourceHandoffs": [
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "stage": "streams-retired"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "1"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "stage": "world-loaded"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": null,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "stage": "ego-created"
+        },
+        {
+          "after": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "before": {
+            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "sensors": [],
+            "source": {
+              "cameraId": null,
+              "egoId": 101,
+              "worldId": "2"
+            }
+          },
+          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
+          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "fence": 1,
+          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
+          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "stage": "sensors-created"
+        }
+      ],
+      "state": "STOPPED"
+    },
+    "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
+    "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+    "status": "succeeded"
+  }
+}

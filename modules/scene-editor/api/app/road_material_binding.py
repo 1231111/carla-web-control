@@ -3,7 +3,7 @@ from hashlib import sha256
 import math
 from xml.parsers import expat
 
-def verify_road_material(raw,reference):
+def _road_material_data(raw,reference):
     def require(ok,message):
         if not ok:raise ValueError(message)
     require(type(raw) is bytes and 0<len(raw)<=2*1024*1024,'道路原件为空或超过2MiB')
@@ -33,7 +33,7 @@ def verify_road_material(raw,reference):
         elif tag=='lane' and road is not None:
             require(len(stack)==6 and stack[:4]==['OpenDRIVE','road','lanes','laneSection']
                     and stack[-2] in ('left','center','right'),'车道结构无效')
-            lane={'driving':attrs.get('type')=='driving','materials':[]}
+            lane={'driving':attrs.get('type')=='driving','materials':[],'id':attrs.get('id')}
             if lane['driving']:road['lanes'].append(lane)
         elif tag=='material' and lane is not None and lane['driving']:
             require(stack[-2]=='lane','材料未绑定车道')
@@ -51,6 +51,8 @@ def verify_road_material(raw,reference):
     except (expat.ExpatError,LookupError) as exc:raise ValueError('道路原件XML无效') from exc
     require(roads and len(roads)<=512 and sum(r['length'] for r in roads.values())<=100_000,'道路集合或总长无效')
     require(any(r['lanes'] for r in roads.values()) and all(r['geometries'] and r['sections'] for r in roads.values()),'道路缺少真实几何、车道分段或可行驶车道')
+    for road in roads.values():
+        require(len(road['lanes']) <= 64, '道路材料索引的可行驶车道数超过64条上限')
     parts={}
     for segment in segments:
         require(type(segment)is dict and set(segment)=={'roadId','startM','endM','roadMu'},'道路分段字段不完整')
@@ -64,4 +66,43 @@ def verify_road_material(raw,reference):
             expected[segment['startM']]=segment['roadMu']
             if segment['endM']<road['length']:expected[segment['endM']]=base
         for lane in road['lanes']:require(lane['materials']==list(expected.items()),'道路原件实际摩擦与场景引用不一致')
+    return digest,roads,parts
+
+def verify_road_material(raw,reference):
+    digest,roads,_parts=_road_material_data(raw,reference)
     return {'sha256':digest,'roads':len(roads),'materialVerified':True}
+
+def build_road_material_index(raw,reference):
+    """Derive a bounded immutable projection from the same verified original.
+
+    Road-level intervals apply to all driving lanes of the single supported
+    lane section. This says nothing about native contact materials or forces.
+    No file, persistent index or second road store is created here.
+    """
+    digest,roads,parts=_road_material_data(raw,reference)
+    output=[]
+    for rid,road in sorted(roads.items()):
+        if not rid.isascii() or not rid.isdecimal() or str(int(rid))!=rid or not 0<=int(rid)<=2147483647:
+            raise ValueError('道路材料索引需要规范非负整数的道路编号')
+        lane_ids=[]
+        for lane in road['lanes']:
+            try:
+                value=int(lane['id'])
+                if str(value)!=lane['id'] or value==0 or abs(value)>2147483647 or value in lane_ids:
+                    raise ValueError()
+            except (TypeError,ValueError,OverflowError):
+                raise ValueError('道路材料索引需要唯一非零规范整数的可行驶车道编号') from None
+            lane_ids.append(value)
+        if len(lane_ids)>64:raise ValueError('道路材料索引的可行驶车道数超过64条上限')
+        boundaries={0.,road['length']}
+        for segment in parts.get(rid,[]):boundaries.update((segment['startM'],segment['endM']))
+        stations=sorted(boundaries);intervals=[]
+        for start,end in zip(stations,stations[1:]):
+            found=[(index,segment) for index,segment in enumerate(reference.get('segments',[]))
+                   if segment['roadId']==rid and segment['startM']<=start<segment['endM']]
+            if len(found)>1:raise ValueError('道路材料索引分段重叠')
+            index,mu=(found[0][0],found[0][1]['roadMu']) if found else (None,reference['roadMu'])
+            intervals.append({'startM':start,'endM':end,'roadMu':mu,'segmentIndex':index})
+        output.append({'roadId':rid,'lengthM':road['length'],'sectionId':0,
+                       'laneIds':sorted(lane_ids),'intervals':intervals})
+    return {'schemaVersion':'aw-hil.road-material-index/1','sourceSha256':digest,'roads':output}

@@ -177,10 +177,11 @@ class GatewayExecutionAdapter:
                 candidate = (binding.get("preparationSource") if state.get("lease") is not None
                              else await self.client.preparation_source())
                 expected = binding["gateway"]
+                support_key = "segmentedAuthoringSupport2" if authoring["document"]["road"].get("segments") else "support"
                 if (not isinstance(candidate, dict) or not candidate["worldConnected"] or any(candidate[key] != expected[key]
                         for key in ("gatewayId", "source", "sensors"))
                         or candidate["capabilities"]["authoringPreparation"] is not True
-                        or candidate["capabilities"]["support"] != SUPPORT
+                        or candidate["capabilities"].get(support_key) != authoring["support"]
                         or candidate["capabilities"].get(capability) is not True):
                     _fail("制作准备源、支持域或原始租约锚点已变化")
                 return candidate
@@ -473,7 +474,8 @@ class GatewayExecutionAdapter:
                                 or abs(result["simulationTime"] - previous["simulationTime"] - .05) > 1e-6):
                             raise ValueError("authoring clock gap")
                         validate_frame(plan, preparation, result.get("authoringFrame"), frame=result["frame"],
-                            seconds=result["simulationTime"], step=(state.get("authoringFrame") or {}).get("step", 0) + 1)
+                            seconds=result["simulationTime"], step=(state.get("authoringFrame") or {}).get("step", 0) + 1,
+                            previous_grip=(state.get("authoringFrame") or {}).get("roadGripFrame") or preparation.get("roadGripFrame"))
                     elif "authoringFrame" in result:
                         raise ValueError("unexpected authoring frame on a lifecycle-only action")
             allowed = ({"authoringPreparation"} if action == "initialize" else {"authoringCleanup"} if action == "stop"

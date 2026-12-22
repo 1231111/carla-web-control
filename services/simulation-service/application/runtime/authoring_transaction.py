@@ -17,6 +17,7 @@ from .native_dynamics import NativeDynamics, prepare_fleet_dynamics, validate_pa
 from .native_scene import WEATHER_FIELDS, WEATHER_REQUIRED
 from .physics_fields import native_value
 from .road_grip import REFERENCE_MU, equivalent_multiplier
+from .segmented_road_grip import SegmentedRoadGrip, POSITIONS, clock as grip_clock
 
 EPS = 1e-6  # Existing numeric representation guard, not a placement tolerance.
 WHEELS = ("FL", "FR", "RL", "RR")
@@ -74,6 +75,16 @@ def _signature_same(actual, expected):
     return type(actual) is type(expected) and actual==expected
 
 
+def _restorable_physics_signature(physics):
+    signature = _native_signature(physics)
+    # These are native world observations, not restorable physics settings.
+    # Wheel identity/order is checked separately by NativeDynamics._read_wheels.
+    for wheel in signature.get("wheels", []):
+        for field in ("location", "position", "wheel_index"):
+            wheel.pop(field, None)
+    return signature
+
+
 def role_name(plan, actor_id):
     return "aw-hil-authoring-" + hashlib.sha256((plan_hash(plan) + ":" + actor_id).encode()).hexdigest()[:24]
 
@@ -129,6 +140,9 @@ class AuthoringTransaction:
         self._route_complete = set()
         self._fired = set()
         self._target_speeds = {row["id"]: row["speedMps"] for row in self.doc["actors"]}
+        self.segmented_grip = (SegmentedRoadGrip(self.plan, world, carla, self._check, self.family)
+                               if self.doc["road"].get("segments") else None)
+        self._grip_inputs, self._grip_bases = {}, {}
         self._validate_supported()
 
     def custody(self):
@@ -140,8 +154,6 @@ class AuthoringTransaction:
                 "cleanupAttempted":self._closed is not None}
 
     def _validate_supported(self):
-        if self.doc["road"].get("segments"):
-            _fail("authoring_segmented_mu_unsupported", "分段路面μ尚未接入正式执行")
         if self.doc.get("sensors"):
             _fail("authoring_sensor_edit_unsupported", "本事务不修改传感器配置")
         weather = self.doc["environment"].get("nativeWeather")
@@ -315,29 +327,38 @@ class AuthoringTransaction:
         original = prepare_fleet_dynamics(row, actor, spec["blueprintId"], self.native_version)
         params = deepcopy(original.params)
         physics = actor.get_physics_control()
-        self._physics_original[aid] = _native_signature(physics)
+        self._physics_original[aid] = _restorable_physics_signature(physics)
         wheels = list(physics.wheels)
         if len(wheels) != 4:
             _fail("authoring_wheel_count", "均匀μ等效要求四轮原生物理回读")
         supplied = {entry["position"]: entry for entry in params.get("wheels", [])}
         combined, evidence = [], []
         mu = self.doc["road"]["roadMu"]
+        projected = self.segmented_grip.sample(actor, self.world.get_snapshot(), physics=physics) if self.segmented_grip else None
+        bases = []
         for position, wheel in zip(WHEELS, wheels):
             native_base = native_value(wheel, "friction_force_multiplier")
             entry = deepcopy(supplied.get(position, {"position": position}))
             base = entry.get("frictionMultiplier", native_base)
             if not _finite(base):
                 _fail("authoring_mu_baseline_missing", "缺少真实轮胎摩擦倍率基线")
-            derived = base * mu / REFERENCE_MU
+            effective_mu = projected["wheels"][WHEELS.index(position)]["requestedMu"] if projected else mu
+            possible_mu = [mu, *(part["roadMu"] for part in self.doc["road"].get("segments", []))]
+            if self.segmented_grip and any(not 0 <= base * value / REFERENCE_MU <= 10 for value in possible_mu):
+                _fail("authoring_mu_native_range", "任一权威区间的派生倍率越界，未开始该车物理修改")
+            derived = base * effective_mu / REFERENCE_MU
             if not _finite(derived) or not 0 <= derived <= 10:
                 _fail("authoring_mu_native_range", "路面μ等效倍率超出原生范围，不能用静默限幅冒充线性等效")
-            target = equivalent_multiplier(base, mu)
+            target = equivalent_multiplier(base, effective_mu)
             if target != derived:
                 _fail("authoring_mu_native_range","路面μ等效倍率超出原生范围，不能用静默限幅冒充线性等效")
             entry["frictionMultiplier"] = target
             combined.append(entry)
             evidence.append({"position": position, "baselineMultiplier": base, "targetMultiplier": target,
                              "baselineSource": "frozen-dynamics" if "frictionMultiplier" in supplied.get(position, {}) else "native-readback"})
+            if projected:
+                bases.append({"baselineMultiplier": base, "baselineSource": evidence[-1]["baselineSource"]})
+                projected["wheels"][WHEELS.index(position)]["previousTargetMultiplier"] = float(native_base)
         params["wheels"] = combined
         transaction = NativeDynamics(row, original.before, validate_params(params), spec["blueprintId"],
                                      target_carla_version=original.target_carla_version,
@@ -353,6 +374,59 @@ class AuthoringTransaction:
                 self._unknown_write=False
             raise
         self._unknown_write = False
+        if projected:
+            self._grip_inputs[aid], self._grip_bases[aid] = projected, bases
+
+    def _prepare_grip_step(self, snapshot):
+        """Only a business input frame may change segmented tyre targets."""
+        inputs = {}
+        for aid, transaction in self.dynamics.items():
+            sample = self.segmented_grip.sample(self._actor(aid), snapshot)
+            previous = [wheel["frictionMultiplier"] for wheel in transaction.expected["wheels"]]
+            targets = []
+            for index, row in enumerate(sample["wheels"]):
+                target = self._grip_bases[aid][index]["baselineMultiplier"] * row["requestedMu"] / REFERENCE_MU
+                if not _finite(target) or not 0 <= target <= 10:
+                    _fail("authoring_mu_native_range", "分段派生倍率越界，禁止限幅")
+                row["previousTargetMultiplier"] = previous[index]
+                targets.append(target)
+            self._unknown_write = True
+            try:
+                transaction.update_wheel_friction(self._actor(aid), targets, self._check)
+            except BaseException:
+                if getattr(transaction, "friction_update_attempted", True) is False:
+                    self._unknown_write = False
+                raise
+            self._unknown_write = False
+            inputs[aid] = sample
+        self._grip_inputs = inputs
+
+    def _grip_frame(self, snapshot, phase):
+        rows = []
+        observed_clock = grip_clock(snapshot)
+        for aid, transaction in self.dynamics.items():
+            transaction.verify(self._actor(aid))
+            observed = self.segmented_grip.sample(self._actor(aid), snapshot)
+            original = self._grip_inputs[aid]
+            physics = self._actor(aid).get_physics_control()
+            if grip_clock(self.world.get_snapshot()) != observed_clock:
+                _fail("authoring_grip_clock", "读取原生倍率期间世界被其他写者推进")
+            wheels = []
+            for index, (before, after, native) in enumerate(zip(original["wheels"], observed["wheels"], physics.wheels)):
+                if phase == "preparation" and before["requestedMu"] != after["requestedMu"]:
+                    _fail("authoring_grip_preparation_boundary", "准备期间跨过不同μ区间，禁止盲目重新准备")
+                target = self._grip_bases[aid][index]["baselineMultiplier"] * before["requestedMu"] / REFERENCE_MU
+                actual = native_value(native, "friction_force_multiplier")
+                if not _finite(actual) or not _same(actual, target):
+                    _fail("authoring_mu_readback_mismatch", "同一确认帧原生轮胎倍率与输入区间目标不符")
+                wheels.append({**deepcopy(before), **deepcopy(self._grip_bases[aid][index]),
+                    "targetMultiplier": target, "readbackMultiplier": float(actual),
+                    "observedCenterWorldM": after["centerWorldM"], "observedProjection": after["projection"],
+                    "observedSegmentIndex": after["segmentIndex"]})
+            rows.append({"instanceId": aid, "nativeActorId": self.actors[aid].id,
+                "resourceSha256": transaction.resource["resourceSha256"], "inputClock": original["inputClock"],
+                "appliedForFrame": original["inputClock"]["frame"] + 1, "readbackClock": observed_clock, "wheels": wheels})
+        return self.segmented_grip.envelope(snapshot, rows, phase=phase)
 
     def prepare(self, ego=None, *, tick=None):
         if self._attempted or self._closed is not None:
@@ -434,6 +508,7 @@ class AuthoringTransaction:
                 if abs(_state(snapshot, actor.id)["speedMps"]-self.specs[aid]["speedMps"])>AUTHORING_TOLERANCES["initialSpeedMps"]:
                     _fail("authoring_initial_speed_mismatch", "原生初速度回读与冻结场景不一致：" + aid)
             self._origin = self._time
+            grip_evidence = self._grip_frame(snapshot, "preparation") if self.segmented_grip else None
             self._ready = True
             return {"schemaVersion": "aw-hil.authoring-preparation/1", "planHash": self.plan_sha,
                     "frame": self._frame, "simulationTime": self._time, "actors": self._actor_rows(snapshot),
@@ -446,7 +521,8 @@ class AuthoringTransaction:
                     "readbackTolerances":deepcopy(AUTHORING_TOLERANCES),
                     "controllerEvidence":{aid:controller.evidence() for aid,controller in self.controllers.items()
                                           if callable(getattr(controller,"evidence",None)) and isinstance(controller.evidence(),dict)},
-                    "visualAssetEquivalenceVerified": False, "productionAccepted": False}
+                    "visualAssetEquivalenceVerified": False, "productionAccepted": False,
+                    **({"roadGripFrame": grip_evidence} if grip_evidence is not None else {})}
         except BaseException as error:
             self._failed = True
             try:
@@ -519,10 +595,12 @@ class AuthoringTransaction:
             _fail("authoring_frame_changed", "动作必须绑定上一次确认的唯一帧")
         self._check()
         self._verify_weather()
+        if self.segmented_grip:
+            self._prepare_grip_step(snapshot)
         states = {aid: _state(snapshot, actor.id) for aid,actor in self.actors.items()}
         controls = []
         for aid,spec in self.specs.items():
-            if aid in self.dynamics:
+            if aid in self.dynamics and not self.segmented_grip:
                 self.dynamics[aid].verify(self._actor(aid))
             if spec["role"] == "ego" or spec["role"] == "static":
                 continue
@@ -575,7 +653,7 @@ class AuthoringTransaction:
         self._pending = None
         return {"frame":frame,"simulationTime":elapsed,"step":self._step,
                 "actors":self._actor_rows(snapshot),"triggeredActions":[{"actorId":aid,"index":i} for aid,i in sorted(self._fired)],
-                "productionAccepted":False}
+                "productionAccepted":False, **({"roadGripFrame": self._grip_frame(snapshot, "step")} if self.segmented_grip else {})}
 
     def observe(self,snapshot):
         try:
@@ -614,7 +692,7 @@ class AuthoringTransaction:
                 try:
                     self._unknown_write=True
                     result["dynamicsRestored"][aid] = transaction.restore(self._actor(aid),self._check,lambda:self._physics_advance(tick),rollback=not self._ready)
-                    if not _signature_same(_native_signature(self._actor(aid).get_physics_control()),self._physics_original[aid]):
+                    if not _signature_same(_restorable_physics_signature(self._actor(aid).get_physics_control()),self._physics_original[aid]):
                         _fail("authoring_full_physics_restore_mismatch", "完整原生物理对象恢复回读不一致")
                     result["dynamicsRestored"][aid]["fullPhysicsReadbackMatched"]=True
                     self._unknown_write=False

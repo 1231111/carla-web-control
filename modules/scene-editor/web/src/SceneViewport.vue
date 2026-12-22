@@ -34,7 +34,7 @@ function cancel() { viewport?.cancel() }
 function focus(ids: readonly string[] = props.selectedIds) { viewport?.focus(ids) }
 function fit() { viewport?.fit() }
 function diagnostics() { return viewport?.diagnostics() }
-function report(message: string) { failure.value = message; if (message) emit('error', message) }
+function report(message: string) { failure.value = message; emit('error', message) }
 function choose(tool: ViewMode) {
   mode.value = tool
   viewport?.setMode(tool, !!props.readonly)

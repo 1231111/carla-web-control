@@ -1,0 +1,54 @@
+{
+  "cases": [
+    {
+      "error": "\u8f66\u8f6e\u79bb\u5f00\u53ef\u590d\u8bfb\u7684\u975e\u8def\u53e3\u884c\u9a76\u8f66\u9053\uff0c\u7981\u6b62\u6700\u8fd1\u8f66\u9053\u5438\u9644",
+      "name": "offroad",
+      "physicsWrites": [
+        [
+          "physics",
+          7
+        ]
+      ],
+      "productionAccepted": false,
+      "status": "ExecutionError"
+    },
+    {
+      "error": "\u8f66\u8f6e\u79bb\u5f00\u53ef\u590d\u8bfb\u7684\u975e\u8def\u53e3\u884c\u9a76\u8f66\u9053\uff0c\u7981\u6b62\u6700\u8fd1\u8f66\u9053\u5438\u9644",
+      "name": "junction",
+      "physicsWrites": [
+        [
+          "physics",
+          7
+        ]
+      ],
+      "productionAccepted": false,
+      "status": "ExecutionError"
+    },
+    {
+      "error": "\u9010\u8f6e\u5b9a\u4f4d\u671f\u95f4\u4e16\u754c\u88ab\u5176\u4ed6\u5199\u8005\u63a8\u8fdb",
+      "name": "foreign-tick",
+      "physicsWrites": [
+        [
+          "physics",
+          7
+        ]
+      ],
+      "productionAccepted": false,
+      "status": "ExecutionError"
+    },
+    {
+      "error": "Vehicle dynamics drift or unavailable readback. Stop the Run",
+      "name": "dynamics-drift",
+      "productionAccepted": false,
+      "status": "ExecutionNotApplied"
+    },
+    {
+      "custodyRetained": true,
+      "error": "isolated unknown physics write",
+      "name": "unknown-physics-write",
+      "productionAccepted": false,
+      "status": "RuntimeError"
+    }
+  ],
+  "productionAccepted": false
+}

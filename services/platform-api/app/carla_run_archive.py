@@ -115,12 +115,13 @@ def _verify_authoring_terminal(snapshot, header, evidence):
     return plan
 
 
-def _verify_authoring_frame(snapshot, header, row, clock):
+def _verify_authoring_frame(snapshot, header, row, clock, previous_grip=None):
     plan = (((snapshot or {}).get("components") or {}).get("execution", {}).get("value") or {}).get("authoringPlan")
     if plan is not None:
         from .authoring_execution import validate_frame as validate_authoring_frame
         validate_authoring_frame(plan, header["authoringEvidence"]["authoringPreparation"], row.get("authoringFrame"),
-            frame=clock["frame"], seconds=clock["simulationTime"], step=clock["frame"] - header["start"]["frame"])
+            frame=clock["frame"], seconds=clock["simulationTime"], step=clock["frame"] - header["start"]["frame"],
+            previous_grip=previous_grip)
     elif "authoringFrame" in row:
         raise ValueError("unbound authoring frame in replay")
 
@@ -348,6 +349,7 @@ class CarlaRunArchive:
             self.header["trafficPreparation"] = copy.deepcopy(start_result["trafficPreparation"])
         self.traffic_plan = _validate_traffic_header(self.snapshot, self.header)
         self.authoring_plan = ((self.snapshot or {}).get("components", {}).get("execution", {}).get("value") or {}).get("authoringPlan")
+        self.last_authoring_grip = ((self.header.get("authoringEvidence") or {}).get("authoringPreparation") or {}).get("roadGripFrame")
         if is_sensor_rest(binding["algorithm"].get("snapshot")):
             self.header["sensorAlgorithmKinds"] = list(binding["algorithm"]["snapshot"]["params"]["sensors"])
         if valid_collision_sensor_id(start_result.get("collisionSensorId")):
@@ -453,7 +455,8 @@ class CarlaRunArchive:
             from .authoring_execution import validate_frame as validate_authoring_frame
             validate_authoring_frame(self.authoring_plan, self.header["authoringEvidence"]["authoringPreparation"],
                 result.get("authoringFrame"), frame=last_step["frame"], seconds=last_step["simulationTime"],
-                step=last_step["frame"] - self.header["start"]["frame"])
+                step=last_step["frame"] - self.header["start"]["frame"], previous_grip=self.last_authoring_grip)
+            self.last_authoring_grip = result["authoringFrame"].get("roadGripFrame")
         elif "authoringFrame" in result:
             raise ValueError("unbound native authoring frame")
         if value is None:
@@ -658,6 +661,7 @@ def _verify_existing_archive(archive, header, end):
     start = header["start"]
     expected = end["frame"] - start["frame"]
     previous = start
+    previous_grip = ((header.get("authoringEvidence") or {}).get("authoringPreparation") or {}).get("roadGripFrame")
     evidence = {}
     coverage = {"primingFrames": 0, "appliedFrames": 0, "safeStopFrames": 0, "missingFrames": expected}
     # A partial replay can be valid, but neither gaps nor omitted decisions may be hidden.
@@ -672,7 +676,9 @@ def _verify_existing_archive(archive, header, end):
         entry = {"recordedFrame": measurement, "commandId": _uuid(row["commandId"])}
         if "trafficFrame" in row:
             entry["trafficFrame"] = row["trafficFrame"]
-        _verify_authoring_frame(archive.get("simulationSnapshot"), header, row, clock)
+        _verify_authoring_frame(archive.get("simulationSnapshot"), header, row, clock,
+            previous_grip if clock["frame"] == previous["frame"] + 1 else None)
+        previous_grip = (row.get("authoringFrame") or {}).get("roadGripFrame")
         if "authoringFrame" in row:
             entry["authoringFrame"] = row["authoringFrame"]
         if "algorithmStep" in row:
@@ -870,6 +876,7 @@ def _publish(store, directory: Path):
         if len(frame_paths) > MAX_FRAMES:
             raise ValueError("CARLA journal exceeded the number of allowed frames")
         frames, unrenderable, previous = [], [], start
+        previous_grip = ((header.get("authoringEvidence") or {}).get("authoringPreparation") or {}).get("roadGripFrame")
         clocks = {}
         collision_frames = {event["frame"] for event in collision_summary["events"]} if collision_summary else set()
         control_frames = 0
@@ -886,7 +893,9 @@ def _publish(store, directory: Path):
                                    start["frame"] - header["trafficPreparation"]["frame"])
                 elif "trafficFrame" in row:
                     raise ValueError("traffic frame outside the frozen plan")
-                _verify_authoring_frame(snapshot, header, row, clock)
+                _verify_authoring_frame(snapshot, header, row, clock,
+                    previous_grip if clock["frame"] == previous["frame"] + 1 else None)
+                previous_grip = (row.get("authoringFrame") or {}).get("roadGripFrame")
                 _uuid(row["commandId"])
                 if (clock["frame"] <= previous["frame"] or clock["frame"] > end["frame"]
                         or clock["simulationTime"] <= previous["simulationTime"]

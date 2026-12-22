@@ -38,7 +38,7 @@ def publish(check=False):
                         "platformFile": target,
                         "publishedSha256": hashlib.sha256(published).hexdigest()}
     runtime_rows = {}
-    for source in ("schemas.py", "asset_frames.py", "authoring_run_contract.py"):
+    for source in ("schemas.py", "asset_frames.py", "road_material_binding.py", "authoring_run_contract.py"):
         target = FILES[source]
         published = (ROOT / "services/platform-api/app" / target).read_bytes()
         destination = ROOT / "services/simulation-service/application/runtime" / target

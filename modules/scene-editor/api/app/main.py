@@ -201,4 +201,6 @@ async def generate_road(request: Request):
     return Response(content=result["xodr"], media_type="application/xml",
         headers={"Content-Disposition": 'attachment; filename="road.xodr"',
                  "X-Road-Template": road_templates.ROAD_CONTRACT,
+                 "X-Road-Validation-Level": result["validationLevel"],
+                 "X-Road-Standard-Passed": str(result["standardValidation"]["passed"]).lower(),
                  "X-Road-Sha256": result["sha256"]})

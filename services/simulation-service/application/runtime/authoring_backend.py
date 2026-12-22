@@ -11,8 +11,9 @@ from hashlib import sha256
 import math
 import threading
 
-from .authoring_run_contract_v1 import (AUTHORING_SUPPORT, canonical_plan, plan_hash,
+from .authoring_run_contract_v1 import (AUTHORING_SUPPORT, SEGMENTED_AUTHORING_SUPPORT, canonical_plan, plan_hash,
                                       validate_authoring_plan)
+from .authoring_road_material_binding import build_road_material_index
 from .authoring_transaction import AuthoringTransaction, role_name
 from .actor_scheduler import ActorScheduler
 from .execution_kernel import ExecutionError, ExecutionNotApplied, _identity
@@ -46,6 +47,8 @@ def _receipt_budget(plan):
     predicted=16*1024
     for actor in plan["document"]["actors"]:
         predicted+=12288 if actor["kind"]=="vehicle" else 4096
+        if plan["document"]["road"].get("segments") and actor["kind"] == "vehicle":
+            predicted+=8192  # complete outer + retained transaction per-wheel proofs
         reference=actor.get("dynamicsProfile")
         if reference:
             predicted+=4*len(canonical_plan(params[(reference["resourceId"],reference["resourceVersion"])]))
@@ -137,7 +140,8 @@ class AuthoringBackend:
                   "map": {"name": native_map.name, "opendriveSha256": sha256(raw).hexdigest()},
                   "inventorySha256": plan_hash(inventory), "ownedStreamIds": sorted(actor.id for actor in streams),
                   "capabilities": {"authoringPreparation": True, "runLifecycle": True,
-                                   "synchronousStep": True, "pause": True, "support": deepcopy(AUTHORING_SUPPORT)}}
+                                   "synchronousStep": True, "pause": True, "support": deepcopy(AUTHORING_SUPPORT),
+                                   "segmentedAuthoringSupport2": deepcopy(SEGMENTED_AUTHORING_SUPPORT)}}
         result["evidenceSha256"] = plan_hash(result)
         with self._cache_lock:
             self._cache = deepcopy(result)
@@ -177,6 +181,9 @@ class AuthoringBackend:
         inputs = guard.read_authoring_inputs()
         plan = validate_authoring_plan(inputs["plan"])
         _receipt_budget(plan)
+        if plan["document"]["road"].get("segments"):
+            if build_road_material_index(inputs["road"], plan["document"]["road"]) != plan["roadMaterialIndex"]:
+                raise ExecutionNotApplied("authoring_material_index_mismatch", "道路原件独立派生索引与冻结制作计划不符")
         if (plan_hash(plan) != binding["authoringPlanHash"] or plan["sceneSnapshotHash"] != binding["sceneSnapshotHash"]
                 or inputs["roadSha256"] != plan["road"]["fileSha256"]
                 or sha256(inputs["road"]).hexdigest() != plan["road"]["fileSha256"]):
@@ -379,7 +386,7 @@ class AuthoringBackend:
                         ("environment", requested, raw["weather"]),
                         ("roadMu",[row["targetFriction"] for row in mu_rows],[row["readbackFriction"] for row in mu_rows]))],
                 "cleanupPolicy": "owned-actors-and-restore-native/v1", "transaction": raw,
-                "productionAccepted": False}
+                "productionAccepted": False, **({"roadGripFrame": deepcopy(raw["roadGripFrame"])} if "roadGripFrame" in raw else {})}
 
     def _cleanup_clock(self,active,check):
         from .carla_runtime_provider import _settings_equal

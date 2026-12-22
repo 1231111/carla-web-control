@@ -441,3 +441,8 @@
 | DEP-02正式验证器交付 | 已通 | 源码/运行包各主仓外verify/help/15协议用例，verifier-release-final-outside.json |
 | 道路/编排/建模/资产/前端产品化 | 阶段4–6继续 | 保留当前未支持域，不用准备协议替身冒充功能全部完成 |
 | 现场8010/受信入口、DEP-03未定义项 | 未部署/未验 | 阶段7，入口形态待真正决策；不编造DEP-03标准 |
+
+| V1.2.68阶段4道路/编排 | 软件已通 | 道路/兼容/进程198、材料index146、离线esmini7/7；stage4-formal-road-editor.md；真机接触/物理/灯控未验 |
+| 分段μsupport2 | 软件链已通 | runtime95、platform126、published replay/negative JSON；等效轮胎倍率，不是接触材料证明 |
+| 画布拖拽/路线/触发/撤销重做/保存回读 | 已通 | Web443、browser-100-actors.json、真实隔离HTTP浏览器截图；缺模型/unknown安全门禁保留 |
+| 100Actor性能 | 已测，非生产结论 | 前台46–56FPS，3840×2160缓冲、13.2M三角形；低初始样本保留，未降画质 |

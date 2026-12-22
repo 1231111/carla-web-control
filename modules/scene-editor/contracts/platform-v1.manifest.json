@@ -18,14 +18,14 @@
       "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
     },
     "road_material_binding.py": {
-      "sourceSha256": "b3593a085642609db1c59872236b0dbdef326c12276486b7eeddb99615f1ed38",
+      "sourceSha256": "5a1b6780a24012f988f80b6c7bfec37c89e630d447bf541f7c4cc31c92954fb3",
       "platformFile": "authoring_road_material_binding.py",
-      "publishedSha256": "d028242a2ea66cb0002ad60d4c46b884a396293f9b1c5eb9bcc5078db1f25921"
+      "publishedSha256": "e19a888f5a138f2515c27edfb541d95eb9fffd8422d6553ec3e697aec9a7a9b5"
     },
     "authoring_run_contract.py": {
-      "sourceSha256": "2741e4541b38bb96a7c2b6e5fda9c1d869ae9fe32b21bcd0e3e4374dbb074e5a",
+      "sourceSha256": "49284e0fac855ecdd637ef8eaa8529739b8623fcc936b2592a125c4a6fe390e4",
       "platformFile": "authoring_run_contract_v1.py",
-      "publishedSha256": "eb2c07aa027813c84276b65ec53151d9cbfbf2ffb487435fba9eee0e39e2df8a"
+      "publishedSha256": "de8b964f425166f45968619c688203f04621f01d6a4785a43fdc55705b7e0ee9"
     }
   },
   "runtimeFiles": {
@@ -37,9 +37,13 @@
       "runtimeFile": "actor_asset_frames.py",
       "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
     },
+    "road_material_binding.py": {
+      "runtimeFile": "authoring_road_material_binding.py",
+      "publishedSha256": "e19a888f5a138f2515c27edfb541d95eb9fffd8422d6553ec3e697aec9a7a9b5"
+    },
     "authoring_run_contract.py": {
       "runtimeFile": "authoring_run_contract_v1.py",
-      "publishedSha256": "eb2c07aa027813c84276b65ec53151d9cbfbf2ffb487435fba9eee0e39e2df8a"
+      "publishedSha256": "de8b964f425166f45968619c688203f04621f01d6a4785a43fdc55705b7e0ee9"
     }
   }
 }

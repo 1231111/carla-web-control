@@ -65,7 +65,7 @@ def test_pipeline_export_validate_execute_not_configured(monkeypatch):
     assert road["pipeline"] == "aw-hil.scene-pipeline/1"
     assert "editorStatus" not in road
     assert road["passed"] is False
-    assert any(check["name"] == "geometry-length-continuity" and not check["passed"]
+    assert any(check["name"] == "xsd-and-semantic" and not check["passed"]
                for check in road["checks"])
     generated = c.post("/api/v1/scene-pipeline/generate-road", json={"template": "straight"})
     assert generated.status_code == 200
@@ -73,8 +73,10 @@ def test_pipeline_export_validate_execute_not_configured(monkeypatch):
     assert valid.status_code == 200
     validated = valid.json()
     assert validated["contract"] == road["contract"] and validated["pipeline"] == road["pipeline"]
-    assert validated["passed"] is True and validated["roads"] == 1
+    assert validated["passed"] is False and validated["standardValidation"]["passed"] is False and validated["xsdPassed"] is False
     assert validated["sha256"] == generated.headers["X-Road-Sha256"]
+    assert generated.headers["X-Road-Validation-Level"] == "legacy-structural"
+    assert generated.headers["X-Road-Standard-Passed"] == "false"
 
 
 def test_subset_guard_rejects_newer_version_and_outside_elements(monkeypatch):

@@ -26,6 +26,8 @@ AUTHORING_SUPPORT = {"version": 1, "modes": ["single-ai"],
     "actions": ["set-speed", "stop"], "triggers": ["time", "speed", "distance"],
     "roadSources": ["opendrive"], "coordinateSystem": "ENU", "uniformRoadMu": True,
     "sensorConfiguration": False, "dynamicSignals": False}
+SEGMENTED_AUTHORING_SUPPORT = {**deepcopy(AUTHORING_SUPPORT), "version": 2, "segmentedRoadMu": True,
+    "roadMuMethod": "wheel-center-lane-projected-equivalent-tire-friction"}
 SHA = re.compile(r"^[0-9a-f]{64}$")
 PLAN_FIELDS = {"schemaVersion", "scenarioId", "scenarioVersionId", "sceneSnapshotHash", "documentSha256",
                "document", "road", "assets", "dynamics", "actorBindings", "support", "productionAccepted"}
@@ -105,8 +107,54 @@ def _explicit_friction(config, road_mu, path):
               "按路面μ/0.8等效换算后超出原生0–10范围，不能截断或冒充接触材料")
 
 
+def _material_index(value, road):
+    path = "roadMaterialIndex"
+    _need(type(value) is dict and set(value) == {"schemaVersion", "sourceSha256", "roads"}
+          and value["schemaVersion"] == "aw-hil.road-material-index/1"
+          and value["sourceSha256"] == road["fileSha256"], path, "派生索引未绑定同一权威原件")
+    rows = value["roads"]
+    _need(type(rows) is list and 0 < len(rows) <= 512, path, "道路索引数量无效")
+    ids = []
+    lengths = {}
+    for index, row in enumerate(rows):
+        field = path + f".roads[{index}]"
+        _need(type(row) is dict and set(row) == {"roadId", "lengthM", "sectionId", "laneIds", "intervals"}, field, "道路索引字段无效")
+        rid, length = row["roadId"], row["lengthM"]
+        _need(type(rid) is str and re.fullmatch(r"[0-9]{1,10}", rid) and rid not in ids
+              and str(int(rid)) == rid and int(rid) <= 2147483647
+              and type(length) in (int, float) and math.isfinite(length) and 0 < length <= 100_000
+              and type(row["sectionId"]) is int and row["sectionId"] == 0, field, "道路编号/长度/唯一车道段无效")
+        lanes = row["laneIds"]
+        _need(type(lanes) is list and len(lanes) <= 64 and all(type(lane) is int and 0 < abs(lane) <= 2147483647 for lane in lanes)
+              and lanes == sorted(set(lanes)), field + ".laneIds", "可行驶车道编号无效或重复")
+        ids.append(rid); lengths[rid] = length
+        boundaries = {0., length}
+        for segment in road["segments"]:
+            if segment["roadId"] == rid:
+                _need(0 <= segment["startM"] < segment["endM"] <= length and lanes,
+                      field, "分段超出实际可行驶道路")
+                boundaries.update((segment["startM"], segment["endM"]))
+        stations = sorted(boundaries); expected = []
+        for start, end in zip(stations, stations[1:]):
+            found = [(i, item) for i, item in enumerate(road["segments"])
+                     if item["roadId"] == rid and item["startM"] <= start < item["endM"]]
+            _need(len(found) <= 1, field, "材料分段重叠")
+            segment_index, mu = (found[0][0], found[0][1]["roadMu"]) if found else (None, road["roadMu"])
+            expected.append({"startM": start, "endM": end, "roadMu": mu, "segmentIndex": segment_index})
+        intervals = row["intervals"]
+        _need(type(intervals) is list and len(intervals) == len(expected), field + ".intervals", "区间数量不一致")
+        for actual in intervals:
+            _need(type(actual) is dict and set(actual) == {"startM", "endM", "roadMu", "segmentIndex"}
+                  and all(type(actual[key]) in (int, float) and math.isfinite(actual[key]) for key in ("startM", "endM", "roadMu"))
+                  and (actual["segmentIndex"] is None or type(actual["segmentIndex"]) is int), field + ".intervals", "索引区间不是有限数值或包含无效编号")
+        _need(intervals == expected, field + ".intervals", "半开区间与冻结文档不一致")
+    _need(ids == sorted(ids) and sum(lengths.values()) <= 100_000
+          and all(segment["roadId"] in lengths for segment in road["segments"]), path, "索引排序/总长/引用不一致")
+
+
 def validate_authoring_plan(value):
-    _need(type(value) is dict and set(value) == PLAN_FIELDS, "authoringPlan", "计划字段不完整或包含未知字段")
+    _need(type(value) is dict and PLAN_FIELDS <= value.keys() and not value.keys() - PLAN_FIELDS - {"roadMaterialIndex"},
+          "authoringPlan", "计划字段不完整或包含未知字段")
     try:
         raw = canonical_plan(value)
     except (ValueError, UnicodeError, RecursionError, OverflowError) as exc:
@@ -125,16 +173,23 @@ def validate_authoring_plan(value):
         raise ValueError("document：制作文档未通过统一契约") from exc
     _need(_doc_hash(doc.model_dump(mode="json", exclude_none=True)) == value["documentSha256"],
           "document", "原文不是统一契约的完整规范版本")
-    _need(value["support"] == AUTHORING_SUPPORT, "support", "运行支持域与已发布契约不一致")
-    _need(doc.road.source == "opendrive" and not doc.road.segments, "road", "本阶段只支持权威原件与均匀μ")
+    segmented = bool(doc.road.segments)
+    _need(value["support"] == (SEGMENTED_AUTHORING_SUPPORT if segmented else AUTHORING_SUPPORT),
+          "support", "运行支持域与已发布契约不一致")
+    _need(doc.road.source == "opendrive", "road", "正式运行需要权威OpenDRIVE原件")
     road = value["road"]
     _need(type(road) is dict and set(road) == {"source", "sourceFileId", "fileSha256", "semanticSha256", "bytes", "roadMu", "segments"},
           "road", "道路原件引用字段无效")
     _need(road["source"] == "opendrive" and _sha(road["fileSha256"], "road.fileSha256") == road["sourceFileId"]
           and road["fileSha256"] == doc.road.fileSha256 and road["roadMu"] == doc.road.roadMu
-          and road["segments"] == [] and type(road["bytes"]) is int and 0 < road["bytes"] <= 2 * 1024 * 1024,
+          and road["segments"] == [segment.model_dump(mode="json") for segment in doc.road.segments]
+          and type(road["bytes"]) is int and 0 < road["bytes"] <= 2 * 1024 * 1024,
           "road", "道路引用与文档/原件大小不一致")
     _sha(road["semanticSha256"], "road.semanticSha256")
+    if segmented:
+        _material_index(value.get("roadMaterialIndex"), road)
+    else:
+        _need("roadMaterialIndex" not in value, "roadMaterialIndex", "旧均匀μ计划不应增加派生索引或改变摘要")
     native = _native_environment(doc.environment)
     rows = value["assets"]
     _need(type(rows) is list and 0 < len(rows) <= len(doc.actors), "assets", "精确资产闭包缺失或重复")
@@ -198,6 +253,8 @@ def validate_authoring_plan(value):
             _need(dynamics[key].get("nativePhysics", {}).get("schemaVersion") == "aw-hil.native-dynamics/2",
                   path, "均匀μ等效需要native-dynamics/2完整逐轮回执，旧质量档案尚不支持")
             _explicit_friction(dynamics[key], road["roadMu"], path + ".dynamicsProfile.nativePhysics")
+            for segment in road["segments"]:
+                _explicit_friction(dynamics[key], segment["roadMu"], path + ".dynamicsProfile.nativePhysics")
             binding["dynamicsRef"] = reference
             used_dynamics.add(key)
         if actor.role == "ego":

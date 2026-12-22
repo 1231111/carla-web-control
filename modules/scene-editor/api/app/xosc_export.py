@@ -156,8 +156,16 @@ def _document(request: ExportInput):
             raise ExportError("unsupported_environment_field", "环境字段尚无与精确标准目录一致的已实现映射，不能静默丢弃", "environment." + key)
     if env.get("roadState") not in (None, "dry"):
         raise ExportError("unsupported_environment_field", "道路表面状态尚无已实现标准执行映射，不能静默丢弃", "environment.roadState")
-    if doc.road.segments:
-        raise ExportError("unsupported_friction_segments", "分段路面μ尚未完成标准执行映射，不能只写清单冒充生效", "road.segments")
+    # The road carries location-dependent material semantics. OSC's explicit
+    # global scaling factor is independent; never flatten the declared road
+    # intervals into it. Independently verify every retained driving-lane
+    # material against the complete document before admitting either uniform
+    # or segmented roads, including when recompiling an imported ZIP closure.
+    from .road_material_binding import verify_road_material
+    try:
+        verify_road_material(request.road_bytes, doc.road.model_dump(mode="json", exclude_none=True))
+    except (ValueError, TypeError, KeyError) as exc:
+        raise ExportError("road_material_mismatch", "道路原件与完整材料分段不一致：" + str(exc), "road.segments") from exc
     return doc, assets, closures
 
 

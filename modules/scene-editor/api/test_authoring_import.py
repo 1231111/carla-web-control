@@ -33,7 +33,7 @@ class AuthoringImportTests(unittest.TestCase):
         self.assertEqual(result["actors"][0]["blueprintId"], "vehicle.test")
 
     def test_custom_road_member_and_hash_are_checked(self):
-        road = b"<OpenDRIVE><header revMajor=\"1\" revMinor=\"6\"/></OpenDRIVE>"
+        from test_road_routes import RAW as road
         value = payload()
         digest = hashlib.sha256(road).hexdigest()
         value["road"] = {"source": "opendrive", "fileSha256": digest,

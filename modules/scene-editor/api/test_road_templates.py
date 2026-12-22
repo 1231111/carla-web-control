@@ -10,8 +10,10 @@ def test_three_templates_generate_and_validate():
         assert result["roads"] == roads
         assert result["validation"]["passed"], result["validation"]
         assert b"<OpenDRIVE>" in result["xodr"]
-        assert validate_road_xodr(result["xodr"])["passed"]
-        assert pipeline.validate_xodr(result["xodr"])["passed"]
+        assert result["validationLevel"] == "legacy-structural"
+        assert result["standardValidation"]["passed"] is False
+        assert validate_road_xodr(result["xodr"])["standardValidation"]["passed"] is False
+        assert pipeline.validate_xodr(result["xodr"])["standardValidation"]["passed"] is False
 
 def test_road_mu_recorded_in_lane_material():
     result = generate_road("straight", {"roadMu": 0.3})

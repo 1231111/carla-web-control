@@ -150,7 +150,7 @@ if os.name == "nt":
                     raise ctypes.WinError(ctypes.get_last_error())
 
 
-def _validate(args, cwd, timeout, cancel_event, max_output):
+def _validate(args, cwd, timeout, cancel_event, max_output, env=None):
     if (type(args) is not list or not args or any(type(arg) is not str or "\0" in arg for arg in args)
             or not args[0].strip()):
         raise ValueError("工具命令须为非空字符串参数列表，不接受shell命令")
@@ -163,10 +163,14 @@ def _validate(args, cwd, timeout, cancel_event, max_output):
         raise ValueError("每路输出上限须为1至512KiB的整数")
     if cancel_event is not None and not isinstance(cancel_event, threading.Event):
         raise ValueError("工具取消信号须为threading.Event")
+    if env is not None and (type(env) is not dict or len(env) > 128 or any(
+            type(key) is not str or not key or "=" in key or "\0" in key
+            or type(value) is not str or "\0" in value for key, value in env.items())):
+        raise ValueError("工具环境须为有界字符串目录，不能含空键、等号或NUL")
     return root
 
 
-def _run_sync(args, cwd, timeout, cancel_event, max_output, caller_cancelled):
+def _run_sync(args, cwd, timeout, cancel_event, max_output, caller_cancelled, env=None):
     started = time.monotonic()
     result = {"status": "error", "exitCode": None, "stdout": "", "stderr": "",
               "cleanupConfirmed": True, "pid": None, "durationMs": 0.0}
@@ -197,13 +201,13 @@ def _run_sync(args, cwd, timeout, cancel_event, max_output, caller_cancelled):
                 read_errors.append("pipe-close:" + type(exc).__name__)
 
     try:
-        root = _validate(args, cwd, timeout, cancel_event, max_output)
+        root = _validate(args, cwd, timeout, cancel_event, max_output, env)
         if cancelled():
             result["status"] = "cancelled"
             return result
         tree = _WindowsJob() if os.name == "nt" else _PosixGroup()
         process = subprocess.Popen(args, cwd=root, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                   stderr=subprocess.PIPE, close_fds=True, shell=False, **tree.creation_options)
+                                   stderr=subprocess.PIPE, close_fds=True, shell=False, env=env, **tree.creation_options)
         result["pid"] = process.pid
         # On Windows, a failure here leaves only one suspended child. The
         # cleanup path kills that child directly; it must never be resumed.
@@ -322,7 +326,7 @@ def _run_sync(args, cwd, timeout, cancel_event, max_output, caller_cancelled):
     return result
 
 
-async def run_process(args, cwd, timeout, cancel_event=None, max_output=MAX_OUTPUT):
+async def run_process(args, cwd, timeout, cancel_event=None, max_output=MAX_OUTPUT, env=None):
     """Return bounded execution and cleanup evidence without blocking the loop.
 
     ``cancel_event`` must be a threading.Event. Cancelling the awaiting asyncio
@@ -330,9 +334,12 @@ async def run_process(args, cwd, timeout, cancel_event=None, max_output=MAX_OUTP
     the same structured result instead of losing cleanup evidence to cancellation.
     No new native write is ever started as a retry.
     """
+    # Copy deployment-owned environment before entering the worker; mutation
+    # by the caller cannot race CreateProcess or alter the parent environment.
+    environment = dict(env) if isinstance(env, dict) else env
     caller_cancelled = threading.Event()
     worker = asyncio.create_task(asyncio.to_thread(_run_sync, args, cwd, timeout, cancel_event, max_output,
-                                                 caller_cancelled))
+                                                 caller_cancelled, environment))
     while True:
         try:
             return await asyncio.shield(worker)

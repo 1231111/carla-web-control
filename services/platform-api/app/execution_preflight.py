@@ -208,7 +208,9 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
             check("gateway_clock", all(candidate["clock"].get(key) is not None for key in ("frame", "simulationTime")),
                   "仅冻结原生准备时钟，未认证持续性能")
             check("gateway_run_lifecycle", capabilities["runLifecycle"], "正式生命周期能力须由原生准备源报告")
-            check("authoring_prepare_capability", capabilities["authoringPreparation"] and capabilities["support"] == SUPPORT,
+            support_key = "segmentedAuthoringSupport2" if (binding.get("authoringPlan") or {}).get("document", {}).get("road", {}).get("segments") else "support"
+            required_support = (binding.get("authoringPlan") or {}).get("support", SUPPORT)
+            check("authoring_prepare_capability", capabilities["authoringPreparation"] and capabilities.get(support_key) == required_support,
                   "制作准备能力与精确支持域匹配；真READY仍需准备回执")
             if bound is None and matches and candidate["worldConnected"]:
                 binding["gateway"] = current

@@ -1,0 +1,68 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run src/sceneComponents.test.ts
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/web
+
+ ❯ src/sceneComponents.test.ts (23 tests | 1 failed) 123ms
+   × 完整业务选择与未知结果画布门禁 > 设置窗的陈旧提交在unknown后不能先产生材料派生写入 35ms
+     → expected "spy" to not be called at all, but actually been called 1 times
+
+Received: 
+
+  1st spy call:
+
+    Array [
+      Object {
+        "fileSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "roadMu": 0.4,
+        "schemaVersion": "aw-hil.road-reference/1",
+        "segments": Array [],
+        "source": "opendrive",
+        "sourceFileId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      },
+      0.6,
+      Array [],
+      AbortSignal {
+        Symbol(kEvents): Map {},
+        Symbol(events.maxEventTargetListeners): 0,
+        Symbol(events.maxEventTargetListenersWarned): false,
+        Symbol(kHandlers): Map {},
+        Symbol(kAborted): false,
+        Symbol(kReason): undefined,
+        Symbol(kComposite): false,
+      },
+    ]
+
+
+Number of calls: 1
+
+   ✓ 完整业务选择与未知结果画布门禁 > 原件不可用的已解析Actor仍投影到视口业务选择，不冒造可渲染资产 6ms
+   ✓ 完整业务选择与未知结果画布门禁 > unknown禁用手势和持久工具；陈旧点击也不能写命令，仍可打开对象只读详情 14ms
+   ✓ 场景路由离开保护 > 浏览器SPA返回时等待明确确认，取消保留草稿；放弃才放行 10ms
+   ✓ 场景路由离开保护 > 保存失败保留当前页，结果未知禁止新建或打开旁路解除 6ms
+   ✓ 场景路由离开保护 > 同路由身份更新经过确认后读取目标；只改锚点不会重置，非法身份不切换 7ms
+   ✓ 道路制作结果进入新版画布 > 挂载只展示核验后的确认意图，取消不修改场景，入口可发现手动车辆创建 3ms
+   ✓ 道路制作结果进入新版画布 > 用户确认才执行纯命令绑定，保存/历史原有链不替换 3ms
+   ✓ 道路制作结果进入新版画布 > 合法及非法深链接都优先处理身份并清除交接，不弹出替换道路 3ms
+   ✓ 场景组件副本与明确提交 > 对象改字段后取消不改变业务对象，应用只发编辑字段副本 3ms
+   ✓ 场景组件副本与明确提交 > 触发改为时间移除距离目标，停车移除非零速度，原actor不变 4ms
+   ✓ 场景组件副本与明确提交 > 环境表单完整保留可选项，缺失的旧档案天气与时长不自动填默认 4ms
+   ✓ 异步选择与未接入状态 > 道路选择旧请求迟到不能覆盖新选择，失败不保留旧可绑定值 3ms
+   ✓ 异步选择与未接入状态 > 无坐标或缺原件的资产禁止确认，不以蓝图名猜测可用 2ms
+   ✓ 异步选择与未接入状态 > 场景列表错误显示原因，版本请求失败不冒充可选历史 1ms
+   ✓ 异步选择与未接入状态 > 资产版本请求中改变筛选即取消旧选择并清busy，迟到回执不能复活 2ms
+   ✓ 异步选择与未接入状态 > 只读对象没有应用入口，取消关闭不会提交字段 2ms
+   ✓ 异步选择与未接入状态 > 制作包不可用或placement拒绝时即使有frame也禁止资产确认 1ms
+   ✓ 场景库链接进入新编排页 > 挂载时通过原有加载链读取指定场景与精确版本 2ms
+   ✓ 场景库链接进入新编排页 > 无编号不误开场景，重复编号显示错误而不调用读取 2ms
+   ✓ 场景库链接进入新编排页 > 指定场景读取失败显示原因，不回落到旧页或任意其他场景 2ms
+   ✓ 场景库链接进入新编排页 > 只读旧档案标题使用读回名称，未用新建默认名替代或写回业务文档 2ms
+   ✓ 场景库链接进入新编排页 > 无名旧档案及原生档案使用各自明确标题，合法原生名称来自原始快照 4ms
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 22 passed (23)
+   Start at  16:58:12
+   Duration  2.05s (transform 721ms, setup 0ms, collect 1.07s, tests 123ms, environment 0ms, prepare 195ms)
+

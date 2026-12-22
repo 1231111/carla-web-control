@@ -19,6 +19,30 @@ function ready() {
  addActor(state,asset(),'ego');return state
 }
 describe('命令、完整历史与只读边界',()=>{
+ it.each(['copy','align','remove','move'] as const)('群组%s含陈旧对象ID时整单拒绝且保留历史与选择',operation=>{
+  const s=ready(), first=addActor(s,asset('vehicle','traffic-a'),'traffic'), second=addActor(s,asset('vehicle','traffic-b'),'traffic')
+  selectActors(s,[first.id,second.id]);const before=composerDraft(s), history=structuredClone(s.undo), selection=[...s.selectedIds]
+  const ids=[first.id,'unresolved-or-stale',second.id]
+  if(operation==='copy')expect(()=>copyActors(s,ids)).toThrow(/对象不存在|目标|解析/)
+  else if(operation==='align')expect(()=>executeCommand(s,{type:'actors.align',ids,axis:'x'})).toThrow(/对象不存在|目标|解析/)
+  else if(operation==='remove')expect(()=>removeActors(s,ids)).toThrow(/对象不存在|目标|解析/)
+  else expect(()=>moveActors(s,ids.map(id=>({id,pose:{x:3,y:4,z:5,yawDeg:10}})))).toThrow(/对象不存在|目标|解析/)
+  expect(composerDraft(s)).toEqual(before);expect(s.undo).toEqual(history);expect(s.selectedIds).toEqual(selection)
+ })
+ it('unknown锁住持久编辑和历史，但选择可查看；saving期间继续本地编辑仍允许',()=>{
+  const s=ready(), other=addActor(s,asset('vehicle','traffic-a'),'traffic')
+  updateActor(s,other.id,{name:'未决前编辑'});undo(s)
+  const before=composerDraft(s), history=structuredClone({undo:s.undo,redo:s.redo})
+  s.session.status='unknown'
+  for(const action of [()=>updateActor(s,other.id,{name:'不应提交'}),()=>moveActors(s,[{id:other.id,pose:{x:8,y:9,z:0,yawDeg:0}}]),
+   ()=>setActorRoute(s,other.id,[{x:1,y:2,z:0},{x:3,y:4,z:0}]),()=>setActorBehaviors(s,other.id,[]),
+   ()=>copyActors(s,[other.id]),()=>alignActors(s,'x'),()=>removeActors(s,[other.id]),()=>undo(s),()=>redo(s),()=>forkComposer(s)])
+   expect(action).toThrow(/未知|核对|未确认/)
+  selectActors(s,[other.id]);expect(s.selectedIds).toEqual([other.id]);expect(composerDraft(s)).toEqual(before)
+  expect({undo:s.undo,redo:s.redo}).toEqual(history);expect(s.session.status).toBe('unknown')
+  s.session.status='saving';updateActor(s,other.id,{name:'保存请求之后的新编辑'})
+  expect(s.actors.find(row=>row.id===other.id)!.name).toBe('保存请求之后的新编辑')
+ })
  it('每种持久编辑命令均可撤销和重做，组合环境与道路只记一次',()=>{
   const s=ready(), a=addActor(s,asset('vehicle','second'),'traffic'), before=composerDraft(s), count=s.undo.length
   editScene(s,{fields:{name:'编辑后的名字',description:'',environment:{weather:'fog',timeOfDay:'evening',clockTime:'18:45',rain:.2,snow:0,fog:.8,roadState:'wet',lighting:'dusk'},durationS:120,provenance:{source:'unchanged-author',sourceSha256:'f'.repeat(64),tool:'审核工具',toolVersion:'2'}},road:{schemaVersion:'aw-hil.road-reference/1',source:'carla-map',mapName:'Town03',roadMu:.3,segments:[]}})

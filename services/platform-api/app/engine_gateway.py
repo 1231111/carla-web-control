@@ -104,9 +104,15 @@ def validate_preparation_source(value):
         if sensor["sensorId"] is not None and (sensor["parentId"] != source["egoId"] or sensor["generation"] is None):
             _invalid("preparation sensor parent or generation differs")
     capabilities = value["capabilities"]
-    _object(capabilities, {"authoringPreparation", "runLifecycle", "synchronousStep", "pause", "support"}, "preparation.capabilities")
-    if any(type(capabilities[key]) is not bool for key in capabilities if key != "support") or type(capabilities["support"]) is not dict:
+    required = {"authoringPreparation", "runLifecycle", "synchronousStep", "pause", "support"}
+    if type(capabilities) is not dict or not required <= capabilities.keys() or capabilities.keys() - required - {"segmentedAuthoringSupport2"}:
+        _invalid("preparation capabilities contain missing or unknown fields")
+    if any(type(capabilities[key]) is not bool for key in required - {"support"}) or type(capabilities["support"]) is not dict:
         _invalid("preparation capabilities require strict booleans and a support contract")
+    if "segmentedAuthoringSupport2" in capabilities:
+        from .authoring_run_contract_v1 import SEGMENTED_AUTHORING_SUPPORT
+        if capabilities["segmentedAuthoringSupport2"] != SEGMENTED_AUTHORING_SUPPORT:
+            _invalid("segmented authoring capability differs from the published support domain")
     try:
         raw = json.dumps({key: item for key, item in value.items() if key != "evidenceSha256"},
                          sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False).encode()

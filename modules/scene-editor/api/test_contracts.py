@@ -221,7 +221,9 @@ def test_road_xml_download_matches_summary_and_validation(template, roads):
     check = client.post(f"{PIPELINE}/validate-xodr", content=download.content).json()
     assert check["pipeline"] == "aw-hil.scene-pipeline/1"
     assert check["contract"] == summary["contract"] == "aw-hil.road-template/1"
-    assert check["passed"] is summary["validation"]["passed"] is True
+    assert summary["validation"]["passed"] is True
+    assert summary["validationLevel"] == "legacy-structural"
+    assert check["passed"] is summary["standardValidation"]["passed"] is False
     assert check["sha256"] == summary["sha256"] == digest
     assert check["roads"] == summary["roads"] == roads
 
@@ -231,7 +233,7 @@ def test_road_rejects_missing_geometry_and_unknown_template():
     xml = b'<OpenDRIVE><header revMajor="1" revMinor="6"/><road id="1"/></OpenDRIVE>'
     result = client.post(f"{PIPELINE}/validate-xodr", content=xml).json()
     assert result["passed"] is False
-    assert any(c["name"] == "geometry-length-continuity" and not c["passed"] for c in result["checks"])
+    assert any(c["name"] == "xsd-and-semantic" and not c["passed"] for c in result["checks"])
     invalid = client.post(f"{PIPELINE}/generate-road", json={"template": "unknown"})
     assert invalid.status_code == 400 and invalid.json()["code"] == 400
 

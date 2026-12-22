@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 
 from . import blender_pipeline
 from .roadgen_validate import configuration, RoadgenUnavailable
+from .roadgen_engine import probe_async, RoadgenBusy, RoadgenCleanupUnknown
 from .tool_lock import esmini_status
 
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
@@ -51,9 +52,17 @@ def _roadgen_status():
                 raise ValueError("工具文件不完整或与固定版本摘要不符")
         if not shutil.which("node"):
             raise ValueError("未找到 Node.js")
+        # File hashes are admission prerequisites; actual readiness requires
+        # loading the locked wheel/WASM and reading all three real versions.
+        probe = asyncio.run(probe_async(timeout=15.))
+        if probe.get("status") != "ready" or probe.get("cleanupConfirmed") is not True:
+            raise ValueError("道路工具真实版本探针失败")
         return _tool("roadgen", "roadgen", lock["roadgenRuntime"], lock["roadgenLicense"],
-                     "ready", "工具、Pyodide 与 ASAM 校验文件摘要已核验")
-    except (OSError, ValueError, KeyError, RoadgenUnavailable):
+                     "ready", "工具、Pyodide、ASAM摘要及真实版本探针已核验")
+    except RoadgenBusy:
+        return _tool("roadgen", "roadgen", "0.47.3-dev.3", "Apache-2.0", "busy",
+                     "道路生成或版本探针正在占用同一执行槽，未启动额外工具")
+    except (OSError, ValueError, KeyError, RuntimeError, TimeoutError, RoadgenUnavailable):
         return _tool("roadgen", "roadgen", "0.47.3-dev.3", "Apache-2.0", "unavailable",
                      "道路工具安装不完整或版本不符")
 
