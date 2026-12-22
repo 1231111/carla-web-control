@@ -16,6 +16,7 @@ from test_asset_routes import RAW as GLB
 from test_documents import asset, example
 from test_road_routes import RAW as ROAD_RAW, ROAD
 from test_vehicle_dynamics_routes import config, resource
+from test_authoring_export import standard_definition
 
 BASE = "/api/v1/scene-editor/exports/preflight"
 HEADERS = {"X-AW-User": "operator", "Authorization": "Bearer test-fixture"}
@@ -82,7 +83,7 @@ def test_preflight_reads_real_exact_references_but_never_claims_ready(monkeypatc
     value = response.json()["data"]
     assert value["contract"] == readiness.CONTRACT
     assert value["ready"] is False and value["engineVerified"] is False and value["productionAccepted"] is False
-    assert {"missing-design-data", "xosc10-extension-required", "tool-not-configured", "full-compiler-not-implemented"} <= codes(response)
+    assert {"missing-design-data", "tool-not-configured"} <= codes(response)
     assert any(check["name"] == "asset:fixture@1" and check["passed"] for check in value["checks"])
     assert any(check["name"] == "dynamics:dyn-1@1" and check["passed"] for check in value["checks"])
     inspect.assert_called_once()
@@ -202,32 +203,58 @@ def test_design_diagnostics_reject_undefined_behaviors_and_environment_values():
         "type": "time", "value": 5, "comparison": "at-least"}}]
     value["environment"] = {"weather": "fog", "timeOfDay": "night", "roadState": "wet"}
     issues = readiness.design_issues(SceneDocument.model_validate(value))
-    assert {"behavior-semantics-incomplete", "xosc10-inclusive-rule-compiler-missing", "missing-design-data", "xosc10-extension-required"} <= {issue["code"] for issue in issues}
-    assert any(issue["field"] == "document.environment.fog" for issue in issues)
+    assert {"behavior-semantics-incomplete", "missing-design-data"} <= {issue["code"] for issue in issues}
+    assert any(issue["field"] == "document.environment.standardDefinition" for issue in issues)
     assert any(issue["field"] == "document.environment.clockTime" for issue in issues)
     text = "；".join(issue["message"] for issue in issues)
-    for required in ("VehicleCategory", "参考系", "maxSteering", "wheelDiameter", "trackWidth", "positionX", "positionZ",
-                     "maxSpeed", "maxAcceleration", "maxDeceleration", "同帧 Actor 变换"):
+    for required in ("类别", "参考系", "最大转角", "轮径", "轮距", "局部轴位",
+                     "最大速度", "加速度", "减速度"):
         assert required in text
 
 
+def test_reused_vehicle_asset_standard_definition_clears_all_instance_design_issues():
+    value = document()
+    second = deepcopy(value["actors"][0])
+    second["id"] = "traffic-2"
+    second["role"] = "traffic"
+    second["pose"] = {"x": 10, "y": 0, "yawDeg": 0}
+    value["actors"].append(second)
+    value["environment"] = {"weather": "clear", "standardDefinition": {
+        "schemaVersion": "aw-hil.standard-environment-definition/1",
+        "dateTime": "2026-12-22T12:00:00", "animation": False,
+        "cloudState": "free", "sun": {"intensityLux": 100000, "azimuthRad": 0, "elevationRad": 1},
+        "fogVisualRangeM": 10000, "precipitation": {"type": "dry", "intensity": 0},
+        "source": {"kind": "design", "reference": "fixture"}}}
+    row = registered()
+    row["standardDefinition"] = {
+        **standard_definition(), "modelSha256": DIGEST,
+        "modelToVehicle": {"translationM": {"x": 0, "y": 0, "z": 0},
+                            "rotationDeg": {"x": 0, "y": 0, "z": 0},
+                            "rotationOrder": "XYZ"}}
+    upstream = handler([])
+    def complete(request):
+        if request.url.path == "/api/v1/resources/actor-assets/fixture":
+            return httpx.Response(200, json={"code": 0, "contract": "aw-hil.actor-assets/1", "data": row})
+        return upstream(request)
+    with patch.object(readiness, "inspect_xodr", return_value=({"passed": True}, {})):
+        with client(complete) as api:
+            response = api.post(BASE, headers=HEADERS, json={"document": value})
+    assert response.status_code == 200
+    issues = response.json()["data"]["issues"]
+    assert not any(issue["field"].endswith("assetId") and issue["code"] == "missing-design-data" for issue in issues)
+
+
 def test_esmini_status_never_calls_a_missing_tool_and_version_is_measured(monkeypatch, tmp_path):
+    from app.esmini_runner import EsminiUnavailable
     monkeypatch.delenv("ESMINI_BIN", raising=False)
-    with patch.object(readiness.subprocess, "run", side_effect=AssertionError("must not run")):
+    with patch('app.esmini_runner.probe', side_effect=EsminiUnavailable('not configured')):
         assert readiness.esmini_status()["status"] == "not-configured"
-    executable = tmp_path / "esmini.exe"; executable.write_bytes(b"version-fixture")
-    monkeypatch.setenv("ESMINI_BIN", str(executable))
-    result = readiness.subprocess.CompletedProcess([], 0, b"esmini 2.99.0\n", b"")
-    with patch.object(readiness.subprocess, "run", return_value=result) as run:
+    with patch('app.esmini_runner.probe', return_value={'version':'3.9.0','sha256':'a'*64}) as run:
         status = readiness.esmini_status()
-        assert status["status"] == "version-read" and status["version"] == "esmini 2.99.0"
-        assert run.call_args.args[0] == [str(executable), "--version"]
-    with patch.object(readiness.subprocess, "run", side_effect=subprocess_timeout()):
+        assert status["status"] == "version-locked" and status["version"] == "3.9.0"
+        assert run.call_count == 1
+    with patch('app.esmini_runner.probe', side_effect=EsminiUnavailable('bad runtime digest')):
         assert readiness.esmini_status()["status"] == "not-configured"
-
-
-def subprocess_timeout():
-    return readiness.subprocess.TimeoutExpired("fixture", 5)
 
 
 def test_total_response_budget_prevents_unbounded_asset_reads(monkeypatch):

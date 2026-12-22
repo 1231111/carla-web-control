@@ -1,6 +1,7 @@
 import type { ActorAssetRecord } from './assetTypes'
 import type { FrictionSegment, RoadReference } from './roads'
 import type { DynamicsProfileRef } from './vehicleDynamics'
+import { validateEnvironmentConsistency } from './standardEnvironment'
 
 export interface ScenePoint { x: number; y: number; z: number }
 export interface SceneActor {
@@ -99,7 +100,7 @@ function validateRoad(road: ComposerRoad, issues: string[]) {
 }
 function validateEnvironment(environment: unknown, issues: string[]) {
   if (!object(environment)) { issues.push('环境设置无效'); return }
-  exact(environment, ['weather','timeOfDay','clockTime','rain','snow','fog','roadState','lighting'], '环境', issues)
+  exact(environment, ['weather','timeOfDay','clockTime','rain','snow','fog','roadState','lighting','standardDefinition'], '环境', issues)
   const enums: Record<string, string[]> = {
     weather: ['clear','cloudy','rain','snow','fog','dust','night','dawn','dusk'],
     timeOfDay: ['day','night','dawn','dusk','morning','afternoon','evening'],
@@ -109,6 +110,7 @@ function validateEnvironment(environment: unknown, issues: string[]) {
   for (const key of ['timeOfDay','roadState','lighting']) if (environment[key] != null && !enums[key]!.includes(environment[key])) issues.push(`环境 ${key} 无效`)
   for (const key of ['rain','snow','fog']) if (environment[key] != null && !numeric(environment[key], 0, 1)) issues.push(`环境 ${key} 须在 0 至 1 内`)
   if (environment.clockTime != null && (typeof environment.clockTime !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(environment.clockTime))) issues.push('环境时刻须为 HH:MM')
+  try { validateEnvironmentConsistency(environment) } catch (cause) { issues.push(cause instanceof Error ? cause.message : '标准环境无效') }
 }
 function validateActor(actor: SceneActor, actors: Map<string, SceneActor>, duration: number, complete: boolean, issues: string[]) {
   if (!object(actor)) { issues.push('对象格式无效'); return }

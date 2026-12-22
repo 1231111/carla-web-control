@@ -35,6 +35,7 @@ COMMON = (
     "tools/blender/materials.py", "tools/blender/fbx_materials.py",
     "tools/blender/gltf_materials.py", "tools/blender/preparation.py",
     "tools/blender/frames.py",
+    "tools/esmini/upstream-lock.json",
     "tools/blender/blender-lock.json", "tools/blender/profiles/vehicle.json",
     "tools/blender/profiles/pedestrian.json", "tools/blender/profiles/traffic-light.json",
 )

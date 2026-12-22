@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator, model_serializer
@@ -192,6 +193,48 @@ class Actor(ContractModel):
         return self
 
 
+class StandardEnvironmentSource(ContractModel):
+    kind: Literal["design", "measured"]
+    reference: Text
+    sourceSha256: Sha256 | None = None
+
+
+class StandardSun(ContractModel):
+    intensityLux: float = Field(ge=0)
+    azimuthRad: float = Field(ge=0, le=2 * math.pi)
+    elevationRad: float = Field(ge=-math.pi / 2, le=math.pi / 2)
+
+
+class StandardPrecipitation(ContractModel):
+    type: Literal["dry", "rain", "snow"]
+    intensity: Fraction
+
+    @model_validator(mode="after")
+    def consistency(self):
+        if (self.type == "dry") != (self.intensity == 0):
+            raise ValueError("无降水强度必须为零，雨雪强度必须大于零")
+        return self
+
+
+class StandardEnvironmentDefinition(ContractModel):
+    schemaVersion: Literal["aw-hil.standard-environment-definition/1"]
+    dateTime: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$")]
+    animation: bool
+    cloudState: Literal["skyOff", "free", "cloudy", "overcast", "rainy"]
+    sun: StandardSun
+    fogVisualRangeM: float = Field(gt=0)
+    precipitation: StandardPrecipitation
+    source: StandardEnvironmentSource
+
+    @model_validator(mode="after")
+    def real_calendar(self):
+        try:
+            datetime.strptime(self.dateTime, "%Y-%m-%dT%H:%M:%S")
+        except ValueError as exc:
+            raise ValueError("标准环境 dateTime 必须是真实无时区日期时间") from exc
+        return self
+
+
 class Environment(ContractModel):
     weather: Literal["clear", "cloudy", "rain", "snow", "fog", "dust", "night", "dawn", "dusk"]
     timeOfDay: Literal["day", "night", "dawn", "dusk", "morning", "afternoon", "evening"] | None = None
@@ -201,6 +244,34 @@ class Environment(ContractModel):
     fog: Fraction | None = None
     roadState: Literal["dry", "wet", "standing-water", "snow-covered", "icy"] | None = None
     lighting: Literal["day", "dusk", "night"] | None = None
+    standardDefinition: StandardEnvironmentDefinition | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_absent_standard(self, handler):
+        value = handler(self)
+        if self.standardDefinition is None: value.pop("standardDefinition", None)
+        return value
+
+    @model_validator(mode="after")
+    def standard_consistency(self):
+        standard = self.standardDefinition
+        if standard is None: return self
+        if self.weather == "dust": raise ValueError("扬尘尚无 XOSC 1.0 标准环境映射")
+        if self.clockTime is not None and self.clockTime != standard.dateTime[11:16]:
+            raise ValueError("clockTime 与标准环境 dateTime 时分不一致")
+        expected_cloud = {"clear": "free", "cloudy": "cloudy", "rain": "rainy"}.get(self.weather)
+        if expected_cloud is not None and standard.cloudState != expected_cloud:
+            raise ValueError("天气与标准环境云况不一致")
+        precip = standard.precipitation
+        if self.weather in ("rain", "snow"):
+            value = self.rain if self.weather == "rain" else self.snow
+            if precip.type != self.weather or value is None or not math.isclose(value, precip.intensity, abs_tol=1e-12):
+                raise ValueError("雨雪天气与标准环境降水种类、强度不一致")
+        elif precip.type != "dry":
+            raise ValueError("非雨雪天气必须声明无降水")
+        if self.rain not in (None, 0) and self.weather != "rain" or self.snow not in (None, 0) and self.weather != "snow":
+            raise ValueError("简化雨雪比例与天气不一致")
+        return self
 
 
 class Provenance(ContractModel):
@@ -307,6 +378,95 @@ class AssetSource(ContractModel):
     toolVersion: Text | None = None
 
 
+STANDARD_VEHICLE_DEFINITION_CONTRACT = "aw-hil.standard-vehicle-definition/1"
+StandardVehicleCategory = Literal[
+    "bicycle", "bus", "car", "motorbike", "semitrailer", "trailer", "train", "tram", "truck", "van"
+]
+StandardSourceKind = Literal["design", "measured", "manufacturer", "native-readback", "blender-report"]
+
+
+class StandardFrame(ContractModel):
+    unit: Literal["m"] = "m"
+    handedness: Literal["right"] = "right"
+    forward: Literal["+X"] = "+X"
+    left: Literal["+Y"] = "+Y"
+    up: Literal["+Z"] = "+Z"
+    origin: Text
+
+
+class StandardVector(ContractModel):
+    x: Coordinate
+    y: Coordinate
+    z: Coordinate
+
+
+class StandardRotation(ContractModel):
+    x: float = Field(ge=-180, le=180)
+    y: float = Field(ge=-180, le=180)
+    z: float = Field(ge=-180, le=180)
+
+
+class StandardModelTransform(ContractModel):
+    translationM: StandardVector
+    rotationDeg: StandardRotation
+    rotationOrder: Literal["XYZ"] = "XYZ"
+
+
+class StandardBoundingBox(ContractModel):
+    center: StandardVector
+    dimensions: Dimensions
+
+
+class StandardAxle(ContractModel):
+    positionX: float = Field(ge=-1000, le=1000)
+    positionZ: float = Field(ge=-1000, le=1000)
+    trackWidth: float = Field(gt=0, le=20)
+    wheelDiameter: float = Field(gt=0, le=10)
+    maxSteeringRad: float = Field(ge=0, le=math.pi)
+
+
+class StandardAxles(ContractModel):
+    front: StandardAxle
+    rear: StandardAxle
+
+    @model_validator(mode="after")
+    def ordered(self):
+        if self.front.positionX <= self.rear.positionX:
+            raise ValueError("标准车辆定义的前轴必须位于后轴前方")
+        return self
+
+
+class StandardPerformance(ContractModel):
+    maxSpeedMps: float = Field(gt=0, le=1000)
+    maxAccelerationMps2: float = Field(gt=0, le=100)
+    maxDecelerationMps2: float = Field(gt=0, le=100)
+
+
+class StandardSource(ContractModel):
+    kind: StandardSourceKind
+    reference: Text
+    sourceSha256: Sha256 | None = None
+
+
+class StandardSources(ContractModel):
+    coordinates: StandardSource
+    boundingBox: StandardSource
+    axles: StandardSource
+    performance: StandardSource
+
+
+class StandardVehicleDefinition(ContractModel):
+    schemaVersion: Literal[STANDARD_VEHICLE_DEFINITION_CONTRACT]
+    modelSha256: Sha256
+    vehicleCategory: StandardVehicleCategory
+    referenceFrame: StandardFrame
+    modelToVehicle: StandardModelTransform
+    boundingBox: StandardBoundingBox
+    axles: StandardAxles
+    performance: StandardPerformance
+    sources: StandardSources
+
+
 class ActorAsset(ContractModel):
     schemaVersion: Literal[ASSET_CONTRACT]
     assetId: Identifier
@@ -320,18 +480,26 @@ class ActorAsset(ContractModel):
     license: License
     source: AssetSource
     dynamicsProfile: VehicleDynamicsReference | None = None
+    standardDefinition: StandardVehicleDefinition | None = None
 
     @model_serializer(mode="wrap")
     def omit_absent_dynamics(self, handler):
         value = handler(self)
         if self.dynamicsProfile is None:
             value.pop("dynamicsProfile", None)
+        if self.standardDefinition is None:
+            value.pop("standardDefinition", None)
         return value
 
     @model_validator(mode="after")
     def distinct_parameters(self):
         if self.dynamicsProfile is not None and self.kind != "vehicle":
             raise ValueError("仅车辆资产可绑定动力学档案")
+        if self.standardDefinition is not None:
+            if self.kind != "vehicle":
+                raise ValueError("仅车辆资产可绑定标准车辆定义")
+            if self.standardDefinition.modelSha256 != self.source.sha256:
+                raise ValueError("标准车辆定义必须绑定当前车辆原件摘要")
         keys = {p.key for p in self.physics}
         if len(keys) != len(self.physics):
             raise ValueError("物理参数重复")

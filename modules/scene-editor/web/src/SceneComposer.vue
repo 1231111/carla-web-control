@@ -11,7 +11,8 @@ import { ActorObjectLoader, disposeObject, makeRoadMeshes } from './composerView
 import VehicleDynamicsSummary from './VehicleDynamicsSummary.vue'
 import { createComposerSession } from './composerSession'
 import { loadComposerResources } from './composerResources'
-import { checkExportReadiness, type ExportReadiness } from './exportReadiness'
+import { checkExportReadiness, downloadAuthoringPackage, type ExportReadiness } from './exportReadiness'
+import StandardEnvironmentEditor from './StandardEnvironmentEditor.vue'
 
 const state = reactive(createComposerState()), assets = useActorAssets()
 const route = useRoute(), router = useRouter()
@@ -20,8 +21,8 @@ const allAssets = computed(() => [...new Map([...assets.assets.value, ...restore
 const resourceBusy = ref(false), resourceError = ref(''), modelError = ref(''), editEpoch = ref(0), library = ref(false), libraryBusy = ref(false)
 const sceneChoice = ref(''), versionChoice = ref(''), lookupId = ref(''), lookupVersion = ref('')
 const renderStats = reactive({ ready: 0, pending: 0, failed: 0, fps: 0, geometries: 0, textures: 0, calls: 0, triangles: 0, frames: 0 })
-const exportDialog = ref(false), exportBusy = ref(false), exportResult = shallowRef<ExportReadiness | null>(null)
-let exportController: AbortController | undefined, exportGeneration = 0
+const exportDialog = ref(false), exportBusy = ref(false), packageBusy = ref(false), exportResult = shallowRef<ExportReadiness | null>(null)
+let exportController: AbortController | undefined, exportGeneration = 0, packageUrl: string | undefined
 let resourceController: AbortController | undefined, resourceGeneration = 0, resourcesKey = ''
 const session = createComposerSession({ capture: () => snapshot(state), captureDraft: () => draftSnapshot(state),
   restore: async (document, _record, signal) => {
@@ -100,11 +101,26 @@ async function checkExport() {
   } catch (cause) { if (!controller.signal.aborted && generation === exportGeneration) setError(cause, '导出检查未完成') }
   finally { if (generation === exportGeneration) exportBusy.value = false }
 }
+async function downloadPackage() {
+  if (meta.busy || resourceBusy.value || packageBusy.value) return
+  exportController?.abort(); const controller = exportController = new AbortController(), generation = ++exportGeneration
+  packageBusy.value = true; error.value = ''
+  try {
+    const draftDocument = snapshot(state), fingerprint = JSON.stringify(draftDocument)
+    const result = await downloadAuthoringPackage(draftDocument, controller.signal)
+    if (controller.signal.aborted || closed || generation !== exportGeneration || fingerprint !== JSON.stringify(snapshot(state))) return
+    if (packageUrl) URL.revokeObjectURL(packageUrl)
+    packageUrl = URL.createObjectURL(new Blob([result.bytes], { type: 'application/zip' }))
+    const link = document.createElement('a'); link.href = packageUrl; link.download = `${state.name || 'authoring-export'}.zip`; link.click()
+    status.value = `标准制作包已生成并核对摘要 ${result.sha256}；未声明 CARLA 或生产验证`
+  } catch (cause) { if (!controller.signal.aborted && generation === exportGeneration) setError(cause, '标准包生成未完成') }
+  finally { if (generation === exportGeneration) packageBusy.value = false }
+}
 watch(() => JSON.stringify(draftSnapshot(state)), () => {
-  exportGeneration++; exportController?.abort(); exportResult.value = null; exportBusy.value = false
+  exportGeneration++; exportController?.abort(); exportResult.value = null; exportBusy.value = packageBusy.value = false
 })
 watch(exportDialog, visible => {
-  if (!visible) { exportGeneration++; exportController?.abort(); exportResult.value = null; exportBusy.value = false }
+  if (!visible) { exportGeneration++; exportController?.abort(); exportResult.value = null; exportBusy.value = packageBusy.value = false }
 })
 async function newScene() {
   if (meta.busy || meta.writeBlocked || !discardAllowed()) return
@@ -402,6 +418,7 @@ onMounted(async () => {
   } catch (cause) { if (!closed) setError(cause, '三维编排初始化失败，请检查浏览器图形加速') }
 })
 onBeforeUnmount(() => {
+  if (packageUrl) URL.revokeObjectURL(packageUrl)
   closed = true; session.dispose(); exportGeneration++; exportController?.abort(); resourceGeneration++; resourceController?.abort(); roadGeneration++; bindingRequest?.abort(); lifecycle.abort(); cancelAnimationFrame(raf)
   window.removeEventListener('keydown', keyDown); window.removeEventListener('beforeunload', beforeUnload)
   renderer?.domElement.removeEventListener('pointerdown', pointerDown)
@@ -417,7 +434,7 @@ onBeforeUnmount(() => {
     <div ref="host" class="viewport" :class="{ placing: !!placing }" aria-label="基于真实路网的场景编排视口" />
     <header class="bar"><h1>场景编辑</h1><span class="save-state">{{ meta.readOnly ? '历史只读 · ' + meta.version : meta.dirty ? '有未保存修改' : meta.scenarioId ? '草稿已保存' : '新场景' }}</span>
       <nav><button :disabled="meta.busy || meta.writeBlocked" @click="newScene">新建</button><button :disabled="meta.busy" @click="showLibrary">打开场景</button><button :disabled="locked || meta.writeBlocked" class="primary" @click="save()">{{ meta.writing ? '写入核验中…' : '保存草稿' }}</button><button :disabled="meta.busy || resourceBusy || meta.writeBlocked" @click="save(true)">另存</button><button :disabled="locked || meta.dirty || !meta.scenarioId || meta.writeBlocked" @click="publish">发布版本</button>
-        <button :disabled="meta.busy || resourceBusy || exportBusy" @click="checkExport">导出检查</button><RouterLink to="/roads">道路</RouterLink><RouterLink to="/assets">车辆与资产</RouterLink><RouterLink to="/tools">工具</RouterLink><button @click="settings = true">场景参数</button></nav>
+        <button :disabled="meta.busy || resourceBusy || exportBusy || packageBusy" @click="checkExport">导出检查</button><button :disabled="meta.busy || resourceBusy || exportBusy || packageBusy || !exportResult?.ready" @click="downloadPackage">下载标准包</button><RouterLink to="/roads">道路</RouterLink><RouterLink to="/assets">车辆与资产</RouterLink><RouterLink to="/tools">工具</RouterLink><button @click="settings = true">场景参数</button></nav>
     </header>
     <aside class="left"><h2>登记资产</h2><RouterLink class="vehicle-entry" to="/assets?create=vehicle">创建车辆 Actor →</RouterLink>
       <fieldset :disabled="locked"><select v-model="chosenAsset" aria-label="选择登记资产"><option value="">选择主平台资产</option><option v-for="asset in allAssets" :key="asset.assetId + '@' + asset.version" :value="asset.assetId + '@' + asset.version" :disabled="!asset.available">{{ asset.name }} · v{{ asset.version }}</option></select><div class="actions"><button @click="beginPlacement('ego')">点放主车</button><button @click="beginPlacement('traffic')">点放参与者</button><button @click="beginPlacement('static')">点放静态对象</button></div></fieldset>
@@ -447,8 +464,8 @@ onBeforeUnmount(() => {
     <div v-if="library" class="scrim" @click.self="library = false"><section class="dialog library-dialog" role="dialog" aria-modal="true" aria-label="打开场景" tabindex="-1" @keydown="dialogKeys"><h2>打开场景与历史版本</h2><button class="close" @click="library = false" aria-label="关闭场景库">×</button><label>场景<select v-model="sceneChoice" aria-label="选择场景"><option value="">请选择</option><option v-for="item in meta.scenes" :key="item.id" :value="item.id">{{ item.name }} · {{ item.id }}</option></select></label><button :disabled="meta.busy || !sceneChoice" @click="openScene(sceneChoice)">打开当前草稿</button><button :disabled="libraryBusy" @click="showLibrary">刷新列表</button><p v-if="!libraryBusy && !meta.scenes.length" class="hint">没有已保存的制作场景；旧原生场景沿用原入口查看。</p>
       <template v-if="meta.scenarioId"><h3>当前场景历史</h3><label>发布版本<select v-model="versionChoice" aria-label="选择发布版本"><option value="">请选择只读版本</option><option v-for="item in meta.versions" :key="item.id" :value="item.id">{{ item.version }} · {{ item.id }}</option></select></label><button :disabled="meta.busy || !versionChoice" @click="openScene(meta.scenarioId!,versionChoice)">只读打开版本</button><button :disabled="meta.busy" @click="openScene(meta.scenarioId!)">回到当前草稿</button></template><p v-if="meta.readOnly" class="hint">历史不可修改。需要继续编辑请回到当前草稿，或另存为新场景。</p><p v-if="error || meta.error" class="warning">{{ error || meta.error }}</p>
     </section></div>
-    <div v-if="exportDialog" class="scrim" @click.self="exportDialog = false"><section class="dialog export-dialog" role="dialog" aria-modal="true" aria-label="标准导出检查" tabindex="-1" @keydown="dialogKeys"><h2>标准导出检查</h2><button class="close" @click="exportDialog = false" aria-label="关闭导出检查">×</button><p class="hint">检查当前完整文档、道路原件和精确资产。缺少车辆结构或性能来源时不填通用值，不生成未验证文件。</p><p v-if="exportBusy" role="status">正在核对主平台原件、版本和工具…</p><template v-else-if="exportResult"><p class="warning">当前尚未具备完整标准导出条件</p><h3>已核对</h3><ul class="passed-checks"><li v-for="check in exportResult.checks.filter(item => item.passed)" :key="check.name" :data-check="check.name">{{ check.detail || check.name }}</li></ul><h3>待补齐</h3><ul class="export-issues"><li v-for="(issue,index) in exportResult.issues" :key="index + ':' + issue.field + issue.code" :data-code="issue.code"><strong>{{ issue.field }}</strong><p>{{ issue.message }}</p></li></ul></template><p v-else class="hint">{{ error || '文档已变更，请重新检查当前版本。' }}</p><button :disabled="meta.busy || exportBusy" @click="checkExport">重新检查</button><button @click="exportDialog = false">返回编辑</button></section></div>
-    <div v-if="settings" class="scrim" @click.self="settings = false"><section class="dialog" role="dialog" aria-modal="true" aria-label="场景参数" tabindex="-1" @keydown="dialogKeys"><h2>场景参数</h2><fieldset :key="editEpoch" :disabled="locked"><label>道路摘要<input v-model="roadSha" /></label><button @click="bindRoad">读取并绘制平台道路</button><label>场景名<input :value="state.name" @change="changeScene('name',$event)" /></label><label>说明<input :value="state.description" @change="changeScene('description',$event)" /></label><label>天气<select :value="state.environment.weather" aria-label="天气" @change="changeEnvironment('weather',$event)"><option v-for="(label,key) in {clear:'晴',cloudy:'阴',rain:'雨',snow:'雪',fog:'雾',dust:'沙尘',night:'夜晚',dawn:'黎明',dusk:'黄昏'}" :key="key" :value="key">{{ label }}</option></select></label><label v-if="state.road">路面 μ<input :value="state.road.roadMu" type="number" min="0.1" max="0.9" step="0.05" @change="changeFriction" /></label><label>时长（秒）<input :value="state.durationS" type="number" @change="changeScene('durationS',$event)" /></label></fieldset><p class="hint">天气、摩擦与行为为场景设计。真实引擎生效仍需独立验证。</p><button @click="settings = false">完成</button></section></div>
+    <div v-if="exportDialog" class="scrim" @click.self="exportDialog = false"><section class="dialog export-dialog" role="dialog" aria-modal="true" aria-label="标准导出检查" tabindex="-1" @keydown="dialogKeys"><h2>标准导出检查</h2><button class="close" @click="exportDialog = false" aria-label="关闭导出检查">×</button><p class="hint">检查当前完整文档、道路原件和精确资产。缺少车辆结构或性能来源时不填通用值，不生成未验证文件。</p><p v-if="exportBusy" role="status">正在核对主平台原件、版本和工具…</p><template v-else-if="exportResult"><p :class="exportResult.ready ? 'hint' : 'warning'">{{ exportResult.ready ? '当前文档已通过标准包及 esmini 验证，CARLA 尚未验证' : '当前尚未具备完整标准导出条件' }}</p><h3>已核对</h3><ul class="passed-checks"><li v-for="check in exportResult.checks.filter(item => item.passed)" :key="check.name" :data-check="check.name">{{ check.detail || check.name }}</li></ul><h3>待补齐</h3><ul class="export-issues"><li v-for="(issue,index) in exportResult.issues" :key="index + ':' + issue.field + issue.code" :data-code="issue.code"><strong>{{ issue.field }}</strong><p>{{ issue.message }}</p></li></ul></template><p v-else class="hint">{{ error || '文档已变更，请重新检查当前版本。' }}</p><button v-if="exportResult?.ready" :disabled="packageBusy" @click="downloadPackage">下载已验证标准包</button><button :disabled="meta.busy || exportBusy || packageBusy" @click="checkExport">重新检查</button><button @click="exportDialog = false">返回编辑</button></section></div>
+    <div v-if="settings" class="scrim" @click.self="settings = false"><section class="dialog" role="dialog" aria-modal="true" aria-label="场景参数" tabindex="-1" @keydown="dialogKeys"><h2>场景参数</h2><fieldset :key="editEpoch" :disabled="locked"><label>道路摘要<input v-model="roadSha" /></label><button @click="bindRoad">读取并绘制平台道路</button><label>场景名<input :value="state.name" @change="changeScene('name',$event)" /></label><label>说明<input :value="state.description" @change="changeScene('description',$event)" /></label><label>天气<select :value="state.environment.weather" aria-label="天气" :disabled="!!state.environment.standardDefinition" @change="changeEnvironment('weather',$event)"><option v-for="(label,key) in {clear:'晴',cloudy:'阴',rain:'雨',snow:'雪',fog:'雾',dust:'沙尘',night:'夜晚',dawn:'黎明',dusk:'黄昏'}" :key="key" :value="key">{{ label }}</option></select></label><label v-if="state.road">路面 μ<input :value="state.road.roadMu" type="number" min="0.1" max="0.9" step="0.05" @change="changeFriction" /></label><label>时长（秒）<input :value="state.durationS" type="number" @change="changeScene('durationS',$event)" /></label></fieldset><StandardEnvironmentEditor :environment="state.environment" :disabled="locked" @apply="next => operation(() => editScene(state,{environment:next}))"/><p class="hint">天气、摩擦与行为为场景设计。真实引擎生效仍需独立验证。</p><button @click="settings = false">完成</button></section></div>
   </main>
 </template>
 <style scoped>

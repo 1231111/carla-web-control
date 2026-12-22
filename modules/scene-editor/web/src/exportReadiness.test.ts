@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { checkExportReadiness } from './exportReadiness'
+import { checkExportReadiness, downloadAuthoringPackage } from './exportReadiness'
 import type { SceneDocument } from './sceneComposer'
 
-const document = { name: '检查文档保持原样' } as SceneDocument
+const document = { name: '检查文档保持原样', durationS: 3 } as SceneDocument
 const diagnostics = () => ({ contract: 'aw-hil.authoring-export-readiness/1', ready: false,
   checks: [{ name: 'document-contract', passed: true, detail: '完整文档已核对' }],
   issues: [{ field: 'export.compiler', code: 'full-compiler-not-implemented', message: '完整编译尚未实现' }],
@@ -67,5 +67,25 @@ describe('标准导出只读诊断', () => {
     } })
     vi.stubGlobal('fetch', vi.fn(async () => new Response(stream, { headers: { 'content-type': 'application/json' } })))
     await expect(checkExportReadiness(document, controller.signal)).rejects.toMatchObject({ name: 'AbortError' })
+  })
+  it('仅完整 esmini 时钟证据允许可导出，仍不得宣称 CARLA 已验证', async () => {
+    const result = { ...diagnostics(), ready: true, readyForExport: true, issues: [],
+      checks: [{ name: 'esmini', status: 'passed', passed: true, simEndTime: 3.01 }] }
+    vi.stubGlobal('fetch', vi.fn(async () => reply(result)))
+    expect((await checkExportReadiness(document, new AbortController().signal)).ready).toBe(true)
+    result.checks[0]!.simEndTime = 2.99
+    await expect(checkExportReadiness(document, new AbortController().signal)).rejects.toThrow('合同')
+  })
+  it('下载失败保留服务端具体缺项提示而非附件类型错误', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 422, message: '车辆缺少标准轴系来源' }), { status: 422, headers: { 'content-type': 'application/json' } })))
+    await expect(downloadAuthoringPackage(document, new AbortController().signal)).rejects.toThrow('车辆缺少标准轴系来源')
+  })
+  it('标准包成功下载必须匹配字节摘要、合同及真实性标识', async () => {
+    const bytes = new Uint8Array([0x50, 0x4b, 3, 4]), hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
+    const headers = { 'content-type': 'application/zip', 'x-authoring-contract': 'aw-hil.authoring-export/1', 'x-authoring-sha256': hash, 'x-engine-verified': 'false', 'x-production-accepted': 'false' }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(bytes, { headers })))
+    expect((await downloadAuthoringPackage(document, new AbortController().signal)).sha256).toBe(hash)
+    headers['x-authoring-sha256'] = '0'.repeat(64)
+    await expect(downloadAuthoringPackage(document, new AbortController().signal)).rejects.toThrow('摘要')
   })
 })

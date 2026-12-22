@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import threading
 
 import httpx
 from fastapi import APIRouter, Request
@@ -33,6 +34,26 @@ MAX_GLB_BYTES = 16 * 1024 * 1024
 MAX_ROAD_BYTES = 2 * 1024 * 1024
 MAX_TOTAL_BYTES = 96 * 1024 * 1024
 MAX_DIAGNOSTIC_BYTES = 1024 * 1024
+
+
+async def _run_esmini_cancelable(run_esmini, xosc_bytes: bytes, road: bytes,
+                                 duration_s: float):
+    """Cancel the owned engine process before abandoning a preflight request."""
+    cancelled = threading.Event()
+    worker = asyncio.create_task(asyncio.to_thread(
+        run_esmini, xosc_bytes, road, duration_s, cancelled=cancelled))
+    try:
+        return await asyncio.shield(worker)
+    except asyncio.CancelledError:
+        cancelled.set()
+        while not worker.done():
+            try:
+                await asyncio.wait((worker,))
+            except asyncio.CancelledError:
+                continue
+        if not worker.cancelled():
+            worker.exception()
+        raise
 
 
 class ReadinessFailure(Exception):
@@ -62,33 +83,21 @@ def bounded_diagnostics(value):
 
 
 def esmini_status():
-    configured = os.environ.get("ESMINI_BIN", "")
-    if not configured:
-        return {"status": "not-configured", "version": None,
-                "message": "未配置 esmini，尚未进行标准场景实际校验"}
-    path = Path(configured)
-    if not path.is_absolute() or not path.is_file() or path.is_symlink():
-        return {"status": "not-configured", "version": None,
-                "message": "已配置 esmini 不存在或不是受控绝对路径，无法读取工具版本"}
+    from .esmini_runner import probe, EsminiError
     try:
-        completed = subprocess.run([str(path), "--version"], stdin=subprocess.DEVNULL,
-                                  capture_output=True, timeout=5, check=False)
-        output = completed.stdout + completed.stderr
-        if completed.returncode or not 0 < len(output) <= 8192:
-            raise ValueError()
-        text = output.decode("utf-8", errors="replace").strip()
-        if not re.search(r"\d+\.\d+(?:\.\d+)?", text):
-            raise ValueError()
-        return {"status": "version-read", "version": text.splitlines()[0][:160],
-                "message": "仅读取实际工具版本，尚未锁定发行包或运行完整导出校验"}
-    except (OSError, ValueError, subprocess.SubprocessError):
+        identity = probe()
+        return {"status": "version-locked", "version": identity["version"],
+                "sha256": identity["sha256"],
+                "message": "锁定发行版本、可执行文件与运行库摘要已核验；本场景尚未运行"}
+    except (EsminiError, OSError, ValueError):
         return {"status": "not-configured", "version": None,
-                "message": "esmini 版本读取失败或超时，实际场景校验未接入"}
+                "message": "esmini未配置或锁定工具探测失败，未运行本场景"}
 
 
 class ExportAdmission:
     def __init__(self, client):
         self.client, self.slot, self.total = client, asyncio.Semaphore(4), 0
+        self.asset_originals = {}
 
     async def get(self, path, *, limit, mime="application/json", contract=None):
         async with self.slot:
@@ -136,6 +145,7 @@ class ExportAdmission:
         if (len(raw) < 12 or raw[:4] != b"glTF" or int.from_bytes(raw[4:8], "little") != 2
                 or int.from_bytes(raw[8:12], "little") != len(raw)):
             raise ReadinessFailure("invalid-asset-original", "精确资产原件不是完整 GLB", 409)
+        self.asset_originals[(actor.assetId, actor.assetVersion)] = raw
         return value
 
     async def dynamics(self, reference, blueprint):
@@ -159,18 +169,15 @@ def design_issues(document):
         field = f"document.actors.{index}"
         if actor.kind == "vehicle":
             add(field + ".assetId", "missing-design-data",
-                "现资产契约尚未建模 XOSC VehicleCategory 及其依据；不能把所有车辆固定成 car")
+                "该精确资产版本缺少标准车辆类别及来源；不能把所有车辆固定成 car")
             add(field + ".assetId", "missing-design-data",
-                "现资产契约尚未建模 XOSC 标准参考系、原点及与模型/碰撞框架的映射；碰撞中心不能直接冒充标准包围盒中心")
+                "该精确资产版本缺少标准参考系、原点及模型映射；碰撞中心不能直接冒充标准包围盒中心")
             add(field + ".assetId", "missing-design-data",
-                "XOSC 1.0 Axles 必需前/后轴各五项有来源属性：maxSteering（弧度）、wheelDiameter、trackWidth、positionX、positionZ；现资产契约未建模。Blender 轮转小样角不是最大转角，世界轮心缺少同帧 Actor 变换时不能换算局部轴位")
+                "该精确资产版本缺少有来源的前后轴定义：最大转角、轮径、轮距与局部轴位；不能用轮转小样角或未变换的世界轮心代替")
             add(field + ".assetId", "missing-design-data",
-                "XOSC 1.0 Performance 必需有来源的 maxSpeed（m/s）、maxAcceleration（m/s²）、maxDeceleration（m/s²）；现资产契约未建模，不能用初速、参数上界或质量推定")
+                "该精确资产版本缺少有来源的最大速度、加速度和减速度；不能用初速、参数上界或质量推定")
             if actor.dynamicsProfile is None:
                 add(field + ".dynamicsProfile", "missing-dynamics-binding", "车辆没有版本化动力学档案，不能导出为已绑定物理配置")
-            else:
-                add(field + ".dynamicsProfile", "xosc10-extension-required",
-                    "XOSC 1.0 无完整 CARLA 动力学字段，需经规范扩展与引用清单无损保留；尚未实现完整编译与复读")
         elif actor.kind in ("pedestrian", "cyclist", "obstacle", "traffic-light"):
             add(field + ".assetId", "missing-design-data",
                 "XOSC 对象分类、质量、模型框架及引用尚缺有来源的导出元数据，禁止把所有 Actor 转成通用车辆")
@@ -179,12 +186,10 @@ def design_issues(document):
             if behavior.action in ("follow", "cut-in", "cross", "wrong-way", "run-red-light"):
                 add(prefix + ".action", "behavior-semantics-incomplete",
                     f"{behavior.action} 尚缺可无歧义映射到 XOSC 1.0 的目标距离、轨迹、车道或信号控制参数，禁止静默丢弃或猜测")
-            add(prefix + ".trigger.comparison", "xosc10-inclusive-rule-compiler-missing",
-                "at-least/at-most 需在 XOSC 1.0 编译为严格比较与相等条件的 OR；尚未实现，不得修改阈值近似")
-        if actor.route:
-            add(field + ".route", "route-compiler-missing", "完整路线及 Actor 引用须编译并复读核对，当前旧导出器不保留这些字段")
     env = document.environment
-    if env.weather in ("fog", "dust") or env.fog is not None:
+    if env.standardDefinition is None:
+        add('document.environment.standardDefinition','missing-design-data','缺少标准环境日期、太阳、能见距离、降水与来源定义，禁止固定天气')
+    if env.weather == "dust" or env.fog is not None:
         add("document.environment.fog", "missing-design-data", "雾/扬尘缺少有来源的可视距离（米）及 XOSC 映射，不能从比例任意换算")
     if env.weather in ("rain", "snow"):
         value = env.rain if env.weather == "rain" else env.snow
@@ -193,8 +198,6 @@ def design_issues(document):
     if env.timeOfDay is not None or env.lighting is not None or env.weather in ("night", "dawn", "dusk"):
         if env.clockTime is None:
             add("document.environment.clockTime", "missing-design-data", "光照/时段缺少明确时间，不使用固定中午或自造日出时刻")
-    if env.roadState not in (None, "dry"):
-        add("document.environment.roadState", "xosc10-extension-required", "道路状态与摩擦设计值需无损区分并复读；XOSC 1.0 不直接覆盖全部制作字段")
     return issues
 
 
@@ -204,6 +207,7 @@ async def assess_export(document, client):
         "contract": CONTRACT, "ready": False, "checks": [], "issues": issues,
         "engineVerified": False, "productionAccepted": False}})
     admission = ExportAdmission(client)
+    asset_rows,dynamics_rows,road_original={},{},None
     def passed(name, detail, **extra):
         checks.append({"name": name, "passed": True, "detail": detail, **extra})
     def failed(field, error):
@@ -220,6 +224,7 @@ async def assess_export(document, client):
             if validation.get("passed") is not True:
                 raise ReadinessFailure("road-inspection-failed", "道路离线校验未通过")
             passed("road-original", "已读回道路原件并核对 XSD、几何/拓扑、生成参数及摩擦声明", sha256=document.road.fileSha256)
+            road_original=raw
         except RoadgenUnavailable as exc:
             failed("document.road", ReadinessFailure("road-tool-not-configured", str(exc), 501))
         except ValueError as exc:
@@ -254,6 +259,19 @@ async def assess_export(document, client):
             elif isinstance(result, Exception):
                 failed(field, ReadinessFailure("asset-read-failed", "精确资产读取失败或超时，未确认原件"))
             else:
+                asset_rows[(actor.assetId,actor.assetVersion)]=result
+                if actor.kind == "vehicle" and result.standardDefinition is not None:
+                    instance_fields = {
+                        f"document.actors.{i}.assetId"
+                        for i, instance in enumerate(document.actors)
+                        if instance.assetId == actor.assetId
+                        and instance.assetVersion == actor.assetVersion
+                    }
+                    issues[:] = [issue for issue in issues if not (
+                        issue["field"] in instance_fields
+                        and issue["code"] == "missing-design-data")]
+                    passed(f"standard-definition:{actor.assetId}@{actor.assetVersion}",
+                           "车辆标准类别、参考系、包围盒、前后轴、性能及来源已随精确资产版本读回")
                 passed(f"asset:{actor.assetId}@{actor.assetVersion}", "精确资产元数据和实际 GLB 字节摘要已核对", sha256=result.source.sha256)
     profiles = {}
     for index, actor in enumerate(document.actors):
@@ -267,15 +285,35 @@ async def assess_export(document, client):
     for index, actor in profiles.values():
         try:
             result = await admission.dynamics(actor.dynamicsProfile, actor.blueprintId)
+            dynamics_rows[(actor.dynamicsProfile.resourceId,actor.dynamicsProfile.resourceVersion)]=result
             passed(f"dynamics:{result['resourceId']}@{result['resourceVersion']}", "精确动力学版本、蓝图及主平台配置摘要已核对", sha256=result["sha256"])
         except ReadinessFailure as exc:
             failed(f"document.actors.{index}.dynamicsProfile", exc)
-    tool = await asyncio.to_thread(esmini_status)
-    checks.append({"name": "esmini", "passed": False, **tool})
-    issues.append({"field": "tools.esmini", "code": "tool-not-configured" if tool["status"] == "not-configured" else "tool-lock-and-scene-validation-missing", "message": tool["message"]})
-    issues.append({"field": "export.compiler", "code": "full-compiler-not-implemented",
-                   "message": "完整 SceneDocument 到 XOSC 1.0 的无损编译、原件打包及独立复读未实现，当前不生成部分场景冒充成功"})
-    return {"contract": CONTRACT, "ready": False, "checks": checks, "issues": issues,
+    ready=False
+    if not issues:
+        from .authoring_export import compile_document,validate_xosc_bytes,ExportFailure,package,verify_package
+        from .esmini_runner import run_esmini,EsminiError
+        try:
+            metadata={f'{key[0]}@{key[1]}':row.model_dump(mode='json',exclude_none=True) for key,row in asset_rows.items()}
+            xosc_bytes=compile_document(document,metadata,road_original)
+            validate_xosc_bytes(xosc_bytes)
+            result=await _run_esmini_cancelable(
+                run_esmini, xosc_bytes, road_original, document.durationS)
+            checks.append({'name':'esmini',**{key:value for key,value in result.items() if key != 'csvText'}})
+            if result.get('passed') is not True: raise ExportFailure('esmini-validation-failed',result.get('detail')or'实际场景校验未通过','tools.esmini')
+            originals={f'{key[0]}@{key[1]}':raw for key,raw in admission.asset_originals.items()}
+            dyn={f'{key[0]}@{key[1]}':row for key,row in dynamics_rows.items()}
+            blob,_=package(document,xosc_bytes,road_original,originals,dyn,asset_metadata=metadata,validation=result)
+            verify_package(blob);ready=True
+        except ExportFailure as exc:
+            issues.append({'field':exc.field or 'export.compiler','code':exc.code,'message':str(exc)})
+        except EsminiError as exc:
+            issues.append({'field':'tools.esmini','code':'tool-not-configured','message':str(exc)})
+    else:
+        tool=await asyncio.to_thread(esmini_status)
+        checks.append({'name':'esmini','passed':False,**tool})
+        issues.append({'field':'tools.esmini','code':'tool-not-configured' if tool['status']=='not-configured' else 'scene-validation-not-run','message':tool['message']})
+    return {"contract": CONTRACT, "ready": ready,"readyForExport":ready, "checks": checks, "issues": issues,
             "engineVerified": False, "productionAccepted": False}
 
 

@@ -399,3 +399,5 @@
 
 | §78.12 | 已选开源工具接入场景编辑，roadgen 道路交接、Blender 候选转换、工具状态和认证登记入口 | 模块 API 18 项、道路/资产回归 46 项、Web 59 项与构建通过；roadgen 已安装，Blender 未配置 | [开源工具集成范围](../modules/scene-editor/docs/open-source-integration.md)。Blender 实机转换、CARLA 导入、资产动态行为和生产验收待完成。 |
 | §78.13 | 手动创建车辆 Actor、动力学分组设计及精确版本关联 | 软件链与隔离浏览器通过，现场未部署 | [手动车辆设计与实测](../modules/scene-editor/docs/manual-vehicle-authoring.md)。模块后端/包262项、前端139项及新增响应式回归、平台121项/118子测试通过；CARLA蓝图、碰撞、动力学实效和生产验收待验。 |
+
+| §78.15、§78.16 / 制作阶段 6续作 | 标准车辆/环境定义、完整XOSC包、XSD/独立复读、真实esmini逐帧证据 | 真实工具及自定义夹具通过；当前业务场景缺项，阶段整体未放行 | [阶段6报告](../modules/scene-editor/docs/stage6.md)、[esmini记录](../modules/scene-editor/docs/stage6-esmini.md)。Web257、模块325、平台51/87子断言通过；官方esmini锁定并真实302帧/完整时钟回读。当前场景仍缺车辆类别/参考系/轴系/性能、标准环境和雨强度，CARLA/生产仍未验。 |

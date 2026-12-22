@@ -38,11 +38,58 @@ function doc(id = 'fixture-asset', version = 1): any {
     physics: [], license: { name: '仅用于契约夹具', reference: 'fixture/LICENSE' }, source: { fileName: 'fixture.glb', sha256: digest, origin: 'offline-contract-fixture' } }
 }
 function record(id = 'fixture-asset', version = 1, extra = {}) { return { ...validateAssetDocument(doc(id, version)), available: true, status: 'active', versionNumbers: Array.from({ length: version }, (_, i) => i + 1), ...extra } }
+function standardVehicle() {
+  const vehicle = doc(); vehicle.kind = 'vehicle'; vehicle.blueprintId = 'vehicle.tesla.model3'
+  vehicle.physics = ['wheelWidthM','corneringStiffness','springRate','suspensionDampingRatio'].map(key => ({ key, value: null, unit: 'fixture', source: 'fixture', effect: 'unavailable', reason: '未接入' }))
+  const source = { kind: 'design', reference: '离线登记回归，非实车参数' }
+  vehicle.standardDefinition = { schemaVersion: 'aw-hil.standard-vehicle-definition/1', modelSha256: digest, vehicleCategory: 'car',
+    referenceFrame: { unit: 'm', handedness: 'right', forward: '+X', left: '+Y', up: '+Z', origin: '夹具原点' },
+    modelToVehicle: { translationM: { x: 0, y: 0, z: 0 }, rotationDeg: { x: 0, y: 0, z: 0 }, rotationOrder: 'XYZ' },
+    boundingBox: { center: { x: 0, y: 0, z: .1 }, dimensions: { lengthM: 1, widthM: 1, heightM: .1 } },
+    axles: { front: { positionX: .3, positionZ: .1, trackWidth: .5, wheelDiameter: .2, maxSteeringRad: .4 }, rear: { positionX: -.3, positionZ: .1, trackWidth: .5, wheelDiameter: .2, maxSteeringRad: 0 } },
+    performance: { maxSpeedMps: 10, maxAccelerationMps2: 2, maxDecelerationMps2: 3 }, sources: { coordinates: source, boundingBox: source, axles: source, performance: source } }
+  return validateAssetDocument(vehicle)
+}
 function json(data: unknown, status = 200, extra = {}) { return new Response(JSON.stringify({ contract, code: status === 200 ? 0 : status, data, ...extra }), { status, headers: { 'content-type': 'application/json' } }) }
 function file(bytes = raw, etag = digest, type = 'model/gltf-binary') { return new Response(bytes, { status: 200, headers: { 'content-type': type, etag: `"${etag}"` } }) }
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r }); return { promise, resolve } }
 
 describe('资产文档与可信回执', () => {
+  it('标准车辆定义随上传登记精确读回，写后定义变化不能被当作保存成功', async () => {
+    const vehicle = standardVehicle()
+    const publicRow = () => ({ ...vehicle, available: true, status: 'active', versionNumbers: [1] })
+    const transport = vi.fn().mockResolvedValueOnce(json({ sha256: digest, bytes: raw.length, storageVerified: true })).mockResolvedValueOnce(file())
+      .mockResolvedValueOnce(json({ storageVerified: true })).mockResolvedValueOnce(json(publicRow())).mockResolvedValueOnce(file())
+    vi.stubGlobal('fetch', transport)
+    const saved = await saveAssetDocument(vehicle, new File([raw], 'fixture.glb'), undefined, new AbortController().signal)
+    expect(saved.standardDefinition).toEqual(vehicle.standardDefinition)
+    expect(JSON.parse(transport.mock.calls[2][1].body).asset.standardDefinition).toEqual(vehicle.standardDefinition)
+    const changed = JSON.parse(JSON.stringify(publicRow())); changed.standardDefinition.performance.maxSpeedMps = 11
+    const corrupt = vi.fn().mockResolvedValueOnce(json({ sha256: digest, bytes: raw.length, storageVerified: true })).mockResolvedValueOnce(file())
+      .mockResolvedValueOnce(json({ storageVerified: true })).mockResolvedValueOnce(json(changed))
+    vi.stubGlobal('fetch', corrupt)
+    await expect(saveAssetDocument(vehicle, new File([raw], 'fixture.glb'), undefined, new AbortController().signal)).rejects.toMatchObject({ outcomeUnknown: true })
+    expect(corrupt).toHaveBeenCalledTimes(4)
+  })
+  it('完整标准车辆定义随资产独立版本保持，旧记录缺省不新增，非车辆禁止绑定', () => {
+    const vehicle = doc(); vehicle.kind = 'vehicle'; vehicle.blueprintId = 'vehicle.tesla.model3'
+    vehicle.physics = ['wheelWidthM','corneringStiffness','springRate','suspensionDampingRatio'].map(key => ({ key, value: null, unit: 'fixture', source: 'fixture', effect: 'unavailable', reason: '未接入' }))
+    expect(Object.prototype.hasOwnProperty.call(validateAssetDocument(vehicle), 'standardDefinition')).toBe(false)
+    const source = { kind: 'design', reference: '离线夹具，非实车参数' }
+    vehicle.standardDefinition = { schemaVersion: 'aw-hil.standard-vehicle-definition/1', modelSha256: digest, vehicleCategory: 'car',
+      referenceFrame: { unit: 'm', handedness: 'right', forward: '+X', left: '+Y', up: '+Z', origin: '夹具原点' },
+      modelToVehicle: { translationM: { x: 0, y: 0, z: 0 }, rotationDeg: { x: 0, y: 0, z: 0 }, rotationOrder: 'XYZ' },
+      boundingBox: { center: { x: 0, y: 0, z: .1 }, dimensions: { lengthM: 1, widthM: 1, heightM: .1 } },
+      axles: { front: { positionX: .3, positionZ: .1, trackWidth: .5, wheelDiameter: .2, maxSteeringRad: .4 }, rear: { positionX: -.3, positionZ: .1, trackWidth: .5, wheelDiameter: .2, maxSteeringRad: 0 } },
+      performance: { maxSpeedMps: 10, maxAccelerationMps2: 2, maxDecelerationMps2: 3 }, sources: { coordinates: source, boundingBox: source, axles: source, performance: source } }
+    const validated = validateAssetDocument(vehicle)
+    const normalized = normalizeAsset({ ...validated, status: 'active', available: true, versionNumbers: [1] })
+    expect(assetDocument(normalized).standardDefinition).toEqual(validated.standardDefinition)
+    const obstacle = doc(); obstacle.standardDefinition = vehicle.standardDefinition
+    expect(() => validateAssetDocument(obstacle)).toThrow('只有车辆')
+    vehicle.standardDefinition.modelSha256 = 'c'.repeat(64)
+    expect(() => validateAssetDocument(vehicle)).toThrow('原件摘要')
+  })
   it('车辆精确动力学引用可保存，旧文档不增加字段，非车辆及非法引用拒绝', () => {
     const old = validateAssetDocument(doc())
     expect(Object.prototype.hasOwnProperty.call(old, 'dynamicsProfile')).toBe(false)

@@ -48,3 +48,20 @@ Web223项通过（含7项新增导出回执、失败、超限和取消检查）�
 修改文件：模块API的`app/main.py`、新增`app/export_readiness.py`和`test_export_readiness.py`；Web的`SceneComposer.vue`、新增`exportReadiness.ts`及测试；本报告/证据及根规格、进度、假设、需求矩阵。不修改ActorAsset/SceneDocument模型、既有pipeline、原生运行预检或CARLA。
 
 完成项判定：只读导出准入诊断可用；阶段6完整标准导出门禁未通过。未完成车辆标准定义、全部行为/环境语义、导出编译/引用打包、独立复读和真实esmini校验；不进入阶段7，不宣称场景制作到CARLA已经闭环。现场端口和生产数据不变，本轮未部署现场。
+
+
+## 2026-12-23 真实工具续作
+
+本轮补齐并核验了标准车辆定义与标准环境定义。车辆资产版本可保存 `aw-hil.standard-vehicle-definition/1`：VehicleCategory、+X/+Y/+Z右手参考系与原点、模型变换、包围盒、前后轴十项属性、三项性能上限及四组来源，且 `modelSha256` 必须等于实际 GLB 摘要。标准环境定义显式保存日期时间、动画开关、云况、太阳照度/弧度角、雾可视距离、降水和来源，并与简化天气/时刻/雨雪强度做一致性校验。旧资产和旧场景省略新字段，不补默认值。
+
+新增完整只读导出包入口 `/api/v1/scene-editor/exports/package`。它只接受当前完整文档，重新读取道路原件、精确资产/GLB、动力学版本，拒绝缺动力学绑定、资产身份冲突和未经标准定义的车辆；编译 `scene.xosc`、`road.xodr`、`document.json`、资产原件/metadata、动力学旁车、`validation/trajectory.csv` 与 manifest。manifest 记录每个文件摘要、完整时钟/实体回读摘要和映射边界；独立复读会重算 XML、JSON、GLB、动力学、CSV 与清单，不接受篡改或真假验证标志。
+
+完整编译覆盖：车辆类别/Axles/Performance、初始位姿/弧度航向/初速、空间 Route、set-speed/stop、time/speed/distance 触发的严格比较加等于 OR、标准环境和道路摩擦。复杂行为（follow、cut-in、cross、wrong-way、run-red-light）没有无歧义映射时拒绝导出。同一 Actor 的时间动作必须按非递减时刻编排；逆序动作实跑暴露后现已拒绝，避免把并发或最后一个动作伪装成顺序闭环。
+
+官方 esmini v3.9.0/build 6434 已下载并以官方包摘要 `896d2169d4669f851aadd43cf6789f20dbdf39792f6c31ea54810b8a17b20fdd` 核对；exe 摘要 `e25af38534a33e13260b77998462f18d35812bfe9e500aa9d554bf49c76769f8`，`esminiLib.dll` 和 `esminiRMLib.dll` 摘要已锁定。真实 runner 使用 `--headless --osc --fixed_timestep 0.01 --csv_logger trajectory.csv --logfile_path engine.txt`，要求进程成功、所有实体、连续0.01秒时钟、有限位置/速度/航向、完整 duration 和逐帧摘要；取消/超时先回收进程树。
+
+真实离线夹具（明确为自定义设计，非实车标定）实际通过：3 秒 duration，302 帧，`simEndTime=3.01`，Actor 首帧 `(t=0,speed=2,x=5,y=-1.75,z=0)`，末帧 `(t=3.01,speed=4,x=15.04,y=-1.75,z=0)`；CSV 95,814 字节，摘要 `31b276b5553f3d5480c8656752804fc2f14d33744e0419a0b58e471b9970a7f3`。速度触发单车与距离触发双车也真实通过；逆序时间动作只观察到末动作效果，已登记为拒绝边界。证据在本机临时目录 `aw-hil-s6-esmini-evidence-rkbb6smm` 和 `aw-hil-s6-behavior-evidence`，不进入发布包。
+
+当前保存业务场景的真实浏览器导出检查仍阻断 7 项：该精确车辆版本缺 VehicleCategory/参考系/轴系/性能来源，场景缺标准环境定义，雨天气缺强度；esmini 工具已经锁定，但该场景尚未运行。页面列出的“工具已锁定、场景尚未运行”与“工具未配置”分开。只有填写这些定义并重新保存当前场景后，才会尝试真实编译和完整 esmini 回读。即便通过，`engineVerified=false` 和 `productionAccepted=false` 仍保持，不能据此宣称 CARLA 已导入或动力学已生效。
+
+本轮验证：Web 257 项、类型检查和构建通过；模块 API/包 325 项通过，保留 2 个依赖弃用提示；平台契约/资产回归 51 项、87 个子断言通过；真实 esmini runner 21 项定向测试通过。隔离服务使用 18182/18183，未连接 CARLA、未修改生产端口、数据或部署。
