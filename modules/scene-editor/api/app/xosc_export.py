@@ -171,7 +171,7 @@ def export_xosc(payload: dict) -> tuple[bytes, dict]:
     ET.SubElement(weather, "Sun", azimuth="0", elevation="0.7", intensity="1")
     ET.SubElement(weather, "Fog", visualRange=str(100000 * (1 - (doc.environment.fog or 0))))
     ET.SubElement(weather, "Precipitation", precipitationType="rain" if doc.environment.weather == "rain" else "dry", intensity=str(doc.environment.rain or 0))
-    ET.SubElement(ET.SubElement(env, "RoadCondition"), "Properties")
+    ET.SubElement(env, "RoadCondition", frictionScaleFactor="1.0")
     story = ET.SubElement(init, "Story", name="aw-hil-story")
     ET.SubElement(story, "Act", name="aw-hil-act")
     stop = ET.SubElement(init, "StopTrigger")
