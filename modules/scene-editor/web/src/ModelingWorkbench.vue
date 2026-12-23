@@ -15,7 +15,7 @@ import {
   AI_PROVIDERS, AI_ROUTE_LABEL, BLENDER_START_COPY, STATUS_LABELS, aiPlanStepView, aiProviderConfigured,
   aiProviderLabel, aiProviderNotice, defaultParams, defaultVehicleDynamics, modelingApi, routeLabel, sourceInfoRows,
   type AiProvider, type AiSpec, type ModelDraft, type ModelRoute, type ModelType, type ModelingSpecs,
-  type VehicleDynamicsConfig,
+  type VehicleDynamicsConfig, type ModelingSourceDeclaration,
 } from './modeling'
 import ModelingDynamicsPanel from './ModelingDynamicsPanel.vue'
 import { creationEntry } from './modelCreation'
@@ -32,6 +32,15 @@ const glbState = reactive({ status: 'none' as 'none' | 'loading' | 'loaded' | 'f
   sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '', identity: '' })
 const previewSource = ref<'glb' | 'procedural'>('procedural')
 const params = reactive<Record<string, number | string>>({}), dynamics = ref<VehicleDynamicsConfig>(defaultVehicleDynamics())
+const sourceDeclaration = ref<ModelingSourceDeclaration>({ mode: 'self-authored' })
+const externalSource = reactive({ author: '', origin: '', licenseName: '', licenseReference: '', changes: '', licenseConfirmed: false })
+function declaredSource(): ModelingSourceDeclaration {
+  return sourceDeclaration.value.mode === 'external' ? { mode: 'external', ...externalSource } : { mode: 'self-authored' }
+}
+function applySource(value?: ModelingSourceDeclaration) {
+  sourceDeclaration.value = { mode: value?.mode ?? 'self-authored' }
+  Object.assign(externalSource, { author: '', origin: '', licenseName: '', licenseReference: '', changes: '', licenseConfirmed: false }, value?.mode === 'external' ? value : {})
+}
 const reviewNote = ref(''), history = ref<string[]>([]), future = ref<string[]>([]), baseline = ref('')
 const viewport = ref<HTMLDivElement | null>(null), leavePrompt = ref<SceneLeavePrompt | null>(null), identityReady = ref(false)
 const viewer = ref(true)
@@ -44,6 +53,8 @@ let downloadController: AbortController | undefined
 let contentController: AbortController | undefined, contentTimer: ReturnType<typeof setTimeout> | undefined, contentReadEpoch = 0
 const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value)) as T
 const typeSpec = computed(() => specs.value?.types[form.type])
+const measuredGeometry = computed(() => current.value?.validation?.report?.measuredGeometry)
+const dynamicsGeometry = computed(() => form.route === 'blender' && measuredGeometry.value ? measuredGeometry.value : params)
 const statusLabel = computed(() => current.value ? STATUS_LABELS[current.value.status] ?? current.value.status : '未选择')
 const editable = computed(() => !!current.value && ['draft', 'editing', 'validation_failed', 'rejected'].includes(current.value.status))
 const writePhase = ref('idle'), operationDetail = ref('')
@@ -54,7 +65,7 @@ const formLocked = computed(() => busy.value || writeLocked.value || jobActive.v
 const aiNotice = computed(() => aiProviderNotice(form.aiProvider, specs.value))
 const aiConfigured = computed(() => aiProviderConfigured(form.aiProvider, specs.value))
 const currentSourceRows = computed(() => sourceInfoRows(current.value?.sourceInfo))
-function formValue() { return { ...form, params: copy(params), dynamics: copy(dynamics.value) } }
+function formValue() { return { ...form, params: copy(params), dynamics: copy(dynamics.value), sourceDeclaration: declaredSource() } }
 const fingerprint = () => JSON.stringify(formValue())
 const dirty = computed(() => !!baseline.value && fingerprint() !== baseline.value)
 const generatedIdentity = computed(() => dirty.value ? '' : modelingGeneratedKey(current.value))
@@ -81,6 +92,7 @@ function restore(serialized: string) {
   const value = JSON.parse(serialized)
   Object.assign(form, { name: value.name, type: value.type, route: value.route, aiPrompt: value.aiPrompt, aiProvider: value.aiProvider })
   Object.keys(params).forEach(key => delete params[key]); Object.assign(params, value.params); dynamics.value = value.dynamics
+  applySource(value.sourceDeclaration)
   applying = false; clearGlb(); rebuild()
 }
 function undo() { if (formLocked.value) return; const prev = history.value.pop(); if (prev) { future.value.push(fingerprint()); restore(prev) } }
@@ -93,6 +105,7 @@ function applyDraft(draft: ModelDraft, preserveHistory = false) {
     aiPrompt: draft.aiSpec?.prompt ?? '', aiProvider: draft.aiSpec?.provider ?? 'local-agent' })
   Object.keys(params).forEach(key => delete params[key]); Object.assign(params, draft.params)
   dynamics.value = copy(draft.dynamics ?? defaultVehicleDynamics())
+  applySource(draft.sourceDeclaration)
   baseline.value = fingerprint(); applying = false
   if (!preserveHistory) { history.value = []; future.value = [] }
   if (glbState.identity !== modelingGeneratedKey(draft)) clearGlb()
@@ -118,7 +131,7 @@ async function openEntry() {
       const entry = creationEntry(route.query.type, specs.value)
       applying = true; form.name = entry.name; form.type = entry.type; form.route = 'parametric'; form.aiPrompt = ''; form.aiProvider = 'local-agent'
       Object.keys(params).forEach(key => delete params[key]); Object.assign(params, defaultParams(specs.value.types[entry.type], entry.type))
-      dynamics.value = defaultVehicleDynamics(); history.value = []; future.value = []; baseline.value = fingerprint(); applying = false; rebuild(); return
+      dynamics.value = defaultVehicleDynamics(); applySource(); history.value = []; future.value = []; baseline.value = fingerprint(); applying = false; rebuild(); return
     }
     readController = new AbortController()
     const draft = await modelingApi.draft(id, readController.signal)
@@ -144,10 +157,11 @@ async function savedDraft(target: ModelDraft): Promise<ModelDraft> {
   const frozen = formValue(), aiSpec = pendingAiSpec()
   return mutate('update', target, async key => {
     const written = await modelingApi.update(target.id, frozen.name, frozen.params, target.revision,
-      target.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key)
+      target.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key, frozen.sourceDeclaration)
     const readback = await modelingApi.draft(target.id)
     if (readback.id !== target.id || readback.revision !== written.revision || readback.name !== frozen.name
       || !sameAuthoringValue(readback.params, frozen.params)
+      || !sameAuthoringValue(readback.sourceDeclaration ?? { mode: 'self-authored' }, frozen.sourceDeclaration)
       || target.type === 'vehicle' && !sameAuthoringValue(readback.dynamics, frozen.dynamics)
       || aiSpec && !sameAuthoringValue(readback.aiSpec, aiSpec)) throw new Error('保存后独立读回不一致，请只读核对操作记录')
     return readback
@@ -168,7 +182,7 @@ const create = () => run(async () => {
   requireAiPrompt()
   const frozen = formValue(), aiSpec = currentAiSpec(), epoch = selectionEpoch
   const draft = await mutate('create', null, key => modelingApi.create(frozen.name, frozen.type, frozen.route,
-    frozen.params, frozen.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key))
+    frozen.params, frozen.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key, frozen.sourceDeclaration))
   if (closed || epoch !== selectionEpoch) return
   applyDraft(draft); await installDraftUrl(draft); await listDrafts()
   message.value = `已创建${draft.typeLabel}草稿，提交后生成并核验真实产物`
@@ -332,7 +346,7 @@ watch(fingerprint, (_next, previous) => {
   history.value.push(previous); if (history.value.length > 50) history.value.shift(); future.value = []
   if (dirty.value) clearGlb()
 }, { flush: 'sync' })
-watch(() => form.route, () => rebuild())
+watch(() => form.route, () => { if (form.route !== 'blender') applySource(); rebuild() })
 watch(() => form.type, () => {
   if (applying || current.value?.type === form.type) return
   if (typeSpec.value) { Object.keys(params).forEach(k => delete params[k]); Object.assign(params, defaultParams(typeSpec.value, form.type)) }
@@ -631,7 +645,7 @@ onBeforeUnmount(() => {
     </section>
     <aside class="right">
       <h2>参数</h2>
-      <template v-if="typeSpec">
+      <template v-if="typeSpec && form.route !== 'blender'">
         <label v-for="(spec, key) in typeSpec.params" :key="key" class="param">
           <span>{{ spec.label }} <em>{{ params[key] }}{{ spec.unit }}</em></span>
           <input type="range" :min="spec.min" :max="spec.max" :step="spec.step"
@@ -650,8 +664,16 @@ onBeforeUnmount(() => {
           </select>
         </label>
       </template>
+      <section v-if="form.route === 'blender'" aria-label="原件实测几何">
+        <p class="muted">几何在 Blender 原件中编辑，保存并提交校验后回读。此处显示实际交付物测量值。</p>
+        <dl v-if="measuredGeometry && typeSpec">
+          <template v-for="(value,key) in measuredGeometry" :key="key"><dt>{{ typeSpec.params[key]?.label ?? key }}</dt><dd>{{ value.toFixed(4) }} m</dd></template>
+        </dl>
+        <p v-else-if="current?.validation?.report?.dimensions" class="muted">外形尺寸：{{ current.validation.report.dimensions.map(v => v.toFixed(4)).join(' × ') }} m</p>
+        <p v-else class="muted">尚无当前原件的有效测量结果；请在 Blender 完成制作并提交校验。</p>
+      </section>
       <ModelingDynamicsPanel v-if="form.type === 'vehicle' && specs"
-        v-model="dynamics" :specs="specs.dynamics" :geometry="params"
+        v-model="dynamics" :specs="specs.dynamics" :geometry="dynamicsGeometry"
         :editable="!formLocked" />
       <div class="row">
         <button :disabled="formLocked || !history.length" @click="undo">撤销</button>
@@ -660,6 +682,19 @@ onBeforeUnmount(() => {
         <button :disabled="busy || writeLocked || !current || dirty" @click="duplicate">复制变体</button>
       </div>
       <h2>建模与闭环</h2>
+      <template v-if="form.route === 'blender'">
+        <label class="param"><span>制作起点</span><select v-model="sourceDeclaration.mode" :disabled="formLocked">
+          <option value="self-authored">从零自主制作</option><option value="external">导入已有模型继续制作</option>
+        </select></label>
+        <p v-if="sourceDeclaration.mode === 'self-authored'" class="muted">无需外部许可证。创建和保存表示确认模型由你自主制作，发布记录会绑定原件和制作声明。</p>
+        <template v-else>
+          <p class="muted">先记录已有模型来源，再在 Blender 导入原件、保留纹理和骨骼并完成工程化。发布时来源声明与实际 .blend 摘要一起冻结。</p>
+          <label v-for="field in ([['author','原作者'],['origin','模型来源'],['licenseName','使用授权名称'],['licenseReference','使用授权依据'],['changes','制作变更说明']] as const)" :key="field[0]" class="param">
+            <span>{{ field[1] }}</span><input v-model="externalSource[field[0]]" :aria-label="field[1]" :disabled="formLocked" maxlength="2048" />
+          </label>
+          <label class="muted"><input v-model="externalSource.licenseConfirmed" type="checkbox" :disabled="formLocked" />已核对该模型的使用授权</label>
+        </template>
+      </template>
       <button class="primary" :disabled="formLocked || !current" @click="openBlender(false)">{{ BLENDER_START_COPY.open }}</button>
       <p class="muted">无源文件时打开纯空白 .blend：没有车身、骨骼、轮位、灯位、碰撞占位或集合模板，只有平台插件和项目元数据，全部由你从 0 建。已有源文件时打开原文件，不覆盖。在 Blender 左侧 AWHIL建模 面板保存、提交校验。</p>
       <button :disabled="formLocked || !current" @click="openBlender(true)">{{ BLENDER_START_COPY.reference }}</button>

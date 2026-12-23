@@ -1,0 +1,44 @@
+{
+  "assetRef": {
+    "assetId": "mdl-8f1246ea3112",
+    "assetVersion": 1,
+    "resourceId": "actor-asset-fbed9bf48c400daefbc0adfb92f223c66c98b7785fc908609234843aa7656a42",
+    "version": 1,
+    "sourceSha256": "52d9d7acec33aab0614368c6729e7aac1d99114e24839992ab4527ee07d10914",
+    "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+    "platformStored": true,
+    "assetSha256": "c677c4791d1d0c042d686e67f5e5567e5e76195fa6801b9aeba591f2f85d5126",
+    "blueprintId": null,
+    "engineVerified": false,
+    "productionAccepted": false,
+    "formalReady": false
+  },
+  "draftId": "mdl-8f1246ea3112",
+  "draftRevision": 6,
+  "sourceBlendSha256": "6bbeb92e0a24c0794e4010f784b425b0259f5a6b378544e77b2fab9622bedbb0",
+  "deliverySha256": "fceb622b13e5fc51e441e818dac69b95518357ad1b4e6b8511a9ae1608f7d999",
+  "members": {
+    "source.blend": "6bbeb92e0a24c0794e4010f784b425b0259f5a6b378544e77b2fab9622bedbb0",
+    "model.glb": "52d9d7acec33aab0614368c6729e7aac1d99114e24839992ab4527ee07d10914",
+    "model.fbx": "16e2dad10c2beb4aec2c88e82caa354965fe06f6bc1d39d1912145e79c3f7e8f",
+    "report.json": "3cc706f9e88d37b22c4bb1dd4056f4919f104598b274f59b6d36b5c8903be8a4",
+    "parametric.json": "8eb44492264b76f9bc5145833eeeb4c95bf38c5ac89d5b1a20e179840e4fceae",
+    "validation.json": "71a879b9d13051fdad47945d26283a6832ff20cdaec8833f5ac14ba581ffaedf",
+    "dynamics.json": "190b359a434084c37a62052111799041cb4e721cced698095b22ff716662d4c3"
+  },
+  "geometry": {
+    "length": 4.357386946678162,
+    "width": 2.33791184425354,
+    "height": 1.1488964557647705,
+    "wheelbase": 2.7988871335983276,
+    "track": 1.958193302154541,
+    "wheelRadius": 0.3832695186138153,
+    "wheelWidth": 0.2798781991004944
+  },
+  "dynamicsSnapshotSha256": "23dbdea5ab863b3fbd8ddf0c2ec8ae8e8e4c0a0ac7eb2b30d75be086abf1e475",
+  "glbBytes": 13910804,
+  "packageBytes": 28146518,
+  "independentReadback": true,
+  "engineVerified": false,
+  "productionAccepted": false
+}

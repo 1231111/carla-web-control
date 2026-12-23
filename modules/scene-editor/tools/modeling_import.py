@@ -50,7 +50,7 @@ def finite_json(raw):
     return result
 
 
-def inspect_glb(raw, kind):
+def inspect_glb(raw, kind, semantic_map=None):
     require(len(raw) >= 20, 'glb-too-short')
     magic, version, length = struct.unpack_from('<4sII', raw)
     require(magic == b'glTF' and version == 2 and length == len(raw), 'glb-header-invalid')
@@ -67,7 +67,54 @@ def inspect_glb(raw, kind):
     doc = finite_json(chunks[0][1])
     require(isinstance(doc, dict) and doc.get('asset', {}).get('version') == '2.0', 'gltf-version-invalid')
     require(bool(doc.get('meshes')) and any(m.get('primitives') for m in doc['meshes']), 'gltf-mesh-missing')
-    require(not doc.get('extensionsRequired'), 'gltf-required-extension-needs-review')
+    required, used = doc.get('extensionsRequired', []), doc.get('extensionsUsed', [])
+    require(type(required) is list and type(used) is list and all(type(v) is str for v in required + used)
+            and len(set(required)) == len(required) and len(set(used)) == len(used)
+            and set(required) <= set(used) and set(required) <= {'KHR_texture_transform'},
+            'gltf-required-extension-needs-review')
+    # The authority and Blender both support this core UV transform extension.
+    # Validate its exact standard fields; no extension removal or texture baking
+    # is used to force a realistic asset through admission.
+    transforms = set()
+    for material in doc.get('materials', []):
+        groups = [material, material.get('pbrMetallicRoughness', {}), *material.get('extensions', {}).values()]
+        for group in groups:
+            if type(group) is not dict:
+                continue
+            for key, info in group.items():
+                if not key.endswith('Texture') or type(info) is not dict:
+                    continue
+                transform = info.get('extensions', {}).get('KHR_texture_transform')
+                if transform is None:
+                    continue
+                require('KHR_texture_transform' in used and type(transform) is dict and
+                        not set(transform) - {'offset','scale','rotation','texCoord'}, 'gltf-texture-transform-invalid')
+                transforms.add(id(transform))
+                for name in ('offset', 'scale'):
+                    if name in transform:
+                        require(type(transform[name]) is list and len(transform[name]) == 2 and
+                                all(type(v) in (int,float) and math.isfinite(v) for v in transform[name]),
+                                'gltf-texture-transform-nonfinite')
+                if 'rotation' in transform:
+                    require(type(transform['rotation']) in (int,float) and math.isfinite(transform['rotation']),
+                            'gltf-texture-transform-nonfinite')
+                coord = transform.get('texCoord', info.get('texCoord', 0))
+                require(type(coord) is int and 0 <= coord <= 7, 'gltf-texture-transform-UV-invalid')
+                material_index = doc['materials'].index(material)
+                for mesh in doc['meshes']:
+                    for primitive in mesh['primitives']:
+                        if primitive.get('material') == material_index:
+                            require('TEXCOORD_' + str(coord) in primitive.get('attributes', {}),
+                                    'gltf-texture-transform-UV-missing')
+    def check_extension_location(value):
+        if type(value) is dict:
+            if 'KHR_texture_transform' in (value.get('extensions') or {}):
+                require(id(value['extensions']['KHR_texture_transform']) in transforms,
+                        'gltf-texture-transform-location-invalid')
+            for item in value.values(): check_extension_location(item)
+        elif type(value) is list:
+            for item in value: check_extension_location(item)
+    check_extension_location(doc)
     buffers = doc.get('buffers') or []
     require(len(buffers) == 1 and not buffers[0].get('uri') and len(chunks) == 2 and
             isinstance(buffers[0].get('byteLength'), int) and
@@ -99,7 +146,9 @@ def inspect_glb(raw, kind):
                 0 <= image['bufferView'] < len(doc.get('bufferViews', [])), 'gltf-external-or-invalid-image')
     names = {node.get('name') for node in doc.get('nodes', [])}
     if kind == 'vehicle':
-        require({'wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'} <= names, 'gltf-wheel-parts-missing')
+        wheels = ((semantic_map or {}).get('wheels') or {})
+        expected = {w.get('mesh') for w in wheels.values()} if wheels else {'wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR'}
+        require(len(expected) == 4 and expected <= names, 'gltf-wheel-parts-missing')
     if kind == 'person':
         require(bool(doc.get('skins')) and bool(doc.get('animations')), 'gltf-skin-or-animation-missing')
     return {'version': version, 'bytes': len(raw), 'meshes': len(doc['meshes']),
@@ -179,9 +228,9 @@ def validate_candidate(package, *, delivery=None, unreal_editor=None, unreal_pro
         require(dynamics.get('modelId') == manifest['modelId'] and
                 dynamics.get('modelVersion') == manifest['version'] and
                 dynamics.get('effectiveness') == 'configured_not_applied', 'dynamics-binding-invalid')
-    return {'contract': CONTRACT, 'modelId': manifest['modelId'], 'version': manifest['version'],
+    return {'contract': CONTRACT, 'modelId': manifest['modelId'], 'version': manifest['version'], 'kind': kind,
             'packageSha256': package_sha, 'deliverySha256': delivery_sha,
-            'offlineValidation': {'passed': True, 'glb': inspect_glb(data['model.glb'], kind),
+            'offlineValidation': {'passed': True, 'glb': inspect_glb(data['model.glb'], kind, report.get('semanticMap')),
                                   'exportReadback': True, 'artifactHashes': True},
             'license': manifest.get('license'), 'sourceInfo': manifest.get('sourceInfo'),
             'toolchain': toolchain_probe(unreal_editor, unreal_project, carla_root),

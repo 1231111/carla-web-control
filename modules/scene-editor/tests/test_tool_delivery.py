@@ -47,6 +47,8 @@ class ToolDeliveryTests(unittest.TestCase):
         editor = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(editor)
         required = {"tools/esmini/install.py", "tools/esmini/upstream-lock.json", "tools/esmini/LICENSE.md",
+                    "tools/content_pack/pipeline.py", "tools/content_pack/executor.py", "tools/content_pack/cli.py",
+                    "tools/content_pack/prepare_blender.py", "tools/content_pack/ue_adapter.py", "tools/content_pack/log_driver.py", "tools/content_pack/upstream-lock.json",
                     "tools/carla_import_verify.py",
                     "contracts/xosc-1.0.xsd", "contracts/xosc-1.0.lock.json",
                     "api/app/tool_process.py", "api/app/tool_lock.py", "api/app/tool_jobs.py", "api/app/tool_job_routes.py"}

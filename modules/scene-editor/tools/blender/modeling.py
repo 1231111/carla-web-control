@@ -909,7 +909,68 @@ def execute_ai_plan(kind, params, plan, data):
                        'failedChecks': [c['name'] for c in validation['checks'] if not c['passed']]})
     return steps, validation
 
-def report(kind, params=None):
+def semantic_readback(kind, mapping):
+    """Verify explicit source mappings against geometry and skin weights.
+
+    Names are declarations bound by the reviewed .blend digest; they are never
+    inferred from a similar rig or substituted from a donor vehicle.
+    """
+    if mapping is None:
+        return None
+    checks, evidence = [], {}
+    def check(name, passed, detail):
+        checks.append({'name': name, 'passed': bool(passed), 'detail': detail})
+    check('映射类型', isinstance(mapping, dict) and mapping.get('schemaVersion') == 'aw-hil.model-semantics/1'
+          and mapping.get('type') == kind, str(kind))
+    if not checks[-1]['passed']:
+        return {'passed': False, 'checks': checks}
+    if kind in ('vehicle', 'person'):
+        arms = [o for o in bpy.data.objects if o.type == 'ARMATURE']
+        check('单一原件骨架', len(arms) == 1, str([o.name for o in arms]))
+        if len(arms) != 1:
+            return {'passed': False, 'checks': checks}
+        arm = arms[0]
+        bones = {b.name for b in arm.data.bones}
+        weighted, weights_by_mesh = set(), {}
+        for obj in _model_meshes():
+            if not any(m.type == 'ARMATURE' and m.object == arm for m in obj.modifiers):
+                continue
+            names = {g.index:g.name for g in obj.vertex_groups}
+            assigned = {names[g.group] for v in obj.data.vertices for g in v.groups if g.weight > 0 and names[g.group] in bones}
+            weighted.update(assigned)
+            weights_by_mesh[obj.name] = assigned
+        evidence['weightedBones'] = sorted(weighted)
+        if kind == 'vehicle':
+            wheels = mapping.get('wheels') or {}
+            check('四轮语义映射', set(wheels) == {'FL','FR','RL','RR'} and all(
+                type(w) is dict and w.get('bone') in weights_by_mesh.get(w.get('mesh'),set()) for w in wheels.values()), str(wheels))
+            if checks[-1]['passed']:
+                centers = {key:arm.matrix_world @ arm.data.bones[w['bone']].head_local for key,w in wheels.items()}
+                check('四轮不重复', len({w['bone'] for w in wheels.values()}) == 4 and len({w['mesh'] for w in wheels.values()}) == 4, str(wheels))
+                forward = (centers['FL']+centers['FR']-centers['RL']-centers['RR']).normalized()
+                check('轮位证明正X前向', forward.dot(Vector((1,0,0))) > .98 and centers['FL'].y > centers['FR'].y
+                      and centers['RL'].y > centers['RR'].y, str(list(forward)))
+                evidence['wheelPositions'] = {key:[float(v) for v in center] for key,center in centers.items()}
+                evidence['wheelDimensionsM'] = {key:_dims([_find(w['mesh'])]) for key,w in wheels.items()}
+        else:
+            roles = mapping.get('bones') or {}
+            required = {'hips','spine','head','leftUpperArm','rightUpperArm','leftThigh','rightThigh','leftShin','rightShin'}
+            check('行人语义骨骼与蒙皮', set(roles) >= required and set(roles.values()) <= bones
+                  and all(roles.get(key) in weighted for key in ('hips','spine','leftThigh','rightThigh')), str(roles))
+            animations = mapping.get('animations') or {}
+            check('站走跑原件动画', set(animations) == {'stand','walk','run'} and
+                  set(animations.values()) <= {a.name for a in bpy.data.actions}, str(animations))
+    elif kind == 'traffic-light':
+        lamps = mapping.get('lamps') or {}
+        check('独立三色灯面', set(lamps) == {'red','yellow','green'} and len(set(lamps.values())) == 3
+              and all(_find(name) is not None and _find(name).type == 'MESH' for name in lamps.values()), str(lamps))
+        if checks[-1]['passed']:
+            evidence['lampMaterials'] = {key:[m.name for m in _find(name).data.materials if m] for key,name in lamps.items()}
+            check('灯面独立材质', all(evidence['lampMaterials'].values()), str(evidence['lampMaterials']))
+    return {'passed': all(c['passed'] for c in checks), 'checks': checks, **evidence}
+
+
+def report(kind, params=None, semantic_map=None):
     meshes, empties, arms = [], [], []
     reference_objects = sorted(obj.name for obj in bpy.data.objects
                                if obj.get('awhil_reference_guide'))
@@ -947,6 +1008,21 @@ def report(kind, params=None):
                          'max': [max(p[i] for p in collision_points) for i in range(3)]}
                         if collision_points else None)
     has_mesh = bool(meshes)
+    if semantic_map is None and bpy.context.scene.get('awhil_semantic_map'):
+        semantic_map = json.loads(bpy.context.scene['awhil_semantic_map'])
+    semantic = semantic_readback(kind, semantic_map)
+    measured_geometry = None
+    if kind == 'vehicle':
+        wheel_positions = (semantic or {}).get('wheelPositions') or _wheel_positions()
+        wheel_dims = (semantic or {}).get('wheelDimensionsM') or {
+            key:_dims([_find('wheel_'+key)]) for key,_,_ in WHEEL_LABELS if _find('wheel_'+key)}
+        if set(wheel_positions) == set(wheel_dims) == {'FL','FR','RL','RR'}:
+            measured_geometry = {
+                'length':maxs[0]-mins[0], 'width':maxs[1]-mins[1], 'height':maxs[2]-mins[2],
+                'wheelbase':sum(wheel_positions[k][0] for k in ('FL','FR'))/2-sum(wheel_positions[k][0] for k in ('RL','RR'))/2,
+                'track':sum(wheel_positions[k][1] for k in ('FL','RL'))/2-sum(wheel_positions[k][1] for k in ('FR','RR'))/2,
+                'wheelRadius':sum(max(d[0],d[2])/2 for d in wheel_dims.values())/4,
+                'wheelWidth':sum(d[1] for d in wheel_dims.values())/4}
     return {
         'type': kind, 'blenderVersion': bpy.app.version_string,
         'startMode': bpy.context.scene.get('awhil_start_mode'),
@@ -966,6 +1042,8 @@ def report(kind, params=None):
         'vertexCount': sum(len(o.data.vertices) for o in meshes),
         'polygonCount': sum(len(o.data.polygons) for o in meshes),
         'wheelPositions': _wheel_positions(),
+        'semanticMap': semantic_map, 'semanticReadback': semantic,
+        'measuredGeometry': measured_geometry,
         'lampPositions': {o.name: [round(v, 4) for v in o.location]
                           for o in meshes if o.name.startswith('lamp_')},
         'semanticValidation': validate_model(kind, params) if has_mesh else None,
@@ -1017,7 +1095,7 @@ def readback_export(path, format_name, kind, params, expected):
             raise ValueError('不支持的复读格式')
         check('独立文件重新导入', imported == {'FINISHED'}, format_name)
         bpy.context.scene.frame_set(1)
-        actual = report(kind, params)
+        actual = report(kind, params, expected.get('semanticMap'))
         check('实际网格存在', actual['meshCount'] > 0, f"meshCount={actual['meshCount']}")
         dims, original = actual['dimensions'] or [], expected.get('dimensions') or []
         check('导出尺寸保持', len(dims) == len(original) == 3 and
@@ -1026,7 +1104,15 @@ def readback_export(path, format_name, kind, params, expected):
         check('导出材质保留', bool(actual['materials']), str(actual['materials']))
         check('导出碰撞部件保留', set(expected.get('collision') or []) <= set(actual['collision']),
               str(actual['collision']))
-        if kind == 'vehicle':
+        if expected.get('semanticMap'):
+            semantic = actual.get('semanticReadback') or {}
+            check('导出语义映射与蒙皮', semantic.get('passed') is True, str(semantic.get('checks')))
+            original = expected.get('semanticReadback') or {}
+            if kind == 'vehicle':
+                before, after = original.get('wheelPositions') or {}, semantic.get('wheelPositions') or {}
+                check('映射轮心复读一致', set(before) == set(after) == {'FL','FR','RL','RR'} and
+                      all(abs(a-b) < .02 for key in before for a,b in zip(before[key],after[key])), str(after))
+        elif kind == 'vehicle':
             wheels = {p for p in expected.get('parts', []) if p.startswith('wheel_')}
             check('导出四轮保留', len(wheels) >= 4 and wheels <= set(actual['parts']),
                   str(sorted(wheels & set(actual['parts']))))
@@ -1045,7 +1131,7 @@ def readback_export(path, format_name, kind, params, expected):
             skinned = [o.name for o in bpy.data.objects if o.type == 'MESH'
                        and any(m.type == 'ARMATURE' and m.object for m in o.modifiers)]
             check('导出蒙皮存在', bool(skinned), str(skinned))
-        if kind == 'traffic-light':
+        if kind == 'traffic-light' and not expected.get('semanticMap'):
             lamps = {p for p in expected.get('parts', []) if p.startswith('lamp_')}
             check('导出灯面保留', len(lamps) >= 3 and lamps <= set(actual['parts']), str(sorted(lamps)))
         missing_images = [im.name for im in bpy.data.images if im.source == 'FILE'
@@ -1104,6 +1190,10 @@ def main():
     if mode != 'inspect':
         bpy.ops.wm.save_as_mainfile(filepath=blend_path)
     result = report(kind, params)
+    scene = bpy.context.scene
+    result['sourceFrameDeclared'] = (scene.get('awhil_units') == 'meter' and
+        scene.get('awhil_forward_axis') == '+X' and scene.get('awhil_up_axis') == '+Z' and
+        abs(scene.unit_settings.scale_length - 1) < 1e-8)
     result['mode'] = mode
     if ai_steps is not None:
         result['aiPlan'] = ai_steps

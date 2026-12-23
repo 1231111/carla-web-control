@@ -72,7 +72,7 @@ export interface ModelDraft {
   route: ModelRoute; status: string; revision: number
   params: Record<string, number | string>; dynamics: VehicleDynamicsConfig | null; author: string
   createdAt: string; updatedAt: string
-  validation: { passed: boolean; checks: ValidationCheck[]; report?: { dimensions?: number[] } } | null
+  validation: { passed: boolean; checks: ValidationCheck[]; report?: { dimensions?: number[]; measuredGeometry?: Record<string, number> } } | null
   review: { decision: string; reviewer: string; note: string } | null
   publishedVersion: number | null; importStatus: string
   engineVerified: boolean; productionAccepted: boolean
@@ -82,6 +82,11 @@ export interface ModelDraft {
   modelSha256?: string | null; sourceSha256?: string | null
   job?: ModelingJob | null; generated?: ModelingGenerated | null
   assetRef?: ModelingAssetRef | null
+  sourceDeclaration?: ModelingSourceDeclaration
+}
+export interface ModelingSourceDeclaration {
+  mode: 'self-authored' | 'external'
+  author?: string; origin?: string; licenseName?: string; licenseReference?: string; changes?: string; licenseConfirmed?: boolean
 }
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -106,12 +111,12 @@ export async function modelingRequest<T>(path: string, init?: RequestInit, writi
 const call = modelingRequest
 
 export function createDraftPayload(name: string, type: ModelType, route: ModelRoute,
-    params: Record<string, unknown>, dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null) {
-  return { name, type, route, params, dynamics, ...(route === 'ai' ? { aiSpec: aiSpec ?? null } : {}) }
+    params: Record<string, unknown>, dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, sourceDeclaration?: ModelingSourceDeclaration) {
+  return { name, type, route, params, dynamics, ...(route === 'ai' ? { aiSpec: aiSpec ?? null } : {}), ...(sourceDeclaration ? { sourceDeclaration } : {}) }
 }
 export function updateDraftPayload(name: string, params: Record<string, unknown>, expectedRevision: number,
-    dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null) {
-  return { name, params, expectedRevision, dynamics, ...(aiSpec !== undefined ? { aiSpec } : {}) }
+    dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, sourceDeclaration?: ModelingSourceDeclaration) {
+  return { name, params, expectedRevision, dynamics, ...(aiSpec !== undefined ? { aiSpec } : {}), ...(sourceDeclaration ? { sourceDeclaration } : {}) }
 }
 
 export interface ModelGlb { bytes: ArrayBuffer; sha256: string | null; computedSha256: string | null; byteLength: number }
@@ -190,11 +195,11 @@ export const modelingApi = {
   operation: (key: string) => call<ModelingOperation>(`/operations/${encodeURIComponent(key)}`),
   job: (jobId: string, signal?: AbortSignal) => call<ModelingJob>(`/jobs/${encodeURIComponent(jobId)}`, { signal }),
   create: (name: string, type: ModelType, route: ModelRoute, params: Record<string, unknown>,
-      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, key: string = crypto.randomUUID()) =>
-    call<ModelDraft>('/drafts', writeInit('POST', createDraftPayload(name, type, route, params, dynamics, aiSpec), key), true),
+      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, key: string = crypto.randomUUID(), sourceDeclaration?: ModelingSourceDeclaration) =>
+    call<ModelDraft>('/drafts', writeInit('POST', createDraftPayload(name, type, route, params, dynamics, aiSpec, sourceDeclaration), key), true),
   update: (id: string, name: string, params: Record<string, unknown>, expectedRevision: number,
-      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, key: string = crypto.randomUUID()) =>
-    call<ModelDraft>(`/drafts/${encodeURIComponent(id)}`, writeInit('PUT', updateDraftPayload(name, params, expectedRevision, dynamics, aiSpec), key), true),
+      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, key: string = crypto.randomUUID(), sourceDeclaration?: ModelingSourceDeclaration) =>
+    call<ModelDraft>(`/drafts/${encodeURIComponent(id)}`, writeInit('PUT', updateDraftPayload(name, params, expectedRevision, dynamics, aiSpec, sourceDeclaration), key), true),
   modelGlb: fetchModelGlb,
   duplicate: (id: string, expectedRevision: number, key: string) => call<ModelDraft>(`/drafts/${encodeURIComponent(id)}/duplicate`, writeInit('POST', { expectedRevision }, key), true),
   blenderSession: (id: string, referenceGuide = false, expectedRevision?: number, key: string = crypto.randomUUID()) =>

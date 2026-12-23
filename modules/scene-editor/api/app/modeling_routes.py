@@ -272,7 +272,8 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
                     return ok(replay, 201)
                 draft = store.create_draft(name=data.get('name') or '', kind=data.get('type') or '',
                                            route=data.get('route') or 'parametric', params=data.get('params') or {},
-                                           author=who['userId'], dynamics=data.get('dynamics'), ai_spec=data.get('aiSpec'), creation_request=key)
+                                           author=who['userId'], dynamics=data.get('dynamics'), ai_spec=data.get('aiSpec'), creation_request=key,
+                                           source_declaration_value=data.get('sourceDeclaration'))
                 jobs.finish(who['userId'], key, draft)
             return ok(draft, 201)
         except ModelingError as exc:
@@ -298,7 +299,8 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
                 if replay is not None: return ok(replay)
                 result = store.update_draft(draft_id, name=data.get('name'), params=data.get('params'),
                                             expected_revision=data.get('expectedRevision'),
-                                            dynamics=data.get('dynamics'), ai_spec=data.get('aiSpec'), operation_key=key)
+                                            dynamics=data.get('dynamics'), ai_spec=data.get('aiSpec'), operation_key=key,
+                                            source_declaration_value=data.get('sourceDeclaration'))
                 jobs.finish(who['userId'], key, result)
             return ok(result)
         except ModelingError as exc:
@@ -535,6 +537,7 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
             draft = owned(model_id, who)
             if draft['status'] != 'published' or draft.get('publishedVersion') != version:
                 raise ModelingError(404, 'Authoritative published version not found')
+            content_jobs.validate_expected(draft, await body(request))
             return JSONResponse(status_code=202, content={'code': 202, 'contract': CONTRACT,
                 'engineVerified': False, 'productionAccepted': False,
                 'message': '异步预检与构建已受理；未过UE/Win64/CARLA 1.0输入门禁时不会执行原生写入',
@@ -564,6 +567,7 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
             draft = owned(model_id, who)
             if draft['status'] != 'published' or draft.get('publishedVersion') != version:
                 raise ModelingError(404, '精确发布模型版本不存在')
+            content_jobs.validate_expected(draft, data)
             content_jobs.validate_qualify_request(draft, data)
             result = await content_jobs.submit(draft, request.headers, who['userId'], 'verify',
                                                request.headers.get('idempotency-key', ''))

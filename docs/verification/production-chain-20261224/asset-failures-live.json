@@ -1,0 +1,17 @@
+{
+  "duplicatePublicationStatus": 409,
+  "unauthorizedPublicationStatus": 401,
+  "deliveryFailures": {
+    "tampered-source": {
+      "status": 422,
+      "rejectedBundleSha256": "eba26dc017bf32a6686a562c1a772d2c95f54a1e87a7e5374208af94830a349c"
+    },
+    "missing-GLB": {
+      "status": 422,
+      "rejectedBundleSha256": "f3c5b28f75ee7d180896f24dde6a1ef4a1bf91f92310594d6cc250f3b6016cb5"
+    }
+  },
+  "publishedVersionUnchanged": true,
+  "engineVerified": false,
+  "productionAccepted": false
+}

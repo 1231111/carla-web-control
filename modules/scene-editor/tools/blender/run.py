@@ -61,6 +61,12 @@ def launch(args):
     if output.parent != report.parent or report.suffix != ".json" or output.suffix != ".glb":
         raise ValueError("输出 GLB 和 JSON 报告必须在同一作业目录")
     artifacts = [output, output.with_suffix(".fbx"), output.with_suffix(".manifest.json")]
+    workbench = getattr(args, 'workbench_source', None)
+    if workbench:
+        workbench = workbench.resolve()
+        if workbench.suffix != '.blend' or workbench.parent != output.parent:
+            raise ValueError('可编辑源须为同作业目录中的独立 .blend')
+        artifacts.append(workbench)
     if report in artifacts or any(p.exists() for p in artifacts + [report]):
         raise ValueError("拒绝覆盖既有文件")
     lock = json.loads((HERE / "blender-lock.json").read_bytes())
@@ -78,7 +84,8 @@ def launch(args):
         result = stage / report.name
         completed = subprocess.run(command + [
             "--kind", args.kind, "--source", str(source), "--profile", str(profile),
-            "--output", str(staged[0]), "--report", str(result)],
+            "--output", str(staged[0]), "--report", str(result)] +
+            (['--workbench-source',str(staged[-1])] if workbench else []),
             cwd=tmp, timeout=300, check=False)
         if completed.returncode or not result.is_file():
             if result.is_file():
@@ -92,6 +99,10 @@ def launch(args):
             if (expected["fileName"] != path.name or expected["sha256"] != sha(path)
                     or expected["bytes"] != path.stat().st_size):
                 raise ValueError("产物摘要与回执不符")
+        if workbench:
+            expected = receipt['workbenchSource']
+            if expected['sha256'] != sha(staged[-1]) or expected['bytes'] != staged[-1].stat().st_size:
+                raise ValueError('可编辑源摘要与回执不符')
         receipt["executableSha256"] = lock["executableSha256"]
         committed = []
         try:
@@ -111,6 +122,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--blender", type=Path)
     parser.add_argument("--kind", required=True, choices=("vehicle", "pedestrian", "traffic-light"))
+    parser.add_argument('--workbench-source', type=Path)
     for name in ("source", "profile", "output", "report"):
         parser.add_argument("--" + name, type=Path, required=True)
     args = parser.parse_args()

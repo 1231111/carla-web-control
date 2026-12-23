@@ -3,6 +3,8 @@ import argparse
 import json
 from pathlib import Path
 import sys
+import zipfile
+import tarfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pipeline import BuildError, execute_build, plan_build, probe_toolchain
@@ -38,8 +40,8 @@ def main():
         else:
             report = execute_build(args.plan)
         print(json.dumps(report, ensure_ascii=True, allow_nan=False))
-        return 2 if report.get('status') == 'BLOCKED' else 0
-    except (BuildError, OSError, ValueError, TypeError, KeyError) as exc:
+        return 2 if report.get('status') == 'BLOCKED' or report.get('ready') is False else (1 if report.get('status') in ('FAILED', 'UNKNOWN', 'CANCELLED') else 0)
+    except (BuildError, OSError, ValueError, TypeError, KeyError, zipfile.BadZipFile, tarfile.TarError) as exc:
         print(json.dumps({'status': 'FAILED', 'message': str(exc)[:1000],
                           'engineVerified': False, 'productionAccepted': False}, ensure_ascii=True), file=sys.stderr)
         return 1

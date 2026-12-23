@@ -4,10 +4,24 @@ import hashlib
 import io
 import json
 import tarfile
+import importlib.util
+from pathlib import Path
+import sys
+import pytest
+import zipfile
+import asyncio
 
-from app.carla_content import AssetContent, inspect_archive
 from app import carla_content
-from tools.content_pack import pipeline
+
+# Platform derivatives belong to the platform package, not to the editor's app.
+_name = '_content_pipeline_platform'
+if _name not in sys.modules:
+    _root = Path(__file__).resolve().parents[3] / 'services/platform-api/app'
+    _spec = importlib.util.spec_from_file_location(_name, _root / '__init__.py', submodule_search_locations=[str(_root)])
+    _module = importlib.util.module_from_spec(_spec); sys.modules[_name] = _module; _spec.loader.exec_module(_module)
+_authority = __import__(_name + '.actor_content', fromlist=['AssetContent'])
+AssetContent, inspect_archive = _authority.AssetContent, _authority.inspect_archive
+pipeline = carla_content.pipeline_module()
 
 
 def cooked_pack(tmp_path):
@@ -77,16 +91,15 @@ def test_carla_pack_cli_presence_never_implies_ue_cook_ready(tmp_path):
     assert result['engineVerified'] is False
 
 
-def test_plan_without_build_inputs_is_blocked_before_any_write(tmp_path, monkeypatch):
+def test_invalid_package_is_rejected_before_allocating_a_build_plan(tmp_path):
     package = tmp_path / 'model.zip'
     package.write_bytes(b'not a published asset package')
-    result = pipeline.plan_build(package, None, {}, {}, tmp_path / 'out')
-    assert result['status'] == 'BLOCKED' and result['writeStarted'] is False
-    assert result['engineVerified'] is False and result['productionAccepted'] is False
-    assert not (tmp_path / 'out' / 'pack.tar.gz').exists()
+    with pytest.raises(zipfile.BadZipFile):
+        pipeline.plan_build(package, None, {}, {}, tmp_path / 'out')
+    assert not (tmp_path / 'out').exists()
 
 
-def test_content_registry_rejects_native_flag_without_all_exact_evidence():
+def test_content_registry_rejects_native_flag_without_all_exact_evidence(tmp_path):
     class Store:
         def __init__(self):
             self.resources = {'row': {'assetId': 'model-1', 'version': 1,
@@ -108,7 +121,8 @@ def test_content_registry_rejects_native_flag_without_all_exact_evidence():
         def verify(self, sha): pass
         def put(self, value): return hashlib.sha256(b'evidence').hexdigest()
     store = Store()
-    store.files = type('Files', (), {'read': lambda self, sha: b'glb'})()
+    store.files = type('Files', (), {'root': tmp_path, 'read': lambda self, sha: b'glb'})()
+    store._verify_file = lambda *args: None
     store.bundle_info = lambda *args: {}
     content = AssetContent(store)
     bad = {'schemaVersion': 'aw-hil.carla-native-qualification/1', 'passed': True,
@@ -120,3 +134,40 @@ def test_content_registry_rejects_native_flag_without_all_exact_evidence():
     else:
         raise AssertionError('caller-provided success flag cannot promote a model')
     assert store._saved is False
+
+
+def test_content_writes_require_the_current_revision_and_exact_published_reference(tmp_path):
+    from app.modeling import ModelingStore, ModelingError
+    from app.modeling_jobs import ModelingJobs
+    store = ModelingStore(tmp_path)
+    jobs = ModelingJobs(store, None)
+    content = carla_content.ContentJobs(store, jobs, None)
+    draft = {'revision': 6, 'assetRef': {'assetId': 'mdl-fixture', 'version': 1,
+        'sourceSha256': 'a'*64, 'packageSha256': 'b'*64}}
+    expected = {'expectedRevision': 6, 'expectedAsset': dict(draft['assetRef'])}
+    content.validate_expected(draft, expected)
+    for changed in ({}, {**expected, 'expectedRevision': 5}, {**expected, 'expectedRevision': True},
+                    {**expected, 'expectedAsset': {**draft['assetRef'], 'packageSha256': 'c'*64}}):
+        with pytest.raises(ModelingError): content.validate_expected(draft, changed)
+
+
+def test_blocked_content_job_finishes_the_original_operation_without_reexecution(tmp_path):
+    from app.modeling import ModelingStore
+    from app.modeling_jobs import ModelingJobs
+    store = ModelingStore(tmp_path)
+    operations = ModelingJobs(store, None)
+    content = carla_content.ContentJobs(store, operations, None)
+    draft = {'id': 'mdl-fixture', 'revision': 6, 'assetRef': {'assetId': 'mdl-fixture', 'version': 1,
+        'sourceSha256': 'a'*64, 'packageSha256': 'b'*64}}
+    async def preflight(*_):
+        return {}, {}, {}, {}, [], {'content': None}
+    content.preflight = preflight
+    async def run():
+        first = await content.submit(draft, {}, 'maker', 'verify', 'same-original-operation')
+        await asyncio.gather(*list(content.running.values()))
+        op = operations.operation('maker', 'same-original-operation')
+        assert op['status'] == 'FAILED' and op['result']['status'] == 'BLOCKED'
+        replay = await content.submit(draft, {}, 'maker', 'verify', 'same-original-operation')
+        assert replay['jobId'] == first['jobId'] and not content.running
+        assert len(list((store.root/'content-jobs').glob('*/job.json'))) == 1
+    asyncio.run(run())

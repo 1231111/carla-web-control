@@ -47,13 +47,17 @@ class ContentJobs:
         self.running = {}
         self.cancels = {}
         self.profile = None
+        self.blocked = False
         self.slot = asyncio.Lock()
         for path in (store.root / 'content-jobs').glob('*/job.json'):
             row = json.loads(path.read_text(encoding='utf-8'))
             if row['status'] not in TERMINAL:
+                self.blocked |= row['phase'] == 'ue-import-and-cook'
                 row.update(status='UNKNOWN' if row['phase'] not in ('accepted', 'preflight') else 'FAILED',
                            error='服务重启，未自动重执行；按原作业核对工具或原生结果', finishedAt=_now())
                 _atomic_json(path, row)
+            elif row['status'] == 'UNKNOWN' and row['phase'] == 'ue-import-and-cook':
+                self.blocked = True
 
     def path(self, job_id):
         try:
@@ -137,21 +141,35 @@ class ContentJobs:
                 'target': {'carlaVersion': '1.0', 'platform': 'Win64'}, 'state': state,
                 'checks': checks, 'buildJob': build, 'verificationJob': verify,
                 'nativeBinding': native, 'engineVerified': content.get('engineVerified') is True,
-                'productionAccepted': False, 'toolchain': toolchain}
+                'productionAccepted': False, 'toolchain': toolchain,
+                'writePreconditions': True, 'nativeVerifyAvailable': self.profile is not None}
+
+    def validate_expected(self, draft, data):
+        reference = draft['assetRef']
+        expected = {key: reference[key] for key in ('assetId','version','sourceSha256','packageSha256')}
+        if (type(data) is not dict or set(data) != {'expectedRevision','expectedAsset'} or
+                type(data['expectedRevision']) is not int or data['expectedRevision'] != draft['revision'] or
+                data['expectedAsset'] != expected):
+            raise ModelingError(409, '接入操作须绑定当前草稿修订和已独立读回的精确资产摘要，请刷新状态后重试')
 
     async def submit(self, draft, headers, owner, action, operation_id):
         if not isinstance(operation_id, str) or not 1 <= len(operation_id) <= 128 or not operation_id.isascii():
             raise ModelingError(428, '内容管线操作必须携带稳定 Idempotency-Key')
         op, fresh = self.operations.begin(owner, operation_id, 'content-' + action,
-                                          {'draftId': draft['id'], 'assetRef': draft['assetRef']})
+                                          {'draftId': draft['id'], 'revision': draft['revision'], 'assetRef': draft['assetRef']})
         if not fresh:
             if op['result']:
                 return op['result']
             if op.get('jobId'):
                 return self.get(op['jobId'], owner)
             raise ModelingError(409, '原构建作业结果未知，禁止重新执行', outcome_unknown=True)
+        if self.blocked or len(self.running) >= 8:
+            message = '旧内容构建进程清理未确认，执行配额保持锁定' if self.blocked else '内容构建队列已满（最多8项）'
+            self.operations.finish(owner, operation_id, None, error={'status': 503, 'message': message})
+            raise ModelingError(503, message)
         previous = self.latest(draft['id'], action, owner)
         if previous and previous['status'] in ('QUEUED', 'RUNNING', 'UNKNOWN'):
+            self.operations.finish(owner, operation_id, None, error={'status':409, 'message':'同一资产有在途或结果未知作业'})
             raise ModelingError(409, '该精确资产仍有在途或结果未知作业，请只读核对', outcome_unknown=True)
         job_id = str(uuid.uuid4())
         row = {'jobId': job_id, 'draftId': draft['id'], 'assetRef': deepcopy(draft['assetRef']),
@@ -223,8 +241,9 @@ class ContentJobs:
                     row.update(status='CANCELLED', error='UE构建执行前已取消'); return
                 row.update(phase='ue-import-and-cook'); self.save(row)
                 plan_path = Path(plan.get('planPath') or folder / 'build/plan.json')
-                result = await asyncio.to_thread(pipeline.execute_build, plan_path)
+                result = await asyncio.to_thread(pipeline.execute_build, plan_path, cancelled)
                 row.update(result=result, status=str(result.get('status', 'UNKNOWN')).upper())
+                self.blocked |= row['status'] == 'UNKNOWN'
                 if row['status'] != 'SUCCEEDED':
                     row['error'] = str(result.get('error') or 'UE/Cook未完成，保留阶段日志')[:1000]
                     return
@@ -261,8 +280,8 @@ class ContentJobs:
                 if row['status'] not in TERMINAL: row['status'] = 'UNKNOWN'
                 row['finishedAt'] = _now()
                 self.save(row)
-            if row['status'] != 'UNKNOWN':
-                error = None if row['status'] == 'SUCCEEDED' else {
-                    'status': 409, 'message': row.get('error') or '内容构建阶段未通过'}
-                self.operations.finish(row['owner'], row['operationId'],
-                    {k: v for k, v in row.items() if k != 'owner'}, error=error)
+                if row['status'] != 'UNKNOWN':
+                    error = None if row['status'] == 'SUCCEEDED' else {
+                        'status': 409, 'message': row.get('error') or '内容构建阶段未通过'}
+                    self.operations.finish(row['owner'], row['operationId'],
+                        {k: v for k, v in row.items() if k != 'owner'}, error=error)

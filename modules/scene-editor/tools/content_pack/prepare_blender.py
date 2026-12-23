@@ -27,6 +27,45 @@ def bounds(objects):
     return [max(p[i] for p in points)-min(p[i] for p in points) for i in range(3)]
 
 
+def rig_facts(visual, profile, kind):
+    if kind not in ('vehicle', 'person'):
+        return None
+    arms = [o for o in bpy.data.objects if o.type == 'ARMATURE']
+    require(len(arms) == 1, 'one-actual-source-armature-required')
+    arm = arms[0]
+    bones = {b.name for b in arm.data.bones}
+    weighted = set()
+    for obj in visual:
+        require(any(m.type == 'ARMATURE' and m.object == arm for m in obj.modifiers),
+                'unskinned-source-visual:' + obj.name)
+        groups = {g.index:g.name for g in obj.vertex_groups}
+        for vertex in obj.data.vertices:
+            for group in vertex.groups:
+                if group.weight > 0 and groups[group.group] in bones:
+                    weighted.add(groups[group.group])
+    if kind == 'vehicle':
+        wheels = profile['wheelBones']
+        require(set(wheels.values()) <= bones & weighted, 'four-actually-skin-bound-wheel-bones-required')
+        for key,name in profile['wheelMeshes'].items():
+            obj = next((o for o in visual if o.name == name), None)
+            require(obj is not None, 'reviewed-wheel-mesh-missing:' + key)
+            names = {g.index:g.name for g in obj.vertex_groups}
+            require(any(g.weight > 0 and names[g.group] == wheels[key] for v in obj.data.vertices for g in v.groups),
+                    'wheel-mesh-not-bound-to-reviewed-wheel-bone:' + key)
+        centers = {key:arm.matrix_world @ arm.data.bones[name].head_local for key,name in wheels.items()}
+        direction = (centers['FL']+centers['FR']-centers['RL']-centers['RR']).normalized()
+        require(direction.dot(Vector((1,0,0))) > .98, 'source-wheel-geometry-does-not-prove-declared-positive-X-forward')
+        require(centers['FL'].y > centers['FR'].y and centers['RL'].y > centers['RR'].y,
+                'source-wheel-left-right-placement-mismatch')
+    else:
+        required = set(profile.get('sharedSkeletonBones') or [])
+        require(required and required <= bones, 'reviewed-CARLA-shared-skeleton-bones-required')
+        animations = profile.get('animations') or {}
+        require(set(animations) == {'stand','walk','run'} and set(animations.values()) <= {a.name for a in bpy.data.actions},
+                'source-stand-walk-run-animation-actions-required')
+    return {'bones':sorted(bones), 'weightedBones':sorted(weighted)}
+
+
 def main():
     job = json.loads(Path(sys.argv[sys.argv.index('--')+1]).read_text(encoding='utf-8'))
     source, target = Path(job['source']), Path(job['fbx'])
@@ -48,6 +87,7 @@ def main():
         visual[0].name = anchor
     require(anchor in {o.name for o in visual}, 'collision-anchor-missing')
     dims = bounds(visual)
+    rig = rig_facts(visual, job['profile'], job['kind'])
     for index, obj in enumerate(collisions):
         obj.name = f'UCX_{anchor}_{index:02d}'
     bpy.ops.object.select_all(action='DESELECT')
@@ -56,7 +96,8 @@ def main():
     bpy.context.view_layer.objects.active = visual[0]
     status = bpy.ops.export_scene.fbx(filepath=str(target), use_selection=True,
         object_types={'MESH', 'ARMATURE'}, apply_unit_scale=True, apply_scale_options='FBX_SCALE_UNITS',
-        path_mode='COPY', embed_textures=True, bake_anim=job['kind']=='person', add_leaf_bones=False)
+        path_mode='COPY', embed_textures=True, bake_anim=job['kind']=='person', add_leaf_bones=False,
+        axis_forward='-Y', axis_up='Z')
     require(status == {'FINISHED'} and target.is_file(), 'UE-FBX-export-failed')
     expected_names = {obj.name for obj in selected}
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -65,11 +106,14 @@ def main():
     require(expected_names <= actual, 'UE-FBX-lost-source-part-or-collision')
     actual_visual = [o for o in bpy.data.objects if o.type == 'MESH' and not o.name.startswith('UCX_')]
     reread = bounds(actual_visual)
+    recovered_rig = rig_facts(actual_visual, job['profile'], job['kind'])
+    require(rig == recovered_rig, 'UE-FBX-skin-or-skeleton-changed')
     require(all(abs(a-b) <= max(.02, abs(a)*.01) for a,b in zip(dims,reread)), 'UE-FBX-scale-changed')
     require(sha(source) == job['sourceSha256'], 'source-was-modified')
     result = {'passed': True, 'sourceSha256': job['sourceSha256'], 'fbxSha256': sha(target),
               'visualDimensionsM': dims, 'readbackDimensionsM': reread,
               'collisionNames': sorted(n for n in actual if n.startswith('UCX_')),
+              'rig': rig,
               'blenderVersion': bpy.app.version_string, 'engineVerified': False, 'productionAccepted': False}
     Path(job['result']).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')
 

@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from unittest import mock
 import zipfile
+import threading
 
 HERE = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location('content_pipeline', HERE/'pipeline.py')
@@ -92,6 +93,66 @@ class ContentBuildTests(unittest.TestCase):
         walker=P.profile_blockers({**base,'kind':'person'},{'type':'person'}, {'parts':['body'],'bones':['spine']}, 'a'*64)
         self.assertIn('CARLA-shared-pedestrian-skeleton-required',walker)
         self.assertIn('source-specific-rig-review-evidence-required',walker)
+
+    def test_cancel_and_interrupted_execution_never_relaunch_tools(self):
+        package,delivery=package_fixture(self.root)
+        result=P.plan_build(package,delivery,{}, {},self.root/'jobs')
+        path=Path(result['planPath'])
+        plan=P.load_json(path)
+        # A READY admission fixture lets us exercise cancellation/recovery
+        # before the executor probes tools. It is never an asset/UE success.
+        plan['status']='READY'
+        plan['planSha256']=P.canonical({k:v for k,v in plan.items() if k!='planSha256'})
+        path.write_text(json.dumps(plan),encoding='utf-8')
+        event=threading.Event();event.set()
+        with mock.patch('subprocess.Popen',side_effect=AssertionError('must not execute')):
+            cancelled=P.execute_build(path,event)
+            self.assertEqual(cancelled['status'],'CANCELLED')
+            self.assertEqual(P.execute_build(path),cancelled)
+            execution=path.parent/'execution.json'
+            execution.write_text(json.dumps({'status':'RUNNING','planSha256':plan['planSha256']}),encoding='utf-8')
+            self.assertEqual(P.execute_build(path)['status'],'UNKNOWN')
+        self.assertFalse((path.parent/'project').exists())
+        self.assertFalse((path.parent/'build-receipt.json').exists())
+
+    def test_workspace_must_not_overlap_the_original_project(self):
+        package,delivery=package_fixture(self.root)
+        for output in (self.root/'Project/Jobs',self.root):
+            with self.assertRaisesRegex(ValueError,'disjoint'):
+                P.plan_build(package,delivery,{}, {'uproject':str(self.root/'Project/CarlaUnreal.uproject')},output)
+        self.assertFalse((self.root/'Project').exists())
+
+    def test_cli_probe_reports_unready_as_nonzero_without_launching_tools(self):
+        config=self.root/'config.json';config.write_text('{}',encoding='utf-8')
+        report=self.root/'probe.json'
+        done=subprocess.run([sys.executable,str(HERE/'cli.py'),'probe','--config',str(config),'--report',str(report)],
+            capture_output=True,encoding='utf-8',timeout=15)
+        self.assertEqual(done.returncode,2,done.stderr)
+        self.assertFalse(P.load_json(report)['ready'])
+
+    def test_reviewed_UV_transform_is_preserved_but_unknown_required_decoder_is_rejected(self):
+        checker=P.module('content_glb_check',HERE.parent/'modeling_import.py')
+        original=glb_fixture();size=struct.unpack_from('<I',original,12)[0]
+        doc=json.loads(original[20:20+size]);binary=original[28+size:]+struct.pack('<6f',0,0,1,0,0,1)
+        doc['buffers'][0]['byteLength']=len(binary)
+        doc['bufferViews'].append({'buffer':0,'byteOffset':36,'byteLength':24})
+        doc['accessors'].append({'bufferView':1,'componentType':5126,'type':'VEC2','count':3})
+        doc['meshes'][0]['primitives'][0].update(material=0)
+        doc['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_0']=1
+        doc.update(extensionsRequired=['KHR_texture_transform'],extensionsUsed=['KHR_texture_transform'],
+            textures=[{}],materials=[{'pbrMetallicRoughness':{'baseColorTexture':{'index':0,'extensions':{
+                'KHR_texture_transform':{'offset':[.1,.2],'rotation':.5,'scale':[2,2]}}}}}])
+        def encode():
+            raw=json.dumps(doc,allow_nan=False).encode();raw+=b' '*(-len(raw)%4)
+            body=struct.pack('<II',len(raw),0x4E4F534A)+raw+struct.pack('<II',len(binary),0x004E4942)+binary
+            return struct.pack('<4sII',b'glTF',2,len(body)+12)+body
+        self.assertEqual(checker.inspect_glb(encode(),'obstacle')['meshes'],1)
+        transform=doc['materials'][0]['pbrMetallicRoughness']['baseColorTexture']['extensions']['KHR_texture_transform']
+        transform['texCoord']=1
+        with self.assertRaisesRegex(ValueError,'UV-missing'):checker.inspect_glb(encode(),'obstacle')
+        transform.pop('texCoord')
+        doc['extensionsRequired'].append('KHR_draco_mesh_compression');doc['extensionsUsed'].append('KHR_draco_mesh_compression')
+        with self.assertRaisesRegex(ValueError,'required-extension-needs-review'):checker.inspect_glb(encode(),'obstacle')
 
     def test_corrupt_glb_is_refused_before_writing_a_build_plan(self):
         package,delivery=package_fixture(self.root)

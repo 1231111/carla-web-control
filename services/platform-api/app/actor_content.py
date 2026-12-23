@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 from copy import deepcopy
 import hashlib
+import gzip
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -40,12 +41,24 @@ def file_sha(path):
 
 def inspect_archive(path):
     """No extraction. Verify the real cooked pack and every manifest member."""
+    # tarfile accepts an archive after the tar end marker even when the gzip
+    # trailer is absent. Read through the actual compression boundary first so
+    # a truncated transport cannot be registered under a seemingly valid tar.
+    if not 0 < Path(path).stat().st_size <= MAX_ARCHIVE:
+        raise ValueError('Compiled archive exceeds compressed byte budget')
+    expanded = 0
+    with gzip.open(path, 'rb') as stream:
+        while chunk := stream.read(1024 * 1024):
+            expanded += len(chunk)
+            if expanded > 4 * MAX_ARCHIVE + 64 * 1024 * 1024:
+                raise ValueError('Compiled archive exceeds decompression budget')
     manifests = []
     with tarfile.open(path, 'r:gz') as archive:
-        entries = archive.getmembers()
+        entries = []
         names = set()
         total = 0
-        for entry in entries:
+        for entry in archive:
+            entries.append(entry)
             name = entry.name.removeprefix('./').rstrip('/')
             parts = PurePosixPath(name).parts
             if (not parts or name.startswith('/') or '\\' in name or ':' in name
@@ -166,6 +179,8 @@ class AssetContent:
         return self.get(asset_id, version)
 
     def register_native(self, asset_id, version, data, before_save):
+        if type(data) is not dict or data.get('engineVerified') is True or data.get('productionAccepted') is True:
+            raise ValueError('Caller cannot supply engine or production acceptance flags')
         current = self.get(asset_id, version)
         if not current['content']:
             raise ValueError('No exact compiled content-pack evidence is registered')
@@ -246,7 +261,7 @@ def create_actor_content_router(provider, gateway=None):
                 if file_sha(target) != sha:
                     raise ValueError('Occupied archive digest is corrupt; not overwritten')
             return {'contract': CONTRACT, 'code': 0, 'data': {**report, 'storageVerified': True}}
-        except (AssetError, ValueError, OSError, TimeoutError, tarfile.TarError) as exc:
+        except (AssetError, ValueError, OSError, EOFError, TimeoutError, tarfile.TarError) as exc:
             return fail(exc)
         finally:
             if temp: temp.unlink(missing_ok=True)
