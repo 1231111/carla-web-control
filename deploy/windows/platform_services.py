@@ -21,12 +21,20 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
         raise ValueError("Unsupported management mode")
     if not (32 <= len(key) <= 4096 and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key)):
         raise ValueError("CARLA startup requires a valid local execution key")
+    # Explicit deployment policy wins; the protected local file supplies a
+    # digest-only policy after an administrator explicitly provisions it.
+    try:
+        from .local_identity import policy_overrides
+    except ImportError:  # Direct start_all.py import.
+        from local_identity import policy_overrides
+    identity = policy_overrides() if os.name == "nt" and os.environ.get("LOCALAPPDATA") else {}
     return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000",
              "--no-proxy-headers", "--workers", "1"],
             root / "services/platform-api", {
                 "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
                 "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
                 "AW_HIL_CARLA_EXECUTION_KEY": key,
+                **identity,
             })
 
 
