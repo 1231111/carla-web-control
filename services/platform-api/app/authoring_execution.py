@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 from .authoring_document_v1 import read_document, canonical_sha256
 from .authoring_schema_v1 import ActorAsset, AUTHORING_SOURCE
 from .actor_asset_frames import validate_frame as validate_asset_frame
-from .actor_assets import resolve_vehicle_dynamics, AssetError
+from .actor_assets import resolve_vehicle_dynamics, validate_carla_content, AssetError
 from .actor_asset_reviews import validate_engine_binding
 from .dynamics_contract import validate_profile
 from .authoring_run_contract_v1 import (ENGINE_PLAN_SCHEMA as SCHEMA, MAX_PLAN_BYTES,
@@ -89,6 +89,10 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
             except AssetError as exc:
                 raise ValueError(str(exc)) from exc
             binding = _engine_binding(row.get("engineAssetBinding"), config)
+            try:
+                validate_carla_content(row.get("carlaContent"), config, binding, row.get("qualityReview"))
+            except (ValueError, TypeError, KeyError) as exc:
+                raise ValueError("engine_asset_content_missing：正式运行需要同一资产版本的CARLA原生包回执和清洁功能验证") from exc
             original = registry.files.read(config["source"]["sha256"])
             _require(sha256(original).hexdigest() == config["source"]["sha256"], "authoring_asset：资产原件摘要不符")
             frame = validate_asset_frame(row.get("frameDeclaration"), config["source"]["sha256"])

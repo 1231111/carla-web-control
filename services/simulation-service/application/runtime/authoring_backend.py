@@ -60,13 +60,14 @@ def _receipt_budget(plan):
 class AuthoringBackend:
     def __init__(self, *, carla, read_runtime, read_identity, gateway_id, gate, read_ticket,
                  owned_streams, adopt_local, sensor_specs, register_sensor,
-                 clear_local_sensors, baseline_factory=None):
+                 clear_local_sensors, baseline_factory=None, content_pack_capability=lambda: False):
         self.carla, self._runtime, self._local_identity = carla, read_runtime, read_identity
         self._gateway, self.gate, self._ticket = gateway_id, gate, read_ticket
         self._streams, self._adopt = owned_streams, adopt_local
         self._sensor_specs, self._register_sensor = sensor_specs, register_sensor
         self._clear_sensors = clear_local_sensors
         self._baseline_factory = baseline_factory
+        self._content_pack_capability = content_pack_capability
         self._cache = None
         self._local_stage = None
         self._cache_lock = threading.RLock()
@@ -141,7 +142,8 @@ class AuthoringBackend:
                   "inventorySha256": plan_hash(inventory), "ownedStreamIds": sorted(actor.id for actor in streams),
                   "capabilities": {"authoringPreparation": True, "runLifecycle": True,
                                    "synchronousStep": True, "pause": True, "support": deepcopy(AUTHORING_SUPPORT),
-                                   "segmentedAuthoringSupport2": deepcopy(SEGMENTED_AUTHORING_SUPPORT)}}
+                                   "segmentedAuthoringSupport2": deepcopy(SEGMENTED_AUTHORING_SUPPORT),
+                                   "contentPacks": self._content_pack_capability() is True}}
         result["evidenceSha256"] = plan_hash(result)
         with self._cache_lock:
             self._cache = deepcopy(result)

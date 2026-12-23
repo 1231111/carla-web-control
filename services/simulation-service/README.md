@@ -21,3 +21,11 @@
 | cluster_runtime | 发布时装入的公共契约、传输和数据格式库，源码在仓库公共目录内 |
 
 I1 仅能返回决策。网关核验帧、世界、算法版本、时限和本机安全约束，再决定是否发出控制。断网不能更换存储所有者。停止必须核对世界恢复、控制权和封存回执。归档响应不明时保留原 Run 并只读对账。
+
+## CARLA 1.0 内容包
+
+`AW_HIL_CARLA_CONTENT_PACK_ROOT` 配置服务端准许的已 Cook 内容包根目录；未设置时挂载能力关闭。运行时复用现有 CARLA Client 和执行租约，服务端 `BaseRelease`、原生版本、平台、manifest SHA 及全部文件摘要必须一致，拒绝原始 FBX/GLB、链接、越界和未声明文件。根目录必须由部署进程维护为不可变目录，并在运行时与 CARLA 服务器上对应同一绝对路径。
+
+读取 `POST /api/engine/execution/content-packs/observe`（空对象）需要既有执行凭据及空闲状态。写入沿用 `/command` 完整信封，动作 `mount-content-pack`、`verify-content-pack`、`unmount-content-pack`；前两项只允许 `LEASED`，卸载还允许已清理的 `STOPPED`。挂载入参为 `pack`（`relativePath`、`manifestSha256`、`targetCarlaVersion`、`baseRelease`、`name`、`version`）与 `expectedBlueprintIds`。卸载只接受同一次审验拥有的 `mountCommandId`。
+
+原生调用前先持久化操作意图，调用超时或回执丢失保持未知，禁止重发和猜测回滚；使用原 `/receipt/{commandId}` 及持久只读 `/content-packs/receipt/{commandId}` 对账。`result.contentPack` 保留同一 `runRecordId`、`runId` 与失败证据，随既有命令回执归档。Actor 资格审验通过现有 `ActorScheduler`、`WorldClock` 生成、控制和逐帧核对，仅删除本次确认归属的 Actor，恢复原世界设置。功能探针不等同碰撞接触验证、实车标定或人工资产审核，正式运行资产门禁继续生效。

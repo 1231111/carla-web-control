@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { hideCollisionNodes } from './glbPreview'
 import { disposeAssetModel } from './assetPreviewModel'
-import { inspectGlb } from './assetTypes'
+import { getAssetVersion, inspectGlb } from './assetTypes'
 import { editorIdentityRequest } from './editorIdentity'
 import { sameAuthoringValue } from './authoringWriteState'
 import { createSceneLeaveGuard, type SceneLeavePrompt } from './sceneLeaveGuard'
@@ -18,6 +18,9 @@ import {
   type VehicleDynamicsConfig,
 } from './modeling'
 import ModelingDynamicsPanel from './ModelingDynamicsPanel.vue'
+import ModelingCarlaPanel from './ModelingCarlaPanel.vue'
+import { assertModelingAssetReadback, modelingAssetIdentity } from './modelingAssetIdentity'
+import { CONTENT_STATE_LABELS, activeContentJob, contentJobActive, modelingCarlaApi, normalizeContentJob, type ModelingCarlaContent } from './modelingCarla'
 
 const route = useRoute(), router = useRouter()
 const specs = ref<ModelingSpecs | null>(null), drafts = ref<ModelDraft[]>([]), current = ref<ModelDraft | null>(null)
@@ -31,10 +34,13 @@ const params = reactive<Record<string, number | string>>({}), dynamics = ref<Veh
 const reviewNote = ref(''), history = ref<string[]>([]), future = ref<string[]>([]), baseline = ref('')
 const viewport = ref<HTMLDivElement | null>(null), leavePrompt = ref<SceneLeavePrompt | null>(null), identityReady = ref(false)
 const viewer = ref(true)
+const carlaContent = ref<ModelingCarlaContent | null>(null), contentLoading = ref(false), contentError = ref('')
+const contentReadback = ref('')
 let journal: ReturnType<typeof modelingWriteJournal> | undefined, selectionEpoch = 0, closed = false, applying = false
 const journalWatchStops: (() => void)[] = []
 let readController: AbortController | undefined, pollTimer: ReturnType<typeof setTimeout> | undefined
 let downloadController: AbortController | undefined
+let contentController: AbortController | undefined, contentTimer: ReturnType<typeof setTimeout> | undefined, contentReadEpoch = 0
 const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value)) as T
 const typeSpec = computed(() => specs.value?.types[form.type])
 const statusLabel = computed(() => current.value ? STATUS_LABELS[current.value.status] ?? current.value.status : '未选择')
@@ -52,6 +58,12 @@ const fingerprint = () => JSON.stringify(formValue())
 const dirty = computed(() => !!baseline.value && fingerprint() !== baseline.value)
 const generatedIdentity = computed(() => dirty.value ? '' : modelingGeneratedKey(current.value))
 const exactPreview = computed(() => !!generatedIdentity.value && glbState.status === 'loaded' && glbState.identity === generatedIdentity.value)
+const publishedIdentity = computed(() => modelingAssetIdentity(current.value?.assetRef))
+const contentReference = computed(() => publishedIdentity.value ? current.value!.assetRef! : null)
+const contentMutationBlocked = computed(() => busy.value || writeLocked.value || dirty.value || !contentReference.value
+  || contentReadback.value !== publishedIdentity.value || carlaContent.value?.writePreconditions !== true)
+const nativeStatus = computed(() => carlaContent.value && contentReadback.value === publishedIdentity.value
+  ? `CARLA 1.0 · ${CONTENT_STATE_LABELS[carlaContent.value.state]}` : 'CARLA 原生接入状态待核对')
 const leaveGuard = createSceneLeaveGuard(() => ({ dirty: dirty.value, busy: busy.value,
   unknown: unknown.value, canSave: editable.value && !writeLocked.value }), () => save(), value => { leavePrompt.value = value })
 onBeforeRouteLeave(to => leaveGuard.request(to.fullPath))
@@ -72,7 +84,8 @@ function restore(serialized: string) {
 }
 function undo() { if (formLocked.value) return; const prev = history.value.pop(); if (prev) { future.value.push(fingerprint()); restore(prev) } }
 function redo() { if (formLocked.value) return; const next = future.value.pop(); if (next) { history.value.push(fingerprint()); restore(next) } }
-function stopRead() { clearTimeout(pollTimer); readController?.abort(); readController = undefined }
+function stopRead() { clearTimeout(pollTimer); readController?.abort(); readController = undefined; stopContentRead() }
+function stopContentRead() { contentReadEpoch++; clearTimeout(contentTimer); contentController?.abort(); contentController = undefined; contentLoading.value = false }
 function applyDraft(draft: ModelDraft, preserveHistory = false) {
   applying = true; current.value = copy(draft)
   Object.assign(form, { name: draft.name, type: draft.type, route: draft.route,
@@ -84,6 +97,8 @@ function applyDraft(draft: ModelDraft, preserveHistory = false) {
   if (glbState.identity !== modelingGeneratedKey(draft)) clearGlb()
   rebuild(); schedulePoll()
   if (modelingGeneratedKey(draft) && glbState.status !== 'loaded') void loadBackendGlb(draft.id)
+  const identity = modelingAssetIdentity(draft.assetRef)
+  if (identity && identity !== contentReadback.value) void readCarlaContent()
 }
 async function listDrafts() { const data = await modelingApi.drafts(); if (!closed) drafts.value = data.drafts }
 function entryDraftId(): string | null {
@@ -94,6 +109,7 @@ function entryDraftId(): string | null {
 }
 async function openEntry() {
   const epoch = ++selectionEpoch; stopRead(); clearGlb(); current.value = null; baseline.value = ''; error.value = ''
+  carlaContent.value = null; contentReadback.value = ''; contentError.value = ''
   try {
     const id = entryDraftId()
     if (!id) {
@@ -114,9 +130,9 @@ async function run(action: () => Promise<void>): Promise<boolean> {
   try { await action(); return true } catch (cause) { error.value = cause instanceof Error ? cause.message : '操作失败'; return false }
   finally { busy.value = false }
 }
-async function mutate<T>(action: string, draft: ModelDraft | null, invoke: (key: string) => Promise<T>) {
+async function mutate<T>(action: string, draft: ModelDraft | null, invoke: (key: string) => Promise<T>, contentTarget?: Parameters<ReturnType<typeof modelingWriteJournal>['mutate']>[3]) {
   if (!journal) throw new Error('身份尚未确认')
-  return journal.mutate(action, draft, invoke)
+  return journal.mutate(action, draft, invoke, contentTarget)
 }
 async function savedDraft(target: ModelDraft): Promise<ModelDraft> {
   if (!dirty.value) return target
@@ -211,6 +227,15 @@ async function reconcile() {
   try {
     const receipt = await journal.reconcile(modelingApi.operation)
     if (!unknown.value && receipt.status.toUpperCase() === 'SUCCEEDED') {
+      const frozen = journal.state.target
+      if (frozen?.contentTarget) {
+        const target = frozen.contentTarget
+        if (receipt.status.toUpperCase() === 'SUCCEEDED') normalizeContentJob(receipt.result, target.assetRef, frozen.draftId ?? undefined)
+        if (frozen.draftId === current.value?.id && modelingAssetIdentity(target.assetRef) === publishedIdentity.value) await readCarlaContent()
+        message.value = receipt.status.toUpperCase() === 'SUCCEEDED' ? '原接入作业已完成，状态从权威服务端刷新' :
+          `原接入操作已核对：${receipt.status}；请按当前服务端条件继续`
+        return
+      }
       const draft = modelingDraftFromOperation(receipt)
       if (draft && (!current.value || current.value.id === draft.id || receipt.action === 'create' || receipt.action === 'duplicate')) {
         applyDraft(await modelingApi.draft(draft.id)); await installDraftUrl(draft)
@@ -230,6 +255,56 @@ const downloadPackage = () => run(async () => {
   const url = URL.createObjectURL(new Blob([file.bytes], { type: 'application/zip' })), anchor = document.createElement('a')
   anchor.href = url; anchor.download = `${target.modelId}-v${target.publishedVersion ?? target.revision}.zip`; anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 0); message.value = '资产包身份、长度与 SHA-256 已核验'
+})
+async function readCarlaContent() {
+  const selected = current.value, reference = copy(contentReference.value), selection = selectionEpoch
+  if (!selected || !reference || !selected.publishedVersion) return
+  stopContentRead(); const readEpoch = contentReadEpoch
+  contentController = new AbortController(); const signal = contentController.signal
+  const identity = modelingAssetIdentity(reference), modelId = selected.modelId, draftId = selected.id
+  contentLoading.value = true; contentError.value = ''; contentReadback.value = ''; carlaContent.value = null
+  try {
+    const [asset, content] = await Promise.all([
+      getAssetVersion(reference.assetId, reference.version, signal),
+      modelingCarlaApi.read(modelId, reference.version, reference, draftId, signal),
+    ])
+    if (closed || signal.aborted || readEpoch !== contentReadEpoch || selection !== selectionEpoch || publishedIdentity.value !== identity) return
+    assertModelingAssetReadback(reference, asset)
+    carlaContent.value = content; contentReadback.value = identity
+    scheduleContentPoll()
+  } catch (cause) {
+    if (!closed && !signal.aborted && readEpoch === contentReadEpoch && selection === selectionEpoch) {
+      contentError.value = cause instanceof Error ? cause.message : 'CARLA 接入条件读取失败，未确认可用'
+    }
+  } finally { if (readEpoch === contentReadEpoch) contentLoading.value = false }
+}
+function scheduleContentPoll() {
+  clearTimeout(contentTimer)
+  const job = activeContentJob(carlaContent.value)
+  if (!closed && contentJobActive(job)) contentTimer = setTimeout(() => { void readCarlaContent() }, 1500)
+}
+const startContent = (action: 'build' | 'verify') => run(async () => {
+  const original = copy(current.value), reference = copy(contentReference.value), epoch = selectionEpoch, content = carlaContent.value
+  if (!original || !reference || dirty.value || contentReadback.value !== modelingAssetIdentity(reference)
+    || !content?.writePreconditions
+    || !content || content.state !== (action === 'build' ? 'ready_to_build' : 'built') || !content.checks.length || content.checks.some(check => !check.passed)) {
+    throw new Error('请先只读核对当前发布版本，并处理全部接入阻断条件')
+  }
+  const job = await mutate(action === 'build' ? 'content-build' : 'content-verify', original,
+    key => modelingCarlaApi.start(action, original.modelId, reference.version, original.revision, reference, original.id, key),
+    { modelId: original.modelId, version: reference.version, assetRef: reference })
+  if (closed || epoch !== selectionEpoch || original.id !== current.value?.id) return
+  if (carlaContent.value) carlaContent.value = { ...carlaContent.value,
+    ...(action === 'build' ? { buildJob: job } : { verificationJob: job }) }
+  await readCarlaContent()
+  message.value = job.status === 'BLOCKED' ? '接入作业已记录阻断条件，请逐项处理后重新核对' : '接入作业已受理，状态以服务端真实阶段与回读为准'
+})
+const cancelContent = () => run(async () => {
+  const original = copy(current.value), reference = copy(contentReference.value), job = copy(activeContentJob(carlaContent.value)), epoch = selectionEpoch
+  if (!original || !reference || !job || !contentJobActive(job)) throw new Error('没有可取消的当前版本接入作业')
+  await mutate('content-cancel', original, key => modelingCarlaApi.cancel(job.jobId, reference, original.id, key),
+    { modelId: original.modelId, version: reference.version, assetRef: reference })
+  if (!closed && epoch === selectionEpoch) { await readCarlaContent(); message.value = '取消请求已确认，最终清理状态以作业回读为准' }
 })
 function schedulePoll() {
   clearTimeout(pollTimer)
@@ -484,7 +559,7 @@ onBeforeUnmount(() => {
       <h1>建模工作台</h1>
       <span class="status">{{ current ? `${current.name} · ${statusLabel}` : '未选择草稿' }}{{ dirty ? ' · 未保存' : '' }}</span>
       <span class="spacer" />
-      <span class="engine">CARLA 导入 blocked · engineVerified=false</span>
+      <span class="engine">{{ nativeStatus }}</span>
     </header>
     <aside class="left">
       <h2>新建模型</h2>
@@ -645,7 +720,11 @@ onBeforeUnmount(() => {
       <a v-if="current?.assetRef" :href="`/assets?assetId=${encodeURIComponent(current.assetRef.assetId)}&version=${current.assetRef.version}`"
         @click.prevent="router.push({path:'/assets',query:{assetId:current!.assetRef!.assetId,version:current!.assetRef!.version}})">查看已登记资产 {{ current.assetRef.assetId }} v{{ current.assetRef.version }}</a>
       <a v-if="current?.assetRef" href="/compose" @click.prevent="router.push('/compose')">前往场景编辑，从参与者资产库选择模型并点放</a>
-      <button disabled>导入 CARLA（尚未接入）</button>
+      <ModelingCarlaPanel v-if="contentReference" :reference="contentReference" :content="carlaContent"
+        :loading="contentLoading" :error="contentError" :readonly="viewer" :blocked="contentMutationBlocked"
+        :pending="busy" :unknown="unknown" @refresh="readCarlaContent" @build="startContent('build')"
+        @verify="startContent('verify')" @cancel="cancelContent" />
+      <p v-else class="muted">发布并独立登记到平台精确资产版本后，可核对 CARLA 内容包构建与原生验收条件。</p>
     </aside>
     <footer>
       <span v-if="error" class="error">{{ error }}</span><span v-else>{{ message }}</span>

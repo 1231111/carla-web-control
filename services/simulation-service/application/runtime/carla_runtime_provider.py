@@ -137,7 +137,7 @@ class CarlaRuntimeProvider:
                  read_profile=None, baseline_factory=None, settings_factory=None, participants=None, traffic_backend=None,
                  raw_sensor_archive=None, live_sensor_frames=None,
                  collision_evidence=None, read_collision_source=None,
-                 authoring_backend=None,
+                 authoring_backend=None, content_pack_backend=None,
                  wall_clock=time.time, monotonic=time.perf_counter):
         self._runtime, self._session, self._gate, self._ticket = read_runtime, read_session, gate, read_ticket
         self._control_factory, self._profile = control_factory, read_profile
@@ -149,6 +149,7 @@ class CarlaRuntimeProvider:
         self._sensor_algorithm_fault = False
         self._settings_factory = settings_factory
         self._authoring_backend = authoring_backend
+        self._content_packs = content_pack_backend
         self._participants = participants
         self._traffic_backend = traffic_backend
         self._simulation = None
@@ -192,7 +193,18 @@ class CarlaRuntimeProvider:
             "sensorRestAlgorithm": self._live_sensor_frames is not None,
             "emergencyStop60": collision and self._traffic_backend is not None,
             "collisionEvidence": collision,
-            "authoringPreparation": self._authoring_backend is not None}
+            "authoringPreparation": self._authoring_backend is not None,
+            "contentPacks": self._content_packs is not None and self._content_packs.enabled}
+
+    def observe_content_packs(self):
+        if self._content_packs is None:
+            raise ExecutionNotApplied("content_pack_api_unavailable", "Content pack observation is unavailable", 501)
+        return self._content_packs.observe()
+
+    def content_pack_receipt(self, command_id):
+        if self._content_packs is None:
+            raise ExecutionNotApplied("content_pack_api_unavailable", "Durable content pack receipts are unavailable", 501)
+        return self._content_packs.receipt(command_id)
 
     def _archive_call(self, operation, *args, **kwargs):
         """An archive failure must not change the outcome of a CARLA command."""
@@ -582,6 +594,12 @@ class CarlaRuntimeProvider:
                 raise
 
         try:
+            if action in {"mount-content-pack", "verify-content-pack", "unmount-content-pack"}:
+                if self._content_packs is None:
+                    raise ExecutionNotApplied("content_pack_api_unavailable", "Native content pack backend is unavailable", 501)
+                with self._gate.execution(self._ticket()):
+                    guard()
+                    return self._content_packs.execute(binding=binding, action=action, payload=payload, guard=guard)
             if "authoringPlanHash" in binding and action in {"initialize", "stop"}:
                 # Preparation swaps tickets only through the service's durable
                 # handoffs. Never enter the bind-existing context with an old one.
@@ -1111,6 +1129,10 @@ class CarlaRuntimeProvider:
                 self._phase = target
                 return result
         except BaseException as error:
+            if isinstance(getattr(error, "content_pack_evidence", None), dict):
+                # Preserve the native pack backend's explicit unknown boundary;
+                # the ordinary bind-existing precheck adapter cannot downgrade it.
+                raise
             if ("authoringPlanHash" in binding and self._authoring_backend is not None
                     and self._authoring_backend.has_custody):
                 wrote = True

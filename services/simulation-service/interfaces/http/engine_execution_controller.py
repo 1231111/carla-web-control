@@ -112,6 +112,19 @@ def create_engine_execution_router(service, *, execution_key: str, enabled: bool
 
     if hasattr(service, "preparation_source"):
         post("/preparation-source", service.preparation_source, native_read=True)
+    if hasattr(service, "content_pack_observation"):
+        post("/content-packs/observe", service.content_pack_observation, native_read=True)
+
+    @router.get("/content-packs/receipt/{command_id}")
+    async def content_pack_receipt(command_id: str, request: Request):
+        try:
+            authorize(request)
+            value = service.content_pack_receipt(command_id)
+            if value is None:
+                raise ExecutionError("receipt_not_found", "Read absence is not evidence that a native operation was not applied", 404)
+            return JSONResponse(value, headers={"Cache-Control": "no-store"})
+        except ExecutionError as exc:
+            return failure(exc)
 
     @router.put("/authoring-inputs/{lease_id}/{fence}/{digest}")
     async def stage_authoring_input(lease_id: str, fence: int, digest: str, request: Request):

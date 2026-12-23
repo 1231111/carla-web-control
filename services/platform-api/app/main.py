@@ -938,11 +938,14 @@ def _actor_asset_auth(request: Request, action: str):
     return _require_perm(request, "delete" if action == "delete" else "write")
 
 
-app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
+app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit,
+                                              gateway=gateway_client))
 app.include_router(create_scene_identity_router(lambda: users))
 from .modeling_binding import create_modeling_binding_router
 import sys as _modeling_sys
 app.include_router(create_modeling_binding_router(lambda: _modeling_sys.modules[__name__]))
+from .actor_content import create_actor_content_router
+app.include_router(create_actor_content_router(lambda: _modeling_sys.modules[__name__], gateway=gateway_client))
 
 
 def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:

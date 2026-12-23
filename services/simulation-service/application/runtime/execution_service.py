@@ -493,7 +493,8 @@ class ExecutionService:
         except BaseException:
             with self._lock:
                 current = self.kernel.receipt(command_id)
-                if "authoringPlanHash" in binding and body.get("action") in {"initialize", "stop"} and current is not None:
+                if "authoringPlanHash" in binding and body.get("action") in {
+                        "initialize", "stop", "mount-content-pack", "verify-content-pack", "unmount-content-pack"} and current is not None:
                     # The HTTP waiter has no authority to change a native
                     # preparation outcome. Original-ID GET observes the same
                     # still-owned pending command and its actual deadline.
@@ -517,6 +518,31 @@ class ExecutionService:
     def receipt(self, command_id):
         with self._lock:
             return self._command_receipt(command_id)
+
+    def content_pack_observation(self, body):
+        """An authenticated, idle read using the provider's existing SDK handles."""
+        self._require_enabled()
+        if type(body) is not dict or body:
+            raise ExecutionError("invalid_content_pack_observation", "Observation accepts an empty object only", 400)
+        observer = getattr(self.provider, "observe_content_packs", None)
+        if not callable(observer):
+            raise ExecutionError("content_pack_api_unavailable", "Content pack observation is unavailable", 501)
+        with self._lock:
+            status = self.kernel.snapshot()
+            if self._ticket is not None or status["lease"] is not None or status["inFlight"]:
+                raise ExecutionError("mutation_busy", "Use the original receipt while an execution owner exists")
+        with self.gate.legacy() as ticket:
+            self.gate.check_legacy(ticket)
+            result = observer()
+            self.gate.check_legacy(ticket)
+            return result
+
+    def content_pack_receipt(self, command_id):
+        self._require_enabled()
+        reader = getattr(self.provider, "content_pack_receipt", None)
+        if not callable(reader):
+            raise ExecutionError("content_pack_api_unavailable", "Durable content pack receipts are unavailable", 501)
+        return reader(command_id)
 
     def capability_status(self):
         """Session observers need capabilities, never a copy of the lease ledger."""

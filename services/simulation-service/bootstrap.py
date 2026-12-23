@@ -57,6 +57,7 @@ from application.runtime.sensor_algorithm import LiveSensorFrames
 from application.runtime.execution_service import ExecutionService
 from application.runtime.pid_baseline import official_pid_factory
 from application.runtime.authoring_backend import AuthoringBackend
+from application.runtime.content_pack_backend import ContentPackBackend, installed_base_release
 from application.runtime.authoring_pid import authoring_pid_factory
 from application.runtime.participant_plans import ParticipantPlans
 from application.runtime.vehicle_geometry import GeometryReadbackCache
@@ -1470,13 +1471,20 @@ def register_authoring_sensor(kind, actor, ego, mount):
     return {"generation": token[2], "callback": callback}
 
 
+_content_pack_root = os.environ.get("AW_HIL_CARLA_CONTENT_PACK_ROOT", "").strip()
+content_pack_backend = ContentPackBackend(read_runtime=authoring_runtime_handles, carla=carla,
+    receipt_root=DATA_DIR / "content-pack-operations",
+    pack_root=Path(_content_pack_root) if _content_pack_root else None,
+    base_release=installed_base_release(CARLA_ROOT), platform="Windows" if os.name == "nt" else "Linux",
+    owned_streams=lambda world: _owned_opendrive_streams(world))
 authoring_backend = AuthoringBackend(carla=carla, read_runtime=authoring_runtime_handles,
     read_identity=authoring_local_identity, gateway_id=engine_session_service.gateway_id,
     gate=mutation_gate, read_ticket=lambda: engine_execution_service.read_ticket(),
     owned_streams=lambda world: _owned_opendrive_streams(world), adopt_local=adopt_authoring_handles,
     sensor_specs=authoring_sensor_specs, register_sensor=register_authoring_sensor,
     clear_local_sensors=lambda: _sensor_telemetry.clear(),
-    baseline_factory=lambda world, actor, spec: authoring_pid_factory(CARLA_ROOT)(world, actor, spec))
+    baseline_factory=lambda world, actor, spec: authoring_pid_factory(CARLA_ROOT)(world, actor, spec),
+    content_pack_capability=lambda: content_pack_backend.enabled)
 carla_runtime_provider = CarlaRuntimeProvider(
     read_runtime=lambda: {"world": state.world, "ego": state.ego, "client": state.client,
         "collisionSensor": state.collision_sensor,
@@ -1494,6 +1502,7 @@ carla_runtime_provider = CarlaRuntimeProvider(
     collision_evidence=collision_evidence,
     read_collision_source=collision_source,
     authoring_backend=authoring_backend,
+    content_pack_backend=content_pack_backend,
 )
 # One world, one active lease. A 240-step batch plus setup/stop fits
 # 256 entries, with a second batch in the 512 native receipts. Both

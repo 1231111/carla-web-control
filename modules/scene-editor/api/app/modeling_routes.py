@@ -80,10 +80,12 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
     from .modeling import canonical_sha, require_revision
     from .modeling_jobs import ModelingJobs, EDITABLE
     from .modeling_platform import ModelingPlatform, PlatformFailure
+    from .carla_content import ContentJobs
     router = APIRouter(prefix='/api/v1/scene-editor/modeling')
     store = ModelingStore()
     jobs = ModelingJobs(store, _prepare_ai_submit)
     platform = ModelingPlatform(platform_url, timeout, transport)
+    content_jobs = ContentJobs(store, jobs, platform)
 
     def fail(exc, *, unknown=False):
         unknown = unknown or getattr(exc, 'outcome_unknown', False) or '未决' in str(exc) or 'outcome unknown' in str(exc).lower()
@@ -146,6 +148,17 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
         try:
             who = await principal(request)
             row = jobs.operation(who['userId'], operation_id)
+            if row['status'] == 'PENDING' and row['action'] in ('content-build', 'content-verify') and row.get('jobId'):
+                content_job = content_jobs.get(row['jobId'], who['userId'])
+                if content_job['status'] in ('SUCCEEDED', 'FAILED', 'BLOCKED', 'CANCELLED'):
+                    if content_job['status'] == 'SUCCEEDED':
+                        jobs.finish(who['userId'], operation_id, content_job)
+                    else:
+                        jobs.finish(who['userId'], operation_id, content_job,
+                                    error={'status': 409, 'message': content_job.get('error') or content_job['status']})
+                    row = jobs.operation(who['userId'], operation_id)
+                else:
+                    row = {**row, 'observation': content_job}
             if row['status'] == 'PENDING' and row['action'] == 'submit' and row.get('jobId'):
                 job = jobs.load(row['jobId'])
                 if job['status'] in ('SUCCEEDED', 'FAILED', 'CANCELLED'):
@@ -522,10 +535,39 @@ def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1
             draft = owned(model_id, who)
             if draft['status'] != 'published' or draft.get('publishedVersion') != version:
                 raise ModelingError(404, 'Authoritative published version not found')
-            return JSONResponse(status_code=501, content={'code': 501, 'contract': CONTRACT,
-                'engineVerified': False, 'productionAccepted': False, 'outcomeUnknown': False,
-                'message': 'CARLA import blocked: UE editor, Blueprint/PhysicsAsset, Cook/deploy and native Actor readback required',
-                'data': {'importStatus': 'blocked', 'assetRef': draft['assetRef']}})
+            return JSONResponse(status_code=202, content={'code': 202, 'contract': CONTRACT,
+                'engineVerified': False, 'productionAccepted': False,
+                'message': '异步预检与构建已受理；未过UE/Win64/CARLA 1.0输入门禁时不会执行原生写入',
+                'data': await content_jobs.submit(draft, request.headers, who['userId'], 'build',
+                                                  request.headers.get('idempotency-key', ''))})
+        except ModelingError as exc:
+            return fail(exc)
+
+    @router.get('/published/{model_id}/v{version}/content-pipeline')
+    async def content_pipeline(request: Request, model_id: str, version: int):
+        try:
+            who = await principal(request)
+            draft = store.load(model_id)
+            if draft['status'] != 'published' or draft.get('publishedVersion') != version:
+                raise ModelingError(404, '精确发布模型版本不存在')
+            if draft['author'] != who['userId'] and who['role'] != 'operator':
+                raise ModelingError(403, '无权读取当前模型构建状态')
+            return ok(await content_jobs.status(draft, request.headers, who['userId']))
+        except (ModelingError, PlatformFailure) as exc:
+            return fail(exc, unknown=getattr(exc, 'outcome_unknown', False))
+
+    @router.post('/published/{model_id}/v{version}/native-qualify')
+    async def native_qualify(request: Request, model_id: str, version: int):
+        try:
+            who = await principal(request, 'write')
+            data = await body(request)
+            draft = owned(model_id, who)
+            if draft['status'] != 'published' or draft.get('publishedVersion') != version:
+                raise ModelingError(404, '精确发布模型版本不存在')
+            content_jobs.validate_qualify_request(draft, data)
+            result = await content_jobs.submit(draft, request.headers, who['userId'], 'verify',
+                                               request.headers.get('idempotency-key', ''))
+            return ok(result, 202)
         except ModelingError as exc:
             return fail(exc)
 

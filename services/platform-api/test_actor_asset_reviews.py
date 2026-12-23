@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+import uuid
 
 from fastapi import FastAPI, HTTPException
 from app.actor_asset_files import ActorAssetFileStore
@@ -193,11 +194,8 @@ class ReviewTests(unittest.TestCase):
             self.registry.require_quality_review(row)
 
     def test_new_version_archives_both_approvals_and_never_inherits_either(self):
-        self.record['engineAssetBinding'] = {'sourceSha256': self.source,
-            'blueprintId': 'vehicle.test', 'targetCarlaVersion': '1.0',
-            'reviewState': 'approved', 'evidenceSha256': 'e' * 64}
         old = self.approve()
-        self.assertTrue(self.registry.public(old)['formalReviewReady'])
+        self.assertFalse(self.registry.public(old)['formalReviewReady'])
         value = deepcopy(old['config'])
         value.update(version=2, name='隔离新版本')
         value['license']['reference'] += '#new-declaration'
@@ -207,11 +205,15 @@ class ReviewTests(unittest.TestCase):
         self.assertIsNone(new['qualityReview'])
         self.assertIsNone(new['engineAssetBinding'])
         self.assertEqual(old['qualityReview'], historical['qualityReview'])
-        self.assertEqual(old['engineAssetBinding'], historical['engineAssetBinding'])
+        self.assertEqual(old['carlaContent'], historical['carlaContent'])
         self.assertNotEqual(review_context(old), review_context(new))
         self.assertEqual(review_context(old), review_context(historical))
         self.assertFalse(self.registry.public(new)['formalReviewReady'])
         self.registry.validate_loaded()
+
+    def test_formal_ready_requires_real_registered_native_derivative_not_only_manual_blueprint(self):
+        self.approve()
+        self.assertFalse(self.registry.public(self.registry.get('test-car'))['formalReviewReady'])
 
     def test_history_can_receive_its_first_review_with_latest_version_condition(self):
         self.registry.update('test-car', asset(self.source, 2), 1)
@@ -276,6 +278,7 @@ class ReviewTests(unittest.TestCase):
     def test_formal_freeze_requires_human_approval_even_with_native_fixture(self):
         fixture = AuthoringFixture(self.root / 'authoring')
         del fixture.asset_record['qualityReview']
+        del fixture.asset_record['carlaContent']
         with self.assertRaisesRegex(ValueError, 'quality_review_missing'):
             fixture.freeze()
         self.assertTrue(fixture.asset_record['engineAssetBinding'])

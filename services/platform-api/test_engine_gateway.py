@@ -288,6 +288,23 @@ class ContinuousStepConnectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([row[0] for row in self.requests], [0] * 6 + [1])
         self.assertEqual([row[1] for row in self.requests].count("POST"), 2)
 
+    async def test_content_pack_observation_and_receipt_are_fixed_authenticated_gateway_routes(self):
+        with patch.dict('os.environ', {'AW_HIL_CARLA_EXECUTION_KEY':'isolated-content-pack-'+'x'*32}):
+            observed=await self.client.content_pack_observation()
+            command_id=str(uuid.uuid4())
+            receipt=await self.client.content_pack_receipt(command_id)
+            self.assertEqual({'ok':True},observed)
+            self.assertEqual({'ok':True},receipt)
+            with self.assertRaises(EngineGatewayError):
+                await self.client.content_pack_receipt('not-a-uuid')
+            with self.assertRaises(EngineGatewayError):
+                await self.client.execute_request('GET','/api/engine/execution/content-packs/receipt/../status')
+        self.assertEqual([('POST','/api/engine/execution/content-packs/observe'),
+                          ('GET','/api/engine/execution/content-packs/receipt/'+command_id)],
+                         [(row[1],row[2]) for row in self.requests])
+        self.assertTrue(all(row[3].get('X-AIStar-Execution-Key')=='isolated-content-pack-'+'x'*32
+                            for row in self.requests))
+
     async def test_cancel_between_advances_closes_idle_batch_socket(self):
         async def batch():
             with continuous_advance_batch(self.binding):

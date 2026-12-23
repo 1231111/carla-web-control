@@ -22,6 +22,7 @@ COPY tools/roadgen/ /editor/tools/roadgen/
 COPY tools/esmini/ /editor/tools/esmini/
 COPY tools/blender/ /editor/tools/blender/
 COPY tools/modeling_import.py /editor/tools/modeling_import.py
+COPY tools/content_pack/pipeline.py /editor/tools/content_pack/pipeline.py
 COPY --from=build /editor/web/dist/ /editor/web/dist/
 RUN mkdir -p /var/lib/aw-hil/modeling && chown 65534:65534 /var/lib/aw-hil/modeling
 ENV SCENE_EDITOR_STATIC_DIR=/editor/web/dist \

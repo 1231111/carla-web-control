@@ -2,15 +2,21 @@ import { createRenderer, nextTick, reactive } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ModelingWorkbench from './ModelingWorkbench.vue'
 import { EditorHttpFailure } from './editorHttp'
-import type { ModelDraft } from './modeling'
+import type { ModelDraft, ModelingAssetRef } from './modeling'
+import type { ContentJob, ModelingCarlaContent } from './modelingCarla'
+import { asset as baseAsset } from './sceneViewport.fixture'
 
 const calls = vi.hoisted(() => ({ draft: vi.fn(), drafts: vi.fn(), specs: vi.fn(), update: vi.fn(), submit: vi.fn(), operation: vi.fn(),
+  contentRead: vi.fn(), contentStart: vi.fn(), contentCancel: vi.fn(), asset: vi.fn(),
   push: vi.fn(), replace: vi.fn(), identity: vi.fn(), modelGlb: vi.fn(), route: null as any,
   leave: [] as Array<(to: {fullPath: string}) => Promise<boolean>>, updateRoute: [] as Array<(to: {fullPath: string}, from: {fullPath: string}) => Promise<boolean>> }))
 vi.mock('./modeling', async original => ({ ...await original<typeof import('./modeling')>(), modelingApi: {
   draft: calls.draft, drafts: calls.drafts, specs: calls.specs, update: calls.update, submit: calls.submit,
   operation: calls.operation, modelGlb: calls.modelGlb } }))
 vi.mock('./editorIdentity', () => ({ editorIdentityRequest: calls.identity }))
+vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset }))
+vi.mock('./modelingCarla', async original => ({ ...await original<typeof import('./modelingCarla')>(), modelingCarlaApi: {
+  read: calls.contentRead, start: calls.contentStart, cancel: calls.contentCancel } }))
 vi.mock('./ModelingDynamicsPanel.vue', () => ({ default: { render: () => null } }))
 vi.mock('./SceneLeaveDialog.vue', () => ({ default: { props: ['prompt', 'busy', 'unknown', 'canSave'], emits: ['choose'], render: () => null } }))
 vi.mock('vue-router', () => ({ useRoute: () => calls.route, useRouter: () => ({ push: calls.push, replace: calls.replace }),
@@ -37,6 +43,15 @@ const button = (root: Node, label: string) => all(root).find(n => n.type === 'bu
 async function settle() { for (let i = 0; i < 12; i++) { await Promise.resolve(); await nextTick() } }
 function deferred<T>() { let resolve!: (value: T) => void; return { promise: new Promise<T>(done => { resolve = done }), resolve: (value: T) => resolve(value) } }
 function draft(id = 'draft-a', revision = 1): ModelDraft { return { id, revision, modelId: id, name: id === 'draft-a' ? '模型甲' : '模型乙', type: 'person', typeLabel: '行人', route: 'parametric', status: 'draft', params: { height: 1.75, color: '#2563eb', animation: 'walk' }, dynamics: null, validation: null, review: null, publishedVersion: null, engineVerified: false, productionAccepted: false, author: 'component-fixture', createdAt: '2026-12-23', updatedAt: '2026-12-23', importStatus: 'not_imported', hasSourceBlend: false, sourceBlendBytes: 0 } }
+function reference(): ModelingAssetRef { return {assetId:'asset-exact',version:1,assetVersion:1,resourceId:'resource-exact',sourceSha256:'d'.repeat(64),packageSha256:'e'.repeat(64),assetSha256:'f'.repeat(64),platformStored:true,blueprintId:null,engineVerified:false,productionAccepted:false,formalReady:false} }
+function content(state: ModelingCarlaContent['state'] = 'ready_to_build'): ModelingCarlaContent { return {contract:'aw-hil.carla-content/1',assetRef:reference(),target:{carlaVersion:'1.0',platform:'Win64'},state,
+  checks:[{code:'ue-project',passed:state!=='blocked',detail:state==='blocked'?'缺少 UE 开发工程':'UE 工程实际检查通过'}],buildJob:null,verificationJob:null,nativeBinding:null,nativeVerifyAvailable:false,writePreconditions:true,engineVerified:false,productionAccepted:false} }
+function published(): ModelDraft { return {...draft(),status:'published',publishedVersion:1,assetRef:reference()} }
+function installPublished() {
+  calls.draft.mockResolvedValue(published())
+  const row=baseAsset();calls.asset.mockResolvedValue({...row,assetId:reference().assetId,version:1,productionBundle:{sha256:reference().packageSha256,available:true}})
+  calls.contentRead.mockResolvedValue(content())
+}
 let serial = 0
 beforeEach(() => {
   Object.entries(calls).forEach(([, value]) => { if (typeof value === 'function' && 'mockReset' in value) (value as any).mockReset() })
@@ -55,6 +70,50 @@ afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlob
 async function mount() { const root = node('root'), app = renderer.createApp(ModelingWorkbench); app.mount(root); apps.push(app); await settle(); return root }
 
 describe('modeling workbench actual component transactions', () => {
+  it('shows actual blocked reasons after exact platform readback and never dispatches disabled build', async () => {
+    installPublished();calls.contentRead.mockResolvedValue(content('blocked'))
+    const root=await mount()
+    expect(text(root)).toContain('缺少 UE 开发工程')
+    expect(button(root,'构建 CARLA 内容包').props.disabled).toBe(true)
+    button(root,'构建 CARLA 内容包').props.onClick();await settle()
+    expect(calls.contentStart).not.toHaveBeenCalled()
+    expect(calls.asset).toHaveBeenCalledWith('asset-exact',1,expect.any(AbortSignal))
+    expect(text(root)).not.toContain('原生验收已通过')
+  })
+  it('freezes content target and stable key while building, and follows an unknown write only by GET operation', async () => {
+    installPublished();const root=await mount()
+    calls.contentStart.mockRejectedValue(new EditorHttpFailure('build response lost',true))
+    await button(root,'构建 CARLA 内容包').props.onClick();await settle()
+    expect(calls.contentStart).toHaveBeenCalledTimes(1)
+    expect(calls.contentStart.mock.calls[0].slice(0,6)).toEqual(['build','draft-a',1,1,reference(),'draft-a'])
+    expect(typeof calls.contentStart.mock.calls[0][6]).toBe('string')
+    expect(button(root,'构建 CARLA 内容包').props.disabled).toBe(true)
+    button(root,'构建 CARLA 内容包').props.onClick();await settle();expect(calls.contentStart).toHaveBeenCalledTimes(1)
+    const accepted:ContentJob={jobId:'content-job-original',draftId:'draft-a',assetRef:reference(),status:'RUNNING',phase:'cook',checks:[]}
+    calls.operation.mockResolvedValue({status:'SUCCEEDED',action:'content-build',draftId:'draft-a',result:accepted})
+    calls.contentRead.mockResolvedValue({...content('building'),buildJob:accepted})
+    await button(root,'只读核对上次操作').props.onClick();await settle()
+    expect(calls.operation).toHaveBeenCalledTimes(1);expect(calls.contentStart).toHaveBeenCalledTimes(1)
+    expect(text(root)).toContain('cook');expect(button(root,'取消当前接入作业')).toBeUndefined()
+  })
+  it('lets viewer inspect exact content conditions while every content mutation is disabled', async () => {
+    installPublished();calls.identity.mockResolvedValue({authenticated:true,userId:`viewer-${++serial}`,role:'viewer'})
+    const root=await mount()
+    expect(text(root)).toContain('当前账号只读')
+    expect(button(root,'构建 CARLA 内容包').props.disabled).toBe(true)
+    expect(button(root,'执行受控 CARLA 原生验收').props.disabled).toBe(true)
+    expect(button(root,'只读核对接入状态').props.disabled).toBe(false)
+    await button(root,'只读核对接入状态').props.onClick();await settle();expect(calls.contentRead).toHaveBeenCalledTimes(2)
+  })
+  it('discards late content checks when URL selects another draft', async () => {
+    installPublished();const pending=deferred<ModelingCarlaContent>();calls.contentRead.mockReturnValue(pending.promise)
+    calls.draft.mockImplementation(async(id:string)=>id==='draft-a'?published():draft(id))
+    const root=await mount()
+    calls.route.query={draftId:'draft-b'};calls.route.fullPath='/modeling?draftId=draft-b';await settle()
+    pending.resolve(content('blocked'));await settle()
+    expect(text(root)).toContain('模型乙');expect(text(root)).not.toContain('缺少 UE 开发工程')
+    expect(text(root)).not.toContain('CARLA 内容包与原生验收')
+  })
   it('locks selection while saving and submits the frozen draft with its newly read-back revision', async () => {
     const root = await mount(), pending = deferred<ModelDraft>(), written = { ...draft('draft-a', 2), name: '修改后的甲' }
     all(root).find(n => n.type === 'input' && n.props.maxlength === '80')!.props['onUpdate:modelValue'](written.name)
