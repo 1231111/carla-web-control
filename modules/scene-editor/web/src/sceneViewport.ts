@@ -93,7 +93,7 @@ export class ActorLayer {
       const address = actor.assetId + '@' + actor.assetVersion
       const record = byVersion.get(address)
       try {
-        if (!record || invalid.has(address) || record.kind !== actor.kind || record.blueprintId !== actor.blueprintId)
+        if (!record || invalid.has(address) || record.kind !== actor.kind || (record.blueprintId ?? null) !== (actor.blueprintId ?? null))
           throw new Error('缺少唯一匹配的资产版本、种类或蓝图')
         const key = assetKey(record)
         const group = groups.get(key) ?? { record, actors: [] }

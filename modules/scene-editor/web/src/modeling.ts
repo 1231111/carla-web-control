@@ -1,4 +1,4 @@
-import { editorJsonRequest } from './editorHttp'
+import { editorJsonRequest, EditorHttpFailure, parseEditorJson } from './editorHttp'
 import type { VehicleDynamicsProfile } from './vehicleDynamics'
 
 const BASE = '/api/v1/scene-editor/modeling'
@@ -50,6 +50,17 @@ export interface ModelingSpecs {
   ai?: { providers?: Partial<Record<AiProvider, AiProviderState>> }
 }
 export interface ValidationCheck { name: string; passed: boolean; detail: string }
+export interface ModelingJob {
+  jobId: string; draftId: string; inputRevision: number; inputSourceSha256?: string | null; inputSha256: string
+  status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED'; detail?: string; error?: string
+}
+export interface ModelingGenerated {
+  jobId: string; inputRevision: number; modelSha256: string; modelBytes: number
+  packageSha256: string; packageBytes?: number; deliverySha256: string; sourceSha256: string
+}
+export interface ModelingOperation {
+  status: string; action: string; draftId?: string | null; result?: unknown; detail?: string
+}
 export interface ModelDraft {
   id: string; modelId: string; name: string; type: ModelType; typeLabel: string
   route: ModelRoute; status: string; revision: number
@@ -63,6 +74,8 @@ export interface ModelDraft {
   blenderStartMode?: string; referenceGuideUsed?: boolean
   aiSpec?: AiSpec | null; aiPlan?: AiPlanStep[] | null; sourceInfo?: SourceInfo | null
   modelSha256?: string | null; sourceSha256?: string | null
+  job?: ModelingJob | null; generated?: ModelingGenerated | null
+  assetRef?: { assetId: string; version: number; sha256?: string; [key: string]: unknown } | null
 }
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -75,10 +88,12 @@ export const STATUS_LABELS: Record<string, string> = {
 async function call<T>(path: string, init?: RequestInit, writing = false): Promise<T> {
   const { response, envelope } = await editorJsonRequest(BASE + path, {
     timeoutMs: writing ? 320_000 : 30_000, maxBytes: 4 * 1024 * 1024, writing,
+    signal: init?.signal ?? undefined,
     init: { ...init, headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) } },
   })
-  const body = envelope as { code?: number; message?: string; data?: T }
-  if (!response.ok || body.code !== 0) throw new Error(body.message || `请求失败 ${response.status}`)
+  const body = envelope as { code?: number; message?: string; data?: T; outcomeUnknown?: boolean }
+  if (!response.ok || body.code !== 0) throw new EditorHttpFailure(body.message || `请求失败 ${response.status}`, writing && body.outcomeUnknown !== false)
+  if (body.data === undefined || body.data === null) throw new EditorHttpFailure('建模服务回执缺少 data', writing)
   return body.data as T
 }
 
@@ -92,64 +107,101 @@ export function updateDraftPayload(name: string, params: Record<string, unknown>
 }
 
 export interface ModelGlb { bytes: ArrayBuffer; sha256: string | null; computedSha256: string | null; byteLength: number }
-export function modelGlbPath(id: string): string { return `${BASE}/drafts/${id}/model.glb` }
+export function modelGlbPath(id: string, jobId?: string): string {
+  return `${BASE}/drafts/${encodeURIComponent(id)}/model.glb${jobId ? `?jobId=${encodeURIComponent(jobId)}` : ''}`
+}
 export function isGlbMagic(bytes: ArrayBuffer | Uint8Array): boolean {
   const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
   return view.length >= 12 && view[0] === 0x67 && view[1] === 0x6c && view[2] === 0x54 && view[3] === 0x46
 }
-async function sha256Hex(bytes: ArrayBuffer): Promise<string | null> {
-  if (!globalThis.crypto?.subtle) return null
+async function sha256Hex(bytes: ArrayBuffer): Promise<string> {
+  if (!globalThis.crypto?.subtle) throw new Error('当前环境无法核验 SHA-256，请通过 HTTPS 或本机安全入口访问')
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('')
 }
 /** Fetch the backend-returned GLB. Any failure throws; callers must not fake a preview. */
-export async function fetchModelGlb(id: string): Promise<ModelGlb> {
+export async function fetchModelBinary(path: string, expected: { sha256?: string; bytes?: number }, signal?: AbortSignal, maxBytes = 256 * 1024 * 1024) {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(new DOMException('GLB 下载超过总时限', 'TimeoutError')), 120_000)
+  const abort = () => controller.abort(signal?.reason)
+  if (signal?.aborted) abort(); else signal?.addEventListener('abort', abort, { once: true })
+  const timer = setTimeout(() => controller.abort(new DOMException('产物下载超过总时限', 'TimeoutError')), 120_000)
   try {
-    const response = await fetch(modelGlbPath(id),
+    const response = await fetch(path,
       { credentials: 'same-origin', redirect: 'error', signal: controller.signal })
+    const declared = response.headers.get('content-length')
+    if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > maxBytes)) { void response.body?.cancel(); throw new Error('回传产物长度无效或超过上限') }
+    const reader = response.body?.getReader()
+    if (!reader) throw new Error('回传产物没有正文')
+    const chunks: Uint8Array[] = []; let length = 0, complete = false
+    const cancel = () => { void reader.cancel().catch(() => undefined) }
+    controller.signal.addEventListener('abort', cancel, { once: true })
+    try {
+      while (true) {
+        controller.signal.throwIfAborted()
+        const part = await reader.read(); controller.signal.throwIfAborted()
+        if (part.done) { complete = true; break }
+        length += part.value.byteLength
+        if (length > (response.ok ? maxBytes : 8192)) throw new Error('回传产物超过长度上限')
+        chunks.push(part.value)
+      }
+    } finally { if (!complete) cancel(); controller.signal.removeEventListener('abort', cancel); reader.releaseLock() }
+    const data = new Uint8Array(length); let offset = 0
+    for (const chunk of chunks) { data.set(chunk, offset); offset += chunk.byteLength }
+    const bytes = data.buffer
     if (!response.ok) {
       let detail = ''
-      try {
-        const body = await response.clone().json() as { message?: string }
-        detail = body.message ?? ''
-      } catch { /* non-JSON error body: status alone is reported */ }
+      try { detail = (parseEditorJson(new TextDecoder().decode(data)) as {message?: string}).message ?? '' } catch { /* bounded error */ }
       throw new Error(`后端回传 GLB 下载失败 HTTP ${response.status}${detail ? `：${detail}` : ''}`)
     }
-    const bytes = await response.arrayBuffer()
+    if (declared !== null && Number(declared) !== length || expected.bytes !== undefined && expected.bytes !== length) throw new Error('回传产物字节数与冻结版本不一致')
+    const computedSha256 = await sha256Hex(bytes)
+    if (expected.sha256 && computedSha256 !== expected.sha256) throw new Error('回传产物哈希不一致，拒绝使用')
+    return { bytes, response, computedSha256 }
+  } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort) }
+}
+/** Strict generated identity is mandatory in the workbench; optional for legacy read-only callers. */
+export async function fetchModelGlb(id: string, generated?: ModelingGenerated, signal?: AbortSignal): Promise<ModelGlb> {
+    const { bytes, response, computedSha256 } = await fetchModelBinary(modelGlbPath(id, generated?.jobId),
+      { sha256: generated?.modelSha256, bytes: generated?.modelBytes }, signal)
     if (!isGlbMagic(bytes)) throw new Error('后端回传内容不是 GLB（缺少 glTF 文件头），拒绝预览')
     const sha256 = response.headers.get('x-model-sha256')?.trim().toLowerCase() || null
-    const computedSha256 = await sha256Hex(bytes)
-    if (sha256 && computedSha256 && sha256 !== computedSha256) {
+    if (generated && !['model/gltf-binary', 'application/octet-stream'].includes(response.headers.get('content-type')?.split(';')[0] ?? '')) throw new Error('GLB 回执类型无效')
+    if (generated && (response.headers.get('x-model-job') !== generated.jobId || sha256 !== generated.modelSha256)) throw new Error('GLB 响应身份与冻结作业不一致')
+    if (sha256 && sha256 !== computedSha256) {
       throw new Error(`回传 GLB 哈希不一致：响应头 X-Model-Sha256=${sha256}，本地复算=${computedSha256}，拒绝预览`)
     }
     return { bytes, sha256, computedSha256, byteLength: bytes.byteLength }
-  } finally { clearTimeout(timer) }
 }
+
+const writeInit = (method: string, body: unknown, key: string): RequestInit => ({ method, body: JSON.stringify(body), headers: { 'Idempotency-Key': key } })
 
 export const modelingApi = {
   specs: () => call<ModelingSpecs>('/specs'),
   drafts: () => call<{ drafts: ModelDraft[] }>('/drafts'),
+  draft: (id: string, signal?: AbortSignal) => call<ModelDraft>(`/drafts/${encodeURIComponent(id)}`, { signal }),
+  operation: (key: string) => call<ModelingOperation>(`/operations/${encodeURIComponent(key)}`),
+  job: (jobId: string, signal?: AbortSignal) => call<ModelingJob>(`/jobs/${encodeURIComponent(jobId)}`, { signal }),
   create: (name: string, type: ModelType, route: ModelRoute, params: Record<string, unknown>,
-      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null) =>
-    call<ModelDraft>('/drafts', { method: 'POST', body: JSON.stringify(createDraftPayload(name, type, route, params, dynamics, aiSpec)) }, true),
+      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, key: string = crypto.randomUUID()) =>
+    call<ModelDraft>('/drafts', writeInit('POST', createDraftPayload(name, type, route, params, dynamics, aiSpec), key), true),
   update: (id: string, name: string, params: Record<string, unknown>, expectedRevision: number,
-      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null) =>
-    call<ModelDraft>(`/drafts/${id}`, { method: 'PUT', body: JSON.stringify(updateDraftPayload(name, params, expectedRevision, dynamics, aiSpec)) }, true),
-  modelGlb: (id: string) => fetchModelGlb(id),
-  duplicate: (id: string) => call<ModelDraft>(`/drafts/${id}/duplicate`, { method: 'POST', body: '{}' }, true),
-  blenderSession: (id: string, referenceGuide = false) =>
+      dynamics?: VehicleDynamicsConfig | null, aiSpec?: AiSpec | null, key: string = crypto.randomUUID()) =>
+    call<ModelDraft>(`/drafts/${encodeURIComponent(id)}`, writeInit('PUT', updateDraftPayload(name, params, expectedRevision, dynamics, aiSpec), key), true),
+  modelGlb: fetchModelGlb,
+  duplicate: (id: string, expectedRevision: number, key: string) => call<ModelDraft>(`/drafts/${encodeURIComponent(id)}/duplicate`, writeInit('POST', { expectedRevision }, key), true),
+  blenderSession: (id: string, referenceGuide = false, expectedRevision?: number, key: string = crypto.randomUUID()) =>
     call<{ pid: number; blendPath: string; blenderVersion: string; detail: string;
            createdBlank: boolean; startMode: string; referenceGuideAdded: boolean }>(
       `/drafts/${id}/blender-session`,
-      { method: 'POST', body: JSON.stringify(blenderSessionPayload(referenceGuide)) }, true),
-  submit: (id: string) => call<ModelDraft>(`/drafts/${id}/submit`, {
-    method: 'POST', body: '{}', headers: { 'Idempotency-Key': `${id}-${Date.now()}` },
-  }, true),
-  review: (id: string, decision: 'approved' | 'rejected', note: string) =>
-    call<ModelDraft>(`/drafts/${id}/review`, { method: 'POST', body: JSON.stringify({ decision, note }) }, true),
-  publish: (id: string) => call<ModelDraft>(`/drafts/${id}/publish`, { method: 'POST', body: '{}' }, true),
+      writeInit('POST', { ...blenderSessionPayload(referenceGuide), expectedRevision }, key), true),
+  submit: (id: string, expectedRevision: number, key: string, sourceSha256?: string | null) => call<ModelDraft>(`/drafts/${encodeURIComponent(id)}/submit`,
+    writeInit('POST', { expectedRevision, ...(sourceSha256 ? { sourceSha256 } : {}) }, key), true),
+  cancelJob: (jobId: string, key: string) => call<ModelingJob>(`/jobs/${encodeURIComponent(jobId)}/cancel`, writeInit('POST', {}, key), true),
+  review: (id: string, decision: 'approved' | 'rejected', note: string, expectedRevision: number, key: string, deliverySha256: string) =>
+    call<ModelDraft>(`/drafts/${encodeURIComponent(id)}/review`, writeInit('POST', { decision, note, expectedRevision, deliverySha256 }, key), true),
+  publish: (id: string, expectedRevision: number, key: string) => call<ModelDraft>(`/drafts/${encodeURIComponent(id)}/publish`, writeInit('POST', { expectedRevision }, key), true),
+  package: (id: string, generated: ModelingGenerated, signal?: AbortSignal) => fetchModelBinary(
+    `${BASE}/drafts/${encodeURIComponent(id)}/package?jobId=${encodeURIComponent(generated.jobId)}`, { sha256: generated.packageSha256, bytes: generated.packageBytes }, signal, 512 * 1024 * 1024),
   importCarla: (modelId: string, version: number) =>
     call<unknown>(`/published/${modelId}/v${version}/import-carla`, { method: 'POST', body: '{}' }, true),
 }

@@ -29,6 +29,16 @@ def document(raw):
 
 def validate_bundle(raw: bytes) -> dict:
     require(type(raw) is bytes and 0 < len(raw) <= MAX_BUNDLE_BYTES, '制作候选包须为非空且不超过 64 MiB 的 ZIP')
+    # The modeling workbench publishes its own immutable complete delivery.
+    # Both subtypes share this one content-addressed store and version index.
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw)) as probe:
+            modeling = 'manifest.json' in probe.namelist()
+    except (zipfile.BadZipFile,zipfile.LargeZipFile):
+        modeling = False
+    if modeling:
+        from .modeling_asset_package import validate_modeling_bundle
+        return validate_modeling_bundle(raw, document)
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             entries = archive.infolist()

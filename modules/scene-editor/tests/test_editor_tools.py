@@ -67,6 +67,8 @@ class EditorToolTests(unittest.TestCase):
         required = {
             "tools/configure.py", "tools/blender/install.py", "tools/blender/upstream-lock.json",
             "tools/blender/blender-lock.json", "tools/blender/profiles/vehicle.json",
+            "tools/blender/modeling.py", "tools/blender/awhil_modeling_addon.py",
+            "tools/modeling_import.py",
             "api/app/vehicle_dynamics_routes.py", "api/app/tool_configuration.py",
             "api/app/tool_routes.py", "api/app/blender_routes.py", "api/app/schemas.py", "api/app/documents.py",
         }
@@ -98,6 +100,20 @@ class EditorToolTests(unittest.TestCase):
             )) for name in package.namelist()))
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             editor.verify_archive(path, "0" * 64)
+
+    def test_runtime_rejects_missing_or_changed_public_model(self):
+        source = self.module / "web/public/models/source-catalog/reviewed.glb"
+        source.parent.mkdir(parents=True, exist_ok=True)
+        source.write_bytes(b"reviewed original fixture")
+        with self.assertRaisesRegex(ValueError, "Runtime public asset missing or changed"):
+            list(editor.files("runtime"))
+        built = self.module / "web/dist/models/source-catalog/reviewed.glb"
+        built.parent.mkdir(parents=True, exist_ok=True)
+        built.write_bytes(b"changed fixture")
+        with self.assertRaisesRegex(ValueError, "Runtime public asset missing or changed"):
+            list(editor.files("runtime"))
+        built.write_bytes(source.read_bytes())
+        self.assertIn("web/dist/models/source-catalog/reviewed.glb", dict(editor.files("runtime")))
 
     def test_source_and_runtime_preserve_model_license_and_source_documents(self):
         required = ('cesium-man/LOGO-LICENSE.txt', 'cesium-man/source.json',

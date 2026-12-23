@@ -32,6 +32,8 @@ COMMON = (
     "tools/roadgen/runner.cjs", "tools/roadgen/package.json",
     "tools/roadgen/package-lock.json", "tools/roadgen/upstream-lock.json",
     "tools/blender/run.py", "tools/blender/export_pipeline.py",
+    "tools/blender/modeling.py", "tools/blender/awhil_modeling_addon.py",
+    "tools/modeling_import.py",
     "tools/blender/install.py", "tools/blender/upstream-lock.json",
     "tools/blender/geometry.py", "tools/blender/rigging.py",
     "tools/blender/materials.py", "tools/blender/fbx_materials.py",
@@ -43,6 +45,7 @@ COMMON = (
 )
 SOURCE = (
     "tools/build-foundation.py", "tools/publish-contract.py",
+    "tools/blender/test_modeling_readback.py", "tools/blender/test_awhil_modeling_addon.py",
     "model-sources/traffic-light/create_traffic_light_design.py",
     "model-sources/traffic-light/aw-hil-traffic-light-design.blend",
     "model-sources/rocketbox/README.md",
@@ -122,6 +125,15 @@ def files(kind):
     if kind == "runtime":
         names.update(RUNTIME)
         trees["web/dist"] = ASSETS | {".css", ".js"}
+        # A JS-only copy can boot while every source model returns 404. Reject
+        # incomplete build output before it becomes an independently valid ZIP.
+        for public in (ROOT / "web/public").rglob("*"):
+            if (not public.is_file() or any(part.startswith(".") for part in public.relative_to(ROOT).parts)
+                    or not (public.suffix in ASSETS or public.name in {"LICENSE", "NOTICE"})):
+                continue
+            built = ROOT / "web/dist" / public.relative_to(ROOT / "web/public")
+            require(built.is_file() and sha(built.read_bytes()) == sha(public.read_bytes()),
+                    "Runtime public asset missing or changed: " + public.relative_to(ROOT / "web/public").as_posix())
     else:
         names.update(SOURCE)
         trees.update({"web/src": {".vue", ".ts", ".css"}, "web/public": ASSETS,

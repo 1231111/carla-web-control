@@ -3,7 +3,7 @@
 Loaded by the workbench launch command: blender <draft.blend> --python awhil_modeling_addon.py
 Environment: AWHIL_MODELING_API (scene-editor base URL), AWHIL_MODELING_DRAFT (draft id),
 AWHIL_MODELING_USER (platform user), AWHIL_MODELING_PLATFORM (workbench URL),
-AWHIL_MODELING_TOKEN (optional bearer token), AWHIL_MODELING_REVISION (optional expected
+AWHIL_MODELING_TOKEN (required bearer token), AWHIL_MODELING_REVISION (required expected
 draft revision, sent as X-Expected-Revision on upload and refreshed from upload receipts).
 
 Save and submit both really upload the .blend first (PUT .../source-blend with
@@ -12,6 +12,24 @@ reported as an error and cancels the operator; success is never faked.
 """
 import hashlib, importlib.util, json, os, urllib.error, urllib.request, uuid, webbrowser
 import bpy
+
+
+def _confirm_gui_ready():
+    """Called by Blender's UI event loop, after file load and panel registration."""
+    path, nonce = os.environ.get('AWHIL_MODELING_READY_FILE'), os.environ.get('AWHIL_MODELING_READY_NONCE')
+    if not path or not nonce:
+        return None
+    windows = list(bpy.context.window_manager.windows)
+    if not windows or not any(area.type == 'VIEW_3D' for window in windows for area in window.screen.areas):
+        return .1
+    from pathlib import Path
+    target = Path(path)
+    temporary = target.with_suffix('.tmp')
+    temporary.write_text(json.dumps({'pid': os.getpid(), 'windowCount': len(windows),
+        'blenderVersion': bpy.app.version_string,
+        'nonceSha256': hashlib.sha256(nonce.encode()).hexdigest()}), encoding='utf-8')
+    temporary.replace(target)
+    return None
 
 bl_info = {"name": "AWHIL 建模工作台", "version": (1, 1, 0), "blender": (4, 2, 0),
            "category": "3D View", "description": "保存草稿并上传、提交校验、查看结果、返回平台"}
@@ -35,9 +53,9 @@ def _platform():
 def _headers(user, extra=None):
     headers = {"X-AW-User": user}
     token = _env("AWHIL_MODELING_TOKEN")
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
-        headers["X-AW-Token"] = token
+    if not token:
+        raise RuntimeError('平台凭据缺失，请从已登录工作台重新打开 Blender')
+    headers["Authorization"] = f"Bearer {token}"
     if extra:
         headers.update(extra)
     return headers
@@ -46,7 +64,9 @@ def _request_json(request, what, timeout=300):
     """Run request; require HTTP success and envelope code 0. Raise RuntimeError otherwise."""
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            status, raw = response.status, response.read()
+            status, raw = response.status, response.read(1024 * 1024 + 1)
+            if len(raw) > 1024 * 1024:
+                raise RuntimeError(f'{what}失败：平台回执超过 1 MiB')
     except urllib.error.HTTPError as exc:
         detail = ""
         try:
@@ -60,7 +80,7 @@ def _request_json(request, what, timeout=300):
         payload = json.loads(raw.decode("utf-8")) if raw else {}
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RuntimeError(f"{what}失败：平台回执不是 JSON") from exc
-    if not isinstance(payload, dict) or payload.get("code") not in (0, None):
+    if not isinstance(payload, dict) or payload.get("code") != 0:
         raise RuntimeError(f"{what}失败：{payload.get('message') if isinstance(payload, dict) else '平台回执无效'}")
     return status, payload.get("data") or {}
 
@@ -71,21 +91,24 @@ def _upload_source_blend(context):
     if not path or not os.path.isfile(path):
         raise RuntimeError("草稿尚未绑定 .blend 文件，请从平台工作台打开，未上传")
     with open(path, "rb") as stream:
-        data = stream.read()
+        data = stream.read(64 * 1024 * 1024 + 1)
+    if len(data) > 64 * 1024 * 1024:
+        raise RuntimeError('.blend 超过 64 MiB，未上传')
     if not data:
         raise RuntimeError(".blend 文件为空，未上传")
     digest = _sha_bytes(data)
     headers = _headers(user, {"Content-Type": "application/octet-stream",
                                "x-asset-sha256": digest})
     revision = _env("AWHIL_MODELING_REVISION")
-    if revision:
-        headers["X-Expected-Revision"] = revision
+    if not revision.isdigit():
+        raise RuntimeError('缺少平台修订号，未上传，不能无条件覆盖源文件')
+    headers["X-Expected-Revision"] = revision
     request = urllib.request.Request(
         f"{api}/api/v1/scene-editor/modeling/drafts/{draft}/source-blend",
         data=data, method="PUT", headers=headers)
     _status, receipt = _request_json(request, "上传 .blend")
     returned_sha = receipt.get("sourceSha256") if isinstance(receipt, dict) else None
-    if returned_sha and returned_sha != digest:
+    if returned_sha != digest or not isinstance(receipt.get('revision'), int):
         raise RuntimeError(f"上传回执哈希不一致：本地 {digest}，平台 {returned_sha}")
     if isinstance(receipt, dict) and isinstance(receipt.get("revision"), int):
         os.environ["AWHIL_MODELING_REVISION"] = str(receipt["revision"])
@@ -115,13 +138,28 @@ class AWHIL_OT_submit(bpy.types.Operator):
     bl_idname = "awhil.submit_validation"; bl_label = "提交校验"
     def execute(self, context):
         try:
-            _save_and_upload(context)  # upload first; submit only after it succeeds
+            pending = context.scene.get('awhil_pending_submit')
+            if pending:
+                api, draft, user = _platform()
+                query = urllib.request.Request(
+                    f'{api}/api/v1/scene-editor/modeling/operations/{pending}', headers=_headers(user))
+                _status, outcome = _request_json(query, '核对原提交')
+                if outcome.get('status') not in ('SUCCEEDED', 'FAILED'):
+                    raise RuntimeError('原提交仍未决，请在平台查看同一作业，禁止重复提交')
+                del context.scene['awhil_pending_submit']
+                if outcome.get('status') == 'SUCCEEDED':
+                    self.report({'INFO'}, '原提交已完成，请在平台查看同一作业')
+                    return {'FINISHED'}
+                raise RuntimeError('原提交已失败，请在平台查看错误后再操作')
+            digest, _size, uploaded = _save_and_upload(context)
             api, draft, user = _platform()
+            key = f'{draft}-{uuid.uuid4().hex}'
+            context.scene['awhil_pending_submit'] = key
             request = urllib.request.Request(
                 f"{api}/api/v1/scene-editor/modeling/drafts/{draft}/submit",
-                data=b"{}", method="POST",
+                data=json.dumps({'expectedRevision': uploaded['revision'], 'sourceSha256': digest}).encode(), method="POST",
                 headers=_headers(user, {"Content-Type": "application/json",
-                                        "Idempotency-Key": f"{draft}-{uuid.uuid4().hex}"}))
+                                        "Idempotency-Key": key}))
             _status, receipt = _request_json(request, "提交校验")
         except Exception as exc:  # surface, never fake success
             self.report({'ERROR'}, f"提交校验失败：{exc}")
@@ -130,7 +168,9 @@ class AWHIL_OT_submit(bpy.types.Operator):
         if isinstance(receipt, dict) and isinstance(receipt.get("revision"), int):
             os.environ["AWHIL_MODELING_REVISION"] = str(receipt["revision"])
             context.scene['awhil_revision'] = receipt["revision"]
-        self.report({'INFO'}, f"已上传 .blend，平台校验完成：{status}")
+        if status not in ('submitted', 'validating'):
+            context.scene.pop('awhil_pending_submit', None)
+        self.report({'INFO'}, f"已上传 .blend，平台作业状态：{status}，请在平台查看最终校验")
         return {'FINISHED'}
 
 class AWHIL_OT_add_reference(bpy.types.Operator):
@@ -190,6 +230,8 @@ CLASSES = (AWHIL_OT_save, AWHIL_OT_add_reference, AWHIL_OT_submit, AWHIL_OT_resu
 def register():
     for cls in CLASSES:
         bpy.utils.register_class(cls)
+    if os.environ.get('AWHIL_MODELING_READY_FILE') and not bpy.app.background:
+        bpy.app.timers.register(_confirm_gui_ready, first_interval=0.1)
 
 def unregister():
     for cls in reversed(CLASSES):

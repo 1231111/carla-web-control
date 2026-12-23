@@ -192,6 +192,8 @@ def create_asset_router(platform_url:str,timeout:float,transport):
                             package=row.get('productionBundle')
                             if package is not None:
                                 fields=('sha256','previewSha256','fbxSha256','manifestSha256','profileSha256','sourceSha256')
+                                if package.get('contract') not in (None,'aw-hil.modeling/1'):
+                                    raise Failure(502,'资产制作包子契约无效')
                                 if (type(package)is not dict or any(type(package.get(k))is not str or not SHA.fullmatch(package[k]) for k in fields)
                                         or type(package.get('bytes'))is not int or not 0<package['bytes']<=MAX_BUNDLE
                                         or package['previewSha256']!=digest or type(package.get('available'))is not bool

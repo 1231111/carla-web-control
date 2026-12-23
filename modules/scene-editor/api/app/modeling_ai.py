@@ -18,6 +18,7 @@ import json
 import os
 import re
 import time
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -26,7 +27,14 @@ PROVIDERS = ("local-agent", "meshy", "tripo")
 PROVIDER_ENV = {"meshy": "MESHY_API_KEY", "tripo": "TRIPO_API_KEY"}
 PROVIDER_LABEL = {"local-agent": "本地智能体（语义 API 规划）",
                   "meshy": "Meshy", "tripo": "Tripo"}
-MAX_GLB_BYTES = 256 * 1024 * 1024
+MAX_GLB_BYTES = 64 * 1024 * 1024
+_CALL = threading.local()
+
+
+def _check_cancel():
+    event = getattr(_CALL, 'cancel', None)
+    if event is not None and event.is_set():
+        raise AiError(409, '本地生成作业已取消；外部已受理任务仍须按provider记录核对')
 
 
 class AiError(Exception):
@@ -219,13 +227,18 @@ def _scrub(text: str, key: str) -> str:
 
 def _request_json(url: str, key: str, payload: dict | None = None,
                   timeout: float = 60.0) -> dict:
+    _check_cancel()
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(
         url, data=data, method="POST" if payload is not None else "GET",
         headers={"Authorization": "Bearer " + key, "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            return json.loads(response.read().decode("utf-8"))
+        with urllib.request.urlopen(request, timeout=min(timeout, 15)) as response:
+            raw = response.read(1024 * 1024 + 1)
+            _check_cancel()
+            if len(raw) > 1024 * 1024:
+                raise AiError(502, '外部生成回执超限')
+            return json.loads(raw.decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = ""
         try:
@@ -238,6 +251,7 @@ def _request_json(url: str, key: str, payload: dict | None = None,
 
 
 def _download_glb(url: str, dest: Path, key: str) -> dict:
+    _check_cancel()
     if not url.startswith("https://"):
         raise AiError(502, "外部 provider 返回的 GLB 地址不是 HTTPS，已拒绝下载")
     request = urllib.request.Request(url, headers={"User-Agent": "aw-hil-modeling/1"})
@@ -245,14 +259,16 @@ def _download_glb(url: str, dest: Path, key: str) -> dict:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(".glb.download")
     try:
-        with urllib.request.urlopen(request, timeout=300) as response, tmp.open("wb") as stream:
+        with urllib.request.urlopen(request, timeout=15) as response, tmp.open("wb") as stream:
             while True:
+                _check_cancel()
                 chunk = response.read(1 << 20)
+                _check_cancel()
                 if not chunk:
                     break
                 total += len(chunk)
                 if total > MAX_GLB_BYTES:
-                    raise AiError(502, "外部 provider GLB 超过 256 MiB，已拒绝")
+                    raise AiError(502, "外部 provider GLB 超过 64 MiB，已拒绝")
                 digest.update(chunk)
                 stream.write(chunk)
     except AiError:
@@ -271,9 +287,15 @@ def _download_glb(url: str, dest: Path, key: str) -> dict:
 
 
 def _poll(deadline: float, interval: float):
+    _check_cancel()
     if time.time() > deadline:
         raise AiError(504, "外部 provider 生成超时，未确认模型已生成")
-    time.sleep(max(0.0, interval))
+    event = getattr(_CALL, 'cancel', None)
+    if event is not None:
+        event.wait(max(0.0, interval))
+        _check_cancel()
+    else:
+        time.sleep(max(0.0, interval))
 
 
 def _fetch_meshy(prompt: str, key: str, dest: Path, deadline: float, interval: float) -> dict:
@@ -287,8 +309,9 @@ def _fetch_meshy(prompt: str, key: str, dest: Path, deadline: float, interval: f
     refine = _request_json(base, key, {"mode": "refine", "preview_task_id": preview_id,
                                        "target_formats": ["glb"]})
     refine_id = refine.get("result")
-    if refine_id:
-        task = _wait_meshy(base, refine_id, key, deadline, interval)
+    if not refine_id:
+        raise AiError(502, 'Meshy 未返回 refine 任务编号，不能用预览替代最终模型')
+    task = _wait_meshy(base, refine_id, key, deadline, interval)
     glb_url = (task.get("model_urls") or {}).get("glb")
     if not glb_url:
         raise AiError(502, "Meshy 任务完成但未返回 GLB 地址")
@@ -331,9 +354,11 @@ def _fetch_tripo(prompt: str, key: str, dest: Path, deadline: float, interval: f
         _poll(deadline, interval)
 
 
-def fetch_external_glb(provider: str, prompt: str, dest: Path) -> dict:
+def fetch_external_glb(provider: str, prompt: str, dest: Path, *, cancel_event=None) -> dict:
     """Generate via the official provider API and download the GLB to dest.
     Returns sourceInfo (no key, no signed URL). Raises AiError(501) unconfigured."""
+    _CALL.cancel = cancel_event
+    _check_cancel()
     env_name = PROVIDER_ENV.get(provider)
     if env_name is None:
         raise AiError(422, f"provider {provider} 不是外部生成服务")

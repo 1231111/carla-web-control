@@ -14,7 +14,7 @@ export type TriggerType = 'distance' | 'time' | 'speed'
 export interface SceneTrigger { type: TriggerType; value: number; targetId?: string; comparison: 'at-least' | 'at-most' }
 export interface SceneBehavior { action: BehaviorAction; trigger: SceneTrigger; targetId?: string; speedMps?: number }
 export interface SceneActor {
-  id: string; role: ActorRole; kind: ActorKind; name: string; assetId: string; assetVersion: number; blueprintId: string
+  id: string; role: ActorRole; kind: ActorKind; name: string; assetId: string; assetVersion: number; blueprintId?: string | null
   dynamicsProfile?: DynamicsProfileRef
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]
 }
@@ -218,7 +218,8 @@ export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
   }
   const actor: SceneActor = { id: identifier(v.id, field + '.id'), role: choice(v.role, ['ego', 'traffic', 'static'], field + '.role'),
     kind: choice(v.kind, ['vehicle', 'pedestrian', 'cyclist', 'traffic-light', 'obstacle'], field + '.kind'), name: text(v.name, field + '.name'),
-    assetId: identifier(v.assetId, field + '.assetId'), assetVersion: number(v.assetVersion, field + '.assetVersion', 1, 2 ** 31 - 1), blueprintId: identifier(v.blueprintId, field + '.blueprintId'),
+    assetId: identifier(v.assetId, field + '.assetId'), assetVersion: number(v.assetVersion, field + '.assetVersion', 1, 2 ** 31 - 1),
+    ...(v.blueprintId == null ? {} : { blueprintId: identifier(v.blueprintId, field + '.blueprintId') }),
     ...(dynamicsProfile === undefined ? {} : { dynamicsProfile }),
     pose: normalizePose(v.pose, field + '.pose'), speedMps: number(v.speedMps, field + '.speedMps', 0, 60),
     route: list(v.route === undefined ? [] : v.route, 4096, field + '.route').map((p, i) => normalizePoint(p, `${field}.route.${i}`)),

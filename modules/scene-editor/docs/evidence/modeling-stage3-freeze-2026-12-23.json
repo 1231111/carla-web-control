@@ -1,0 +1,40 @@
+{
+  "taskId": "d6ff81bb-6b59-4a24-8748-93b63ba03636",
+  "scenarioVersionId": "c392168c-b064-4532-a48b-6ad57d68d613",
+  "frozenInputsHash": "8658aa299ab0bd6aec07bac1cddccd629578c3ee99ccd1d4d42ceddbcb334832",
+  "executable": false,
+  "frozenAssets": [
+    {
+      "assetId": "mdl-f7b6d6c3437e",
+      "version": 1,
+      "sourceSha256": "1ee1083ded98eafa3c3925f615cf9ca28fc5683ea0d9a8077e99d7e8da359a07",
+      "packageSha256": "cc7d474bd82832a39703a1c1b0d2282def2f1314740a5128664a0d4f50007395"
+    },
+    {
+      "assetId": "mdl-604f63b3b30d",
+      "version": 1,
+      "sourceSha256": "4d1563bbb503b1fd856cf9860f8f004f154434a937d45ee1ef05f77d692ac38e",
+      "packageSha256": "97af680d1b2db3bd8f8803dac9b6b55d008c02e91902a08ea9f0dbe8cf419e46"
+    },
+    {
+      "assetId": "mdl-b52a2cd3509f",
+      "version": 1,
+      "sourceSha256": "e422d0b08e5f76bc8b750c0a7763038d03a6dec93a3d35e954e829b94fb54f1a",
+      "packageSha256": "212726046a37ce5c9fb7e37a883fc7102d99edd457c97ee5f6558952481761a0"
+    }
+  ],
+  "newActorAssetVersion": 2,
+  "oldActorAssetVersionReadback": 1,
+  "oldTaskFileUnchanged": true,
+  "oldTaskHttpUnchanged": true,
+  "formalRunRejected": {
+    "http": 409,
+    "response": {
+      "code": 409,
+      "message": "engine_blueprint_missing：任务含尚未映射的建模候选，只能编辑和核对，禁止创建正式Run",
+      "data": {},
+      "traceId": "a97517da-6a48-4cc3-b62b-2da86663835c"
+    }
+  },
+  "runWasNotCreated": true
+}

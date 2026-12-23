@@ -159,7 +159,7 @@ class Actor(ContractModel):
     name: Text
     assetId: Identifier
     assetVersion: Version
-    blueprintId: Identifier
+    blueprintId: Identifier | None = None
     dynamicsProfile: VehicleDynamicsReference | None = None
     pose: Pose
     speedMps: Speed
@@ -556,7 +556,7 @@ class ActorAsset(ContractModel):
     assetId: Identifier
     version: Version
     kind: ActorKind
-    blueprintId: Identifier
+    blueprintId: Identifier | None = None
     name: Annotated[str, StringConstraints(min_length=1, max_length=128, pattern=r"[\p{Han}]")]
     dimensions: Dimensions
     collision: Collision

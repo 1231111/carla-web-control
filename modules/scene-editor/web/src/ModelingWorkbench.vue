@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { hideCollisionNodes } from './glbPreview'
+import { disposeAssetModel } from './assetPreviewModel'
+import { inspectGlb } from './assetTypes'
+import { editorIdentityRequest } from './editorIdentity'
+import { sameAuthoringValue } from './authoringWriteState'
+import { createSceneLeaveGuard, type SceneLeavePrompt } from './sceneLeaveGuard'
+import SceneLeaveDialog from './SceneLeaveDialog.vue'
+import { modelingDraftFromOperation, modelingGeneratedKey, modelingWriteJournal } from './modelingWorkflow'
 import {
   AI_PROVIDERS, AI_ROUTE_LABEL, BLENDER_START_COPY, STATUS_LABELS, aiPlanStepView, aiProviderConfigured,
   aiProviderLabel, aiProviderNotice, defaultParams, defaultVehicleDynamics, modelingApi, routeLabel, sourceInfoRows,
@@ -11,175 +19,265 @@ import {
 } from './modeling'
 import ModelingDynamicsPanel from './ModelingDynamicsPanel.vue'
 
-const specs = ref<ModelingSpecs | null>(null)
-const drafts = ref<ModelDraft[]>([])
-const current = ref<ModelDraft | null>(null)
+const route = useRoute(), router = useRouter()
+const specs = ref<ModelingSpecs | null>(null), drafts = ref<ModelDraft[]>([]), current = ref<ModelDraft | null>(null)
 const error = ref(''), message = ref('正在连接建模服务…'), busy = ref(false)
 const form = reactive({ name: '新建行人', type: 'person' as ModelType, route: 'parametric' as ModelRoute,
   aiPrompt: '', aiProvider: 'local-agent' as AiProvider })
-// Backend-returned GLB preview state; never conflated with the procedural preview.
 const glbState = reactive({ status: 'none' as 'none' | 'loading' | 'loaded' | 'failed',
-  sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '' })
+  sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '', identity: '' })
 const previewSource = ref<'glb' | 'procedural'>('procedural')
-const params = reactive<Record<string, number | string>>({})
-const dynamics = ref<VehicleDynamicsConfig>(defaultVehicleDynamics())
-const reviewNote = ref('')
-const history = ref<string[]>([]), future = ref<string[]>([])
-const viewport = ref<HTMLDivElement | null>(null)
-
+const params = reactive<Record<string, number | string>>({}), dynamics = ref<VehicleDynamicsConfig>(defaultVehicleDynamics())
+const reviewNote = ref(''), history = ref<string[]>([]), future = ref<string[]>([]), baseline = ref('')
+const viewport = ref<HTMLDivElement | null>(null), leavePrompt = ref<SceneLeavePrompt | null>(null), identityReady = ref(false)
+const viewer = ref(true)
+let journal: ReturnType<typeof modelingWriteJournal> | undefined, selectionEpoch = 0, closed = false, applying = false
+const journalWatchStops: (() => void)[] = []
+let readController: AbortController | undefined, pollTimer: ReturnType<typeof setTimeout> | undefined
+let downloadController: AbortController | undefined
+const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value)) as T
 const typeSpec = computed(() => specs.value?.types[form.type])
 const statusLabel = computed(() => current.value ? STATUS_LABELS[current.value.status] ?? current.value.status : '未选择')
 const editable = computed(() => !!current.value && ['draft', 'editing', 'validation_failed', 'rejected'].includes(current.value.status))
+const writePhase = ref('idle'), operationDetail = ref('')
+const unknown = computed(() => ['unknown', 'checking', 'blocked'].includes(writePhase.value))
+const writeLocked = computed(() => !identityReady.value || viewer.value || ['pending', 'unknown', 'checking', 'blocked'].includes(writePhase.value))
+const jobActive = computed(() => ['QUEUED', 'RUNNING'].includes(current.value?.job?.status ?? ''))
+const formLocked = computed(() => busy.value || writeLocked.value || jobActive.value || !!current.value && !editable.value)
 const aiNotice = computed(() => aiProviderNotice(form.aiProvider, specs.value))
 const aiConfigured = computed(() => aiProviderConfigured(form.aiProvider, specs.value))
 const currentSourceRows = computed(() => sourceInfoRows(current.value?.sourceInfo))
-function currentAiSpec(): AiSpec | null {
-  return form.route === 'ai' ? { prompt: form.aiPrompt.trim(), provider: form.aiProvider } : null
-}
-/** aiSpec only when changed: resending it makes the backend clear aiPlan/sourceInfo. */
+function formValue() { return { ...form, params: copy(params), dynamics: copy(dynamics.value) } }
+const fingerprint = () => JSON.stringify(formValue())
+const dirty = computed(() => !!baseline.value && fingerprint() !== baseline.value)
+const generatedIdentity = computed(() => dirty.value ? '' : modelingGeneratedKey(current.value))
+const exactPreview = computed(() => !!generatedIdentity.value && glbState.status === 'loaded' && glbState.identity === generatedIdentity.value)
+const leaveGuard = createSceneLeaveGuard(() => ({ dirty: dirty.value, busy: busy.value,
+  unknown: unknown.value, canSave: editable.value && !writeLocked.value }), () => save(), value => { leavePrompt.value = value })
+onBeforeRouteLeave(to => leaveGuard.request(to.fullPath))
+onBeforeRouteUpdate(async (to, from) => internalRoute || to.fullPath === from.fullPath || await leaveGuard.request(to.fullPath))
+function currentAiSpec(): AiSpec | null { return form.route === 'ai' ? { prompt: form.aiPrompt.trim(), provider: form.aiProvider } : null }
 function pendingAiSpec(): AiSpec | undefined {
   if (current.value?.route !== 'ai') return undefined
   const next = currentAiSpec()
-  return next && (next.prompt !== (current.value.aiSpec?.prompt ?? '')
-    || next.provider !== current.value.aiSpec?.provider) ? next : undefined
+  return next && (next.prompt !== (current.value.aiSpec?.prompt ?? '') || next.provider !== current.value.aiSpec?.provider) ? next : undefined
 }
-function requireAiPrompt(route: ModelRoute = form.route) {
-  if (route === 'ai' && !form.aiPrompt.trim()) throw new Error('AI 建模须先填写文字规格（描述要生成的模型）')
+function requireAiPrompt() { if (form.route === 'ai' && !form.aiPrompt.trim()) throw new Error('AI 建模须先填写文字规格（描述要生成的模型）') }
+function restore(serialized: string) {
+  applying = true
+  const value = JSON.parse(serialized)
+  Object.assign(form, { name: value.name, type: value.type, route: value.route, aiPrompt: value.aiPrompt, aiProvider: value.aiProvider })
+  Object.keys(params).forEach(key => delete params[key]); Object.assign(params, value.params); dynamics.value = value.dynamics
+  applying = false; clearGlb(); rebuild()
 }
-
-function snapshot() { history.value.push(JSON.stringify(params)); if (history.value.length > 50) history.value.shift(); future.value = [] }
-function undo() {
-  const prev = history.value.pop(); if (!prev) return
-  future.value.push(JSON.stringify(params)); Object.assign(params, JSON.parse(prev)); rebuild()
+function undo() { if (formLocked.value) return; const prev = history.value.pop(); if (prev) { future.value.push(fingerprint()); restore(prev) } }
+function redo() { if (formLocked.value) return; const next = future.value.pop(); if (next) { history.value.push(fingerprint()); restore(next) } }
+function stopRead() { clearTimeout(pollTimer); readController?.abort(); readController = undefined }
+function applyDraft(draft: ModelDraft, preserveHistory = false) {
+  applying = true; current.value = copy(draft)
+  Object.assign(form, { name: draft.name, type: draft.type, route: draft.route,
+    aiPrompt: draft.aiSpec?.prompt ?? '', aiProvider: draft.aiSpec?.provider ?? 'local-agent' })
+  Object.keys(params).forEach(key => delete params[key]); Object.assign(params, draft.params)
+  dynamics.value = copy(draft.dynamics ?? defaultVehicleDynamics())
+  baseline.value = fingerprint(); applying = false
+  if (!preserveHistory) { history.value = []; future.value = [] }
+  if (glbState.identity !== modelingGeneratedKey(draft)) clearGlb()
+  rebuild(); schedulePoll()
+  if (modelingGeneratedKey(draft) && glbState.status !== 'loaded') void loadBackendGlb(draft.id)
 }
-function redo() {
-  const next = future.value.pop(); if (!next) return
-  history.value.push(JSON.stringify(params)); Object.assign(params, JSON.parse(next)); rebuild()
+async function listDrafts() { const data = await modelingApi.drafts(); if (!closed) drafts.value = data.drafts }
+function entryDraftId(): string | null {
+  const id = route.query.draftId
+  if (id === undefined) return null
+  if (typeof id !== 'string' || !/^[\w-][\w.-]{0,127}$/.test(id)) throw new Error('草稿链接编号无效，未自动选择其他草稿')
+  return id
 }
-
-async function refresh(selectId?: string) {
-  const [specData, draftData] = await Promise.all([modelingApi.specs(), modelingApi.drafts()])
-  specs.value = specData; drafts.value = draftData.drafts
-  const target = draftData.drafts.find(d => d.id === (selectId ?? current.value?.id)) ?? draftData.drafts[0]
-  if (target) select(target)
-  message.value = specData.blender.available
-    ? `Blender 已接入：${specData.blender.version}。CARLA 导入：${specData.carlaImport.detail}`
-    : `Blender 未接入：${specData.blender.detail ?? ''}`
+async function openEntry() {
+  const epoch = ++selectionEpoch; stopRead(); clearGlb(); current.value = null; baseline.value = ''; error.value = ''
+  try {
+    const id = entryDraftId()
+    if (!id) {
+      applying = true; form.name = '新建行人'; form.type = 'person'; form.route = 'parametric'; form.aiPrompt = ''; form.aiProvider = 'local-agent'
+      Object.keys(params).forEach(key => delete params[key]); if (specs.value) Object.assign(params, defaultParams(specs.value.types.person, 'person'))
+      dynamics.value = defaultVehicleDynamics(); history.value = []; future.value = []; baseline.value = fingerprint(); applying = false; rebuild(); return
+    }
+    readController = new AbortController()
+    const draft = await modelingApi.draft(id, readController.signal)
+    if (!closed && epoch === selectionEpoch) { if (draft.id !== id) throw new Error('草稿身份不一致'); applyDraft(draft) }
+  } catch (cause) { if (!closed && epoch === selectionEpoch) error.value = cause instanceof Error ? cause.message : '草稿读取失败' }
 }
-function select(draft: ModelDraft) {
-  current.value = draft; form.name = draft.name; form.type = draft.type; form.route = draft.route
-  form.aiPrompt = draft.aiSpec?.prompt ?? ''
-  form.aiProvider = draft.aiSpec?.provider ?? 'local-agent'
-  Object.keys(params).forEach(k => delete params[k]); Object.assign(params, draft.params)
-  dynamics.value = JSON.parse(JSON.stringify(draft.dynamics ?? defaultVehicleDynamics()))
-  history.value = []; future.value = []
-  if (glbState.draftId !== draft.id) clearGlb()
-  rebuild()
-  // A generated draft's real asset is the backend GLB: load it over the procedural preview.
-  if (draft.validation || ['ready_for_review', 'approved', 'published', 'validation_failed'].includes(draft.status)) {
-    void loadBackendGlb(draft.id)
-  }
-}
-async function run(action: () => Promise<void>) {
-  if (busy.value) return
+function select(draft: ModelDraft) { if (!busy.value && !unknown.value) void router.push({ path: '/modeling', query: { draftId: draft.id } }) }
+function newDraft() { if (!busy.value && !unknown.value) void router.push({ path: '/modeling' }) }
+async function run(action: () => Promise<void>): Promise<boolean> {
+  if (busy.value || writeLocked.value) return false
   busy.value = true; error.value = ''
-  try { await action() } catch (cause) { error.value = cause instanceof Error ? cause.message : '操作失败' }
+  try { await action(); return true } catch (cause) { error.value = cause instanceof Error ? cause.message : '操作失败'; return false }
   finally { busy.value = false }
+}
+async function mutate<T>(action: string, draft: ModelDraft | null, invoke: (key: string) => Promise<T>) {
+  if (!journal) throw new Error('身份尚未确认')
+  return journal.mutate(action, draft, invoke)
+}
+async function savedDraft(target: ModelDraft): Promise<ModelDraft> {
+  if (!dirty.value) return target
+  if (!editable.value || target.id !== current.value?.id) throw new Error('当前草稿不可编辑')
+  requireAiPrompt()
+  const frozen = formValue(), aiSpec = pendingAiSpec()
+  return mutate('update', target, async key => {
+    const written = await modelingApi.update(target.id, frozen.name, frozen.params, target.revision,
+      target.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key)
+    const readback = await modelingApi.draft(target.id)
+    if (readback.id !== target.id || readback.revision !== written.revision || readback.name !== frozen.name
+      || !sameAuthoringValue(readback.params, frozen.params)
+      || target.type === 'vehicle' && !sameAuthoringValue(readback.dynamics, frozen.dynamics)
+      || aiSpec && !sameAuthoringValue(readback.aiSpec, aiSpec)) throw new Error('保存后独立读回不一致，请只读核对操作记录')
+    return readback
+  })
+}
+async function acceptResult(draft: ModelDraft, epoch: number, preserveHistory = true) {
+  if (closed || epoch !== selectionEpoch) return
+  applyDraft(draft, preserveHistory); await listDrafts()
+}
+let internalRoute = false
+async function installDraftUrl(draft: ModelDraft) {
+  internalRoute = true
+  try { await router.replace({ path: '/modeling', query: { draftId: draft.id } }) }
+  finally { internalRoute = false }
 }
 const create = () => run(async () => {
   if (!typeSpec.value) return
   requireAiPrompt()
-  const draft = await modelingApi.create(form.name, form.type, form.route,
-    Object.keys(params).length ? { ...params } : defaultParams(typeSpec.value, form.type),
-    form.type === 'vehicle' ? JSON.parse(JSON.stringify(dynamics.value)) : null,
-    currentAiSpec())
-  await refresh(draft.id)
-  message.value = draft.route === 'ai'
-    ? `已创建${draft.typeLabel} AI 建模草稿（${aiProviderLabel(draft.aiSpec?.provider ?? form.aiProvider)}），点“提交生成与校验”开始生成`
-    : `已创建${draft.typeLabel}草稿（${draft.route === 'blender' ? 'Blender 纯空白从0建模，无模板' : 'Web 参数化'}）`
+  const frozen = formValue(), aiSpec = currentAiSpec(), epoch = selectionEpoch
+  const draft = await mutate('create', null, key => modelingApi.create(frozen.name, frozen.type, frozen.route,
+    frozen.params, frozen.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key))
+  if (closed || epoch !== selectionEpoch) return
+  applyDraft(draft); await installDraftUrl(draft); await listDrafts()
+  message.value = `已创建${draft.typeLabel}草稿，提交后生成并核验真实产物`
 })
-const save = () => run(async () => {
-  if (!current.value) return
-  requireAiPrompt(current.value.route)
-  const draft = await modelingApi.update(current.value.id, form.name, { ...params }, current.value.revision,
-    current.value.type === 'vehicle' ? JSON.parse(JSON.stringify(dynamics.value)) : null,
-    pendingAiSpec())
-  await refresh(draft.id); message.value = '草稿已保存并读回'
-})
+async function save(): Promise<boolean> { return run(async () => {
+  if (!current.value) throw new Error('请先创建草稿')
+  const target = copy(current.value), epoch = selectionEpoch
+  const result = await savedDraft(target); await acceptResult(result, epoch); message.value = '草稿已保存并独立读回'
+}) }
 const duplicate = () => run(async () => {
-  if (!current.value) return
-  const draft = await modelingApi.duplicate(current.value.id)
-  await refresh(draft.id); message.value = '已复制为新变体草稿'
+  if (!current.value || dirty.value) throw new Error('复制前请先保存当前修改')
+  const target = copy(current.value), epoch = selectionEpoch
+  const draft = await mutate('duplicate', target, key => modelingApi.duplicate(target.id, target.revision, key))
+  if (closed || epoch !== selectionEpoch) return
+  applyDraft(draft); await installDraftUrl(draft); await listDrafts(); message.value = '已复制为新变体草稿'
 })
 const openBlender = (referenceGuide = false) => run(async () => {
-  if (!current.value) return
-  const session = await modelingApi.blenderSession(current.value.id, referenceGuide)
+  if (!current.value || !editable.value) throw new Error('请选择可编辑草稿')
+  const epoch = selectionEpoch, original = copy(current.value)
+  const target = await savedDraft(original)
+  if (closed || epoch !== selectionEpoch) return
+  applyDraft(target, true)
+  const session = await mutate('blender-session', target, key => modelingApi.blenderSession(target.id, referenceGuide, target.revision, key))
+  const updated = await modelingApi.draft(target.id); await acceptResult(updated, epoch)
   message.value = `${session.detail}（PID ${session.pid}，${session.blenderVersion}）`
-  await refresh(current.value.id)
 })
 const submit = () => run(async () => {
-  if (!current.value) return
-  requireAiPrompt(current.value.route)
-  if (editable.value) await modelingApi.update(current.value.id, form.name, { ...params }, current.value.revision,
-    current.value.type === 'vehicle' ? JSON.parse(JSON.stringify(dynamics.value)) : null,
-    pendingAiSpec())
-  let draft: ModelDraft
-  try {
-    draft = await modelingApi.submit(current.value.id)
-  } catch (cause) {
-    // Failed generation still records aiPlan/sourceInfo server-side: show them.
-    clearGlb()
-    await refresh(current.value.id).catch(() => undefined)
-    throw cause
-  }
-  clearGlb()
-  await refresh(draft.id)
-  message.value = draft.validation?.passed ? '校验通过，等待人工签核' : '校验失败，逐项原因见右侧报告'
+  if (!current.value || !editable.value || jobActive.value) throw new Error('请选择可提交草稿')
+  requireAiPrompt()
+  const epoch = selectionEpoch, original = copy(current.value)
+  const target = await savedDraft(original)
+  if (closed || epoch !== selectionEpoch) return
+  applyDraft(target, true); clearGlb()
+  const draft = await mutate('submit', target, key => modelingApi.submit(target.id, target.revision, key,
+    target.route === 'blender' ? target.sourceSha256 : undefined))
+  await acceptResult(draft, epoch); message.value = '生成作业已受理，可跟踪状态或取消；重新打开会恢复跟踪'
+})
+const cancelJob = () => run(async () => {
+  const target = copy(current.value), epoch = selectionEpoch
+  if (!target?.job || !jobActive.value) throw new Error('没有可取消作业')
+  await modelingApi.cancelJob(target.job.jobId, crypto.randomUUID())
+  await acceptResult(await modelingApi.draft(target.id), epoch); message.value = '已请求取消生成作业'
 })
 const review = (decision: 'approved' | 'rejected') => run(async () => {
-  if (!current.value) return
-  const draft = await modelingApi.review(current.value.id, decision, reviewNote.value)
-  await refresh(draft.id); message.value = decision === 'approved' ? '已签核，可发布' : '已驳回'
+  if (!current.value || dirty.value || !exactPreview.value || !current.value.validation?.passed) throw new Error('签核需要当前版本校验通过且真实 GLB 已核验')
+  const target = copy(current.value), epoch = selectionEpoch, note = reviewNote.value
+  const draft = await mutate('review', target, key => modelingApi.review(target.id, decision, note, target.revision, key, target.generated!.deliverySha256))
+  await acceptResult(draft, epoch); message.value = decision === 'approved' ? '已签核，可发布' : '已驳回'
 })
 const publish = () => run(async () => {
-  if (!current.value) return
-  const draft = await modelingApi.publish(current.value.id)
-  await refresh(draft.id); message.value = `已发布不可变版本 v${draft.publishedVersion}`
+  if (!current.value || dirty.value || !exactPreview.value) throw new Error('发布需要当前签核版本真实 GLB 已核验')
+  const target = copy(current.value), epoch = selectionEpoch
+  const draft = await mutate('publish', target, key => modelingApi.publish(target.id, target.revision, key))
+  await acceptResult(draft, epoch); message.value = `已发布不可变版本 v${draft.publishedVersion}${draft.assetRef ? '，已登记平台资产' : '，平台登记状态以服务端回执为准'}`
 })
-const importCarla = () => run(async () => {
-  if (!current.value?.publishedVersion) return
-  await modelingApi.importCarla(current.value.modelId, current.value.publishedVersion)
+async function reconcile() {
+  if (!journal || busy.value || journal.state.phase !== 'unknown') return
+  busy.value = true; error.value = ''
+  try {
+    const receipt = await journal.reconcile(modelingApi.operation)
+    if (!unknown.value && receipt.status.toUpperCase() === 'SUCCEEDED') {
+      const draft = modelingDraftFromOperation(receipt)
+      if (draft && (!current.value || current.value.id === draft.id || receipt.action === 'create' || receipt.action === 'duplicate')) {
+        applyDraft(await modelingApi.draft(draft.id)); await installDraftUrl(draft)
+      } else if (current.value && receipt.draftId === current.value.id) applyDraft(await modelingApi.draft(current.value.id))
+      await listDrafts()
+    }
+    message.value = `操作核对：${receipt.status}${receipt.detail ? ` · ${receipt.detail}` : ''}`
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : '操作仍未确认' }
+  finally { busy.value = false }
+}
+const downloadPackage = () => run(async () => {
+  const target = copy(current.value), epoch = selectionEpoch
+  if (!target?.generated || !generatedIdentity.value) throw new Error('当前草稿没有已确认产物')
+  downloadController?.abort(); downloadController = new AbortController()
+  const file = await modelingApi.package(target.id, target.generated, downloadController.signal)
+  if (closed || epoch !== selectionEpoch) return
+  const url = URL.createObjectURL(new Blob([file.bytes], { type: 'application/zip' })), anchor = document.createElement('a')
+  anchor.href = url; anchor.download = `${target.modelId}-v${target.publishedVersion ?? target.revision}.zip`; anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 0); message.value = '资产包身份、长度与 SHA-256 已核验'
 })
+function schedulePoll() {
+  clearTimeout(pollTimer)
+  const target = current.value, epoch = selectionEpoch
+  if (closed || !target?.job || !['QUEUED', 'RUNNING'].includes(target.job.status)) return
+  const id = target.id, jobId = target.job.jobId
+  pollTimer = setTimeout(async () => {
+    readController = new AbortController()
+    try {
+      const draft = await modelingApi.draft(id, readController.signal)
+      if (closed || epoch !== selectionEpoch || current.value?.id !== id) return
+      if (draft.job?.jobId !== jobId) throw new Error('作业身份已变更，请重新打开准确草稿')
+      if (!dirty.value && !busy.value) applyDraft(draft, true)
+      else schedulePoll()
+    } catch (cause) { if (!closed && epoch === selectionEpoch) error.value = `生成状态读取失败：${cause instanceof Error ? cause.message : '服务不可达'}；可重新打开草稿恢复跟踪` }
+  }, 1500)
+}
+function beforeUnload(event: BeforeUnloadEvent) { if (dirty.value || busy.value || unknown.value) { journal?.interrupt(); event.preventDefault(); event.returnValue = '' } }
+watch(() => route.fullPath, () => { if (identityReady.value && !internalRoute) void openEntry() })
+watch(fingerprint, (_next, previous) => {
+  if (applying || formLocked.value) return
+  history.value.push(previous); if (history.value.length > 50) history.value.shift(); future.value = []
+  if (dirty.value) clearGlb()
+}, { flush: 'sync' })
 watch(() => form.route, () => rebuild())
 watch(() => form.type, () => {
-  if (current.value?.type === form.type) return
+  if (applying || current.value?.type === form.type) return
   if (typeSpec.value) { Object.keys(params).forEach(k => delete params[k]); Object.assign(params, defaultParams(typeSpec.value, form.type)) }
   rebuild()
-})
+}, { flush: 'sync' })
 
 // ---- Three.js parametric preview (preview only; final asset is Blender-generated) ----
 let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene | undefined
 let camera: THREE.PerspectiveCamera | undefined, group: THREE.Group | undefined
 let glbGroup: THREE.Group | undefined, glbMixer: THREE.AnimationMixer | undefined
 let frame = 0, angle = 0.7, dragging: boolean = false, lastX = 0, glbGeneration = 0
+let glbController: AbortController | undefined, resizeObserver: ResizeObserver | undefined
 const clock = new THREE.Clock()
 function disposeObject(root: THREE.Object3D | undefined) {
   if (!root) return
-  root.traverse(node => {
-    const mesh = node as THREE.Mesh
-    mesh.geometry?.dispose()
-    for (const material of mesh.material ? (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) : []) {
-      for (const value of Object.values(material)) if (value instanceof THREE.Texture) value.dispose()
-      material.dispose()
-    }
-  })
-  root.removeFromParent()
+  disposeAssetModel(root)
 }
 function clearGlb() {
   glbGeneration++
+  glbController?.abort(); glbController = undefined
   glbMixer?.stopAllAction(); glbMixer = undefined
   disposeObject(glbGroup); glbGroup = undefined
-  Object.assign(glbState, { status: 'none', sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '' })
+  Object.assign(glbState, { status: 'none', sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '', identity: '' })
   if (previewSource.value === 'glb') previewSource.value = 'procedural'
   if (group) group.visible = true
 }
@@ -191,19 +289,23 @@ function showPreview(source: 'glb' | 'procedural') {
 }
 /** Load the real backend-returned GLB (GET .../drafts/{id}/model.glb) via GLTFLoader. */
 async function loadBackendGlb(draftId: string) {
+  const identity = generatedIdentity.value, generated = copy(current.value?.generated)
+  if (!identity || !generated || current.value?.id !== draftId) { error.value = '当前草稿没有已确认的精确生成产物'; return }
+  glbController?.abort(); glbController = new AbortController()
   const generation = ++glbGeneration
-  Object.assign(glbState, { status: 'loading', error: '', draftId })
+  Object.assign(glbState, { status: 'loading', error: '', draftId, identity })
   try {
-    const glb = await modelingApi.modelGlb(draftId)
-    if (generation !== glbGeneration) return
+    const glb = await modelingApi.modelGlb(draftId, generated, glbController.signal)
+    if (generation !== glbGeneration || identity !== generatedIdentity.value) return
+    inspectGlb(new Uint8Array(glb.bytes))
     const manager = new THREE.LoadingManager()
     manager.setURLModifier(url => {
-      if (!url.startsWith('blob:') && !url.startsWith('data:')) throw new Error('回传 GLB 引用了外部文件，拒绝加载')
+      if (!url.startsWith('blob:')) throw new Error('回传 GLB 引用了外部文件，拒绝加载')
       return url
     })
     const loaded = await new GLTFLoader(manager).parseAsync(glb.bytes, '')
     hideCollisionNodes(loaded.scene) // 碰撞占位体不渲染，GLB 本体与节点保留
-    if (generation !== glbGeneration || !scene) { disposeObject(loaded.scene); return }
+    if (generation !== glbGeneration || identity !== generatedIdentity.value || !scene) { disposeObject(loaded.scene); return }
     const box = new THREE.Box3().setFromObject(loaded.scene)
     const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3())
     if (box.isEmpty() || ![size.x, size.y, size.z].every(Number.isFinite)) {
@@ -218,7 +320,7 @@ async function loadBackendGlb(draftId: string) {
     const dist = Math.max(size.x, size.y, size.z) * 1.9 + 2
     if (camera) { camera.position.set(center.x + dist * 0.7, center.y + dist * 0.5, center.z + dist * 0.7); camera.lookAt(center) }
     Object.assign(glbState, { status: 'loaded', sha256: glb.sha256 ?? '', computedSha256: glb.computedSha256 ?? '',
-      byteLength: glb.byteLength, error: '', draftId })
+      byteLength: glb.byteLength, error: '', draftId, identity })
     showPreview('glb')
   } catch (cause) {
     if (generation !== glbGeneration) return
@@ -335,7 +437,7 @@ onMounted(async () => {
       renderer.setSize(el.clientWidth, el.clientHeight)
       camera.aspect = el.clientWidth / Math.max(el.clientHeight, 1); camera.updateProjectionMatrix()
     }
-    new ResizeObserver(resize).observe(viewport.value); resize()
+    resizeObserver = new ResizeObserver(resize); resizeObserver.observe(viewport.value); resize()
     const loop = () => {
       frame = requestAnimationFrame(loop)
       glbMixer?.update(clock.getDelta())
@@ -343,7 +445,21 @@ onMounted(async () => {
     }
     loop()
   }
-  try { await refresh() } catch (cause) { error.value = cause instanceof Error ? cause.message : '建模服务未连接' }
+  window.addEventListener('beforeunload', beforeUnload)
+  try {
+    const identity = await editorIdentityRequest('GET')
+    if (!identity.authenticated || !identity.userId) throw new Error('请先登录场景编辑器')
+    if (closed) return
+    journal = modelingWriteJournal(identity.userId)
+    viewer.value = identity.role === 'viewer'
+    journalWatchStops.push(watch(() => journal!.state.phase, value => { writePhase.value = value; operationDetail.value = journal!.state.detail }, { immediate: true, flush: 'sync' }))
+    journalWatchStops.push(watch(() => journal!.state.detail, value => { operationDetail.value = value }, { immediate: true }))
+    const [specData] = await Promise.all([modelingApi.specs(), listDrafts()])
+    if (closed) return
+    specs.value = specData; identityReady.value = true
+    await openEntry()
+    message.value = specData.blender.available ? `Blender 已接入：${specData.blender.version}。${specData.carlaImport.detail}` : `Blender 未接入：${specData.blender.detail ?? ''}`
+  } catch (cause) { error.value = cause instanceof Error ? cause.message : '建模服务未连接' }
 })
 function onPointerDown(event: PointerEvent) { dragging = true; lastX = event.clientX }
 function onPointerMove(event: PointerEvent) {
@@ -352,28 +468,34 @@ function onPointerMove(event: PointerEvent) {
   if (previewSource.value === 'glb' && glbGroup) glbGroup.rotation.y = angle
   else rebuild()
 }
-onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(group); renderer?.dispose() })
+onBeforeUnmount(() => {
+  closed = true; selectionEpoch++; stopRead(); leaveGuard.dispose(); journal?.interrupt()
+  downloadController?.abort()
+  journalWatchStops.forEach(stop => stop())
+  window.removeEventListener('beforeunload', beforeUnload); cancelAnimationFrame(frame); resizeObserver?.disconnect()
+  clearGlb(); disposeObject(group); if (scene) disposeObject(scene); renderer?.dispose(); renderer?.domElement.remove()
+})
 </script>
 
 <template>
   <main class="workbench">
     <header>
-      <a href="/compose">〈 场景编辑</a>
+      <a href="/compose" @click.prevent="router.push('/compose')">〈 场景编辑</a>
       <h1>建模工作台</h1>
-      <span class="status">{{ current ? `${current.name} · ${statusLabel}` : '未选择草稿' }}</span>
+      <span class="status">{{ current ? `${current.name} · ${statusLabel}` : '未选择草稿' }}{{ dirty ? ' · 未保存' : '' }}</span>
       <span class="spacer" />
       <span class="engine">CARLA 导入 blocked · engineVerified=false</span>
     </header>
     <aside class="left">
       <h2>新建模型</h2>
-      <label>名称<input v-model="form.name" maxlength="80" /></label>
+      <label>名称<input v-model="form.name" maxlength="80" :disabled="formLocked" /></label>
       <label>类型
-        <select v-model="form.type">
+        <select v-model="form.type" :disabled="formLocked || !!current">
           <option v-for="(spec, key) in specs?.types" :key="key" :value="key">{{ spec.label }}</option>
         </select>
       </label>
       <label>路线
-        <select v-model="form.route">
+        <select v-model="form.route" :disabled="formLocked || !!current">
           <option value="parametric">Web 参数化建模</option>
           <option value="blender">{{ BLENDER_START_COPY.route }}</option>
           <option value="ai">{{ AI_ROUTE_LABEL }}</option>
@@ -381,7 +503,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
       </label>
       <template v-if="form.route === 'ai'">
         <label>生成方式（provider）
-          <select v-model="form.aiProvider">
+          <select v-model="form.aiProvider" :disabled="formLocked">
             <option v-for="provider in AI_PROVIDERS" :key="provider.value" :value="provider.value">
               {{ provider.label }}{{ aiProviderConfigured(provider.value, specs) ? '' : ' · 未配置' }}
             </option>
@@ -389,15 +511,16 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
         </label>
         <p class="muted" :class="{ warn: !aiConfigured }">{{ aiNotice }}</p>
         <label>文字规格（描述要生成的模型）
-          <textarea v-model="form.aiPrompt" rows="5" maxlength="1000"
+          <textarea v-model="form.aiPrompt" rows="5" maxlength="1000" :disabled="formLocked"
             placeholder="例：一辆红色四门轿车，流线型车身，深色玻璃，银色轮毂，前后灯齐全" />
         </label>
         <p class="muted">结构化参数沿用右侧现有配置并一并提交：类型与尺寸{{ form.type === 'vehicle' ? '、轴距/轮距、动力学' : '' }}{{ form.type === 'person' ? '、骨骼动画（站立/行走/跑步）' : '' }}{{ form.type === 'traffic-light' ? '、灯头数量与灯面半径' : '' }}。文字规格与结构化参数冲突时以结构化参数和后端校验报告为准。</p>
       </template>
-      <button class="primary" :disabled="busy" @click="create">新建草稿</button>
+      <button v-if="current" :disabled="busy || writeLocked" @click="newDraft">准备新建模型</button>
+      <button class="primary" :disabled="busy || writeLocked || !!current" @click="create">新建草稿</button>
       <h2>草稿与版本</h2>
       <button v-for="draft in drafts" :key="draft.id" class="draft"
-        :class="{ active: current?.id === draft.id }" @click="select(draft)">
+        :class="{ active: current?.id === draft.id }" :disabled="busy || unknown" @click="select(draft)">
         <b>{{ draft.name }}</b>
         <span>{{ draft.typeLabel }} · {{ routeLabel(draft.route) }} ·
           {{ STATUS_LABELS[draft.status] ?? draft.status }}{{ draft.publishedVersion ? ` · v${draft.publishedVersion}` : '' }}</span>
@@ -409,7 +532,7 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
         @pointerdown="onPointerDown" @pointerup="dragging = false"
         @pointerleave="dragging = false" @pointermove="onPointerMove" />
       <div class="preview-switch" v-if="current">
-        <button :class="{ active: previewSource === 'glb' }" :disabled="glbState.status === 'loading'"
+        <button :class="{ active: previewSource === 'glb' }" :disabled="!generatedIdentity || glbState.status === 'loading'"
           @click="glbState.status === 'loaded' ? showPreview('glb') : loadBackendGlb(current.id)">
           {{ glbState.status === 'loading' ? '正在加载回传 GLB…' : '后端回传 GLB' }}
         </button>
@@ -433,36 +556,46 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
         <label v-for="(spec, key) in typeSpec.params" :key="key" class="param">
           <span>{{ spec.label }} <em>{{ params[key] }}{{ spec.unit }}</em></span>
           <input type="range" :min="spec.min" :max="spec.max" :step="spec.step"
-            :value="params[key]" :disabled="!editable && !!current"
-            @input="snapshot(); params[key] = Number(($event.target as HTMLInputElement).value); rebuild()" />
+            :value="params[key]" :disabled="formLocked"
+            @input="params[key] = Number(($event.target as HTMLInputElement).value); rebuild()" />
           <input type="number" :min="spec.min" :max="spec.max" :step="spec.step"
-            :value="params[key]" :disabled="!editable && !!current"
-            @change="snapshot(); params[key] = Number(($event.target as HTMLInputElement).value); rebuild()" />
+            :value="params[key]" :disabled="formLocked"
+            @change="params[key] = Number(($event.target as HTMLInputElement).value); rebuild()" />
         </label>
         <label v-if="typeSpec.color" class="param"><span>颜色</span>
-          <input type="color" :value="params.color" @input="params.color = ($event.target as HTMLInputElement).value; rebuild()" />
+          <input type="color" :value="params.color" :disabled="formLocked" @input="params.color = ($event.target as HTMLInputElement).value; rebuild()" />
         </label>
         <label v-if="typeSpec.animation" class="param"><span>动画</span>
-          <select v-model="params.animation">
+          <select v-model="params.animation" :disabled="formLocked">
             <option value="stand">站立</option><option value="walk">行走</option><option value="run">跑步</option>
           </select>
         </label>
       </template>
       <ModelingDynamicsPanel v-if="form.type === 'vehicle' && specs"
         v-model="dynamics" :specs="specs.dynamics" :geometry="params"
-        :editable="editable || !current" />
+        :editable="!formLocked" />
       <div class="row">
-        <button :disabled="!history.length" @click="undo">撤销</button>
-        <button :disabled="!future.length" @click="redo">重做</button>
-        <button :disabled="busy || !editable" @click="save">保存草稿</button>
-        <button :disabled="busy || !current" @click="duplicate">复制变体</button>
+        <button :disabled="formLocked || !history.length" @click="undo">撤销</button>
+        <button :disabled="formLocked || !future.length" @click="redo">重做</button>
+        <button :disabled="formLocked || !editable || !dirty" @click="save">保存草稿</button>
+        <button :disabled="busy || writeLocked || !current || dirty" @click="duplicate">复制变体</button>
       </div>
       <h2>建模与闭环</h2>
-      <button class="primary" :disabled="busy || !current" @click="openBlender(false)">{{ BLENDER_START_COPY.open }}</button>
+      <button class="primary" :disabled="formLocked || !current" @click="openBlender(false)">{{ BLENDER_START_COPY.open }}</button>
       <p class="muted">无源文件时打开纯空白 .blend：没有车身、骨骼、轮位、灯位、碰撞占位或集合模板，只有平台插件和项目元数据，全部由你从 0 建。已有源文件时打开原文件，不覆盖。在 Blender 左侧 AWHIL建模 面板保存、提交校验。</p>
-      <button :disabled="busy || !current" @click="openBlender(true)">{{ BLENDER_START_COPY.reference }}</button>
+      <button :disabled="formLocked || !current" @click="openBlender(true)">{{ BLENDER_START_COPY.reference }}</button>
       <p class="muted">只有你主动点此按钮（或 Blender 面板按钮）才添加原引导骨架。辅助参考不是模型，也不是从0模板，提交校验和导出都会排除。</p>
-      <button class="primary" :disabled="busy || !current" @click="submit">提交生成与校验</button>
+      <button class="primary" :disabled="formLocked || !current" @click="submit">提交生成与校验</button>
+      <template v-if="current?.job">
+        <p class="muted">作业 {{ current.job.jobId }} · {{ current.job.status }} · 输入修订 {{ current.job.inputRevision }}</p>
+        <p v-if="current.job.detail || current.job.error" class="muted">{{ current.job.detail || current.job.error }}</p>
+        <button v-if="jobActive" :disabled="busy || writeLocked" @click="cancelJob">取消生成作业</button>
+        <button v-if="jobActive" :disabled="busy || writeLocked" @click="openEntry">只读刷新作业状态</button>
+      </template>
+      <template v-if="unknown">
+        <p class="muted warn">{{ operationDetail || '上次写入结果尚未确认，请只读核对；不会重新提交。' }}</p>
+        <button :disabled="busy || writePhase !== 'unknown'" @click="reconcile">只读核对上次操作</button>
+      </template>
       <template v-if="current?.route === 'ai'">
         <h2>AI 生成规格</h2>
         <p class="muted">生成方式：{{ aiProviderLabel(current.aiSpec?.provider) }}</p>
@@ -478,7 +611,8 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
         </ol>
         <p v-else class="muted">后端尚未回传 aiPlan（提交生成后逐项显示每一步）。</p>
       </template>
-      <div v-if="current?.validation" class="checks">
+      <p v-if="dirty" class="muted warn">本地修改尚未保存，旧生成产物和校验结果已失效；保存后重新提交生成。</p>
+      <div v-if="current?.validation && !dirty" class="checks">
         <p v-for="check in current.validation.checks" :key="check.name" :class="{ fail: !check.passed }">
           {{ check.passed ? '✓' : '✗' }} {{ check.name }}：{{ check.detail }}
         </p>
@@ -490,6 +624,8 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
         </p>
         <p v-if="current.modelSha256" class="source-row"><span>模型 SHA-256（草稿）</span><code>{{ current.modelSha256 }}</code></p>
         <p v-if="current.sourceSha256" class="source-row"><span>源文件 SHA-256（草稿）</span><code>{{ current.sourceSha256 }}</code></p>
+        <p v-if="current.generated && !dirty" class="source-row"><span>当前交付 SHA-256（签核绑定）</span><code>{{ current.generated.deliverySha256 }}</code></p>
+        <p v-if="current.generated && !dirty" class="source-row"><span>资产包 SHA-256</span><code>{{ current.generated.packageSha256 }}</code></p>
         <p v-if="glbState.draftId === current.id && glbState.sha256" class="source-row">
           <span>X-Model-Sha256（响应头）</span><code>{{ glbState.sha256 }}</code></p>
         <p v-if="glbState.draftId === current.id && glbState.computedSha256" class="source-row">
@@ -499,20 +635,24 @@ onBeforeUnmount(() => { cancelAnimationFrame(frame); clearGlb(); disposeObject(g
         <p v-if="glbState.draftId === current.id && glbState.status === 'failed'" class="muted warn">
           回传 GLB 加载失败：{{ glbState.error }}</p>
       </template>
-      <label>签核备注<input v-model="reviewNote" maxlength="500" /></label>
+      <label>签核备注<input v-model="reviewNote" maxlength="500" :disabled="busy || writeLocked" /></label>
       <div class="row">
-        <button :disabled="busy || current?.status !== 'ready_for_review'" @click="review('approved')">人工签核通过</button>
-        <button :disabled="busy || current?.status !== 'ready_for_review'" @click="review('rejected')">驳回</button>
+        <button :disabled="busy || writeLocked || !exactPreview || current?.status !== 'ready_for_review'" @click="review('approved')">人工签核通过</button>
+        <button :disabled="busy || writeLocked || !exactPreview || current?.status !== 'ready_for_review'" @click="review('rejected')">驳回</button>
       </div>
-      <button :disabled="busy || current?.status !== 'approved'" @click="publish">发布不可变版本</button>
-      <a v-if="current && ['ready_for_review', 'approved', 'published'].includes(current.status)"
-        :href="`/api/v1/scene-editor/modeling/drafts/${current.id}/package`">下载资产包（.blend/GLB/FBX/清单/校验）</a>
-      <button :disabled="busy || !current?.publishedVersion" @click="importCarla">导入 CARLA</button>
+      <button :disabled="busy || writeLocked || !exactPreview || current?.status !== 'approved'" @click="publish">发布不可变版本</button>
+      <button v-if="generatedIdentity" :disabled="busy || writeLocked" @click="downloadPackage">下载已核验资产包（.blend/GLB/FBX/清单/校验）</button>
+      <a v-if="current?.assetRef" :href="`/assets?assetId=${encodeURIComponent(current.assetRef.assetId)}&version=${current.assetRef.version}`"
+        @click.prevent="router.push({path:'/assets',query:{assetId:current!.assetRef!.assetId,version:current!.assetRef!.version}})">查看已登记资产 {{ current.assetRef.assetId }} v{{ current.assetRef.version }}</a>
+      <a v-if="current?.assetRef" href="/compose" @click.prevent="router.push('/compose')">前往场景编辑，从参与者资产库选择模型并点放</a>
+      <button disabled>导入 CARLA（尚未接入）</button>
     </aside>
     <footer>
       <span v-if="error" class="error">{{ error }}</span><span v-else>{{ message }}</span>
     </footer>
   </main>
+  <SceneLeaveDialog v-if="leavePrompt" :prompt="leavePrompt" :busy="busy" :unknown="unknown"
+    :can-save="editable && !writeLocked" @choose="leaveGuard.choose" />
 </template>
 
 <style scoped>

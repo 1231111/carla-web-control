@@ -27,9 +27,13 @@ export function assetFrame(asset: ActorAssetRecord) {
   const frame = validateFrameDeclaration(asset.frameDeclaration, asset.source.sha256)
   const bundle = asset.productionBundle
   if (frame.source.method === 'blender-profile' || bundle) {
-    if (frame.source.method !== 'blender-profile' || bundle?.available !== true ||
-        bundle.previewSha256 !== asset.source.sha256 || frame.source.evidenceSha256 !== bundle.sha256 ||
-        frame.source.reference !== 'sha256:' + bundle.sha256 + '#report.json')
+    const modeling = bundle?.contract === 'aw-hil.modeling/1'
+    const boundReference = bundle && (modeling
+      ? frame.source.method === 'manual-review' && frame.source.reference.startsWith('sha256:' + bundle.sha256 + '#manifest.json;review:')
+        && /^[a-f0-9]{64}$/.test(frame.source.reference.slice(('sha256:' + bundle.sha256 + '#manifest.json;review:').length))
+      : frame.source.method === 'blender-profile' && frame.source.reference === 'sha256:' + bundle.sha256 + '#report.json')
+    if (!boundReference || bundle?.available !== true ||
+        bundle.previewSha256 !== asset.source.sha256 || frame.source.evidenceSha256 !== bundle.sha256)
       throw new Error('资产坐标声明未绑定当前版本的制作包')
   }
   const collisionOffset = toActor(frame.collision)

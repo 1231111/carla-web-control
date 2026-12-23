@@ -99,6 +99,12 @@ if os.name == "nt":
     _kernel.TerminateJobObject.restype = wintypes.BOOL
     _kernel.CloseHandle.argtypes = [wintypes.HANDLE]
     _kernel.CloseHandle.restype = wintypes.BOOL
+    _kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    _kernel.OpenProcess.restype = wintypes.HANDLE
+    _kernel.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
+    _kernel.IsProcessInJob.restype = wintypes.BOOL
+    _kernel.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    _kernel.WaitForSingleObject.restype = wintypes.DWORD
     _ntdll = ctypes.WinDLL("ntdll")
     _ntdll.NtResumeProcess.argtypes = [wintypes.HANDLE]
     _ntdll.NtResumeProcess.restype = wintypes.LONG
@@ -109,6 +115,7 @@ if os.name == "nt":
         creation_options = {"creationflags": 0x00000004 | subprocess.CREATE_NO_WINDOW}  # CREATE_SUSPENDED
 
         def __init__(self):
+            self._process_handles = {}
             self.handle = _kernel.CreateJobObjectW(None, None)
             if not self.handle:
                 raise ctypes.WinError(ctypes.get_last_error())
@@ -137,17 +144,76 @@ if os.name == "nt":
             info = _BasicAccountingInformation()
             if not _kernel.QueryInformationJobObject(self.handle, 1, ctypes.byref(info), ctypes.sizeof(info), None):
                 raise ctypes.WinError(ctypes.get_last_error())
-            return info.ActiveProcesses != 0
+            # Job accounting may reach zero before terminated descendants'
+            # process objects signal exit, especially when they own no pipes.
+            # Retained handles identify the original processes, not reused PIDs.
+            pending = False
+            for handle in self._process_handles.values():
+                state = _kernel.WaitForSingleObject(handle, 0)
+                if state == 0x00000102:  # WAIT_TIMEOUT: actual process not exited.
+                    pending = True
+                elif state != 0:  # WAIT_OBJECT_0 is the only confirmed exit.
+                    raise ctypes.WinError(ctypes.get_last_error())
+            return info.ActiveProcesses != 0 or pending
+
+        def _retain_members(self):
+            # Snapshot before TerminateJobObject: terminated processes can leave
+            # the Job PID list before their exit handles become signalled.
+            capacity = 32
+            while True:
+                size = 8 + ctypes.sizeof(ctypes.c_size_t) * capacity
+                raw = ctypes.create_string_buffer(size)
+                ok = _kernel.QueryInformationJobObject(self.handle, 3, raw, size, None)
+                assigned = wintypes.DWORD.from_buffer(raw, 0).value
+                count = wintypes.DWORD.from_buffer(raw, 4).value
+                if ok:
+                    if count > capacity:
+                        raise _CleanupUnconfirmed('Windows Job process list exceeded its buffer')
+                    break
+                error = ctypes.get_last_error()
+                if error != 234 or capacity >= 4096:  # ERROR_MORE_DATA
+                    raise ctypes.WinError(error)
+                capacity = min(4096, max(capacity * 2, assigned))
+            pids = (ctypes.c_size_t * count).from_buffer(raw, 8)
+            for pid in pids:
+                if pid in self._process_handles:
+                    continue
+                # QUERY_LIMITED_INFORMATION is used solely to verify membership;
+                # no PID-based termination or cross-process access is performed.
+                handle = _kernel.OpenProcess(0x00100000 | 0x1000, False, pid)
+                if not handle:
+                    error = ctypes.get_last_error()
+                    if error == 87:  # ERROR_INVALID_PARAMETER: process already gone.
+                        continue
+                    raise ctypes.WinError(error)
+                belongs = wintypes.BOOL()
+                if not _kernel.IsProcessInJob(handle, self.handle, ctypes.byref(belongs)):
+                    error = ctypes.get_last_error()
+                    _kernel.CloseHandle(handle)
+                    raise ctypes.WinError(error)
+                if belongs.value:
+                    self._process_handles[pid] = handle
+                elif not _kernel.CloseHandle(handle):
+                    raise ctypes.WinError(ctypes.get_last_error())
 
         def terminate(self):
+            self._retain_members()
             if not _kernel.TerminateJobObject(self.handle, 1):
                 raise ctypes.WinError(ctypes.get_last_error())
 
         def close(self):
+            errors = []
             if self.handle:
                 handle, self.handle = self.handle, None
                 if not _kernel.CloseHandle(handle):
-                    raise ctypes.WinError(ctypes.get_last_error())
+                    errors.append(ctypes.get_last_error())
+            for pid, handle in list(self._process_handles.items()):
+                if _kernel.CloseHandle(handle):
+                    del self._process_handles[pid]
+                else:
+                    errors.append(ctypes.get_last_error())
+            if errors:
+                raise ctypes.WinError(errors[0])
 
 
 def _validate(args, cwd, timeout, cancel_event, max_output, env=None):

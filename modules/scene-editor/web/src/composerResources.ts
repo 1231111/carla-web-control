@@ -85,7 +85,7 @@ async function readRoad(reference: RoadReference, signal: AbortSignal): Promise<
 
 function verifyActor(actor: SceneActor, asset: ActorAssetRecord) {
   requireValue(asset.assetId === actor.assetId && asset.version === actor.assetVersion
-    && asset.kind === actor.kind && asset.blueprintId === actor.blueprintId
+    && asset.kind === actor.kind && (asset.blueprintId ?? null) === (actor.blueprintId ?? null)
     && same(asset.dynamicsProfile, actor.dynamicsProfile),
   `对象 ${actor.name} 的资产精确版本、种类、蓝图或动力学绑定与场景不一致`)
   requireValue(asset.status === 'active' && asset.available === true,

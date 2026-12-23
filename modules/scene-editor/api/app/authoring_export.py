@@ -147,6 +147,8 @@ def _compile_document(document: SceneDocument, assets: dict[str, dict], road: by
     entities, init = xosc.Entities(), xosc.Init()
     actors = {}
     for actor in document.actors:
+        if not actor.blueprintId:
+            raise ExportFailure("engine-blueprint-missing", "候选尚未映射引擎蓝图，不能导出可执行标准场景", actor.id)
         row = assets.get(f"{actor.assetId}@{actor.assetVersion}")
         if not row: raise ExportFailure("asset-reference-missing", "精确资产尚未读回", actor.id)
         name = _name(actor.id); actors[actor.id] = name

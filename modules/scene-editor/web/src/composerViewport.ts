@@ -124,7 +124,7 @@ export class ActorObjectLoader {
   private usable(actor: SceneActor, asset: ActorAssetRecord | undefined): asset is ActorAssetRecord {
     const a = actor.dynamicsProfile, b = asset?.dynamicsProfile
     return !!asset && asset.available === true && asset.status === 'active' && asset.kind === actor.kind
-      && asset.blueprintId === actor.blueprintId && (!a && !b || !!a && !!b && a.resourceId === b.resourceId
+      && (asset.blueprintId ?? null) === (actor.blueprintId ?? null) && (!a && !b || !!a && !!b && a.resourceId === b.resourceId
         && a.resourceVersion === b.resourceVersion && a.resourceType === b.resourceType)
   }
   private fail(id: string, failure: Failed, notify = true) {

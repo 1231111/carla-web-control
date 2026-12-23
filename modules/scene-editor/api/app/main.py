@@ -56,7 +56,7 @@ app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _trans
 app.include_router(create_tool_router())
 
 app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
-app.include_router(create_modeling_router(TIMEOUT))
+app.include_router(create_modeling_router(TIMEOUT, PLATFORM_API_URL, lambda: _transport))
 app.include_router(create_export_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_import_router())
 app.include_router(create_tool_job_router())

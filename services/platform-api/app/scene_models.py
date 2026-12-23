@@ -28,7 +28,7 @@ from __future__ import annotations
 import re
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_serializer
+from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_serializer, model_validator
 
 SCHEMA_VERSION = "1.0"
 
@@ -203,7 +203,7 @@ class DynamicsParams(BaseModel):
 class VehicleEntity(BaseModel):
     id: str = Field(min_length=1)
     role: Literal["ego"] = "ego"
-    model: str = Field(min_length=1)
+    model: str | None = Field(default=None, min_length=1)
     pose: Pose3D
     speedMps: float = Field(default=0.0, ge=0.0, le=MAX_SPEED_MPS)
     dynamics: DynamicsParams = Field(default_factory=DynamicsParams)
@@ -218,7 +218,7 @@ class VehicleEntity(BaseModel):
 class ParticipantEntity(BaseModel):
     id: str = Field(min_length=1)
     kind: Literal["vehicle", "pedestrian", "cyclist"]
-    model: str = Field(min_length=1)
+    model: str | None = Field(default=None, min_length=1)
     pose: Pose3D
     speedMps: float = Field(default=0.0, ge=0.0, le=MAX_SPEED_MPS)
     behavior: str = Field(default="cruise")
@@ -362,6 +362,13 @@ class SceneSnapshot(BaseModel):
     routes: list[RouteEntity] = Field(default_factory=list)
     events: list[SceneEvent] = Field(default_factory=list)
     metadata: SceneMetadata
+
+    @model_validator(mode="after")
+    def candidate_models_require_authoring(self):
+        if self.metadata.source != "scene-editor-document/1" and any(
+                entity.model is None for entity in (self.egoVehicle, *self.traffic)):
+            raise ValueError("只有完整制作文档可保存未映射的候选模型；普通场景必须提供 model")
+        return self
 
 
 class ScenarioVersionRecord(BaseModel):

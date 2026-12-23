@@ -216,6 +216,8 @@ class ActorAssetRegistry:
                 available_bundle=False; bundle_error=str(exc); bundle_info=None
             extra['productionBundle']={**copy.deepcopy(bundle),'available':available_bundle,'availabilityError':bundle_error,
                 'url':f"/api/v1/resources/actor-assets/{quote(config['assetId'],safe='')}/versions/{config['version']}/bundles/{bundle['sha256']}"}
+            if bundle_info is not None and bundle_info.get('bundleContract')=='aw-hil.modeling/1':
+                extra['productionBundle']['contract']='aw-hil.modeling/1'
         try:
             declaration=self.frame(config,row.get('frameDeclaration'),bundle_info=bundle_info)
             if declaration is not None: extra['frameDeclaration']=declaration

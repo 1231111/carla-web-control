@@ -8,9 +8,13 @@
 - **辅助参考（可选，非从0）**：原引导骨架只在用户主动点工作台「添加辅助参考」或 Blender 面板按钮时添加。它不是模型、不是从0模板，提交校验与 GLB/FBX 导出都会排除，不能靠辅助骨骼/轮位/碰撞通过校验。
 - **Web 参数化建模**：在浏览器改人（身高/体型/动画）、车（长宽高/轴距/轮距/轮径/轮宽）、交通灯（杆高/横臂/灯头/灯面）、建筑（长宽高/层数）、障碍物参数与颜色，3D 预览实时更新，支持撤销/重做、保存草稿、复制变体。提交后后端调用 Blender headless 按参数生成真实资产并回读尺寸校验，预览不算验收。
 
-## 闭环
+## 制作、平台交接与引擎边界
 
-草稿 → 提交生成与校验（网格/尺寸/落地/材质/碰撞/骨骼动画/四轮/三色灯面逐项报告）→ 人工签核 → 发布不可变版本 → 精确版本绑定接口 → 下载资产包（`source.blend`、`model.glb`、`model.fbx`、`manifest.json`、`parametric.json`、`validation.json`，车辆另含 `dynamics.json`）。
+草稿 → 持久作业（修订、源摘要、参数快照、jobId）→ 真实 Blender 生成/源文件重开与 GLB/FBX 双格式复读 → 完整交付摘要 → 显式签核 → 主平台唯一 ActorAsset 库登记 → 精确版本与原件/制作包独立读回。建模模块只留候选与操作回执，不再以本地 published 目录作为发布成功。
+
+提交返回 202，需按 draft.job 或 /jobs/{jobId} 查询终态；/operations/{id} 只读对账，未知结果不得重发。草稿写入必须 expectedRevision，操作使用稳定 Idempotency-Key。GLB 预览必须携带生成 jobId 并核对 bytes/SHA。审核绑定 deliverySha256，包内 manifest 不包含自己的包摘要；完整包 SHA 单独存于 delivery.json 和审核/平台回执，避免自指及内外 manifest 不一致。审核后不重打包。
+
+平台发布使用完整建模 bundle 子契约 aw-hil.modeling/1，与旧 Blender 制作包分别校验。新设计候选 blueprintId 为空，不使用假蓝图；场景可精确点放、保存重开，任务只允许冻结为 executable=false。bind 需要真实已有 scenarioId/actorId、条件文档 SHA，选填既有未执行草稿 taskId/updatedAt；真实写入且逐阶段持久化，部分完成只读对账。正式运行仍须原生蓝图、引擎/质量及动力学门禁。
 
 CARLA/UE 导入（蓝图生成、PhysicsAsset、Cook/Pak、服务端挂载、Actor 回读）尚未接入，接口明确返回 501 blocked，`engineVerified=false`，不得正式运行。
 
@@ -20,7 +24,7 @@ CARLA/UE 导入（蓝图生成、PhysicsAsset、Cook/Pak、服务端挂载、Act
 - `SCENE_EDITOR_MODELING_HOME`：草稿/发布版本存储目录，默认 `modules/scene-editor/.modeling`。
 - `SCENE_EDITOR_PUBLIC_ORIGIN`：Blender 插件回连平台的地址，默认 `http://127.0.0.1:8010`。
 
-接口前缀 `/api/v1/scene-editor/modeling`，沿用场景编辑登录身份（`x-aw-user` 由会话/受信入口注入）。
+接口前缀 `/api/v1/scene-editor/modeling`，所有操作将用户与 Bearer 凭据提交主平台核验；浏览器会话由既有中间件注入，裸用户头被拒绝。草稿写入/源上传限所有者，审核/发布需要既有 operator 权限。
 
 ## 车辆动力学
 
@@ -38,4 +42,9 @@ CARLA/UE 导入（蓝图生成、PhysicsAsset、Cook/Pak、服务端挂载、Act
 - **语义工程 API**（`tools/blender/modeling.py`，米、+X 前、+Z 上、原点落地）：`set_vehicle_dimensions`、`set_wheelbase`、`set_track`、`separate_wheels`、`create_pedestrian_skeleton`、`add_animation(stand/walk/run)`、`separate_traffic_lights`、`add_collision`、`validate_model`，均按精确坐标建部件/骨骼/动画并回读校验。参数化生成与 AI 模式都走这层。校验失败时可修复项（尺寸、轮位、灯面、碰撞、骨骼、动画、材质、落地）自动修复后复验，每步记录；修不好明确失败，草稿进入 `validation_failed`。
 - **外部 provider `meshy/tripo`**：仅当环境变量 `MESHY_API_KEY` / `TRIPO_API_KEY` 已配置才调用官方 text-to-3D API（Meshy preview→refine 轮询 `model_urls.glb`；Tripo `text_to_model` 任务轮询 `output.pbr_model/model`），下载 GLB（校验 glTF 魔数与大小）后在 Blender 工程化：import、inspect、去相机/灯光、落地、尺寸缩放、四轮/灯面分离、行人骨骼+动画、碰撞、校验与自动修复。无 key 时提交明确返回 501 并把失败步骤记入 `aiPlan`，不冒充已生成。key 只进 `Authorization` 头，不写日志/草稿/manifest，错误信息中抹除。可选 `SCENE_EDITOR_MODELING_AI_TIMEOUT_SECONDS`（默认 900）、`SCENE_EDITOR_MODELING_AI_POLL_SECONDS`（默认 5）。外部资产授权须按 provider 条款核对，`sourceInfo.licenseNote` 有标注；原始 GLB 随资产包以 `external-source.glb` 保存。
 - **接口**：`GET /drafts/{id}/model.glb` 回传 `build/model.glb`（`model/gltf-binary`，带 `X-Model-Sha256`，未生成 404）；`GET /specs` 含 `aiProviders` 可用性（只报是否配置，不露 key）。资产包 `manifest.json`/`parametric.json` 含 `aiSpec`、`aiPlan`、`sourceInfo` 与来源路线。
-- **上传源文件**：`PUT /drafts/{id}/source-blend` 支持 `X-Expected-Revision`，与当前 revision 不一致（上传前或上传期间被他人修改）返回 409 且不覆盖；不带该头保持旧行为。鉴权兼容现有两条路径：浏览器会话 cookie（token）由中间件验证后注入 `X-AW-User` + `Authorization: Bearer`，受信入口/Blender 插件直送 `X-AW-User`（可带单个 Bearer）；只有 `Authorization` 无 `X-AW-User` 不可验证，拒绝。
+- **上传源文件**：`PUT /drafts/{id}/source-blend` 必须带 `X-Expected-Revision` 与 `X-Asset-Sha256`；上传前及提交时核对修订，状态变化/校验中拒绝覆盖。浏览器会话和 Blender 插件均向平台核验唯一 `X-AW-User` + Bearer；裸用户头或无凭据拒绝。源文件在隔离工作副本编辑，真实上传后进入持久作业再用 Blender 重开校验。
+
+
+## 本轮生产整改与验收
+
+完整冻结设计见 modeling-production-design.md，部署见 modeling-deployment.md。Windows GUI 使用必要系统环境、隔离工作副本与插件 UI-ready 回执；源上传必须带 revision 与 SHA，同一凭据链回传。用户终止计算机操作后不继续操作 GUI，手工点击验收仍未完成；真实 bpy operator+HTTP 上传/提交与后台重开分别留证。最终软件/部署门禁、剩余 UE 阻塞及原始失败修复见 modeling-production-delivery-2026-12-23.md。

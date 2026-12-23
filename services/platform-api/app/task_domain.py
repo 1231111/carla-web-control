@@ -221,6 +221,8 @@ def _task_view(task: dict) -> dict:
     binding_status = ("bound" if dynamics_binding else
                       "formal-unbound-blocked" if formal else "legacy-unbound")
     frozen = task.get("frozenInputs")
+    if isinstance(frozen,dict) and frozen.get('pendingAuthoringAssets',{}).get('executable') is False:
+        binding_status,binding_error='formal-unbound-blocked','engine_blueprint_missing：任务含尚未映射的建模候选'
     if isinstance(frozen, dict) and frozen.get("authoringPlan") is not None:
         try:
             from .authoring_execution import verify_plan
@@ -337,7 +339,13 @@ def _freeze_task_inputs(task, execution_config=None):
         if is_authoring(version.get("snapshot")):
             binding = {"scenarioId": scene["id"], "versionId": version["id"], "snapshot": copy.deepcopy(version["snapshot"]),
                        "snapshotHash": content_hash(version["snapshot"])}
-            result["authoringPlan"] = _ext("_freeze_authoring_plan")(binding)
+            if (task.get('modelingCandidateBinding') or {}).get('executable') is False:
+                if task.get('status')!='draft' or task.get('runIds') or task.get('runSnapshotHashes'):
+                    raise ValueError('旧任务不可重写候选建模冻结')
+                from .modeling_binding import freeze_candidates
+                result['pendingAuthoringAssets']=freeze_candidates(binding,_ext('_actor_asset_registry'))
+            else:
+                result["authoringPlan"] = _ext("_freeze_authoring_plan")(binding)
     return result
 
 
@@ -348,6 +356,8 @@ def _task_run_config(cfg):
     task = _ext("test_tasks").get(cfg["taskId"])
     if not task:
         raise HTTPException(404, "test task not found")
+    if (task.get('frozenInputs') or {}).get('pendingAuthoringAssets',{}).get('executable') is False:
+        raise HTTPException(409,'engine_blueprint_missing：任务含尚未映射的建模候选，只能编辑和核对，禁止创建正式Run')
     requested = copy.deepcopy(task.get("executionConfig") or {})
     try:
         scene, version = _resolve_scenario_version(task["scenarioVersionId"])

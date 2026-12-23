@@ -1,7 +1,7 @@
 """Modeling workbench domain: drafts, parametric specs, Blender jobs, publish.
 
-Storage is a local file store (SCENE_EDITOR_MODELING_HOME). Published model
-versions are immutable directories with a manifest and asset package.
+Storage is a candidate file store (SCENE_EDITOR_MODELING_HOME). Authoritative
+publication belongs exclusively to the platform ActorAsset registry.
 CARLA/UE import is not implemented here and is reported as blocked, never faked.
 """
 from __future__ import annotations
@@ -17,6 +17,7 @@ import threading
 import time
 import uuid
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
 
 from .modeling_ai import AiError, validate_ai_spec
@@ -31,7 +32,6 @@ CONTRACT = "aw-hil.modeling/1"
 ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,63}$")
 USER_RE = re.compile(r"^[A-Za-z0-9_.@-]{1,64}$")
 _LOCK = threading.RLock()
-_JOB_SLOT = threading.BoundedSemaphore(1)
 
 # param: (label, unit, min, max, default, step)
 PARAM_SPECS: dict[str, dict[str, tuple]] = {
@@ -70,14 +70,16 @@ TYPE_LABELS = {"person": "行人", "vehicle": "车辆", "traffic-light": "交通
                "building": "建筑", "obstacle": "障碍物"}
 COLOR_TYPES = {"person", "vehicle", "building", "obstacle"}
 STATUSES = ("draft", "editing", "submitted", "validating", "validation_failed",
-            "ready_for_review", "approved", "rejected", "published",
+            "ready_for_review", "approved", "rejected", "publishing", "published",
             "importing", "engine_verified", "import_failed")
 
 
 class ModelingError(Exception):
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str, *, cleanup_confirmed=True, outcome_unknown=False):
         super().__init__(message)
         self.status = status
+        self.cleanup_confirmed = cleanup_confirmed
+        self.outcome_unknown = outcome_unknown
 
 
 def store_root() -> Path:
@@ -100,10 +102,33 @@ def _sha(path: Path) -> str:
 
 
 def _atomic_json(path: Path, data: dict) -> None:
+    with _LOCK:
+        _write_json(path, data)
+
+
+def _write_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-    tmp.replace(path)
+    tmp = path.with_name(path.name + '.' + uuid.uuid4().hex + '.tmp')
+    try:
+        with tmp.open('w', encoding='utf-8') as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2, allow_nan=False)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def canonical_sha(value) -> str:
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
+                                    separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+
+
+def require_revision(draft, expected):
+    if type(expected) is not int:
+        raise ModelingError(428, '必须携带 expectedRevision，不能无条件覆盖草稿')
+    if draft['revision'] != expected:
+        raise ModelingError(409, '草稿修订冲突，原内容保留，请重新读回')
 
 
 def default_params(kind: str) -> dict:
@@ -162,12 +187,22 @@ class ModelingStore:
     def __init__(self, root: Path | None = None):
         self.root = root or store_root()
 
+    @contextmanager
+    def transaction(self):
+        # Deployment admits one writer process (same as the platform JSON store).
+        # Keep load/check/mutate/save in one critical section, never across await.
+        with _LOCK:
+            yield
+
+    def invalidate(self, draft):
+        draft.update(validation=None, review=None, generated=None)
+
     def draft_dir(self, draft_id: str) -> Path:
         if not ID_RE.fullmatch(draft_id or ""):
             raise ModelingError(422, "草稿编号无效")
         return self.root / "drafts" / draft_id
 
-    def create_draft(self, *, name: str, kind: str, route: str, params, author: str, dynamics=None, ai_spec=None) -> dict:
+    def create_draft(self, *, name: str, kind: str, route: str, params, author: str, dynamics=None, ai_spec=None, creation_request=None) -> dict:
         if kind not in PARAM_SPECS:
             raise ModelingError(422, "模型类型无效")
         if route not in ("blender", "parametric", "ai"):
@@ -205,16 +240,18 @@ class ModelingStore:
                                  else "parametric"),
             "referenceGuideUsed": False,
             "aiSpec": checked_ai_spec, "aiPlan": [], "sourceInfo": None,
+            "creationRequestId": creation_request,
         }
         with _LOCK:
             _atomic_json(self.draft_dir(draft_id) / "draft.json", draft)
         return self.public(draft)
 
     def load(self, draft_id: str) -> dict:
-        path = self.draft_dir(draft_id) / "draft.json"
-        if not path.is_file():
-            raise ModelingError(404, "建模草稿不存在")
-        return json.loads(path.read_text(encoding="utf-8"))
+        with self.transaction():
+            path = self.draft_dir(draft_id) / "draft.json"
+            if not path.is_file():
+                raise ModelingError(404, "建模草稿不存在")
+            return json.loads(path.read_text(encoding="utf-8"))
 
     def save(self, draft: dict) -> dict:
         draft["updatedAt"] = _now()
@@ -223,6 +260,10 @@ class ModelingStore:
         return self.public(draft)
 
     def list_drafts(self) -> list[dict]:
+        with self.transaction():
+            return self._list_drafts()
+
+    def _list_drafts(self) -> list[dict]:
         base = self.root / "drafts"
         rows = []
         if base.is_dir():
@@ -246,12 +287,17 @@ class ModelingStore:
         row["sourceBlendBytes"] = blend.stat().st_size if blend.is_file() else 0
         return row
 
-    def update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None) -> dict:
+    def update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None, operation_key=None) -> dict:
+        with self.transaction():
+            return self._update_draft(draft_id, name=name, params=params,
+                                      expected_revision=expected_revision,
+                                      dynamics=dynamics, ai_spec=ai_spec, operation_key=operation_key)
+
+    def _update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None, operation_key=None) -> dict:
         draft = self.load(draft_id)
-        if draft["status"] in ("published", "approved", "ready_for_review", "validating", "submitted"):
+        if draft["status"] in ("published", "publishing", "approved", "ready_for_review", "validating", "submitted"):
             raise ModelingError(409, f"状态 {draft['status']} 的草稿不可直接修改，请先退回或新建变体")
-        if expected_revision is not None and expected_revision != draft["revision"]:
-            raise ModelingError(409, "草稿已被他人修改（版本冲突），请刷新后重试")
+        require_revision(draft, expected_revision)
         if name is not None:
             name = str(name).strip()
             if not name or len(name) > 80:
@@ -278,15 +324,16 @@ class ModelingStore:
         draft["params"] = next_params
         draft["status"] = "editing"
         draft["revision"] += 1
-        draft["validation"] = None
+        self.invalidate(draft)
+        draft['lastOperation'] = {'action': 'update', 'operationId': operation_key}
         return self.save(draft)
 
-    def duplicate(self, draft_id: str, author: str) -> dict:
+    def duplicate(self, draft_id: str, author: str, creation_request=None) -> dict:
         source = self.load(draft_id)
         return self.create_draft(name=source["name"] + " 变体", kind=source["type"],
                                  route=source["route"], params=source["params"], author=author,
                                  dynamics=source.get("dynamics"),
-                                 ai_spec=source.get("aiSpec"))
+                                 ai_spec=source.get("aiSpec"), creation_request=creation_request)
 
 
 def blender_executable() -> Path:
@@ -314,35 +361,55 @@ def blender_version(executable: Path) -> str:
 
 
 def run_blender_job(mode: str, draft: dict, store: ModelingStore, extra: dict | None = None) -> dict:
+    """Use the existing bounded process-tree owner and shared Blender quota."""
+    import asyncio
+    from .blender_pipeline import _SLOT, LOCKED_EXECUTABLE_SHA256, LOCKED_VERSION, _environment
+    from .tool_process import run_process
     executable = blender_executable()
-    version = blender_version(executable)
-    draft_dir = store.draft_dir(draft["id"])
-    out_dir = draft_dir / "build"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    job = {"type": draft["type"], "name": draft["name"], "params": draft["params"],
-           "blendPath": str(draft_dir / "source.blend"), "outDir": str(out_dir),
-           "aiSpec": draft.get("aiSpec"), "sourceInfo": draft.get("sourceInfo")}
-    if extra:
-        job.update(extra)
-    job_path = draft_dir / "job.json"
-    _atomic_json(job_path, job)
-    if not _JOB_SLOT.acquire(blocking=False):
-        raise ModelingError(503, "建模作业槽繁忙，请稍后重试")
+    if _sha(executable) != LOCKED_EXECUTABLE_SHA256:
+        raise ModelingError(501, 'Blender executable differs from the approved 4.5.18 LTS lock')
+    if not BLENDER_SCRIPT.is_file():
+        raise ModelingError(501, 'Modeling Blender script is missing from this installation')
+    if not _SLOT.acquire(blocking=False):
+        raise ModelingError(503, 'Blender execution slot busy or cleanup unconfirmed')
+    cleanup = True
     try:
-        done = subprocess.run(
-            [str(executable), "-b", "--python", str(BLENDER_SCRIPT), "--", mode, str(job_path)],
-            capture_output=True, text=True, timeout=300)
-    except subprocess.TimeoutExpired as exc:
-        raise ModelingError(504, "Blender 作业超时，未确认导出") from exc
+        draft_dir = store.draft_dir(draft['id'])
+        out_dir = draft_dir / 'build'
+        out_dir.mkdir(parents=True, exist_ok=True)
+        details = dict(extra or {})
+        cancelled = details.pop('_cancel', None)
+        job = {'type': draft['type'], 'name': draft['name'], 'params': draft['params'],
+               'blendPath': str(draft_dir / 'source.blend'), 'outDir': str(out_dir),
+               'aiSpec': draft.get('aiSpec'), 'sourceInfo': draft.get('sourceInfo'), **details}
+        job_path = draft_dir / 'job.json'
+        _atomic_json(job_path, job)
+        cleanup = False
+        process = asyncio.run(run_process(
+            [str(executable), '-b', '--factory-startup', '--disable-autoexec', '--python', str(BLENDER_SCRIPT), '--', mode, str(job_path)],
+            cwd=draft_dir, timeout=300, max_output=256 * 1024,
+            cancel_event=cancelled, env=_environment()))
+        cleanup = process.get('cleanupConfirmed') is True
+        if not cleanup:
+            raise ModelingError(503, 'Blender process cleanup unconfirmed; execution remains locked', cleanup_confirmed=False)
+        if process.get('status') != 'ran' or process.get('exitCode') != 0:
+            raise ModelingError(504 if process.get('status') == 'timeout' else 422,
+                                'Blender generation failed: ' + str(process.get('detail') or process.get('stderr', ''))[-800:])
+        report_path = out_dir / 'report.json'
+        if not report_path.is_file() or report_path.stat().st_size > 4 * 1024 * 1024:
+            raise ModelingError(422, 'Blender did not produce a bounded report')
+        report = json.loads(report_path.read_text(encoding='utf-8'))
+        report['probedVersion'] = 'Blender ' + LOCKED_VERSION
+        report['process'] = {k: process.get(k) for k in ('status', 'exitCode', 'cleanupConfirmed', 'durationMs')}
+        _atomic_json(report_path, report)
+        return report
+    except Exception as exc:
+        if not cleanup and not isinstance(exc, ModelingError):
+            raise ModelingError(503, 'Blender process cleanup unconfirmed; execution remains locked', cleanup_confirmed=False) from exc
+        raise
     finally:
-        _JOB_SLOT.release()
-    report_path = out_dir / "report.json"
-    if done.returncode != 0 or not report_path.is_file():
-        tail = (done.stderr or done.stdout or "")[-2000:]
-        raise ModelingError(500, f"Blender {mode} 作业失败：{tail.strip()[-500:]}")
-    report = json.loads(report_path.read_text(encoding="utf-8"))
-    report["probedVersion"] = version
-    return report
+        if cleanup:
+            _SLOT.release()
 
 
 def validate_report(draft: dict, report: dict) -> dict:
@@ -351,6 +418,7 @@ def validate_report(draft: dict, report: dict) -> dict:
     def check(name, passed, detail):
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
+    check("导出文件重开回读", report.get("exportReadback", {}).get("passed") is True, "GLB/FBX independent import")
     kind, params = draft["type"], draft["params"]
     check("网格存在", report.get("meshCount", 0) > 0, f"meshCount={report.get('meshCount')}")
     dims = report.get("dimensions") or [0, 0, 0]
@@ -412,114 +480,118 @@ def validate_report(draft: dict, report: dict) -> dict:
     return {"passed": passed, "checks": checks, "report": report, "validatedAt": _now()}
 
 
+def delivery_files(store, draft):
+    root = store.draft_dir(draft['id'])
+    files = {'source.blend': root / 'source.blend', 'model.glb': root / 'build/model.glb',
+             'model.fbx': root / 'build/model.fbx', 'report.json': root / 'build/report.json',
+             'parametric.json': root / 'parametric.json', 'validation.json': root / 'validation.json'}
+    if draft['type'] == 'vehicle':
+        files['dynamics.json'] = root / 'dynamics.json'
+    if (draft.get('sourceInfo') or {}).get('provider') in ('meshy', 'tripo'):
+        files['external-source.glb'] = root / 'external/model.glb'
+    return files
+
+
 def build_package(store: ModelingStore, draft: dict, validation: dict) -> Path:
-    draft_dir = store.draft_dir(draft["id"])
-    build = draft_dir / "build"
-    dynamics_snapshot = None
-    if draft["type"] == "vehicle":
-        try:
-            dynamics_snapshot = build_snapshot(
-                model_id=draft["modelId"], version=draft.get("publishedVersion"),
-                geometry=draft["params"], dynamics=draft.get("dynamics"), frozen_at=_now())
-        except DynamicsConfigError as exc:
-            raise ModelingError(422, str(exc)) from exc
-    manifest = {
-        "contract": CONTRACT, "modelId": draft["modelId"], "draftId": draft["id"],
-        "name": draft["name"], "type": draft["type"], "sourceRoute": draft["route"],
-        "blenderStartMode": draft.get("blenderStartMode"),
-        "referenceGuideUsed": bool(draft.get("referenceGuideUsed")),
-        "params": draft["params"], "author": draft["author"], "createdAt": _now(),
-        "aiSpec": draft.get("aiSpec"), "aiPlan": draft.get("aiPlan") or [],
-        "sourceInfo": draft.get("sourceInfo"),
-        "license": "user-authored", "units": "meter", "forwardAxis": "+X", "upAxis": "+Z",
-        "dimensions": validation["report"].get("dimensions"),
-        "bounds": validation["report"].get("bounds"),
-        "parts": validation["report"].get("parts"), "bones": validation["report"].get("bones"),
-        "animations": validation["report"].get("animations"),
-        "materials": validation["report"].get("materials"),
-        "collision": validation["report"].get("collision"),
-        "dynamicsSnapshot": dynamics_snapshot,
-        "dynamicsBinding": ({"schemaVersion": "aw-hil.model-dynamics-binding/1",
-                             "modelId": draft["modelId"],
-                             "version": draft.get("publishedVersion"),
-                             "snapshotSha256": dynamics_snapshot["sha256"],
-                             "effectiveness": "configured_not_applied",
-                             "engineVerified": False}
-                            if dynamics_snapshot else None),
-        "trafficLightBinding": ({"lamps": ["red", "yellow", "green"]}
-                                if draft["type"] == "traffic-light" else None),
-        "engineBlueprintId": None, "engineVerified": False, "productionAccepted": False,
-        "blenderVersion": validation["report"].get("probedVersion"),
-        "hashes": {},
-    }
-    files = {"source.blend": draft_dir / "source.blend", "model.glb": build / "model.glb",
-             "model.fbx": build / "model.fbx", "report.json": build / "report.json",
-             "external-source.glb": draft_dir / "external" / "model.glb"}
-    for arcname, path in files.items():
-        if path.is_file():
-            manifest["hashes"][arcname] = _sha(path)
-    _atomic_json(draft_dir / "manifest.json", manifest)
-    _atomic_json(draft_dir / "parametric.json",
-                 {"type": draft["type"], "params": draft["params"], "route": draft["route"],
-                  "aiSpec": draft.get("aiSpec"), "aiPlan": draft.get("aiPlan") or [],
-                  "sourceInfo": draft.get("sourceInfo")})
-    _atomic_json(draft_dir / "validation.json", validation)
-    if dynamics_snapshot:
-        _atomic_json(draft_dir / "dynamics.json", dynamics_snapshot)
-    package = draft_dir / "package.zip"
-    with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
-        for arcname in ("manifest.json", "parametric.json", "validation.json",
-                        *(("dynamics.json",) if dynamics_snapshot else ())):
-            archive.write(draft_dir / arcname, arcname)
-        for arcname, path in files.items():
-            if path.is_file():
-                archive.write(path, arcname)
-    manifest["packageSha256"] = _sha(package)
-    _atomic_json(draft_dir / "manifest.json", manifest)
+    """Build once from a frozen job. Review and publish never repackage it."""
+    root = store.draft_dir(draft['id'])
+    if validation.get('passed') is not True:
+        raise ModelingError(409, 'Validation did not pass')
+    required = ('source.blend', 'build/model.glb', 'build/model.fbx', 'build/report.json')
+    for name in required:
+        path = root / name
+        if not path.is_file() or path.is_symlink() or path.stat().st_size == 0:
+            raise ModelingError(409, 'Required delivery member missing: ' + name)
+    if draft.get('sourceSha256') != _sha(root / 'source.blend'):
+        raise ModelingError(409, 'Source changed after validation; approval invalidated')
+    if validation['report'].get('exportReadback', {}).get('passed') is not True:
+        raise ModelingError(409, 'GLB/FBX export readback did not pass')
+    source = draft.get('sourceInfo') or {}
+    external = source.get('provider') in ('meshy', 'tripo')
+    license_info = draft.get('license') or {
+        'id': 'unverified-provider-license' if external else 'user-authored',
+        'source': source.get('licenseNote') or ('Author declaration: ' + draft['author']),
+        'verified': not external}
+    snapshot = None
+    if draft['type'] == 'vehicle':
+        snapshot = build_snapshot(model_id=draft['modelId'], version=1,
+                                  geometry=draft['params'], dynamics=draft.get('dynamics'), frozen_at=_now())
+        _atomic_json(root / 'dynamics.json', snapshot)
+    _atomic_json(root / 'parametric.json',
+                 {key: draft.get(key) for key in ('type', 'params', 'route', 'aiSpec', 'aiPlan', 'sourceInfo', 'dynamics')})
+    _atomic_json(root / 'validation.json', validation)
+    report = validation['report']
+    manifest = {'contract': CONTRACT, 'modelId': draft['modelId'], 'draftId': draft['id'], 'version': 1,
+                'name': draft['name'], 'type': draft['type'], 'sourceRoute': draft['route'],
+                'author': draft['author'], 'createdAt': _now(), 'params': draft['params'],
+                'aiSpec': draft.get('aiSpec'), 'aiPlan': draft.get('aiPlan') or [], 'sourceInfo': source,
+                'license': license_info, 'units': 'meter', 'forwardAxis': '+X', 'upAxis': '+Z',
+                'blenderVersion': report.get('probedVersion'),
+                'dynamicsSnapshot': snapshot,
+                'dynamicsBinding': ({'schemaVersion': 'aw-hil.model-dynamics-binding/1',
+                                     'modelId': draft['modelId'], 'version': 1,
+                                     'snapshotSha256': snapshot['sha256'],
+                                     'effectiveness': 'configured_not_applied', 'engineVerified': False} if snapshot else None),
+                'engineBlueprintId': None, 'engineVerified': False, 'productionAccepted': False,
+                **{key: report.get(key) for key in ('dimensions', 'bounds', 'parts', 'bones', 'animations', 'materials', 'collision', 'collisionBounds', 'collisionGeometry', 'sourceAxes')},
+                'inputIdentity': draft.get('inputIdentity')}
+    files = delivery_files(store, draft)
+    manifest['hashes'] = {name: _sha(path) for name, path in files.items()}
+    _atomic_json(root / 'manifest.json', manifest)
+    files['manifest.json'] = root / 'manifest.json'
+    package = root / 'package.zip'
+    temp = root / ('package-' + uuid.uuid4().hex + '.tmp')
+    try:
+        with zipfile.ZipFile(temp, 'w', zipfile.ZIP_DEFLATED) as archive:
+            for name, path in sorted(files.items()):
+                archive.write(path, name)
+        temp.replace(package)
+    finally:
+        temp.unlink(missing_ok=True)
+    receipt = {'files': {name: _sha(path) for name, path in files.items()},
+               'packageSha256': _sha(package), 'inputIdentity': draft.get('inputIdentity')}
+    receipt['deliverySha256'] = canonical_sha(receipt)
+    _atomic_json(root / 'delivery.json', receipt)
     return package
 
 
+def verify_delivery(store, draft):
+    root = store.draft_dir(draft['id'])
+    try:
+        receipt = json.loads((root / 'delivery.json').read_text(encoding='utf-8'))
+        claimed = receipt.pop('deliverySha256')
+        if canonical_sha(receipt) != claimed:
+            raise ValueError('delivery receipt digest')
+        receipt['deliverySha256'] = claimed
+        files = delivery_files(store, draft)
+        files['manifest.json'] = root / 'manifest.json'
+        if set(files) != set(receipt['files']):
+            raise ValueError('required member set')
+        for name, path in files.items():
+            if path.is_symlink() or not path.is_file() or _sha(path) != receipt['files'][name]:
+                raise ValueError('changed member: ' + name)
+        if _sha(root / 'source.blend') != draft['sourceSha256']:
+            raise ValueError('source changed')
+        package = root / 'package.zip'
+        if _sha(package) != receipt['packageSha256']:
+            raise ValueError('package digest')
+        with zipfile.ZipFile(package) as archive:
+            if len(archive.namelist()) != len(files) or set(archive.namelist()) != set(files):
+                raise ValueError('package members')
+            for name in files:
+                if hashlib.sha256(archive.read(name)).hexdigest() != receipt['files'][name]:
+                    raise ValueError('package member digest: ' + name)
+        return receipt
+    except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
+        raise ModelingError(409, 'Delivery changed or incomplete; regenerate and review: ' + str(exc)) from exc
+
+
 def finalize_published_package(store: ModelingStore, draft: dict, version: int, target: Path) -> dict:
-    """Freeze exact model version into manifest/dynamics snapshot and package."""
-    draft_dir = store.draft_dir(draft["id"])
-    manifest = json.loads((draft_dir / "manifest.json").read_text(encoding="utf-8"))
-    manifest.update({"version": version, "publishedAt": _now(),
-                     "aiSpec": draft.get("aiSpec"), "aiPlan": draft.get("aiPlan") or [],
-                     "sourceInfo": draft.get("sourceInfo")})
-    if draft["type"] == "vehicle":
-        previous = manifest.get("dynamicsSnapshot") or {}
-        try:
-            snapshot = build_snapshot(
-                model_id=draft["modelId"], version=version, geometry=draft["params"],
-                dynamics=draft.get("dynamics"), frozen_at=previous.get("frozenAt") or _now())
-        except DynamicsConfigError as exc:
-            raise ModelingError(422, str(exc)) from exc
-        manifest["dynamicsSnapshot"] = snapshot
-        manifest["dynamicsBinding"] = {
-            "schemaVersion": "aw-hil.model-dynamics-binding/1",
-            "modelId": draft["modelId"], "version": version,
-            "snapshotSha256": snapshot["sha256"],
-            "effectiveness": "configured_not_applied", "engineVerified": False}
-        _atomic_json(draft_dir / "dynamics.json", snapshot)
-    _atomic_json(draft_dir / "manifest.json", manifest)
-    package = draft_dir / "package.zip"
-    with zipfile.ZipFile(package, "w", zipfile.ZIP_DEFLATED) as archive:
-        for arcname in ("manifest.json", "parametric.json", "validation.json",
-                        *(("dynamics.json",) if draft["type"] == "vehicle" else ())):
-            archive.write(draft_dir / arcname, arcname)
-        for arcname, path in {
-                "source.blend": draft_dir / "source.blend",
-                "model.glb": draft_dir / "build/model.glb",
-                "model.fbx": draft_dir / "build/model.fbx",
-                "report.json": draft_dir / "build/report.json",
-                "external-source.glb": draft_dir / "external/model.glb"}.items():
-            if path.is_file():
-                archive.write(path, arcname)
-    manifest["packageSha256"] = _sha(package)
-    _atomic_json(draft_dir / "manifest.json", manifest)
-    target.mkdir(parents=True)
-    _atomic_json(target / "manifest.json", manifest)
-    (target / "package.zip").write_bytes(package.read_bytes())
-    if draft["type"] == "vehicle":
-        (target / "dynamics.json").write_bytes((draft_dir / "dynamics.json").read_bytes())
-    return manifest
+    """Compatibility staging helper; NOT an authoritative asset publication."""
+    receipt = verify_delivery(store, draft)
+    if (draft.get('review') or {}).get('deliverySha256') != receipt['deliverySha256']:
+        raise ModelingError(409, 'Approval does not identify this exact delivery')
+    manifest = json.loads((store.draft_dir(draft['id']) / 'manifest.json').read_text(encoding='utf-8'))
+    if manifest['version'] != version:
+        raise ModelingError(409, 'Reviewed version cannot be changed during publication')
+    raise ModelingError(409, 'Local publication disabled; use authoritative platform registration')

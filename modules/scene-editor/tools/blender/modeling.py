@@ -56,7 +56,11 @@ def move(obj, col):
 def material(name, color, metallic=0.0, roughness=0.6, emission=None):
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
-    bsdf = mat.node_tree.nodes['Principled BSDF']
+    # Default node display names follow Blender's UI language. Node RNA type is
+    # stable across zh_CN/en_US preferences and user-renamed shader nodes.
+    bsdf = next((node for node in mat.node_tree.nodes if node.type == 'BSDF_PRINCIPLED'), None)
+    if bsdf is None:
+        raise ValueError('材质缺少 Principled BSDF 着色节点')
     bsdf.inputs['Base Color'].default_value = (*color, 1)
     bsdf.inputs['Metallic'].default_value = metallic
     bsdf.inputs['Roughness'].default_value = roughness
@@ -928,6 +932,20 @@ def report(kind, params=None):
     materials = sorted({m.name for o in meshes for m in o.data.materials if m})
     collision = [o.name for o in bpy.data.objects
                  if o.name.startswith('collision') and not o.get('awhil_reference_guide')]
+    collision_points = []
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+    for obj in meshes:
+        if obj.name not in collision:
+            continue
+        evaluated = obj.evaluated_get(depsgraph)
+        mesh = evaluated.to_mesh()
+        try:
+            collision_points.extend(tuple(evaluated.matrix_world @ vertex.co) for vertex in mesh.vertices)
+        finally:
+            evaluated.to_mesh_clear()
+    collision_bounds = ({'min': [min(p[i] for p in collision_points) for i in range(3)],
+                         'max': [max(p[i] for p in collision_points) for i in range(3)]}
+                        if collision_points else None)
     has_mesh = bool(meshes)
     return {
         'type': kind, 'blenderVersion': bpy.app.version_string,
@@ -939,6 +957,10 @@ def report(kind, params=None):
         'meshCount': len(meshes), 'parts': sorted(o.name for o in meshes),
         'empties': sorted(empties), 'bones': bones, 'animations': actions,
         'materials': materials, 'collision': collision,
+        'collisionBounds': collision_bounds,
+        'collisionGeometry': 'box-envelope of named collision meshes',
+        'units': 'meter', 'sourceAxes': {'forward': '+X', 'up': '+Z'},
+        'coordinateFrame': {'units': 'meter', 'forwardAxis': '+X', 'upAxis': '+Z', 'space': 'model-world'},
         'bounds': {'min': mins, 'max': maxs} if has_mesh else None,
         'dimensions': [maxs[i] - mins[i] for i in range(3)] if has_mesh else None,
         'vertexCount': sum(len(o.data.vertices) for o in meshes),
@@ -962,8 +984,85 @@ def export_all(out_dir):
     bpy.ops.export_scene.gltf(filepath=glb, export_format='GLB', export_apply=True,
                               use_selection=True)
     bpy.ops.export_scene.fbx(filepath=fbx, use_selection=True, apply_unit_scale=True,
-                             bake_anim=True, add_leaf_bones=False)
+                              bake_anim=True, add_leaf_bones=False,
+                              path_mode='COPY', embed_textures=True)
     return glb, fbx
+
+def readback_export(path, format_name, kind, params, expected):
+    """Reopen the delivered file in an empty Blender scene, never the source scene.
+
+    This verifies serialization, not UE import or physical fidelity. Source .blend
+    was saved before export and is never overwritten by these disposable scenes.
+    """
+    checks = []
+
+    def check(name, passed, detail):
+        checks.append({'name': name, 'passed': bool(passed), 'detail': detail})
+
+    try:
+        if not os.path.isfile(path) or os.path.getsize(path) < 20:
+            raise ValueError('导出文件缺失或为空')
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        if format_name == 'glb':
+            imported = bpy.ops.import_scene.gltf(filepath=path)
+            # Blender's glTF importer creates an Icosphere custom bone display
+            # in glTF_not_exported. It is absent from the delivered GLB nodes.
+            shapes = {bone.custom_shape for obj in bpy.data.objects if obj.type == 'ARMATURE'
+                      for bone in obj.pose.bones if bone.custom_shape is not None}
+            for shape in shapes:
+                bpy.data.objects.remove(shape, do_unlink=True)
+        elif format_name == 'fbx':
+            imported = bpy.ops.import_scene.fbx(filepath=path)
+        else:
+            raise ValueError('不支持的复读格式')
+        check('独立文件重新导入', imported == {'FINISHED'}, format_name)
+        bpy.context.scene.frame_set(1)
+        actual = report(kind, params)
+        check('实际网格存在', actual['meshCount'] > 0, f"meshCount={actual['meshCount']}")
+        dims, original = actual['dimensions'] or [], expected.get('dimensions') or []
+        check('导出尺寸保持', len(dims) == len(original) == 3 and
+              all(math.isfinite(a) and abs(a - b) <= max(0.02, abs(b) * 0.01)
+                  for a, b in zip(dims, original)), f'expected={original} actual={dims}')
+        check('导出材质保留', bool(actual['materials']), str(actual['materials']))
+        check('导出碰撞部件保留', set(expected.get('collision') or []) <= set(actual['collision']),
+              str(actual['collision']))
+        if kind == 'vehicle':
+            wheels = {p for p in expected.get('parts', []) if p.startswith('wheel_')}
+            check('导出四轮保留', len(wheels) >= 4 and wheels <= set(actual['parts']),
+                  str(sorted(wheels & set(actual['parts']))))
+            positions = actual['wheelPositions']
+            before = expected.get('wheelPositions') or {}
+            check('导出轮位保持', len(before) == 4 and before.keys() <= positions.keys() and
+                  all(abs(a - b) <= 0.02 for key in before
+                      for a, b in zip(positions.get(key, []), before[key])),
+                  f'expected={before} actual={positions}')
+        if kind == 'person':
+            bones = set(expected.get('bones') or [])
+            check('导出骨骼保留', bool(bones) and bones <= set(actual['bones']),
+                  f"missing={sorted(bones - set(actual['bones']))}")
+            check('导出动画保留', bool(actual['animations']) if expected.get('animations') else True,
+                  str(actual['animations']))
+            skinned = [o.name for o in bpy.data.objects if o.type == 'MESH'
+                       and any(m.type == 'ARMATURE' and m.object for m in o.modifiers)]
+            check('导出蒙皮存在', bool(skinned), str(skinned))
+        if kind == 'traffic-light':
+            lamps = {p for p in expected.get('parts', []) if p.startswith('lamp_')}
+            check('导出灯面保留', len(lamps) >= 3 and lamps <= set(actual['parts']), str(sorted(lamps)))
+        missing_images = [im.name for im in bpy.data.images if im.source == 'FILE'
+                          and not im.packed_file and not os.path.isfile(bpy.path.abspath(im.filepath))]
+        check('导出纹理可读', not missing_images, f'missing={missing_images}')
+        return {'passed': all(c['passed'] for c in checks), 'checks': checks,
+                'bytes': os.path.getsize(path), 'report': actual}
+    except Exception as exc:
+        check('独立文件重新导入', False, f'{format_name}: {type(exc).__name__}')
+        return {'passed': False, 'checks': checks}
+
+
+def readback_exports(glb, fbx, kind, params, expected):
+    formats = {name: readback_export(path, name, kind, params, expected)
+               for name, path in (('glb', glb), ('fbx', fbx))}
+    return {'passed': all(row['passed'] for row in formats.values()), 'formats': formats,
+            'engineVerified': False, 'productionAccepted': False}
 
 def main():
     mode, data = job()
@@ -1014,8 +1113,11 @@ def main():
     if mode in ('parametric', 'ai', 'external', 'inspect') and result['meshCount']:
         glb, fbx = export_all(out_dir)
         result['exports'] = {'glb': os.path.basename(glb), 'fbx': os.path.basename(fbx)}
+        result['exportReadback'] = readback_exports(glb, fbx, kind, params, result)
     with open(os.path.join(out_dir, 'report.json'), 'w', encoding='utf-8') as f:
         json.dump(result, f, ensure_ascii=False, indent=2)
+    if result.get('exportReadback', {}).get('passed') is False:
+        raise RuntimeError('导出文件独立复读失败，未确认交付资产有效；见 report.json')
     print('AWHIL_MODELING_OK', json.dumps({'meshCount': result['meshCount'], 'dimensions': result['dimensions']}))
 
 if __name__ == '__main__':

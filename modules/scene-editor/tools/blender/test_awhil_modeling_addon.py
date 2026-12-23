@@ -28,8 +28,8 @@ def load_addon(blend_path):
 class FakeResponse:
     def __init__(self, payload, status=200):
         self.status, self._raw = status, json.dumps(payload).encode()
-    def read(self):
-        return self._raw
+    def read(self, size=-1):
+        return self._raw if size < 0 else self._raw[:size]
     def __enter__(self):
         return self
     def __exit__(self, *exc):
@@ -119,18 +119,14 @@ class AddonUploadTest(unittest.TestCase):
         self.assertEqual(result, {'CANCELLED'})
         self.assertIn("未上传", reports[0][1])
 
-    def test_no_token_or_revision_headers_when_unset(self):
+    def test_missing_token_or_revision_refuses_unconditional_upload(self):
         def urlopen(request, timeout=None):
             self.requests.append(request)
             return FakeResponse({"code": 0, "data": {}})
         with mock.patch.dict(os.environ, {"AWHIL_MODELING_TOKEN": "", "AWHIL_MODELING_REVISION": ""}):
             result, _reports = self.run_operator(self.addon.AWHIL_OT_save, urlopen)
-        self.assertEqual(result, {'FINISHED'})
-        headers = {key.lower() for key, _value in self.requests[0].header_items()}
-        self.assertNotIn("authorization", headers)
-        self.assertNotIn("x-aw-token", headers)
-        self.assertNotIn("x-expected-revision", headers)
-        self.assertIn("x-asset-sha256", headers)
+        self.assertEqual(result, {'CANCELLED'})
+        self.assertEqual(self.requests, [])
 
 
 if __name__ == "__main__":

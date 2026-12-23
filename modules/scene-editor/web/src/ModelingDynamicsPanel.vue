@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   defaultVehicleDynamics, dynamicsFromReferenceProfile, dynamicsStatusLabel,
   formatDynamicsCurve, formatDynamicsList, parseDynamicsCurve, parseDynamicsList,
@@ -20,6 +20,8 @@ const profileKey = ref('')
 const profileError = ref('')
 const groups = ['车身与质心', '气动', '动力与传动', '转向', '轮胎', '制动', '悬架']
 let applyingExternal = false
+const controller = new AbortController()
+onBeforeUnmount(() => controller.abort())
 
 watch(() => props.modelValue, value => {
   const next = JSON.parse(JSON.stringify(value ?? defaultVehicleDynamics()))
@@ -29,12 +31,12 @@ watch(() => props.modelValue, value => {
   queueMicrotask(() => { applyingExternal = false })
 }, { deep: true })
 watch(config, () => {
-  if (!applyingExternal) emit('update:modelValue', JSON.parse(JSON.stringify(config)))
+  if (!applyingExternal && props.editable) emit('update:modelValue', JSON.parse(JSON.stringify(config)))
 }, { deep: true })
 
 onMounted(async () => {
-  try { profiles.value = await loadVehicleDynamics() }
-  catch (cause) { profileError.value = cause instanceof Error ? cause.message : '参考档案读取失败' }
+  try { const loaded = await loadVehicleDynamics(controller.signal); if (!controller.signal.aborted) profiles.value = loaded }
+  catch (cause) { if (!controller.signal.aborted) profileError.value = cause instanceof Error ? cause.message : '参考档案读取失败' }
 })
 
 const scalarFields = computed(() => props.specs.fields.filter(field => !field.perWheel))
@@ -60,7 +62,13 @@ function getPath(path: string): any {
   return config.params[path]
 }
 function hasPath(path: string) { return getPath(path) !== undefined }
+function pathEditable(path: string) {
+  const key = path.startsWith('centerOfMassM.') ? 'centerOfMassM' : path.replace(/^wheels\.(FL|FR|RL|RR)\./, 'wheels.')
+  const field = props.specs.fields.find(item => item.key === key)
+  return !!field && canEdit(field)
+}
 function setPath(path: string, value: any) {
+  if (!pathEditable(path)) return
   if (path.startsWith('centerOfMassM.')) {
     config.params.centerOfMassM ??= {}
     config.params.centerOfMassM[path.slice(-1)] = value
@@ -73,6 +81,7 @@ function setPath(path: string, value: any) {
   } else config.params[path] = value
 }
 function deletePath(path: string) {
+  if (!pathEditable(path)) return
   if (path.startsWith('centerOfMassM.')) {
     delete config.params.centerOfMassM?.[path.slice(-1)]
     if (!Object.keys(config.params.centerOfMassM ?? {}).length) delete config.params.centerOfMassM
@@ -85,6 +94,7 @@ function deletePath(path: string) {
   } else delete config.params[path]
 }
 function toggle(path: string, field: DynamicsFieldSpec, event: Event) {
+  if (!canEdit(field)) return
   if (!(event.target as HTMLInputElement).checked) { deletePath(path); return }
   setPath(path, field.kind === 'switch' ? false
     : field.kind === 'curve' || field.kind === 'ratios' ? []
@@ -95,10 +105,12 @@ function textValue(path: string, field: DynamicsFieldSpec) {
   return field.kind === 'curve' ? formatDynamicsCurve(getPath(path)) : formatDynamicsList(getPath(path))
 }
 function setText(path: string, field: DynamicsFieldSpec, event: Event) {
+  if (!canEdit(field)) return
   const text = (event.target as HTMLInputElement).value
   setPath(path, field.kind === 'curve' ? parseDynamicsCurve(text) : parseDynamicsList(text))
 }
 function importProfile() {
+  if (!props.editable) return
   const profile = profiles.value.find(row => `${row.resourceId}@${row.resourceVersion}` === profileKey.value)
   if (!profile) return
   Object.assign(config, dynamicsFromReferenceProfile(profile))
@@ -143,7 +155,7 @@ function importProfile() {
         <div v-for="path in paths(field)" :key="path" class="field">
           <label class="enable">
             <input type="checkbox" :checked="hasPath(path)"
-              :disabled="!canEdit(field) && !hasPath(path)" @change="toggle(path, field, $event)" />
+              :disabled="!canEdit(field)" @change="toggle(path, field, $event)" />
             {{ field.key === 'centerOfMassM' ? `${path.slice(-1).toUpperCase()} 轴` : '写入' }}
           </label>
           <select v-if="field.kind === 'switch'" :value="String(getPath(path) ?? false)"
@@ -157,7 +169,7 @@ function importProfile() {
             @change="setText(path, field, $event)" />
           <input v-else type="number" step="any" :value="getPath(path) ?? ''"
             :disabled="!canEdit(field) || !hasPath(path)"
-            @change="setPath(path, Number(($event.target as HTMLInputElement).value))" />
+            @change="setPath(path, ($event.target as HTMLInputElement).value.trim() === '' ? null : Number(($event.target as HTMLInputElement).value))" />
         </div>
       </div>
 
@@ -170,7 +182,7 @@ function importProfile() {
             <div class="field">
               <label class="enable">
                 <input type="checkbox" :checked="hasPath(`wheels.${position.key}.${field.key.slice(7)}`)"
-                  :disabled="!canEdit(field) && !hasPath(`wheels.${position.key}.${field.key.slice(7)}`)"
+                  :disabled="!canEdit(field)"
                   @change="toggle(`wheels.${position.key}.${field.key.slice(7)}`, field, $event)" />写入
               </label>
               <select v-if="field.kind === 'switch'"
@@ -182,7 +194,7 @@ function importProfile() {
               <input v-else type="number" step="any"
                 :value="getPath(`wheels.${position.key}.${field.key.slice(7)}`) ?? ''"
                 :disabled="!canEdit(field) || !hasPath(`wheels.${position.key}.${field.key.slice(7)}`)"
-                @change="setPath(`wheels.${position.key}.${field.key.slice(7)}`, Number(($event.target as HTMLInputElement).value))" />
+                @change="setPath(`wheels.${position.key}.${field.key.slice(7)}`, ($event.target as HTMLInputElement).value.trim() === '' ? null : Number(($event.target as HTMLInputElement).value))" />
             </div>
           </div>
         </details>

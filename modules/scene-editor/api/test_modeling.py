@@ -1,22 +1,29 @@
-"""Modeling workbench: parametric generation needs real Blender; skip honestly without it."""
+"""Isolated HTTP + real Blender. Identity is a protocol fixture, never a live platform.
+
+Cloud-provider acquisition is explicitly mocked in its own tests. These fixtures
+are not evidence for live Meshy/Tripo, human visual approval or CARLA acceptance.
+"""
 import hashlib
 import io
 import json
 import os
 import tempfile
+import time
 import unittest
+import uuid
 import zipfile
+from pathlib import Path
 from unittest import mock
 
-os.environ.setdefault("SCENE_EDITOR_MODELING_HOME", tempfile.mkdtemp(prefix="awhil-modeling-test-"))
-
+import httpx
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.main import app
-from app.modeling import ModelingError, blender_executable
+from app.modeling import ModelingError, ModelingStore, blender_executable, validate_report, verify_delivery
 from app.modeling_dynamics import DynamicsConfigError, build_snapshot, validate_dynamics
+from app.modeling_routes import create_modeling_router
 
-HEADERS = {"x-aw-user": "admin"}
+HEADERS = {"x-aw-user": "admin", "authorization": "Bearer " + "a" * 43}
 
 
 def blender_available():
@@ -29,7 +36,68 @@ def blender_available():
 
 class ModelingTests(unittest.TestCase):
     def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="awhil-modeling-http-")
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        patch = mock.patch.dict(os.environ, {"SCENE_EDITOR_MODELING_HOME": str(self.root)})
+        patch.start()
+        self.addCleanup(patch.stop)
+        self.store = ModelingStore(self.root)
+        def identity(request):
+            if request.url.path != "/api/v1/scene-editor/identity/verify":
+                return httpx.Response(503, json={"code": 503, "outcomeUnknown": False})
+            user = request.headers.get("x-aw-user")
+            return httpx.Response(200, json={"code": 0, "contract": "aw-hil.scene-editor-session/1",
+                "data": {"userId": user, "name": user, "role": "operator"}})
+        app = FastAPI()
+        app.include_router(create_modeling_router(15, "http://127.0.0.1:8000", httpx.MockTransport(identity)))
         self.client = TestClient(app)
+        self.addCleanup(self.client.close)
+
+    def post(self, url, *, headers=None, json=None):
+        headers = dict(headers or HEADERS)
+        if not any(key.lower() == "idempotency-key" for key in headers):
+            headers["Idempotency-Key"] = uuid.uuid4().hex
+        return self.client.post(url, headers=headers, json=json)
+
+    def submit(self, draft, *, key=None, success=True):
+        payload = {"expectedRevision": draft["revision"]}
+        if draft["route"] == "blender":
+            payload["sourceSha256"] = draft["sourceSha256"]
+        key = key or uuid.uuid4().hex
+        response = self.post(f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
+                             headers={**HEADERS, "Idempotency-Key": key}, json=payload)
+        self.assertEqual(response.status_code, 202, response.text)
+        job_id = response.json()["data"]["job"]["jobId"]
+        deadline = time.monotonic() + 90
+        while time.monotonic() < deadline:
+            response = self.client.get("/api/v1/scene-editor/modeling/jobs/" + job_id, headers=HEADERS)
+            self.assertEqual(response.status_code, 200, response.text)
+            job = response.json()["data"]
+            if job["status"] in ("SUCCEEDED", "FAILED", "CANCELLED"):
+                draft = self.client.get("/api/v1/scene-editor/modeling/drafts/" + draft["id"], headers=HEADERS).json()["data"]
+                self.assertEqual(draft["status"], "ready_for_review" if success else "validation_failed", job)
+                self.assertEqual(job["status"], "SUCCEEDED" if success else "FAILED", job)
+                return draft, key, payload
+            time.sleep(.05)
+        self.fail("Modeling generation did not reach a terminal state in 90 seconds")
+
+    def review(self, draft):
+        response = self.post(f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/review", headers=HEADERS,
+            json={"expectedRevision": draft["revision"], "deliverySha256": draft["generated"]["deliverySha256"],
+                  "decision": "approved", "note": "Automated integrity fixture, not human visual signoff"})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["data"]
+
+    def glb(self, draft):
+        return self.client.get(f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/model.glb?jobId={draft['generated']['jobId']}", headers=HEADERS)
+
+    def uploaded_existing(self, draft):
+        data = (self.store.draft_dir(draft["id"]) / "source.blend").read_bytes()
+        response = self.client.put(f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/source-blend", content=data,
+            headers={**HEADERS, "X-Expected-Revision": str(draft["revision"]), "X-Asset-Sha256": hashlib.sha256(data).hexdigest()})
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()["data"]
 
     def test_specs_and_auth(self):
         self.assertEqual(self.client.get("/api/v1/scene-editor/modeling/specs").status_code, 401)
@@ -43,7 +111,7 @@ class ModelingTests(unittest.TestCase):
         self.assertTrue(any(f["status"] == "needs-carla-source" for f in dynamics["readonlyFields"]))
 
     def test_param_range_rejected_not_clamped(self):
-        response = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        response = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "过高行人", "type": "person", "route": "parametric", "params": {"height": 3.0}})
         self.assertEqual(response.status_code, 422)
 
@@ -73,8 +141,8 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(len(snapshot["sha256"]), 64)
 
     @unittest.skipUnless(blender_available(), "Blender 未接入，车辆动力学全链未验证")
-    def test_vehicle_dynamics_frozen_into_published_package_and_bind(self):
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+    def test_vehicle_dynamics_frozen_into_reviewed_package_unpublished_bind_rejected(self):
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "动力学测试车", "type": "vehicle", "route": "parametric",
             "params": {"length": 4.7, "width": 1.86, "height": 1.48, "wheelbase": 2.8,
                        "track": 1.6, "wheelRadius": 0.33, "wheelWidth": 0.23},
@@ -88,97 +156,84 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(created.status_code, 201, created.text)
         draft = created.json()["data"]
         self.assertEqual(draft["dynamics"]["params"]["massKg"], 1800)
-        submitted = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-            headers={**HEADERS, "idempotency-key": "vehicle-dynamics-1"}, json={})
-        self.assertEqual(submitted.json()["data"]["status"], "ready_for_review",
-                         submitted.text)
-        self.client.post(f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/review",
-                         headers=HEADERS, json={"decision": "approved", "note": "测试签核"})
-        published = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/publish",
-            headers=HEADERS, json={}).json()["data"]
-        version = published["publishedVersion"]
-        bound = self.client.post(
-            f"/api/v1/scene-editor/modeling/published/{draft['modelId']}/v{version}/bind",
-            headers=HEADERS, json={"scenarioId": "scene-1", "taskId": "task-1"})
-        self.assertEqual(bound.status_code, 200, bound.text)
-        data = bound.json()["data"]
-        self.assertEqual(data["dynamicsSnapshot"]["modelId"], draft["modelId"])
-        self.assertEqual(data["dynamicsSnapshot"]["modelVersion"], version)
-        self.assertEqual(data["dynamicsSnapshot"]["params"]["massKg"], 1800)
-        self.assertEqual(data["dynamicsBinding"]["snapshotSha256"],
-                         data["dynamicsSnapshot"]["sha256"])
-        self.assertIsNone(data["formalDynamicsBinding"])
-        self.assertFalse(data["engineVerified"])
+        draft, _, _ = self.submit(draft, key="vehicle-dynamics-1")
+        url = f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/package"
+        before = self.client.get(url, headers=HEADERS)
+        self.assertEqual(before.status_code, 200, before.text)
+        draft = self.review(draft)
+        self.assertEqual(self.client.get(url, headers=HEADERS).content, before.content)
+        with zipfile.ZipFile(io.BytesIO(before.content)) as archive:
+            manifest = json.loads(archive.read("manifest.json"))
+            snapshot = json.loads(archive.read("dynamics.json"))
+        self.assertEqual(snapshot["modelId"], draft["modelId"])
+        self.assertEqual(snapshot["modelVersion"], 1)
+        self.assertEqual(snapshot["params"]["massKg"], 1800)
+        self.assertEqual(manifest["dynamicsBinding"]["snapshotSha256"], snapshot["sha256"])
+        self.assertEqual(manifest["dynamicsBinding"]["effectiveness"], "configured_not_applied")
+        self.assertFalse(manifest["engineVerified"])
+        bound = self.post(
+            f"/api/v1/scene-editor/modeling/published/{draft['modelId']}/v1/bind",
+            headers=HEADERS, json={"scenarioId": "scene-does-not-exist", "taskId": "task-does-not-exist"})
+        self.assertEqual(bound.status_code, 409, bound.text)
 
     @unittest.skipUnless(blender_available(), "Blender 未接入，参数化生成未验证")
     def test_parametric_person_full_loop(self):
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "参数化行人", "type": "person", "route": "parametric",
             "params": {"height": 1.8, "build": 1.1, "animation": "walk"}})
         self.assertEqual(created.status_code, 201, created.text)
         draft = created.json()["data"]
-        submitted = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-            headers={**HEADERS, "idempotency-key": "test-submit-1"}, json={})
-        self.assertEqual(submitted.status_code, 200, submitted.text)
-        data = submitted.json()["data"]
+        data, key, payload = self.submit(draft, key="test-submit-1")
         self.assertEqual(data["status"], "ready_for_review", data["validation"])
         self.assertTrue(data["validation"]["passed"])
         self.assertFalse(data["engineVerified"])
         # idempotent replay
-        replay = self.client.post(
+        replay = self.post(
             f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-            headers={**HEADERS, "idempotency-key": "test-submit-1"}, json={})
+            headers={**HEADERS, "idempotency-key": key}, json=payload)
+        self.assertEqual(replay.status_code, 202, replay.text)
         self.assertEqual(replay.json()["data"]["status"], "ready_for_review")
-        reviewed = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/review",
-            headers=HEADERS, json={"decision": "approved", "note": "测试签核"})
-        self.assertEqual(reviewed.json()["data"]["status"], "approved")
-        published = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/publish",
-            headers=HEADERS, json={})
-        self.assertEqual(published.json()["data"]["status"], "published")
-        version = published.json()["data"]["publishedVersion"]
-        bound = self.client.post(
-            f"/api/v1/scene-editor/modeling/published/{draft['modelId']}/v{version}/bind",
+        reviewed = self.review(data)
+        self.assertEqual(reviewed["status"], "approved")
+        work = ModelingStore(self.root / "jobs" / data["job"]["jobId"] / "work")
+        receipt = verify_delivery(work, work.load(data["id"]))
+        self.assertEqual(reviewed["review"]["deliverySha256"], receipt["deliverySha256"])
+        bound = self.post(
+            f"/api/v1/scene-editor/modeling/published/{draft['modelId']}/v1/bind",
             headers=HEADERS, json={"scenarioId": "scene-1"})
-        self.assertEqual(bound.status_code, 200, bound.text)
-        imported = self.client.post(
-            f"/api/v1/scene-editor/modeling/published/{draft['modelId']}/v{version}/import-carla",
+        self.assertEqual(bound.status_code, 409, bound.text)
+        imported = self.post(
+            f"/api/v1/scene-editor/modeling/published/{draft['modelId']}/v1/import-carla",
             headers=HEADERS, json={})
-        self.assertEqual(imported.status_code, 501)
+        self.assertEqual(imported.status_code, 404)
         self.assertFalse(imported.json()["engineVerified"])
 
     def test_blender_session_reference_guide_must_be_explicit_boolean(self):
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "纯空白车辆", "type": "vehicle", "route": "blender", "params": {}})
         self.assertEqual(created.status_code, 201, created.text)
         draft = created.json()["data"]
         self.assertEqual(draft["blenderStartMode"], "blank-from-scratch")
         self.assertFalse(draft["referenceGuideUsed"])
-        rejected = self.client.post(
+        rejected = self.post(
             f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/blender-session",
-            headers=HEADERS, json={"referenceGuide": "yes"})
+            headers=HEADERS, json={"expectedRevision": draft["revision"], "referenceGuide": "yes"})
         self.assertEqual(rejected.status_code, 422, rejected.text)
 
     @unittest.skipUnless(blender_available(), "Blender 未接入，纯空白从0建模未验证")
     def test_blank_from_scratch_all_types_has_no_template_content(self):
         from app.modeling import ModelingStore, run_blender_job
         store = ModelingStore()
-        person_id = None
+        person = None
         for kind, label in (("person", "行人"), ("vehicle", "车辆"),
                             ("traffic-light", "交通灯"), ("building", "建筑"),
                             ("obstacle", "障碍物")):
-            created = self.client.post("/api/v1/scene-editor/modeling/drafts",
+            created = self.post("/api/v1/scene-editor/modeling/drafts",
                                        headers=HEADERS, json={
                                            "name": f"纯空白{label}", "type": kind,
                                            "route": "blender", "params": {}})
             self.assertEqual(created.status_code, 201, created.text)
             draft = created.json()["data"]
-            if kind == "person":
-                person_id = draft["id"]
             report = run_blender_job("blank", store.load(draft["id"]), store)
             self.assertEqual(report["startMode"], "blank-from-scratch")
             self.assertEqual(report["objectCount"], 0, report)
@@ -189,16 +244,15 @@ class ModelingTests(unittest.TestCase):
             self.assertEqual(report["collision"], [])
             self.assertFalse(report["referenceGuidePresent"])
             self.assertEqual(report["referenceObjects"], [])
-        submitted = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{person_id}/submit",
-            headers=HEADERS, json={})
-        self.assertEqual(submitted.status_code, 200, submitted.text)
-        self.assertEqual(submitted.json()["data"]["status"], "validation_failed")
+            if kind == "person":
+                person = self.uploaded_existing(draft)
+        failed, _, _ = self.submit(person, success=False)
+        self.assertEqual(failed["job"]["error"]["status"], 422)
 
     @unittest.skipUnless(blender_available(), "Blender 未接入，辅助参考未验证")
     def test_optional_reference_guide_is_excluded_from_validation(self):
         from app.modeling import ModelingStore, run_blender_job
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "辅助参考车辆", "type": "vehicle", "route": "blender", "params": {}})
         draft = created.json()["data"]
         store = ModelingStore()
@@ -211,17 +265,12 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(report["collision"], [])
         again = run_blender_job("add-reference", store.load(draft["id"]), store)
         self.assertEqual(again["referenceObjects"], report["referenceObjects"])
-        submitted = self.client.post(
-            f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-            headers=HEADERS, json={})
-        self.assertEqual(submitted.status_code, 200, submitted.text)
-        data = submitted.json()["data"]
-        self.assertEqual(data["status"], "validation_failed")
-        checks = {c["name"]: c for c in data["validation"]["checks"]}
+        checks = {c["name"]: c for c in validate_report(draft, again)["checks"]}
         self.assertFalse(checks["网格存在"]["passed"])
         self.assertFalse(checks["碰撞体存在"]["passed"])
         self.assertFalse(checks["四轮部件"]["passed"])
         self.assertTrue(checks["辅助参考不计入模型"]["passed"])
+        self.submit(self.uploaded_existing(draft), success=False)
 
     def test_ai_spec_validation_and_unconfigured_external_provider(self):
         with mock.patch.dict(os.environ, {}, clear=False):
@@ -232,17 +281,17 @@ class ModelingTests(unittest.TestCase):
             self.assertTrue(providers["local-agent"]["available"])
             self.assertFalse(providers["meshy"]["available"])
             self.assertFalse(providers["tripo"]["available"])
-            missing_prompt = self.client.post(
+            missing_prompt = self.post(
                 "/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
                     "name": "AI车", "type": "vehicle", "route": "ai", "params": {},
                     "aiSpec": {"provider": "local-agent"}})
             self.assertEqual(missing_prompt.status_code, 422, missing_prompt.text)
-            bad_provider = self.client.post(
+            bad_provider = self.post(
                 "/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
                     "name": "AI车", "type": "vehicle", "route": "ai", "params": {},
                     "aiSpec": {"prompt": "红色轿车", "provider": "unknown"}})
             self.assertEqual(bad_provider.status_code, 422, bad_provider.text)
-            created = self.client.post(
+            created = self.post(
                 "/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
                     "name": "Meshy车", "type": "vehicle", "route": "ai", "params": {},
                     "aiSpec": {"prompt": "a red sedan", "provider": "meshy"}})
@@ -250,22 +299,21 @@ class ModelingTests(unittest.TestCase):
             draft = created.json()["data"]
             self.assertEqual(draft["aiSpec"]["provider"], "meshy")
             self.assertEqual(draft["aiPlan"], [])
-            submitted = self.client.post(
-                f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-                headers=HEADERS, json={})
-            self.assertEqual(submitted.status_code, 501, submitted.text)
-            self.assertIn("未配置", submitted.json()["message"])
-            self.assertIn("MESHY_API_KEY", submitted.json()["message"])
+            failed, _, _ = self.submit(draft, success=False)
+            self.assertEqual(failed["job"]["error"]["status"], 501)
+            self.assertIn("未配置", failed["job"]["error"]["message"])
+            self.assertIn("MESHY_API_KEY", failed["job"]["error"]["message"])
             after = self.client.get(
                 f"/api/v1/scene-editor/modeling/drafts/{draft['id']}",
                 headers=HEADERS).json()["data"]
             self.assertNotEqual(after["status"], "ready_for_review")
-            self.assertEqual(after["aiPlan"][0]["op"], "fetch_external")
-            self.assertEqual(after["aiPlan"][0]["status"], "failed")
-            self.assertFalse(after["sourceInfo"]["configured"])
+            frozen = ModelingStore(self.root / "jobs" / failed["job"]["jobId"] / "work").load(failed["id"])
+            self.assertEqual(frozen["aiPlan"][0]["op"], "fetch_external")
+            self.assertEqual(frozen["aiPlan"][0]["status"], "failed")
+            self.assertFalse(frozen["sourceInfo"]["configured"])
 
     def test_upload_source_blend_revision_conflict_and_auth_compat(self):
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "上传冲突车辆", "type": "vehicle", "route": "blender", "params": {}})
         draft = created.json()["data"]
         url = f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/source-blend"
@@ -275,7 +323,7 @@ class ModelingTests(unittest.TestCase):
         self.assertEqual(conflict.status_code, 409, conflict.text)
         # X-AW-User plus a single Bearer token (session-injected shape) is accepted.
         uploaded = self.client.put(
-            url, headers={**HEADERS, "authorization": "Bearer test-token",
+            url, headers={**HEADERS,
                           "x-expected-revision": str(draft["revision"]),
                           "x-asset-sha256": hashlib.sha256(payload).hexdigest()},
             content=payload)
@@ -349,7 +397,7 @@ class ModelingTests(unittest.TestCase):
         ]
         vehicle_id = None
         for kind, name, prompt, check_params in cases:
-            created = self.client.post(
+            created = self.post(
                 "/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
                     "name": name, "type": kind, "route": "ai", "params": {},
                     "aiSpec": {"prompt": prompt, "provider": "local-agent"}})
@@ -357,11 +405,7 @@ class ModelingTests(unittest.TestCase):
             draft = created.json()["data"]
             if kind == "vehicle":
                 vehicle_id = draft["id"]
-            submitted = self.client.post(
-                f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-                headers=HEADERS, json={})
-            self.assertEqual(submitted.status_code, 200, submitted.text)
-            data = submitted.json()["data"]
+            data, _, _ = self.submit(draft)
             self.assertEqual(data["status"], "ready_for_review", data["validation"])
             check_params(data)
             self.assertEqual(data["sourceInfo"]["provider"], "local-agent")
@@ -389,8 +433,7 @@ class ModelingTests(unittest.TestCase):
                 positions = report["lampPositions"]
                 self.assertGreater(positions["lamp_red_0"][2], positions["lamp_yellow_0"][2])
                 self.assertGreater(positions["lamp_yellow_0"][2], positions["lamp_green_0"][2])
-            glb = self.client.get(
-                f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/model.glb", headers=HEADERS)
+            glb = self.glb(data)
             self.assertEqual(glb.status_code, 200, glb.text)
             self.assertEqual(glb.content[:4], b"glTF")
             self.assertEqual(glb.headers["x-model-sha256"],
@@ -409,33 +452,26 @@ class ModelingTests(unittest.TestCase):
     def test_external_glb_is_engineered_and_repaired_in_blender(self):
         # A plain obstacle GLB stands in for a provider mesh: wrong envelope,
         # no wheels, no vehicle collision. Engineering must repair all three.
-        obstacle = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        obstacle = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "外部网格来源", "type": "obstacle", "route": "parametric", "params": {}})
         obstacle_id = obstacle.json()["data"]["id"]
-        self.client.post(f"/api/v1/scene-editor/modeling/drafts/{obstacle_id}/submit",
-                         headers=HEADERS, json={})
-        source_glb = self.client.get(
-            f"/api/v1/scene-editor/modeling/drafts/{obstacle_id}/model.glb",
-            headers=HEADERS).content
+        obstacle_row, _, _ = self.submit(obstacle.json()["data"])
+        source_glb = self.glb(obstacle_row).content
         self.assertEqual(source_glb[:4], b"glTF")
 
-        def fake_fetch(provider, prompt, dest):
+        def fake_fetch(provider, prompt, dest, *, cancel_event=None):
             dest.parent.mkdir(parents=True, exist_ok=True)
             dest.write_bytes(source_glb)
             return {"provider": provider, "prompt": prompt, "taskId": "test-task",
                     "downloadedBytes": len(source_glb),
                     "sha256": hashlib.sha256(source_glb).hexdigest()}
 
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "Tripo工程化车", "type": "vehicle", "route": "ai", "params": {},
             "aiSpec": {"prompt": "a sedan", "provider": "tripo"}})
         draft = created.json()["data"]
         with mock.patch("app.modeling_routes.fetch_external_glb", fake_fetch):
-            submitted = self.client.post(
-                f"/api/v1/scene-editor/modeling/drafts/{draft['id']}/submit",
-                headers=HEADERS, json={})
-        self.assertEqual(submitted.status_code, 200, submitted.text)
-        data = submitted.json()["data"]
+            data, _, _ = self.submit(draft)
         self.assertEqual(data["status"], "ready_for_review", data["validation"])
         ops = [step["op"] for step in data["aiPlan"]]
         self.assertEqual(ops[0], "fetch_external")
@@ -454,12 +490,13 @@ class ModelingTests(unittest.TestCase):
             manifest = json.loads(archive.read("manifest.json"))
         self.assertEqual(manifest["sourceInfo"]["provider"], "tripo")
         self.assertTrue(manifest["aiPlan"])
+        self.assertFalse(manifest["license"]["verified"])
 
 
     @unittest.skipUnless(blender_available(), "Blender 未接入，自动修复未验证")
     def test_ai_plan_auto_repairs_wrong_wheelbase_and_records_steps(self):
         from app.modeling import ModelingStore, run_blender_job
-        created = self.client.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
+        created = self.post("/api/v1/scene-editor/modeling/drafts", headers=HEADERS, json={
             "name": "自动修复车", "type": "vehicle", "route": "ai", "params": {},
             "aiSpec": {"prompt": "轿车", "provider": "local-agent"}})
         draft = created.json()["data"]

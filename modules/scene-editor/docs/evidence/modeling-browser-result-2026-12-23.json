@@ -1,0 +1,142 @@
+{
+  "pageErrors": [],
+  "stages": [
+    {
+      "stage": "job-reopened",
+      "draftId": "mdl-604f63b3b30d",
+      "jobId": "job-c1641a94cc25417c92580eb9a8bffe96"
+    },
+    {
+      "stage": "real-generation-review-publish-asset",
+      "type": "person",
+      "passed": true
+    },
+    {
+      "stage": "real-generation-review-publish-asset",
+      "type": "vehicle",
+      "passed": true
+    },
+    {
+      "stage": "real-generation-review-publish-asset",
+      "type": "traffic-light",
+      "passed": true
+    }
+  ],
+  "drafts": [
+    {
+      "type": "person",
+      "draftId": "mdl-604f63b3b30d",
+      "jobId": "job-c1641a94cc25417c92580eb9a8bffe96",
+      "modelSha256": "4d1563bbb503b1fd856cf9860f8f004f154434a937d45ee1ef05f77d692ac38e",
+      "modelBytes": 150160,
+      "assetRef": {
+        "assetId": "mdl-604f63b3b30d",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-2b56d10e0cacaf77703db38530fc163e597c15aa88e6c92426b508198f0e8134",
+        "version": 1,
+        "sourceSha256": "4d1563bbb503b1fd856cf9860f8f004f154434a937d45ee1ef05f77d692ac38e",
+        "packageSha256": "97af680d1b2db3bd8f8803dac9b6b55d008c02e91902a08ea9f0dbe8cf419e46",
+        "platformStored": true,
+        "assetSha256": "d63fa72c8ff2d1bf4c665e0eb0509df19cd28e8bf58084cfb6279303d17a79fe",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    },
+    {
+      "type": "vehicle",
+      "draftId": "mdl-f7b6d6c3437e",
+      "jobId": "job-003ad04811a740b790ee05be731c6d9a",
+      "modelSha256": "1ee1083ded98eafa3c3925f615cf9ca28fc5683ea0d9a8077e99d7e8da359a07",
+      "modelBytes": 109248,
+      "assetRef": {
+        "assetId": "mdl-f7b6d6c3437e",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-4a43f78f049f890ad460710fd988c7f750566d1f809adcfb322124072095aa35",
+        "version": 1,
+        "sourceSha256": "1ee1083ded98eafa3c3925f615cf9ca28fc5683ea0d9a8077e99d7e8da359a07",
+        "packageSha256": "cc7d474bd82832a39703a1c1b0d2282def2f1314740a5128664a0d4f50007395",
+        "platformStored": true,
+        "assetSha256": "4ae5f77ed5440052076fb7fb8f8bca366d353d96f4cad4b4aaa72127dd2a5ff1",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    },
+    {
+      "type": "traffic-light",
+      "draftId": "mdl-b52a2cd3509f",
+      "jobId": "job-adf5d5662fc54d71938fc73edd55e8d7",
+      "modelSha256": "e422d0b08e5f76bc8b750c0a7763038d03a6dec93a3d35e954e829b94fb54f1a",
+      "modelBytes": 48724,
+      "assetRef": {
+        "assetId": "mdl-b52a2cd3509f",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-ac5b755e294f2725a1d69e4fb75eb89ba06686191d0e150ef68574a1a3784e8c",
+        "version": 1,
+        "sourceSha256": "e422d0b08e5f76bc8b750c0a7763038d03a6dec93a3d35e954e829b94fb54f1a",
+        "packageSha256": "212726046a37ce5c9fb7e37a883fc7102d99edd457c97ee5f6558952481761a0",
+        "platformStored": true,
+        "assetSha256": "8c135856e7aa07591f0aebd10ed3d63eff3879b495de01fe2e1f85f76e053164",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    }
+  ],
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-604f63b3b30d/submit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-604f63b3b30d/review"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-604f63b3b30d/publish"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-f7b6d6c3437e/submit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-f7b6d6c3437e/review"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-f7b6d6c3437e/publish"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-b52a2cd3509f/submit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-b52a2cd3509f/review"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/scene-editor/modeling/drafts/mdl-b52a2cd3509f/publish"
+    }
+  ],
+  "failure": "locator.selectOption: Timeout 30000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByRole('dialog', { name: '添加场景对象', exact: true }).getByLabel('角色', { exact: true })\u001b[22m\n\n    at C:\\Users\\ADMINI~1\\AppData\\Local\\Temp\\aw-modeling-business-6zonjmg7\\check-modeling-browser.cjs:44:45",
+  "body": "管理员 · 编辑会话\n核对身份\n退出登录\n移动\n航向\n路线\n框选\n聚焦\n全景\n道路纹理加载失败 clean_asphalt_diff_1k.jpg · 道路纹理加载失败 concrete_pavement_diff_1k.jpg · 道路纹理加载失败 clean_asphalt_nor_gl_1k.jpg\n可见 0 / 0 · 60.0 FPS\n〈 场景编辑\n未命名真实场景\n未保存 · 0 个对象\n新建\n打开\n另存为\n场景与环境\n模型来源\n兼容标准包 ↗\n开源工具 ↗\n创建车辆 ↗\n资产库 ↗\n建模工作台 ↗\n发布不可变版本\n导出与验证\n保存并读回\n选择道路\n添加对象\n撤销\n重做\n复制\n删除\n东向对齐\n北向对齐\n校验\n场景对象0\n已选 0\n\n选择已登记资产添加对象，未生成占位模型。\n\n道路纹理加载失败 clean_asphalt_diff_1k.jpg · 道路纹理加载失败 concrete_pavement_diff_1k.jpg · 道路纹理加载失败 clean_asphalt_nor_gl_1k.jpg\n制作编辑预览 · 未执行 CARLA · 道路未绑定\n添加场景对象\n\n明确选择已登记版本与坐标声明，不猜测旧场景缺失的资产绑定。\n\n×\n角色\n请选择角色\n主车\n交通参与者\n静态对象\n分类\n全部\n车辆\n行人\n自行车\n交通灯\n障碍物\n刷新\n隔离验收行人\n行人\n第 1 版 · user-authored\n可读取已登记原件与坐标声明\n隔离验收信号灯\n交通灯\n第 1 版 · user-authored\n可读取已登记原件与坐标声明\n隔离验收车辆\n车辆\n第 1 版 · user-authored\n可读取已登记原件与坐标声明\n此处只选择权威资产版本，不创建另一份资产库。\n取消\n使用所选版本"
+}

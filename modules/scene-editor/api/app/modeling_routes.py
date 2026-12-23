@@ -5,7 +5,6 @@ import asyncio
 import hashlib
 import json
 import os
-import subprocess
 from pathlib import Path
 
 from fastapi import APIRouter, Request
@@ -13,10 +12,10 @@ from fastapi.responses import FileResponse, JSONResponse
 
 from .bounded_http import read_json_limited
 from .export_contract import ExportError
-from .modeling import (BLENDER_ADDON, CONTRACT, ModelingError, ModelingStore, USER_RE,
+from .modeling import (BLENDER_ADDON, CONTRACT, ModelingError, ModelingStore,
                        dynamics_specs_payload,
-                       blender_executable, blender_version, build_package, finalize_published_package, run_blender_job,
-                       specs_payload, validate_params, validate_report, _atomic_json, _now, _sha)
+                       blender_executable, blender_version, run_blender_job,
+                       specs_payload, validate_params, _atomic_json, _now, _sha)
 from .modeling_ai import (AiError, fetch_external_glb, plan_external, plan_local,
                           provider_status, validate_ai_spec)
 from .modeling_dynamics import DynamicsConfigError, validate_dynamics
@@ -24,7 +23,7 @@ from .modeling_dynamics import DynamicsConfigError, validate_dynamics
 MAX_BLEND_BYTES = 64 * 1024 * 1024
 
 
-async def _prepare_ai_submit(store: ModelingStore, draft: dict):
+async def _prepare_ai_submit(store: ModelingStore, draft: dict, cancel_event=None):
     """Plan an AI submit. Local agent: prompt -> params + recorded semantic plan.
     External provider: official API GLB download first (501 when unconfigured,
     recorded as a failed plan step), then a Blender engineering plan."""
@@ -54,7 +53,7 @@ async def _prepare_ai_submit(store: ModelingStore, draft: dict):
         return "ai", {"aiPlan": steps}
     dest = store.draft_dir(draft["id"]) / "external" / "model.glb"
     try:
-        source_info = await asyncio.to_thread(fetch_external_glb, provider, prompt, dest)
+        source_info = await asyncio.to_thread(fetch_external_glb, provider, prompt, dest, cancel_event=cancel_event)
     except AiError as exc:
         draft["aiPlan"] = [{"index": 1, "op": "fetch_external",
                             "args": {"provider": provider}, "status": "failed",
@@ -75,397 +74,536 @@ async def _prepare_ai_submit(store: ModelingStore, draft: dict):
     return "external", {"aiPlan": steps[1:], "externalGlbPath": str(dest)}
 
 
-def create_modeling_router(timeout: float = 15.0):
-    router = APIRouter(prefix="/api/v1/scene-editor/modeling")
+def create_modeling_router(timeout: float = 15.0, platform_url='http://127.0.0.1:8000', transport=None):
+    import shutil
+    import uuid
+    from .modeling import canonical_sha, require_revision
+    from .modeling_jobs import ModelingJobs, EDITABLE
+    from .modeling_platform import ModelingPlatform, PlatformFailure
+    router = APIRouter(prefix='/api/v1/scene-editor/modeling')
     store = ModelingStore()
+    jobs = ModelingJobs(store, _prepare_ai_submit)
+    platform = ModelingPlatform(platform_url, timeout, transport)
 
-    def fail(exc: ModelingError):
+    def fail(exc, *, unknown=False):
+        unknown = unknown or getattr(exc, 'outcome_unknown', False) or '未决' in str(exc) or 'outcome unknown' in str(exc).lower()
         return JSONResponse(status_code=exc.status, content={
-            "code": exc.status, "message": str(exc), "contract": CONTRACT,
-            "engineVerified": False, "productionAccepted": False, "data": None})
+            'code': exc.status, 'message': str(exc), 'contract': CONTRACT,
+            'outcomeUnknown': unknown, 'engineVerified': False, 'productionAccepted': False, 'data': None})
 
     def ok(data, status=200):
-        return JSONResponse(status_code=status, content={
-            "code": 0, "message": "成功", "contract": CONTRACT, "data": data})
+        return JSONResponse(status_code=status, content={'code': 0, 'message': '成功', 'contract': CONTRACT, 'data': data})
 
-    def user(request: Request) -> str:
-        # Existing auth compatibility: the editor-session cookie (token) is
-        # verified by middleware and injected as X-AW-User + Authorization
-        # Bearer; trusted-proxy / Blender addon calls send X-AW-User directly
-        # (optionally with a single Bearer token). A bare Authorization header
-        # without X-AW-User is not verifiable here and is rejected, not trusted.
-        identities = request.headers.getlist("x-aw-user")
-        authorizations = request.headers.getlist("authorization")
-        if len(authorizations) > 1 or (authorizations and not (
-                authorizations[0].startswith("Bearer ") and authorizations[0][7:].strip())):
-            raise ModelingError(401, "建模工作台登录身份无效")
-        if len(identities) != 1 or not USER_RE.fullmatch(identities[0]):
-            raise ModelingError(401, "建模工作台需要登录身份")
-        return identities[0]
+    async def principal(request, action='read'):
+        try:
+            return await platform.verify(request.headers, action=action)
+        except PlatformFailure as exc:
+            raise ModelingError(exc.status, str(exc)) from exc
 
-    async def body(request: Request) -> dict:
+    def owned(draft_id, who, *, review=False):
+        draft = store.load(draft_id)
+        if draft['author'] != who['userId'] and not (review and who['role'] == 'operator' and draft['status'] in ('ready_for_review', 'approved')):
+            raise ModelingError(403, '当前用户不是草稿所有者，也没有此交付物的审核权限')
+        return draft
+
+    async def body(request):
         try:
             data = await read_json_limited(request, 1024 * 1024, timeout)
         except ExportError as exc:
             raise ModelingError(exc.status, str(exc)) from exc
-        if data is None:
-            return {}
         if not isinstance(data, dict):
-            raise ModelingError(422, "请求须为 JSON 对象")
+            raise ModelingError(422, '请求须为 JSON 对象')
         return data
 
-    @router.get("/specs")
+    def begin(request, who, action, data):
+        key = request.headers.get('idempotency-key', '')
+        row, fresh = jobs.begin(who['userId'], key, action, data)
+        if not fresh:
+            if row['status'] == 'FAILED':
+                error = row.get('error') or {}
+                raise ModelingError(error.get('status', 409), error.get('message', 'Operation failed'))
+            if row['status'] == 'SUCCEEDED':
+                return key, row['result']
+            raise ModelingError(409, '原操作仍未决，请按相同操作编号只读对账，禁止重新执行')
+        return key, None
+
+    @router.get('/specs')
     async def specs(request: Request):
         try:
-            user(request)
+            await principal(request)
             try:
                 executable = blender_executable()
-                tool = {"available": True, "version": blender_version(executable),
-                        "executable": str(executable)}
+                tool = {'available': True, 'version': blender_version(executable)}
             except ModelingError as exc:
-                tool = {"available": False, "version": None, "detail": str(exc)}
-            return ok({"types": specs_payload(), "dynamics": dynamics_specs_payload(), "blender": tool,
-                       "aiProviders": provider_status(),
-                       "carlaImport": {"status": "blocked",
-                                       "detail": "UE 蓝图生成/Cook/Pak/服务端挂载未接入，engineVerified=false"}})
+                tool = {'available': False, 'version': None, 'detail': str(exc)}
+            return ok({'types': specs_payload(), 'dynamics': dynamics_specs_payload(), 'blender': tool,
+                       'aiProviders': provider_status(), 'carlaImport': {'status': 'blocked', 'detail': 'UE import, Cook and native readback required'}})
         except ModelingError as exc:
             return fail(exc)
 
-    @router.get("/drafts")
+    @router.get('/operations/{operation_id}')
+    async def operation(request: Request, operation_id: str):
+        try:
+            who = await principal(request)
+            row = jobs.operation(who['userId'], operation_id)
+            if row['status'] == 'PENDING' and row['action'] == 'submit' and row.get('jobId'):
+                job = jobs.load(row['jobId'])
+                if job['status'] in ('SUCCEEDED', 'FAILED', 'CANCELLED'):
+                    draft = store.load(job['draftId'])
+                    if job['status'] == 'SUCCEEDED' and (draft.get('generated') or {}).get('jobId') == job['jobId']:
+                        jobs.finish(who['userId'], operation_id, store.public(draft))
+                    elif job['status'] != 'SUCCEEDED':
+                        jobs.finish(who['userId'], operation_id, job,
+                                    error=job.get('error') or {'status': 409, 'message': 'Generation did not complete'})
+                    row = jobs.operation(who['userId'], operation_id)
+            if row['status'] == 'PENDING' and row['action'] == 'blender-session':
+                for path in (store.root / 'sessions').glob('*/session.json'):
+                    state = json.loads(path.read_text(encoding='utf-8'))
+                    if state.get('draftId') == row['draftId'] and state.get('operationId') == operation_id:
+                        if state['status'] in ('READY', 'EXITED'):
+                            result = {'draftId': row['draftId'], 'revision': state['revision'], 'pid': state['pid'],
+                                      'guiStatus': state['status'], 'detail': 'Plugin UI readiness independently confirmed'}
+                            jobs.finish(who['userId'], operation_id, result)
+                            row = jobs.operation(who['userId'], operation_id)
+                        elif state['status'] == 'FAILED':
+                            jobs.finish(who['userId'], operation_id, None,
+                                        error={'status': 503, 'message': state.get('reason', 'GUI startup failed')})
+                            row = jobs.operation(who['userId'], operation_id)
+                        break
+            if row['status'] == 'PENDING' and row['action'] in ('create', 'duplicate', 'update', 'review'):
+                with store.transaction():
+                    candidates = store.list_drafts() if row['action'] in ('create', 'duplicate') else [store.load(row['draftId'])]
+                    found = next((draft for draft in candidates if
+                        (row['action'] in ('create', 'duplicate') and draft['author'] == who['userId'] and draft.get('creationRequestId') == operation_id)
+                        or (row['action'] in ('update', 'review') and draft.get('lastOperation') == {'action': row['action'], 'operationId': operation_id})), None)
+                    if found:
+                        jobs.finish(who['userId'], operation_id, found)
+                        row = jobs.operation(who['userId'], operation_id)
+            if row['status'] == 'PENDING' and row['action'] == 'bind' and row.get('phaseState'):
+                # Read-only reconciliation; never resume the remaining writes.
+                state = row['phaseState']
+                observation = await platform.bind(request.headers, reference=state['assetRef'],
+                    data={k: v for k, v in row['request'].items() if k != 'draftId'},
+                    operation_id=operation_id, checkpoint=lambda _: None, state=state, reconcile_only=True)
+                row = {**row, 'observation': observation}
+                if observation.get('phase') == 'SUCCEEDED' and observation.get('outcomeUnknown') is False:
+                    jobs.finish(who['userId'], operation_id, observation)
+                    row = jobs.operation(who['userId'], operation_id)
+            if row['status'] == 'PENDING' and row['action'] == 'publish' and row.get('phaseState', {}).get('assetRef'):
+                try:
+                    reference = await platform.read_asset(request.headers, row['phaseState']['assetRef'])
+                    # The authoritative asset + package have been read back;
+                    # persisting a local receipt adds no second asset writer.
+                    with store.transaction():
+                        draft = store.load(row['draftId'])
+                        _, delivery = jobs.delivery(draft)
+                        if reference['packageSha256'] != delivery['packageSha256']:
+                            raise ModelingError(409, 'Publication reconciliation package mismatch')
+                        reference = {k: v for k, v in reference.items() if k not in ('asset', 'packageManifest')}
+                        draft.update(status='published', assetRef=reference, publishedVersion=reference['version'])
+                        draft['revision'] += 1
+                        result = store.save(draft)
+                        jobs.finish(who['userId'], operation_id, result)
+                        row = jobs.operation(who['userId'], operation_id)
+                except PlatformFailure as exc:
+                    # Not found after an ambiguous write does not prove that the
+                    # original writer will not complete. Preserve the same lock.
+                    row = {**row, 'observation': {'status': 'UNCONFIRMED', 'message': str(exc)}}
+            return ok({k: v for k, v in row.items() if k != 'owner'})
+        except (ModelingError, PlatformFailure) as exc:
+            return fail(exc, unknown=getattr(exc, 'outcome_unknown', False))
+
+    @router.get('/jobs/{job_id}')
+    async def job(request: Request, job_id: str):
+        try:
+            who = await principal(request)
+            row = jobs.load(job_id)
+            owned(row['draftId'], who, review=True)
+            return ok({k: v for k, v in row.items() if k != 'owner'})
+        except ModelingError as exc:
+            return fail(exc)
+
+    @router.post('/jobs/{job_id}/cancel')
+    async def cancel(request: Request, job_id: str):
+        try:
+            who = await principal(request, 'write')
+            row = jobs.load(job_id)
+            owned(row['draftId'], who)
+            data = await body(request)
+            key, replay = begin(request, who, 'cancel', {'draftId': row['draftId'], 'jobId': job_id, **data})
+            if replay is not None: return ok(replay)
+            result = jobs.cancel(row)
+            jobs.finish(who['userId'], key, result)
+            return ok(result)
+        except ModelingError as exc:
+            return fail(exc)
+
+    @router.get('/drafts')
     async def list_drafts(request: Request):
         try:
-            user(request)
-            return ok({"drafts": store.list_drafts()})
+            who = await principal(request)
+            return ok({'drafts': [d for d in store.list_drafts() if d['author'] == who['userId'] or
+                                 who['role'] == 'operator' and d['status'] in ('ready_for_review', 'approved')]})
         except ModelingError as exc:
             return fail(exc)
 
-    @router.post("/drafts")
+    @router.post('/drafts')
     async def create_draft(request: Request):
+        key = who = None
         try:
-            author = user(request)
+            who = await principal(request, 'write')
             data = await body(request)
-            draft = store.create_draft(name=data.get("name") or "", kind=data.get("type") or "",
-                                       route=data.get("route") or "parametric",
-                                       params=data.get("params") or {}, author=author,
-                                       dynamics=data.get("dynamics"), ai_spec=data.get("aiSpec"))
+            with store.transaction():
+                key, replay = begin(request, who, 'create', data)
+                if replay is not None:
+                    return ok(replay, 201)
+                draft = store.create_draft(name=data.get('name') or '', kind=data.get('type') or '',
+                                           route=data.get('route') or 'parametric', params=data.get('params') or {},
+                                           author=who['userId'], dynamics=data.get('dynamics'), ai_spec=data.get('aiSpec'), creation_request=key)
+                jobs.finish(who['userId'], key, draft)
             return ok(draft, 201)
         except ModelingError as exc:
+            if key and who: jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
             return fail(exc)
 
-    @router.get("/drafts/{draft_id}")
+    @router.get('/drafts/{draft_id}')
     async def get_draft(request: Request, draft_id: str):
         try:
-            user(request)
-            return ok(store.public(store.load(draft_id)))
+            return ok(store.public(owned(draft_id, await principal(request), review=True)))
         except ModelingError as exc:
             return fail(exc)
 
-    @router.put("/drafts/{draft_id}")
+    @router.put('/drafts/{draft_id}')
     async def update_draft(request: Request, draft_id: str):
+        key = who = None
         try:
-            user(request)
+            who = await principal(request, 'write')
             data = await body(request)
-            return ok(store.update_draft(draft_id, name=data.get("name"),
-                                         params=data.get("params"),
-                                         expected_revision=data.get("expectedRevision"),
-                                         dynamics=data.get("dynamics"),
-                                         ai_spec=data.get("aiSpec")))
+            with store.transaction():
+                owned(draft_id, who)
+                key, replay = begin(request, who, 'update', {'draftId': draft_id, **data})
+                if replay is not None: return ok(replay)
+                result = store.update_draft(draft_id, name=data.get('name'), params=data.get('params'),
+                                            expected_revision=data.get('expectedRevision'),
+                                            dynamics=data.get('dynamics'), ai_spec=data.get('aiSpec'), operation_key=key)
+                jobs.finish(who['userId'], key, result)
+            return ok(result)
         except ModelingError as exc:
+            if key and who: jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
             return fail(exc)
 
-    @router.post("/drafts/{draft_id}/duplicate")
+    @router.post('/drafts/{draft_id}/duplicate')
     async def duplicate(request: Request, draft_id: str):
+        key = who = None
         try:
-            return ok(store.duplicate(draft_id, user(request)), 201)
-        except ModelingError as exc:
-            return fail(exc)
-
-    @router.post("/drafts/{draft_id}/blender-session")
-    async def blender_session(request: Request, draft_id: str):
-        """Launch Blender. New Blender-route source is pure blank by default.
-
-        The former guide skeleton is added only when the request explicitly
-        sets referenceGuide=true; it is never a from-scratch template.
-        """
-        try:
-            author = user(request)
+            who = await principal(request, 'write')
             data = await body(request)
-            reference_guide = data.get("referenceGuide", False)
-            if not isinstance(reference_guide, bool):
-                raise ModelingError(422, "referenceGuide 须为布尔值，默认 false 纯空白从0建模")
-            draft = store.load(draft_id)
-            blend = store.draft_dir(draft_id) / "source.blend"
-            created_blank = False
-            reference_guide_added = False
-            if not blend.is_file():
-                mode = "reference" if reference_guide else "blank"
-                await asyncio.to_thread(run_blender_job, mode, draft, store)
-                created_blank = not reference_guide
-                reference_guide_added = reference_guide
-                draft["blenderStartMode"] = ("reference-guide-optional" if reference_guide
-                                             else "blank-from-scratch")
-            elif reference_guide:
-                await asyncio.to_thread(run_blender_job, "add-reference", draft, store)
-                reference_guide_added = True
-            if reference_guide:
-                draft["referenceGuideUsed"] = True
-            executable = blender_executable()
-            version = blender_version(executable)
-            env = {k: v for k, v in os.environ.items()
-                   if k in ("PATH", "HOME", "DISPLAY", "XAUTHORITY", "SystemRoot", "TEMP", "TMP")}
-            base = os.environ.get("SCENE_EDITOR_PUBLIC_ORIGIN", "http://127.0.0.1:8010")
-            env.update({"AWHIL_MODELING_API": base, "AWHIL_MODELING_DRAFT": draft_id,
-                        "AWHIL_MODELING_USER": author,
-                        "AWHIL_MODELING_PLATFORM": base.rstrip("/") + "/modeling"})
-            process = subprocess.Popen(
-                [str(executable), str(blend), "--python", str(BLENDER_ADDON)],
-                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                start_new_session=True)
-            draft["status"] = "editing"
-            draft["sourceSha256"] = _sha(blend)
-            store.save(draft)
-            detail = ("已按主动选择添加辅助参考并启动 Blender；辅助参考不是模型，校验与导出会排除"
-                      if reference_guide else
-                      "已启动工作站 Blender 纯空白从0建模：无车身/骨骼/轮位/碰撞占位/集合模板；"
-                      "左侧 AWHIL建模 面板可保存/提交校验")
-            return ok({"draftId": draft_id, "blendPath": str(blend), "pid": process.pid,
-                       "blenderVersion": version, "createdBlank": created_blank,
-                       "startMode": draft.get("blenderStartMode"),
-                       "referenceGuideRequested": reference_guide,
-                       "referenceGuideAdded": reference_guide_added,
-                       "addon": str(BLENDER_ADDON), "detail": detail})
+            with store.transaction():
+                draft = owned(draft_id, who)
+                key, replay = begin(request, who, 'duplicate', {'draftId': draft_id, **data})
+                if replay is not None: return ok(replay, 201)
+                require_revision(draft, data.get('expectedRevision'))
+                result = store.duplicate(draft_id, who['userId'], creation_request=key)
+                jobs.finish(who['userId'], key, result)
+            return ok(result, 201)
         except ModelingError as exc:
+            if key and who: jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
             return fail(exc)
-        except OSError as exc:
-            return fail(ModelingError(501, f"Blender GUI 启动失败：{exc}"))
 
-    @router.put("/drafts/{draft_id}/source-blend")
+    @router.put('/drafts/{draft_id}/source-blend')
     async def upload_blend(request: Request, draft_id: str):
+        temp = None
         try:
-            user(request)
-            draft = store.load(draft_id)
-            if draft["status"] in ("published", "approved", "ready_for_review"):
-                raise ModelingError(409, "已签核/发布草稿不可替换源文件")
-            expected = request.headers.getlist("x-expected-revision")
-            expected_revision = None
-            if expected:
-                if len(expected) != 1 or not expected[0].strip().isdigit():
-                    raise ModelingError(422, "X-Expected-Revision 须为草稿 revision 整数")
-                expected_revision = int(expected[0])
-                if expected_revision != draft["revision"]:
-                    raise ModelingError(
-                        409, f"草稿已被他人修改（期望 revision={expected_revision}，"
-                             f"当前 revision={draft['revision']}），请刷新后重试")
-            hashes = request.headers.getlist("x-asset-sha256")
-            target = store.draft_dir(draft_id) / "source.blend"
-            tmp = target.with_suffix(".blend.upload")
-            digest, total = hashlib.sha256(), 0
-            with tmp.open("wb") as stream:
-                async for chunk in request.stream():
-                    total += len(chunk)
-                    if total > MAX_BLEND_BYTES:
-                        tmp.unlink(missing_ok=True)
-                        raise ModelingError(413, ".blend 超过 64 MiB")
-                    digest.update(chunk)
-                    stream.write(chunk)
-            if not total or (hashes and digest.hexdigest() != hashes[0]):
-                tmp.unlink(missing_ok=True)
-                raise ModelingError(422, ".blend 为空或 SHA-256 不一致")
-            if expected_revision is not None:
-                current = store.load(draft_id)
-                if current["revision"] != expected_revision:
-                    tmp.unlink(missing_ok=True)
-                    raise ModelingError(
-                        409, f"上传期间草稿已被他人修改（当前 revision={current['revision']}），"
-                             "未覆盖源文件，请刷新后重试")
-                draft = current
-            tmp.replace(target)
-            draft["sourceSha256"] = digest.hexdigest()
-            draft["status"] = "editing"
-            draft["revision"] += 1
-            return ok(store.save(draft))
+            who = await principal(request, 'write')
+            before = owned(draft_id, who)
+            value = request.headers.get('x-expected-revision', '')
+            expected = int(value) if value.isascii() and value.isdigit() else None
+            require_revision(before, expected)
+            if before['status'] not in EDITABLE:
+                raise ModelingError(409, '当前状态禁止替换源文件')
+            hashes = request.headers.getlist('x-asset-sha256')
+            if len(hashes) != 1 or len(hashes[0]) != 64:
+                raise ModelingError(422, '必须携带源文件 SHA-256')
+            target = store.draft_dir(draft_id) / 'source.blend'
+            temp = target.with_name('upload-' + uuid.uuid4().hex + '.blend')
+            total, digest = 0, hashlib.sha256()
+            async with asyncio.timeout(timeout):
+                with temp.open('wb') as stream:
+                    async for chunk in request.stream():
+                        total += len(chunk)
+                        if total > MAX_BLEND_BYTES:
+                            raise ModelingError(413, '.blend exceeds 64 MiB')
+                        digest.update(chunk)
+                        stream.write(chunk)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+            if not total or digest.hexdigest() != hashes[0]:
+                raise ModelingError(422, '.blend为空或摘要不一致')
+            with store.transaction():
+                draft = owned(draft_id, who)
+                require_revision(draft, expected)
+                if draft['status'] not in EDITABLE:
+                    raise ModelingError(409, '上传期间状态改变，未覆盖源文件')
+                temp.replace(target)
+                draft.update(sourceSha256=digest.hexdigest(), status='editing')
+                store.invalidate(draft)
+                draft['revision'] += 1
+                return ok(store.save(draft))
         except ModelingError as exc:
             return fail(exc)
+        except TimeoutError:
+            return fail(ModelingError(408, 'Source upload timed out; source not committed'))
+        finally:
+            if temp: temp.unlink(missing_ok=True)
 
-    @router.post("/drafts/{draft_id}/submit")
+    @router.post('/drafts/{draft_id}/submit')
     async def submit(request: Request, draft_id: str):
         try:
-            user(request)
-            draft = store.load(draft_id)
-            key = request.headers.get("idempotency-key", "")
-            if key and draft.get("idempotency", {}).get("submit") == key \
-                    and draft["status"] in ("ready_for_review", "validation_failed"):
-                return ok(store.public(draft))
-            if draft["status"] in ("published", "approved", "ready_for_review"):
-                raise ModelingError(409, f"状态 {draft['status']} 不可重复提交校验")
-            extra = None
-            if draft["route"] == "ai":
-                mode, extra = await _prepare_ai_submit(store, draft)
-            elif draft["route"] == "parametric":
-                mode = "parametric"
-            else:
-                mode = "inspect"
-                if not (store.draft_dir(draft_id) / "source.blend").is_file():
-                    raise ModelingError(422, "Blender 路线尚无 source.blend，请先打开 Blender 建模或上传 .blend")
-            draft["status"] = "validating"
-            store.save(draft)
-            try:
-                report = await asyncio.to_thread(run_blender_job, mode, draft, store, extra)
-            except ModelingError as exc:
-                draft["status"] = "validation_failed"
-                if draft["route"] == "ai":
-                    steps = list(draft.get("aiPlan") or [])
-                    steps.append({"index": len(steps) + 1, "op": "blender_job",
-                                  "args": {"mode": mode}, "status": "failed",
-                                  "detail": str(exc)})
-                    draft["aiPlan"] = steps
-                store.save(draft)
-                raise
-            if draft["route"] == "ai":
-                executed = report.get("aiPlan") or []
-                fetch_steps = [s for s in (draft.get("aiPlan") or [])
-                               if s.get("op") == "fetch_external"]
-                merged = fetch_steps + executed
-                for index, step in enumerate(merged, 1):
-                    step["index"] = index
-                draft["aiPlan"] = merged or draft.get("aiPlan") or []
-                if report.get("sourceInfo"):
-                    draft["sourceInfo"] = report["sourceInfo"]
-            validation = validate_report(draft, report)
-            draft["validation"] = validation
-            draft["sourceSha256"] = _sha(store.draft_dir(draft_id) / "source.blend")
-            if validation["passed"]:
-                build_package(store, draft, validation)
-                draft["status"] = "ready_for_review"
-            else:
-                draft["status"] = "validation_failed"
-            if key:
-                draft.setdefault("idempotency", {})["submit"] = key
-            draft["revision"] += 1
-            return ok(store.save(draft))
-        except ModelingError as exc:
-            return fail(exc)
-
-    @router.post("/drafts/{draft_id}/review")
-    async def review(request: Request, draft_id: str):
-        try:
-            reviewer = user(request)
+            who = await principal(request, 'write')
             data = await body(request)
-            draft = store.load(draft_id)
-            if draft["status"] != "ready_for_review":
-                raise ModelingError(409, "只有待签核模型可签核")
-            decision = data.get("decision")
-            if decision not in ("approved", "rejected"):
-                raise ModelingError(422, "签核决定须为 approved/rejected")
-            draft["review"] = {"decision": decision, "reviewer": reviewer,
-                               "note": str(data.get("note") or "")[:500], "at": _now()}
-            draft["status"] = decision
-            draft["revision"] += 1
-            return ok(store.save(draft))
+            draft = owned(draft_id, who)
+            return ok(jobs.submit(draft, who['userId'], request.headers.get('idempotency-key', ''),
+                                  data.get('expectedRevision'), data.get('sourceSha256')), 202)
         except ModelingError as exc:
             return fail(exc)
 
-    @router.post("/drafts/{draft_id}/publish")
+    @router.post('/drafts/{draft_id}/review')
+    async def review(request: Request, draft_id: str):
+        key = who = None
+        try:
+            who = await principal(request, 'review')
+            data = await body(request)
+            with store.transaction():
+                draft = owned(draft_id, who, review=True)
+                key, replay = begin(request, who, 'review', {'draftId': draft_id, **data})
+                if replay is not None: return ok(replay)
+                require_revision(draft, data.get('expectedRevision'))
+                if draft['status'] != 'ready_for_review' or data.get('decision') not in ('approved', 'rejected'):
+                    raise ModelingError(409, 'Only a validated delivery can be reviewed')
+                _, receipt = jobs.delivery(draft)
+                if data.get('deliverySha256') != receipt['deliverySha256']:
+                    raise ModelingError(409, 'Review must identify the exact displayed delivery SHA-256')
+                draft['review'] = {'decision': data['decision'], 'reviewer': who['userId'],
+                                   'note': str(data.get('note') or '')[:500], 'at': _now(),
+                                   'deliverySha256': receipt['deliverySha256'], 'files': receipt['files'],
+                                   'packageSha256': receipt['packageSha256'], 'reviewedRevision': draft['revision']}
+                draft['status'] = data['decision']
+                draft['lastOperation'] = {'action': 'review', 'operationId': key}
+                draft['revision'] += 1
+                result = store.save(draft)
+                jobs.finish(who['userId'], key, result)
+            return ok(result)
+        except ModelingError as exc:
+            if key and who: jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
+            return fail(exc)
+
+    @router.post('/drafts/{draft_id}/publish')
     async def publish(request: Request, draft_id: str):
+        key = who = None
         try:
-            user(request)
-            draft = store.load(draft_id)
-            if draft["status"] != "approved":
-                raise ModelingError(409, "只有人工签核通过的模型可发布")
-            package = store.draft_dir(draft_id) / "package.zip"
-            manifest_path = store.draft_dir(draft_id) / "manifest.json"
-            if not package.is_file() or not manifest_path.is_file():
-                raise ModelingError(409, "资产包缺失，请重新提交校验")
-            base = store.root / "published" / draft["modelId"]
-            existing = sorted(int(p.name[1:]) for p in base.glob("v*")
-                              if p.name[1:].isdigit()) if base.is_dir() else []
-            version = (existing[-1] + 1) if existing else 1
-            target = base / f"v{version}"
-            finalize_published_package(store, draft, version, target)
-            draft["status"] = "published"
-            draft["publishedVersion"] = version
-            draft["revision"] += 1
-            return ok(store.save(draft))
+            who = await principal(request, 'publish')
+            data = await body(request)
+            with store.transaction():
+                draft = owned(draft_id, who, review=True)
+                key, replay = begin(request, who, 'publish', {'draftId': draft_id, **data})
+                if replay is not None: return ok(replay)
+                require_revision(draft, data.get('expectedRevision'))
+                if draft['status'] != 'approved':
+                    raise ModelingError(409, 'Only an approved delivery may be registered')
+                root, receipt = jobs.delivery(draft)
+                if (draft.get('review') or {}).get('deliverySha256') != receipt['deliverySha256']:
+                    raise ModelingError(409, 'Approval does not identify this delivery')
+                draft['status'] = 'publishing'
+                store.save(draft)
+            if not hasattr(platform, 'publish'):
+                raise ModelingError(501, 'Authoritative asset publication is not configured')
+            def checkpoint(state):
+                with store.transaction():
+                    row = jobs.operation(who['userId'], key)
+                    row['phaseState'] = state
+                    _atomic_json(jobs.operation_path(who['userId'], key), row)
+            reference = await platform.publish(request.headers, draft=draft, root=root, operation_id=key,
+                                               checkpoint=checkpoint)
+            with store.transaction():
+                current = store.load(draft_id)
+                current.update(status='published', assetRef=reference, publishedVersion=reference['version'])
+                current['revision'] += 1
+                result = store.save(current)
+                jobs.finish(who['userId'], key, result)
+            return ok(result)
+        except PlatformFailure as exc:
+            if not exc.outcome_unknown and key and who:
+                with store.transaction():
+                    draft = store.load(draft_id)
+                    draft['status'] = 'approved'
+                    store.save(draft)
+                    jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
+            return fail(exc, unknown=exc.outcome_unknown)
         except ModelingError as exc:
+            if key and who and not getattr(exc, 'outcome_unknown', False):
+                with store.transaction():
+                    draft = store.load(draft_id)
+                    if draft['status'] == 'publishing':
+                        draft['status'] = 'approved'
+                        store.save(draft)
+                    jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
             return fail(exc)
 
-    @router.get("/published")
-    async def published(request: Request):
-        try:
-            user(request)
-            rows = []
-            base = store.root / "published"
-            if base.is_dir():
-                for manifest_path in sorted(base.glob("*/v*/manifest.json")):
-                    rows.append(json.loads(manifest_path.read_text(encoding="utf-8")))
-            return ok({"models": rows})
-        except ModelingError as exc:
-            return fail(exc)
-
-    @router.get("/drafts/{draft_id}/model.glb")
+    @router.get('/drafts/{draft_id}/model.glb')
     async def model_glb(request: Request, draft_id: str):
         try:
-            user(request)
-            store.load(draft_id)
-            path = store.draft_dir(draft_id) / "build" / "model.glb"
-            if not path.is_file():
-                raise ModelingError(404, "model.glb 尚未生成，请先提交生成与校验")
-            return FileResponse(path, filename=f"{draft_id}-model.glb",
-                                media_type="model/gltf-binary",
-                                headers={"X-Model-Sha256": _sha(path)})
+            draft = owned(draft_id, await principal(request), review=True)
+            root, receipt = jobs.delivery(draft)
+            if request.query_params.get('jobId') != draft['generated']['jobId']:
+                raise ModelingError(409, 'Preview must identify its generation job')
+            return FileResponse(root / 'build/model.glb', media_type='model/gltf-binary',
+                                headers={'X-Model-Sha256': receipt['files']['model.glb'],
+                                         'X-Model-Job': draft['generated']['jobId'], 'Cache-Control': 'no-store'})
         except ModelingError as exc:
             return fail(exc)
 
-    @router.get("/drafts/{draft_id}/package")
+    @router.get('/drafts/{draft_id}/package')
     async def package(request: Request, draft_id: str):
         try:
-            user(request)
-            store.load(draft_id)
-            path = store.draft_dir(draft_id) / "package.zip"
-            if not path.is_file():
-                raise ModelingError(404, "资产包尚未生成，请先提交校验")
-            return FileResponse(path, filename=f"{draft_id}-model-package.zip",
-                                media_type="application/zip")
+            draft = owned(draft_id, await principal(request), review=True)
+            root, receipt = jobs.delivery(draft)
+            return FileResponse(root / 'package.zip', filename=draft_id + '-model-package.zip',
+                                media_type='application/zip', headers={'X-Package-Sha256': receipt['packageSha256'], 'Cache-Control': 'no-store'})
         except ModelingError as exc:
             return fail(exc)
 
-    @router.post("/published/{model_id}/v{version}/bind")
-    async def bind(request: Request, model_id: str, version: int):
+    @router.get('/published')
+    async def published(request: Request):
         try:
-            user(request)
-            data = await body(request)
-            manifest_path = store.root / "published" / model_id / f"v{version}" / "manifest.json"
-            if not manifest_path.is_file():
-                raise ModelingError(409, "只能绑定已发布的精确模型版本，草稿/待签核模型被拒绝")
-            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            return ok({"modelId": model_id, "version": version, "type": manifest["type"],
-                       "scenarioId": data.get("scenarioId"), "taskId": data.get("taskId"),
-                       "packageSha256": manifest.get("packageSha256"),
-                       "dynamicsSnapshot": manifest.get("dynamicsSnapshot"),
-                       "dynamicsBinding": manifest.get("dynamicsBinding"),
-                       "formalDynamicsBinding": None,
-                       "formalTaskBlockedReason": "新建模车辆尚无 CARLA 蓝图与主平台动力学档案资源，动力学仅冻结未生效",
-                       "engineVerified": False,
-                       "detail": "已绑定精确模型版本与动力学快照；CARLA 蓝图导入未完成前不得正式运行"})
-        except ModelingError as exc:
+            who = await principal(request)
+            # Receipts are navigation hints only; the platform is read every time.
+            refs = []
+            for draft in store.list_drafts():
+                if draft.get('assetRef') and draft['author'] == who['userId']:
+                    if not hasattr(platform, 'read_asset'):
+                        raise ModelingError(501, 'Authoritative asset readback is unavailable')
+                    refs.append(await platform.read_asset(request.headers, draft['assetRef']))
+            return ok({'models': refs})
+        except (ModelingError, PlatformFailure) as exc:
             return fail(exc)
 
-    @router.post("/published/{model_id}/v{version}/import-carla")
+    @router.post('/published/{model_id}/v{version}/bind')
+    async def bind(request: Request, model_id: str, version: int):
+        key = who = None
+        try:
+            who = await principal(request, 'bind')
+            data = await body(request)
+            draft = owned(model_id, who)
+            if draft['status'] != 'published' or draft.get('publishedVersion') != version or not draft.get('assetRef'):
+                raise ModelingError(409, 'Only an authoritative exact published asset can be bound')
+            if not hasattr(platform, 'bind'):
+                raise ModelingError(501, 'Persistent scene/task binding is unavailable; nothing was bound')
+            with store.transaction():
+                key, replay = begin(request, who, 'bind', {'draftId': model_id, **data})
+                if replay is not None: return ok(replay)
+            def checkpoint(state):
+                with store.transaction():
+                    row = jobs.operation(who['userId'], key)
+                    row['phaseState'] = state
+                    _atomic_json(jobs.operation_path(who['userId'], key), row)
+            result = await platform.bind(request.headers, reference=draft['assetRef'], data=data,
+                                         operation_id=key, checkpoint=checkpoint)
+            jobs.finish(who['userId'], key, result)
+            return ok(result)
+        except (ModelingError, PlatformFailure) as exc:
+            if key and who and not getattr(exc, 'outcome_unknown', False):
+                jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
+            return fail(exc, unknown=getattr(exc, 'outcome_unknown', False))
+
+    @router.post('/published/{model_id}/v{version}/import-carla')
     async def import_carla(request: Request, model_id: str, version: int):
         try:
-            user(request)
-            manifest_path = store.root / "published" / model_id / f"v{version}" / "manifest.json"
-            if not manifest_path.is_file():
-                raise ModelingError(404, "已发布模型版本不存在")
-            return JSONResponse(status_code=501, content={
-                "code": 501, "contract": CONTRACT, "engineVerified": False,
-                "productionAccepted": False,
-                "message": "CARLA 导入 blocked：UE 工程自动化导入、蓝图/PhysicsAsset 绑定、Cook/Pak、服务端挂载刷新未接入",
-                "data": {"modelId": model_id, "version": version, "importStatus": "blocked",
-                         "missing": ["UE import automation", "Blueprint/PhysicsAsset binding",
-                                     "Cook/Pak deployment", "server mount refresh",
-                                     "Actor spawn readback"]}})
+            who = await principal(request, 'write')
+            draft = owned(model_id, who)
+            if draft['status'] != 'published' or draft.get('publishedVersion') != version:
+                raise ModelingError(404, 'Authoritative published version not found')
+            return JSONResponse(status_code=501, content={'code': 501, 'contract': CONTRACT,
+                'engineVerified': False, 'productionAccepted': False, 'outcomeUnknown': False,
+                'message': 'CARLA import blocked: UE editor, Blueprint/PhysicsAsset, Cook/deploy and native Actor readback required',
+                'data': {'importStatus': 'blocked', 'assetRef': draft['assetRef']}})
         except ModelingError as exc:
+            return fail(exc)
+
+    @router.post('/drafts/{draft_id}/blender-session')
+    async def blender_session(request: Request, draft_id: str):
+        from .modeling_gui import launch_gui
+        key = who = None
+        try:
+            who = await principal(request, 'write')
+            data = await body(request)
+            with store.transaction():
+                draft = owned(draft_id, who)
+                key, replay = begin(request, who, 'blender-session', {'draftId': draft_id, **data})
+                if replay is not None: return ok(replay)
+                require_revision(draft, data.get('expectedRevision'))
+                if draft['status'] not in EDITABLE:
+                    raise ModelingError(409, 'Only editable drafts can launch Blender')
+                for existing in (store.root / 'sessions').glob('*/session.json'):
+                    state = json.loads(existing.read_text(encoding='utf-8'))
+                    if state.get('draftId') == draft_id and state.get('status') in ('STARTING', 'READY', 'UNKNOWN'):
+                        raise ModelingError(409, '此草稿已有未关闭或清理未确认的 Blender 会话，请先核对原窗口', outcome_unknown=True)
+                reference_guide = data.get('referenceGuide', False)
+                if not isinstance(reference_guide, bool):
+                    raise ModelingError(422, 'referenceGuide must be an explicit boolean')
+                draft.update(status='submitted')
+                store.save(draft)
+            source = store.draft_dir(draft_id) / 'source.blend'
+            if not source.is_file():
+                await asyncio.to_thread(run_blender_job, 'blank', draft, store)
+            with store.transaction():
+                draft = store.load(draft_id)
+                draft.update(status='editing', sourceSha256=_sha(source))
+                draft['revision'] += 1
+                store.invalidate(draft)
+                store.save(draft)
+                session = store.root / 'sessions' / uuid.uuid4().hex
+                session.mkdir(parents=True)
+                blend = session / 'source.blend'
+                shutil.copyfile(source, blend)
+                # Windows environ lookup is case-insensitive, iteration keys are
+                # not. Dropping SYSTEMROOT/WINDIR breaks native graphics loading.
+                env = {k: os.environ[k] for k in ('PATH', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'DISPLAY', 'XAUTHORITY',
+                       'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'HOMEDRIVE', 'HOMEPATH') if k in os.environ}
+                base = os.environ.get('SCENE_EDITOR_PUBLIC_ORIGIN', 'http://127.0.0.1:8010')
+                env.update({'AWHIL_MODELING_API': base, 'AWHIL_MODELING_DRAFT': draft_id,
+                            'AWHIL_MODELING_USER': who['userId'],
+                            'AWHIL_MODELING_REVISION': str(draft['revision']),
+                            'AWHIL_MODELING_OPERATION': key,
+                            'AWHIL_MODELING_TOKEN': request.headers['authorization'][7:],
+                            'AWHIL_MODELING_PLATFORM': base.rstrip('/') + '/modeling?draftId=' + draft_id})
+            if reference_guide:
+                # Optional guides alter only the GUI working copy. They cannot
+                # mutate an approved source or satisfy delivery validation.
+                working = ModelingStore(session / 'reference-work')
+                guide_source = working.draft_dir(draft_id) / 'source.blend'
+                guide_source.parent.mkdir(parents=True)
+                shutil.copyfile(blend, guide_source)
+                await asyncio.to_thread(run_blender_job, 'add-reference', draft, working)
+                blend = guide_source
+            gui = await launch_gui(blender_executable(), blend, BLENDER_ADDON, env, session)
+            result = {'draftId': draft_id, 'revision': draft['revision'], 'pid': gui['pid'],
+                      'guiStatus': gui['status'],
+                      'referenceGuideRequested': reference_guide,
+                      'referenceGuideAdded': reference_guide,
+                      'startMode': 'blank-from-scratch' if not draft.get('generated') else 'uploaded-source',
+                      'detail': 'Blender UI event loop and plugin confirmed ready; edits require authenticated revision-checked upload'}
+            with store.transaction():
+                jobs.finish(who['userId'], key, result)
+            return ok(result)
+        except (ModelingError, OSError) as exc:
+            if not isinstance(exc, ModelingError): exc = ModelingError(501, 'Blender GUI failed to start')
+            if key and who and not getattr(exc, 'outcome_unknown', False):
+                with store.transaction():
+                    draft = store.load(draft_id)
+                    if draft['status'] == 'submitted':
+                        draft['status'] = 'editing'
+                        store.save(draft)
+                    jobs.finish(who['userId'], key, None, error={'status': exc.status, 'message': str(exc)})
             return fail(exc)
 
     return router
