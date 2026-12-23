@@ -3,6 +3,7 @@ import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { hideCollisionNodes } from './glbPreview'
 import type { ModelCandidate } from './toolIntegration'
 
 const props = defineProps<{ candidate: ModelCandidate | null }>()
@@ -38,6 +39,7 @@ async function load() {
       return url
     })
     const loaded = await new GLTFLoader(manager).parseAsync(props.candidate.bytes.slice().buffer as ArrayBuffer, '')
+    hideCollisionNodes(loaded.scene) // 碰撞占位体不渲染，GLB 本体与节点保留
     if (closed || current !== generation) { release(loaded.scene); return }
     object = loaded.scene
     const box = new THREE.Box3().setFromObject(object), span = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3())
