@@ -70,6 +70,28 @@ afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlob
 async function mount() { const root = node('root'), app = renderer.createApp(ModelingWorkbench); app.mount(root); apps.push(app); await settle(); return root }
 
 describe('modeling workbench actual component transactions', () => {
+  it('车辆新建链接预选真实建模类型，不要求原件或许可证，也不自动创建草稿', async () => {
+    calls.route.query = { type: 'vehicle' }; calls.route.fullPath = '/modeling?type=vehicle'
+    calls.specs.mockResolvedValue({ types: { vehicle: { label: '车辆', color: true, animation: false,
+      params: Object.fromEntries(Object.entries({ length: 4.7, width: 1.86, height: 1.48, wheelbase: 2.8, track: 1.6, wheelRadius: .33, wheelWidth: .23 })
+        .map(([key, value]) => [key, { label: key, unit: 'm', min: .1, max: 10, default: value, step: .01 }])) } },
+      blender: { available: true, version: 'test' }, carlaImport: { detail: '未接入' } })
+    const root = await mount()
+    const select = all(root).find(n => n.type === 'select' && n.children.some(child => child.props.value === 'vehicle'))!
+    expect(select.props['onUpdate:modelValue']).toBeTypeOf('function')
+    expect(select.options[(select as Node & { selectedIndex: number }).selectedIndex]?.value).toBe('vehicle')
+    expect(all(root).some(n => n.type === 'input' && n.value === '新建车辆')).toBe(true)
+    expect(text(root)).toContain('自主制作无需外部许可证')
+    expect(button(root, '新建草稿').props.disabled).toBe(false)
+    expect(calls.draft).not.toHaveBeenCalled(); expect(calls.submit).not.toHaveBeenCalled()
+  })
+  it('精确草稿链接优先于新建类型，不能把已有行人草稿改为车辆', async () => {
+    calls.route.query = { draftId: 'draft-a', type: 'vehicle' }
+    const root = await mount()
+    expect(calls.draft).toHaveBeenCalledWith('draft-a', expect.any(AbortSignal))
+    expect(all(root).some(n => n.type === 'input' && n.value === '模型甲')).toBe(true)
+    expect(button(root, '新建草稿').props.disabled).toBe(true)
+  })
   it('shows actual blocked reasons after exact platform readback and never dispatches disabled build', async () => {
     installPublished();calls.contentRead.mockResolvedValue(content('blocked'))
     const root=await mount()

@@ -43,13 +43,16 @@ beforeEach(() => {
 })
 
 describe('未接入车型的真实模型登记流程', () => {
-  async function newVehicle(blueprint: string, id: string) {
+  async function newVehicle(blueprint: string, id: string, sourceMode: 'external' | 'self-authored' = 'external') {
     const root = mount(VehicleActorDialog)
     const model = (label: string, value: unknown) => {
       const parent = all(root, 'label').find(n => text(n).trim() === label), target = parent?.children.find(n => n.type === 'input')
       expect(target, label).toBeTruthy(); target!.props['onUpdate:modelValue'](value)
     }
-    model('中文车辆名称', '手工导入的新车型'); model('车辆资产编号', id); model('原件来源', '独立组件流程夹具'); model('许可证名称', 'fixture'); model('许可证依据', '仅用于隔离测试')
+    all(root, 'select').find(n => n.props['aria-label'] === '模型来源')!.props['onUpdate:modelValue'](sourceMode); await settle()
+    model('中文车辆名称', '手工导入的新车型'); model('车辆资产编号', id)
+    if (sourceMode === 'external') { model('原件来源', '独立组件流程夹具'); model('许可证名称', 'fixture'); model('许可证依据', '仅用于隔离测试') }
+    else { expect(text(root)).toContain('自主制作不需要外部许可证'); expect(all(root, 'label').some(n => text(n).trim() === '许可证名称')).toBe(false) }
     field(root, '目标 CARLA 蓝图').props['onUpdate:modelValue'](blueprint); field(root, '目标 CARLA 蓝图').props.onChange(); await settle()
     const file = new File([new Uint8Array([1, 2, 3])], 'custom-car.glb', { type: 'model/gltf-binary' })
     await all(root, 'input').find(n => n.props.type === 'file')!.props.onChange({ target: { files: [file], value: '' } }); await settle(); await click(root, '下一步')
@@ -65,6 +68,25 @@ describe('未接入车型的真实模型登记流程', () => {
     const [document, file, expectedVersion] = calls.save.mock.calls[0]
     expect(document.blueprintId).toBe('vehicle.custom.newcar'); expect(document.version).toBe(1); expect(document).not.toHaveProperty('dynamicsProfile'); expect(document).not.toHaveProperty('nativePhysics'); expect(document).not.toHaveProperty('openScenario'); expect(file).toBe(view.file); expect(expectedVersion).toBeUndefined()
     expect(document.physics).toHaveLength(4); expect(document.physics.every((p: { effect: string; value: unknown }) => p.effect === 'unavailable' && p.value === null)).toBe(true)
+  })
+  it('自主制作模型不填写许可证，保存时绑定实际原件制作声明', async () => {
+    const view = await newVehicle('vehicle.custom.owned', 'self-authored-car', 'self-authored')
+    await click(view.root, '登记待接入车辆并独立读回')
+    expect(calls.save).toHaveBeenCalledOnce()
+    const document = calls.save.mock.calls[0][0]
+    expect(document.license.name).toBe('user-authored')
+    expect(document.license.reference).toContain(document.source.sha256)
+    expect(document.source.origin).toBe('用户自主制作：custom-car.glb')
+    expect(document).not.toHaveProperty('engineAssetBinding')
+  })
+  it('外部模型选择后仍必须填写真实来源与授权', async () => {
+    const root = mount(VehicleActorDialog)
+    all(root, 'select').find(n => n.props['aria-label'] === '模型来源')!.props['onUpdate:modelValue']('external'); await settle()
+    expect(all(root, 'label').some(n => text(n).trim() === '许可证名称')).toBe(true)
+    expect(all(root, 'label').some(n => text(n).trim() === '许可证依据')).toBe(true)
+    const create = vi.fn(), standalone = mount(VehicleActorDialog, { onCreateModel: create })
+    await click(standalone, '从零创建车辆模型'); expect(create).toHaveBeenCalledOnce()
+    expect(calls.save).not.toHaveBeenCalled()
   })
   it.each(['vehicle.tesla.model3', 'vehicle.nissan.patrol'])('已接入车型 %s 仍须精确动力学档案，不能借待接入流程保存', async blueprint => {
     const view = await newVehicle(blueprint, blueprint.endsWith('model3') ? 'supported-model3-no-ref' : 'supported-patrol-no-ref'); await click(view.root, '创建车辆并独立读回')

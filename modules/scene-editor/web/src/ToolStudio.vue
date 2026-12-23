@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import AssetPreview from './AssetPreview.vue'
 import BlenderAssetDialog from './BlenderAssetDialog.vue'
+import { modelCreationPath } from './modelCreation'
 import { AssetFailure, assetDocument, assetKindLabels, getAssetVersion, loadAssetBytes, loadProductionBundle, saveAssetDocument, type ActorAssetDocument, type AssetProductionBundle } from './assetTypes'
 import type { BlenderCandidate } from './blenderAssets'
 import { prepareBlenderRegistration, readOpenTools, type OpenTool } from './toolIntegration'
@@ -27,7 +28,8 @@ const sources: Record<OpenTool['id'], string> = {
 }
 let statusController: AbortController | undefined, registrationController: AbortController | undefined
 let revision = 0, closed = false
-function openModel(kind: ModelKind) { if (pending.value || registrationLocked.value) return; initialKind.value = kind; making.value = true }
+function openModel(kind: ModelKind) { if (pending.value || registrationLocked.value) return; void navigate(modelCreationPath(kind)) }
+function processExistingModel() { if (pending.value || registrationLocked.value) return; initialKind.value = undefined; making.value = true }
 function beforeUnload(event: BeforeUnloadEvent) { if (pending.value || unknown.value) { event.preventDefault(); event.returnValue = '' } }
 onBeforeRouteLeave(to => {
   if (allowExit) { allowExit = false; return true }
@@ -113,7 +115,7 @@ onBeforeUnmount(() => { closed = true; revision++; interruptAuthoringWrite(trans
       <p v-if="!tools.length && !loading" class="empty">工具服务尚未返回可核验状态</p>
     </section>
     <section class="workspace">
-      <article class="panel authoring"><p class="eyebrow">Blender · 已审核配置制作</p><h2>车辆、行人和交通灯</h2><p>选择服务端已审核的制作配置及对应 GLB / FBX 原件。沿用分件、绑骨、材质、碰撞检查和双格式复读，生成包含 GLB、FBX、清单与报告的完整候选包。</p><div class="model-entries"><button v-for="kind in modelKinds" :key="kind" class="primary" :disabled="pending || registrationLocked" @click="openModel(kind)">{{ assetKindLabels[kind] }}模型制作</button></div><p class="boundary">原件上限 16 MiB，完整包上限 64 MiB。任意模型须先完成部件、坐标和许可审核。当前通用转换和障碍物制作未开放；工具可用不代表已接入 CARLA。</p></article>
+      <article class="panel authoring"><p class="eyebrow">自主建模 · Blender</p><h2>车辆、行人和交通灯</h2><p>从零创建车辆、行人和交通灯，进入建模工作台后可用参数生成，或打开 Blender 手工制作。自主制作无需外部许可证，也不需要先选择 GLB / FBX。</p><div class="model-entries"><button v-for="kind in modelKinds" :key="kind" class="primary" :disabled="pending || registrationLocked" @click="openModel(kind)">{{ assetKindLabels[kind] }}模型制作</button><button :disabled="pending || registrationLocked" @click="processExistingModel">处理已审核的已有模型</button></div><p class="boundary">已有模型处理：原件上限 16 MiB，完整包上限 64 MiB。外部模型保留真实来源与授权，自主模型记录制作声明；均须完成部件与坐标审核。当前通用转换和障碍物制作未开放；工具可用不代表已接入 CARLA。</p></article>
       <article class="panel authoring"><p class="eyebrow">roadgen · 道路生成与场景编排</p><h2>从真实道路组织场景</h2><p>道路页支持六类模板参数和尺寸控制点编辑。校验后的真实 OpenDRIVE 可交接到编排画布，再放置已登记资产。</p><div class="links"><a href="/roads" @click.prevent="navigate('/roads')">进入道路制作 →</a><a href="/compose" @click.prevent="navigate('/compose')">进入场景编排 →</a><a href="/assets" @click.prevent="navigate('/assets')">管理车辆和资产 →</a></div><p class="boundary">道路与模型预览不表示 CARLA 已加载。车辆蓝图、动力学效果和引擎回读须另行核验。</p></article>
     </section>
     <section v-if="candidate" class="candidate-panel panel">
@@ -122,7 +124,7 @@ onBeforeUnmount(() => { closed = true; revision++; interruptAuthoringWrite(trans
     </section>
     <section v-if="unknown || transaction.phase==='blocked'" class="panel unresolved"><h2>{{ unknown ? '资产登记结果未知' : '登记暂不可用' }}</h2><p>{{ transaction.detail }}</p><template v-if="transaction.target"><p>原目标：{{ transaction.target.document.assetId }} · 第 {{ transaction.target.document.version }} 版。重开页面不会解除锁；未找到不证明未执行。</p><textarea aria-label="工具登记未决目标" readonly :value="JSON.stringify(transaction.target,null,2)"/><button :disabled="pending" @click="reconcile">只读核对精确版本与原件</button></template></section>
     <footer><span role="status">{{ message }}</span><p v-if="error" role="alert">{{ error }}</p></footer>
-    <BlenderAssetDialog v-if="making" :initial-kind="initialKind" @close="making = false" @register="acceptCandidate" />
+    <BlenderAssetDialog v-if="making" :initial-kind="initialKind" @close="making = false" @register="acceptCandidate" @create-model="openModel" />
   </main>
 </template>
 

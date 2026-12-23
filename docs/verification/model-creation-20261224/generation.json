@@ -1,0 +1,25 @@
+{
+  "date": "2026-12-24",
+  "isolated": true,
+  "draftId": "mdl-d082c5838fe4",
+  "type": "vehicle",
+  "status": "ready_for_review",
+  "route": "parametric",
+  "validationPassed": true,
+  "sourceUploaded": false,
+  "externalLicenseEntered": false,
+  "license": {
+    "id": "user-authored",
+    "source": "Author declaration: admin",
+    "verified": true
+  },
+  "glbBytes": 109248,
+  "fbxBytes": 86268,
+  "glbSha256": "73da2bfea5ad22afda6aa405f9c9c6df9c1aec043a197f8850b4500c93a08e7a",
+  "packageSha256": "8565609c59d08eb950abfe1724379780d96b002fd1760124deda18d98501dfb0",
+  "glbFbxReadbackPassed": true,
+  "browserGlbBytes": 109248,
+  "browserErrors": [],
+  "engineVerified": false,
+  "productionAccepted": false
+}

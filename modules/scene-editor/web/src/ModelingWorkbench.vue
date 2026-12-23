@@ -18,6 +18,7 @@ import {
   type VehicleDynamicsConfig,
 } from './modeling'
 import ModelingDynamicsPanel from './ModelingDynamicsPanel.vue'
+import { creationEntry } from './modelCreation'
 import ModelingCarlaPanel from './ModelingCarlaPanel.vue'
 import { assertModelingAssetReadback, modelingAssetIdentity } from './modelingAssetIdentity'
 import { CONTENT_STATE_LABELS, activeContentJob, contentJobActive, modelingCarlaApi, normalizeContentJob, type ModelingCarlaContent } from './modelingCarla'
@@ -113,8 +114,10 @@ async function openEntry() {
   try {
     const id = entryDraftId()
     if (!id) {
-      applying = true; form.name = '新建行人'; form.type = 'person'; form.route = 'parametric'; form.aiPrompt = ''; form.aiProvider = 'local-agent'
-      Object.keys(params).forEach(key => delete params[key]); if (specs.value) Object.assign(params, defaultParams(specs.value.types.person, 'person'))
+      if (!specs.value) throw new Error('建模规格尚未加载，未准备新建模型')
+      const entry = creationEntry(route.query.type, specs.value)
+      applying = true; form.name = entry.name; form.type = entry.type; form.route = 'parametric'; form.aiPrompt = ''; form.aiProvider = 'local-agent'
+      Object.keys(params).forEach(key => delete params[key]); Object.assign(params, defaultParams(specs.value.types[entry.type], entry.type))
       dynamics.value = defaultVehicleDynamics(); history.value = []; future.value = []; baseline.value = fingerprint(); applying = false; rebuild(); return
     }
     readController = new AbortController()
@@ -563,6 +566,7 @@ onBeforeUnmount(() => {
     </header>
     <aside class="left">
       <h2>新建模型</h2>
+      <p class="muted">自主制作无需外部许可证。新建草稿后可直接用参数制作，或打开 Blender 手工建模；不需要先上传 GLB。</p>
       <label>名称<input v-model="form.name" maxlength="80" :disabled="formLocked" /></label>
       <label>类型
         <select v-model="form.type" :disabled="formLocked || !!current">
