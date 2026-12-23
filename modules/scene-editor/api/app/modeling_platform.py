@@ -23,7 +23,7 @@ ASSET_CONTRACT = "aw-hil.actor-assets/1"
 MAX_JSON = 5 * 1024 * 1024
 MAX_FILE = 16 * 1024 * 1024
 USER = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
-PROOF = re.compile(r"Bearer [A-Za-z0-9_-]{43,128}")
+PROOF = re.compile(r"Bearer [A-Za-z0-9_-]{1,128}")
 ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}")
 
 

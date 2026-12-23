@@ -471,3 +471,4 @@
 
 
 | §78.24 / V1.2.71 | 建模候选制作、冻结审核、唯一资产登记、场景/任务精确冻结、独立交付 | 参数化建模资产链实证通过；GUI完整人工操作未验；CARLA blocked | 模块API1187/前端739/运行时36及15子断言；真实三类平台/GLB/ZIP读回、场景3/3重开、v2不改旧task、Run409；平台77/110子断言另2旧夹具失败，独立125静态/27HTTP及实际8010通过；[交付报告](../modules/scene-editor/docs/modeling-production-delivery-2026-12-23.md)。productionAccepted=false。 |
+| §78.25 / V1.2.72 | 本机已有admin显式改密、登录前后端规则一致、原身份门禁保留 | 软件与实际8000/8010身份验证通过 | DPAPI8/场景23/平台10及7子断言、Web751和基线登录构建通过；正确密码200、错误/旧凭据/匿名401，实际脚本minlength=1。见[报告](verification/local-admin-password-20261224/report.md)，内容包与生产未验。 |

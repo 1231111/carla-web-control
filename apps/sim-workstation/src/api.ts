@@ -565,7 +565,7 @@ export function setApiActor(userId: string | null): void {
 function setRunCredential(token: string): void {
   clearRunCredential()
   if (!apiActor || !/^[A-Za-z0-9_.@-]{1,128}$/.test(apiActor)) throw new Error('请先选择有效的用户身份。')
-  if (!/^[A-Za-z0-9_-]{43,128}$/.test(token)) throw new Error('运行凭据格式无效，请使用管理员签发的凭据。')
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(token)) throw new Error('密码或运行凭据格式无效。')
   runCredential = { token }
   credentialLoaded.value = true
 }

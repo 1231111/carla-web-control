@@ -46,6 +46,41 @@ def test_explicit_policy_including_empty_wins_and_absent_file_does_not_create(tm
         assert identity.policy_overrides({'AW_HIL_RUN_IDENTITIES': ''}, missing) == {}
 
 
+def test_explicit_password_rotation_is_sealed_and_invalidates_previous_digest(tmp_path, capsys):
+    path = tmp_path / 'credentials/admin.dpapi'
+    identity.provision(path)
+    old_policy = identity.policy_overrides({}, path)
+    identity.set_password('local-test-password', path)
+    assert identity._read(path)['credential'] == 'local-test-password'
+    assert b'local-test-password' not in path.read_bytes()
+    identity.verify_acl(path)
+    policy = identity.policy_overrides({}, path)
+    assert policy != old_policy
+    assert json.loads(policy['AW_HIL_RUN_IDENTITIES'])['admin']['sha256'] == hashlib.sha256(b'local-test-password').hexdigest()
+    before = path.read_bytes()
+    for value in ('', 'contains space', 'x' * 129, None):
+        with pytest.raises(ValueError):
+            identity.set_password(value, path)
+        assert path.read_bytes() == before
+    captured = capsys.readouterr()
+    assert 'local-test-password' not in captured.out + captured.err
+
+
+def test_password_cli_requires_confirmation_without_printing_it(tmp_path, monkeypatch, capsys):
+    path = tmp_path / 'credentials/admin.dpapi'
+    identity.provision(path)
+    before = path.read_bytes()
+    monkeypatch.setattr(identity, 'credential_path', lambda: path)
+    with patch.object(identity.getpass, 'getpass', side_effect=['fixture-password', 'different']):
+        assert identity.main(['set-password']) == 1
+    assert path.read_bytes() == before
+    with patch.object(identity.getpass, 'getpass', side_effect=['fixture-password'] * 2):
+        assert identity.main(['set-password']) == 0
+    assert identity._read(path)['credential'] == 'fixture-password'
+    captured = capsys.readouterr()
+    assert 'fixture-password' not in captured.out + captured.err
+
+
 def test_damaged_or_unrestricted_file_is_not_reset_or_silently_ignored(tmp_path):
     path = tmp_path / 'credentials/admin.dpapi'
     identity.provision(path)

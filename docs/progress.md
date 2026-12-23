@@ -2038,3 +2038,7 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 按用户冻结任务书在master实现：真实Blender候选制作与双格式复读、冻结/审核/完整包摘要、持久作业与幂等对账、平台唯一ActorAsset原件/包/精确版本登记、场景三GLB重开、草稿任务冻结及新版本不改旧任务。Windows环境大小写遗漏导致GUI驱动崩溃已修复并真实READY；用户Esc终止GUI操作后手工按钮验收未完成，真实bpy插件+HTTP另通过。空闲下实际重载8000/8010，/modeling与真实登录接口200，CARLA/网关与现场资产未变。
 
 模块1187通过，末轮相关58通过，Web739/类型/构建通过，运行时36/15子断言，平台77/110子断言及2已登记旧夹具失败。独立新venv锁安装、125静态/27 HTTP及重启恢复通过。UE开发工程/导入/Cook/原生Actor控制及正式归档缺失，CARLA闭环blocked；productionAccepted=false。完整文件/命令/证据：[交付报告](../modules/scene-editor/docs/modeling-production-delivery-2026-12-23.md)。
+
+## 2026-12-24 · 本机已有管理员显式改密（V1.2.72）
+
+按用户明确要求修改本机 admin 登录密码，同步去除用户凭据的 43 字符下限，保留会话 cookie 和 CARLA 执行密钥规则。新增隐藏输入、两次确认、DPAPI/ACL 原子改密命令；实际密码不入库。Windows 8、场景身份 23、平台权限 10 及 7 子断言通过，Web751通过，基线仅登录改动前端类型/构建通过。实际8000/8010新密码登录/草稿读取成功，错误/旧凭据及匿名访问拒绝，前端加载 minlength=1。原 CARLA/网关保持；无新 Run，未部署未完成的内容包改动。详见[改密报告与证据](verification/local-admin-password-20261224/report.md)。

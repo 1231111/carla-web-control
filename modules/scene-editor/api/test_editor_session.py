@@ -77,6 +77,34 @@ def test_explicit_login_injects_identity_and_logout_revokes_cookie():
     assert TOKEN not in repr(authority.sessions)
 
 
+def test_short_configured_password_login_retains_random_cookie_and_reverification():
+    password = 'fixture-password'
+    def changed(request):
+        if request.url.path.endswith('/identity/verify'):
+            if request.headers.get('authorization') != 'Bearer ' + password:
+                return httpx.Response(401)
+            return httpx.Response(200, json={'code': 0, 'contract': CONTRACT, 'data': {
+                'userId': 'fixture', 'name': '测试用户', 'role': 'operator'}})
+    client, authority, calls = setup(changed=changed)
+    with client:
+        assert login(client, token='wrong').status_code == 401
+        result = login(client, token=password)
+        assert result.status_code == 200
+        cookie = client.cookies.get(COOKIE)
+        assert len(cookie) >= 43 and password not in cookie + result.text
+        assert client.get(BASE).json()['data']['authenticated'] is True
+        assert len(calls) == 3
+        assert client.delete(BASE, headers={'Origin': ORIGIN}).status_code == 200
+        assert not authority.sessions
+
+
+def test_short_password_cannot_be_used_as_a_session_cookie():
+    client, _, calls = setup()
+    with client:
+        result = client.get(BASE, headers={'Cookie': COOKIE + '=short'})
+    assert result.status_code == 401 and calls == []
+
+
 @pytest.mark.parametrize('headers', [
     {}, {'Origin': 'http://attacker.invalid'}, {'Origin': 'null'},
     [('Origin', ORIGIN), ('Origin', ORIGIN)],
