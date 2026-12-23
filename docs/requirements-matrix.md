@@ -466,3 +466,5 @@
 | §78.16 / S6续作 | 完整标准天气保存保真、真实浏览器保存到esmini ZIP下载与独立复读 | 隔离真实业务样本通过，完整阶段仍有未映射项 | [独立验包](../modules/scene-editor/docs/evidence/stage6-real-package-2026-12-23.json)。302行真实输出不代替CARLA导入、物理、运行归档验收。 |
 
 | §78.18 | 已完成场景分支合并master并保留两侧交易/合同/模型能力 | 合并冲突已解决，Web411/模块API375/平台80及110子断言通过，类型及构建通过 | 主线历史不覆盖，CARLA/生产门禁保留；本机凭据随后独立启用。 |
+
+| §78.23 | 用户批准的本机受保护admin凭据与编辑器登录 | 已签发、ACL/DPAPI核验、8000启用、8010浏览器登录及资产200通过 | [启用证据](../modules/scene-editor/docs/evidence/local-identity-enabled-2026-12-23.json)。现库0资产，不造场景/运行；CARLA世界及网关身份保持。 |
