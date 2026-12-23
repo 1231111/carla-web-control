@@ -290,6 +290,10 @@ class ActorAssetRegistry:
 
     def bundle_info(self, asset, digest):
         if self.bundles is None: raise AssetError(501,'候选包存储未接入')
+        # Plans omit null optional fields while stored packages retain their
+        # schema defaults. Compare the same canonical asset representation;
+        # never rewrite the package or weaken its geometry/source binding.
+        asset = validate_asset(asset)
         try: info=self.bundles.inspect(digest)
         except FileNotFoundError as exc: raise AssetError(410,'候选包原件缺失') from exc
         except RuntimeError as exc: raise AssetError(409,'候选包原件摘要不符') from exc

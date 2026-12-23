@@ -1,0 +1,110 @@
+{
+  "date": "2026-12-24",
+  "startHead": "6256cc0",
+  "remoteHead": "e6fed68",
+  "startWorktreeClean": true,
+  "remoteAncestor": true,
+  "host": "SK-20260718CUHP",
+  "python": "3.12.3",
+  "deployment": [
+    {
+      "port": 8000,
+      "pid": 53868,
+      "cwd": "C:\\Users\\Administrator\\.codex\\releases\\platform-api\\20261224-admin-password\\",
+      "staticDir": null,
+      "modelingHome": null,
+      "contentPackRootConfigured": false
+    },
+    {
+      "port": 8001,
+      "pid": 30196,
+      "cwd": "U:\\project\\sim\\carla-web-control\\backend\\",
+      "staticDir": null,
+      "modelingHome": null,
+      "contentPackRootConfigured": false
+    },
+    {
+      "port": 8010,
+      "pid": 53156,
+      "cwd": "C:\\Users\\Administrator\\.codex\\releases\\scene-editor\\20261224-model-creation\\api\\",
+      "staticDir": "C:\\Users\\Administrator\\.codex\\releases\\scene-editor\\20261224-model-creation\\web\\dist",
+      "modelingHome": "C:\\Users\\Administrator\\AppData\\Local\\aw-hil\\scene-editor\\modeling",
+      "contentPackRootConfigured": false
+    }
+  ],
+  "observations": [
+    {
+      "port": 8000,
+      "path": "/health",
+      "status": 200,
+      "data": {
+        "status": "ok"
+      }
+    },
+    {
+      "port": 8000,
+      "path": "/api/v1/engine/status",
+      "status": 200,
+      "data": {
+        "connected": true,
+        "adapter": "carla-gateway",
+        "engine": "CARLAGateway",
+        "status": "idle",
+        "capabilities": {
+          "observe": true,
+          "runLifecycle": true,
+          "synchronousStep": true,
+          "pause": true,
+          "rawRecording": false,
+          "algorithmExecution": false
+        },
+        "run": null,
+        "runRecord": null,
+        "mapId": null,
+        "source": "carla-gateway",
+        "reason": null
+      }
+    },
+    {
+      "port": 8000,
+      "path": "/api/v1/resources/actor-assets",
+      "status": 200,
+      "data": {
+        "total": 0,
+        "assetCount": 0
+      }
+    },
+    {
+      "port": 8010,
+      "path": "/api/v1/scene-editor/modeling/drafts",
+      "status": 200,
+      "data": {
+        "draftCount": 0
+      }
+    }
+  ],
+  "cloud": {
+    "connectionAvailable": false,
+    "inspectionPerformed": false,
+    "candidateCarla": "D:/carla",
+    "candidateUE": "D:/UnrealEngine5_carla",
+    "note": "本机路径不代表云机，已请求云机连接方式，尚未核查远端内容和空间"
+  },
+  "localPaths": [
+    {
+      "path": "D:/carla",
+      "exists": false
+    },
+    {
+      "path": "D:/UnrealEngine5_carla",
+      "exists": false
+    },
+    {
+      "path": "U:/tool/Carla-1.0-Win64-Shipping",
+      "exists": true,
+      "freeBytes": 142578888704,
+      "totalBytes": 333783756800
+    }
+  ],
+  "productionAccepted": false
+}

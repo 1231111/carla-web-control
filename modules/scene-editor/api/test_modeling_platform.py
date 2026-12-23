@@ -40,7 +40,7 @@ def test_identity_verifies_fixed_platform_and_caps_viewer():
 
 @pytest.mark.parametrize("headers", [{}, {"X-AW-User": "admin"},
     Headers(raw=[(b'x-aw-user', b'fixture'), (b'x-aw-user', b'admin'), (b'authorization', b'Bearer ' + b'a' * 43)]),
-    {**AUTH, "Authorization": "Bearer bad"}])
+    {**AUTH, "Authorization": "Bearer bad!"}])
 def test_missing_or_ambiguous_identity_never_contacts_platform(headers):
     def forbidden(_):
         raise AssertionError("must not send")

@@ -39,15 +39,17 @@ class AuthoringFixture:
         value = asset(self.source_sha)
         value["blueprintId"] = "vehicle.tesla.model3"
         value["dynamicsProfile"] = {"resourceId": "dyn-fixture", "resourceVersion": 1, "resourceType": "vehicle"}
-        basis = {"forward": [1, 0, 0], "left": [0, 1, 0], "up": [0, 0, 1], "origin": [0, 0, 0]}
-        frame = {"schemaVersion": "aw-hil.actor-frame/1", "glbSha256": self.source_sha,
-            "unit": "m", "handedness": "right", "glb": deepcopy(basis), "collision": deepcopy(basis),
-            "source": {"method": "manual-review", "reference": "仅测试坐标基，不是真实模型审核证据"}, "engineVerified": False}
+        frame = {"schemaVersion": "aw-hil.asset-frame/1", "unit": "m", "handedness": "right",
+            "originPolicy": "asset-origin", "collisionSpace": "blender", "reviewedSourceSha256": "a" * 64,
+            "directionEvidenceSha256": "d" * 64,
+            "glb": {"forward": [0, 0, 1], "left": [1, 0, 0], "up": [0, 1, 0], "origin": [0, 0, 0]},
+            "blender": {"forward": [0, -1, 0], "left": [1, 0, 0], "up": [0, 0, 1], "origin": [0, 0, 0]},
+            "fbxExport": {"globalSettings": {"UpAxis": 2, "UnitScaleFactor": 100}}}
         package, _, _ = candidate(raw=self.raw, frame=frame)
         self.bundle_sha = bundle_sha(package)
         self.bundles.write(package, self.bundle_sha)
         self.registry = ActorAssetRegistry(self.resources, lambda *_: None, lambda *_: [], self.files, self.bundles)
-        self.registry.create(value, self.raw, bundle_sha=self.bundle_sha, frame=frame, recorder="fixture-reviewer")
+        self.registry.create(value, self.raw, bundle_sha=self.bundle_sha, recorder="fixture-reviewer")
         self.engine_binding = {"sourceSha256": self.source_sha, "blueprintId": value["blueprintId"],
             "targetCarlaVersion": "1.0", "reviewState": "approved", "evidenceSha256": "e" * 64}
         # Server-owned fixture metadata is injected directly; the public asset
@@ -79,6 +81,7 @@ class AuthoringFixture:
             'nativeChecks':{key:True for key in ('nativeBlueprint','nativePlacement','nativeBounds',
                 'nativeVehiclePhysics','propulsion','steering','braking')}}
         proof['evidenceSha256']=review_digest(proof)
+        proof.update(engineVerified=True, productionAccepted=False)
         content={'build':build,'buildEvidenceSha256':review_digest(build),'native':proof,
                  'engineVerified':True,'productionAccepted':False}
         self.engine_binding['evidenceSha256']=proof['evidenceSha256']

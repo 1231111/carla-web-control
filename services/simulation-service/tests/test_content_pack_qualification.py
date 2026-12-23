@@ -1,5 +1,6 @@
 """Native-interface substitutes test custody, never native asset correctness."""
 from copy import deepcopy
+import asyncio
 from types import SimpleNamespace as NS
 import uuid
 
@@ -135,7 +136,14 @@ async def test_real_provider_dispatches_verify_component_and_returns_archivable_
     world.get_blueprint_library = lambda: Library()
     fixture.backend.carla = probe.carla
     fixture.native.apply_batch_sync = probe.client.apply_batch_sync
-    receipt = await fixture.service.command(fixture.command("verify-content-pack", payload))
+    command = fixture.command("verify-content-pack", payload)
+    receipt = await fixture.service.command(command)
+    # Qualification may exceed the bounded HTTP response window. Follow the
+    # original ID until terminal; never resubmit or infer completion from time.
+    async with asyncio.timeout(10):
+        while receipt["status"] == "pending":
+            await asyncio.sleep(.01)
+            receipt = fixture.service.receipt(command["commandId"])
     assert receipt["status"] == "succeeded", receipt
     native = receipt["result"]["contentPack"]["qualification"]
     assert native["functionalChecksPassed"] is True
