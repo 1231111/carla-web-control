@@ -940,6 +940,27 @@ def _actor_asset_auth(request: Request, action: str):
 
 app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
 app.include_router(create_scene_identity_router(lambda: users))
+app.include_router(create_auth_router(lambda: users))
+
+
+# ---- 模型工作室（建模草稿 → 资产包 → 校验 → 签核 → 发布 → 场景绑定 → CARLA 导入）
+from .model_studio import ModelStudioStore, create_model_studio_router
+from pathlib import Path as _ModelStudioPath
+
+
+def _model_studio_auth(request: Request, action: str):
+    """读：沿用平台身份解析；写：write 权限；签核：admin / operator。"""
+    if action == "read":
+        return _actor_from_request(request)
+    actor = _require_perm(request, "write")
+    if action == "approve" and actor.get("role") not in ("admin", "operator"):
+        raise HTTPException(403, "签核需要管理员或操作员权限")
+    return actor
+
+
+_model_studio_store = ModelStudioStore(
+    _ModelStudioPath(os.environ.get("AW_HIL_MODEL_STUDIO_DIR", str(management_store.base_dir / "model-studio"))))
+app.include_router(create_model_studio_router(_model_studio_store, _model_studio_auth))
 
 
 def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
