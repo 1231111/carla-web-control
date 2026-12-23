@@ -35,18 +35,24 @@ COMMON = (
     "tools/blender/materials.py", "tools/blender/fbx_materials.py",
     "tools/blender/gltf_materials.py", "tools/blender/preparation.py",
     "tools/blender/frames.py",
+    "tools/esmini/upstream-lock.json",
     "tools/blender/blender-lock.json", "tools/blender/profiles/vehicle.json",
     "tools/blender/profiles/pedestrian.json", "tools/blender/profiles/traffic-light.json",
 )
 SOURCE = (
     "tools/build-foundation.py", "tools/publish-contract.py",
+    "model-sources/traffic-light/create_traffic_light_design.py",
+    "model-sources/traffic-light/aw-hil-traffic-light-design.blend",
+    "model-sources/rocketbox/README.md",
+    "model-sources/rocketbox/convert_rocketbox.py",
+    "model-sources/rocketbox/encode_preview_textures.py",
     "api/requirements.txt", "api/requirements-dev.lock", "deploy/Dockerfile",
     "deploy/Dockerfile.dockerignore", "deploy/docker-compose.yml",
     "web/package-lock.json", "web/package.json", "web/index.html",
     "web/tsconfig.json", "web/vite.config.ts", "web/vitest.config.ts", "web/src/main.ts",
 )
 RUNTIME = ("web/dist/index.html",)
-ASSETS = {".glb", ".gltf", ".bin", ".png", ".webp", ".jpg", ".jpeg", ".svg", ".md", ".woff2"}
+ASSETS = {".glb", ".gltf", ".bin", ".png", ".webp", ".jpg", ".jpeg", ".svg", ".md", ".txt", ".json", ".woff2"}
 
 
 def require(condition, message):

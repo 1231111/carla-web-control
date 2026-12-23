@@ -23,6 +23,7 @@ export function sceneEditorRoutes(): RouteRecordRaw[] {
   return [
     { path: '/', redirect: to => ({ path: '/compose', query: to.query, hash: to.hash }) },
     { path: '/compose', name: 'scene-compose', component: () => import('./SceneComposer.vue') },
+    { path: '/compose-standard', name: 'scene-compose-standard', component: () => import('./SceneComposerStandard.vue') },
     { path: '/tools', name: 'scene-tools', component: () => import('./ToolStudio.vue') },
     { path: '/roads', component: () => import('./RoadStudio.vue') },
     { path: '/assets', component: () => import('./AssetLibrary.vue') },

@@ -1,0 +1,69 @@
+{
+  "date": "2026-12-23",
+  "stage": "6-standard-export-real-tool-continuation",
+  "overallGatePassed": false,
+  "engineVerified": false,
+  "productionAccepted": false,
+  "tests": {
+    "web": 257,
+    "moduleApiAndPackage": 325,
+    "platformContractAndAsset": 51,
+    "platformSubtests": 87,
+    "runner": 21
+  },
+  "tool": {
+    "version": "3.9.0",
+    "build": "6434",
+    "archiveSha256": "896d2169d4669f851aadd43cf6789f20dbdf39792f6c31ea54810b8a17b20fdd",
+    "executableSha256": "e25af38534a33e13260b77998462f18d35812bfe9e500aa9d554bf49c76769f8"
+  },
+  "realFixture": {
+    "status": "passed",
+    "passed": true,
+    "simEndTime": 3.01,
+    "durationS": 3,
+    "rowCount": 302,
+    "entities": {
+      "actor_65676f": {
+        "rowCount": 302,
+        "first": {
+          "time": 0.0,
+          "speedMps": 2.0,
+          "x": 5.0,
+          "y": -1.75,
+          "z": 0.0
+        },
+        "last": {
+          "time": 3.01,
+          "speedMps": 4.0,
+          "x": 15.04,
+          "y": -1.75,
+          "z": 0.0
+        }
+      }
+    },
+    "csvSha256": "31b276b5553f3d5480c8656752804fc2f14d33744e0419a0b58e471b9970a7f3",
+    "csvBytes": 95814,
+    "logSha256": "9b2e7c888cf2b6ccf89616314f14fc674e5dbde835761353aa0a8f0db40764ca",
+    "logBytes": 5019,
+    "xoscSha256": "eda7d6421aab7812d63cc406e137de00eebf133cb8b2a6c7f93c6ec966c9b77b",
+    "xodrSha256": "67d0883a8bf1948c53a65f2b49ffc3bad64e355856cc11993dde308739ebad0b"
+  },
+  "businessSceneBrowser": {
+    "errors": [],
+    "text": "标准导出检查\n×\n\n检查当前完整文档、道路原件和精确资产。缺少车辆结构或性能来源时不填通用值，不生成未验证文件。\n\n当前尚未具备完整标准导出条件\n\n已核对\n完整制作文档已通过现有严格契约校验\n已读回道路原件并核对 XSD、几何/拓扑、生成参数及摩擦声明\n精确资产元数据和实际 GLB 字节摘要已核对\n精确动力学版本、蓝图及主平台配置摘要已核对\n待补齐\ndocument.actors.0.assetId\n\n该精确资产版本缺少标准车辆类别及来源；不能把所有车辆固定成 car\n\ndocument.actors.0.assetId\n\n该精确资产版本缺少标准参考系、原点及模型映射；碰撞中心不能直接冒充标准包围盒中心\n\ndocument.actors.0.assetId\n\n该精确资产版本缺少有来源的前后轴定义：最大转角、轮径、轮距与局部轴位；不能用轮转小样角或未变换的世界轮心代替\n\ndocument.actors.0.assetId\n\n该精确资产版本缺少有来源的最大速度、加速度和减速度；不能用初速、参数上界或质量推定\n\ndocument.environment.standardDefinition\n\n缺少标准环境日期、太阳、能见距离、降水与来源定义，禁止固定天气\n\ndocument.environment.rain\n\n降水天气缺少明确强度，不能自动套用固定值\n\ntools.esmini\n\n锁定发行版本、可执行文件与运行库摘要已核验；本场景尚未运行\n\n重新检查返回编辑",
+    "issues": 7,
+    "success": true
+  },
+  "isolation": {
+    "platformPort": 18182,
+    "editorPort": 18183,
+    "carlaContacted": false,
+    "productionChanged": false
+  },
+  "limitations": [
+    "Fixture is explicit custom design, not vehicle calibration or CARLA acceptance",
+    "Current saved business scene remains blocked by missing standard vehicle/environment source fields",
+    "CARLA import, blueprint/collision/dynamics readback and production acceptance remain unverified"
+  ]
+}

@@ -6,7 +6,7 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { createAssetPreviewLoader, disposeAssetModel, parseAssetModel } from './assetPreviewModel'
 import type { ActorAssetRecord } from './assetTypes'
 
-const props = defineProps<{ asset?: ActorAssetRecord | null; bytes?: Uint8Array | null }>()
+const props = defineProps<{ asset?: ActorAssetRecord | null; bytes?: Uint8Array | null; previewDirection?: readonly [number, number, number] }>()
 const host = ref<HTMLDivElement>(), status = ref('请选择已登记资产'), error = ref('')
 let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene, camera: THREE.PerspectiveCamera
 let controls: OrbitControls | undefined, observer: ResizeObserver | undefined, raf = 0
@@ -18,7 +18,7 @@ function fit() {
   const box = new THREE.Box3().setFromObject(active)
   if (box.isEmpty() || !Number.isFinite(box.max.lengthSq() + box.min.lengthSq())) throw new Error('模型几何为空或坐标无效')
   const size = box.getSize(new THREE.Vector3()), center = box.getCenter(new THREE.Vector3()), span = Math.max(size.x, size.y, size.z, .1)
-  const direction = new THREE.Vector3(1.4, .8, 1.4).normalize(), right = new THREE.Vector3().crossVectors(camera.up, direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right)
+  const direction = new THREE.Vector3(...(props.previewDirection || [1.4, .8, 1.4] as const)).normalize(), right = new THREE.Vector3().crossVectors(camera.up, direction).normalize(), up = new THREE.Vector3().crossVectors(direction, right)
   const vertical = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2), horizontal = vertical * camera.aspect
   let distance = .1
   for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) {

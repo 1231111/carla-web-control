@@ -38,7 +38,9 @@ def to_snapshot(document: SceneDocument, scene_id: str = "authoring-draft") -> d
         "metadata": {"name": document.name, "source": AUTHORING_SOURCE,
                      "tags": ["scene-editor"], "authoringDocument": make_envelope(document)},
         "traffic": [], "routes": [], "sensors": [], "events": [], "obstacles": [],
-        "environment": {**document.environment.model_dump(exclude_none=True),
+        # Standard-only environment data remains intact in the hashed authoring
+        # envelope. The legacy runtime snapshot accepts only its own fields.
+        "environment": {**document.environment.model_dump(exclude_none=True, exclude={"standardDefinition"}),
                         "roadFriction": document.road.roadMu},
     }
     if document.description is not None:

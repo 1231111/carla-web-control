@@ -39,3 +39,5 @@
 - 真实 CARLA 世界加载、Actor 生成、位姿/速度回读和安全清理未验；需阶段 7 GPU 真机脚本。
 - XOSC 1.0 正式导出与 esmini 真执行未验；旧 `pipeline.py` 仍是兼容路径，不能作为正式导出结论。阶段 6 必须新建版本化导出契约，不能沿用旧投影丢失时长、角度、路线和行为。
 - 未测集群硬件指标；`productionAccepted` 保持 `false`。
+
+2026-12-23合并说明：保留本报告历史。新增完整编辑、精确版本恢复、标准制作包与真实esmini证据、模型可见性和身份会话详见[实际模型报告](model-visibility-2026-12-23.md)、[完整编辑收敛](stage5-convergence.md)、[标准制作续作](stage6-authoring-standard.md)。并行历史阶段报告不自动提升CARLA/生产门禁。

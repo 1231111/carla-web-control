@@ -23,3 +23,8 @@ modules/scene-editor/contracts/platform-v1.manifest.json text eol=lf
 # Blender reports bind the exact bytes of the reviewed profile.
 modules/scene-editor/tools/blender/profiles/*.json text eol=lf
 modules/scene-editor/docs/evidence/** -text
+
+# Retain imported model license notices byte-for-byte, including upstream spacing.
+modules/scene-editor/web/public/models/source-catalog/**/LICENSE* -text whitespace=-trailing-space,-blank-at-eof
+modules/scene-editor/web/public/models/source-catalog/**/LOGO-LICENSE* -text whitespace=-trailing-space,-blank-at-eof
+modules/scene-editor/web/public/models/source-catalog/**/UPSTREAM-README* -text whitespace=-trailing-space,-blank-at-eof

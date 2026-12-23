@@ -4,10 +4,11 @@ import { inspectGlb, loadAssetBytes, type ActorAssetRecord } from './assetTypes'
 
 /** Shared glTF objects may use one material, texture or geometry many times. */
 export function disposeAssetModel(root: THREE.Object3D) {
-  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>(), images = new Set<any>()
+  const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>(), images = new Set<any>(), skeletons = new Set<THREE.Skeleton>()
   root.traverse(node => {
     const mesh = node as THREE.Mesh
     if (mesh.geometry) geometries.add(mesh.geometry)
+    if ((node as THREE.SkinnedMesh).isSkinnedMesh) skeletons.add((node as THREE.SkinnedMesh).skeleton)
     for (const material of mesh.material ? Array.isArray(mesh.material) ? mesh.material : [mesh.material] : []) {
       materials.add(material)
       for (const value of Object.values(material)) if (value instanceof THREE.Texture) textures.add(value)
@@ -16,6 +17,7 @@ export function disposeAssetModel(root: THREE.Object3D) {
   geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose())
   textures.forEach(t => { if (t.source?.data) images.add(t.source.data); t.dispose() })
   images.forEach(image => { if (typeof image.close === 'function') image.close() })
+  skeletons.forEach(skeleton => { if (skeleton.boneTexture) skeleton.dispose() })
   root.removeFromParent()
 }
 export async function parseAssetModel(bytes: Uint8Array): Promise<THREE.Group> {

@@ -3,14 +3,14 @@
   "owner": "modules/scene-editor/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "211d2bea191c37d2e794d5ae0c0222b5eda80e52f68f325edeab167092f8eaed",
+      "sourceSha256": "9e2adf2e808f82dab718272d1d46a012de670537fbbc14502ca91e62dfc01c42",
       "platformFile": "authoring_schema_v1.py",
-      "publishedSha256": "dd8135f40499992ea9b760142703996abfa9092fa5059c022d885f74e16783c7"
+      "publishedSha256": "d093d9d987543614cf870590c2c7d17e599f452db0bf500d856352ce6aa98e0d"
     },
     "documents.py": {
-      "sourceSha256": "5fb57a08d2fec4eccd1d41c9ebdf160d8f3bbf0054c1c0c9683d07c47a713d5a",
+      "sourceSha256": "fe096eefeb4cb0d39255cc483c8164f752f2bafa48c4bbf283c71d08077081df",
       "platformFile": "authoring_document_v1.py",
-      "publishedSha256": "101d8cc2b25f228daf5f18b82899f5f5a1137e70003de2f456a292925bc0c797"
+      "publishedSha256": "7b7d507f4040f7eb8d559accfc7d30c8ffd14023336c3d44d7cd4d76c13fa2a3"
     },
     "asset_frames.py": {
       "sourceSha256": "e6737b83915b3f08ec077f2d64c84eb3b39d6ccb85faf9b3ccdf6c0c15e63a8a",

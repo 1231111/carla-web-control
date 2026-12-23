@@ -5,13 +5,26 @@ export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' |
 export interface AssetDimension { lengthM: number; widthM: number; heightM: number }
 export type PhysicsEffect = 'runtime' | 'read-only' | 'asset-reload' | 'unavailable'
 export interface AssetPhysics { key: string; value?: number | null; unit: string; source: string; effect: PhysicsEffect; reason?: string | null }
+export type StandardVehicleSourceKind = 'design' | 'measured' | 'manufacturer' | 'native-readback' | 'blender-report'
+export interface StandardVehicleSource { kind: StandardVehicleSourceKind; reference: string; sourceSha256?: string | null }
+export interface StandardVehicleDefinition {
+  schemaVersion: 'aw-hil.standard-vehicle-definition/1'; modelSha256: string
+  vehicleCategory: 'car' | 'van' | 'truck' | 'trailer' | 'semitrailer' | 'bus' | 'motorbike' | 'bicycle' | 'train' | 'tram'
+  referenceFrame: { unit: 'm'; handedness: 'right'; forward: '+X'; left: '+Y'; up: '+Z'; origin: string }
+  modelToVehicle: { translationM: { x: number; y: number; z: number }; rotationDeg: { x: number; y: number; z: number }; rotationOrder: 'XYZ' }
+  boundingBox: { center: { x: number; y: number; z: number }; dimensions: AssetDimension }
+  axles: { front: StandardVehicleAxle; rear: StandardVehicleAxle }
+  performance: { maxSpeedMps: number; maxAccelerationMps2: number; maxDecelerationMps2: number }
+  sources: { coordinates: StandardVehicleSource; boundingBox: StandardVehicleSource; axles: StandardVehicleSource; performance: StandardVehicleSource }
+}
+export interface StandardVehicleAxle { positionX: number; positionZ: number; trackWidth: number; wheelDiameter: number; maxSteeringRad: number }
 export interface ActorAssetDocument {
   schemaVersion: 'aw-hil.actor-asset/1'; assetId: string; version: number; kind: ActorKind
   blueprintId: string; name: string; dimensions: AssetDimension
   collision: { shape: string; dimensions: AssetDimension; center: { x: number; y: number; z: number }; meshSha256?: string | null }
   physics: AssetPhysics[]; license: { name: string; reference: string }
   source: { fileName: string; sha256: string; origin: string; tool?: string | null; toolVersion?: string | null }
-  dynamicsProfile?: DynamicsProfileRef
+  dynamicsProfile?: DynamicsProfileRef; standardDefinition?: StandardVehicleDefinition
 }
 export type FrameVector = [number, number, number]
 export interface AssetFrameBasis { forward: FrameVector; left: FrameVector; up: FrameVector; origin: FrameVector }
@@ -43,7 +56,7 @@ export const readonlyKeys = ['wheelWidthM', 'corneringStiffness', 'springRate', 
 export const MAX_ASSET_BYTES = 16 * 1024 * 1024
 const BASE = '/api/v1/scene-editor/assets', CONTRACT = 'aw-hil.actor-assets/1'
 const shaPattern = /^[0-9a-f]{64}$/, idPattern = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
-const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile']
+const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile', 'standardDefinition']
 export class AssetFailure extends Error { constructor(message: string, public outcomeUnknown = false, public status = 0) { super(message); this.name = 'AssetFailure' } }
 export function validateFrameDeclaration(value: unknown, glbSha256: string): AssetFrameDeclaration {
   function fail(condition: unknown, message: string): asserts condition { if (!condition) throw new AssetFailure(message) }
@@ -85,6 +98,35 @@ function dimension(v: unknown, where: string): AssetDimension {
   for (const key of ['lengthM', 'widthM', 'heightM']) requireValue(numeric(v[key], Number.MIN_VALUE, 1000), `${where}的长宽高须大于零且不超过 1000 米`)
   return { lengthM: v.lengthM, widthM: v.widthM, heightM: v.heightM }
 }
+export function validateStandardVehicleDefinition(v: unknown, sourceSha256: string, where = '标准车辆定义'): StandardVehicleDefinition {
+  requireValue(object(v), `${where}缺失`)
+  exact(v, ['schemaVersion', 'modelSha256', 'vehicleCategory', 'referenceFrame', 'modelToVehicle', 'boundingBox', 'axles', 'performance', 'sources'], where)
+  requireValue(v.schemaVersion === 'aw-hil.standard-vehicle-definition/1', `${where}版本不受支持`)
+  requireValue(typeof v.modelSha256 === 'string' && shaPattern.test(v.modelSha256) && v.modelSha256 === sourceSha256, `${where}必须绑定当前车辆原件摘要`)
+  const categories = ['car', 'van', 'truck', 'trailer', 'semitrailer', 'bus', 'motorbike', 'bicycle', 'train', 'tram']
+  requireValue(categories.includes(v.vehicleCategory), `${where}车辆类别无效`)
+  const frame = v.referenceFrame
+  requireValue(object(frame), `${where}参考系缺失`); exact(frame, ['unit', 'handedness', 'forward', 'left', 'up', 'origin'], `${where}参考系`)
+  requireValue(frame.unit === 'm' && frame.handedness === 'right' && frame.forward === '+X' && frame.left === '+Y' && frame.up === '+Z' && text(frame.origin), `${where}参考系必须明确米制右手 +X前 +Y左 +Z上及原点`)
+  const transform = v.modelToVehicle
+  requireValue(object(transform), `${where}模型变换缺失`); exact(transform, ['translationM', 'rotationDeg', 'rotationOrder'], `${where}模型变换`)
+  requireValue(transform.rotationOrder === 'XYZ', `${where}模型变换顺序必须为 XYZ`)
+  const point = (value: unknown, label: string) => { requireValue(object(value), `${label}缺失`); exact(value, ['x', 'y', 'z'], label); requireValue(['x', 'y', 'z'].every(key => numeric(value[key], -1_000_000, 1_000_000)), `${label}必须是有限米制数值`); return { x: value.x, y: value.y, z: value.z } }
+  const translationM = point(transform.translationM, `${where}平移`), rotationDeg = point(transform.rotationDeg, `${where}旋转`)
+  requireValue(Object.values(rotationDeg).every(v => Math.abs(v) <= 180), `${where}旋转角须在 -180 至 180 度内`)
+  const bbox = v.boundingBox
+  requireValue(object(bbox), `${where}包围盒缺失`); exact(bbox, ['center', 'dimensions'], `${where}包围盒`)
+  const center = point(bbox.center, `${where}包围盒中心`), dimensions = dimension(bbox.dimensions, `${where}包围盒尺寸`)
+  const axles = v.axles; requireValue(object(axles), `${where}轴定义缺失`); exact(axles, ['front', 'rear'], `${where}轴定义`)
+  const axle = (value: unknown, label: string): StandardVehicleAxle => { requireValue(object(value), `${label}缺失`); exact(value, ['positionX', 'positionZ', 'trackWidth', 'wheelDiameter', 'maxSteeringRad'], label); for (const key of ['positionX', 'positionZ']) requireValue(numeric(value[key], -1000, 1000), `${label}.${key}须在 -1000 至 1000 米内`); requireValue(numeric(value.trackWidth, Number.MIN_VALUE, 20), `${label}.trackWidth须大于零且不超过 20 米`); requireValue(numeric(value.wheelDiameter, Number.MIN_VALUE, 10), `${label}.wheelDiameter须大于零且不超过 10 米`); requireValue(numeric(value.maxSteeringRad, 0, Math.PI), `${label}.maxSteeringRad须在 0 至 π 弧度内`); return { positionX: value.positionX, positionZ: value.positionZ, trackWidth: value.trackWidth, wheelDiameter: value.wheelDiameter, maxSteeringRad: value.maxSteeringRad } }
+  const front = axle(axles.front, `${where}前轴`), rear = axle(axles.rear, `${where}后轴`); requireValue(front.positionX > rear.positionX, `${where}前轴必须位于后轴前方`)
+  const performance = v.performance; requireValue(object(performance), `${where}性能上限缺失`); exact(performance, ['maxSpeedMps', 'maxAccelerationMps2', 'maxDecelerationMps2'], `${where}性能上限`)
+  requireValue(numeric(performance.maxSpeedMps, Number.MIN_VALUE, 1000), `${where}.maxSpeedMps须大于零且不超过 1000 米/秒`)
+  for (const key of ['maxAccelerationMps2', 'maxDecelerationMps2']) requireValue(numeric(performance[key], Number.MIN_VALUE, 100), `${where}.${key}须大于零且不超过 100 米/秒²`)
+  const source = (value: unknown, label: string): StandardVehicleSource => { requireValue(object(value), `${label}来源缺失`); exact(value, ['kind', 'reference', 'sourceSha256'], label); requireValue(['design', 'measured', 'manufacturer', 'native-readback', 'blender-report'].includes(value.kind) && text(value.reference), `${label}来源无效`); if (value.sourceSha256 !== undefined && value.sourceSha256 !== null) requireValue(typeof value.sourceSha256 === 'string' && shaPattern.test(value.sourceSha256), `${label}来源摘要无效`); return { kind: value.kind, reference: value.reference, sourceSha256: value.sourceSha256 ?? null } }
+  const sources = v.sources; requireValue(object(sources), `${where}来源集合缺失`); exact(sources, ['coordinates', 'boundingBox', 'axles', 'performance'], `${where}来源集合`)
+  return { schemaVersion: v.schemaVersion, modelSha256: v.modelSha256, vehicleCategory: v.vehicleCategory, referenceFrame: { unit: 'm', handedness: 'right', forward: '+X', left: '+Y', up: '+Z', origin: frame.origin }, modelToVehicle: { translationM, rotationDeg, rotationOrder: 'XYZ' }, boundingBox: { center, dimensions }, axles: { front, rear }, performance: { maxSpeedMps: performance.maxSpeedMps, maxAccelerationMps2: performance.maxAccelerationMps2, maxDecelerationMps2: performance.maxDecelerationMps2 }, sources: { coordinates: source(sources.coordinates, `${where}坐标`), boundingBox: source(sources.boundingBox, `${where}包围盒`), axles: source(sources.axles, `${where}轴定义`), performance: source(sources.performance, `${where}性能`) } }
+}
 /** Validates metadata only. Geometry, values and licenses are never guessed. */
 export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(object(v), '资产文档必须是对象'); exact(v, fields, '资产文档')
@@ -125,11 +167,13 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(typeof v.source.sha256 === 'string' && shaPattern.test(v.source.sha256), '源文件摘要须为 64 位小写十六进制')
   for (const key of ['tool', 'toolVersion']) requireValue(v.source[key] === undefined || v.source[key] === null || text(v.source[key]), '制作工具和版本不能填空文字')
   const dynamicsProfile = v.dynamicsProfile === undefined ? undefined : validateDynamicsProfileRef(v.dynamicsProfile)
+  const standard = v.standardDefinition === undefined ? undefined : validateStandardVehicleDefinition(v.standardDefinition, v.source.sha256)
   requireValue(!dynamicsProfile || v.kind === 'vehicle', '只有车辆资产可以绑定动力学档案')
+  requireValue(!standard || v.kind === 'vehicle', '只有车辆资产可以绑定标准车辆定义')
   return { schemaVersion: v.schemaVersion, assetId: v.assetId, version: v.version, kind: v.kind, blueprintId: v.blueprintId, name: v.name, dimensions,
     collision: { shape: c.shape, dimensions: collisionDimensions, center, meshSha256: meshHash }, physics, license: { name: v.license.name, reference: v.license.reference },
     source: { fileName: v.source.fileName, sha256: v.source.sha256, origin: v.source.origin, tool: v.source.tool ?? null, toolVersion: v.source.toolVersion ?? null },
-    ...(dynamicsProfile ? { dynamicsProfile } : {}) }
+    ...(dynamicsProfile ? { dynamicsProfile } : {}), ...(standard ? { standardDefinition: standard } : {}) }
 }
 export function assetDocument(row: ActorAssetDocument): ActorAssetDocument { return validateAssetDocument(Object.fromEntries(fields.map(key => [key, (row as any)[key]]))) }
 export function assetFilePath(v: Pick<ActorAssetDocument, 'assetId' | 'version' | 'source'>) {

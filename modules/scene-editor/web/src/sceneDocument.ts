@@ -2,6 +2,7 @@
 import type { ActorKind } from './assetTypes'
 import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDynamics'
 import type { FrictionSegment, RoadParameters, RoadReference } from './roads'
+import { validateEnvironmentConsistency, validateStandardEnvironment, type StandardEnvironment } from './standardEnvironment'
 
 export const SCENE_CONTRACT = 'aw-hil.scene-document/1' as const
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -22,6 +23,7 @@ export interface SceneEnvironment {
   timeOfDay?: 'day' | 'night' | 'dawn' | 'dusk' | 'morning' | 'afternoon' | 'evening'
   clockTime?: string; rain?: number; snow?: number; fog?: number
   roadState?: 'dry' | 'wet' | 'standing-water' | 'snow-covered' | 'icy'; lighting?: 'day' | 'dusk' | 'night'
+  standardDefinition?: StandardEnvironment
 }
 export interface SceneProvenance { source: string; sourceSha256?: string; tool?: string; toolVersion?: string }
 export interface SceneCoordinates { type: 'ENU'; unit: 'm'; yawConvention: 'ccw-from-east'; yawUnit: 'deg'; speedUnit: 'm/s'; timeUnit: 's' }
@@ -125,13 +127,15 @@ export function normalizeRoad(value: unknown): SceneRoadReference {
     ...(present(v.parameters) ? { parameters: normalizeParameters(v.parameters) } : {}) }
 }
 export function normalizeEnvironment(value: unknown): SceneEnvironment {
-  const v = row(value, ['weather', 'timeOfDay', 'clockTime', 'rain', 'snow', 'fog', 'roadState', 'lighting'], 'environment')
+  const v = row(value, ['weather', 'timeOfDay', 'clockTime', 'rain', 'snow', 'fog', 'roadState', 'lighting', 'standardDefinition'], 'environment')
   const result: SceneEnvironment = { weather: choice(v.weather, ['clear', 'cloudy', 'rain', 'snow', 'fog', 'dust', 'night', 'dawn', 'dusk'], 'environment.weather') }
   if (present(v.timeOfDay)) result.timeOfDay = choice(v.timeOfDay, ['day', 'night', 'dawn', 'dusk', 'morning', 'afternoon', 'evening'] as const, 'environment.timeOfDay')
   if (present(v.clockTime)) { check(typeof v.clockTime === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(v.clockTime), 'environment.clockTime', '须为有效HH:MM时间'); result.clockTime = v.clockTime }
   for (const key of ['rain', 'snow', 'fog'] as const) if (present(v[key])) result[key] = number(v[key], 'environment.' + key, 0, 1)
   if (present(v.roadState)) result.roadState = choice(v.roadState, ['dry', 'wet', 'standing-water', 'snow-covered', 'icy'] as const, 'environment.roadState')
   if (present(v.lighting)) result.lighting = choice(v.lighting, ['day', 'dusk', 'night'] as const, 'environment.lighting')
+  if (present(v.standardDefinition)) result.standardDefinition = validateStandardEnvironment(v.standardDefinition)
+  validateEnvironmentConsistency(result)
   return result
 }
 export function normalizeBehavior(value: unknown, field = 'behavior'): SceneBehavior {

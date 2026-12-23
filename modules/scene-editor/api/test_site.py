@@ -18,8 +18,7 @@ def test_static_root_serves_known_pages_and_assets(tmp_path, monkeypatch):
     (tmp_path / "assets" / "app.js").write_text("ok", encoding="utf-8")
     monkeypatch.setenv("SCENE_EDITOR_STATIC_DIR", str(tmp_path))
     client = TestClient(site.app)
-    for path in ("/", "/roads", "/assets", "/compose", "/pipeline", "/workstation", "/canvas-legacy",
-                 "/compose?scenarioId=sc-1&versionId=version-2"):
+    for path in ("/", "/canvas-legacy", "/compose", "/compose-standard", "/tools", "/roads", "/assets", "/pipeline", "/workstation"):
         response = client.get(path)
         assert response.status_code == 200
         assert response.text == "<html>editor</html>"

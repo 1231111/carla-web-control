@@ -49,3 +49,6 @@
 阶段 2 页面/交付补登记：web/src/roadRendering.ts、roadRendering.test.ts、RoadStudio.vue、RoadViewport.vue、roads.ts、roads.test.ts；api/app/main.py、site.py、test_site.py；tools/editor.py、tests/test_editor_tools.py；deploy/Dockerfile、docker-compose.yml；README.md。用于真实几何预览、导入字节保真、异步回执与当前产物严格关联、模板/外部原件模式分离及工具源码进入两类制品。最终截图来自隔离真实模块服务和实际 roadgen 产物，不连接现场 CARLA。
 
 阶段5收敛报告已更新为软件门禁通过：模块API241、Web201、类型/构建通过、真实双服务全链通过；主平台887项保留基线13失败+1导入错误。真实CARLA、XOSC/esmini、集群指标仍未验，productionAccepted=false。证据见modules/scene-editor/docs/evidence/stage5-final-*与stage5.md。
+
+
+2026-12-23合并说明：保留本报告历史。新增完整编辑、精确版本恢复、标准制作包与真实esmini证据、模型可见性和身份会话详见[实际模型报告](model-visibility-2026-12-23.md)、[完整编辑收敛](stage5-convergence.md)、[标准制作续作](stage6-authoring-standard.md)。并行历史阶段报告不自动提升CARLA/生产门禁。

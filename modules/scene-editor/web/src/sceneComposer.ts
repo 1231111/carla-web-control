@@ -1,6 +1,6 @@
 /** Pure editable draft, explicit commands and bounded reversible transactions. */
 import { validateFrameDeclaration, type ActorAssetRecord } from './assetTypes'
-import { SCENE_CONTRACT, SCENE_COORDINATES, cloneSceneValue, normalizeActor, normalizeSceneDocument, sameSceneValue,
+import { SCENE_CONTRACT, SCENE_COORDINATES, cloneSceneValue, normalizeActor, normalizeEnvironment, normalizeSceneDocument, sameSceneValue,
   type ActorRole, type JsonValue, type SceneActor, type SceneDocument, type SceneDraft, type SceneEnvironment,
   type ScenePoint, type ScenePose, type SceneProvenance, type SceneRoadReference, type SceneBehavior } from './sceneDocument'
 export * from './sceneDocument'
@@ -61,6 +61,7 @@ export function composerDraft(state: ComposerState): SceneDraft {
     ...(state.description === undefined ? {} : { description: state.description }), coordinateSystem: state.coordinateSystem,
     road: state.road, actors: state.actors, environment: state.environment, durationS: state.durationS, provenance: state.provenance })
 }
+export const draftSnapshot = composerDraft
 function assignDraft(state: ComposerState, draft: SceneDraft) {
   const copy = cloneSceneValue(draft)
   if (copy.description === undefined) delete state.description
@@ -225,19 +226,38 @@ export function executeCommand(state: ComposerState, command: ComposerCommand) {
 }
 export const execute = executeCommand
 export function setSceneFields(state: ComposerState, patch: SceneFields) { executeCommand(state, { type: 'scene.update', patch }) }
-export function editScene(state: ComposerState, edit: { fields?: SceneFields; road?: SceneRoadReference | null }) { executeCommand(state, { type: 'scene.edit', ...edit }) }
+export function editScene(state: ComposerState, edit: { fields?: SceneFields; road?: SceneRoadReference | null; environment?: Partial<SceneEnvironment> } & Omit<SceneFields, 'environment'>) {
+  const { fields, road, ...direct } = edit
+  const merged = { ...direct, ...fields }
+  if (merged.environment) merged.environment = normalizeEnvironment({ ...state.environment, ...merged.environment })
+  executeCommand(state, { type: 'scene.edit', fields: merged as SceneFields, ...('road' in edit ? { road } : {}) })
+}
 export function setSceneAndRoad(state: ComposerState, fields: SceneFields, road: SceneRoadReference | null) { editScene(state, { fields, road }) }
 export function setRoad(state: ComposerState, road: SceneRoadReference | null) { executeCommand(state, { type: 'road.bind', road }) }
 export function selectActors(state: ComposerState, ids: readonly string[]) { state.selectedIds = [...new Set(ids)].filter(id => (state.session.mode === 'migration' ? state.session.migrationDraft?.actors : state.actors)?.some(row => row.id === id)) }
-export function addActor(state: ComposerState, asset: ActorAssetRecord, role: ActorRole, at: ScenePoint = { x: 0, y: 0, z: 0 }): SceneActor {
+export function addActor(state: ComposerState, asset: ActorAssetRecord, role: ActorRole, at: ScenePoint & { yawDeg?: number } = { x: 0, y: 0, z: 0 }): SceneActor {
   checkedAsset(asset)
   const value = normalizeActor({ id: newId(state), role, kind: asset.kind, name: asset.name, assetId: asset.assetId, assetVersion: asset.version,
-    blueprintId: asset.blueprintId, ...(asset.dynamicsProfile === undefined ? {} : { dynamicsProfile: asset.dynamicsProfile }), pose: { ...at, yawDeg: 0 }, speedMps: 0, route: [], behaviors: [] })
+    blueprintId: asset.blueprintId, ...(asset.dynamicsProfile === undefined ? {} : { dynamicsProfile: asset.dynamicsProfile }), pose: { ...at, yawDeg: at.yawDeg ?? 0 }, speedMps: 0, route: [], behaviors: [] })
   executeCommand(state, { type: 'actors.add', actors: [value], asset }); return state.actors.find(row => row.id === value.id)!
 }
 export function updateActor(state: ComposerState, id: string, patch: Partial<SceneActor>) { executeCommand(state, { type: 'actors.update', updates: [{ id, patch }] }) }
+export function editActor(state: ComposerState, id: string, patch: Omit<Partial<SceneActor>, 'pose'> & { pose?: Partial<ScenePose> }) {
+  const current = state.actors.find(row => row.id === id)
+  if (!current) throw new Error('对象不存在')
+  updateActor(state, id, { ...patch, ...(patch.pose ? { pose: { ...current.pose, ...patch.pose } } : {}) } as Partial<SceneActor>)
+}
 export function moveActors(state: ComposerState, poses: { id: string; pose: ScenePose }[]) { executeCommand(state, { type: 'actors.move', poses }) }
 export function bindActorAsset(state: ComposerState, id: string, asset: ActorAssetRecord) { executeCommand(state, { type: 'actor.asset', id, asset }) }
+/** Explicit immutable version replacement. Keeps the actor identity, pose, route and behaviors. */
+export function replaceActorAssetVersion(state: ComposerState, id: string, asset: ActorAssetRecord) {
+  const actor = state.actors.find(row => row.id === id)
+  if (!actor) throw new Error('对象不存在')
+  if (asset.available !== true || asset.status !== 'active') throw new Error('只能使用已登记且原件可用的有效资产版本')
+  if (asset.assetId !== actor.assetId || asset.kind !== actor.kind) throw new Error('版本替换只能使用同一资产和同一种类')
+  if (asset.version === actor.assetVersion) throw new Error('对象已使用该资产版本')
+  bindActorAsset(state, id, asset)
+}
 export function setActorRoute(state: ComposerState, id: string, route: ScenePoint[]) { executeCommand(state, { type: 'actor.route', id, route }) }
 export function setActorBehaviors(state: ComposerState, id: string, behaviors: SceneBehavior[]) { executeCommand(state, { type: 'actor.behaviors', id, behaviors }) }
 export function removeActors(state: ComposerState, ids: string[]) { executeCommand(state, { type: 'actors.remove', ids }) }

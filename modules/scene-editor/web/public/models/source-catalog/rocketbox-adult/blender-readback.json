@@ -1,0 +1,115 @@
+{
+  "sourceBoundsBlenderZUp": {
+    "min": [
+      -0.6741142868995667,
+      -0.1959713101387024,
+      -0.0009262284147553146
+    ],
+    "max": [
+      0.674113929271698,
+      0.14381253719329834,
+      1.8227522373199463
+    ]
+  },
+  "readbackBoundsBlenderZUp": {
+    "min": [
+      -0.674113929271698,
+      -0.19597239792346954,
+      -0.0009261369705200195
+    ],
+    "max": [
+      0.6741142868995667,
+      0.14381256699562073,
+      1.8227522373199463
+    ]
+  },
+  "sourceBones": 80,
+  "readbackBones": 80,
+  "materials": [
+    {
+      "name": "m002_body",
+      "alphaThreshold": 0.5,
+      "surfaceRenderMethod": "DITHERED"
+    },
+    {
+      "name": "m002_head",
+      "alphaThreshold": 0.5,
+      "surfaceRenderMethod": "DITHERED"
+    },
+    {
+      "name": "m002_opacity",
+      "alphaThreshold": 0.5,
+      "surfaceRenderMethod": "BLENDED"
+    }
+  ],
+  "images": [
+    {
+      "name": "Bitmaptexture",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "Bitmaptexture.001",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "Map #1",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "Map #3",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "Map #5",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "Map #7",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    },
+    {
+      "name": "Map #9",
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "channels": 4
+    }
+  ],
+  "meshCount": 2,
+  "meshVertices": 4845,
+  "tool": "4.5.18 LTS",
+  "buildHash": "4b433dc91dcc",
+  "engineVerified": false,
+  "productionAccepted": false,
+  "importerHelperObjects": [
+    "Icosphere bone custom-shape helper, not present in GLB payload; excluded from bounds"
+  ],
+  "payloadMeshCount": 1,
+  "payloadMeshVertices": 4803,
+  "meshCountMeaning": "Blender scene object count includes one importer bone custom-shape helper. See payloadMeshCount and independent Three payload report."
+}

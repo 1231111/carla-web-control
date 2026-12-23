@@ -36,6 +36,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from . import checkpoint_timing, run_access, vehicle_physics
+from .scene_identity import create_scene_identity_router
 from .capability_registry import registry_snapshot
 from .fleet_runs import FleetRuns, fleet_router, is_fleet
 from . import run_traffic
@@ -938,6 +939,7 @@ def _actor_asset_auth(request: Request, action: str):
 
 
 app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
+app.include_router(create_scene_identity_router(lambda: users))
 
 
 def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:

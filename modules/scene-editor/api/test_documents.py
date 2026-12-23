@@ -131,6 +131,22 @@ def test_projection_hash_full_roundtrip_and_tampering():
         canonical_sha256({"number": math.nan})
 
 
+def test_standard_environment_survives_envelope_without_leaking_into_legacy_projection():
+    value = example()
+    value["environment"] = {"weather": "clear", "clockTime": "12:00", "standardDefinition": {
+        "schemaVersion": "aw-hil.standard-environment-definition/1", "dateTime": "2026-12-23T12:00:00",
+        "animation": False, "cloudState": "free", "sun": {"intensityLux": 100000, "azimuthRad": 1.1, "elevationRad": .8},
+        "fogVisualRangeM": 10000, "precipitation": {"type": "dry", "intensity": 0},
+        "source": {"kind": "design", "reference": "isolated protocol design; not measured weather"}}}
+    document = SceneDocument.model_validate(value)
+    snapshot = to_snapshot(document)
+    assert "standardDefinition" not in snapshot["environment"]
+    assert snapshot["environment"]["clockTime"] == "12:00"
+    assert snapshot["metadata"]["authoringDocument"]["document"]["environment"]["standardDefinition"] == value["environment"]["standardDefinition"]
+    assert read_document(snapshot) == document
+    assert make_envelope(read_document(snapshot))["sha256"] == make_envelope(document)["sha256"]
+
+
 @pytest.mark.parametrize("source,yaw,target", [
     ("workstation-capture", 1.5, 1.5), ("scene-editor-canvas", math.pi / 2, 90),
 ])
