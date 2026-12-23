@@ -107,7 +107,7 @@ def _document(request: ExportInput):
             for key in ("sha256", "previewSha256", "fbxSha256", "manifestSha256", "profileSha256", "sourceSha256"):
                 require_sha(bundle.get(key), path + ".productionBundle." + key)
             if (bundle["previewSha256"] != asset["source"]["sha256"] or type(bundle.get("bytes")) is not int
-                    or not 0 < bundle["bytes"] <= 64 * 1024 * 1024):
+                    or not 0 < bundle["bytes"] <= 256 * 1024 * 1024):
                 raise ExportError("invalid_production_bundle", "资产制作包未绑定精确原件或长度无效", path)
         if frame["source"]["method"] == "blender-profile":
             if (bundle is None or frame["source"].get("evidenceSha256") != bundle["sha256"]

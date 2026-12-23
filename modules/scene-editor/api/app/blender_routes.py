@@ -177,7 +177,7 @@ def create_blender_router(platform_url: str, timeout: float, transport):
                 async with asyncio.timeout(30):
                     async for part in request.stream():
                         total += len(part)
-                        if total > MAX_SOURCE_BYTES: return failure(413, '资产原件超过 16 MiB')
+                        if total > MAX_SOURCE_BYTES: return failure(413, '资产原件超过 128 MiB')
                         digest.update(part); stream.write(part)
             if not total or digest.hexdigest() != hashes[0]: raise ValueError('制作输入为空或原件摘要不一致')
             if profile.get('sourceSha256') != hashes[0]: raise ValueError('原件摘要与审核制作配置不一致')

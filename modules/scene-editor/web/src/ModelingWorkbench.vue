@@ -357,6 +357,8 @@ watch(() => form.type, () => {
 let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene | undefined
 let camera: THREE.PerspectiveCamera | undefined, group: THREE.Group | undefined
 let glbGroup: THREE.Group | undefined, glbMixer: THREE.AnimationMixer | undefined
+let glbClips: THREE.AnimationClip[] = []
+const glbAnimationNames = ref<string[]>([]), selectedGlbAnimation = ref(''), glbAnimationPlaying = ref(true)
 let frame = 0, angle = 0.7, dragging: boolean = false, lastX = 0, glbGeneration = 0
 let glbController: AbortController | undefined, resizeObserver: ResizeObserver | undefined
 const clock = new THREE.Clock()
@@ -367,11 +369,20 @@ function disposeObject(root: THREE.Object3D | undefined) {
 function clearGlb() {
   glbGeneration++
   glbController?.abort(); glbController = undefined
-  glbMixer?.stopAllAction(); glbMixer = undefined
+  disposeGlbMixer()
   disposeObject(glbGroup); glbGroup = undefined
   Object.assign(glbState, { status: 'none', sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '', identity: '' })
   if (previewSource.value === 'glb') previewSource.value = 'procedural'
   if (group) group.visible = true
+}
+function disposeGlbMixer() {
+  if (glbMixer) { glbMixer.stopAllAction(); glbMixer.uncacheRoot(glbMixer.getRoot()); glbMixer = undefined }
+  glbClips = []; glbAnimationNames.value = []; selectedGlbAnimation.value = ''; glbAnimationPlaying.value = true
+}
+function selectGlbAnimation(name: string) {
+  const clip = glbClips.find(value => value.name === name)
+  if (!clip || !glbMixer) { error.value = '当前真实 GLB 不含此动画，无法播放'; return }
+  glbMixer.stopAllAction(); glbMixer.clipAction(clip).reset().play(); selectedGlbAnimation.value = name
 }
 function showPreview(source: 'glb' | 'procedural') {
   previewSource.value = source
@@ -403,11 +414,12 @@ async function loadBackendGlb(draftId: string) {
     if (box.isEmpty() || ![size.x, size.y, size.z].every(Number.isFinite)) {
       disposeObject(loaded.scene); throw new Error('回传 GLB 没有有效网格范围，拒绝预览')
     }
-    glbMixer?.stopAllAction(); disposeObject(glbGroup)
+    disposeGlbMixer(); disposeObject(glbGroup)
     glbGroup = new THREE.Group(); glbGroup.add(loaded.scene); scene.add(glbGroup)
     if (loaded.animations.length) {
       glbMixer = new THREE.AnimationMixer(loaded.scene)
-      loaded.animations.forEach(clip => glbMixer!.clipAction(clip).play())
+      glbClips = loaded.animations; glbAnimationNames.value = loaded.animations.map(clip => clip.name)
+      selectGlbAnimation(glbAnimationNames.value.includes('stand') ? 'stand' : glbAnimationNames.value[0])
     } else glbMixer = undefined
     const dist = Math.max(size.x, size.y, size.z) * 1.9 + 2
     if (camera) { camera.position.set(center.x + dist * 0.7, center.y + dist * 0.5, center.z + dist * 0.7); camera.lookAt(center) }
@@ -532,7 +544,8 @@ onMounted(async () => {
     resizeObserver = new ResizeObserver(resize); resizeObserver.observe(viewport.value); resize()
     const loop = () => {
       frame = requestAnimationFrame(loop)
-      glbMixer?.update(clock.getDelta())
+      const delta = clock.getDelta()
+      if (previewSource.value === 'glb' && glbAnimationPlaying.value) glbMixer?.update(delta)
       renderer?.render(scene!, camera!)
     }
     loop()
@@ -630,6 +643,13 @@ onBeforeUnmount(() => {
           {{ glbState.status === 'loading' ? '正在加载回传 GLB…' : '后端回传 GLB' }}
         </button>
         <button :class="{ active: previewSource === 'procedural' }" @click="showPreview('procedural')">程序化预览</button>
+        <template v-if="previewSource === 'glb' && glbAnimationNames.length">
+          <label>原件动画<select aria-label="原件动画" :value="selectedGlbAnimation" @change="selectGlbAnimation(($event.target as HTMLSelectElement).value)">
+            <option v-for="name in glbAnimationNames" :key="name" :value="name">{{ name }}</option>
+          </select></label>
+          <button @click="glbAnimationPlaying = !glbAnimationPlaying">{{ glbAnimationPlaying ? '暂停原件动画' : '播放原件动画' }}</button>
+          <span>制作预览 · 非 CARLA 运行</span>
+        </template>
       </div>
       <div class="hint" :class="{ fail: glbState.status === 'failed' && previewSource === 'procedural' }">{{
         previewSource === 'glb'
@@ -796,7 +816,11 @@ button.primary { background: #2563eb; border-color: #2563eb; }
 .hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(17,24,39,.85);
   padding: 6px 14px; border-radius: 999px; color: #cbd5e1; font-size: 13px; max-width: 92%; text-align: center; }
 .hint.fail { color: #f87171; }
-.preview-switch { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+.preview-switch { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; z-index: 2; }
+.preview-switch button, .preview-switch label { flex: 0 0 auto; white-space: nowrap; margin: 0; }
+.preview-switch label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.preview-switch select { width: auto; margin: 0; padding: 6px; }
+.preview-switch span { flex-basis: 100%; text-align: center; font-size: 11px; color: #94a3b8; pointer-events: none; }
 .preview-switch button.active { background: #2563eb; border-color: #38bdf8; }
 .muted.warn { color: #f59e0b; }
 .plan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #cbd5e1; }

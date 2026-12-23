@@ -17,8 +17,8 @@ from .asset_frames import validate_frame
 CONTRACT='aw-hil.actor-assets/1'
 BASE='/api/v1/resources/actor-assets'
 MAX_JSON=1024*1024
-MAX_FILE=16*1024*1024
-MAX_BUNDLE=64*1024*1024
+MAX_FILE=128*1024*1024
+MAX_BUNDLE=256*1024*1024
 ID=re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$')
 USER=re.compile(r'^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,127}$')
 SHA=re.compile(r'^[0-9a-f]{64}$')

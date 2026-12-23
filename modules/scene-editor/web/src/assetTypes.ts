@@ -70,7 +70,7 @@ export const assetKindLabels: Record<ActorKind, string> = { vehicle: '车辆', p
 export const physicsLabels: Record<string, string> = { wheelWidthM: '轮胎宽度', corneringStiffness: '侧偏刚度', springRate: '弹簧刚度', suspensionDampingRatio: '悬架阻尼比', massKg: '质量', tireFrictionMultiplier: '轮胎摩擦倍率', maxBrakeTorqueNm: '最大制动扭矩', wheelbaseM: '轴距' }
 export const effectLabels: Record<PhysicsEffect, string> = { runtime: '运行时可写', 'read-only': '只读', 'asset-reload': '更换资产生效', unavailable: '未接入' }
 export const readonlyKeys = ['wheelWidthM', 'corneringStiffness', 'springRate', 'suspensionDampingRatio']
-export const MAX_ASSET_BYTES = 16 * 1024 * 1024
+export const MAX_ASSET_BYTES = 128 * 1024 * 1024
 const BASE = '/api/v1/scene-editor/assets', CONTRACT = 'aw-hil.actor-assets/1'
 const shaPattern = /^[0-9a-f]{64}$/, idPattern = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
 const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile', 'openScenario', 'standardDefinition']
@@ -230,7 +230,7 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
   let productionBundle: AssetProductionBundle | undefined
   if (row.productionBundle !== undefined) {
     const p = row.productionBundle
-    requireValue(object(p) && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => typeof p[k] === 'string' && shaPattern.test(p[k])) && p.previewSha256 === doc.source.sha256 && Number.isInteger(p.bytes) && p.bytes > 0 && p.bytes <= 64 * 1024 * 1024 && typeof p.available === 'boolean' && (p.available ? p.availabilityError === null : text(p.availabilityError, 2048)), '平台候选包版本元数据无效')
+    requireValue(object(p) && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => typeof p[k] === 'string' && shaPattern.test(p[k])) && p.previewSha256 === doc.source.sha256 && Number.isInteger(p.bytes) && p.bytes > 0 && p.bytes <= 256 * 1024 * 1024 && typeof p.available === 'boolean' && (p.available ? p.availabilityError === null : text(p.availabilityError, 2048)), '平台候选包版本元数据无效')
     const url = `${BASE}/${encodeURIComponent(doc.assetId)}/versions/${doc.version}/bundles/${p.sha256}`
     requireValue(p.url === url || p.url === `${BASE}/${doc.assetId}/versions/${doc.version}/bundles/${p.sha256}`, '平台候选包地址未绑定当前资产版本')
     requireValue(p.contract === undefined || p.contract === 'aw-hil.modeling/1', '平台制作包子契约不受支持')
@@ -256,10 +256,16 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
 const combined = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(20_000)])
 async function bounded(response: Response, max: number, signal: AbortSignal) {
   const declared = response.headers.get('content-length')
-  requireValue(declared === null || /^\d+$/.test(declared) && Number(declared) <= max, '平台返回内容超过长度上限')
+  if (!(declared === null || /^\d+$/.test(declared) && Number(declared) <= max)) {
+    await response.body?.cancel().catch(() => {})
+    throw new AssetFailure('平台返回内容超过长度上限')
+  }
   requireValue(response.body, '平台未返回内容'); const reader = response.body.getReader(), chunks: Uint8Array[] = []; let size = 0
   try { while (true) { signal.throwIfAborted(); const { done, value } = await reader.read(); if (done) break; size += value.length; requireValue(size <= max, '平台返回内容超过长度上限'); chunks.push(value) } }
   catch (e) { await reader.cancel().catch(() => {}); throw e } finally { reader.releaseLock() }
+  if (!response.headers.get('content-encoding') || response.headers.get('content-encoding') === 'identity') {
+    requireValue(declared === null || Number(declared) === size, '平台回传长度与实际字节不一致')
+  }
   const out = new Uint8Array(size); let at = 0; for (const c of chunks) { out.set(c, at); at += c.length } return out
 }
 export async function byteSha256(bytes: Uint8Array) {
@@ -267,7 +273,7 @@ export async function byteSha256(bytes: Uint8Array) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)), b => b.toString(16).padStart(2, '0')).join('')
 }
 export function inspectGlb(bytes: Uint8Array) {
-  requireValue(bytes.length >= 20 && bytes.length <= MAX_ASSET_BYTES, '资产原件须为 20 字节至 16 MiB')
+  requireValue(bytes.length >= 20 && bytes.length <= MAX_ASSET_BYTES, '资产原件须为 20 字节至 128 MiB')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
   requireValue(view.getUint32(0, true) === 0x46546c67 && view.getUint32(4, true) === 2 && view.getUint32(8, true) === bytes.length, 'GLB 文件头、版本或长度无效')
   let offset = 12, json: any, binLength = 0, binStart = 0, chunks = 0
@@ -357,7 +363,7 @@ function inspectTextureCoordinates(doc: Record<string, any>, bytes: Uint8Array, 
   }
 }
 export async function readAssetFile(file: File) {
-  requireValue(file.name.toLowerCase().endsWith('.glb') && file.size >= 20 && file.size <= MAX_ASSET_BYTES, '请选择非空且不超过 16 MiB 的 GLB 原件')
+  requireValue(file.name.toLowerCase().endsWith('.glb') && file.size >= 20 && file.size <= MAX_ASSET_BYTES, '请选择非空且不超过 128 MiB 的 GLB 原件')
   const bytes = new Uint8Array(await file.arrayBuffer()); inspectGlb(bytes); return { bytes, sha256: await byteSha256(bytes) }
 }
 export const readAssetFileForTest = readAssetFile
@@ -418,7 +424,7 @@ async function bundleBytes(path: string, digest: string, signal: AbortSignal) {
   try { response = await fetch(path.startsWith(BASE) ? path : BASE + path, { credentials: 'same-origin', redirect: 'error', signal: combined(signal) }) } catch { throw new AssetFailure('候选包读取超时或中断') }
   requireValue(response.ok, response.status === 410 ? '该版本制作包已缺失，不能下载' : response.status === 409 ? '制作包摘要或版本绑定不一致，已阻止下载' : `制作包读取失败（${response.status}）`)
   requireValue(response.headers.get('content-type')?.split(';')[0].trim() === 'application/zip' && response.headers.get('etag') === `"${digest}"` && response.headers.get('x-asset-sha256') === digest, '候选包类型或摘要回执无效')
-  const bytes = await bounded(response, 64 * 1024 * 1024, signal)
+  const bytes = await bounded(response, 256 * 1024 * 1024, signal)
   requireValue(await byteSha256(bytes) === digest, '候选包独立读回摘要不一致'); return bytes
 }
 export async function loadProductionBundle(asset: ActorAssetRecord, signal: AbortSignal) {
@@ -455,7 +461,7 @@ export async function saveAssetDocument(value: unknown, file: File | null, expec
       if (!bundle && previous.productionBundle) { await loadProductionBundle(previous, signal); expectedBundle = previous.productionBundle }
     }
     if (bundle) {
-      requireValue(bundle.bytes.length > 0 && bundle.bytes.length <= 64 * 1024 * 1024 && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => shaPattern.test(bundle[k as keyof AssetProductionUpload] as string)) && bundle.previewSha256 === document.source.sha256 && await byteSha256(bundle.bytes) === bundle.sha256, '制作候选包与登记原件不一致')
+      requireValue(bundle.bytes.length > 0 && bundle.bytes.length <= 256 * 1024 * 1024 && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => shaPattern.test(bundle[k as keyof AssetProductionUpload] as string)) && bundle.previewSha256 === document.source.sha256 && await byteSha256(bundle.bytes) === bundle.sha256, '制作候选包与登记原件不一致')
       const uploaded = await request('/bundles', signal, { method: 'POST', headers: { 'content-type': 'application/zip', 'X-Asset-Sha256': bundle.sha256 }, body: bundle.bytes }, true)
       committed = true; requireValue(uploaded.storageVerified === true && uploaded.sha256 === bundle.sha256 && uploaded.bytes === bundle.bytes.length, '候选包写入回执不一致')
       const original = await bundleBytes(`/bundles/${bundle.sha256}`, bundle.sha256, signal)

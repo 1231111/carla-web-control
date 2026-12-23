@@ -14,7 +14,7 @@ set_vehicle_dimensions / set_wheelbase / set_track / separate_wheels /
 create_pedestrian_skeleton / add_animation(stand|walk|run) / separate_traffic_lights /
 add_collision / validate_model. Parametric builders and the AI plan both go through it.
 """
-import json, math, os, sys
+import json, math, os, sys, copy, hashlib
 import bpy
 from mathutils import Vector
 
@@ -960,6 +960,33 @@ def semantic_readback(kind, mapping):
             animations = mapping.get('animations') or {}
             check('站走跑原件动画', set(animations) == {'stand','walk','run'} and
                   set(animations.values()) <= {a.name for a in bpy.data.actions}, str(animations))
+            if checks[-1]['passed']:
+                original_action, original_frame = arm.animation_data.action, bpy.context.scene.frame_current
+                original_slot = arm.animation_data.action_slot
+                original_nla = arm.animation_data.use_nla
+                evidence['animationSamples'] = {}
+                try:
+                    arm.animation_data.use_nla = False
+                    for role,name in animations.items():
+                        action = bpy.data.actions[name]
+                        bind_action(arm,action)
+                        start,end = action.frame_range
+                        samples=[]
+                        for fraction in (0,.25,.5,.75,1):
+                            frame = start+(end-start)*fraction
+                            bpy.context.scene.frame_set(int(frame),subframe=frame-int(frame))
+                            samples.append({key:list(arm.matrix_world@arm.pose.bones[roles[key]].head)
+                                            for key in ('hips','leftShin','rightShin','head')})
+                        evidence['animationSamples'][role] = {'durationS':(end-start)/bpy.context.scene.render.fps,
+                            'samples':samples,'actualActionName':name}
+                        movement=max((Vector(sample[key])-Vector(samples[0][key])).length
+                            for sample in samples for key in ('hips','leftShin','rightShin'))
+                        check('原件动画实际关节运动:'+role, movement > (.0001 if role=='stand' else .02), str(movement))
+                finally:
+                    arm.animation_data.action = original_action
+                    if original_slot is not None: arm.animation_data.action_slot = original_slot
+                    arm.animation_data.use_nla = original_nla
+                    bpy.context.scene.frame_set(original_frame)
     elif kind == 'traffic-light':
         lamps = mapping.get('lamps') or {}
         check('独立三色灯面', set(lamps) == {'red','yellow','green'} and len(set(lamps.values())) == 3
@@ -968,6 +995,33 @@ def semantic_readback(kind, mapping):
             evidence['lampMaterials'] = {key:[m.name for m in _find(name).data.materials if m] for key,name in lamps.items()}
             check('灯面独立材质', all(evidence['lampMaterials'].values()), str(evidence['lampMaterials']))
     return {'passed': all(c['passed'] for c in checks), 'checks': checks, **evidence}
+
+
+def bind_action(arm, action):
+    arm.animation_data_create()
+    arm.animation_data.action = action
+    if len(action.slots) > 1:
+        raise ValueError('动画包含多个未明确映射的目标槽位：'+action.name)
+    if action.slots:
+        arm.animation_data.action_slot = action.slots[0]
+    bpy.context.view_layer.update()
+
+
+def texture_signatures(meshes):
+    # Blender imports may duplicate the same image for color-space use. Prove
+    # the pixels and resolution of each used source texture, rather than equate
+    # mutable datablock names/counts with texture preservation.
+    import numpy as np
+    images = {node.image for obj in meshes for material in obj.data.materials if material and material.use_nodes
+              for node in material.node_tree.nodes if node.type=='TEX_IMAGE' and node.image
+              and any(output.is_linked for output in node.outputs)}
+    result = set()
+    for image in images:
+        values = np.empty(len(image.pixels),dtype=np.float32)
+        image.pixels.foreach_get(values)
+        if not np.isfinite(values).all(): raise ValueError('贴图含非有限像素：'+image.name)
+        result.add((int(image.size[0]),int(image.size[1]),hashlib.sha256(values.tobytes()).hexdigest()))
+    return [list(row) for row in sorted(result)]
 
 
 def report(kind, params=None, semantic_map=None):
@@ -1044,6 +1098,9 @@ def report(kind, params=None, semantic_map=None):
         'wheelPositions': _wheel_positions(),
         'semanticMap': semantic_map, 'semanticReadback': semantic,
         'measuredGeometry': measured_geometry,
+        'framesPerSecond': bpy.context.scene.render.fps,
+        'imageDimensions': sorted([list(im.size) for im in bpy.data.images if im.source=='FILE']),
+        'texturePixelSignatures': texture_signatures(meshes),
         'lampPositions': {o.name: [round(v, 4) for v in o.location]
                           for o in meshes if o.name.startswith('lamp_')},
         'semanticValidation': validate_model(kind, params) if has_mesh else None,
@@ -1081,6 +1138,7 @@ def readback_export(path, format_name, kind, params, expected):
         if not os.path.isfile(path) or os.path.getsize(path) < 20:
             raise ValueError('导出文件缺失或为空')
         bpy.ops.wm.read_factory_settings(use_empty=True)
+        bpy.context.scene.render.fps = expected.get('framesPerSecond',24)
         if format_name == 'glb':
             imported = bpy.ops.import_scene.gltf(filepath=path)
             # Blender's glTF importer creates an Icosphere custom bone display
@@ -1094,8 +1152,17 @@ def readback_export(path, format_name, kind, params, expected):
         else:
             raise ValueError('不支持的复读格式')
         check('独立文件重新导入', imported == {'FINISHED'}, format_name)
+        semantic_map = copy.deepcopy(expected.get('semanticMap'))
+        if semantic_map and semantic_map.get('defaultAnimation'):
+            semantic_map['animations'] = semantic_map.get('serializedAnimationNames',{}).get(format_name,semantic_map['animations'])
+            wanted = semantic_map['animations'][semantic_map['defaultAnimation']]
+            if wanted not in bpy.data.actions:
+                raise ValueError('交付文件缺少明确绑定的默认动画：'+wanted)
+            for arm in [o for o in bpy.data.objects if o.type=='ARMATURE']:
+                bind_action(arm,bpy.data.actions[wanted])
+                arm.animation_data.use_nla=False
         bpy.context.scene.frame_set(1)
-        actual = report(kind, params, expected.get('semanticMap'))
+        actual = report(kind, params, semantic_map)
         check('实际网格存在', actual['meshCount'] > 0, f"meshCount={actual['meshCount']}")
         dims, original = actual['dimensions'] or [], expected.get('dimensions') or []
         check('导出尺寸保持', len(dims) == len(original) == 3 and
@@ -1112,6 +1179,12 @@ def readback_export(path, format_name, kind, params, expected):
                 before, after = original.get('wheelPositions') or {}, semantic.get('wheelPositions') or {}
                 check('映射轮心复读一致', set(before) == set(after) == {'FL','FR','RL','RR'} and
                       all(abs(a-b) < .02 for key in before for a,b in zip(before[key],after[key])), str(after))
+            if kind == 'person':
+                before, after = original.get('animationSamples') or {}, semantic.get('animationSamples') or {}
+                check('站走跑时长与逐相位关节保持', set(before)==set(after)=={'stand','walk','run'} and all(
+                    abs(before[key]['durationS']-after[key]['durationS'])<.002 and
+                    all(abs(a-b)<.02 for sa,sb in zip(before[key]['samples'],after[key]['samples'])
+                        for joint in sa for a,b in zip(sa[joint],sb[joint])) for key in before), str({k:v['durationS'] for k,v in after.items()}))
         elif kind == 'vehicle':
             wheels = {p for p in expected.get('parts', []) if p.startswith('wheel_')}
             check('导出四轮保留', len(wheels) >= 4 and wheels <= set(actual['parts']),
@@ -1137,6 +1210,10 @@ def readback_export(path, format_name, kind, params, expected):
         missing_images = [im.name for im in bpy.data.images if im.source == 'FILE'
                           and not im.packed_file and not os.path.isfile(bpy.path.abspath(im.filepath))]
         check('导出纹理可读', not missing_images, f'missing={missing_images}')
+        if expected.get('texturePixelSignatures'):
+            check('完整贴图像素与分辨率保持',
+                  {tuple(row) for row in expected['texturePixelSignatures']} <= {tuple(row) for row in actual['texturePixelSignatures']},
+                  f"expected={expected['texturePixelSignatures']} actual={actual['texturePixelSignatures']}")
         return {'passed': all(c['passed'] for c in checks), 'checks': checks,
                 'bytes': os.path.getsize(path), 'report': actual}
     except Exception as exc:

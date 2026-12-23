@@ -21,6 +21,27 @@ export function disposeAssetModel(root: THREE.Object3D) {
   skeletons.forEach(skeleton => { if (skeleton.boneTexture) skeleton.dispose() })
   root.removeFromParent()
 }
+
+/** Freeze the actual authored `stand` clip's first frame for static editing.
+ * A rig's bind pose can be wider than the reviewed standing collision/geometry.
+ * No clip is synthesized or substituted; a source without stand stays unchanged.
+ */
+export function applyAssetEditingPose(root: THREE.Group, clips: THREE.AnimationClip[]) {
+  const stand = clips.filter(clip => clip.name === 'stand')
+  if (stand.length !== 1) return
+  const mixer = new THREE.AnimationMixer(root)
+  let transforms: { node: THREE.Object3D; position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }[] = []
+  try {
+    mixer.clipAction(stand[0]).reset().play(); mixer.update(0)
+    root.traverse(node => transforms.push({ node, position: node.position.clone(), quaternion: node.quaternion.clone(), scale: node.scale.clone() }))
+  } finally {
+    mixer.stopAllAction(); mixer.uncacheRoot(root)
+  }
+  for (const { node, position, quaternion, scale } of transforms) { node.position.copy(position); node.quaternion.copy(quaternion); node.scale.copy(scale) }
+  root.updateMatrixWorld(true)
+  root.traverse(node => { if ((node as THREE.SkinnedMesh).isSkinnedMesh) (node as THREE.SkinnedMesh).skeleton.update() })
+  root.userData.editingPose = { sourceClip: 'stand', timeS: 0, previewOnly: true }
+}
 export async function parseAssetModel(bytes: Uint8Array): Promise<THREE.Group> {
   inspectGlb(bytes)
   const manager = new THREE.LoadingManager()
@@ -29,6 +50,7 @@ export async function parseAssetModel(bytes: Uint8Array): Promise<THREE.Group> {
   const loader = new GLTFLoader(manager)
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
   const gltf = await loader.parseAsync(buffer, '')
+  applyAssetEditingPose(gltf.scene, gltf.animations)
   hideCollisionNodes(gltf.scene) // 碰撞占位体不渲染，GLB 本体与节点保留
   return gltf.scene
 }

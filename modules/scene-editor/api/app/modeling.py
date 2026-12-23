@@ -414,7 +414,7 @@ def run_blender_job(mode: str, draft: dict, store: ModelingStore, extra: dict | 
         _atomic_json(job_path, job)
         cleanup = False
         process = asyncio.run(run_process(
-            [str(executable), '-b', '--factory-startup', '--disable-autoexec', '--python', str(BLENDER_SCRIPT), '--', mode, str(job_path)],
+            [str(executable), '-b', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1', '--python', str(BLENDER_SCRIPT), '--', mode, str(job_path)],
             cwd=draft_dir, timeout=300, max_output=256 * 1024,
             cancel_event=cancelled, env=_environment()))
         cleanup = process.get('cleanupConfirmed') is True

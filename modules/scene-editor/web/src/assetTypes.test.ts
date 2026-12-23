@@ -4,11 +4,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as THREE from 'three'
 import { AssetFailure, assetDocument, assetFilePath, assetRequest, byteSha256, getAssetVersion, inspectGlb, loadAssetBytes, loadProductionBundle,
   normalizeAsset, readAssetFile, retireAsset, saveAssetDocument, useActorAssets, validateAssetDocument } from './assetTypes'
-import { createAssetPreviewLoader, disposeAssetModel } from './assetPreviewModel'
+import { applyAssetEditingPose, createAssetPreviewLoader, disposeAssetModel } from './assetPreviewModel'
 
 const base = '/api/v1/scene-editor/assets', contract = 'aw-hil.actor-assets/1'
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => { scopes.forEach(s => s.stop()); scopes.length = 0; vi.unstubAllGlobals(); vi.restoreAllMocks() })
+it('static editing uses only the authored stand pose and never advances a walking clip', () => {
+  const root = new THREE.Group(), joint = new THREE.Bone(); joint.name = 'hips'; root.add(joint)
+  const stand = new THREE.AnimationClip('stand', 1, [new THREE.VectorKeyframeTrack('hips.position', [0,1], [0,1,0,0,2,0])])
+  const walk = new THREE.AnimationClip('walk', 1, [new THREE.VectorKeyframeTrack('hips.position', [0,1], [5,0,0,10,0,0])])
+  applyAssetEditingPose(root, [walk,stand])
+  expect(joint.position.toArray()).toEqual([0,1,0])
+  expect(root.userData.editingPose).toEqual({sourceClip:'stand',timeS:0,previewOnly:true})
+  applyAssetEditingPose(root, [walk])
+  expect(joint.position.toArray()).toEqual([0,1,0])
+})
 it('保留已验证建模包子契约，拒绝未知契约且不替旧包补契约', () => {
   const hash = 'f'.repeat(64), row = record('modeling-contract', 1)
   const bundle = { sha256: hash, previewSha256: row.source.sha256, fbxSha256: hash, manifestSha256: hash, profileSha256: hash,
@@ -245,11 +255,12 @@ describe('制作候选包随资产版本持久化', () => {
     const retired = normalizeAsset(record('fixture-asset', 1, { productionBundle: { ...metadata(), available: false, availabilityError: '候选包缺失' } }))
     await expect(loadProductionBundle(retired, new AbortController().signal)).rejects.toThrow('缺失')
   })
-  it.each(['hash', 'etag', 'header', 'type', 'size', 'missing'])('制作包%s错误阻止下载并明确失败', async mode => {
+  it.each(['hash', 'etag', 'header', 'type', 'size', 'truncated', 'missing'])('制作包%s错误阻止下载并明确失败', async mode => {
     const asset = normalizeAsset(record('fixture-asset', 1, { productionBundle: metadata() }))
     vi.stubGlobal('fetch', vi.fn(async () => mode === 'missing' ? new Response('', { status: 410 }) : new Response(mode === 'hash' ? new Uint8Array([0]) : bytes, { headers: {
       'content-type': mode === 'type' ? 'text/html' : 'application/zip', etag: `"${mode === 'etag' ? '0'.repeat(64) : bundleSha}"`, 'x-asset-sha256': mode === 'header' ? '0'.repeat(64) : bundleSha,
-      ...(mode === 'size' ? { 'content-length': String(64 * 1024 * 1024 + 1) } : {}),
+      ...(mode === 'size' ? { 'content-length': String(256 * 1024 * 1024 + 1) } : {}),
+      ...(mode === 'truncated' ? { 'content-length': String(bytes.length + 1) } : {}),
     } })))
     await expect(loadProductionBundle(asset, new AbortController().signal)).rejects.toBeInstanceOf(AssetFailure)
     expect(fetch).toHaveBeenCalledOnce()
@@ -314,7 +325,7 @@ describe('资产文件实际字节门禁', () => {
   it.each(['hash', 'etag', 'type', 'size', 'missing'])('原件 %s 错误不交给模型解析器', async mode => {
     const a = normalizeAsset(record())
     vi.stubGlobal('fetch', vi.fn(async () => mode === 'missing' ? new Response('', { status: 410 })
-      : mode === 'size' ? new Response('x', { headers: { 'content-type': 'model/gltf-binary', etag: `"${digest}"`, 'content-length': String(16 * 1024 * 1024 + 1) } })
+      : mode === 'size' ? new Response('x', { headers: { 'content-type': 'model/gltf-binary', etag: `"${digest}"`, 'content-length': String(128 * 1024 * 1024 + 1) } })
       : file(mode === 'hash' ? glb({ generator: 'different-byte-fixture' }) : raw, mode === 'etag' ? '0'.repeat(64) : digest, mode === 'type' ? 'text/html' : 'model/gltf-binary')))
     await expect(loadAssetBytes(a, new AbortController().signal)).rejects.toBeInstanceOf(AssetFailure)
     expect(fetch).toHaveBeenCalledOnce()

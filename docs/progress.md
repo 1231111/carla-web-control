@@ -2062,3 +2062,7 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 真实CarConcept锁源制作97可视网格，保留骨骼/蒙皮及全尺寸贴图，另存正X前向可编辑原件；现场8010完整制作、双格式重读、摘要审核、发布到8000唯一资产库并独立读回全部字节。资产mdl-8f1246ea3112@1，包80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa。动力学采用实测几何，明确configured_not_applied。第一轮部署误用API入口导致SPA404并回滚，纠正site生产入口后8000/8010同批制品上线，保留数据；8001/CARLA未切换。
 
 这里只完成第一辆真实车辆的制作发布读回，不放行整个资产阶段。人/灯的完整制作发布、云机UE/Cook、挂载/新Actor、两个剧本与正式Run、报告/归档/回放和独立安装仍未验；productionAccepted=false。详见[进行报告](verification/production-chain-20261224/asset-stage-in-progress.md)。
+
+## 2026-12-24 · V1.2.76阶段2真实资产通过
+
+三类现场资产发布并独立字节读回：车mdl-8f1246ea3112@1、灯mdl-255639cabc26@1、人mdl-f20dd3e22a39@1。人完整GLB30MB/包104MB、原80骨/蒙皮/拓扑和7张2048贴图保持，站走跑设计动作在GLB/FBX逐相位/时长重读；交通灯实际独立三色灯面。实际三类篡改/缺件422、重复409、错误身份401；重启后摘要不变。Web765及构建，场景API450，平台80/129子断言，内容工具/交付12；另预算分拆导出22通过。仅制作资产阶段通过，进入剧本阶段；原生人工质量/UE/Cook/Actor/正式Run仍未验，productionAccepted=false。完整[阶段2报告](verification/production-chain-20261224/stage2-assets.md)。

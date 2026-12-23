@@ -1,0 +1,32 @@
+{
+  "mdl-255639cabc26": {
+    "duplicatePublicationStatus": 409,
+    "unauthorizedPublicationStatus": 401,
+    "deliveryFailures": {
+      "tampered-source": {
+        "status": 422,
+        "rejectedBundleSha256": "a3668ed31577cfcc13fd079f9245665671d0e08ea9e90e639404cf5816f11b71"
+      },
+      "missing-GLB": {
+        "status": 422,
+        "rejectedBundleSha256": "7152b73cabf43a9873ede1c28497afd6221a0a3f00bb9ced593ee9ba3d0a99d5"
+      }
+    },
+    "publishedVersionUnchanged": true
+  },
+  "mdl-f20dd3e22a39": {
+    "duplicatePublicationStatus": 409,
+    "unauthorizedPublicationStatus": 401,
+    "deliveryFailures": {
+      "tampered-source": {
+        "status": 422,
+        "rejectedBundleSha256": "2910dc26c3018f425fcfebf110037898ff4bbc01efefecb67b1a2cff2f75b28f"
+      },
+      "missing-GLB": {
+        "status": 422,
+        "rejectedBundleSha256": "dbe4909873dd24484a46cfe93a73a9fb0798d38e9ade293e477fb9db6c0fae64"
+      }
+    },
+    "publishedVersionUnchanged": true
+  }
+}

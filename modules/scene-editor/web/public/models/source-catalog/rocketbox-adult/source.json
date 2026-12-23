@@ -5,8 +5,8 @@
   "kind": "pedestrian",
   "file": "rocketbox-male-adult-01.glb",
   "url": "/models/source-catalog/rocketbox-adult/rocketbox-male-adult-01.glb",
-  "bytes": 16776588,
-  "sha256": "8dff04f8167be9f51d2f3f1103e3329a327a95d15512282186067fc266d38b08",
+  "bytes": 29969512,
+  "sha256": "79ff428cb67ed6a1ab6dd831857bf7fcc334c5ce2e67f28f01d624183ce86089",
   "author": "Microsoft / Rocketbox original avatar creation team",
   "license": {
     "name": "MIT",
@@ -25,8 +25,7 @@
     "Relink exact original author-machine texture paths to hash-recorded official texture basenames",
     "Import source rig/mesh and unit metadata with locked Blender4.5.18; no recenter/rescale/decimation",
     "Retain all7 textures at original2048x2048,80bones,3material primitives",
-    "Only opaque body/head base colors encoded JPEG quality88 with chroma subsampling; explicitly lossy",
-    "Other normal/specular/alpha images lossless PNG optimization with decoded RGBA SHA equality",
+    "Use the original full-quality lossless PNG GLB byte-for-byte; no JPEG recompression or texture resizing",
     "Opacity material uses original texture alpha; no runtime animation or behavior fabricated"
   ],
   "tool": {
@@ -35,8 +34,7 @@
     "exeSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f"
   },
   "sourceScripts": [
-    "modules/scene-editor/model-sources/rocketbox/convert_rocketbox.py",
-    "modules/scene-editor/model-sources/rocketbox/encode_preview_textures.py"
+    "modules/scene-editor/model-sources/rocketbox/convert_rocketbox.py"
   ],
   "reports": [
     "source-manifest.json",

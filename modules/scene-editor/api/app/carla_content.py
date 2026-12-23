@@ -227,7 +227,7 @@ class ContentJobs:
                 package = folder / 'model-package.zip'
                 reference = draft['assetRef']
                 raw, _ = await self.platform.request(headers, 'GET',
-                    f"/api/v1/resources/actor-assets/{reference['assetId']}/versions/{reference['version']}/bundles/{reference['packageSha256']}", limit=64 * 1024 * 1024)
+                    f"/api/v1/resources/actor-assets/{reference['assetId']}/versions/{reference['version']}/bundles/{reference['packageSha256']}", limit=256 * 1024 * 1024)
                 package.write_bytes(raw)
                 if _sha(package) != reference['packageSha256']:
                     raise ModelingError(409, '平台交付包下载摘要不一致')

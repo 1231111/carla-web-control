@@ -1,0 +1,48 @@
+{
+  "assetRef": {
+    "assetId": "mdl-255639cabc26",
+    "assetVersion": 1,
+    "resourceId": "actor-asset-9da10ee16e137075e9ecd4fef6cc7a745b58623cd7b55d73035d69d4d0f80fcc",
+    "version": 1,
+    "sourceSha256": "ee839f184c9939e0fc821179394c141c1c307d5ceb4660867c8b3eabc2df0382",
+    "packageSha256": "6f3a4e38dbff7be1cf412e0db9a81f3d513931bcd69a5665151cfd6f49b02544",
+    "platformStored": true,
+    "assetSha256": "ef52009004f604834ef9707884305e63b093220662378747bf38fd376ffeacd4",
+    "blueprintId": null,
+    "engineVerified": false,
+    "productionAccepted": false,
+    "formalReady": false
+  },
+  "sourceBlendSha256": "9267989409c786c6c6b6cec61388847b02437edba05f2681422420573984227e",
+  "deliverySha256": "3ab30ef84142f0cb0ba347b77f7059a3579555033eebb032625aec2168a25429",
+  "members": {
+    "source.blend": "9267989409c786c6c6b6cec61388847b02437edba05f2681422420573984227e",
+    "model.glb": "ee839f184c9939e0fc821179394c141c1c307d5ceb4660867c8b3eabc2df0382",
+    "model.fbx": "c1d74b366d6d0311b06e7ad133469677ee25fd1b6ff7d3a32e2bf9d8d3857516",
+    "report.json": "e1882ef0030a6ba6ff6ada966dc18710de45de4420f794fa4830ad001231fca6",
+    "parametric.json": "7634a280a37cf6ef12e01a39c39fe569fb45317618c3f1cf34790e6c374c0c09",
+    "validation.json": "8ac02ced27a4cf1fa657fbada577f8b2826126f301ca76ba63f72dfdd071ac7c"
+  },
+  "semanticMap": {
+    "schemaVersion": "aw-hil.model-semantics/1",
+    "type": "traffic-light",
+    "lamps": {
+      "red": "red_full_lens_mesh",
+      "yellow": "amber_full_lens_mesh",
+      "green": "green_full_lens_mesh"
+    }
+  },
+  "dimensionsM": [
+    0.6599999964237213,
+    0.46000000834465027,
+    4.199999809265137
+  ],
+  "meshCount": 53,
+  "glbBytes": 1026976,
+  "packageBytes": 651051,
+  "independentReadback": true,
+  "engineeringDesignNotMeasured": true,
+  "nativeSignalControlVerified": false,
+  "engineVerified": false,
+  "productionAccepted": false
+}

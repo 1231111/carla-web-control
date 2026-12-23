@@ -65,7 +65,7 @@ onBeforeUnmount(() => { closed = true; revision++; controller.abort(); clearCand
     <header><div><h2 id="blender-title">{{ initialKind ? '已有' + assetKindLabels[initialKind] + '模型处理' : '已有模型处理' }} · Blender</h2><p>对已有 GLB / FBX 原件执行分件、碰撞检查与双格式导出。从零制作模型请进入自主建模。</p></div><button class="close" @click="emit('close')" aria-label="关闭制作弹窗">×</button></header>
     <div class="body">
       <div class="controls"><label>制作配置<select v-model="selectedId" @change="changeProfile" :disabled="loading || busy"><option value="" disabled>选择已部署配置</option><option v-for="p in profiles" :key="p.id" :value="p.id" :disabled="!p.available">{{ p.name }}{{ p.available ? '' : '（未接入）' }}</option></select></label><button @click="refresh" :disabled="loading || busy">{{ loading ? '核验中…' : '重新核验' }}</button><button @click="input?.click()" :disabled="!selected?.available || busy">选择 GLB / FBX 原件</button><input ref="input" hidden type="file" accept=".glb,.fbx" @change="selectFile"/></div>
-      <p class="source">{{ source?.name || '仅接受与审核配置摘要一致、非空且不超过 16 MiB 的原件。' }}</p>
+      <p class="source">{{ source?.name || '仅接受与审核配置摘要一致、非空且不超过 128 MiB 的原件。' }}</p>
       <p v-for="p in profiles.filter(row => !row.available)" :key="p.id" class="warning">{{ p.name }}：{{ p.reason }}</p>
       <dl v-if="selected?.available" class="profile"><dt>外部原件授权</dt><dd>{{ selected.license?.name }} · {{ selected.license?.reference }}</dd><dt>原件审核摘要</dt><dd class="hash">{{ selected.sourceSha256 }}</dd></dl>
       <p id="blender-start-state" class="state" role="status">{{ disabledReason || status }}</p><p v-if="error" class="error" role="alert">{{ error }}</p>

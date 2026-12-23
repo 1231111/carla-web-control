@@ -17,11 +17,11 @@ from .pipeline import OSC_REV_MAJOR, OSC_REV_MINOR, _gen_lock
 from .vehicle_dynamics_routes import config_digest, native_config, DynamicsFailure
 
 CONTRACT = "aw-hil.authoring-export/1"
-MAX_PACKAGE = 64 * 1024 * 1024
+MAX_PACKAGE = 512 * 1024 * 1024
 MAX_FILE = 16 * 1024 * 1024
-# Upstream originals/metadata share the existing 96 MiB read budget. Generated
-# XML/document add at most 4 MiB each, CSV 16 MiB, and manifest 16 MiB.
-MAX_UNCOMPRESSED = (96 + 4 + 4 + 16 + 16) * 1024 * 1024
+MAX_ASSET = 128 * 1024 * 1024
+# Asset capacity grows without increasing XML/JSON/CSV limits.
+MAX_UNCOMPRESSED = 512 * 1024 * 1024
 MAX_MEMBERS = 3 * 4096 + 5
 ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$")
 MAPPING_BOUNDARIES = [
@@ -239,7 +239,7 @@ def _check_payload_budget(sizes):
         limit = fixed_limits.get(name)
         if limit is None:
             if re.fullmatch(r"assets/[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}@[1-9][0-9]*\.glb", name):
-                limit = MAX_FILE
+                limit = MAX_ASSET
             elif re.fullmatch(r"(?:assets|dynamics)/[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}@[1-9][0-9]*\.json", name):
                 limit = 1024 * 1024
         if limit is None or not 0 < size <= limit:
@@ -274,7 +274,7 @@ def package(document, xosc_bytes, road, assets, dynamics, *, asset_metadata=None
     out = io.BytesIO()
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
         for name, raw in files.items(): archive.writestr(name, raw)
-    if len(out.getvalue()) > MAX_PACKAGE: raise ExportFailure("package-size-limit", "导出包超过 64 MiB")
+    if len(out.getvalue()) > MAX_PACKAGE: raise ExportFailure("package-size-limit", "导出包超过 512 MiB")
     return out.getvalue(), manifest
 
 
@@ -370,7 +370,7 @@ def _verify_dynamics(profile, reference, blueprint):
 def verify_package(blob):
     """Reopen archive and verify every payload digest, exact references and XML."""
     if not isinstance(blob, bytes) or len(blob) > MAX_PACKAGE:
-        raise ExportFailure("package-size-limit", "导出包超过 64 MiB")
+        raise ExportFailure("package-size-limit", "导出包超过 512 MiB")
     with zipfile.ZipFile(io.BytesIO(blob)) as archive:
         if len(archive.namelist()) != len(set(archive.namelist())): raise ExportFailure("package-readback-failed", "包内成员重复")
         # Inspect the central directory before inflating any JSON, GLB or CSV.
