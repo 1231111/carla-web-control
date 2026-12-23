@@ -23,7 +23,7 @@ from functools import wraps
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
-LOCK_PATH = ROOT / "tools" / "esmini" / "upstream-lock.json"
+LOCK_PATH = ROOT / "tools" / "esmini" / "authoring-3.9.0.lock.json"
 MAX_XOSC_BYTES = 4 * 1024 * 1024
 MAX_XODR_BYTES = 2 * 1024 * 1024
 MAX_OUTPUT_BYTES = 2 * 1024 * 1024
@@ -74,9 +74,10 @@ def _lock() -> dict:
 
 
 def _executable(path: str | os.PathLike[str] | None) -> Path:
-    value = str(path or os.environ.get("ESMINI_BIN", "")).strip()
+    value = str(path or os.environ.get("SCENE_EDITOR_AUTHORING_ESMINI_BIN",
+                                       os.environ.get("ESMINI_BIN", ""))).strip()
     if not value:
-        raise EsminiUnavailable("ESMINI_BIN 未配置，esmini 未接入")
+        raise EsminiUnavailable("SCENE_EDITOR_AUTHORING_ESMINI_BIN 未配置，制作导出 esmini 3.9.0 未接入")
     executable = Path(value)
     if not executable.is_absolute() or executable.is_symlink() or not executable.is_file():
         raise EsminiUnavailable("ESMINI_BIN 必须是存在的绝对可执行文件，不能是链接")

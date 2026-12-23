@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { normalizeSceneDocument, cloneSceneValue, type SceneDocument } from './sceneDocument'
-import { createComposerState, setSceneFields, snapshot, resetComposer, type ComposerState } from './sceneComposer'
+import { alignActors, composerDraft, copyActors, createComposerState, moveActors, redo, selectActors, setActorBehaviors,
+  setActorRoute, setSceneFields, snapshot, resetComposer, undo, updateActor, type ComposerState } from './sceneComposer'
 import { listComposerScenes, listComposerVersions, loadComposerDocument, postDocument, publishComposerDocument, saveComposerAsNew,
   saveComposerDocument, SceneDocumentFailure } from './sceneDocumentApi'
 
@@ -38,6 +39,33 @@ function wire(target = document(), sha = SHA) {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('canonical目标、CAS与独立读回', () => {
+  it('群组位姿/路线/三类触发/对齐/复制与历史组合保存后独立读回再重开逐字段一致', async () => {
+    const initial = document()
+    initial.actors.push({ ...cloneSceneValue(initial.actors[0]), id: 'npc-a', role: 'traffic', name: '交通车甲', pose: { x: 5, y: 7, z: .5, yawDeg: 20 } },
+      { ...cloneSceneValue(initial.actors[0]), id: 'npc-b', role: 'traffic', name: '交通车乙', pose: { x: 15, y: 17, z: 1.5, yawDeg: 30 } })
+    wire(initial); const state = createComposerState(); await loadComposerDocument(state, 'scene-1')
+    selectActors(state, ['npc-a', 'npc-b'])
+    moveActors(state, [{ id: 'npc-a', pose: { x: 8, y: 9, z: .5, yawDeg: 35 } }, { id: 'npc-b', pose: { x: 18, y: 19, z: 1.5, yawDeg: 45 } }])
+    setActorRoute(state, 'npc-a', [{ x: 8, y: 9, z: .5 }, { x: 28, y: 29, z: .5 }])
+    setActorBehaviors(state, 'npc-a', [
+      { action: 'set-speed', speedMps: 2, trigger: { type: 'time', value: 1, comparison: 'at-least' } },
+      { action: 'stop', trigger: { type: 'distance', targetId: 'npc-b', value: 3, comparison: 'at-most' } },
+      { action: 'set-speed', speedMps: 1, trigger: { type: 'speed', value: 2, comparison: 'at-most' } }])
+    alignActors(state, 'x'); const beforeCopy = composerDraft(state)
+    copyActors(state, ['npc-a', 'npc-b']); const afterCopy = composerDraft(state)
+    const copied = state.actors.filter(row => state.selectedIds.includes(row.id))
+    expect(copied.find(row => row.name === '交通车甲')!.behaviors[1].trigger.targetId).toBe(copied.find(row => row.name === '交通车乙')!.id)
+    undo(state); expect(composerDraft(state)).toEqual(beforeCopy)
+    redo(state); expect(composerDraft(state)).toEqual(afterCopy)
+    updateActor(state, 'npc-b', { name: '复核后的交通车乙' })
+    const target = snapshot(state), calls = wire(target, SHA_TWO)
+    await saveComposerDocument(state)
+    expect(calls.map(row => [row.method, row.path])).toEqual([['POST', BASE + '/validate'], ['PUT', BASE + '/scene-1'], ['GET', BASE + '/scene-1']])
+    expect(calls[1].body).toEqual({ document: target, baseSha256: SHA })
+    const reopened = createComposerState(); await loadComposerDocument(reopened, 'scene-1')
+    expect(snapshot(reopened)).toEqual(target); expect(reopened.session.baseSha256).toBe(SHA_TWO)
+    expect(state.session.savedDocument).toEqual(target); expect(state.session.dirty).toBe(false)
+  })
   it('新建前校验冻结完整目标，并读取精确不可变版本', async () => {
     const calls = wire(), target = document(), result = await postDocument(target)
     expect(result.document).toEqual(target)
@@ -96,6 +124,14 @@ describe('canonical目标、CAS与独立读回', () => {
 })
 
 describe('故障、代次与有界调用', () => {
+  it('unknown不能用直接加载或重置绕过未决写入身份，拒绝前不发网络请求', async () => {
+    wire(); const state = createComposerState(); await loadComposerDocument(state, 'scene-1')
+    state.session.status = 'unknown'
+    const before = cloneSceneValue(state), calls = wire()
+    await expect(loadComposerDocument(state, 'another-scene')).rejects.toMatchObject({ outcomeUnknown: true })
+    expect(() => resetComposer(state)).toThrow(/未确认|核对/)
+    expect(calls).toHaveLength(0); expect(state).toEqual(before)
+  })
   it('保存中继续本地编辑，确认只推进保存目标基线而不覆盖新改动', async () => {
     wire(); const state = createComposerState(); await loadComposerDocument(state, 'scene-1')
     let release: (() => void) | undefined

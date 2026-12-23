@@ -1,0 +1,4 @@
+.s...                                                                    [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_brake_service_client.py:144: official CARLA PythonAPI source is unavailable
+4 passed, 1 skipped in 0.58s

@@ -3,14 +3,14 @@
   "owner": "modules/scene-editor/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "9e2adf2e808f82dab718272d1d46a012de670537fbbc14502ca91e62dfc01c42",
+      "sourceSha256": "91683068ddb93001065f067b825867fd0734dde0fab567c25e208c665c188bbb",
       "platformFile": "authoring_schema_v1.py",
-      "publishedSha256": "d093d9d987543614cf870590c2c7d17e599f452db0bf500d856352ce6aa98e0d"
+      "publishedSha256": "1b20af1a8bb4c97bb32cf6404c7c3d481471b0908eb9d65898acf4613e783e2e"
     },
     "documents.py": {
-      "sourceSha256": "fe096eefeb4cb0d39255cc483c8164f752f2bafa48c4bbf283c71d08077081df",
+      "sourceSha256": "95b19ddd9ad0b49c70db421e9ea69611dac9a1747e1e1afd4f5313c7d434aafa",
       "platformFile": "authoring_document_v1.py",
-      "publishedSha256": "7b7d507f4040f7eb8d559accfc7d30c8ffd14023336c3d44d7cd4d76c13fa2a3"
+      "publishedSha256": "974e9af29e1521d10cf6844819a3c1a4a373ddad82215fee281e4f233378348d"
     },
     "asset_frames.py": {
       "sourceSha256": "e6737b83915b3f08ec077f2d64c84eb3b39d6ccb85faf9b3ccdf6c0c15e63a8a",
@@ -18,9 +18,32 @@
       "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
     },
     "road_material_binding.py": {
-      "sourceSha256": "b3593a085642609db1c59872236b0dbdef326c12276486b7eeddb99615f1ed38",
+      "sourceSha256": "e085c15afcb7ff5ac879953c315073b713fb795b3eac622e4ed834def478ec80",
       "platformFile": "authoring_road_material_binding.py",
-      "publishedSha256": "d028242a2ea66cb0002ad60d4c46b884a396293f9b1c5eb9bcc5078db1f25921"
+      "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
+    },
+    "authoring_run_contract.py": {
+      "sourceSha256": "49284e0fac855ecdd637ef8eaa8529739b8623fcc936b2592a125c4a6fe390e4",
+      "platformFile": "authoring_run_contract_v1.py",
+      "publishedSha256": "de8b964f425166f45968619c688203f04621f01d6a4785a43fdc55705b7e0ee9"
+    }
+  },
+  "runtimeFiles": {
+    "schemas.py": {
+      "runtimeFile": "authoring_schema_v1.py",
+      "publishedSha256": "1b20af1a8bb4c97bb32cf6404c7c3d481471b0908eb9d65898acf4613e783e2e"
+    },
+    "asset_frames.py": {
+      "runtimeFile": "actor_asset_frames.py",
+      "publishedSha256": "ceab3e86457c0e9a8bb566dbd369c6f21d1560d7204f5fad9eef37e938069a24"
+    },
+    "road_material_binding.py": {
+      "runtimeFile": "authoring_road_material_binding.py",
+      "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
+    },
+    "authoring_run_contract.py": {
+      "runtimeFile": "authoring_run_contract_v1.py",
+      "publishedSha256": "de8b964f425166f45968619c688203f04621f01d6a4785a43fdc55705b7e0ee9"
     }
   }
 }

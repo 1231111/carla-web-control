@@ -1,0 +1,573 @@
+{
+  "scope": "real pinned offline generation/readback only; not CARLA or production verification",
+  "output": "C:\\Users\\abc\\.codex\\scene-authoring-program\\stage4-road-facts-pt5nmlu0",
+  "templates": [
+    {
+      "id": "straight",
+      "elapsedSeconds": 5.157,
+      "bytes": 5171,
+      "sha256": "c411a63f993459c7bc6fa73a3d9a6dfbccc1503e46a153ee24ffef7cde9049a7",
+      "sourceSha256": "66199d9bb6ce14ec76c0c138e923c93d95eb5960675754177a53ae342402414c",
+      "tool": "0.47.3-dev.3",
+      "validation": {
+        "passed": true,
+        "checks": [
+          {
+            "name": "xsd-1.6.1",
+            "passed": true
+          },
+          {
+            "name": "structure-limits",
+            "passed": true
+          },
+          {
+            "name": "geometry-continuity",
+            "passed": true
+          },
+          {
+            "name": "lane-links",
+            "passed": true
+          },
+          {
+            "name": "junction-references",
+            "passed": true
+          },
+          {
+            "name": "lane-friction-material",
+            "passed": true
+          },
+          {
+            "name": "signal-poses",
+            "passed": true
+          }
+        ],
+        "sha256": "c411a63f993459c7bc6fa73a3d9a6dfbccc1503e46a153ee24ffef7cde9049a7",
+        "roads": 1,
+        "lengthM": 120.0,
+        "junctions": 0,
+        "connections": 0,
+        "vehicleConnections": 0,
+        "engineVerified": false
+      },
+      "turns": {},
+      "signals": [
+        {
+          "x": 60.0,
+          "y": 0.0,
+          "z": 4.0,
+          "yawDeg": 90.0
+        }
+      ],
+      "throughLaneTypes": [
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk",
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk"
+      ],
+      "roadExportByteExact": true,
+      "sceneExport": {
+        "exported": true,
+        "bundleBytes": 15203,
+        "xsdPassed": true
+      }
+    },
+    {
+      "id": "curve",
+      "elapsedSeconds": 5.766,
+      "bytes": 5251,
+      "sha256": "46659f1c47fc366421b432c40214f43a384f9d0136a97ecd678a43b312cbebbd",
+      "sourceSha256": "40e81699ecdf9a716be3d18d4b7f896034999d1bd1d7c889b70d04d61503b08c",
+      "tool": "0.47.3-dev.3",
+      "validation": {
+        "passed": true,
+        "checks": [
+          {
+            "name": "xsd-1.6.1",
+            "passed": true
+          },
+          {
+            "name": "structure-limits",
+            "passed": true
+          },
+          {
+            "name": "geometry-continuity",
+            "passed": true
+          },
+          {
+            "name": "lane-links",
+            "passed": true
+          },
+          {
+            "name": "junction-references",
+            "passed": true
+          },
+          {
+            "name": "lane-friction-material",
+            "passed": true
+          },
+          {
+            "name": "signal-poses",
+            "passed": true
+          }
+        ],
+        "sha256": "46659f1c47fc366421b432c40214f43a384f9d0136a97ecd678a43b312cbebbd",
+        "roads": 1,
+        "lengthM": 90.0,
+        "junctions": 0,
+        "connections": 0,
+        "vehicleConnections": 0,
+        "engineVerified": false
+      },
+      "turns": {},
+      "signals": [
+        {
+          "x": 40.898326,
+          "y": 16.098668,
+          "z": 4.0,
+          "yawDeg": 90.0
+        }
+      ],
+      "throughLaneTypes": [
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk",
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk"
+      ],
+      "roadExportByteExact": true,
+      "sceneExport": {
+        "exported": true,
+        "bundleBytes": 15305,
+        "xsdPassed": true
+      }
+    },
+    {
+      "id": "cross",
+      "elapsedSeconds": 5.375,
+      "bytes": 99624,
+      "sha256": "792b8d95cb352201c292326688cacca0c479f68366787701c6d58aa1cb80284b",
+      "sourceSha256": "22119e48439886c1d67f56d96e38938bb6401d2dd6f46df7dc5d50ab8d76bc48",
+      "tool": "0.47.3-dev.3",
+      "validation": {
+        "passed": true,
+        "checks": [
+          {
+            "name": "xsd-1.6.1",
+            "passed": true
+          },
+          {
+            "name": "structure-limits",
+            "passed": true
+          },
+          {
+            "name": "geometry-continuity",
+            "passed": true
+          },
+          {
+            "name": "lane-links",
+            "passed": true
+          },
+          {
+            "name": "junction-references",
+            "passed": true
+          },
+          {
+            "name": "lane-friction-material",
+            "passed": true
+          },
+          {
+            "name": "signal-poses",
+            "passed": true
+          }
+        ],
+        "sha256": "792b8d95cb352201c292326688cacca0c479f68366787701c6d58aa1cb80284b",
+        "roads": 44,
+        "lengthM": 1652.5700946018676,
+        "junctions": 1,
+        "connections": 40,
+        "vehicleConnections": 36,
+        "engineVerified": false
+      },
+      "turns": {
+        "right": 12,
+        "left": 12,
+        "straight": 12
+      },
+      "signals": [
+        {
+          "x": 21.0,
+          "y": 0.0,
+          "z": 4.0,
+          "yawDeg": 90.0
+        }
+      ],
+      "throughLaneTypes": [
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk",
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk"
+      ],
+      "roadExportByteExact": true,
+      "sceneExport": {
+        "exported": true,
+        "bundleBytes": 109660,
+        "xsdPassed": true
+      }
+    },
+    {
+      "id": "t-junction",
+      "elapsedSeconds": 5.297,
+      "bytes": 56722,
+      "sha256": "4e82b4ba6e0ce8c3a75896aa043f3c89717164e47ef77dbcec3968b42779386b",
+      "sourceSha256": "be74c6d10ae733d3024bb74b90f0b26eb55f65e4dce862770b31921ba6f7b19a",
+      "tool": "0.47.3-dev.3",
+      "validation": {
+        "passed": true,
+        "checks": [
+          {
+            "name": "xsd-1.6.1",
+            "passed": true
+          },
+          {
+            "name": "structure-limits",
+            "passed": true
+          },
+          {
+            "name": "geometry-continuity",
+            "passed": true
+          },
+          {
+            "name": "lane-links",
+            "passed": true
+          },
+          {
+            "name": "junction-references",
+            "passed": true
+          },
+          {
+            "name": "lane-friction-material",
+            "passed": true
+          },
+          {
+            "name": "signal-poses",
+            "passed": true
+          }
+        ],
+        "sha256": "4e82b4ba6e0ce8c3a75896aa043f3c89717164e47ef77dbcec3968b42779386b",
+        "roads": 24,
+        "lengthM": 948.2850473009338,
+        "junctions": 1,
+        "connections": 21,
+        "vehicleConnections": 18,
+        "engineVerified": false
+      },
+      "turns": {
+        "right": 6,
+        "left": 6,
+        "straight": 6
+      },
+      "signals": [
+        {
+          "x": 21.0,
+          "y": 0.0,
+          "z": 4.0,
+          "yawDeg": 90.0
+        }
+      ],
+      "throughLaneTypes": [
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk",
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk"
+      ],
+      "roadExportByteExact": true,
+      "sceneExport": {
+        "exported": true,
+        "bundleBytes": 66763,
+        "xsdPassed": true
+      }
+    },
+    {
+      "id": "roundabout",
+      "elapsedSeconds": 5.828,
+      "bytes": 120653,
+      "sha256": "df7d78ca652164f6b5ee66713077b123467c552ad117edcf6dce2daa73fdca47",
+      "sourceSha256": "e06d3ebcbc4d2fc407bb86733edf068aedee15efad8019044e47371b7a80736a",
+      "tool": "0.47.3-dev.3",
+      "validation": {
+        "passed": true,
+        "checks": [
+          {
+            "name": "xsd-1.6.1",
+            "passed": true
+          },
+          {
+            "name": "structure-limits",
+            "passed": true
+          },
+          {
+            "name": "geometry-continuity",
+            "passed": true
+          },
+          {
+            "name": "lane-links",
+            "passed": true
+          },
+          {
+            "name": "junction-references",
+            "passed": true
+          },
+          {
+            "name": "lane-friction-material",
+            "passed": true
+          },
+          {
+            "name": "signal-poses",
+            "passed": true
+          }
+        ],
+        "sha256": "df7d78ca652164f6b5ee66713077b123467c552ad117edcf6dce2daa73fdca47",
+        "roads": 52,
+        "lengthM": 1649.8554845362946,
+        "junctions": 4,
+        "connections": 44,
+        "vehicleConnections": 36,
+        "engineVerified": false
+      },
+      "turns": {
+        "left": 12,
+        "right": 24
+      },
+      "signals": [
+        {
+          "x": 42.426407,
+          "y": 42.426407,
+          "z": 4.0,
+          "yawDeg": 90.0
+        }
+      ],
+      "throughLaneTypes": [
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk"
+      ],
+      "roadExportByteExact": true,
+      "sceneExport": {
+        "exported": true,
+        "bundleBytes": 130720,
+        "xsdPassed": true
+      }
+    },
+    {
+      "id": "merge",
+      "elapsedSeconds": 5.125,
+      "bytes": 23095,
+      "sha256": "4956268aad7a0ed6e7cad1dea890902cfa436ad7cf624a35c968f6fdd35b97e4",
+      "sourceSha256": "ca2d9df643d1a0dc00606fe89017d9ae4e0dd6b8483f27968bcb9629c88ae0ce",
+      "tool": "0.47.3-dev.3",
+      "validation": {
+        "passed": true,
+        "checks": [
+          {
+            "name": "xsd-1.6.1",
+            "passed": true
+          },
+          {
+            "name": "structure-limits",
+            "passed": true
+          },
+          {
+            "name": "geometry-continuity",
+            "passed": true
+          },
+          {
+            "name": "lane-links",
+            "passed": true
+          },
+          {
+            "name": "junction-references",
+            "passed": true
+          },
+          {
+            "name": "lane-friction-material",
+            "passed": true
+          },
+          {
+            "name": "signal-poses",
+            "passed": true
+          }
+        ],
+        "sha256": "4956268aad7a0ed6e7cad1dea890902cfa436ad7cf624a35c968f6fdd35b97e4",
+        "roads": 10,
+        "lengthM": 684.4024217505289,
+        "junctions": 1,
+        "connections": 7,
+        "vehicleConnections": 6,
+        "engineVerified": false
+      },
+      "turns": {
+        "straight": 3,
+        "right": 3
+      },
+      "signals": [
+        {
+          "x": -40.0,
+          "y": 0.0,
+          "z": 4.0,
+          "yawDeg": 90.0
+        }
+      ],
+      "throughLaneTypes": [
+        "driving",
+        "driving",
+        "driving",
+        "shoulder",
+        "sidewalk"
+      ],
+      "roadExportByteExact": true,
+      "sceneExport": {
+        "exported": true,
+        "bundleBytes": 33125,
+        "xsdPassed": true
+      }
+    }
+  ],
+  "productionAccepted": false,
+  "uniformLoaded": {
+    "segments": [
+      {
+        "roadId": "0",
+        "startM": 0.0,
+        "endM": 120.0,
+        "roadMu": 0.8
+      }
+    ],
+    "sceneExport": {
+      "exported": false,
+      "code": "unsupported_friction_segments",
+      "path": "road.segments",
+      "message": "分段路面μ尚未完成标准执行映射，不能只写清单冒充生效"
+    }
+  },
+  "varyingSurface": {
+    "segments": [
+      {
+        "roadId": "0",
+        "startM": 0.0,
+        "endM": 10.0,
+        "roadMu": 0.8
+      },
+      {
+        "roadId": "0",
+        "startM": 10.0,
+        "endM": 30.0,
+        "roadMu": 0.3
+      },
+      {
+        "roadId": "0",
+        "startM": 30.0,
+        "endM": 120.0,
+        "roadMu": 0.8
+      }
+    ],
+    "roadValidationPassed": true,
+    "sceneExport": {
+      "exported": false,
+      "code": "unsupported_friction_segments",
+      "path": "road.segments",
+      "message": "分段路面μ尚未完成标准执行映射，不能只写清单冒充生效"
+    }
+  },
+  "externalBrokenGeometry": {
+    "rejected": true,
+    "message": "道路 0 几何长度不一致"
+  },
+  "statusWithNonexistentNodePath": {
+    "id": "roadgen",
+    "name": "roadgen",
+    "version": "0.47.3-dev.3",
+    "license": "Apache-2.0",
+    "status": "ready",
+    "detail": "工具、Pyodide 与 ASAM 校验文件摘要已核验"
+  },
+  "legacyCross": {
+    "contract": "aw-hil.road-template/1",
+    "roads": 12,
+    "connections": 8,
+    "note": "一期含直行与右转连接路，左转连接路二期补",
+    "validation": {
+      "contract": "aw-hil.road-template/1",
+      "passed": true,
+      "checks": [
+        {
+          "name": "root-opendrive",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "header-1x",
+          "passed": true,
+          "detail": "rev=1.6"
+        },
+        {
+          "name": "roads-present",
+          "passed": true,
+          "detail": "道路 12 条"
+        },
+        {
+          "name": "road-ids-unique-numeric",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "geometry-length-continuity",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "lanes-and-widths",
+          "passed": true,
+          "detail": ""
+        },
+        {
+          "name": "lane-friction-material",
+          "passed": true,
+          "detail": "车道 material friction 记录路面 μ 设计值"
+        },
+        {
+          "name": "junction-references",
+          "passed": true,
+          "detail": ""
+        }
+      ],
+      "roads": 12,
+      "sha256": "66c0724380ce07cd3ea5dc331dc95f9adf19c87dbf41c60e4736af252b827617",
+      "detail": "离线结构校验通过；CARLA 真机加载未验"
+    }
+  }
+}

@@ -1,0 +1,77 @@
+
+=================================== ERRORS ====================================
+_______________ ERROR collecting tests/test_camera_detection.py _______________
+ImportError while importing test module 'D:\AI-STAR v1\carla-web-control\services\simulation-service\tests\test_camera_detection.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_camera_detection.py:17: in <module>
+    from PIL import Image
+E   ModuleNotFoundError: No module named 'PIL'
+___________ ERROR collecting tests/test_detector_model_profiles.py ____________
+ImportError while importing test module 'D:\AI-STAR v1\carla-web-control\services\simulation-service\tests\test_detector_model_profiles.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_detector_model_profiles.py:13: in <module>
+    from PIL import Image
+E   ModuleNotFoundError: No module named 'PIL'
+________________ ERROR collecting tests/test_ego_exclusion.py _________________
+ImportError while importing test module 'D:\AI-STAR v1\carla-web-control\services\simulation-service\tests\test_ego_exclusion.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_ego_exclusion.py:14: in <module>
+    from PIL import Image
+E   ModuleNotFoundError: No module named 'PIL'
+__________________ ERROR collecting tests/test_live_video.py __________________
+ImportError while importing test module 'D:\AI-STAR v1\carla-web-control\services\simulation-service\tests\test_live_video.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_live_video.py:19: in <module>
+    from PIL import Image
+E   ModuleNotFoundError: No module named 'PIL'
+______________ ERROR collecting tests/test_participant_plans.py _______________
+ImportError while importing test module 'D:\AI-STAR v1\carla-web-control\services\simulation-service\tests\test_participant_plans.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_participant_plans.py:18: in <module>
+    import carla
+E   ModuleNotFoundError: No module named 'carla'
+_______________ ERROR collecting tests/test_training_dataset.py _______________
+ImportError while importing test module 'D:\AI-STAR v1\carla-web-control\services\simulation-service\tests\test_training_dataset.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests\test_training_dataset.py:10: in <module>
+    from PIL import Image
+E   ModuleNotFoundError: No module named 'PIL'
+============================== warnings summary ===============================
+..\..\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10
+  D:\AI-STAR v1\carla-web-control\modules\scene-editor\.venv\Lib\site-packages\fastapi\telemetry\_api.py:10: DeprecationWarning: The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.
+    from opentelemetry._logs import Logger, LoggerProvider, SeverityNumber
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+ERROR tests/test_camera_detection.py
+ERROR tests/test_detector_model_profiles.py
+ERROR tests/test_ego_exclusion.py
+ERROR tests/test_live_video.py
+ERROR tests/test_participant_plans.py
+ERROR tests/test_training_dataset.py
+!!!!!!!!!!!!!!!!!!! Interrupted: 6 errors during collection !!!!!!!!!!!!!!!!!!!
+1 warning, 6 errors in 4.34s

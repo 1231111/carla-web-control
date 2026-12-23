@@ -1,12 +1,12 @@
 # Published aw-hil.scene-document/1 contract. DO NOT EDIT; use tools/publish-contract.py.
-"""Versioned authoring contracts. All lengths are metres and all authoring angles degrees."""
+"""Versioned authoring contracts. Metres and pose degrees; explicit OpenSCENARIO angles use radians."""
 from __future__ import annotations
 
-import math
 from datetime import datetime
+import math
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator, model_serializer
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator, model_serializer
 
 DOCUMENT_CONTRACT = "aw-hil.scene-document/1"
 ROAD_CONTRACT = "aw-hil.road-reference/1"
@@ -235,6 +235,55 @@ class StandardEnvironmentDefinition(ContractModel):
         return self
 
 
+class OpenScenarioSun(ContractModel):
+    azimuthRad: float = Field(ge=0, le=2 * math.pi)
+    elevationRad: float = Field(ge=-math.pi / 2, le=math.pi / 2)
+    intensity: float = Field(ge=0, description="OpenSCENARIO Sun intensity in lux")
+
+
+class OpenScenarioEnvironment(ContractModel):
+    source: Text
+    cloudState: Literal["skyOff", "free", "cloudy", "overcast", "rainy"]
+    dateTime: str = Field(max_length=64, pattern=r"^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?$")
+    sun: OpenScenarioSun
+    fogVisualRangeM: float = Field(gt=0)
+    roadFrictionScaleFactor: float = Field(gt=0, description="OpenSCENARIO dimensionless friction scale, not roadMu; source evidence required")
+
+    @field_validator("dateTime")
+    @classmethod
+    def local_calendar_datetime(cls, value):
+        try:
+            datetime.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError("须为真实日期的 ISO 8601 本地日期时间，不含时区") from exc
+        return value
+
+
+NATIVE_WEATHER_REQUIRED = {"precipitation", "fog_density", "sun_altitude_angle", "sun_azimuth_angle",
+                           "wetness", "cloudiness", "wind_intensity"}
+NATIVE_WEATHER_FIELDS = NATIVE_WEATHER_REQUIRED | {"precipitation_deposits", "fog_distance", "fog_falloff",
+    "scattering_intensity", "mie_scattering_scale", "rayleigh_scattering_scale", "dust_storm"}
+
+
+class NativeWeather(ContractModel):
+    source: Text
+    targetCarlaVersion: Literal["1.0", "0.9.16"]
+    parameters: dict[str, float]
+
+    @model_validator(mode="after")
+    def native_fields(self):
+        if not NATIVE_WEATHER_REQUIRED <= self.parameters.keys() or self.parameters.keys() - NATIVE_WEATHER_FIELDS:
+            raise ValueError("原生天气必须包含全部基础回读字段，禁止未知参数")
+        for key, value in self.parameters.items():
+            if not math.isfinite(value):
+                raise ValueError(f"原生天气 {key} 必须是有限数")
+            low, high = (-90, 90) if key == "sun_altitude_angle" else (0, 360) if key == "sun_azimuth_angle" else (0, 100) if key in {
+                "precipitation", "fog_density", "wetness", "cloudiness", "wind_intensity", "precipitation_deposits", "dust_storm"} else (0, 1_000_000)
+            if not low <= value <= high:
+                raise ValueError(f"原生天气 {key} 超出声明字段范围")
+        return self
+
+
 class Environment(ContractModel):
     weather: Literal["clear", "cloudy", "rain", "snow", "fog", "dust", "night", "dawn", "dusk"]
     timeOfDay: Literal["day", "night", "dawn", "dusk", "morning", "afternoon", "evening"] | None = None
@@ -245,12 +294,25 @@ class Environment(ContractModel):
     roadState: Literal["dry", "wet", "standing-water", "snow-covered", "icy"] | None = None
     lighting: Literal["day", "dusk", "night"] | None = None
     standardDefinition: StandardEnvironmentDefinition | None = None
+    openScenario: OpenScenarioEnvironment | None = None
+    nativeWeather: NativeWeather | None = None
 
     @model_serializer(mode="wrap")
-    def omit_absent_standard(self, handler):
+    def omit_absent_catalog(self, handler):
         value = handler(self)
-        if self.standardDefinition is None: value.pop("standardDefinition", None)
+        if self.standardDefinition is None:
+            value.pop("standardDefinition", None)
+        if self.openScenario is None:
+            value.pop("openScenario", None)
+        if self.nativeWeather is None:
+            value.pop("nativeWeather", None)
         return value
+
+    @model_validator(mode="after")
+    def matching_time(self):
+        if self.clockTime is not None and self.openScenario is not None and self.clockTime != self.openScenario.dateTime[11:16]:
+            raise ValueError("clockTime 须与 OpenSCENARIO dateTime 的时分一致")
+        return self
 
     @model_validator(mode="after")
     def standard_consistency(self):
@@ -467,6 +529,28 @@ class StandardVehicleDefinition(ContractModel):
     sources: StandardSources
 
 
+class OpenScenarioPerformance(ContractModel):
+    maxSpeedMps: float = Field(gt=0)
+    maxAccelerationMps2: float = Field(gt=0)
+    maxDecelerationMps2: float = Field(gt=0)
+
+
+class OpenScenarioAxle(ContractModel):
+    """OpenSCENARIO axle geometry in metres; maxSteering is in radians."""
+    maxSteering: float = Field(ge=0, le=math.pi / 2)
+    wheelDiameter: float = Field(gt=0)
+    trackWidth: float = Field(gt=0)
+    positionX: float
+    positionZ: float
+
+
+class OpenScenarioVehicle(ContractModel):
+    source: Text
+    performance: OpenScenarioPerformance
+    frontAxle: OpenScenarioAxle
+    rearAxle: OpenScenarioAxle
+
+
 class ActorAsset(ContractModel):
     schemaVersion: Literal[ASSET_CONTRACT]
     assetId: Identifier
@@ -481,6 +565,7 @@ class ActorAsset(ContractModel):
     source: AssetSource
     dynamicsProfile: VehicleDynamicsReference | None = None
     standardDefinition: StandardVehicleDefinition | None = None
+    openScenario: OpenScenarioVehicle | None = None
 
     @model_serializer(mode="wrap")
     def omit_absent_dynamics(self, handler):
@@ -489,6 +574,8 @@ class ActorAsset(ContractModel):
             value.pop("dynamicsProfile", None)
         if self.standardDefinition is None:
             value.pop("standardDefinition", None)
+        if self.openScenario is None:
+            value.pop("openScenario", None)
         return value
 
     @model_validator(mode="after")
@@ -500,6 +587,8 @@ class ActorAsset(ContractModel):
                 raise ValueError("仅车辆资产可绑定标准车辆定义")
             if self.standardDefinition.modelSha256 != self.source.sha256:
                 raise ValueError("标准车辆定义必须绑定当前车辆原件摘要")
+        if self.openScenario is not None and self.kind != "vehicle":
+            raise ValueError("仅车辆资产可填写 OpenSCENARIO 车辆目录")
         keys = {p.key for p in self.physics}
         if len(keys) != len(self.physics):
             raise ValueError("物理参数重复")

@@ -6,15 +6,18 @@ from hashlib import sha256
 import logging
 import math
 import re
+import threading
+import time
 from typing import Callable
 
 import httpx
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import Field, ValidationError
+from starlette.requests import ClientDisconnect
 
 from .document_routes import Failure, SCENARIOS, _body, _strict_json, validation_issues
-from .roadgen_engine import RoadgenBusy, RoadgenUnavailable, generate
+from .roadgen_engine import RoadgenBusy, RoadgenUnavailable, RoadgenCleanupUnknown, generate_async
 from .roadgen_validate import inspect_xodr
 from .schemas import ContractModel, Friction, FrictionSegment, RoadParameters, RoadReference, Sha256
 
@@ -83,20 +86,6 @@ def _original(xml: str, expected: str | None):
 
 
 def _prepare(action: str, body: dict):
-    if action == "generate":
-        request = GenerateRoad.model_validate(body)
-        result = generate(request.parameters, request.roadMu, request.segments)
-        road = RoadReference.model_validate(result["road"])
-        raw, digest = _original(result["xodr"], result["xodrSha256"])
-        if (not raw or road.fileSha256 != digest or road.parameters != request.parameters
-                or road.roadMu != request.roadMu or road.segments != request.segments
-                or not result["sourceTool"] or not result["sourceToolVersion"]
-                or not result["sourceXodr"]
-                or sha256(result["sourceXodr"].encode("utf-8")).hexdigest() != result["sourceXodrSha256"]
-                or result["validation"]["passed"] is not True or not result["preview"]["roads"]):
-            raise RuntimeError("生成器原件、参数、校验或预览不一致")
-        return _success({**result, "storageVerified": False})
-
     if action == "import":
         request = ImportRoad.model_validate(body)
         raw, digest = _original(request.xodr, request.sha256)
@@ -250,9 +239,47 @@ def create_road_router(platform_url: str, timeout: float,
         writing = False
         try:
             headers = _identity(request) if action == "store" else None
+            started = time.monotonic()
             async with asyncio.timeout(timeout):
                 body = await _body(request)
-                result = await asyncio.to_thread(_prepare, action, body)
+                if action == "generate":
+                    request_model = GenerateRoad.model_validate(body)
+                    cancelled = threading.Event()
+                    remaining = min(15., timeout - (time.monotonic() - started))
+                    if remaining <= 0: raise TimeoutError("道路正文接收已达到原事务期限")
+                    job = asyncio.create_task(generate_async(request_model.parameters, request_model.roadMu,
+                        request_model.segments, timeout=remaining, cancel_event=cancelled))
+                    disconnect = asyncio.create_task(request.receive())
+                    try:
+                        done, _ = await asyncio.wait((job, disconnect), return_when=asyncio.FIRST_COMPLETED)
+                        if disconnect in done:
+                            cancelled.set()
+                            if disconnect.result().get("type") == "http.disconnect": raise ClientDisconnect()
+                            raise RuntimeError("道路正文结束后收到额外请求数据")
+                        generated = job.result()
+                    finally:
+                        cancelled.set()
+                        disconnect.cancel()
+                        await asyncio.gather(disconnect, return_exceptions=True)
+                        # Never release the caller or delete cwd while the
+                        # owned process is still stopping. Cancellation is
+                        # consumed by the shared process owner, not by a retry.
+                        while not job.done():
+                            try: await asyncio.shield(job)
+                            except asyncio.CancelledError: cancelled.set()
+                            except Exception: break
+                        if not job.cancelled(): job.exception()
+                    road = RoadReference.model_validate(generated["road"])
+                    raw, digest = _original(generated["xodr"], generated["xodrSha256"])
+                    if (not raw or road.fileSha256 != digest or road.parameters != request_model.parameters
+                            or road.roadMu != request_model.roadMu or road.segments != request_model.segments
+                            or not generated["sourceTool"] or not generated["sourceToolVersion"]
+                            or not generated["sourceXodr"] or sha256(generated["sourceXodr"].encode("utf-8")).hexdigest() != generated["sourceXodrSha256"]
+                            or generated["validation"]["passed"] is not True or not generated["preview"]["roads"]):
+                        raise RuntimeError("生成器原件、参数、校验或预览不一致")
+                    result = _success({**generated, "storageVerified": False})
+                else:
+                    result = await asyncio.to_thread(_prepare, action, body)
             if action != "store":
                 return result
             raw, road = result
@@ -269,6 +296,11 @@ def create_road_router(platform_url: str, timeout: float,
             failure = Failure(501, str(exc))
         except RoadgenBusy as exc:
             failure = Failure(503, str(exc))
+        except RoadgenCleanupUnknown as exc:
+            return JSONResponse(status_code=503, content={"code": 503, "message": str(exc),
+                "outcomeUnknown": False, "toolCleanup": exc.evidence})
+        except ClientDisconnect:
+            failure = Failure(499, "客户端已断开，道路工具已请求取消并核对进程回收")
         except TimeoutError:
             failure = Failure(504, "道路处理或主平台调用超时")
         except ValueError as exc:

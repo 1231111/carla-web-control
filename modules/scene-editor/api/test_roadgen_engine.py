@@ -5,7 +5,7 @@ import hashlib
 import json
 from xml.etree import ElementTree as ET
 import subprocess
-from unittest.mock import patch
+from unittest.mock import patch, AsyncMock
 
 import pytest
 
@@ -60,9 +60,11 @@ def test_conversion_retains_raw_and_writes_segment_materials():
 
 
 def test_runner_failure_is_not_success(monkeypatch, tmp_path):
-    monkeypatch.setenv("SCENE_EDITOR_ROADGEN_HOME", str(tmp_path))
-    with patch("app.roadgen_engine.subprocess.run",
-               return_value=subprocess.CompletedProcess([], 2, b"", b"rejected")):
+    async def rejected(args, cwd, *rest, **kwargs):
+        (cwd / "rejected.txt").write_text("fixture rejection")
+        return {"status": "ran", "exitCode": 2, "stdout": '{"node":"v24.16.0","pyodide":"0.28.3","roadgen":"0.47.3-dev.3"}',
+                "stderr": "", "cleanupConfirmed": True}
+    with patch("app.roadgen_engine.run_process", side_effect=rejected):
         with pytest.raises(ValueError, match="拒绝"):
             generate(parameters("straight"))
 
@@ -84,11 +86,11 @@ def test_missing_locked_runtime_is_unavailable(monkeypatch, tmp_path):
 def test_runner_cleanup_on_timeout():
     directories = []
 
-    def timeout(*args, **kwargs):
-        directories.append(kwargs["cwd"])
-        raise subprocess.TimeoutExpired(args[0], kwargs["timeout"])
+    async def timeout(args, cwd, *rest, **kwargs):
+        directories.append(cwd)
+        return {"status": "timeout", "exitCode": 1, "stdout": "", "stderr": "", "cleanupConfirmed": True}
 
-    with patch("app.roadgen_engine.subprocess.run", side_effect=timeout):
+    with patch("app.roadgen_engine.run_process", side_effect=timeout):
         for _ in range(2):
             with pytest.raises(TimeoutError):
                 generate(parameters("straight"))

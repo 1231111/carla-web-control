@@ -1,0 +1,29 @@
+Collecting onnxruntime==1.23.2
+  Using cached onnxruntime-1.23.2-cp312-cp312-win_amd64.whl.metadata (5.3 kB)
+Collecting coloredlogs (from onnxruntime==1.23.2)
+  Using cached coloredlogs-15.0.1-py2.py3-none-any.whl.metadata (12 kB)
+Collecting flatbuffers (from onnxruntime==1.23.2)
+  Using cached flatbuffers-26.12.11-py3-none-any.whl.metadata (937 bytes)
+Requirement already satisfied: numpy>=1.21.6 in c:\users\abc\.codex\scene-authoring-program\stage3-runtime-venv\lib\site-packages (from onnxruntime==1.23.2) (2.2.6)
+Requirement already satisfied: packaging in c:\users\abc\.codex\scene-authoring-program\stage3-runtime-venv\lib\site-packages (from onnxruntime==1.23.2) (26.4)
+Requirement already satisfied: protobuf in c:\users\abc\.codex\scene-authoring-program\stage3-runtime-venv\lib\site-packages (from onnxruntime==1.23.2) (5.29.3)
+Collecting sympy (from onnxruntime==1.23.2)
+  Using cached sympy-1.14.0-py3-none-any.whl.metadata (12 kB)
+Collecting humanfriendly>=9.1 (from coloredlogs->onnxruntime==1.23.2)
+  Using cached humanfriendly-10.1-py2.py3-none-any.whl.metadata (9.2 kB)
+Collecting mpmath<1.4,>=1.1.0 (from sympy->onnxruntime==1.23.2)
+  Using cached mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+Collecting pyreadline3 (from humanfriendly>=9.1->coloredlogs->onnxruntime==1.23.2)
+  Using cached pyreadline3-3.6.1-py3-none-any.whl.metadata (5.7 kB)
+Using cached onnxruntime-1.23.2-cp312-cp312-win_amd64.whl (13.5 MB)
+Using cached coloredlogs-15.0.1-py2.py3-none-any.whl (46 kB)
+Using cached flatbuffers-26.12.11-py3-none-any.whl (30 kB)
+Using cached sympy-1.14.0-py3-none-any.whl (6.3 MB)
+Using cached humanfriendly-10.1-py2.py3-none-any.whl (86 kB)
+Using cached mpmath-1.3.0-py3-none-any.whl (536 kB)
+Using cached pyreadline3-3.6.1-py3-none-any.whl (89 kB)
+Installing collected packages: mpmath, flatbuffers, sympy, pyreadline3, humanfriendly, coloredlogs, onnxruntime
+Successfully installed coloredlogs-15.0.1 flatbuffers-26.12.11 humanfriendly-10.1 mpmath-1.3.0 onnxruntime-1.23.2 pyreadline3-3.6.1 sympy-1.14.0
+
+[notice] A new release of pip is available: 25.0.1 -> 26.3.1
+[notice] To update, run: C:\Users\abc\.codex\scene-authoring-program\stage3-runtime-venv\Scripts\python.exe -m pip install --upgrade pip

@@ -53,6 +53,25 @@ class AuthoringContractTests(unittest.TestCase):
         self.assertEqual(source["metadata"]["authoringDocument"], restored["metadata"]["authoringDocument"])
         self.assertEqual(90, restored["egoVehicle"]["pose"]["yaw"])
 
+    def test_open_scenario_environment_stays_complete_in_envelope_without_changing_snapshot_model(self):
+        raw = document().model_dump(mode="json", exclude_none=True)
+        catalog = {"source": "offline-contract-fixture，不代表实测气象", "cloudState": "overcast",
+                   "dateTime": "2024-02-29T07:30:05.125", "fogVisualRangeM": 500.0,
+                   "roadFrictionScaleFactor": 0.7,
+                   "sun": {"azimuthRad": 0.0, "elevationRad": -0.2, "intensity": 0.0}}
+        raw["environment"].update(clockTime="07:30", openScenario=catalog)
+        authored = SceneDocument.model_validate(raw)
+        source = to_snapshot(authored)
+        self.assertNotIn("openScenario", source["environment"])
+        self.assertEqual(catalog, source["metadata"]["authoringDocument"]["document"]["environment"]["openScenario"])
+        self.assertEqual([], validate_snapshot(source))
+        restored = SceneSnapshot.model_validate(source).model_dump(mode="json")
+        self.assertEqual(authored, read_document(restored))
+        self.assertEqual(source["metadata"]["authoringDocument"], restored["metadata"]["authoringDocument"])
+        tampered = deepcopy(restored)
+        tampered["metadata"]["authoringDocument"]["document"]["environment"]["openScenario"]["sun"]["intensity"] = 999
+        self.assertTrue(validate_snapshot(tampered))
+
     def test_standard_environment_is_preserved_in_envelope_and_legacy_projection_stays_strict(self):
         raw = document().model_dump(mode="json", exclude_none=True)
         raw["environment"] = {"weather": "clear", "clockTime": "12:00", "standardDefinition": {

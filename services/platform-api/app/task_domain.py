@@ -220,6 +220,18 @@ def _task_view(task: dict) -> dict:
     formal = is_formal_config(task.get("executionConfig") or {})
     binding_status = ("bound" if dynamics_binding else
                       "formal-unbound-blocked" if formal else "legacy-unbound")
+    frozen = task.get("frozenInputs")
+    if isinstance(frozen, dict) and frozen.get("authoringPlan") is not None:
+        try:
+            from .authoring_execution import verify_plan
+            verify_plan(frozen["authoringPlan"])
+            if (content_hash(frozen) != task.get("frozenInputsHash")
+                    or frozen.get("task") != simulation_snapshot.task_configuration(task)
+                    or frozen["authoringPlan"]["scenarioVersionId"] != task.get("scenarioVersionId")):
+                raise ValueError("制作任务冻结摘要不符")
+            binding_status = "bound"
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            binding_status, binding_error = "formal-unbound-blocked", str(exc)
     # The version bodies are available through explicit preflight and replay detail.
     summary = {k: v for k, v in task.items() if k != "frozenInputs"}
     return {**summary, "scenarioId": scenario_id, "status": status, "storedStatus": task.get("status"),
@@ -239,7 +251,7 @@ def _task_view(task: dict) -> dict:
                 }}}
 
 
-def _validate_execution_config(cfg: dict | None) -> list[str]:
+def _validate_execution_config(cfg: dict | None, *, authoring=False) -> list[str]:
     """Validate a task executionConfig (Run parameter ranges, P13/P14)."""
     issues: list[str] = []
     if cfg is None:
@@ -298,7 +310,10 @@ def _validate_execution_config(cfg: dict | None) -> list[str]:
     if parts is not None and not isinstance(parts, list):
         issues.append("executionConfig.participants: must be an array")
     try:
-        binding_from_config(cfg)  # formal configs must bind dynamics profiles
+        if not authoring:
+            binding_from_config(cfg)  # Existing formal native entrances retain their gate.
+        elif set(cfg) - {"mode", "executionTarget", "expectedGateway"}:
+            raise ValueError("制作任务全部参数由不可变制作原文与逐车动力学引用冻结，禁止附加覆盖")
     except ValueError as exc:
         issues.append(f"executionConfig.dynamicsBinding: {exc}")
     return issues
@@ -312,10 +327,18 @@ def _freeze_task_inputs(task, execution_config=None):
         rule = _ext("eval_rules").get(str(config["ruleId"]))
     else:
         rule = _latest_rule()
-    return {"task": simulation_snapshot.task_configuration(task),
+    result = {"task": simulation_snapshot.task_configuration(task),
             "resources": simulation_snapshot.freeze_resources(
                 execution_config if execution_config is not None else task.get("executionConfig") or {}, _ext("resources")),
             "evaluation": simulation_snapshot.freeze_evaluation(config, rule, _ext("metric_latest"))}
+    if task.get("scenarioVersionId"):
+        scene, version = _resolve_scenario_version(task["scenarioVersionId"])
+        from .authoring_execution import is_authoring
+        if is_authoring(version.get("snapshot")):
+            binding = {"scenarioId": scene["id"], "versionId": version["id"], "snapshot": copy.deepcopy(version["snapshot"]),
+                       "snapshotHash": content_hash(version["snapshot"])}
+            result["authoringPlan"] = _ext("_freeze_authoring_plan")(binding)
+    return result
 
 
 def _task_run_config(cfg):

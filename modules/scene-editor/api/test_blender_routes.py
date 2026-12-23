@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import threading
+import shutil
 import zipfile
 
 import httpx
@@ -27,7 +28,8 @@ def configured(monkeypatch, tmp_path, *, auth_status=200, auth_payload=None, wor
     fixture = package_fixture(tmp_path / 'configured')
     monkeypatch.setattr(pipeline, 'TOOLS', fixture['tools'])
     monkeypatch.setattr(routes, 'profile_path', lambda _: fixture['profile'])
-    monkeypatch.setattr(routes, 'blender_executable', lambda: Path('/protocol-fixture-only'))
+    async def ready(): return {'status': 'ready', 'version': 'protocol fixture', 'cleanupConfirmed': True}
+    monkeypatch.setattr(routes, 'blender_status', ready)
     calls, directories = [], []
     original_temporary = tempfile.TemporaryDirectory
     def temporary(*args, **kwargs):
@@ -118,11 +120,64 @@ def test_invalid_upload_leaves_no_confirmed_files(monkeypatch, tmp_path, mode):
 
 def test_missing_tool_profiles_are_explicitly_unavailable(monkeypatch, tmp_path):
     app, _, _, _ = configured(monkeypatch, tmp_path)
-    def missing(): raise pipeline.BlenderUnavailable('Blender 未安装')
-    monkeypatch.setattr(routes, 'blender_executable', missing)
+    async def missing(): return {'status': 'unavailable', 'cleanupConfirmed': True, 'detail': 'Blender 未安装'}
+    monkeypatch.setattr(routes, 'blender_status', missing)
     with TestClient(app) as client: response = client.get(BASE + '/profiles', headers=HEADERS)
     assert response.status_code == 200
     assert all(row['available'] is False and '未安装' in row['reason'] for row in response.json()['data']['profiles'])
+
+
+def test_profiles_cannot_claim_available_without_confirmed_actual_probe(monkeypatch, tmp_path):
+    app, _, _, _ = configured(monkeypatch, tmp_path)
+    async def unconfirmed(): return {'status': 'ready', 'cleanupConfirmed': False}
+    monkeypatch.setattr(routes, 'blender_status', unconfirmed)
+    with TestClient(app) as client: response = client.get(BASE + '/profiles', headers=HEADERS)
+    assert response.status_code == 200
+    assert all(row['available'] is False and row['reason'] for row in response.json()['data']['profiles'])
+
+
+def test_unknown_native_cleanup_keeps_http_originals_and_admission(monkeypatch, tmp_path):
+    def worker(*args, **kwargs):
+        raise pipeline.BlenderCleanupUnknown('进程树清理未确认')
+    app, _, directories, _ = configured(monkeypatch, tmp_path, worker=worker)
+    with TestClient(app) as client:
+        response = client.post(BASE + '/process?profileId=traffic-light', headers=HEADERS, content=RAW)
+        again = client.post(BASE + '/process?profileId=traffic-light', headers=HEADERS, content=RAW)
+    assert response.status_code == 503 and response.json()['cleanupConfirmed'] is False
+    assert again.status_code == 503 and len(directories) == 1
+    import gc
+    gc.collect()
+    assert (directories[0] / 'source.glb').read_bytes() == RAW
+    # No native worker was started by this fault fixture.
+    shutil.rmtree(directories[0])
+
+
+def test_deferred_completion_cannot_delete_unknown_native_inputs(monkeypatch, tmp_path):
+    started, allow_finish = threading.Event(), threading.Event()
+    def worker(*args, **kwargs):
+        started.set(); assert allow_finish.wait(2)
+        raise pipeline.BlenderCleanupUnknown('延迟清理仍未知')
+    app, _, directories, _ = configured(monkeypatch, tmp_path, worker=worker)
+    monkeypatch.setattr(routes, 'TIMEOUT_S', .02)
+    async def no_drain(_): return False
+    monkeypatch.setattr(routes, 'drain_worker', no_drain)
+    async def run():
+        first = True
+        async def receive():
+            nonlocal first
+            if first: first = False; return {'type': 'http.request', 'body': RAW, 'more_body': False}
+            await asyncio.Event().wait()
+        sent = await invoke(app, receive)
+        assert started.is_set() and next(m['status'] for m in sent if m['type'] == 'http.response.start') == 504
+        allow_finish.set()
+        for _ in range(100):
+            await asyncio.sleep(.01)
+            if not [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]: break
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://local') as client:
+            assert (await client.post(BASE + '/process?profileId=traffic-light', headers=HEADERS, content=RAW)).status_code == 503
+    asyncio.run(run())
+    assert len(directories) == 1 and (directories[0] / 'source.glb').read_bytes() == RAW
+    shutil.rmtree(directories[0])
 
 
 async def invoke(app, receive, *, send=None):

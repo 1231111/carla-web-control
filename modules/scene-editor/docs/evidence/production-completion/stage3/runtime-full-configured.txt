@@ -1,0 +1,35 @@
+
+=================================== ERRORS ====================================
+______________ ERROR collecting tests/test_authoring_backend.py _______________
+tests\test_authoring_backend.py:10: in <module>
+    from application.runtime.authoring_backend import AuthoringBackend
+application\runtime\authoring_backend.py:14: in <module>
+    from .authoring_run_contract_v1 import (AUTHORING_SUPPORT, canonical_plan, plan_hash,
+application\runtime\authoring_run_contract_v1.py:15: in <module>
+    from .authoring_schema_v1 import ActorAsset, SceneDocument
+application\runtime\authoring_schema_v1.py:27: in <module>
+    class ContractModel(BaseModel):
+..\..\.venv\Lib\site-packages\pydantic\_internal\_model_construction.py:226: in __new__
+    ???
+..\..\.venv\Lib\site-packages\pydantic\_internal\_model_construction.py:676: in complete_model_class
+    ???
+..\..\.venv\Lib\site-packages\pydantic\plugin\_schema_validator.py:38: in create_schema_validator
+    ???
+..\..\.venv\Lib\site-packages\pydantic\plugin\_loader.py:39: in get_plugins
+    ???
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\metadata\__init__.py:471: in entry_points
+    return EntryPoints._from_text_for(self.read_text('entry_points.txt'), self)
+                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\importlib\metadata\__init__.py:819: in read_text
+    return self._path.joinpath(filename).read_text(encoding='utf-8')
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+C:\Users\abc\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\Lib\pathlib.py:1028: in read_text
+    return f.read()
+           ^^^^^^^^
+<frozen codecs>:322: in decode
+    ???
+E   UnicodeDecodeError: 'utf-8' codec can't decode byte 0xff in position 36: invalid start byte
+=========================== short test summary info ===========================
+ERROR tests/test_authoring_backend.py - UnicodeDecodeError: 'utf-8' codec can...
+!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 5.01s

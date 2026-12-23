@@ -19,6 +19,7 @@ import uuid
 
 from .execution_kernel import ExecutionError, ExecutionKernel, _binding, _canonical, _identity
 from .mutation_gate import MutationDenied
+from .authoring_inputs import AuthoringInputs, AuthoringInputError
 
 
 def _uuid(value):
@@ -34,7 +35,8 @@ def _ordered(value):
 
 class ExecutionService:
     def __init__(self, read_session, provider, gate, *, enabled=False,
-                 ledger_capacity=None, command_capacity=256, kernel_options=None, owner_file=None):
+                 ledger_capacity=None, command_capacity=256, kernel_options=None, owner_file=None,
+                 read_preparation_session=None, capture_preparation_source=None):
         if ledger_capacity is None:
             ledger_capacity = command_capacity
         if type(ledger_capacity) is not int or ledger_capacity < 3:
@@ -44,7 +46,12 @@ class ExecutionService:
         self.enabled = enabled is True
         self._session = read_session
         self.provider, self.gate = provider, gate
-        self.kernel = ExecutionKernel(read_session, provider, **(kernel_options or {}))
+        self.kernel = ExecutionKernel(read_session, provider, **{**(kernel_options or {}),
+            "read_preparation_session": read_preparation_session, "source_handoff": self._handoff_source,
+            "read_authoring_inputs": self._read_authoring_inputs})
+        self._read_preparation_session = read_preparation_session
+        self._capture_preparation_source = capture_preparation_source
+        self._authoring_inputs = None
         self._ticket, self._ledger = None, {}
         self._lock, self._capacity = threading.RLock(), ledger_capacity
         self._commands, self._command_capacity = {}, command_capacity
@@ -67,7 +74,8 @@ class ExecutionService:
             try:
                 with owner_file.open("rb") as stream:
                     saved = json.loads(stream.read(65537))
-                if (not isinstance(saved, dict) or set(saved) != {"requestId", "leaseId", "fence", "binding"}
+                if (not isinstance(saved, dict) or set(saved) not in ({"requestId", "leaseId", "fence", "binding"},
+                        {"requestId", "leaseId", "fence", "binding", "authoring"})
                         or not _uuid(saved["requestId"]) or not _uuid(saved["leaseId"])
                         or type(saved["fence"]) is not int or saved["fence"] < 1
                         or _binding(saved["binding"]) != saved["binding"]):
@@ -84,6 +92,83 @@ class ExecutionService:
             stream.write(self._owner_bytes)
             stream.flush()
             os.fsync(stream.fileno())
+
+    def _replace_owner(self, authoring):
+        if self._owner_file is None:
+            return
+        with self._owner_file.open("rb") as stream:
+            current = stream.read(65537)
+        if current != self._owner_bytes:
+            raise ExecutionError("owner_record_changed", "Preparation ownership record changed")
+        record = json.loads(current)
+        record["authoring"] = deepcopy(authoring)
+        updated = _canonical(record)
+        temporary = self._owner_file.with_name(self._owner_file.name + "." + str(uuid.uuid4()) + ".tmp")
+        try:
+            with temporary.open("xb") as stream:
+                stream.write(updated)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, self._owner_file)
+            self._owner_bytes = updated
+            with self._owner_file.open("rb") as stream:
+                confirmed = stream.read(65537)
+            if confirmed != updated:
+                raise ExecutionError("owner_record_changed", "Preparation ownership publication did not read back")
+        finally:
+            if temporary.exists():
+                temporary.unlink()
+
+    def _handoff_source(self, token, stage, after_identity, adopt_local):
+        with self._lock:
+            return self.kernel.handoff_source(token, stage, after_identity, adopt_local, self._commit_gate_handoff)
+
+    def _commit_gate_handoff(self, proof, adopt_local):
+        # Called under Service -> Kernel locks. Both callbacks below are local
+        # handle operations; no native RPC is permitted while these locks hold.
+        existing = self.kernel.snapshot()["lease"]["sourceHandoffs"]
+        cleanup = proof["stage"] == "actors-cleaned"
+        intent = {"planHash": proof["planHash"], "runtimeIdentity": proof["before"],
+                  "sourceHandoffs": existing, "pendingHandoff": proof}
+        self._replace_owner(intent)
+        def verify():
+            _session, observed = self.kernel._session(authoring=True)
+            if observed != proof["after"]:
+                raise ExecutionError("handoff_source_mismatch", "Adopted preparation source differs from its exact proof")
+        updated = self.gate.handoff(self._ticket, adopt_local, verify)
+        self._ticket = updated
+        try:
+            self._replace_owner({"planHash": proof["planHash"], "runtimeIdentity": proof["after"],
+                                 "sourceHandoffs": existing if cleanup else [*existing, proof], "pendingHandoff": None,
+                                 **({"cleanupHandoff": proof} if cleanup else {})})
+        except BaseException:
+            # Preserve known custody for diagnosis, but a missing durable
+            # confirmation cannot grant the next preparation or drive action.
+            self.kernel._lease["runtimeIdentity"] = deepcopy(proof["after"])
+            raise
+
+    def stage_authoring_input(self, lease_id, fence, digest, kind, raw):
+        self._require_enabled()
+        with self._lock:
+            binding = self.kernel.authoring_input_binding(lease_id, fence)
+            self.gate.check(self._ticket)
+            if self._authoring_inputs is None or self._authoring_inputs.plan_hash != binding["authoringPlanHash"]:
+                raise ExecutionError("authoring_inputs_unavailable", "Current lease has no input staging owner")
+            try:
+                return self._authoring_inputs.stage(digest, kind, raw)
+            except AuthoringInputError as exc:
+                raise ExecutionError("authoring_input_rejected", str(exc), 422) from exc
+
+    def _read_authoring_inputs(self, token):
+        with self._lock:
+            self.kernel.check_authoring_input_reader(token)
+            if self._authoring_inputs is None:
+                raise ExecutionError("authoring_inputs_unavailable", "Preparation inputs have not been staged")
+            try:
+                return self._authoring_inputs.read()
+            except AuthoringInputError as exc:
+                from .execution_kernel import ExecutionNotApplied
+                raise ExecutionNotApplied("authoring_inputs_incomplete", str(exc)) from exc
 
     def _release_owner(self):
         # Called only after the kernel confirms no native work remains and
@@ -106,6 +191,31 @@ class ExecutionService:
     def read_ticket(self):
         with self._lock:
             return self._ticket
+
+    def preparation_source(self, body):
+        """Explicit SDK observation under the existing read/gate boundary."""
+        self._require_enabled()
+        if type(body) is not dict or body:
+            raise ExecutionError("invalid_preparation_source", "Preparation observation accepts an empty object only", 400)
+        if not callable(self._capture_preparation_source):
+            raise ExecutionError("preparation_source_unavailable", "Native preparation observation is not installed", 501)
+        with self._lock:
+            status = self.kernel.snapshot()
+            if self._ticket is not None or status["lease"] is not None or status["inFlight"]:
+                raise ExecutionError("mutation_busy", "Preparation observation cannot replace an owned execution source")
+        with self.gate.legacy() as ticket:
+            self.gate.check_legacy(ticket)
+            result = self._capture_preparation_source()
+            self.gate.check_legacy(ticket)
+            if (type(result) is not dict or result.get("schemaVersion") != "aw-hil.authoring-preparation-source/1"
+                    or result.get("worldConnected") is not True):
+                raise ExecutionError("preparation_source_unavailable", "Native world observation was not confirmed", 503)
+            actual = _identity(result.get("gatewayId"), result.get("source"), result.get("sensors"), allow_missing_ego=True)
+            _cached, cached_identity = self.kernel._session(authoring=True)
+            if actual != cached_identity:
+                raise ExecutionError("source_changed", "Preparation observation differs from the local source cache")
+            _canonical(result)
+            return deepcopy(result)
 
     def capture(self, body):
         """Explicit native read, not a lease or world mutation."""
@@ -250,6 +360,8 @@ class ExecutionService:
             self._ticket = ticket
             try:
                 lease = self.kernel.acquire(binding, ttl=body["ttl"])["lease"]
+                if "authoringPlanHash" in binding:
+                    self._authoring_inputs = AuthoringInputs(binding["authoringPlanHash"])
                 if self._owner_file is not None:
                     owner = {"requestId": body["requestId"], "leaseId": lease["leaseId"],
                              "fence": lease["fence"], "binding": lease["binding"]}
@@ -285,6 +397,7 @@ class ExecutionService:
             if getattr(self.provider, "has_active_settings", False):
                 raise ExecutionError("settings_active", "Original world settings have not been restored")
             self.kernel.release(body["leaseId"], body["fence"], release_owner=self._release_owner)
+            self._authoring_inputs = None
             self._ticket = None
             self._last_release = (body["leaseId"], body["fence"])
             return None
@@ -379,7 +492,14 @@ class ExecutionService:
             result = await waiter
         except BaseException:
             with self._lock:
-                entry["result"].update(status="unknown", code="command_outcome_unknown")
+                current = self.kernel.receipt(command_id)
+                if "authoringPlanHash" in binding and body.get("action") in {"initialize", "stop"} and current is not None:
+                    # The HTTP waiter has no authority to change a native
+                    # preparation outcome. Original-ID GET observes the same
+                    # still-owned pending command and its actual deadline.
+                    entry["result"] = current
+                else:
+                    entry["result"].update(status="unknown", code="command_outcome_unknown")
             raise
         with self._lock:
             entry["result"] = deepcopy(result)

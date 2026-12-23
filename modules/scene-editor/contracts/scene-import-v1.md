@@ -10,6 +10,10 @@
 
 ## 真机脚本
 
-`tools/carla_import_verify.py` 在用户 GPU 工作站运行。它先执行上述离线准入，再连接指定 CARLA RPC，按明确蓝图生成道路世界和 Actor，逐个回读位置/航向，最后销毁本次生成的 Actor 并确认清理。行人和障碍物需要 `--blueprint-map` 显式映射，缺失时拒绝猜测。
+`tools/carla_import_verify.py` 已替换为平台 HTTP 正式任务/Run 验证器。离线 ZIP 准入不授予世界写入权，也不成为运行时权威输入。验证器只接受已冻结任务编号和显式有限步数，先 GET 任务及 preflight，再将 `binding.simulationSnapshot.sha256` 作为 `expectedSimulationSnapshotHash` 创建正式 Run；准备、启动、算法推进、停止、释放均经平台原有接口。唯一 simulation-runtime 持有租约与 CARLA SDK，脚本不导入 SDK、不连接 CARLA RPC、不创建第二世界写者。
 
-脚本输出 JSON 检查项 `PASS/FAIL`、`engineVerified`、`cleanupVerified` 和 `productionAccepted=false`。没有 CARLA Python API、道路加载失败、蓝图缺失、生成失败、回读超差或清理失败均返回失败码；脚本不会启动 CARLA、不会改变 Run 或租约，也不会自动重试未知结果。
+脚本报告契约为 `aw-hil.scene-import-verification/2`，与只读 `scene-import/1` 分开。逐项检查冻结计划/文档/快照摘要、四阶段原命令/租约/栅栏交接证明、道路原件与原生语义、逐 Actor 精确资产/蓝图/坐标/速度/动力学、原生天气、等效轮胎 μ、算法帧、连续无残留帧和清理交接。使用既定位置0.02米、航向0.1度、初速0.05米/秒、天气1e-4容差，不提供放宽选项。
+
+`cleanupVerified` 仅表示已回读原生恢复/销毁，准备输入按 `same-lease-release` 在正式释放时清空；`leaseReleased` 单独表示原租约释放已核对。全部通过才 `engineVerified=true`，`productionAccepted` 始终为 false。部分失败恢复不改变原 Run 失败结论。每个 POST 只发送一次，未知结果只 GET 原 Run/原回执；找不到回执不重发。报告保留业务 recordId 与引擎 runId，二者不混用。
+
+源码包及运行包均包含独立标准库脚本。凭据来自环境或文件，不写入报告；禁止跨地址重定向，HTTP/JSON大小与等待有界。命令、退出码和真实验证边界见 [使用流程](../docs/user-guide.md)。本轮只验证隔离 HTTP 协议与包内运行，未连接 CARLA 或部署新8010制品，真机结果仍未验。

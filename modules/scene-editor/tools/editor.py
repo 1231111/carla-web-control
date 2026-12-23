@@ -24,7 +24,9 @@ FOUNDATION = "vendor/aw-hil-editor-foundation-1.0.0.tgz"
 COMMON = (
     "README.md", "deploy/start_scene_editor.sh", "deploy/start_scene_editor.bat",
     "api/requirements.lock", "api/app/site.py", "api/app/main.py", "tools/editor.py",
-    "tools/configure.py",
+    "contracts/xosc-1.0.xsd", "contracts/xosc-1.0.lock.json",
+    "tools/configure.py", "tools/carla_import_verify.py",
+    "tools/esmini/install.py", "tools/esmini/upstream-lock.json", "tools/esmini/LICENSE.md",
     FOUNDATION, FOUNDATION + ".json",
     "tools/roadgen/generate.py", "tools/roadgen/install.py",
     "tools/roadgen/runner.cjs", "tools/roadgen/package.json",
@@ -35,7 +37,7 @@ COMMON = (
     "tools/blender/materials.py", "tools/blender/fbx_materials.py",
     "tools/blender/gltf_materials.py", "tools/blender/preparation.py",
     "tools/blender/frames.py",
-    "tools/esmini/upstream-lock.json",
+    "tools/esmini/authoring-3.9.0.lock.json",
     "tools/blender/blender-lock.json", "tools/blender/profiles/vehicle.json",
     "tools/blender/profiles/pedestrian.json", "tools/blender/profiles/traffic-light.json",
 )
@@ -116,7 +118,7 @@ def test():
 def files(kind):
     check_foundation()
     names = set(COMMON)
-    trees = {"api/app": {".py"}, "contracts": {".md", ".json"}, "docs": {".md"}}
+    trees = {"api/app": {".py"}, "contracts": {".md", ".json", ".xsd"}, "docs": {".md"}}
     if kind == "runtime":
         names.update(RUNTIME)
         trees["web/dist"] = ASSETS | {".css", ".js"}

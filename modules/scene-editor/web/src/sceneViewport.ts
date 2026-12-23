@@ -642,6 +642,7 @@ export class SceneViewportController {
   private down = (event: PointerEvent) => {
     if (this.drag) { event.stopImmediatePropagation(); return }
     if (event.button !== 0 || !event.isPrimary) return
+    this.problem('gesture', '')
     this.canvas.focus({ preventScroll: true })
     const start = this.point(event), pointer = event.pointerId
     const additive = event.shiftKey || event.ctrlKey || event.metaKey
@@ -672,10 +673,14 @@ export class SceneViewportController {
     if (this.readonlyView || this.mode === 'route') return
     const anchor = this.ground(start, this.actors.get(hit)!.pose.z)
     if (!anchor) return
-    const poses = this.selection.flatMap(id => {
+    if (this.selection.some(id => {
       const actor = this.actors.get(id)
-      return actor ? [{ id, pose: { ...actor.pose } }] : []
-    })
+      return !actor || ![actor.pose.x, actor.pose.y, actor.pose.z, actor.pose.yawDeg].every(Number.isFinite)
+    })) {
+      this.problem('gesture', '所选对象包含未解析或缺失的业务位姿，整次手势未应用，请先核对全部目标')
+      return
+    }
+    const poses = this.selection.map(id => ({ id, pose: { ...this.actors.get(id)!.pose } }))
     begin({ kind: 'pose', mode: this.mode, anchor, poses })
   }
 

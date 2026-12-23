@@ -76,7 +76,12 @@ def _read_simulation_snapshot(directory, header):
     snapshot = _read(path, simulation_snapshot.MAX_BYTES)
     simulation_snapshot.verify_link(snapshot, header["simulationSnapshotHash"], header["scenarioId"],
         header["scenarioVersionId"], header["snapshotHash"], header["algorithmVersionId"],
-        header["algorithmSnapshotHash"], header["gateway"])
+        header["algorithmSnapshotHash"], header["gateway"], authoring_evidence=header.get("authoringEvidence"))
+    execution = snapshot["components"]["execution"]["value"]
+    if execution.get("authoringPlan") is not None:
+        from .authoring_execution import verify_identity_evidence
+        verify_identity_evidence(execution["authoringPlan"], header["gateway"], header.get("authoringEvidence") or {},
+                                 record_id=header["recordId"], run_id=header["runId"])
     if bound_fault_plan(snapshot) != header.get("sensorFaultPlan"):
         raise ValueError("sensor fault journal plan differs from the frozen snapshot")
     _validate_traffic_header(snapshot, header)
@@ -95,6 +100,30 @@ def _validate_traffic_header(snapshot, header):
     elif {"trafficPreparation", "trafficPlanHash"}.intersection(header):
         raise ValueError("unbound native traffic preparation")
     return plan
+
+
+def _verify_authoring_terminal(snapshot, header, evidence):
+    plan = (((snapshot or {}).get("components") or {}).get("execution", {}).get("value") or {}).get("authoringPlan")
+    if plan is None:
+        if evidence is not None or "authoringEvidence" in header:
+            raise ValueError("unbound authoring execution evidence")
+        return None
+    from .authoring_execution import verify_cleanup_evidence
+    if not isinstance(evidence, dict) or any(evidence.get(key) != item for key, item in header["authoringEvidence"].items()):
+        raise ValueError("authoring cleanup changed the original preparation proof")
+    verify_cleanup_evidence(plan, evidence)
+    return plan
+
+
+def _verify_authoring_frame(snapshot, header, row, clock, previous_grip=None):
+    plan = (((snapshot or {}).get("components") or {}).get("execution", {}).get("value") or {}).get("authoringPlan")
+    if plan is not None:
+        from .authoring_execution import validate_frame as validate_authoring_frame
+        validate_authoring_frame(plan, header["authoringEvidence"]["authoringPreparation"], row.get("authoringFrame"),
+            frame=clock["frame"], seconds=clock["simulationTime"], step=clock["frame"] - header["start"]["frame"],
+            previous_grip=previous_grip)
+    elif "authoringFrame" in row:
+        raise ValueError("unbound authoring frame in replay")
 
 
 def _read_frames(paths):
@@ -263,6 +292,8 @@ def _frame_view(row, start):
     if "trafficFrame" in row:
         frame["trafficFrame"] = row["trafficFrame"]
         frame["participants"] = participant_view(row["trafficFrame"])
+    if "authoringFrame" in row:
+        frame["authoringFrame"] = row["authoringFrame"]
     return frame
 
 
@@ -288,6 +319,7 @@ class CarlaRunArchive:
         self.directory = store.directory / ".carla-pending" / self.run_id
         binding = record["executionBinding"]
         scenario = binding["scene"].get("snapshot") or {}
+        from .authoring_execution import active_identity, record_evidence
         self.header = {
             "runId": self.run_id, "recordId": _uuid(record["id"]),
             "scenarioId": record.get("scenarioId"), "scenarioName": record.get("scenarioName"),
@@ -296,8 +328,12 @@ class CarlaRunArchive:
             "egoBlueprint": (scenario.get("ego") or {}).get("typeId"),
             "algorithmVersionId": binding["algorithm"]["reference"],
             "algorithmSnapshotHash": binding["algorithm"]["snapshotHash"],
-            "gateway": copy.deepcopy(binding["gateway"]), "start": _clock(start_result),
+            "gateway": active_identity(record), "start": _clock(start_result),
         }
+        if binding.get("authoringPlan") is not None:
+            self.header["authoringEvidence"] = record_evidence(record)
+            self.header["egoBlueprint"] = next(actor["blueprintId"] for actor in binding["authoringPlan"]["document"]["actors"]
+                                                if actor["role"] == "ego")
         self.snapshot = None
         self._snapshot_saved = False
         if "simulationSnapshot" in record or "simulationSnapshotHash" in binding:
@@ -312,6 +348,8 @@ class CarlaRunArchive:
         if "trafficPreparation" in start_result:
             self.header["trafficPreparation"] = copy.deepcopy(start_result["trafficPreparation"])
         self.traffic_plan = _validate_traffic_header(self.snapshot, self.header)
+        self.authoring_plan = ((self.snapshot or {}).get("components", {}).get("execution", {}).get("value") or {}).get("authoringPlan")
+        self.last_authoring_grip = ((self.header.get("authoringEvidence") or {}).get("authoringPreparation") or {}).get("roadGripFrame")
         if is_sensor_rest(binding["algorithm"].get("snapshot")):
             self.header["sensorAlgorithmKinds"] = list(binding["algorithm"]["snapshot"]["params"]["sensors"])
         if valid_collision_sensor_id(start_result.get("collisionSensorId")):
@@ -413,6 +451,14 @@ class CarlaRunArchive:
                            self.header["start"]["frame"] - self.header["trafficPreparation"]["frame"])
         elif "trafficFrame" in result:
             raise ValueError("unbound native traffic frame")
+        if self.authoring_plan is not None:
+            from .authoring_execution import validate_frame as validate_authoring_frame
+            validate_authoring_frame(self.authoring_plan, self.header["authoringEvidence"]["authoringPreparation"],
+                result.get("authoringFrame"), frame=last_step["frame"], seconds=last_step["simulationTime"],
+                step=last_step["frame"] - self.header["start"]["frame"], previous_grip=self.last_authoring_grip)
+            self.last_authoring_grip = result["authoringFrame"].get("roadGripFrame")
+        elif "authoringFrame" in result:
+            raise ValueError("unbound native authoring frame")
         if value is None:
             return
         frame_id = last_step["frame"]
@@ -422,6 +468,8 @@ class CarlaRunArchive:
         row = {"commandId": _uuid(receipt["commandId"]), "recordedFrame": value}
         if self.traffic_plan is not None:
             row["trafficFrame"] = result["trafficFrame"]
+        if self.authoring_plan is not None:
+            row["authoringFrame"] = result["authoringFrame"]
         algorithm_step = result.get("algorithmStep") if include_algorithm_step else None
         configured_sensors = self.header.get("sensorAlgorithmKinds")
         if configured_sensors is not None and not _valid_sensor_step(algorithm_step, value, self.header, previous):
@@ -461,14 +509,14 @@ class CarlaRunArchive:
         checkpoint_timing.mark("appendComplete")
 
     def finish(self, terminal_reason, created_at, *, raw_sensor_archive=None, raw_sensor_archive_error=None,
-               collision_evidence=None, dynamics_receipts=None, traffic_cleanup=None, brake_termination=None):
+               collision_evidence=None, dynamics_receipts=None, traffic_cleanup=None, brake_termination=None, authoring_evidence=None):
         checkpoint_timing.mark_stop("archiveDispatch")
         if self.setup_failed:
             raise OSError("CARLA WAL was never bound to this Run")
         try:
             result = self._record_stop(terminal_reason, created_at, raw_sensor_archive,
                                        raw_sensor_archive_error, collision_evidence, dynamics_receipts, traffic_cleanup,
-                                       brake_termination)
+                                       brake_termination, authoring_evidence)
         finally:
             # Record the confirmed stop independently, even if the last
             # background sync fails. Never publish ahead of the final sync.
@@ -479,7 +527,7 @@ class CarlaRunArchive:
         return result
 
     def _record_stop(self, terminal_reason, created_at, raw_sensor_archive, raw_sensor_archive_error,
-                     collision_evidence, dynamics_receipts, traffic_cleanup, brake_termination=None):
+                     collision_evidence, dynamics_receipts, traffic_cleanup, brake_termination=None, authoring_evidence=None):
         manifest = self.directory / "manifest.json"
         manifest_exists = manifest.exists()
         if not manifest_exists and self._manifest_bound:
@@ -492,6 +540,11 @@ class CarlaRunArchive:
         if not marker.exists():
             terminal = {"end": self.last_step, "truncated": self.truncated,
                         "terminalReason": terminal_reason, "createdAt": created_at}
+            if self.authoring_plan is not None:
+                _verify_authoring_terminal(self.snapshot, self.header, authoring_evidence)
+                terminal["authoringEvidence"] = copy.deepcopy(authoring_evidence)
+            elif authoring_evidence is not None:
+                raise ValueError("unbound native authoring cleanup")
             if brake_termination is not None:
                 terminal["brakeTermination"] = brake_termination
             if validate_receipts(self.snapshot, dynamics_receipts, start=self.header["start"],
@@ -524,7 +577,7 @@ class CarlaRunArchive:
                 # successful sync. Both finish and recovery require sync and
                 # an independent readback before publication.
                 terminal["walSeal"] = self.wal.seal()
-            elif not self.frames_written and "sensorFaultPlan" not in self.header and not ({"trafficCleanup", "dynamicsReceipts", "rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
+            elif not self.frames_written and "sensorFaultPlan" not in self.header and not ({"authoringEvidence", "trafficCleanup", "dynamicsReceipts", "rawSensorArchive", "rawSensorArchiveError", "collisionEvidence",
                                                  "collisionEvidenceError"} & terminal.keys()):
                 if self._snapshot_saved and not manifest_exists:
                     (self.directory / SNAPSHOT_FILE).unlink()
@@ -594,6 +647,8 @@ def _verify_existing_archive(archive, header, end):
             or recording.get("simulationSnapshotHash") != header.get("simulationSnapshotHash")
             or recording.get("trafficPreparation") != header.get("trafficPreparation")
             or recording.get("trafficPlanHash") != header.get("trafficPlanHash")
+            or (recording.get("authoringEvidence") is not None and any(recording["authoringEvidence"].get(key) != item
+                for key, item in header.get("authoringEvidence", {}).items()))
             or recording.get("end") != end or recording.get("archiveMode") != header.get("archiveMode")
             or collision is not None and (not isinstance(collision, dict)
                 or collision.get("sensorId") != header.get("collisionSensorId"))):
@@ -606,6 +661,7 @@ def _verify_existing_archive(archive, header, end):
     start = header["start"]
     expected = end["frame"] - start["frame"]
     previous = start
+    previous_grip = ((header.get("authoringEvidence") or {}).get("authoringPreparation") or {}).get("roadGripFrame")
     evidence = {}
     coverage = {"primingFrames": 0, "appliedFrames": 0, "safeStopFrames": 0, "missingFrames": expected}
     # A partial replay can be valid, but neither gaps nor omitted decisions may be hidden.
@@ -620,6 +676,11 @@ def _verify_existing_archive(archive, header, end):
         entry = {"recordedFrame": measurement, "commandId": _uuid(row["commandId"])}
         if "trafficFrame" in row:
             entry["trafficFrame"] = row["trafficFrame"]
+        _verify_authoring_frame(archive.get("simulationSnapshot"), header, row, clock,
+            previous_grip if clock["frame"] == previous["frame"] + 1 else None)
+        previous_grip = (row.get("authoringFrame") or {}).get("roadGripFrame")
+        if "authoringFrame" in row:
+            entry["authoringFrame"] = row["authoringFrame"]
         if "algorithmStep" in row:
             entry["algorithmStep"] = row["algorithmStep"]
             if "sensorAlgorithmKinds" in header:
@@ -662,6 +723,9 @@ def _evidence_summary(archive):
         header["sensorFaultPlan"] = components["faults"]["value"]
     if bound_traffic_plan(snapshot):
         header.update(trafficPlanHash=recording["trafficPlanHash"], trafficPreparation=recording["trafficPreparation"])
+    if "authoringEvidence" in recording:
+        header["authoringEvidence"] = {key: item for key, item in recording["authoringEvidence"].items()
+            if key not in {"authoringStopCommand", "authoringCleanup", "cleanupHandoff"}}
     collision = recording.get("collisionEvidence") or {}
     collisions = native_collision_count(recording, archive.get("events"))
     if collision:
@@ -728,6 +792,7 @@ def _publish(store, directory: Path):
     if run_id != directory.name:
         raise ValueError("CARLA journal directory does not match its execution ID")
     terminal = _read(directory / "stop.json")
+    authoring = _verify_authoring_terminal(snapshot, header, terminal.get("authoringEvidence"))
     start, end = _clock(header["start"]), _clock(terminal["end"])
     traffic = _validate_traffic_header(snapshot, header)
     if traffic:
@@ -769,7 +834,7 @@ def _publish(store, directory: Path):
             logger.warning("Invalid recovered CARLA collision summary for run %s", run_id, exc_info=True)
             collision_error = "invalid_summary"
     has_summary = (raw_summary is not None or raw_error or collision_summary is not None or collision_error
-                   or dynamics is not None or "sensorFaultPlan" in header or traffic is not None)
+                   or dynamics is not None or "sensorFaultPlan" in header or traffic is not None or authoring is not None)
     if not (expected > 0 and duration > 0 or (has_summary or wal_rows is not None) and start == end):
         raise ValueError("CARLA archive requires an advancing owned step clock")
     try:
@@ -788,6 +853,7 @@ def _publish(store, directory: Path):
                 or recording.get("walSeal") != terminal.get("walSeal")
                 or recording.get("dynamicsReceipts") != dynamics
                 or recording.get("trafficCleanup") != terminal.get("trafficCleanup")
+                or recording.get("authoringEvidence") != terminal.get("authoringEvidence")
                 or recording.get("rawSensorArchive") != raw_summary
                 or recording.get("rawSensorArchiveError") != raw_error
                 or recording.get("collisionEvidence") != collision or archive.get("events") != events
@@ -810,6 +876,7 @@ def _publish(store, directory: Path):
         if len(frame_paths) > MAX_FRAMES:
             raise ValueError("CARLA journal exceeded the number of allowed frames")
         frames, unrenderable, previous = [], [], start
+        previous_grip = ((header.get("authoringEvidence") or {}).get("authoringPreparation") or {}).get("roadGripFrame")
         clocks = {}
         collision_frames = {event["frame"] for event in collision_summary["events"]} if collision_summary else set()
         control_frames = 0
@@ -826,6 +893,9 @@ def _publish(store, directory: Path):
                                    start["frame"] - header["trafficPreparation"]["frame"])
                 elif "trafficFrame" in row:
                     raise ValueError("traffic frame outside the frozen plan")
+                _verify_authoring_frame(snapshot, header, row, clock,
+                    previous_grip if clock["frame"] == previous["frame"] + 1 else None)
+                previous_grip = (row.get("authoringFrame") or {}).get("roadGripFrame")
                 _uuid(row["commandId"])
                 if (clock["frame"] <= previous["frame"] or clock["frame"] > end["frame"]
                         or clock["simulationTime"] <= previous["simulationTime"]
@@ -868,6 +938,8 @@ def _publish(store, directory: Path):
             unrenderableFrames=unrenderable,
         )
         recording = archive["recording"]
+        if authoring is not None:
+            recording["authoringEvidence"] = terminal["authoringEvidence"]
         if wal_rows is not None:
             recording.update(archiveMode=WAL_MODE, walSeal=terminal["walSeal"])
         if snapshot is not None:

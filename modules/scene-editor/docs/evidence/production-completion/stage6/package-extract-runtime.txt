@@ -1,0 +1,3 @@
+verified=C:\Users\abc\.codex\scene-authoring-program\production-completion-stage6-packages\tmpogo57qvr\unpacked files=231
+verified=C:\Users\abc\.codex\scene-authoring-program\production-completion-stage6-packages\editor-runtime.zip sha256=263b3f6ed11305c45b740d1227f5f25f156761344306a5c70e685acd0e103965 files=231
+extracted=C:\Users\abc\.codex\scene-authoring-program\production-completion-stage6-packages\runtime

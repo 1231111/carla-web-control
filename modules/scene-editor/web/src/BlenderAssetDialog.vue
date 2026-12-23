@@ -5,6 +5,7 @@ import { AssetFailure, assetKindLabels } from './assetTypes'
 import { loadBlenderProfiles, processBlenderAsset, type BlenderCandidate, type BlenderProfile } from './blenderAssets'
 
 const emit = defineEmits<{ close: []; register: [candidate: BlenderCandidate] }>()
+const props = defineProps<{ initialKind?: 'vehicle' | 'pedestrian' | 'traffic-light' }>()
 const profiles = shallowRef<BlenderProfile[]>([]), selectedId = ref(''), input = ref<HTMLInputElement>(), source = shallowRef<File | null>(null)
 const loading = ref(false), busy = ref(false), error = ref(''), status = ref('正在核验制作服务…')
 const candidate = shallowRef<BlenderCandidate | null>(null), preview = shallowRef<Uint8Array | null>(null)
@@ -16,7 +17,7 @@ function clearCandidate() { candidate.value = null; preview.value = null; for (c
 async function refresh() {
   controller.abort(); controller = new AbortController(); const current = ++revision
   loading.value = true; error.value = ''; profiles.value = []; selectedId.value = ''; source.value = null; clearCandidate()
-  try { const rows = await loadBlenderProfiles(controller.signal); if (closed || current !== revision) return; profiles.value = rows; status.value = rows.some(p => p.available) ? '请选择已审核配置及其对应原件' : '制作服务未接入，所有配置当前不可用' }
+  try { const rows = await loadBlenderProfiles(controller.signal); if (closed || current !== revision) return; profiles.value = rows; selectedId.value = rows.find(p => props.initialKind && p.kind === props.initialKind)?.id ?? ''; status.value = rows.some(p => p.available) ? '请选择已审核配置及其对应原件' : '制作服务未接入，所有配置当前不可用' }
   catch (e) { if (!closed && current === revision) { error.value = message(e); status.value = '制作服务未就绪' } }
   finally { if (!closed && current === revision) loading.value = false }
 }
@@ -55,7 +56,7 @@ onBeforeUnmount(() => { closed = true; revision++; controller.abort(); clearCand
 
 <template>
   <div class="blender-scrim"><section ref="dialogHost" class="blender-dialog" role="dialog" aria-modal="true" aria-labelledby="blender-title" tabindex="-1" @keydown="keydown">
-    <header><div><h2 id="blender-title">Blender 资产制作</h2><p>使用服务端已审核配置制作真实原件，生成 CARLA 候选包。</p></div><button class="close" @click="emit('close')" aria-label="关闭制作弹窗">×</button></header>
+    <header><div><h2 id="blender-title">{{ initialKind ? assetKindLabels[initialKind] + '模型制作' : '模型制作' }} · Blender</h2><p>使用服务端已审核配置制作真实原件，生成 CARLA 候选包。</p></div><button class="close" @click="emit('close')" aria-label="关闭制作弹窗">×</button></header>
     <div class="body">
       <div class="controls"><label>制作配置<select v-model="selectedId" @change="changeProfile" :disabled="loading || busy"><option value="" disabled>选择已部署配置</option><option v-for="p in profiles" :key="p.id" :value="p.id" :disabled="!p.available">{{ p.name }}{{ p.available ? '' : '（未接入）' }}</option></select></label><button @click="refresh" :disabled="loading || busy">{{ loading ? '核验中…' : '重新核验' }}</button><button @click="input?.click()" :disabled="!selected?.available || busy">选择 GLB / FBX 原件</button><input ref="input" hidden type="file" accept=".glb,.fbx" @change="selectFile"/></div>
       <p class="source">{{ source?.name || '仅接受与审核配置摘要一致、非空且不超过 16 MiB 的原件。' }}</p>
@@ -75,4 +76,7 @@ onBeforeUnmount(() => { closed = true; revision++; controller.abort(); clearCand
 
 <style scoped>
 .blender-scrim{position:fixed;inset:0;z-index:45;background:#07111da6;display:flex;align-items:center;justify-content:center}.blender-dialog{width:850px;max-width:calc(100vw - 32px);max-height:calc(100vh - 48px);display:flex;flex-direction:column;background:#101f2af5;color:#e0ebf1;border-radius:14px;box-shadow:0 18px 70px #0005;backdrop-filter:blur(18px)}header{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 24px 12px;gap:15px}h2{font-size:18px;margin:0}header p{font-size:12px;color:#96afbd;margin:8px 0 0;line-height:1.7}.body{padding:0 24px 16px;overflow:auto;min-height:0}button,select{border:0;border-radius:6px;background:#263e4d;color:#dcecf5;padding:8px 12px;font:inherit;font-size:12px}button{cursor:pointer}button:disabled,select:disabled{opacity:.45;cursor:default}.close{background:transparent;font-size:21px;padding:0 3px}.primary{background:#2677b5}.controls{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}.controls label{display:flex;flex-direction:column;gap:6px;font-size:11px;color:#a6c0cf}.controls select{min-width:200px}.source,.state{font-size:12px;color:#a9c4d3;line-height:1.8}.profile,.evidence{display:grid;grid-template-columns:95px minmax(0,1fr);gap:9px 12px;font-size:11px;line-height:1.7;padding:12px 0;border-top:1px dashed #385360}.profile dt,.evidence dt{color:#8faab8}.profile dd,.evidence dd{margin:0;overflow-wrap:anywhere}.hash{font-size:10px;overflow-wrap:anywhere}.candidate-preview{height:310px;min-height:310px}.downloads{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.downloads span{font-size:10px;color:#94acba}.warning{color:#e4b789;font-size:11px;line-height:1.8}.boundary{border-top:1px dashed #385360;padding-top:12px;margin-bottom:0}.error{color:#ffd0c6;background:#51292788;padding:10px;border-radius:7px;font-size:12px;line-height:1.8}footer{display:flex;justify-content:flex-end;gap:10px;padding:14px 24px 18px;border-top:1px dashed #385360}@media(max-width:680px){header,.body{padding-left:16px;padding-right:16px}.controls label{width:100%}.controls select{width:100%}.evidence,.profile{grid-template-columns:80px minmax(0,1fr)}.candidate-preview{height:260px;min-height:260px}}
+</style>
+<style scoped>
+.controls label{min-width:0}.controls select{max-width:100%}.source{overflow-wrap:anywhere}h2{overflow-wrap:anywhere}@media(max-width:640px){.blender-dialog{max-height:calc(100dvh - 24px);max-width:calc(100vw - 24px)}.controls>button{flex:1 1 120px}footer{padding-left:16px;padding-right:16px;flex-wrap:wrap}footer button{flex:1 1 120px}}
 </style>

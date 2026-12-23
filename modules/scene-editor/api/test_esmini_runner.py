@@ -12,6 +12,19 @@ XODR = b"<OpenDRIVE />"
 XOSC = b'<OpenSCENARIO><Entities><ScenarioObject name="actor_65676f" /></Entities><RoadNetwork><LogicFile filepath="road.xodr" /></RoadNetwork><Storyboard><StopTrigger><ConditionGroup><Condition><ByValueCondition><SimulationTimeCondition value="2" rule="greaterThan" /></ByValueCondition></Condition></ConditionGroup></StopTrigger></Storyboard></OpenSCENARIO>'
 
 
+def test_authoring_release_lock_and_configuration_do_not_rebind_the_formal_tool(monkeypatch, tmp_path):
+    formal = tmp_path / 'formal-esmini.exe'; formal.write_bytes(b'formal release fixture')
+    authoring = tmp_path / 'authoring-esmini.exe'; authoring.write_bytes(b'authoring release fixture')
+    monkeypatch.setenv('ESMINI_BIN', str(formal))
+    monkeypatch.setenv('SCENE_EDITOR_AUTHORING_ESMINI_BIN', str(authoring))
+    assert runner._executable(None) == authoring.resolve()
+    assert runner.LOCK_PATH.name == 'authoring-3.9.0.lock.json'
+    assert runner._lock()['version'] == '3.9.0'
+    assert __import__('json').loads(runner.LOCK_PATH.with_name('upstream-lock.json').read_bytes())['version'] == '3.13.0'
+    monkeypatch.delenv('SCENE_EDITOR_AUTHORING_ESMINI_BIN')
+    assert runner._executable(None) == formal.resolve()
+
+
 def csv_fixture(end=2.0, entity="actor_65676f"):
     header = "Index [-], TimeStamp [s], #1 Entity_Name [-], #1 Current_Speed [m/s], #1 World_Position_X [m], #1 World_Position_Y [m], #1 World_Position_Z [m], #1 World_Heading_Angle [rad],\n"
     rows = [f"{index}, {index / 100:.6f}, {entity}, 2, {index / 50}, 0, 0, 0,\n" for index in range(round(end * 100) + 1)]

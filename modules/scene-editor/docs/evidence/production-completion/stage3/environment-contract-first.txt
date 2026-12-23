@@ -1,0 +1,173 @@
+...FFFFFFFF.......FFFFFFFFFFFF.....FF...........FFFFFF.................. [ 92%]
+......                                                                   [100%]
+================================== FAILURES ===================================
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-0.4-rain-precipitation] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-0.4-fog-fog_density] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-41.0-rain-precipitation] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-41.0-fog-fog_density] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.0-1e-14-rain-precipitation] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.0-1e-14-fog-fog_density] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.01-0.0-rain-precipitation] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.01-0.0-fog-fog_density] _
+test_authoring_run_contract.py:104: in test_explicit_weather_mismatch_rejects_instead_of_ignoring_field
+    with pytest.raises(ValueError, match="environment\\." + field):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[clear-parameters0] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[clear-parameters1] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[clear-parameters2] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[cloudy-parameters3] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[cloudy-parameters4] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[cloudy-parameters5] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[rain-parameters6] __
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+__ test_weather_label_cannot_contradict_exact_native_fields[fog-parameters7] __
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[night-parameters8] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_weather_label_cannot_contradict_exact_native_fields[night-parameters9] _
+test_authoring_run_contract.py:136: in test_weather_label_cannot_contradict_exact_native_fields
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+__________ test_undefined_native_weather_semantics_fail_closed[dawn] __________
+test_authoring_run_contract.py:144: in test_undefined_native_weather_semantics_fail_closed
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+__________ test_undefined_native_weather_semantics_fail_closed[dusk] __________
+test_authoring_run_contract.py:144: in test_undefined_native_weather_semantics_fail_closed
+    with pytest.raises(ValueError, match="environment.weather"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_________________ test_road_state_mismatch_rejects[dry-1e-06] _________________
+test_authoring_run_contract.py:163: in test_road_state_mismatch_rejects
+    with pytest.raises(ValueError, match="environment.roadState"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+__________________ test_road_state_mismatch_rejects[wet-0.0] __________________
+test_authoring_run_contract.py:163: in test_road_state_mismatch_rejects
+    with pytest.raises(ValueError, match="environment.roadState"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.9-10.0] _
+test_authoring_run_contract.py:210: in test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value
+    with pytest.raises(ValueError, match="frictionMultiplier"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.8-10.00000001] _
+test_authoring_run_contract.py:210: in test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value
+    with pytest.raises(ValueError, match="frictionMultiplier"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.1-11.0] _
+test_authoring_run_contract.py:210: in test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value
+    with pytest.raises(ValueError, match="frictionMultiplier"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.4--0.01] _
+test_authoring_run_contract.py:210: in test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value
+    with pytest.raises(ValueError, match="frictionMultiplier"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.4-True] _
+test_authoring_run_contract.py:210: in test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value
+    with pytest.raises(ValueError, match="frictionMultiplier"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+_ test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.4-1] _
+test_authoring_run_contract.py:210: in test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value
+    with pytest.raises(ValueError, match="frictionMultiplier"):
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E   Failed: DID NOT RAISE <class 'ValueError'>
+=========================== short test summary info ===========================
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-0.4-rain-precipitation]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-0.4-fog-fog_density]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-41.0-rain-precipitation]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.4-41.0-fog-fog_density]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.0-1e-14-rain-precipitation]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.0-1e-14-fog-fog_density]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.01-0.0-rain-precipitation]
+FAILED test_authoring_run_contract.py::test_explicit_weather_mismatch_rejects_instead_of_ignoring_field[0.01-0.0-fog-fog_density]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[clear-parameters0]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[clear-parameters1]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[clear-parameters2]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[cloudy-parameters3]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[cloudy-parameters4]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[cloudy-parameters5]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[rain-parameters6]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[fog-parameters7]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[night-parameters8]
+FAILED test_authoring_run_contract.py::test_weather_label_cannot_contradict_exact_native_fields[night-parameters9]
+FAILED test_authoring_run_contract.py::test_undefined_native_weather_semantics_fail_closed[dawn]
+FAILED test_authoring_run_contract.py::test_undefined_native_weather_semantics_fail_closed[dusk]
+FAILED test_authoring_run_contract.py::test_road_state_mismatch_rejects[dry-1e-06]
+FAILED test_authoring_run_contract.py::test_road_state_mismatch_rejects[wet-0.0]
+FAILED test_authoring_run_contract.py::test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.9-10.0]
+FAILED test_authoring_run_contract.py::test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.8-10.00000001]
+FAILED test_authoring_run_contract.py::test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.1-11.0]
+FAILED test_authoring_run_contract.py::test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.4--0.01]
+FAILED test_authoring_run_contract.py::test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.4-True]
+FAILED test_authoring_run_contract.py::test_explicit_wheel_friction_rejects_unrepresentable_derived_native_value[0.4-1]
+28 failed, 50 passed in 1.24s

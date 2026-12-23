@@ -11,9 +11,12 @@ const routeHooks = vi.hoisted(() => ({ leave: [] as Array<(to: { fullPath: strin
 vi.mock('vue-router', async original => ({ ...await original<typeof import('vue-router')>(),
   onBeforeRouteLeave: (callback: typeof routeHooks.leave[number]) => routeHooks.leave.push(callback),
   onBeforeRouteUpdate: (callback: typeof routeHooks.update[number]) => routeHooks.update.push(callback) }))
-const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn() }))
-vi.mock('./SceneViewport.vue', () => ({ default: { render: () => null, methods: { fit() {}, focus() {}, cancel() {} } } }))
-vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road }))
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), derive: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn(), viewportProps: vi.fn() }))
+vi.mock('./SceneViewport.vue', () => ({ default: { props: ['actors', 'assets', 'selectedIds', 'readonly'],
+  emits: ['error', 'select', 'poses', 'route'],
+  render(this: any) { calls.viewportProps({ actors: this.actors, selectedIds: this.selectedIds, readonly: this.readonly, error: (message: string) => this.$emit('error', message) }); return null },
+  methods: { fit() {}, focus() {}, cancel() {} } } }))
+vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road, deriveRoadFriction: calls.derive }))
 vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions,
   loadComposerDocument: calls.loadDocument, saveComposerDocument: calls.saveDocument, saveComposerAsNew: vi.fn() }))
 vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset,
@@ -43,8 +46,68 @@ beforeEach(() => {
   routeHooks.leave.length = 0; routeHooks.update.length = 0
   calls.prepareTransfer.mockReset().mockResolvedValue(null); calls.applyTransfer.mockReset()
   calls.saveDocument.mockReset()
+  calls.viewportProps.mockReset()
+  calls.derive.mockReset()
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+})
+
+describe('完整业务选择与未知结果画布门禁', () => {
+  it('视口错误恢复仅清自己的来源，真实资产错误和服务错误互不覆盖', async () => {
+    calls.prepareTransfer.mockRejectedValueOnce(new Error('测试注入：服务端道路读取失败'))
+    const root = mount(SceneComposer, {}); await settle()
+    const viewportError = calls.viewportProps.mock.calls.at(-1)![0].error
+    viewportError('测试注入：模型原件缺失'); await nextTick()
+    expect(text(root)).toContain('服务端道路读取失败'); expect(text(root)).toContain('模型原件缺失')
+    viewportError(''); await nextTick()
+    expect(text(root)).toContain('服务端道路读取失败'); expect(text(root)).not.toContain('模型原件缺失')
+    viewportError('测试注入：另一真实资产缺失'); await nextTick()
+    all(root, 'button').find(row => row.props['aria-label'] === '关闭编排错误')!.props.onClick(); await nextTick()
+    expect(text(root)).not.toContain('服务端道路读取失败'); expect(text(root)).toContain('另一真实资产缺失')
+    viewportError(''); await nextTick(); expect(text(root)).not.toContain('另一真实资产缺失')
+  })
+  it('设置窗的陈旧提交在unknown后不能先产生材料派生写入', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle()
+    const road = { schemaVersion: 'aw-hil.road-reference/1' as const, source: 'opendrive' as const, fileSha256: 'a'.repeat(64), sourceFileId: 'a'.repeat(64), roadMu: .4, segments: [] }
+    calls.road.mockResolvedValueOnce({ road, preview: { roads: [], signals: [] } })
+    state!.road = road; await settle(); await click(root, '场景与环境'); await click(root, '路面材料')
+    const globalMu = all(root, 'label').find(row => text(row).startsWith('全局路面 μ'))!
+    all(globalMu, 'input')[0].props['onUpdate:modelValue'](.6); await nextTick()
+    const staleApply = button(root, '应用设置').props.onClick
+    state!.session.status = 'unknown'; await settle(); staleApply(); await settle()
+    expect(calls.derive).not.toHaveBeenCalled()
+    expect(state!.road.roadMu).toBe(.4); expect(state!.session.status).toBe('unknown')
+    expect(text(root)).toMatch(/未知|核对/)
+  })
+  it('原件不可用的已解析Actor仍投影到视口业务选择，不冒造可渲染资产', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    calls.asset.mockResolvedValueOnce({ assetId: actor.assetId, version: actor.assetVersion, name: '原件缺失测试', available: false })
+    mount(SceneComposer, {}); await settle()
+    state!.actors = [structuredClone(actor), { ...structuredClone(actor), id: 'missing-original', role: 'traffic' }]
+    state!.selectedIds = state!.actors.map(row => row.id); await settle()
+    const props = calls.viewportProps.mock.calls.at(-1)![0]
+    expect(props.actors.map((row: SceneActor) => row.id)).toEqual(['actor-one', 'missing-original'])
+    expect(props.selectedIds).toEqual(['actor-one', 'missing-original'])
+  })
+  it('unknown禁用手势和持久工具；陈旧点击也不能写命令，仍可打开对象只读详情', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    calls.asset.mockResolvedValueOnce({ assetId: actor.assetId, version: actor.assetVersion, name: '原件缺失测试', available: false })
+    const root = mount(SceneComposer, {}); await settle()
+    state!.actors = [structuredClone(actor)]; state!.selectedIds = [actor.id]
+    state!.session.status = 'unknown'; await settle()
+    expect(calls.viewportProps.mock.calls.at(-1)![0].readonly).toBe(true)
+    for (const label of ['撤销', '重做', '复制', '删除', '东向对齐', '北向对齐', '保存并读回', '场景与环境'])
+      expect(button(root, label).props.disabled, label).toBe(true)
+    await click(root, '复制'); expect(state!.actors).toHaveLength(1); expect(state!.undo).toHaveLength(0)
+    await click(root, '编辑对象'); await settle()
+    expect(all(root, 'fieldset')[0].props.disabled).toBe(true)
+    expect(all(root, 'button').some(row => text(row) === '应用修改')).toBe(false)
+    expect(state!.session.status).toBe('unknown')
+  })
 })
 
 describe('场景路由离开保护', () => {

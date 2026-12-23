@@ -1,10 +1,21 @@
 import { onScopeDispose, ref, shallowRef } from 'vue'
 import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDynamics'
+import { parseEditorJson } from './editorHttp'
+import { normalizeQualityReview, matchesQualitySubmission, verifyQualityDigest, type AssetQualityReview, type QualitySubmission } from './assetQuality'
 
 export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' | 'obstacle'
 export interface AssetDimension { lengthM: number; widthM: number; heightM: number }
 export type PhysicsEffect = 'runtime' | 'read-only' | 'asset-reload' | 'unavailable'
 export interface AssetPhysics { key: string; value?: number | null; unit: string; source: string; effect: PhysicsEffect; reason?: string | null }
+export interface OpenScenarioAxle {
+  /** OpenSCENARIO angle in radians; geometry is in metres. */
+  maxSteering: number; wheelDiameter: number; trackWidth: number; positionX: number; positionZ: number
+}
+export interface OpenScenarioVehicle {
+  source: string
+  performance: { maxSpeedMps: number; maxAccelerationMps2: number; maxDecelerationMps2: number }
+  frontAxle: OpenScenarioAxle; rearAxle: OpenScenarioAxle
+}
 export type StandardVehicleSourceKind = 'design' | 'measured' | 'manufacturer' | 'native-readback' | 'blender-report'
 export interface StandardVehicleSource { kind: StandardVehicleSourceKind; reference: string; sourceSha256?: string | null }
 export interface StandardVehicleDefinition {
@@ -24,7 +35,9 @@ export interface ActorAssetDocument {
   collision: { shape: string; dimensions: AssetDimension; center: { x: number; y: number; z: number }; meshSha256?: string | null }
   physics: AssetPhysics[]; license: { name: string; reference: string }
   source: { fileName: string; sha256: string; origin: string; tool?: string | null; toolVersion?: string | null }
-  dynamicsProfile?: DynamicsProfileRef; standardDefinition?: StandardVehicleDefinition
+  dynamicsProfile?: DynamicsProfileRef
+  openScenario?: OpenScenarioVehicle
+  standardDefinition?: StandardVehicleDefinition
 }
 export type FrameVector = [number, number, number]
 export interface AssetFrameBasis { forward: FrameVector; left: FrameVector; up: FrameVector; origin: FrameVector }
@@ -41,6 +54,9 @@ export interface ActorAssetRecord extends ActorAssetDocument {
   frameDeclaration?: AssetFrameDeclaration
   placementReady?:boolean
   frameError?:string|null
+  qualityContextSha256?: string
+  qualityReview?: AssetQualityReview | null
+  formalReviewReady?: boolean
 }
 export interface AssetProductionUpload {
   bytes: Uint8Array; sha256: string; previewSha256: string; fbxSha256: string; manifestSha256: string; profileSha256: string; sourceSha256: string
@@ -56,7 +72,7 @@ export const readonlyKeys = ['wheelWidthM', 'corneringStiffness', 'springRate', 
 export const MAX_ASSET_BYTES = 16 * 1024 * 1024
 const BASE = '/api/v1/scene-editor/assets', CONTRACT = 'aw-hil.actor-assets/1'
 const shaPattern = /^[0-9a-f]{64}$/, idPattern = /^[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}$/
-const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile', 'standardDefinition']
+const fields = ['schemaVersion', 'assetId', 'version', 'kind', 'blueprintId', 'name', 'dimensions', 'collision', 'physics', 'license', 'source', 'dynamicsProfile', 'openScenario', 'standardDefinition']
 export class AssetFailure extends Error { constructor(message: string, public outcomeUnknown = false, public status = 0) { super(message); this.name = 'AssetFailure' } }
 export function validateFrameDeclaration(value: unknown, glbSha256: string): AssetFrameDeclaration {
   function fail(condition: unknown, message: string): asserts condition { if (!condition) throw new AssetFailure(message) }
@@ -127,6 +143,27 @@ export function validateStandardVehicleDefinition(v: unknown, sourceSha256: stri
   const sources = v.sources; requireValue(object(sources), `${where}来源集合缺失`); exact(sources, ['coordinates', 'boundingBox', 'axles', 'performance'], `${where}来源集合`)
   return { schemaVersion: v.schemaVersion, modelSha256: v.modelSha256, vehicleCategory: v.vehicleCategory, referenceFrame: { unit: 'm', handedness: 'right', forward: '+X', left: '+Y', up: '+Z', origin: frame.origin }, modelToVehicle: { translationM, rotationDeg, rotationOrder: 'XYZ' }, boundingBox: { center, dimensions }, axles: { front, rear }, performance: { maxSpeedMps: performance.maxSpeedMps, maxAccelerationMps2: performance.maxAccelerationMps2, maxDecelerationMps2: performance.maxDecelerationMps2 }, sources: { coordinates: source(sources.coordinates, `${where}坐标`), boundingBox: source(sources.boundingBox, `${where}包围盒`), axles: source(sources.axles, `${where}轴定义`), performance: source(sources.performance, `${where}性能`) } }
 }
+function openScenarioVehicle(v: unknown): OpenScenarioVehicle {
+  requireValue(object(v), 'OpenSCENARIO 车辆目录必须是对象')
+  exact(v, ['source', 'performance', 'frontAxle', 'rearAxle'], 'OpenSCENARIO 车辆目录')
+  requireValue(text(v.source), 'OpenSCENARIO 车辆目录须填写可查来源')
+  const p = v.performance
+  requireValue(object(p), 'OpenSCENARIO 性能目录缺失')
+  exact(p, ['maxSpeedMps', 'maxAccelerationMps2', 'maxDecelerationMps2'], 'OpenSCENARIO 性能目录')
+  for (const key of ['maxSpeedMps', 'maxAccelerationMps2', 'maxDecelerationMps2']) {
+    requireValue(numeric(p[key], Number.MIN_VALUE, Number.MAX_VALUE), `OpenSCENARIO performance.${key} 须为有限正数`)
+  }
+  function axle(value: unknown, where: string): OpenScenarioAxle {
+    requireValue(object(value), `OpenSCENARIO ${where} 目录缺失`)
+    exact(value, ['maxSteering', 'wheelDiameter', 'trackWidth', 'positionX', 'positionZ'], `OpenSCENARIO ${where}`)
+    requireValue(numeric(value.maxSteering, 0, Math.PI / 2), `OpenSCENARIO ${where}.maxSteering 须在 0 至 π/2 弧度之间`)
+    for (const key of ['wheelDiameter', 'trackWidth']) requireValue(numeric(value[key], Number.MIN_VALUE, Number.MAX_VALUE), `OpenSCENARIO ${where}.${key} 须为有限正数`)
+    for (const key of ['positionX', 'positionZ']) requireValue(numeric(value[key], -Number.MAX_VALUE, Number.MAX_VALUE), `OpenSCENARIO ${where}.${key} 须为有限坐标`)
+    return { maxSteering: value.maxSteering, wheelDiameter: value.wheelDiameter, trackWidth: value.trackWidth, positionX: value.positionX, positionZ: value.positionZ }
+  }
+  return { source: v.source, performance: { maxSpeedMps: p.maxSpeedMps, maxAccelerationMps2: p.maxAccelerationMps2, maxDecelerationMps2: p.maxDecelerationMps2 },
+    frontAxle: axle(v.frontAxle, 'frontAxle'), rearAxle: axle(v.rearAxle, 'rearAxle') }
+}
 /** Validates metadata only. Geometry, values and licenses are never guessed. */
 export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(object(v), '资产文档必须是对象'); exact(v, fields, '资产文档')
@@ -167,13 +204,15 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(typeof v.source.sha256 === 'string' && shaPattern.test(v.source.sha256), '源文件摘要须为 64 位小写十六进制')
   for (const key of ['tool', 'toolVersion']) requireValue(v.source[key] === undefined || v.source[key] === null || text(v.source[key]), '制作工具和版本不能填空文字')
   const dynamicsProfile = v.dynamicsProfile === undefined ? undefined : validateDynamicsProfileRef(v.dynamicsProfile)
-  const standard = v.standardDefinition === undefined ? undefined : validateStandardVehicleDefinition(v.standardDefinition, v.source.sha256)
   requireValue(!dynamicsProfile || v.kind === 'vehicle', '只有车辆资产可以绑定动力学档案')
-  requireValue(!standard || v.kind === 'vehicle', '只有车辆资产可以绑定标准车辆定义')
+  const openScenario = v.openScenario === undefined || v.openScenario === null ? undefined : openScenarioVehicle(v.openScenario)
+  const standardDefinition = v.standardDefinition === undefined ? undefined : validateStandardVehicleDefinition(v.standardDefinition, v.source.sha256)
+  requireValue(!standardDefinition || v.kind === 'vehicle', '只有车辆资产可以绑定标准车辆定义')
+  requireValue(!openScenario || v.kind === 'vehicle', '只有车辆资产可以填写 OpenSCENARIO 车辆目录')
   return { schemaVersion: v.schemaVersion, assetId: v.assetId, version: v.version, kind: v.kind, blueprintId: v.blueprintId, name: v.name, dimensions,
     collision: { shape: c.shape, dimensions: collisionDimensions, center, meshSha256: meshHash }, physics, license: { name: v.license.name, reference: v.license.reference },
     source: { fileName: v.source.fileName, sha256: v.source.sha256, origin: v.source.origin, tool: v.source.tool ?? null, toolVersion: v.source.toolVersion ?? null },
-    ...(dynamicsProfile ? { dynamicsProfile } : {}), ...(standard ? { standardDefinition: standard } : {}) }
+    ...(dynamicsProfile ? { dynamicsProfile } : {}), ...(openScenario ? { openScenario } : {}), ...(standardDefinition ? { standardDefinition } : {}) }
 }
 export function assetDocument(row: ActorAssetDocument): ActorAssetDocument { return validateAssetDocument(Object.fromEntries(fields.map(key => [key, (row as any)[key]]))) }
 export function assetFilePath(v: Pick<ActorAssetDocument, 'assetId' | 'version' | 'source'>) {
@@ -198,7 +237,18 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
   const frameDeclaration=row.frameDeclaration===undefined || row.frameDeclaration===null ? undefined : validateFrameDeclaration(row.frameDeclaration,doc.source.sha256)
   if(row.placementReady!==undefined)requireValue(typeof row.placementReady==='boolean'&&(!row.placementReady||frameDeclaration!==undefined&&row.available===true&&(!productionBundle||productionBundle.available)&&(row.frameError===null||row.frameError===undefined)),'平台摆放准入状态与坐标或原件不符')
   if(row.frameError!==undefined)requireValue(row.frameError===null||text(row.frameError,4096),'平台坐标错误回执无效')
-  return { ...doc, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}), ...(frameDeclaration?{frameDeclaration}:{}),...(row.placementReady!==undefined?{placementReady:row.placementReady}:{}),...(row.frameError!==undefined?{frameError:row.frameError}:{}) }
+  const quality: Pick<ActorAssetRecord, 'qualityReview' | 'qualityContextSha256' | 'formalReviewReady'> = {}
+  if (row.qualityContextSha256 !== undefined) {
+    requireValue(typeof row.qualityContextSha256 === 'string' && shaPattern.test(row.qualityContextSha256), '平台审核上下文摘要无效')
+    quality.qualityContextSha256 = row.qualityContextSha256
+    try { quality.qualityReview = row.qualityReview === null || row.qualityReview === undefined ? null : normalizeQualityReview(row.qualityReview, { ...doc, productionBundle }, row.qualityContextSha256) }
+    catch (error) { throw new AssetFailure(error instanceof Error ? error.message : '平台审核回执无效') }
+  } else requireValue(row.qualityReview === undefined || row.qualityReview === null, '审核回执缺少精确版本上下文')
+  if (row.formalReviewReady !== undefined) {
+    requireValue(typeof row.formalReviewReady === 'boolean' && (!row.formalReviewReady || quality.qualityReview?.decision === 'approved' && row.placementReady === true), '平台审核就绪状态不一致')
+    quality.formalReviewReady = row.formalReviewReady
+  }
+  return { ...doc, ...quality, status: row.status, versionNumbers: [...versions].sort((a, b) => b - a), available: row.available === true && row.status === 'active', availabilityError: row.availabilityError, previewUrl: path, originalUrl: path, ...(productionBundle ? { productionBundle } : {}), ...(frameDeclaration?{frameDeclaration}:{}),...(row.placementReady!==undefined?{placementReady:row.placementReady}:{}),...(row.frameError!==undefined?{frameError:row.frameError}:{}) }
 }
 const combined = (signal: AbortSignal) => AbortSignal.any([signal, AbortSignal.timeout(20_000)])
 async function bounded(response: Response, max: number, signal: AbortSignal) {
@@ -313,10 +363,10 @@ async function request(path: string, signal: AbortSignal, init: RequestInit = {}
   try { response = await fetch(BASE + path, { ...init, credentials: 'same-origin', redirect: 'error', signal: combined(signal) }) }
   catch { throw new AssetFailure(writing ? '写入结果未知，请按编号与摘要查询主平台，禁止自动重发' : '资产服务不可达或请求超时', writing) }
   let body: any
-  try { body = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(response, 4 * 1024 * 1024, signal))) }
+  try { body = parseEditorJson(new TextDecoder('utf-8', { fatal: true }).decode(await bounded(response, 4 * 1024 * 1024, signal))) }
   catch { throw new AssetFailure(writing ? '写入回执不完整，结果未知，禁止自动重发' : '平台资产回执无法读取', writing) }
   if (!response.ok || body?.code !== 0) {
-    const unknown = writing && body?.outcomeUnknown !== false
+    const unknown = writing && !(response.status >= 400 && response.status < 500 && body?.contract === CONTRACT && body?.code === response.status && body?.outcomeUnknown === false)
     const message = response.status === 401 ? '未接入有效的主平台身份，无法操作资产' : response.status === 410 ? '资产原件已缺失，不能使用' : typeof body?.message === 'string' ? body.message : `资产服务拒绝请求（${response.status}）`
     throw new AssetFailure(unknown ? `${message}。写入结果未知，禁止自动重发` : message, unknown, response.status)
   }
@@ -327,7 +377,25 @@ export async function assetRequest<T>(path: string, signal: AbortSignal): Promis
 export async function getAssetVersion(id: string, version: number | undefined, signal: AbortSignal) {
   requireValue(idPattern.test(id), '资产编号无效')
   const row = normalizeAsset(await request(`/${encodeURIComponent(id)}${version === undefined ? '' : `?version=${version}`}`, signal))
+  if (row.qualityReview) await verifyQualityDigest(row.qualityReview)
   requireValue(row.assetId === id && (version === undefined || row.version === version), '平台返回了错误的资产或版本'); return row
+}
+export async function submitAssetQualityReview(asset: ActorAssetRecord, target: QualitySubmission, signal: AbortSignal) {
+  requireValue(asset.qualityContextSha256 === target.expectedContextSha256, '审核目标上下文已变化，请重新读取')
+  const path = `/${encodeURIComponent(asset.assetId)}/versions/${asset.version}/quality-review`
+  let accepted = false
+  try {
+    const response = await request(path, signal, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(target) }, true)
+    accepted = true
+    const written = normalizeAsset(response)
+    const back = await getAssetVersion(asset.assetId, asset.version, signal)
+    requireValue(written.assetId === asset.assetId && written.version === asset.version && back.qualityReview && written.qualityReview && matchesQualitySubmission(back.qualityReview, target) && back.qualityReview.sha256 === written.qualityReview.sha256, '人工审核写后精确版本读回不符')
+    await verifyQualityDigest(back.qualityReview)
+    return back
+  } catch (error) {
+    if (error instanceof AssetFailure && !accepted) throw error
+    throw new AssetFailure(error instanceof Error ? error.message : '审核写入尚未确认', true)
+  }
 }
 async function fileBytes(path: string, digest: string, signal: AbortSignal) {
   let response: Response

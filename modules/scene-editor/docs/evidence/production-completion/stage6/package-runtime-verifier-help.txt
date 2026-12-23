@@ -1,0 +1,23 @@
+usage: carla_import_verify.py [-h] --platform-url PLATFORM_URL --task-id
+                              TASK_ID --steps STEPS --report REPORT
+                              [--headers-file HEADERS_FILE]
+                              [--timeout TIMEOUT]
+                              [--poll-seconds POLL_SECONDS]
+                              [--poll-interval POLL_INTERVAL]
+
+通过平台正式任务/Run/租约验证制作场景。每项写入只发送一次，未知结果仅按原 Run 查询。
+
+options:
+  -h, --help            show this help message and exit
+  --platform-url PLATFORM_URL
+                        平台或可信入口根地址，不是场景编辑器8010
+  --task-id TASK_ID     已保存并冻结的 single-ai 制作场景任务编号
+  --steps STEPS         显式正式算法推进步数，1–240；每步50ms
+  --report REPORT       新建JSON报告路径；不覆盖已有报告
+  --headers-file HEADERS_FILE
+                        受信入口提供的HTTP头JSON文件，或AW_HIL_VERIFY_HEADERS环境变量
+  --timeout TIMEOUT     单次HTTP超时秒，0.1–15；不重发POST
+  --poll-seconds POLL_SECONDS
+                        原Run只读对账窗口秒，1–180
+  --poll-interval POLL_INTERVAL
+                        只读轮询间隔秒，0.05–2

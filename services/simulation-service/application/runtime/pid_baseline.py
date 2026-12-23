@@ -35,8 +35,8 @@ def _finite(value):
         return False
 
 
-def official_pid_factory(carla_root):
-    """Resolve the already installed official module, without installing code."""
+def resolve_official_controller(carla_root):
+    """Resolve the same installed source identity for every pure PID adapter."""
     root = (Path(carla_root) / "PythonAPI" / "carla").resolve()
     source = root / "agents" / "navigation" / "controller.py"
     if not source.is_file():
@@ -51,6 +51,19 @@ def official_pid_factory(carla_root):
         _fail("baseline_module_conflict", "PID module is not from the configured CARLA PythonAPI")
     controller_type = module.VehiclePIDController
     source_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    return controller_type, source_hash
+
+
+def official_pid_parameters():
+    """Existing functional-baseline gains and caps, kept as one parameter source."""
+    return {"args_lateral":{"K_P":1.95,"K_I":.05,"K_D":.01,"dt":DT},
+            "args_longitudinal":{"K_P":1.,"K_I":0.,"K_D":0.,"dt":DT},
+            "max_throttle":.3,"max_brake":1.,"max_steering":.6}
+
+
+def official_pid_factory(carla_root):
+    """Resolve the already installed official module, without installing code."""
+    controller_type, source_hash = resolve_official_controller(carla_root)
     def build(world, ego, algorithm_snapshot):
         from .brake_service_client import RemoteBrakePlugin
         from .wasm_brake_plugin import WasmBrakePlugin
@@ -90,10 +103,7 @@ class CarlaPIDBaseline:
             "source": {"engine": "carla", "gatewayId": None, "worldId": None, "egoId": ego.id,
                 "cameraId": None, "runRecordId": None, "inputSource": "native-map-and-actor-ground-truth"}}
         self._steps, self._source_hash = 0, implementation_hash
-        self._controller = controller_factory(ego,
-            args_lateral={"K_P": 1.95, "K_I": .05, "K_D": .01, "dt": DT},
-            args_longitudinal={"K_P": 1., "K_I": 0., "K_D": 0., "dt": DT},
-            max_throttle=.3, max_brake=1., max_steering=.6)
+        self._controller = controller_factory(ego, **official_pid_parameters())
 
     def bind_execution_context(self, binding):
         """Called once by the provider with the same immutable leased binding."""

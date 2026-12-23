@@ -413,6 +413,48 @@
 | 两版本集成复验 | Web253/API及工具287、类型/构建、平台定向182通过；真实浏览器手动车辆/动力学→坐标审核→道路交接→保存重开、独立双包安装及回滚验证。平台全量906保留原13失败记录、主站1153保留原3失败。见 [合并报告](../modules/scene-editor/docs/merge-report.md)，productionAccepted=false。 |
 
 | §78.14 / V1.2.66 | 场景编辑事务与SPA离开保护、未知结果只读精确核对、有限HTTP回执 | 模块Web301/API工具287、类型/构建通过，浏览器故障注入及独立包回滚留证 | [整改报告](../modules/scene-editor/docs/production-transactions-report.md)。跨会话持久对账、通用资产其他写路径及正式导出/工具/CARLA/部署仍按[生产复审](../modules/scene-editor/docs/production-acceptance-audit.md)整改；productionAccepted=false。 |
+## V1.2.67 场景制作功能闭环（2026-12-22）
+
+| 需求 | 当前状态 | 证据/门禁 |
+|---|---|---|
+| EX-01～06 / RUN-01 / DEP-01～02 | 已复现，尚未关闭 | modules/scene-editor/docs/production-completion-program.md与evidence/production-completion/stage0 |
+| 阶段0基线 | 通过 | Web301，配置工具后API287，平台相关80；类型/构建通过，原始环境失败保留 |
+| 正式场景制作到CARLA/任务报告 | 未接入完整链 | 须同写者租约、冻结/生成/回读/清理；禁止删预检阻断 |
+| 人车工具与8010部署 | 仍未完整可用 | 功能验证先行；受信部署阶段7，未经阶段验证不得称可用 |
+
+| V1.2.67需求 | 阶段1状态 | 证据 |
+|---|---|---|
+| EX-01/03/06 | 软件边界已通 | 权威版本/闭包/完整XSD/有限值/流式接收，API519；stage1-authoritative-export.md |
+| EX-02 | 支持子集已通，其他部分 | 初速/路线/变速停车/三触发；无映射整单拒绝，后续补齐 |
+| EX-04/05/DEP-01 | 未关闭 | 阶段2工具编排与可信探针 |
+| RUN-01/DEP-02及后续道路建模部署 | 未关闭 | 阶段3–7，不宣称8010或CARLA可用 |
+
+| V1.2.67需求 | 阶段2状态 | 证据 |
+|---|---|---|
+| EX-04/05、DEP-01 | 软件门禁已通 | API645、进程树/取消故障、真实锁esmini与record复验、三入口worker1；stage2-tool-report.md |
+| ScenarioRunner/CARLA制作场景正式链、DEP-02 | 尚未接通 | 阶段3继续同一运行时写者/冻结/租约/读回/清理；不以esmini替代 |
+| 现场8010与受信入口 | 未部署新制品 | 阶段7，功能阶段仅隔离验证 |
+
+| V1.2.68需求 | 阶段3状态 | 证据 |
+|---|---|---|
+| RUN-01冻结/预检/租约/生成/回读/运行/清理 | 软件链已通，真机与真实原生资产部分未验 | stage3-formal-run-report.md；平台213、运行时1130通过/1基线失败/1来源条件跳过、最终定向60、跨包实际协议回执复验；缺资产审核仍阻断 |
+| DEP-02正式验证器交付 | 已通 | 源码/运行包各主仓外verify/help/15协议用例，verifier-release-final-outside.json |
+| 道路/编排/建模/资产/前端产品化 | 阶段4–6继续 | 保留当前未支持域，不用准备协议替身冒充功能全部完成 |
+| 现场8010/受信入口、DEP-03未定义项 | 未部署/未验 | 阶段7，入口形态待真正决策；不编造DEP-03标准 |
+
+| V1.2.68阶段4道路/编排 | 软件已通 | 道路/兼容/进程198、材料index146、离线esmini7/7；stage4-formal-road-editor.md；真机接触/物理/灯控未验 |
+| 分段μsupport2 | 软件链已通 | runtime95、platform126、published replay/negative JSON；等效轮胎倍率，不是接触材料证明 |
+| 画布拖拽/路线/触发/撤销重做/保存回读 | 已通 | Web443、browser-100-actors.json、真实隔离HTTP浏览器截图；缺模型/unknown安全门禁保留 |
+| 100Actor性能 | 已测，非生产结论 | 前台46–56FPS，3840×2160缓冲、13.2M三角形；低初始样本保留，未降画质 |
+
+
+| V1.2.69阶段5 | 软件链已通，人工/原生门禁未代签 | 真实Blender三样3/3、负例18/18；API979/Web479/平台144，stage5-modeling-asset-report.md |
+| 人工质量审核与版本隔离 | 已实现软件门禁 | 精确配置/原件/包/帧/动力学摘要与审核者，审计先准入；缺批准/原生绑定正式冻结拒绝 |
+| 新车型资产登记 | 待接入候选可登记 | 不借用Model3/Patrol档案，不扩runtime；UE映射/碰撞/物理与交通灯原生闭包未验 |
+| 8010与正式可用入口 | 尚未部署新制品 | 现场添加对象401已复现；测试入口54661仅隔离验证，阶段7仍最后 |
+
+
+| §78.14 / V1.2.66 | 场景编辑事务与SPA离开保护、未知结果只读精确核对、有限HTTP回执 | 模块Web301/API工具287、类型/构建通过，浏览器故障注入及独立包回滚留证 | [整改报告](../modules/scene-editor/docs/production-transactions-report.md)。跨会话持久对账、通用资产其他写路径及正式导出/工具/CARLA/部署仍按[生产复审](../modules/scene-editor/docs/production-acceptance-audit.md)整改；productionAccepted=false。 |
 
 | §78.11、§78.14 / 制作阶段 5 | SceneDocument 编排、完整撤销、同场景更新/发布/重开、精确资源恢复 | 软件门禁通过，运行闭环待验 | [收敛报告](../modules/scene-editor/docs/stage5-convergence.md)。216Web/262后端包、真实保存重开及冲突/未知写，RTX3080的100真实GLB实例渲染与清理复验通过；非CARLA百车或生产性能，productionAccepted=false。 |
 | §78.11、§78.15 / 制作阶段 6 | 标准导出前的完整文档/原件/精确引用检查、缺项诊断、真实工具及文件复读 | 准入诊断完成，完整导出门禁未过 | [阶段6报告](../modules/scene-editor/docs/stage6.md)。223Web/280后端包及真实隔离浏览器通过，64文件内容未变；车辆标准定义、语义编译、esmini实跑和独立复读仍未完成，ready=false、productionAccepted=false。 |

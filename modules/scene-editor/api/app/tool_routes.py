@@ -9,13 +9,14 @@ import os
 from pathlib import Path
 import shutil
 import struct
-import subprocess
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from . import blender_pipeline
 from .roadgen_validate import configuration, RoadgenUnavailable
+from .roadgen_engine import probe_async, RoadgenBusy, RoadgenCleanupUnknown
+from .tool_lock import esmini_status
 
 MAX_SOURCE_BYTES = 16 * 1024 * 1024
 BLENDER_VERSION = "4.5.18"
@@ -24,15 +25,6 @@ BLENDER_VERSION = "4.5.18"
 def _tool(identifier, name, version, license, status, detail):
     return dict(id=identifier, name=name, version=version, license=license,
                 status=status, detail=detail)
-
-
-def _version(executable):
-    result = subprocess.run([str(executable), "--version"], capture_output=True,
-                            text=True, encoding="utf-8", errors="replace", timeout=5, check=False)
-    lines = result.stdout.splitlines()
-    if result.returncode or not lines:
-        raise ValueError("无法读取工具版本")
-    return lines[0][:160]
 
 
 def _roadgen_status():
@@ -50,9 +42,17 @@ def _roadgen_status():
                 raise ValueError("工具文件不完整或与固定版本摘要不符")
         if not shutil.which("node"):
             raise ValueError("未找到 Node.js")
+        # File hashes are admission prerequisites; actual readiness requires
+        # loading the locked wheel/WASM and reading all three real versions.
+        probe = asyncio.run(probe_async(timeout=15.))
+        if probe.get("status") != "ready" or probe.get("cleanupConfirmed") is not True:
+            raise ValueError("道路工具真实版本探针失败")
         return _tool("roadgen", "roadgen", lock["roadgenRuntime"], lock["roadgenLicense"],
-                     "ready", "工具、Pyodide 与 ASAM 校验文件摘要已核验")
-    except (OSError, ValueError, KeyError, RoadgenUnavailable):
+                     "ready", "工具、Pyodide、ASAM摘要及真实版本探针已核验")
+    except RoadgenBusy:
+        return _tool("roadgen", "roadgen", "0.47.3-dev.3", "Apache-2.0", "busy",
+                     "道路生成或版本探针正在占用同一执行槽，未启动额外工具")
+    except (OSError, ValueError, KeyError, RuntimeError, TimeoutError, RoadgenUnavailable):
         return _tool("roadgen", "roadgen", "0.47.3-dev.3", "Apache-2.0", "unavailable",
                      "道路工具安装不完整或版本不符")
 
@@ -63,13 +63,12 @@ def _blender_status():
         return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "not-configured",
                      "未配置 Blender 可执行文件")
     try:
-        path = blender_pipeline.blender_executable()
-        first = _version(path)
-        if not first.startswith("Blender " + BLENDER_VERSION + " ") and first != "Blender " + BLENDER_VERSION:
-            raise ValueError("Blender 版本不符")
-        return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "ready",
-                     "工具摘要及版本已核验；车辆、行人和灯使用已审核配置制作完整候选包")
-    except (OSError, ValueError, subprocess.SubprocessError, blender_pipeline.BlenderUnavailable):
+        evidence = asyncio.run(blender_pipeline.blender_status())
+        ready = evidence.get("status") == "ready" and evidence.get("cleanupConfirmed") is True
+        return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "ready" if ready else "unavailable",
+                     "工具摘要及实际构建已核验；车辆、行人和灯使用已审核配置制作完整候选包" if ready
+                     else evidence.get("detail") or "Blender 真实版本或进程清理未确认")
+    except (OSError, ValueError, RuntimeError):
         return _tool("blender", "Blender", BLENDER_VERSION, "GPL-3.0-or-later", "unavailable",
                      "Blender 不可执行或摘要/版本不符，需要锁定的 4.5.18 LTS")
 
@@ -82,14 +81,7 @@ def tools_status():
     except metadata.PackageNotFoundError:
         generator = _tool("scenariogeneration", "scenariogeneration", "0.16.7", "MPL-2.0", "unavailable",
                           "未安装标准文件生成库")
-    configured = os.environ.get("ESMINI_BIN", "")
-    if configured:
-        executable = shutil.which(configured) or (configured if Path(configured).is_file() else None)
-        validator = _tool("esmini", "esmini", None, "MPL-2.0", "ready" if executable else "unavailable",
-                          "已配置离线校验程序，实际校验结果须逐场景核对" if executable else "未找到已配置的校验程序")
-    else:
-        validator = _tool("esmini", "esmini", None, "MPL-2.0", "not-configured", "未配置离线标准场景校验器")
-    return [_roadgen_status(), _blender_status(), generator, validator]
+    return [_roadgen_status(), _blender_status(), generator]
 
 
 def validate_glb(raw, limit=MAX_SOURCE_BYTES):
@@ -135,7 +127,10 @@ def create_tool_router():
 
     @router.get("")
     async def tools():
-        return {"code": 0, "message": "成功", "data": {"tools": await asyncio.to_thread(tools_status)}}
+        rows, validator = await asyncio.gather(asyncio.to_thread(tools_status), esmini_status())
+        state = validator["status"] if validator["status"] in ("ready", "not-configured", "unavailable") else "unavailable"
+        rows.append(_tool("esmini", "esmini", validator.get("version"), "MPL-2.0", state, validator["detail"]))
+        return {"code": 0, "message": "成功", "data": {"tools": rows}}
 
     @router.post("/blender/convert")
     async def convert():

@@ -1,0 +1,29 @@
+{
+  "scope": "Actual HTTP compilation using explicit isolated authority and controlled async runner fixtures; no real esmini or CARLA invoked.",
+  "reference": {
+    "scenarioId": "scene-authority-fixture",
+    "scenarioVersionId": "version-immutable-2"
+  },
+  "authorityCreatedAt": "2026-12-22T20:00:00.123456+08:00",
+  "fixedGeneratedAt": "2026-12-22T12:00:00.123456+00:00",
+  "validateXoscSha256": "43b2a92d0540f225dedde891c00cb195d0d3ab654942257880252fe616d143b6",
+  "bundleHeaderXoscSha256": "43b2a92d0540f225dedde891c00cb195d0d3ab654942257880252fe616d143b6",
+  "bundleMemberXoscSha256": "43b2a92d0540f225dedde891c00cb195d0d3ab654942257880252fe616d143b6",
+  "legacyMemberXoscSha256": "43b2a92d0540f225dedde891c00cb195d0d3ab654942257880252fe616d143b6",
+  "jobInputSha256": "43b2a92d0540f225dedde891c00cb195d0d3ab654942257880252fe616d143b6",
+  "sameXoscBytes": true,
+  "manifestMembers": {
+    "road.xodr": "67d0883a8bf1948c53a65f2b49ffc3bad64e355856cc11993dde308739ebad0b",
+    "scene.xosc": "43b2a92d0540f225dedde891c00cb195d0d3ab654942257880252fe616d143b6"
+  },
+  "terminal": {
+    "status": "CANCELLED",
+    "cleanupConfirmed": true
+  },
+  "authorityReadMethods": [
+    "GET"
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "zipContainerTimestampStability": "Not promised; raw members and manifest identity are stable."
+}

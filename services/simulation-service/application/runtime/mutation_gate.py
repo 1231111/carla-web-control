@@ -6,7 +6,7 @@ until the owning context really exits; cancelling its waiter cannot free it.
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import wraps
 import inspect
 import threading
@@ -127,6 +127,33 @@ class MutationGate:
                 self._deny("source_changed", "World identity or ownership epoch changed")
             if self._latched():
                 self._deny("safety_latched", "Safety stop blocks further execution writes")
+
+    def handoff(self, ticket, adopt_local, verify_after):
+        """Replace a ticket only inside its owning native thread's execution.
+
+        Callbacks only adopt/read local handles. SDK writes must have already
+        completed under the old guard. Failure retains isolation; old tickets
+        never become valid again merely because a later source happens to match.
+        """
+        with self._lock:
+            self.check(ticket)
+            context = getattr(self._local, "context", None)
+            if context != ("execution", ticket) or self._execution != 1:
+                self._deny("invalid_handoff_owner", "Only the active execution thread may hand off its source")
+            if not callable(adopt_local) or not callable(verify_after):
+                self._deny("invalid_handoff", "Local adoption and identity verification are required")
+            try:
+                adopt_local()
+                verify_after()
+                updated = replace(ticket, source=self._read_source())
+                self._owner = updated
+                self._local.context = ("execution", updated)
+                return updated
+            except BaseException:
+                # A partial adoption can follow a native world change. Never
+                # restore the old ticket or grant a new control context.
+                self._epoch += 1
+                raise
 
     def release(self, ticket):
         with self._lock:

@@ -56,6 +56,8 @@ from infrastructure.raw_archive_storage import LocalRawArchiveStorage
 from application.runtime.sensor_algorithm import LiveSensorFrames
 from application.runtime.execution_service import ExecutionService
 from application.runtime.pid_baseline import official_pid_factory
+from application.runtime.authoring_backend import AuthoringBackend
+from application.runtime.authoring_pid import authoring_pid_factory
 from application.runtime.participant_plans import ParticipantPlans
 from application.runtime.vehicle_geometry import GeometryReadbackCache
 from infrastructure.carla.participant_adapter import CarlaParticipantAdapter
@@ -1376,6 +1378,105 @@ participant_plans = ParticipantPlans(mutation_gate, engine_session_service.gatew
     CarlaParticipantAdapter(carla, lambda: get_traffic_manager(), lambda: state.traffic_manager_port),
     existing_traffic_manager=lambda: state.traffic_manager)
 app.include_router(participant_router(participant_plans))
+
+
+def authoring_runtime_handles():
+    """Same existing client/world; no connection or collection on this read."""
+    return {"world": state.world, "client": state.client, "ego": state.ego, "camera": state.camera,
+            "cameraAnchor": state.camera_anchor, "collisionSensor": state.collision_sensor,
+            "sensors": {**state.sensor_actors, **({"camera": state.camera} if state.camera is not None else {})},
+            "controlsActive": bool(state.autopilot_enabled or state.ai_loop.get("enabled") or keyboard_control.active)}
+
+
+def authoring_local_identity():
+    current = engine_session_service.snapshot()
+    return {key: current[key] for key in ("gatewayId", "source", "sensors")}
+
+
+def adopt_authoring_handles(stage, world, ego, sensors, collision):
+    """Durable handoff callback: local caches/handles only, never native RPC."""
+    with state.connection_lock:
+        if stage == "streams-retired":
+            return
+        if stage == "world-loaded":
+            discard_previous_world_session()
+            state.world, state.session_world_id = world, world.id
+            state.connected_at = time.time()
+            state.resume_failed = False
+            state.last_error = None
+            _connection_health.clear()
+            _connection_health.observe_rpc(True, world_id=world.id)
+        elif stage == "ego-created":
+            state.ego = ego
+            state.actors.append(ego)
+        elif stage == "sensors-created":
+            state.camera = sensors.get("camera")
+            state.camera_anchor = None
+            state.sensor_actors = {kind: actor for kind, actor in sensors.items() if kind != "camera"}
+            state.collision_sensor = collision
+            state.actors.extend(sensors.values())
+            if collision is not None:
+                state.actors.append(collision)
+        elif stage == "actors-cleaned":
+            discard_previous_world_session()
+            state.world, state.session_world_id = world, world.id
+            state.connected_at = time.time()
+            _connection_health.observe_rpc(True, world_id=world.id)
+        else:
+            raise RuntimeError("未登记的制作身份交接阶段")
+
+
+def authoring_sensor_specs(world, ego):
+    """Use the gateway's existing native sensor suite; document edits stay blocked."""
+    library = world.get_blueprint_library()
+    specifications = []
+    camera = library.find("sensor.camera.rgb")
+    configure_sensor_blueprint(camera, "camera", state.sensors.get("camera", {}))
+    specifications.append({"kind": "camera", "blueprint": camera, "mount": ego_follow_camera_transform()})
+    for kind, config in sorted(state.sensors.items()):
+        if kind == "camera" or not config.get("enabled", True):
+            continue
+        blueprint_id = sensor_blueprint_id(kind)
+        if not blueprint_id:
+            raise ExecutionError("authoring_sensor_unavailable", f"已有传感器{kind}没有原生适配")
+        blueprint = library.find(blueprint_id)
+        configure_sensor_blueprint(blueprint, kind, config)
+        specifications.append({"kind": kind, "blueprint": blueprint, "mount": sensor_mount_transform(kind)})
+    specifications.append({"kind": "collision", "blueprint": library.find("sensor.other.collision"),
+                           "mount": carla.Transform()})
+    return specifications
+
+
+def register_authoring_sensor(kind, actor, ego, mount):
+    """Register local callbacks; the backend owns listen/stop/destroy SDK writes."""
+    if kind == "collision":
+        generation = object()
+        state.collision_generation = generation
+        source = (id(state.world), id(ego), id(actor), state.world.id, ego.id, generation)
+        return {"generation": None, "callback": lambda event: ego_collision_callback(event, source)}
+    token = register_sensor_telemetry(kind, actor, ego)
+    if kind == "camera":
+        _camera_geometry.register_mount(actor, ego, mount, state.world.id)
+        cache_camera_ego_exclusion(token, mount=mount, native_handles=(ego, actor, state.world))
+        # The encoder is the already running shared adapter; no native listener here.
+        callback = lambda image, source=token: camera_callback(image, source)
+    elif kind == "lidar":
+        with state.lidar_lock:
+            source = (actor.id, ego.id, state.lidar_generation)
+            state.lidar_source = source
+        callback = lambda data, source=source, token=token: lidar_callback(data, *source, telemetry_source=token)
+    else:
+        callback = lambda data, kind=kind, token=token: sensor_telemetry_callback(kind, data, token)
+    return {"generation": token[2], "callback": callback}
+
+
+authoring_backend = AuthoringBackend(carla=carla, read_runtime=authoring_runtime_handles,
+    read_identity=authoring_local_identity, gateway_id=engine_session_service.gateway_id,
+    gate=mutation_gate, read_ticket=lambda: engine_execution_service.read_ticket(),
+    owned_streams=lambda world: _owned_opendrive_streams(world), adopt_local=adopt_authoring_handles,
+    sensor_specs=authoring_sensor_specs, register_sensor=register_authoring_sensor,
+    clear_local_sensors=lambda: _sensor_telemetry.clear(),
+    baseline_factory=lambda world, actor, spec: authoring_pid_factory(CARLA_ROOT)(world, actor, spec))
 carla_runtime_provider = CarlaRuntimeProvider(
     read_runtime=lambda: {"world": state.world, "ego": state.ego, "client": state.client,
         "collisionSensor": state.collision_sensor,
@@ -1392,6 +1493,7 @@ carla_runtime_provider = CarlaRuntimeProvider(
     live_sensor_frames=live_sensor_frames,
     collision_evidence=collision_evidence,
     read_collision_source=collision_source,
+    authoring_backend=authoring_backend,
 )
 # One world, one active lease. A 240-step batch plus setup/stop fits
 # 256 entries, with a second batch in the 512 native receipts. Both
@@ -1399,7 +1501,9 @@ carla_runtime_provider = CarlaRuntimeProvider(
 # for refusals and reconciliation. Completed generations are retired.
 engine_execution_service = ExecutionService(engine_session_service.snapshot, carla_runtime_provider,
     mutation_gate, enabled=_execution_enabled, command_capacity=2048, kernel_options={"receipt_capacity": 512},
-    owner_file=DATA_DIR / "execution-owner.json")
+    owner_file=DATA_DIR / "execution-owner.json",
+    read_preparation_session=authoring_backend.read_preparation_source,
+    capture_preparation_source=authoring_backend.capture_preparation_source)
 runtime_host = RuntimeHost(app, carla, mutation_gate, engine_session_service.gateway_id, CARLA_HOST, CARLA_PORT,
                            AUTO_START_CARLA, AUTO_CONNECT_CARLA)
 opendrive_loads = OpenDriveLoads(engine_session_service.snapshot,
@@ -2319,7 +2423,7 @@ def publish_live_video(result, jpeg):
         set_phase("摄像机流已就绪", "CARLA 摄像机图像正在推送")
 
 
-def cache_camera_ego_exclusion(source, mount=None):
+def cache_camera_ego_exclusion(source, mount=None, *, native_handles=None):
     """Capture rigid local geometry once before listening, never per image.
 
     Resume recovery accepts cached transforms only if the client episode frame
@@ -2328,7 +2432,7 @@ def cache_camera_ego_exclusion(source, mount=None):
     geometry = {"status": "unavailable", "source": list(source),
                 "reason": "source-bound rigid ego geometry is unavailable"}
     try:
-        ego, camera, world = state.ego, state.camera, state.world
+        ego, camera, world = ((state.ego, state.camera, state.world) if native_handles is None else native_handles)
         if (not source[3] or ego is None or camera is None or world is None or
                 camera.id != source[0] or ego.id != source[1] or
                 camera.parent is None or camera.parent.id != ego.id):

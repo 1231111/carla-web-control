@@ -17,6 +17,8 @@ from .actor_asset_bundles import MAX_BUNDLE_BYTES, FIELDS as BUNDLE_FIELDS
 from .actor_asset_frames import derive_frame, same_axes, validate_frame
 from .dynamics_contract import validate_profile as validate_dynamics_profile
 from .execution_preflight import content_hash
+from .actor_asset_reviews import (SCHEMA as REVIEW_SCHEMA, digest as review_digest,
+    review_context, validate_quality_review, validate_review_submission, validate_engine_binding)
 
 ASSET_RESOURCE_TYPE = 'actor-asset'
 CONTRACT = 'aw-hil.actor-assets/1'
@@ -156,6 +158,13 @@ class ActorAssetRegistry:
             if item.get('frameDeclaration') is not None:
                 try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
                 except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
+            try:
+                if 'engineAssetBinding' in item:
+                    validate_engine_binding(item['engineAssetBinding'],config)
+                if 'qualityReview' in item:
+                    validate_quality_review(item['qualityReview'],{**item,'config':config})
+            except (ValueError, TypeError, KeyError) as exc:
+                raise AssetError(409,str(exc)) from exc
         return row
 
     def list(self, kind=None):
@@ -172,9 +181,12 @@ class ActorAssetRegistry:
         for item in [latest]+latest['history']:
             if item['version']==version:
                 return {**copy.deepcopy(latest), 'version':version, 'name':item['config']['name'],
+                        'updatedAt':item['updatedAt'],
                         'dynamicsProfileSha256':item.get('dynamicsProfileSha256'),
                         'productionBundle':copy.deepcopy(item.get('productionBundle')),
                         'frameDeclaration':copy.deepcopy(item.get('frameDeclaration')),
+                        'engineAssetBinding':copy.deepcopy(item.get('engineAssetBinding')),
+                        'qualityReview':copy.deepcopy(item.get('qualityReview')),
                         'config':copy.deepcopy(item['config']), 'versionNumbers':list(range(1,latest['version']+1))}
         raise AssetError(404,'未找到资产版本')
 
@@ -211,6 +223,10 @@ class ActorAssetRegistry:
             extra['frameError']=None if declaration is not None else '模型坐标待审核，请登记新版本声明，不能猜朝向'
         except AssetError as exc:
             extra.update(placementReady=False,frameError=str(exc))
+        review=copy.deepcopy(row.get('qualityReview'))
+        extra.update(qualityContextSha256=review_context(row),qualityReview=review,
+                     formalReviewReady=bool(extra.get('placementReady') and review
+                         and review['decision']=='approved' and row.get('engineAssetBinding')))
         return {**config,**extra,'resourceId':row['id'],'status':row['status'],'versionNumbers':row.get('versionNumbers',list(range(1,row['version']+1))),
                 'available':available,'availabilityError':error,'previewUrl':base,'originalUrl':base}
 
@@ -297,9 +313,12 @@ class ActorAssetRegistry:
         candidate['history']=[{'version':current['version'],'config':copy.deepcopy(current['config']),
                                'productionBundle':copy.deepcopy(current.get('productionBundle')),
                                'frameDeclaration':copy.deepcopy(current.get('frameDeclaration')),
+                               **{key:copy.deepcopy(current[key]) for key in ('engineAssetBinding','qualityReview') if key in current},
                                **({'dynamicsProfileSha256':current['dynamicsProfileSha256']} if 'dynamicsProfileSha256' in current else {}),
                                'updatedAt':current['updatedAt']}]+candidate['history']
         candidate.update(version=asset['version'],name=asset['name'],config=asset,updatedAt=_now())
+        candidate.pop('engineAssetBinding',None)
+        candidate.pop('qualityReview',None)
         if dynamics_digest is not None: candidate['dynamicsProfileSha256']=dynamics_digest
         else: candidate.pop('dynamicsProfileSha256',None)
         if bundle_sha is not None: candidate['productionBundle']=self.bundle(asset,bundle_sha)
@@ -313,6 +332,60 @@ class ActorAssetRegistry:
         if declaration is not None: candidate['frameDeclaration']=declaration
         else: candidate.pop('frameDeclaration',None)
         return self._save(candidate,current)
+
+    def review_quality(self,asset_id,version,value,reviewer,*,before_save=None):
+        """One immutable human decision per exact version in the sole registry."""
+        current=self._latest(asset_id)
+        row=self.get(asset_id,version)
+        try: request=validate_review_submission(value,row['config']['kind'])
+        except ValueError as exc: raise AssetError(422,str(exc)) from exc
+        if type(reviewer) is not str or not USER_RE.fullmatch(reviewer):
+            raise AssetError(401,'人工质量审核需要权限服务解析的有效审核者')
+        if request['expectedLatestVersion']!=current['version']:
+            raise AssetError(412,'资产最新版本已变化，请重新核对')
+        existing=row.get('qualityReview')
+        if existing is not None:
+            # A retry is a read-only comparison, never a second approval or audit.
+            if (existing['reviewer']==reviewer and existing['contextSha256']==request['expectedContextSha256']
+                    and all(existing[key]==request[key] for key in ('decision','checks','reference'))):
+                return row,False
+            raise AssetError(409,'该精确版本已有不可变审核回执；更改或重新审核须登记新版本')
+        if request['expectedContextSha256']!=review_context(row):
+            raise AssetError(412,'资产审核上下文已变化，请重新核对原件、配置、坐标、包和动力学')
+        if current['status']!='active': raise AssetError(409,'退役资产禁止人工质量审核')
+        self._verify_file(row['config'])
+        bundle=row.get('productionBundle')
+        info=self.bundle_info(row['config'],bundle['sha256']) if bundle is not None else None
+        if bundle is not None and {key:info[key] for key in BUNDLE_FIELDS}!=bundle:
+            raise AssetError(409,'制作包与审核版本完整描述不一致')
+        declaration=self.frame(row['config'],row.get('frameDeclaration'),bundle_info=info)
+        if request['decision']=='approved' and declaration is None:
+            raise AssetError(409,'缺少精确原件的坐标声明，不能批准人工质量审核')
+        receipt={'schemaVersion':REVIEW_SCHEMA,'assetId':asset_id,'version':version,
+                 'contextSha256':review_context(row),'sourceSha256':row['config']['source']['sha256'],
+                 'bundleSha256':(bundle or {}).get('sha256'),
+                 **{key:copy.deepcopy(request[key]) for key in ('decision','checks','reference')},
+                 'reviewer':reviewer,'reviewedAt':_now(),'engineVerified':False,'productionAccepted':False}
+        receipt['sha256']=review_digest(receipt)
+        try: validate_quality_review(receipt,row)
+        except ValueError as exc: raise AssetError(409,str(exc)) from exc
+        candidate=copy.deepcopy(current)
+        selected=next(item for item in [candidate,*candidate['history']] if item['version']==version)
+        selected['qualityReview']=receipt
+        # The HTTP writer durably audits admission before publishing review.
+        # A failed audit cannot leave an approved record that a retry bypasses.
+        if before_save is not None: before_save(copy.deepcopy(receipt))
+        self._save(candidate,current)
+        return self.get(asset_id,version),True
+
+    def require_quality_review(self,row):
+        review=row.get('qualityReview')
+        if review is None: raise AssetError(409,'quality_review_missing：资产精确版本尚未通过人工质量审核')
+        try: validated=validate_quality_review(review,row)
+        except ValueError as exc: raise AssetError(409,str(exc)) from exc
+        if validated['decision']!='approved':
+            raise AssetError(409,'quality_review_rejected：资产精确版本人工质量审核未批准')
+        return validated
 
     def delete(self,asset_id,expected):
         current=self._latest(asset_id)
@@ -437,6 +510,22 @@ def create_actor_asset_router(registry,actor=None,audit=None):
                 operation=f'retire:{asset_id}@{text}'; result=registry.delete(asset_id,int(text) if text else None); committed=True
                 audit_write(who,'retire',asset_id,operation); return success(result)
             body=await json_body(request)
+            if action=='quality-review':
+                operation=f'quality-review:{asset_id}@{version}'
+                reviewer=who.get('id') if type(who) is dict else None
+                def admit_review(receipt):
+                    try:
+                        if audit is None: raise RuntimeError('审计服务未接入')
+                        detail=f"{operation};context={receipt['contextSha256']};receipt={receipt['sha256']};decision={receipt['decision']}"
+                        audit(who,'quality-review-admit',ASSET_RESOURCE_TYPE,asset_id,detail,required=True)
+                    except Exception as exc:
+                        raise AssetError(503,'人工质量审核准入审计未确认，资产审核未写入',operation=operation) from exc
+                result,changed=registry.review_quality(asset_id,version,body,reviewer,before_save=admit_review)
+                committed=changed
+                public=registry.public(registry.get(asset_id,version))
+                if not public['available'] or (public.get('productionBundle') is not None and not public['productionBundle']['available']):
+                    raise AssetError(502,'人工审核后原件或制作包读回未确认',unknown=changed,operation=operation)
+                return success({**public,'storageVerified':True})
             allowed={'asset','bundleSha256','frameDeclaration'} if action=='create' else {'asset','expectedVersion','bundleSha256','frameDeclaration'}
             if set(body)-allowed or 'asset' not in body or type(body['asset']) is not dict: raise AssetError(422,'资产请求字段无效')
             expected=body.get('expectedVersion')
@@ -484,6 +573,8 @@ def create_actor_asset_router(registry,actor=None,audit=None):
     async def update(request:Request,asset_id:str): return await execute(request,'update',asset_id)
     @router.delete('/{asset_id}')
     async def delete(request:Request,asset_id:str): return await execute(request,'delete',asset_id)
+    @router.post('/{asset_id}/versions/{version}/quality-review')
+    async def quality_review(request:Request,asset_id:str,version:int): return await execute(request,'quality-review',asset_id,version)
     @router.get('/{asset_id}/versions/{version}/files/{digest}')
     async def file(request:Request,asset_id:str,version:int,digest:str): return await execute(request,'file',asset_id,version,digest)
     @router.get('/{asset_id}/versions/{version}/bundles/{digest}')

@@ -11,6 +11,7 @@ import json
 import re
 import time
 import uuid
+import inspect
 
 from .engine_gateway import EngineGatewayError, validate_session
 from .braking_plugin_contract import validate_braking_registration
@@ -111,7 +112,7 @@ def same_gateway(expected, actual):
 
 
 async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
-                    bound=None, clock=time.time, transport_enabled=False):
+                    bound=None, clock=time.time, transport_enabled=False, resolve_authoring=None):
     """Produce candidate bindings; existing bindings never silently rebind.
 
     The caller can persist the returned deep copy on an explicitly created
@@ -151,9 +152,27 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
                   f"retained immutable {key} binding" if binding.get(key) else f"original Run has no {key} binding; create a new Run to bind one")
     algorithm = (binding.get("algorithm") or {}).get("snapshot")
     scene_snapshot = (binding.get("scene") or {}).get("snapshot") or {}
-    if (scene_snapshot.get("metadata") or {}).get("source") == "scene-editor-document/1":
-        check("authoring_execution", False,
-              "制作场景尚未通过受控导入和引擎回读，不得执行兼容投影代替完整编排")
+    authoring = (scene_snapshot.get("metadata") or {}).get("source") == "scene-editor-document/1"
+    if authoring:
+        from .authoring_execution import verify_plan, plan_hash
+        complete = False
+        try:
+            if bound is None:
+                if resolve_authoring is None:
+                    raise ValueError("制作场景权威闭包解析尚未接入")
+                resolved = resolve_authoring(binding["scene"])
+                binding["authoringPlan"] = await resolved if inspect.isawaitable(resolved) else resolved
+                binding["authoringPlanHash"] = plan_hash(binding["authoringPlan"])
+            plan = verify_plan(binding.get("authoringPlan"))
+            if (binding.get("authoringPlanHash") != plan_hash(plan)
+                    or plan["sceneSnapshotHash"] != binding["scene"]["snapshotHash"]
+                    or plan["scenarioVersionId"] != binding["scene"]["versionId"]):
+                raise ValueError("制作计划与冻结场景版本或摘要不一致")
+            complete = True
+            detail = "权威制作原文与精确闭包已冻结；尚未准备引擎"
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            detail = str(exc)
+        check("authoring_execution", complete, detail)
     contract = (algorithm or {}).get("contract") or {}
     contract_types = {"number", "string", "boolean", "object", "array", "integer"}
     valid_contract = isinstance(contract, dict) and all(isinstance(contract.get(side), dict) and bool(contract[side])
@@ -173,7 +192,37 @@ async def preflight(config, *, resolve_scene, resolve_algorithm, gateway,
         invalid_detail = "sensor REST requires the carla-gateway execution target"
     check("algorithm_contract", valid_contract, "declared input/output structure is valid; no live connection is implied" if valid_contract else invalid_detail)
     check("algorithm_runtime", False, "read-only preflight does not call the algorithm; a matching execution receipt verifies the bound plugin", gating=False)
-    if target == "carla-gateway":
+    if target == "carla-gateway" and authoring:
+        try:
+            from .authoring_execution import SUPPORT
+            candidate = await gateway.preparation_source()
+            current = {key: copy.deepcopy(candidate[key]) for key in ("gatewayId", "source", "sensors", "clock")}
+            current["observedAt"] = clock()
+            expected = binding.get("gateway") if bound is not None else config.get("expectedGateway")
+            matches = (expected is None and bound is None or type(expected) is dict and all(
+                expected.get(key) == current[key] for key in ("gatewayId", "source", "sensors")))
+            capabilities = candidate["capabilities"]
+            check("gateway_available", True, "已读取独立原生制作准备源，未冒充session.connected")
+            check("gateway_connected", candidate["worldConnected"], "原生世界连接已读回；不要求已有主车")
+            check("gateway_identity", bool(matches), "制作准备源与原冻结锚点一致" if matches else "制作准备源已变化")
+            check("gateway_clock", all(candidate["clock"].get(key) is not None for key in ("frame", "simulationTime")),
+                  "仅冻结原生准备时钟，未认证持续性能")
+            check("gateway_run_lifecycle", capabilities["runLifecycle"], "正式生命周期能力须由原生准备源报告")
+            support_key = "segmentedAuthoringSupport2" if (binding.get("authoringPlan") or {}).get("document", {}).get("road", {}).get("segments") else "support"
+            required_support = (binding.get("authoringPlan") or {}).get("support", SUPPORT)
+            check("authoring_prepare_capability", capabilities["authoringPreparation"] and capabilities.get(support_key) == required_support,
+                  "制作准备能力与精确支持域匹配；真READY仍需准备回执")
+            if bound is None and matches and candidate["worldConnected"]:
+                binding["gateway"] = current
+                binding["preparationSource"] = copy.deepcopy(candidate)
+            if external_sensor_control and valid_contract:
+                kinds = {row["kind"] for row in candidate["sensors"]}
+                requested = set(algorithm["params"]["sensors"])
+                check("gateway_algorithm_sensors", requested <= kinds,
+                      "仅准入已声明种类，原生传感器Actor与帧须由初始化回执证明")
+        except (EngineGatewayError, AttributeError, KeyError, TypeError, ValueError) as exc:
+            check("gateway_available", False, str(exc))
+    elif target == "carla-gateway":
         try:
             observed = await gateway.observe()
             session = validate_session(observed["session"])

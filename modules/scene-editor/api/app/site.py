@@ -9,6 +9,7 @@ back to a page, which keeps a missing resource or route an explicit 404.
 from __future__ import annotations
 
 import os
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import HTTPException, Request
@@ -42,7 +43,15 @@ async def static_site(request: Request):
 
 # Keep development API routing isolated. Unknown requests retain the API's
 # original status and methods, including 405 for a known POST-only route.
-app = Starlette(routes=[
+@asynccontextmanager
+async def lifespan(_app):
+    # Starlette mounts do not propagate a child application's lifespan.
+    # The production wrapper must own the same coordinator startup/shutdown.
+    async with api.router.lifespan_context(api):
+        yield
+
+
+app = Starlette(lifespan=lifespan, routes=[
     *(Route(path, static_site) for path in _SPA_PAGES),
     *(Route(f"/{root}/{{asset:path}}", static_site) for root in _STATIC_ROOTS),
     Mount("/", app=api),

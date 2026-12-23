@@ -28,3 +28,13 @@ modules/scene-editor/docs/evidence/** -text
 modules/scene-editor/web/public/models/source-catalog/**/LICENSE* -text whitespace=-trailing-space,-blank-at-eof
 modules/scene-editor/web/public/models/source-catalog/**/LOGO-LICENSE* -text whitespace=-trailing-space,-blank-at-eof
 modules/scene-editor/web/public/models/source-catalog/**/UPSTREAM-README* -text whitespace=-trailing-space,-blank-at-eof
+
+modules/scene-editor/api/app/authoring_run_contract.py text eol=lf
+services/platform-api/app/authoring_run_contract_v1.py text eol=lf
+services/simulation-service/application/runtime/authoring_schema_v1.py text eol=lf
+services/simulation-service/application/runtime/actor_asset_frames.py text eol=lf
+services/simulation-service/application/runtime/authoring_run_contract_v1.py text eol=lf
+services/simulation-service/application/runtime/authoring_road_material_binding.py text eol=lf
+modules/scene-editor/docs/evidence/** -text whitespace=cr-at-eol,-blank-at-eol,-blank-at-eof
+modules/scene-editor/contracts/xosc-1.0.xsd -text whitespace=cr-at-eol,-trailing-space
+modules/scene-editor/tools/esmini/LICENSE.md -text whitespace=-trailing-space

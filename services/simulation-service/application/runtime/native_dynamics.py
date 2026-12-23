@@ -631,6 +631,44 @@ class NativeDynamics:
             raise ExecutionNotApplied("dynamics_drift",
                                       "Vehicle dynamics drift or unavailable readback. Stop the Run") from error
 
+    def update_wheel_friction(self, ego, targets, guard):
+        """Change only tyre factors inside this original transaction, no tick.
+
+        The caller must confirm the new expected values after its one explicit
+        business step. Original controls/baselines and preparation receipts are
+        retained; this method never starts a second dynamics transaction.
+        """
+        self.friction_update_attempted = False
+        if (type(targets) is not list or len(targets) != 4
+                or any(not _is_number(value) or not 0 <= value <= 10 for value in targets)):
+            raise ExecutionNotApplied("authoring_mu_native_range", "逐轮等效目标超出原生0–10范围")
+        self.verify(ego)
+        if not self.attempted or self.original is None or not self._original_intact():
+            raise ExecutionNotApplied("dynamics_baseline_changed", "逐轮更新缺少原始事务恢复基线")
+        expected = deepcopy(self.expected)
+        if [wheel["position"] for wheel in expected.get("wheels", [])] != list(_POSITIONS):
+            raise ExecutionNotApplied("authoring_wheel_count", "逐轮更新需要完整四轮事务目标")
+        for wheel, target in zip(expected["wheels"], targets):
+            wheel["frictionMultiplier"] = float(target)
+        expected = validate_params(expected)
+        if _params_match(expected, self.expected):
+            return False
+        candidate = ego.get_physics_control()
+        if candidate is self.original or not _params_match(_extract(candidate, self.expected), self.expected):
+            raise ExecutionNotApplied("dynamics_drift", "逐轮更新前原生物理目标已漂移")
+        # Encode only the intended factor. All remaining native fields are
+        # copied from the current control, never reset from an old profile.
+        _encode(candidate, {"wheels": [{"position": position, "frictionMultiplier": float(target)}
+                                        for position, target in zip(_POSITIONS, targets)]})
+        if not self._original_intact() or not _params_match(_extract(candidate, expected), expected):
+            self._repair_original()
+            raise ExecutionNotApplied("dynamics_encoding_failed", "独立候选无法保留原始恢复基线及其余物理参数")
+        guard()
+        self.friction_update_attempted = True
+        ego.apply_physics_control(candidate)
+        self.expected = expected
+        return True
+
     def restore(self, ego, guard, advance, *, rollback=False):
         if not rollback:
             self.frames.clear()

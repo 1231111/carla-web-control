@@ -1,0 +1,803 @@
+"""Platform-owned immutable authoring execution closure and receipt checks.
+
+Consumes published wire contracts and the platform's sole asset/source stores.
+No editor source import, CARLA client, second scene store or inferred model
+approval is allowed here. A source GLB and a blueprint name are insufficient:
+the exact asset version must carry server-owned engine binding evidence.
+"""
+from __future__ import annotations
+
+from copy import deepcopy
+from hashlib import sha256
+import json
+import math
+import re
+import uuid
+import xml.etree.ElementTree as ET
+
+from .authoring_document_v1 import read_document, canonical_sha256
+from .authoring_schema_v1 import ActorAsset, AUTHORING_SOURCE
+from .actor_asset_frames import validate_frame as validate_asset_frame
+from .actor_assets import resolve_vehicle_dynamics, AssetError
+from .actor_asset_reviews import validate_engine_binding
+from .dynamics_contract import validate_profile
+from .authoring_run_contract_v1 import (ENGINE_PLAN_SCHEMA as SCHEMA, MAX_PLAN_BYTES,
+    AUTHORING_SUPPORT as SUPPORT, AUTHORING_TOLERANCES as TOLERANCES,
+    SEGMENTED_AUTHORING_SUPPORT, canonical_plan as canonical, plan_hash, validate_authoring_plan)
+from .authoring_road_material_binding import build_road_material_index
+
+MAX_ROAD_BYTES = 2 * 1024 * 1024
+SHA = re.compile(r"^[0-9a-f]{64}$")
+
+
+def is_authoring(snapshot):
+    return isinstance(snapshot, dict) and (snapshot.get("metadata") or {}).get("source") == AUTHORING_SOURCE
+
+
+def _require(value, message):
+    if not value:
+        raise ValueError(message)
+
+
+def _engine_binding(value, config):
+    return validate_engine_binding(value, config)
+
+
+def _support(document):
+    _require(document.road.source == "opendrive", "authoring_support：正式制作运行需要权威OpenDRIVE原件")
+    environment = document.environment.model_dump(mode="json", exclude_none=True)
+    _require(type(environment.get("nativeWeather")) is dict,
+             "native_weather_missing：缺少有来源的CARLA原生天气参数，不能将OSC参数冒充生效")
+    for actor in document.actors:
+        _require(actor.kind in SUPPORT["actorKinds"], f"authoring_support：对象{actor.id}的种类未接入")
+        for index, behavior in enumerate(actor.behaviors):
+            _require(behavior.action in SUPPORT["actions"] and behavior.targetId is None
+                     and behavior.trigger.type in SUPPORT["triggers"],
+                     f"authoring_support：对象{actor.id}动作{index + 1}未接入，禁止忽略")
+
+
+def freeze_authoring_plan(scene, registry, source_files, resources):
+    snapshot = scene.get("snapshot")
+    if not is_authoring(snapshot):
+        return None
+    _require(scene.get("versionId") and scene.get("scenarioId") == snapshot.get("sceneId")
+             and scene.get("snapshotHash") == plan_hash(snapshot), "authoring_version：需要一致的不可变场景版本和原件摘要")
+    document = read_document(snapshot)
+    _support(document)
+    try:
+        registry.validate_scene(snapshot, require_frame=True, verify_files=True)
+    except AssetError as exc:
+        raise ValueError(str(exc)) from exc
+    doc = document.model_dump(mode="json", exclude_none=True)
+    road = doc["road"]
+    raw = source_files.open_drive_for_load(road["sourceFileId"])
+    _require(type(raw) is bytes and 0 < len(raw) <= MAX_ROAD_BYTES
+             and sha256(raw).hexdigest() == road["fileSha256"], "authoring_road：道路原件缺失、超限或摘要不符")
+    assets, dynamics, bindings, seen, seen_dyn = [], [], [], {}, {}
+    for actor in document.actors:
+        key = (actor.assetId, actor.assetVersion)
+        if key not in seen:
+            row = registry.get(*key)
+            config = ActorAsset.model_validate(row["config"]).model_dump(mode="json", exclude_none=True)
+            _require(row["status"] == "active" and config["assetId"] == actor.assetId
+                     and config["version"] == actor.assetVersion and config["kind"] == actor.kind
+                     and config["blueprintId"] == actor.blueprintId, "authoring_asset：资产精确版本、种类或蓝图不符")
+            # Human quality and native engine approval are independent gates.
+            # The plan's established native binding wire format stays frozen.
+            try:
+                registry.require_quality_review(row)
+            except AssetError as exc:
+                raise ValueError(str(exc)) from exc
+            binding = _engine_binding(row.get("engineAssetBinding"), config)
+            original = registry.files.read(config["source"]["sha256"])
+            _require(sha256(original).hexdigest() == config["source"]["sha256"], "authoring_asset：资产原件摘要不符")
+            frame = validate_asset_frame(row.get("frameDeclaration"), config["source"]["sha256"])
+            asset = {"assetId": actor.assetId, "version": actor.assetVersion, "config": config,
+                     "assetSha256": canonical_sha256(config), "sourceSha256": config["source"]["sha256"],
+                     "frameDeclaration": frame, "engineAssetBinding": binding}
+            if row.get("productionBundle") is not None:
+                asset["productionBundle"] = registry.bundle(config, row["productionBundle"]["sha256"])
+            seen[key] = asset
+            assets.append(asset)
+        config = seen[key]["config"]
+        _require(config["kind"] == actor.kind and config["blueprintId"] == actor.blueprintId,
+                 "authoring_asset：同版本资产不能绑定不同蓝图")
+        reference = actor.dynamicsProfile.model_dump(mode="json") if actor.dynamicsProfile else None
+        _require(actor.kind != "vehicle" or reference is not None,
+                 f"missing_dynamics_profile：车辆{actor.id}正式运行必须引用精确动力学档案")
+        _require(config.get("dynamicsProfile") == reference, "authoring_dynamics：资产与实例动力学精确引用不一致")
+        actor_binding = {"actorId": actor.id, "assetId": actor.assetId, "assetVersion": actor.assetVersion}
+        if reference:
+            actor_binding["dynamicsRef"] = deepcopy(reference)
+            dyn_key = (reference["resourceId"], reference["resourceVersion"])
+            if dyn_key not in seen_dyn:
+                digest = resolve_vehicle_dynamics(resources, reference, actor.blueprintId)
+                resource = resources[reference["resourceId"]]
+                matches = [entry for entry in [resource, *resource.get("history", [])]
+                           if type(entry.get("version")) is int and entry["version"] == reference["resourceVersion"]]
+                _require(len(matches) == 1, "authoring_dynamics：动力学历史缺失或重复")
+                config_value = deepcopy(matches[0]["config"])
+                validate_profile(config_value, enforce_capability=True)
+                row = {"resourceId": reference["resourceId"], "resourceVersion": reference["resourceVersion"],
+                       "configSha256": digest, "config": config_value}
+                dynamics.append(row)
+                seen_dyn[dyn_key] = row
+        bindings.append(actor_binding)
+    result = {"schemaVersion": SCHEMA, "scenarioId": scene["scenarioId"], "scenarioVersionId": scene["versionId"],
+              "sceneSnapshotHash": scene["snapshotHash"], "documentSha256": canonical_sha256(doc), "document": doc,
+              "road": {**{key: deepcopy(road[key]) for key in ("source", "sourceFileId", "fileSha256", "roadMu")},
+                       "segments": deepcopy(road.get("segments", [])), "bytes": len(raw),
+                       "semanticSha256": road_semantic_hash(raw)}, "assets": assets, "dynamics": dynamics,
+              "actorBindings": bindings, "support": deepcopy(SEGMENTED_AUTHORING_SUPPORT if road.get("segments") else SUPPORT), "productionAccepted": False}
+    if road.get("segments"):
+        result["roadMaterialIndex"] = build_road_material_index(raw, road)
+    verify_plan(result)
+    return result
+
+
+def verify_plan(plan):
+    # Mechanically published by the editor-owned pure wire contract. The
+    # platform never imports the editor's working source directory.
+    return validate_authoring_plan(plan)
+
+
+def verify_frozen_plan(scene, plan, registry, source_files, resources):
+    verify_plan(plan)
+    current = freeze_authoring_plan(scene, registry, source_files, resources)
+    _require(current == plan, "authoring_plan：冻结场景或精确资产历史已变化，禁止替换后执行")
+    return plan
+
+
+def load_road(plan, source_files):
+    raw = source_files.open_drive_for_load(plan["road"]["sourceFileId"])
+    _require(len(raw) == plan["road"]["bytes"] and sha256(raw).hexdigest() == plan["road"]["fileSha256"]
+             and road_semantic_hash(raw) == plan["road"]["semanticSha256"],
+             "authoring_road：冻结道路原件已变化")
+    return raw
+
+
+def road_semantic_hash(raw):
+    _require(type(raw) is bytes and 0 < len(raw) <= MAX_ROAD_BYTES, "authoring_road：原件无效或超限")
+    text = raw.decode("utf-8-sig")
+    _require(not re.search(r"<!\s*(?:DOCTYPE|ENTITY)\b", text, re.I), "authoring_road：禁止DTD或实体")
+    return sha256(ET.canonicalize(text, strip_text=True).encode("utf-8")).hexdigest()
+
+
+def identity(value, *, allow_missing_ego=False):
+    _require(type(value) is dict and set(value) == {"gatewayId", "source", "sensors"}, "authoring_identity：原生身份字段不完整")
+    try:
+        _require(type(value["gatewayId"]) is str and str(uuid.UUID(value["gatewayId"])) == value["gatewayId"], "authoring_identity：网关编号无效")
+    except (ValueError, TypeError, AttributeError) as exc:
+        raise ValueError("authoring_identity：网关编号无效") from exc
+    source = value["source"]
+    _require(type(source) is dict and set(source) == {"worldId", "egoId", "cameraId"}
+             and type(source["worldId"]) is str and re.fullmatch(r"(?:0|[1-9][0-9]{0,19})", source["worldId"])
+             and int(source["worldId"]) <= 2**64 - 1, "authoring_identity：世界编号无效")
+    for key in ("egoId", "cameraId"):
+        number = source[key]
+        nullable = key == "cameraId" or allow_missing_ego
+        _require(number is None and nullable or type(number) is int and 0 <= number < 2**53, "authoring_identity：Actor编号无效")
+    _require(type(value["sensors"]) is list and len(value["sensors"]) <= 32, "authoring_identity：传感器目录无效")
+    seen = set()
+    for row in value["sensors"]:
+        _require(type(row) is dict and set(row) == {"kind", "sensorId", "parentId", "generation"}
+                 and type(row["kind"]) is str and row["kind"] and row["kind"] not in seen, "authoring_identity：传感器身份缺失或重复")
+        seen.add(row["kind"])
+        for key in ("sensorId", "parentId", "generation"):
+            _require(row[key] is None or type(row[key]) is int and 0 <= row[key] < 2**53, "authoring_identity：传感器编号无效")
+        if row["sensorId"] is not None:
+            _require(row["parentId"] == source["egoId"] and row["generation"] is not None, "authoring_identity：传感器父实体或代次不符")
+            if row["kind"] == "camera":
+                _require(row["sensorId"] == source["cameraId"], "authoring_identity：相机身份不符")
+    if source["egoId"] is None:
+        _require(source["cameraId"] is None and all(row["sensorId"] is None for row in value["sensors"]),
+                 "authoring_identity：无主车的世界不能声明挂载传感器")
+    if source["cameraId"] is not None:
+        _require(any(row["kind"] == "camera" and row["sensorId"] == source["cameraId"] for row in value["sensors"]),
+                 "authoring_identity：来源相机缺少完整传感器归属")
+    return deepcopy(value)
+
+
+def validate_handoffs(rows, flat, command, final, *, partial=False):
+    stages = ["streams-retired", "world-loaded", "ego-created", "sensors-created"]
+    fields = {"stage", "commandId", "leaseId", "fence", "runRecordId", "runId", "planHash", "commandFingerprint",
+              "originBindingHash", "before", "after", "sha256"}
+    _require(type(rows) is list and (0 <= len(rows) <= len(stages) if partial else len(rows) == len(stages)), "authoring_handoff：缺少完整四阶段交接")
+    previous = identity({key: deepcopy(flat[key]) for key in ("gatewayId", "source", "sensors")}, allow_missing_ego=True)
+    for stage, row in zip(stages, rows):
+        _require(type(row) is dict and set(row) == fields and row["stage"] == stage,
+                 "authoring_handoff：阶段次序或字段不符")
+        expected = {"commandId": command["commandId"], "leaseId": command["leaseId"], "fence": command["fence"],
+                    "runRecordId": flat["runRecordId"], "runId": flat["runId"], "planHash": flat["authoringPlanHash"],
+                    "commandFingerprint": plan_hash(command), "originBindingHash": plan_hash(flat)}
+        _require(all(type(row[key]) is type(item) and row[key] == item for key, item in expected.items())
+                 and row["sha256"] == plan_hash({key: value for key, value in row.items() if key != "sha256"})
+                 and row["before"] == previous, "authoring_handoff：命令/租约/摘要或连续身份不符")
+        previous = identity(row["after"], allow_missing_ego=True)
+        _require(previous["gatewayId"] == flat["gatewayId"], "authoring_handoff：交接不得更换网关")
+        before, after = row["before"]["source"], previous["source"]
+        same_world = before["worldId"] == after["worldId"]
+        if stage == "streams-retired":
+            _require(same_world and before["egoId"] == after["egoId"], "authoring_handoff：退役订阅不得更换世界或主车")
+        elif stage == "world-loaded":
+            _require(not same_world and after["egoId"] is None and after["cameraId"] is None
+                     and all(sensor["sensorId"] is None for sensor in previous["sensors"]), "authoring_handoff：新世界必须为空")
+        elif stage == "ego-created":
+            _require(same_world and before["egoId"] is None and after["egoId"] is not None, "authoring_handoff：主车必须在已交接世界生成")
+        else:
+            _require(same_world and before["egoId"] == after["egoId"] and after["egoId"] is not None,
+                     "authoring_handoff：传感器不得换绑主车")
+    _require(previous == identity(final, allow_missing_ego=partial), "authoring_handoff：最终原生身份与准备回读不符")
+    return deepcopy(rows)
+
+
+def active_identity(record):
+    binding = record["executionBinding"]
+    if binding.get("authoringPlan") is None:
+        return deepcopy(binding["gateway"])
+    state = record.get("gatewayExecution") or {}
+    preparation = state.get("authoringPreparation")
+    if preparation is None and state.get("authoringAbortEvidence") is not None:
+        before = validate_abort_evidence(binding["authoringPlan"], state["authoringAbortEvidence"],
+                                         record_id=record["id"], run_id=record["pendingRunId"])
+        if state.get("authoringCleanup") is None:
+            return before
+        final = validate_abort_cleanup(binding["authoringPlan"], state["authoringAbortEvidence"], state["authoringCleanup"],
+                                       state.get("authoringStopCommand"), state.get("cleanupHandoff"))
+        _require(final == state.get("runtimeIdentity"), "authoring_identity：部分准备清理交接不符")
+        return final
+    command = state.get("authoringInitializationCommand")
+    _require(type(command) is dict and type(preparation) is dict
+             and preparation.get("planSha256") == binding["authoringPlanHash"],
+             "authoring_identity：尚无可信准备回执证明身份交接")
+    _require(command["binding"].get("algorithmVersionId") == binding["algorithm"]["reference"]
+             and command["binding"].get("algorithmSnapshotHash") == binding["algorithm"]["snapshotHash"],
+             "authoring_identity：初始化算法与冻结运行绑定不符")
+    verify_identity_evidence(binding["authoringPlan"], preparation["runtimeIdentity"], {
+        "originGateway": {key: deepcopy(binding["gateway"][key]) for key in ("gatewayId", "source", "sensors")},
+        "authoringPlanHash": binding["authoringPlanHash"],
+        "authoringInitializationCommand": command, "authoringPreparation": preparation,
+        "sourceHandoffs": state.get("sourceHandoffs")}, record_id=record["id"], run_id=record["pendingRunId"])
+    if state.get("authoringCleanup") is not None:
+        validate_cleanup(binding["authoringPlan"], preparation, state["authoringCleanup"])
+        final = validate_cleanup_handoff(state.get("cleanupHandoff"), command["binding"],
+            state.get("authoringStopCommand"), preparation["runtimeIdentity"])
+    else:
+        final = preparation["runtimeIdentity"]
+    _require(final == state.get("runtimeIdentity"), "authoring_identity：当前身份缺少已核验交接证明")
+    return identity(final, allow_missing_ego=state.get("authoringCleanup") is not None)
+
+
+def _finite(value):
+    return type(value) in (int, float) and math.isfinite(value) and abs(value) < 2**53
+
+
+def validate_preparation(plan, flat, command, value, handoffs):
+    _validate_initialization_command(plan, flat, command)
+    fields = {"schemaVersion", "planSha256", "sourceSnapshotHash", "documentSha256", "admittedIdentity",
+              "runtimeIdentity", "world", "actors", "environment", "roadMu", "frame", "simulationTime",
+              "checks", "cleanupPolicy", "productionAccepted", "transaction"}
+    segmented = bool(plan["document"]["road"].get("segments"))
+    if segmented:
+        fields.add("roadGripFrame")
+    _require(type(value) is dict and set(value) == fields and value["schemaVersion"] == "aw-hil.authoring-preparation/1"
+             and value["productionAccepted"] is False and value["planSha256"] == plan_hash(plan)
+             and value["sourceSnapshotHash"] == plan["sceneSnapshotHash"]
+             and value["documentSha256"] == plan["documentSha256"], "authoring_preparation：准备回执字段或冻结计划摘要不符")
+    original = {key: deepcopy(flat[key]) for key in ("gatewayId", "source", "sensors")}
+    _require(value["admittedIdentity"] == original, "authoring_preparation：原始租约锚点被替换")
+    final = identity(value["runtimeIdentity"])
+    validate_handoffs(handoffs, flat, command, final)
+    _require(type(value["world"]) is dict and set(value["world"]) == {"worldId", "opendriveSha256", "nativeReadback"}
+             and value["world"]["worldId"] == final["source"]["worldId"]
+             and type(value["world"]["opendriveSha256"]) is str and SHA.fullmatch(value["world"]["opendriveSha256"]), "authoring_preparation：原生世界或道路摘要不符")
+    native_road = value["world"]["nativeReadback"]
+    _require(type(native_road) is dict and set(native_road) == {"opendriveSha256", "semanticSha256", "inputSemanticSha256", "mapName"}
+             and type(native_road["opendriveSha256"]) is str and SHA.fullmatch(native_road["opendriveSha256"])
+             and native_road["opendriveSha256"] == value["world"]["opendriveSha256"]
+             and native_road["semanticSha256"] == native_road["inputSemanticSha256"] == plan["road"]["semanticSha256"]
+             and type(native_road["mapName"]) is str and 0 < len(native_road["mapName"]) <= 256,
+             "authoring_preparation：原生道路语义与权威原件不符")
+    _require(type(value["frame"]) is int and 0 <= value["frame"] < 2**53
+             and _finite(value["simulationTime"]) and value["simulationTime"] >= 0, "authoring_preparation：原生准备时钟无效")
+    expected_actors = plan["document"]["actors"]
+    _require(type(value["actors"]) is list and len(value["actors"]) == len(expected_actors), "authoring_preparation：原生对象清单数量不符")
+    assets = {(row["assetId"], row["version"]): row for row in plan["assets"]}
+    profiles = {(row["resourceId"], row["resourceVersion"]): row for row in plan["dynamics"]}
+    actual_actors = {row.get("instanceId"): row for row in value["actors"] if type(row) is dict}
+    _require(set(actual_actors) == {row["id"] for row in expected_actors}, "authoring_preparation：对象实例身份缺失或重复")
+    ids = set()
+    for actor in expected_actors:
+        actual = actual_actors[actor["id"]]
+        required = {"instanceId", "assetId", "assetVersion", "blueprintId", "nativeActorId", "poseENU", "currentPoseENU",
+                    "speedMps", "assetSourceSha256", "frameDeclarationSha256"}
+        _require(type(actual) is dict and required <= actual.keys() and not actual.keys() - required - {"dynamicsReceipt"},
+                 "authoring_preparation：对象原生回读字段不完整")
+        asset = assets[(actor["assetId"], actor["assetVersion"])]
+        _require(actual["instanceId"] == actor["id"] and actual["assetId"] == actor["assetId"]
+                 and type(actual["assetVersion"]) is int and actual["assetVersion"] == actor["assetVersion"]
+                 and actual["blueprintId"] == actor["blueprintId"]
+                 and actual["assetSourceSha256"] == asset["sourceSha256"]
+                 and actual["frameDeclarationSha256"] == plan_hash(asset["frameDeclaration"]), "authoring_preparation：对象资产原件/版本/蓝图或坐标证据不符")
+        native_id = actual["nativeActorId"]
+        _require(type(native_id) is int and 0 < native_id < 2**53 and native_id not in ids, "authoring_preparation：原生对象编号无效或重复")
+        ids.add(native_id)
+        if actor["role"] == "ego":
+            _require(native_id == final["source"]["egoId"], "authoring_preparation：主车编号与最终会话不符")
+        for key in ("poseENU", "currentPoseENU"):
+            _require(type(actual[key]) is dict and set(actual[key]) == {"x", "y", "z", "yawDeg"}
+                     and all(_finite(item) for item in actual[key].values()), "authoring_preparation：位姿回读不是有限ENU坐标")
+        pose, target = actual["poseENU"], actor["pose"]
+        _require(all(abs(pose[key] - target[key]) <= TOLERANCES["positionM"] for key in ("x", "y", "z"))
+                 and abs((pose["yawDeg"] - target["yawDeg"] + 180) % 360 - 180) <= TOLERANCES["yawDeg"],
+                 "authoring_preparation：初始放置位姿超出容差")
+        _require(_finite(actual["speedMps"]) and abs(actual["speedMps"] - actor["speedMps"]) <= TOLERANCES["initialSpeedMps"],
+                 "authoring_preparation：初始速度回读超出容差")
+        reference = actor.get("dynamicsProfile")
+        if reference is not None:
+            profile = profiles[(reference["resourceId"], reference["resourceVersion"])]
+            receipt = actual.get("dynamicsReceipt")
+            _require(type(receipt) is dict and receipt.get("resourceId") == profile["resourceId"]
+                     and receipt.get("resourceVersion") == profile["resourceVersion"]
+                     and receipt.get("resourceSha256") == profile["configSha256"]
+                     and receipt.get("blueprintId") == actor["blueprintId"] and receipt.get("state") == "applied",
+                     "authoring_preparation：动力学精确档案回读不符")
+    weather = value["environment"]
+    requested = plan["document"]["environment"]["nativeWeather"]["parameters"]
+    _require(type(weather) is dict and set(weather) == {"requestedHash", "readbackHash", "parameters"}
+             and weather["requestedHash"] == plan_hash(requested) and type(weather["parameters"]) is dict
+             and set(weather["parameters"]) == set(requested) and weather["readbackHash"] == plan_hash(weather["parameters"])
+             and all(_finite(weather["parameters"][key]) and abs(weather["parameters"][key] - expected) <= TOLERANCES["weather"]
+                     for key, expected in requested.items()), "authoring_preparation：天气原生回读或摘要不符")
+    mu = value["roadMu"]
+    _require(type(mu) is dict and set(mu) == {"method", "requestedMu", "actors"}
+             and mu["method"] == "equivalent-tire-friction" and mu["requestedMu"] == plan["road"]["roadMu"]
+             and type(mu["actors"]) is list, "authoring_preparation：路面μ等效方法或目标不符")
+    vehicle_specs = [actor for actor in expected_actors if actor["kind"] == "vehicle"]
+    _require(len(mu["actors"]) == len(vehicle_specs), "authoring_preparation：路面μ逐车证据不完整")
+    mu_actors = {row.get("instanceId"): row for row in mu["actors"] if type(row) is dict}
+    _require(set(mu_actors) == {row["id"] for row in vehicle_specs}, "authoring_preparation：路面μ实例身份缺失或重复")
+    if segmented:
+        validate_road_grip_frame(plan, value, value.get("roadGripFrame"), phase="preparation", frame=value["frame"], seconds=value["simulationTime"])
+        _require(value["transaction"].get("roadGripFrame") == value["roadGripFrame"], "authoring_preparation：原生分段等效原件与外层证明不符")
+    for actor in vehicle_specs:
+        row = mu_actors[actor["id"]]
+        _require(type(row) is dict and set(row) == {"instanceId", "nativeActorId", "baselineFriction", "targetFriction", "readbackFriction"}
+                 and row["instanceId"] == actor["id"]
+                 and row["nativeActorId"] == next(item["nativeActorId"] for item in value["actors"] if item["instanceId"] == actor["id"]),
+                 "authoring_preparation：路面μ对象身份不符")
+        for key in ("baselineFriction", "targetFriction", "readbackFriction"):
+            _require(type(row[key]) is list and len(row[key]) == 4 and all(_finite(number) and 0 <= number <= 10 for number in row[key]),
+                     "authoring_preparation：路面μ四轮证据无效")
+        config = profiles[(actor["dynamicsProfile"]["resourceId"], actor["dynamicsProfile"]["resourceVersion"])]["config"]
+        profile = validate_profile(config)
+        params = profile.get("params", {})
+        supplied = {wheel["position"]: wheel for wheel in params.get("wheels", [])}
+        for index, position in enumerate(("FL", "FR", "RL", "RR")):
+            base = supplied.get(position, {}).get("frictionMultiplier", row["baselineFriction"][index])
+            selected_mu = (_grip_actor(value["roadGripFrame"], actor["id"])["wheels"][index]["requestedMu"]
+                           if segmented else plan["road"]["roadMu"])
+            expected = base * selected_mu / .8
+            _require(math.isclose(row["targetFriction"][index], expected, rel_tol=1e-6)
+                     and math.isclose(row["readbackFriction"][index], expected, rel_tol=1e-6),
+                     "authoring_preparation：路面μ等效目标或原生回读不符")
+        receipt = actual_actors[actor["id"]]["dynamicsReceipt"]
+        derived = _derived_dynamics(plan, actor, row, receipt, grip=value.get("roadGripFrame"))
+        from .dynamics_evidence import validate_receipt
+        validate_receipt(derived, receipt.get("beforeMassKg"), receipt, "applied")
+        _require(receipt["preparationFrames"][-1]["frame"] < value["frame"]
+                 and receipt["preparationFrames"][-1]["simulationTime"] < value["simulationTime"],
+                 "authoring_preparation：动力学准备帧未在业务准备帧之前完成")
+    checks = value["checks"]
+    expected_checks = [("world", plan["road"]["semanticSha256"], native_road["semanticSha256"]),
+        ("actors", len(expected_actors), len(value["actors"])), ("environment", requested, weather["parameters"]),
+        ("roadMu", [row["targetFriction"] for row in mu["actors"]], [row["readbackFriction"] for row in mu["actors"]])]
+    _require(type(checks) is list and len(checks) == len(expected_checks)
+             and all(type(check) is dict and set(check) == {"field", "passed", "expected", "actual"}
+                and check == {"field": field, "passed": True, "expected": expected, "actual": actual}
+                for check, (field, expected, actual) in zip(checks, expected_checks))
+             and value["cleanupPolicy"] == "owned-actors-and-restore-native/v1" and type(value["transaction"]) is dict,
+             "authoring_preparation：原生检查或所有权清理策略未确认")
+    raw = value["transaction"]
+    _require(raw.get("schemaVersion") == "aw-hil.authoring-preparation/1" and raw.get("planHash") == plan_hash(plan)
+             and raw.get("frame") == value["frame"] and raw.get("simulationTime") == value["simulationTime"]
+             and raw.get("weather") == weather["parameters"] and raw.get("readbackTolerances") == TOLERANCES
+             and raw.get("productionAccepted") is False and raw.get("engineVerified") is False
+             and raw.get("visualAssetEquivalenceVerified") is False
+             and raw.get("dynamicsReceipts") == {aid: row["dynamicsReceipt"] for aid, row in actual_actors.items() if "dynamicsReceipt" in row},
+             "authoring_preparation：原生事务原件与对外回读或真实性标识不符")
+    # Cross-check the retained native rows; this view is only a validator input,
+    # and never becomes a replacement native receipt or persisted frame.
+    validate_frame(plan, value, {"frame": raw["frame"], "simulationTime": raw["simulationTime"], "step": 0,
+        "actors": raw.get("actors"), "triggeredActions": [], "productionAccepted": False,
+        **({"roadGripFrame": raw.get("roadGripFrame")} if segmented else {})},
+        frame=value["frame"], seconds=value["simulationTime"], step=0)
+    placements = raw.get("placementReadback")
+    native_rows = {row["actorId"]: row for row in raw["actors"]}
+    _require(type(placements) is dict and set(placements) == set(actual_actors), "authoring_preparation：缺少原生初始放置原件")
+    for aid, actor in actual_actors.items():
+        spawn = placements[aid].get("observedCarlaPose") if type(placements[aid]) is dict else None
+        _require(type(spawn) is dict and all(_finite(spawn.get(key)) for key in ("x", "y", "z", "yaw"))
+                 and actor["poseENU"] == {"x": spawn["x"], "y": -spawn["y"], "z": spawn["z"], "yawDeg": -spawn["yaw"]}
+                 and actor["currentPoseENU"] == {"x": native_rows[aid]["x"], "y": -native_rows[aid]["y"],
+                                               "z": native_rows[aid]["z"], "yawDeg": -native_rows[aid]["yawDeg"]}
+                 and actor["speedMps"] == native_rows[aid]["speedMps"], "authoring_preparation：原生CARLA原件与ENU投影不符")
+    return deepcopy(value)
+
+
+def _derived_dynamics(plan, actor, mu, receipt, *, grip=None):
+    reference = actor["dynamicsProfile"]
+    profile = next(row for row in plan["dynamics"]
+        if (row["resourceId"], row["resourceVersion"]) == (reference["resourceId"], reference["resourceVersion"]))
+    config = deepcopy(profile["config"])
+    _require(config["nativePhysics"]["schemaVersion"] == "aw-hil.native-dynamics/2", "authoring_dynamics：μ等效需要native-dynamics/2")
+    params = config["nativePhysics"]["params"]
+    supplied = {wheel["position"]: wheel for wheel in params.get("wheels", [])}
+    native_before = {wheel["position"]: wheel for wheel in (receipt.get("beforeParams") or {}).get("wheels", [])}
+    combined = []
+    for index, position in enumerate(("FL", "FR", "RL", "RR")):
+        entry = deepcopy(supplied.get(position, {"position": position}))
+        base = entry.get("frictionMultiplier", native_before.get(position, {}).get("frictionMultiplier"))
+        _require(_finite(base) and 0 <= base <= 10 and math.isclose(base, mu["baselineFriction"][index], rel_tol=1e-6, abs_tol=1e-9),
+                 "authoring_dynamics：μ基线未绑定精确档案或原生动力学基线")
+        selected_mu = _grip_actor(grip, actor["id"])["wheels"][index]["requestedMu"] if grip is not None else plan["road"]["roadMu"]
+        entry["frictionMultiplier"] = base * selected_mu / .8
+        combined.append(entry)
+    params["wheels"] = combined
+    # Verification-only expectation. The actual resource and its source SHA
+    # remain immutable; uniform road grip is a separately declared derivation.
+    return {"kind": "vehicle", "id": profile["resourceId"], "version": profile["resourceVersion"],
+            "sha256": profile["configSha256"], "value": config}
+
+
+def validate_cleanup(plan, preparation, value):
+    fields = {"schemaVersion", "planSha256", "actors", "environmentRestored", "dynamicsRestored", "inputsReleased", "cleanupConfirmed", "productionAccepted",
+              "transaction", "sensorIdsRemoved", "settingsRestored", "inputReleasePolicy"}
+    _require(type(value) is dict and set(value) == fields and value["schemaVersion"] == "aw-hil.authoring-cleanup/1"
+             and value["planSha256"] == plan_hash(plan) and value["productionAccepted"] is False
+             and all(value[key] is True for key in ("environmentRestored", "dynamicsRestored", "cleanupConfirmed", "settingsRestored"))
+             and value["inputsReleased"] is False and value["inputReleasePolicy"] == "same-lease-release",
+             "authoring_cleanup：原生恢复、输入释放或清理未确认")
+    _require(type(value["actors"]) is list and len(value["actors"]) == len(preparation["actors"]), "authoring_cleanup：清理对象数量不符")
+    actors = {row.get("instanceId"): row for row in value["actors"] if type(row) is dict}
+    _require(set(actors) == {row["instanceId"] for row in preparation["actors"]}, "authoring_cleanup：清理实例身份缺失或重复")
+    raw = value["transaction"]
+    _require(type(raw) is dict and raw.get("restored") is True and raw.get("weatherRestored") is True
+             and raw.get("unknownNativeWrite") is False and raw.get("brakeConfirmed") is True and raw.get("errors") == [],
+             "authoring_cleanup：真实事务未完成原生恢复")
+    checks = raw.get("allCustodyCleanupChecks")
+    _require(type(checks) is list and len(checks) >= 2 and all(type(row) is dict
+             and set(row) == {"frame", "inSnapshot", "liveActors", "inWorldRegistry"}
+             and row["inSnapshot"] == [] and row["liveActors"] == [] and row["inWorldRegistry"] == []
+             for row in checks[-2:]), "authoring_cleanup：真实清理事务缺少连续无残留证明")
+    for previous in preparation["actors"]:
+        actual = actors[previous["instanceId"]]
+        _require(type(actual) is dict and set(actual) == {"instanceId", "nativeActorId", "destroyed", "absentFrames"}
+                 and actual["instanceId"] == previous["instanceId"] and type(actual["nativeActorId"]) is int
+                 and actual["nativeActorId"] == previous["nativeActorId"] and actual["destroyed"] is True,
+                 "authoring_cleanup：原生销毁身份或结果不符")
+        frames = actual["absentFrames"]
+        _require(type(frames) is list and len(frames) == 2 and all(type(frame) is int and frame >= preparation["frame"] for frame in frames)
+                 and frames[1] == frames[0] + 1 and frames == [row["frame"] for row in checks[-2:]]
+                 and actual["nativeActorId"] in raw.get("destroyedActorIds", []), "authoring_cleanup：缺少连续两帧无残留回读")
+        if "dynamicsReceipt" in previous:
+            actor = next(row for row in plan["document"]["actors"] if row["id"] == previous["instanceId"])
+            mu = next(row for row in preparation["roadMu"]["actors"] if row["instanceId"] == previous["instanceId"])
+            receipt = deepcopy((raw.get("dynamicsRestored") or {}).get(previous["instanceId"]))
+            _require(type(receipt) is dict and receipt.pop("fullPhysicsReadbackMatched", None) is True,
+                     "authoring_cleanup：完整原生物理恢复回读未确认")
+            from .dynamics_evidence import validate_receipt
+            validate_receipt(_derived_dynamics(plan, actor, mu, previous["dynamicsReceipt"], grip=preparation.get("roadGripFrame")),
+                previous["dynamicsReceipt"]["beforeMassKg"], receipt, "restored", applied=previous["dynamicsReceipt"])
+    expected_sensors = {row["sensorId"] for row in preparation["runtimeIdentity"]["sensors"] if row["sensorId"] is not None}
+    sensors = value["sensorIdsRemoved"]
+    _require(type(sensors) is list and len(sensors) == len(set(sensors)) and expected_sensors <= set(sensors)
+             and all(type(number) is int and 0 < number < 2**53 for number in sensors), "authoring_cleanup：传感器归属清理未确认")
+    _validate_custody(plan, value, require_all=True, identity_before=preparation["runtimeIdentity"])
+    return deepcopy(value)
+
+
+def validate_cleanup_handoff(value, flat, command, before):
+    fields = {"stage", "commandId", "leaseId", "fence", "runRecordId", "runId", "planHash", "commandFingerprint",
+              "originBindingHash", "before", "after", "sha256"}
+    _require(type(command) is dict and set(command) == {"commandId", "leaseId", "fence", "binding", "action", "expectedState", "deadlineAt", "payload"}
+             and command.get("action") == "stop" and command.get("binding") == flat
+             and type(command.get("fence")) is int and 0 < command["fence"] < 2**53 and _finite(command.get("deadlineAt")),
+             "authoring_cleanup：停止命令与原始锚点不符")
+    expected = {"stage": "actors-cleaned", "commandId": command["commandId"], "leaseId": command["leaseId"],
+                "fence": command["fence"], "runRecordId": flat["runRecordId"], "runId": flat["runId"],
+                "planHash": flat["authoringPlanHash"], "commandFingerprint": plan_hash(command),
+                "originBindingHash": plan_hash(flat), "before": before}
+    _require(type(value) is dict and set(value) == fields and all(type(value[key]) is type(item) and value[key] == item for key, item in expected.items())
+             and value["sha256"] == plan_hash({key: item for key, item in value.items() if key != "sha256"}),
+             "authoring_cleanup：清理交接证据不符")
+    after = identity(value["after"], allow_missing_ego=True)
+    _require(after["gatewayId"] == before["gatewayId"]
+             and after["source"] == {"worldId": before["source"]["worldId"], "egoId": None, "cameraId": None}
+             and after["sensors"] == [], "authoring_cleanup：清理交接不得更换世界或保留Actor")
+    return after
+
+
+def validate_abort_evidence(plan, evidence, *, record_id=None, run_id=None):
+    verify_plan(plan)
+    _require(type(evidence) is dict and set(evidence) == {"initializationCommand", "terminalReceipt", "status"},
+             "authoring_abort：缺少原始命令、终态回执和空闲持有者证明")
+    command, receipt, status = evidence["initializationCommand"], evidence["terminalReceipt"], evidence["status"]
+    _require(type(command) is dict and command.get("action") == "initialize" and type(command.get("binding")) is dict,
+             "authoring_abort：不是原始初始化命令")
+    flat = command["binding"]
+    _validate_initialization_command(plan, flat, command)
+    _require(flat.get("authoringPlanHash") == plan_hash(plan) and flat.get("sceneSnapshotHash") == plan["sceneSnapshotHash"]
+             and flat.get("scenarioVersionId") == plan["scenarioVersionId"]
+             and (record_id is None or flat.get("runRecordId") == record_id)
+             and (run_id is None or flat.get("runId") == run_id), "authoring_abort：原始制作计划或运行身份不符")
+    _require(type(receipt) is dict and receipt.get("status") in ("unknown", "rejected")
+             and receipt.get("commandId") == command.get("commandId")
+             and all(receipt.get(key) == flat[key] for key in ("runRecordId", "runId"))
+             and type(status) is dict and status.get("inFlight") is False and status.get("enabled") is True,
+             "authoring_abort：原命令尚未终态或工作线程仍在途")
+    lease = status.get("lease")
+    _require(type(lease) is dict and lease.get("binding") == flat and lease.get("phase") in ("UNKNOWN", "LEASED")
+             and lease.get("leaseId") == command.get("leaseId") and lease.get("fence") == command.get("fence"),
+             "authoring_abort：原持有租约、栅栏或阶段不符")
+    validate_handoffs(lease.get("sourceHandoffs"), flat, command, lease.get("runtimeIdentity"), partial=True)
+    return identity(lease["runtimeIdentity"], allow_missing_ego=True)
+
+
+def _validate_custody(plan, value, *, require_all, identity_before):
+    raw = value["transaction"]
+    custody = raw.get("custody")
+    _require(type(raw.get("partialPreparation")) is bool and type(custody) is dict
+             and set(custody) == {"actorIds", "ownedActorIds", "sensorIds", "unknownNativeWrite", "transactionPrepared"}
+             and custody["unknownNativeWrite"] is False and type(custody["transactionPrepared"]) is bool
+             and type(custody["actorIds"]) is dict, "authoring_cleanup：原生事务归属或准备状态缺失")
+    expected = {actor["id"] for actor in plan["document"]["actors"]}
+    ids = custody["actorIds"]
+    _require(set(ids) <= expected and (not require_all and raw["partialPreparation"] or set(ids) == expected)
+             and all(type(number) is int and 0 < number < 2**53 for number in ids.values())
+             and len(set(ids.values())) == len(ids) and custody["ownedActorIds"] == sorted(ids.values())
+             and custody["sensorIds"] == sorted(value["sensorIdsRemoved"]), "authoring_cleanup：已归属对象不是冻结计划子集或清单不完整")
+    actors = value["actors"]
+    _require(type(actors) is list and len(actors) == len(ids)
+             and {row.get("instanceId"): row.get("nativeActorId") for row in actors if type(row) is dict} == ids,
+             "authoring_cleanup：清理对象与原生事务归属不符")
+    ego = next(actor["id"] for actor in plan["document"]["actors"] if actor["role"] == "ego")
+    _require(ids.get(ego) == identity_before["source"]["egoId"], "authoring_cleanup：归属主车与原生交接身份不符")
+    _require(type(raw.get("destroyedActorIds")) is list and len(raw["destroyedActorIds"]) == len(ids)
+             and set(raw["destroyedActorIds"]) == set(ids.values()), "authoring_cleanup：原生销毁清单与归属不符")
+    checks = raw.get("allCustodyCleanupChecks")
+    _require(type(checks) is list and len(checks) >= 2 and all(type(check) is dict
+             and set(check) == {"frame", "inSnapshot", "liveActors", "inWorldRegistry"}
+             and type(check["frame"]) is int and check["frame"] >= 0
+             and all(check[key] == [] for key in ("inSnapshot", "liveActors", "inWorldRegistry")) for check in checks[-2:])
+             and checks[-1]["frame"] == checks[-2]["frame"] + 1,
+             "authoring_cleanup：缺少连续两帧全部归属对象和传感器无残留证明")
+    for row in actors:
+        _require(type(row) is dict and set(row) == {"instanceId", "nativeActorId", "destroyed", "absentFrames"}
+                 and row["destroyed"] is True and row["absentFrames"] == [check["frame"] for check in checks[-2:]],
+                 "authoring_cleanup：对象销毁结果或无残留帧不符")
+    sensor_ids = value["sensorIdsRemoved"]
+    _require(type(sensor_ids) is list and len(sensor_ids) == len(set(sensor_ids))
+             and all(type(number) is int and 0 < number < 2**53 for number in sensor_ids)
+             and {row["sensorId"] for row in identity_before["sensors"] if row["sensorId"] is not None} <= set(sensor_ids),
+             "authoring_cleanup：归属传感器清理不完整")
+
+
+def validate_abort_cleanup(plan, evidence, cleanup, command, handoff):
+    before = validate_abort_evidence(plan, evidence)
+    flat = evidence["initializationCommand"]["binding"]
+    fields = {"schemaVersion", "planSha256", "actors", "environmentRestored", "dynamicsRestored", "inputsReleased", "cleanupConfirmed", "productionAccepted",
+              "transaction", "sensorIdsRemoved", "settingsRestored", "inputReleasePolicy"}
+    _require(type(cleanup) is dict and set(cleanup) == fields and cleanup["schemaVersion"] == "aw-hil.authoring-cleanup/1"
+             and cleanup["planSha256"] == plan_hash(plan) and cleanup["productionAccepted"] is False
+             and all(cleanup[key] is True for key in ("environmentRestored", "dynamicsRestored", "cleanupConfirmed", "settingsRestored"))
+             and cleanup["inputsReleased"] is False and cleanup["inputReleasePolicy"] == "same-lease-release",
+             "authoring_abort：恢复、清理或输入释放策略未确认")
+    raw = cleanup["transaction"]
+    _require(type(raw) is dict and raw.get("restored") is True and raw.get("weatherRestored") is True
+             and raw.get("unknownNativeWrite") is False and raw.get("errors", []) == [],
+             "authoring_abort：原生事务仍存在未知写或恢复错误")
+    _validate_custody(plan, cleanup, require_all=False, identity_before=before)
+    dynamics = raw.get("dynamicsRestored")
+    _require(type(dynamics) is dict, "authoring_abort：缺少原生物理恢复清单")
+    profiles = {(row["resourceId"], row["resourceVersion"]): row for row in plan["dynamics"]}
+    specs = {row["id"]: row for row in plan["document"]["actors"]}
+    from .dynamics_contract import matches
+    for aid, row in dynamics.items():
+        _require(aid in raw["custody"]["actorIds"] and type(row) is dict and row.get("fullPhysicsReadbackMatched") is True,
+                 "authoring_abort：原生物理恢复对象或完整回读未确认")
+        spec = specs[aid]
+        ref = spec["dynamicsProfile"]
+        profile = profiles[(ref["resourceId"], ref["resourceVersion"])]
+        _require(row.get("resourceId") == profile["resourceId"] and row.get("resourceVersion") == profile["resourceVersion"]
+                 and row.get("resourceSha256") == profile["configSha256"] and row.get("blueprintId") == spec["blueprintId"]
+                 and row.get("state") in ("restored", "rolled-back") and type(row.get("beforeParams")) is dict
+                 and matches(row.get("beforeParams"), row.get("readbackParams")), "authoring_abort：动力学未恢复精确档案原始基线")
+    _require(type(command) is dict and command.get("leaseId") == evidence["initializationCommand"]["leaseId"]
+             and command.get("fence") == evidence["initializationCommand"]["fence"], "authoring_abort：清理必须使用原始租约")
+    return validate_cleanup_handoff(handoff, flat, command, before)
+
+
+def verify_identity_evidence(plan, runtime, evidence, *, record_id=None, run_id=None):
+    verify_plan(plan)
+    _require(type(evidence) is dict, "authoring_identity：缺少准备交接证明")
+    command = evidence.get("authoringInitializationCommand")
+    _require(type(command) is dict and command.get("action") == "initialize" and type(command.get("binding")) is dict,
+             "authoring_identity：缺少原始初始化命令")
+    flat = command["binding"]
+    _require(evidence.get("authoringPlanHash") == flat.get("authoringPlanHash") == plan_hash(plan)
+             and flat.get("scenarioVersionId") == plan["scenarioVersionId"]
+             and flat.get("sceneSnapshotHash") == plan["sceneSnapshotHash"]
+             and (record_id is None or flat.get("runRecordId") == record_id)
+             and (run_id is None or flat.get("runId") == run_id)
+             and evidence.get("originGateway") == {key: flat[key] for key in ("gatewayId", "source", "sensors")},
+             "authoring_identity：原始命令与冻结计划或运行身份不符")
+    preparation = validate_preparation(plan, flat, command, evidence.get("authoringPreparation"), evidence.get("sourceHandoffs"))
+    _require(preparation["runtimeIdentity"] == runtime, "authoring_identity：回放来源不是已核验的新原生身份")
+    return identity(runtime)
+
+
+def _validate_initialization_command(plan, flat, command):
+    fields = {"commandId", "leaseId", "fence", "binding", "action", "expectedState", "deadlineAt", "payload"}
+    _require(type(command) is dict and set(command) == fields and command["action"] == "initialize"
+             and command["expectedState"] == "LEASED" and type(command["fence"]) is int and 0 < command["fence"] < 2**53
+             and command["binding"] == flat and _finite(command["deadlineAt"]) and command["deadlineAt"] > 0,
+             "authoring_command：原始命令字段、租约栅栏或阶段不符")
+    for key in ("commandId", "leaseId"):
+        try:
+            _require(type(command[key]) is str and str(uuid.UUID(command[key])) == command[key], "authoring_command：命令或租约编号无效")
+        except (ValueError, AttributeError, TypeError) as exc:
+            raise ValueError("authoring_command：命令或租约编号无效") from exc
+    payload = command["payload"]
+    _require(type(payload) is dict and set(payload) == {"mode", "planHash", "snapshotHash", "algorithmSnapshot", "controlPolicy"}
+             and payload["mode"] == "authoring-plan" and payload["planHash"] == plan_hash(plan)
+             and payload["snapshotHash"] == plan["sceneSnapshotHash"] and payload["controlPolicy"] == "external-step"
+             and plan_hash(payload["algorithmSnapshot"]) == flat.get("algorithmSnapshotHash"),
+             "authoring_command：原始计划、场景或算法载荷不符")
+
+
+def record_evidence(record, *, cleanup=False):
+    binding, state = record["executionBinding"], record["gatewayExecution"]
+    active_identity(record)
+    result = {"originGateway": {key: deepcopy(binding["gateway"][key]) for key in ("gatewayId", "source", "sensors")},
+              "authoringPlanHash": binding["authoringPlanHash"],
+              **{key: deepcopy(state[key]) for key in ("authoringInitializationCommand", "authoringPreparation", "sourceHandoffs")}}
+    if cleanup:
+        result.update({key: deepcopy(state[key]) for key in ("authoringStopCommand", "authoringCleanup", "cleanupHandoff")})
+        verify_cleanup_evidence(binding["authoringPlan"], result)
+    return result
+
+
+def verify_cleanup_evidence(plan, evidence):
+    preparation = evidence["authoringPreparation"]
+    verify_identity_evidence(plan, preparation["runtimeIdentity"], evidence)
+    validate_cleanup(plan, preparation, evidence.get("authoringCleanup"))
+    command = evidence.get("authoringStopCommand")
+    initialize = evidence["authoringInitializationCommand"]
+    _require(type(command) is dict and command.get("leaseId") == initialize["leaseId"] and command.get("fence") == initialize["fence"],
+             "authoring_cleanup：清理未使用原始租约")
+    return validate_cleanup_handoff(evidence.get("cleanupHandoff"), initialize["binding"], command, preparation["runtimeIdentity"])
+
+
+def validate_frame(plan, preparation, value, *, frame, seconds, step, previous_grip=None):
+    fields = {"frame", "simulationTime", "step", "actors", "triggeredActions", "productionAccepted"}
+    segmented = bool(plan["document"]["road"].get("segments"))
+    if segmented:
+        fields.add("roadGripFrame")
+    _require(type(value) is dict and set(value) == fields and type(value["frame"]) is int and value["frame"] == frame
+             and _finite(value["simulationTime"]) and value["simulationTime"] == seconds
+             and type(value["step"]) is int and value["step"] == step and value["productionAccepted"] is False,
+             "authoring_frame：制作原生帧、时钟或步号不符")
+    previous = {row["instanceId"]: row for row in preparation["actors"]}
+    rows = value["actors"]
+    _require(type(rows) is list and len(rows) == len(previous), "authoring_frame：原生Actor清单数量不符")
+    actual = {row.get("actorId"): row for row in rows if type(row) is dict}
+    _require(set(actual) == set(previous), "authoring_frame：原生Actor清单身份缺失或重复")
+    states = {"x", "y", "z", "yawDeg", "vx", "vy", "vz", "speedMps"}
+    for aid, original in previous.items():
+        row = actual[aid]
+        _require(set(row) == states | {"actorId", "nativeActorId", "blueprintId", "assetId", "assetVersion", "sourceSha256", "assetSha256"}
+                 and all(_finite(row[key]) for key in states)
+                 and all(row[key] == original[key] for key in ("nativeActorId", "blueprintId", "assetId", "assetVersion"))
+                 and row["sourceSha256"] == original["assetSourceSha256"]
+                 and math.isclose(row["speedMps"], math.sqrt(sum(row[key] ** 2 for key in ("vx", "vy", "vz"))), rel_tol=1e-6, abs_tol=1e-9),
+                 "authoring_frame：同帧原生位姿、速度或资产身份不符")
+        asset = next(item for item in plan["assets"] if item["assetId"] == row["assetId"] and item["version"] == row["assetVersion"])
+        _require(row["assetSha256"] == asset["assetSha256"], "authoring_frame：资产配置摘要不符")
+    actions = value["triggeredActions"]
+    _require(type(actions) is list and len(actions) == len({(row.get("actorId"), row.get("index")) for row in actions if type(row) is dict}),
+             "authoring_frame：动作证据无效或重复")
+    specs = {row["id"]: row for row in plan["document"]["actors"]}
+    for row in actions:
+        _require(type(row) is dict and set(row) == {"actorId", "index"} and row["actorId"] in specs
+                 and type(row["index"]) is int and 0 <= row["index"] < len(specs[row["actorId"]]["behaviors"]),
+                 "authoring_frame：动作证据未绑定冻结行为")
+    if segmented:
+        # step=0 is the retained raw preparation view, checked separately
+        # through the complete preparation evidence rather than a fake step.
+        phase = "preparation" if step == 0 else "step"
+        validate_road_grip_frame(plan, preparation, value.get("roadGripFrame"), phase=phase, frame=frame, seconds=seconds,
+                                previous=previous_grip or (preparation.get("roadGripFrame") if step == 1 else None))
+    return deepcopy(value)
+
+
+def _grip_actor(grip, actor_id):
+    return next(row for row in grip["actors"] if row["instanceId"] == actor_id)
+
+
+def _grip_interval(plan, projection):
+    _require(type(projection) is dict and set(projection) == {"roadId", "sectionId", "laneId", "sM"}
+             and type(projection["roadId"]) is str and type(projection["sectionId"]) is int
+             and type(projection["laneId"]) is int and _finite(projection["sM"]), "road_grip：车道投影字段或类型无效")
+    road = next((row for row in plan["roadMaterialIndex"]["roads"] if row["roadId"] == projection["roadId"]), None)
+    _require(road is not None and projection["sectionId"] == road["sectionId"] and projection["laneId"] in road["laneIds"]
+             and 0 <= projection["sM"] < road["lengthM"], "road_grip：投影不是权威道路有效行驶车道")
+    parts = [row for row in road["intervals"] if row["startM"] <= projection["sM"] < row["endM"]]
+    _require(len(parts) == 1, "road_grip：投影无法唯一匹配半开区间")
+    return parts[0]
+
+
+def validate_road_grip_frame(plan, preparation, value, *, phase, frame, seconds, previous=None):
+    fields = {"schemaVersion", "implementation", "sourceSha256", "semanticSha256", "worldId", "frame", "simulationTime", "phase", "physicalContactVerified", "actors"}
+    _require(type(value) is dict and set(value) == fields and value["schemaVersion"] == "aw-hil.road-grip-frame/2"
+             and value["implementation"] == "wheel-center-lane-projected-equivalent-tire-friction"
+             and value["sourceSha256"] == plan["road"]["fileSha256"] and value["semanticSha256"] == plan["road"]["semanticSha256"]
+             and value["worldId"] == preparation["runtimeIdentity"]["source"]["worldId"]
+             and type(value["frame"]) is int and value["frame"] == frame and _finite(value["simulationTime"])
+             and value["simulationTime"] == seconds and value["phase"] == phase and value["physicalContactVerified"] is False,
+             "road_grip：逐轮等效证据来源、帧或真实性标识不符")
+    specs = {row["id"]: row for row in plan["document"]["actors"] if row["kind"] == "vehicle"}
+    actors = value["actors"]
+    _require(type(actors) is list and len(actors) == len(specs) and {row.get("instanceId") for row in actors if type(row) is dict} == set(specs),
+             "road_grip：逐车证据缺失或重复")
+    native = {row["instanceId"]: row for row in preparation["actors"]}
+    for row in actors:
+        aid = row["instanceId"]
+        spec, initial = specs[aid], native[aid]
+        ref = spec["dynamicsProfile"]
+        profile = next(item for item in plan["dynamics"] if (item["resourceId"], item["resourceVersion"]) == (ref["resourceId"], ref["resourceVersion"]))
+        _require(set(row) == {"instanceId", "nativeActorId", "resourceSha256", "inputClock", "appliedForFrame", "readbackClock", "wheels"}
+                 and type(row["nativeActorId"]) is int and row["nativeActorId"] == initial["nativeActorId"]
+                 and row["resourceSha256"] == profile["configSha256"], "road_grip：原生车辆或档案身份不符")
+        before, after = row["inputClock"], row["readbackClock"]
+        _require(type(before) is dict and set(before) == {"frame", "simulationTime"}
+                 and type(before["frame"]) is int and before["frame"] >= 0 and _finite(before["simulationTime"])
+                 and before["simulationTime"] >= 0 and before["frame"] < frame
+                 and type(row["appliedForFrame"]) is int and row["appliedForFrame"] == before["frame"] + 1
+                 and after == {"frame": frame, "simulationTime": seconds}
+                 and abs(seconds - before["simulationTime"] - (frame - before["frame"]) * .05) <= 1e-6
+                 and (phase == "preparation" or row["appliedForFrame"] == frame), "road_grip：输入、应用或回读时钟不符")
+        wheels = row["wheels"]
+        _require(type(wheels) is list and len(wheels) == 4 and [wheel.get("position") for wheel in wheels if type(wheel) is dict] == ["FL", "FR", "RL", "RR"],
+                 "road_grip：逐轮顺序或清单不完整")
+        declared = {wheel["position"]: wheel for wheel in profile["config"]["nativePhysics"]["params"].get("wheels", [])}
+        baseline = {wheel["position"]: wheel for wheel in initial["dynamicsReceipt"]["beforeParams"]["wheels"]}
+        for index, wheel in enumerate(wheels):
+            _require(set(wheel) == {"position", "centerWorldM", "projection", "segmentIndex", "requestedMu", "baselineSource", "baselineMultiplier",
+                "previousTargetMultiplier", "targetMultiplier", "readbackMultiplier", "observedCenterWorldM", "observedProjection", "observedSegmentIndex"},
+                "road_grip：逐轮证明字段不完整")
+            for key in ("centerWorldM", "observedCenterWorldM"):
+                _require(type(wheel[key]) is dict and set(wheel[key]) == {"x", "y", "z"} and all(_finite(number) for number in wheel[key].values()),
+                         "road_grip：原生轮心世界坐标非有限")
+            selected = _grip_interval(plan, wheel["projection"])
+            observed = _grip_interval(plan, wheel["observedProjection"])
+            position = wheel["position"]
+            source = "frozen-dynamics" if "frictionMultiplier" in declared.get(position, {}) else "native-readback"
+            base = declared.get(position, {}).get("frictionMultiplier", baseline[position]["frictionMultiplier"])
+            target = base * selected["roadMu"] / .8
+            _require(wheel["segmentIndex"] == selected["segmentIndex"] and type(wheel["segmentIndex"]) is type(selected["segmentIndex"])
+                     and wheel["observedSegmentIndex"] == observed["segmentIndex"]
+                     and type(wheel["observedSegmentIndex"]) is type(observed["segmentIndex"])
+                     and wheel["requestedMu"] == selected["roadMu"] and wheel["baselineSource"] == source
+                     and _finite(wheel["baselineMultiplier"]) and math.isclose(wheel["baselineMultiplier"], base, rel_tol=1e-6, abs_tol=1e-9)
+                     and all(_finite(wheel[key]) and 0 <= wheel[key] <= 10 for key in ("previousTargetMultiplier", "targetMultiplier", "readbackMultiplier"))
+                     and 0 <= target <= 10 and math.isclose(wheel["targetMultiplier"], target, rel_tol=1e-6, abs_tol=1e-9)
+                     and math.isclose(wheel["readbackMultiplier"], target, rel_tol=1e-6, abs_tol=1e-9)
+                     and (phase != "preparation" or selected["roadMu"] == observed["roadMu"]),
+                     "road_grip：半开区间、固定基线、等效目标或原生回读不符")
+            expected_previous = (baseline[position]["frictionMultiplier"] if phase == "preparation" else
+                _grip_actor(previous, aid)["wheels"][index]["targetMultiplier"] if previous is not None else None)
+            if expected_previous is not None:
+                _require(math.isclose(wheel["previousTargetMultiplier"], expected_previous, rel_tol=1e-6, abs_tol=1e-9),
+                         "road_grip：逐轮前目标与原始基线或上个确认帧不符")
+    return deepcopy(value)

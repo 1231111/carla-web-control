@@ -5,7 +5,8 @@ import json
 import os
 from pathlib import Path
 
-KEYS = frozenset(("SCENE_EDITOR_BLENDER", "SCENE_EDITOR_ROADGEN_HOME", "ESMINI_BIN"))
+KEYS = frozenset(("SCENE_EDITOR_BLENDER", "SCENE_EDITOR_ROADGEN_HOME", "ESMINI_BIN",
+                  "SCENE_EDITOR_AUTHORING_ESMINI_BIN"))
 
 
 def configure_tools():

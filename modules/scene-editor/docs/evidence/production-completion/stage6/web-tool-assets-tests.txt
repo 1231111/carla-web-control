@@ -1,0 +1,18 @@
+
+> aw-hil-scene-editor@0.1.0 test
+> vitest run src/toolStudioComponent.test.ts src/toolIntegration.test.ts src/assetQualityComponent.test.ts src/authoringTransactions.test.ts src/openScenarioVehicleFields.test.ts
+
+
+ RUN  v3.2.7 D:/AI-STAR v1/carla-web-control/modules/scene-editor/web
+
+ ✓ src/toolIntegration.test.ts (10 tests) 199ms
+ ✓ src/openScenarioVehicleFields.test.ts (11 tests) 246ms
+ ✓ src/authoringTransactions.test.ts (7 tests) 263ms
+ ✓ src/toolStudioComponent.test.ts (20 tests) 432ms
+ ✓ src/assetQualityComponent.test.ts (9 tests) 680ms
+
+ Test Files  5 passed (5)
+      Tests  57 passed (57)
+   Start at  18:35:50
+   Duration  3.35s (transform 4.78s, setup 0ms, collect 7.73s, tests 1.82s, environment 1ms, prepare 983ms)
+

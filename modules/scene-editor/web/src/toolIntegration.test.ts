@@ -62,6 +62,11 @@ function json(data: unknown, status = 200) { return new Response(JSON.stringify(
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('工具状态与旧入口拒绝', () => {
+  it('道路工具占用是明确非就绪状态，不使其他工具状态被丢弃', async () => {
+    const tools = ['roadgen', 'blender', 'scenariogeneration', 'esmini'].map(id => ({ id, name: id, version: 'fixture', license: 'fixture', detail: '隔离状态', status: id === 'roadgen' ? 'busy' : 'ready' }))
+    vi.stubGlobal('fetch', vi.fn(async () => json({ tools })))
+    expect(await readOpenTools()).toEqual(tools)
+  })
   it('工具响应头已到而正文永不结束时仍在15秒总时限内失败并取消读取', async () => {
     vi.useFakeTimers(); const canceled = vi.fn()
     const stream = new ReadableStream<Uint8Array>({ cancel: canceled })
