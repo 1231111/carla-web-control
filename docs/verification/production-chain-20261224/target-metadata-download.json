@@ -1,0 +1,13 @@
+{
+  "sourceReleasePage": "https://github.com/carla-simulator/carla/releases/tag/1.0",
+  "url": "https://downloads.carlasim.com/Windows/CARLA_1.0_release-metadata.tar.gz",
+  "path": "D:\\aw-hil-build\\production-chain-20261224\\inputs\\CARLA_1.0_release-metadata.tar.gz",
+  "status": 200,
+  "bytes": 2504558,
+  "sha256": "c38378a62552ed256e54474b454531b58d9b126c348f18eaeedbdb4ec9163ca2",
+  "downloadedAt": "2026-12-24T02:20:29.1254191Z",
+  "etag": "\"7912788292a7243206a002b20b0efc87\"",
+  "lastModified": "Tue, 17 Nov 2026 17:21:29 GMT",
+  "engineVerified": false,
+  "productionAccepted": false
+}

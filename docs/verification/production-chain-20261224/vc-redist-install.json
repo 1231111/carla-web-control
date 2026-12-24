@@ -1,0 +1,18 @@
+{
+  "installer": "D:\\UnrealEngine5_carla\\Engine\\Extras\\Redist\\en-us\\vc_redist.x64.exe",
+  "installerSha256": "8995548dfffcde7c49987029c764355612ba6850ee09a7b6f0fddc85bdc5c280",
+  "signer": "CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US",
+  "before": {
+    "Version": "v14.44.35211.00",
+    "Installed": 1
+  },
+  "after": {
+    "Version": "v14.50.35719.00",
+    "Installed": 1
+  },
+  "exitCode": 3010,
+  "rebootRequired": true,
+  "fbxSha256": "714107e9277ce4343864c385e3bde11c6cadbf841099f9b097bc7d83a8abe2e6",
+  "engineVerified": false,
+  "productionAccepted": false
+}

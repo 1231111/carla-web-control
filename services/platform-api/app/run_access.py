@@ -12,7 +12,7 @@ from fastapi import HTTPException
 principal = ContextVar("run_principal", default=None)
 request_id = ContextVar("run_request_id", default=None)
 _USER = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
-_BEARER = re.compile(r"Bearer ([A-Za-z0-9_-]{43,128})")
+_BEARER = re.compile(r"Bearer ([A-Za-z0-9_-]{1,128})")
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 _RUN = "/api/v1/engine/run"
 _TASK = "/api/v1/test-tasks"

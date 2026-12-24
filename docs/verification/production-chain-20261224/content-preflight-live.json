@@ -1,0 +1,417 @@
+{
+  "firstAttempt": {
+    "operationId": "production-carconcept-content-preflight-v1",
+    "action": "content-build",
+    "fingerprint": "be7744b5e14cf71b8551cc9b74bc968aa412a99074dff5c14db1e28e33db65c8",
+    "status": "FAILED",
+    "createdAt": "2026-12-23T22:23:44Z",
+    "draftId": "mdl-8f1246ea3112",
+    "request": {
+      "draftId": "mdl-8f1246ea3112",
+      "revision": 6,
+      "assetRef": {
+        "assetId": "mdl-8f1246ea3112",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-fbed9bf48c400daefbc0adfb92f223c66c98b7785fc908609234843aa7656a42",
+        "version": 1,
+        "sourceSha256": "52d9d7acec33aab0614368c6729e7aac1d99114e24839992ab4527ee07d10914",
+        "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+        "platformStored": true,
+        "assetSha256": "c677c4791d1d0c042d686e67f5e5567e5e76195fa6801b9aeba591f2f85d5126",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    },
+    "result": {
+      "jobId": "e9bcaddd-77fd-413e-b3c3-7c523c3ea808",
+      "draftId": "mdl-8f1246ea3112",
+      "assetRef": {
+        "assetId": "mdl-8f1246ea3112",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-fbed9bf48c400daefbc0adfb92f223c66c98b7785fc908609234843aa7656a42",
+        "version": 1,
+        "sourceSha256": "52d9d7acec33aab0614368c6729e7aac1d99114e24839992ab4527ee07d10914",
+        "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+        "platformStored": true,
+        "assetSha256": "c677c4791d1d0c042d686e67f5e5567e5e76195fa6801b9aeba591f2f85d5126",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      },
+      "action": "build",
+      "operationId": "production-carconcept-content-preflight-v1",
+      "status": "FAILED",
+      "phase": "asset-and-toolchain-validation",
+      "checks": [
+        {
+          "code": "published-exact-model",
+          "passed": true,
+          "detail": "已独立读取平台精确资产、原件、制作包、许可和设计动力学"
+        },
+        {
+          "code": "trusted-build-profile",
+          "passed": false,
+          "detail": "尚未配置与该模型匹配的UE骨架、碰撞、蓝图父类及组件映射profile"
+        },
+        {
+          "code": "fixed-config-shape",
+          "passed": true,
+          "detail": "受信构建配置字段已核对"
+        },
+        {
+          "code": "carla-1.0-release",
+          "passed": true,
+          "detail": "locked official tool and runtime VERSION; actual mount remains unverified"
+        },
+        {
+          "code": "ue-editor-uat-project",
+          "passed": false,
+          "detail": "missing:ue-commandlet"
+        },
+        {
+          "code": "exact-base-release-metadata",
+          "passed": false,
+          "detail": "missing:matching-base-release-metadata-Windows-AssetRegistry"
+        },
+        {
+          "code": "semantic-asset-import-adapter",
+          "passed": true,
+          "detail": "bundled and upstream semantic adapters locked by digest"
+        },
+        {
+          "code": "blender-executable",
+          "passed": true,
+          "detail": "locked Blender executable found"
+        },
+        {
+          "code": "windows-platform-lock",
+          "passed": true,
+          "detail": "内容包目标平台锁定为 Win64"
+        },
+        {
+          "code": "cook-target-lock",
+          "passed": true,
+          "detail": "Cook 配置锁定为 Shipping"
+        }
+      ],
+      "error": "gltf-required-extension-needs-review",
+      "createdAt": "2026-12-23T22:23:44Z",
+      "result": null,
+      "engineVerified": false,
+      "productionAccepted": false,
+      "startedAt": "2026-12-23T22:23:44Z",
+      "finishedAt": "2026-12-23T22:23:49Z"
+    },
+    "jobId": "e9bcaddd-77fd-413e-b3c3-7c523c3ea808",
+    "error": {
+      "status": 409,
+      "message": "gltf-required-extension-needs-review"
+    },
+    "finishedAt": "2026-12-23T22:23:49Z"
+  },
+  "correction": "与平台既有GLB校验对齐，按标准核验KHR_texture_transform及实际UV；保留原纹理，不删除扩展、不烘焙降质。修正后本机同一发布包离线校验通过；下一制品重新预检。",
+  "engineVerified": false,
+  "productionAccepted": false,
+  "correctedAttempt": {
+    "staleRevisionStatus": 409,
+    "missingAssetStatus": 404,
+    "sameJobOnReplay": true,
+    "operation": {
+      "operationId": "production-carconcept-content-preflight-v2",
+      "action": "content-build",
+      "fingerprint": "be7744b5e14cf71b8551cc9b74bc968aa412a99074dff5c14db1e28e33db65c8",
+      "status": "FAILED",
+      "createdAt": "2026-12-23T22:28:15Z",
+      "draftId": "mdl-8f1246ea3112",
+      "request": {
+        "draftId": "mdl-8f1246ea3112",
+        "revision": 6,
+        "assetRef": {
+          "assetId": "mdl-8f1246ea3112",
+          "assetVersion": 1,
+          "resourceId": "actor-asset-fbed9bf48c400daefbc0adfb92f223c66c98b7785fc908609234843aa7656a42",
+          "version": 1,
+          "sourceSha256": "52d9d7acec33aab0614368c6729e7aac1d99114e24839992ab4527ee07d10914",
+          "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+          "platformStored": true,
+          "assetSha256": "c677c4791d1d0c042d686e67f5e5567e5e76195fa6801b9aeba591f2f85d5126",
+          "blueprintId": null,
+          "engineVerified": false,
+          "productionAccepted": false,
+          "formalReady": false
+        }
+      },
+      "result": {
+        "jobId": "80a98185-f5ba-42da-9092-19946609a483",
+        "draftId": "mdl-8f1246ea3112",
+        "assetRef": {
+          "assetId": "mdl-8f1246ea3112",
+          "assetVersion": 1,
+          "resourceId": "actor-asset-fbed9bf48c400daefbc0adfb92f223c66c98b7785fc908609234843aa7656a42",
+          "version": 1,
+          "sourceSha256": "52d9d7acec33aab0614368c6729e7aac1d99114e24839992ab4527ee07d10914",
+          "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+          "platformStored": true,
+          "assetSha256": "c677c4791d1d0c042d686e67f5e5567e5e76195fa6801b9aeba591f2f85d5126",
+          "blueprintId": null,
+          "engineVerified": false,
+          "productionAccepted": false,
+          "formalReady": false
+        },
+        "action": "build",
+        "operationId": "production-carconcept-content-preflight-v2",
+        "status": "BLOCKED",
+        "phase": "build-blocked",
+        "checks": [
+          {
+            "code": "published-exact-model",
+            "passed": true,
+            "detail": "已独立读取平台精确资产、原件、制作包、许可和设计动力学"
+          },
+          {
+            "code": "trusted-build-profile",
+            "passed": false,
+            "detail": "尚未配置与该模型匹配的UE骨架、碰撞、蓝图父类及组件映射profile"
+          },
+          {
+            "code": "fixed-config-shape",
+            "passed": true,
+            "detail": "受信构建配置字段已核对"
+          },
+          {
+            "code": "carla-1.0-release",
+            "passed": true,
+            "detail": "locked official tool and runtime VERSION; actual mount remains unverified"
+          },
+          {
+            "code": "ue-editor-uat-project",
+            "passed": false,
+            "detail": "missing:ue-commandlet"
+          },
+          {
+            "code": "exact-base-release-metadata",
+            "passed": false,
+            "detail": "missing:matching-base-release-metadata-Windows-AssetRegistry"
+          },
+          {
+            "code": "semantic-asset-import-adapter",
+            "passed": true,
+            "detail": "bundled and upstream semantic adapters locked by digest"
+          },
+          {
+            "code": "blender-executable",
+            "passed": true,
+            "detail": "locked Blender executable found"
+          },
+          {
+            "code": "windows-platform-lock",
+            "passed": true,
+            "detail": "内容包目标平台锁定为 Win64"
+          },
+          {
+            "code": "cook-target-lock",
+            "passed": true,
+            "detail": "Cook 配置锁定为 Shipping"
+          }
+        ],
+        "error": "构建输入或工具链缺项，未执行UE/Cook",
+        "createdAt": "2026-12-23T22:28:15Z",
+        "result": {
+          "plan": {
+            "schemaVersion": "aw-hil.carla-content-build-plan/1",
+            "status": "BLOCKED",
+            "inputs": {
+              "packagePath": "C:\\Users\\Administrator\\AppData\\Local\\aw-hil\\scene-editor\\modeling\\content-jobs\\80a98185-f5ba-42da-9092-19946609a483\\model-package.zip",
+              "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+              "deliveryPath": null,
+              "deliverySha256": null,
+              "profile": {},
+              "config": {
+                "carlaRoot": "U:/tool/Carla-1.0-Win64-Shipping",
+                "platform": "Win64",
+                "configuration": "Shipping",
+                "blender": "C:/Users/Administrator/.codex/tools/scene-editor/blender-4.5.18/blender.exe",
+                "importAdapter": "C:\\Users\\Administrator\\.codex\\releases\\production-chain-20261224\\scene-editor-v3\\tools\\content_pack\\ue_adapter.py",
+                "importAdapterSha256": "3c5368c4e0a35eca3e2e9c67ccd81da8945ed4c346dbf0822b9cc38c1d0fc22d",
+                "runtimeVersionSha256": "c56d0f7fe4202527ba6ec3ac8cf7f82ffba027c952b21f707eee02bd03b34efb"
+              }
+            },
+            "candidate": {
+              "contract": "aw-hil.modeling-import-candidate/1",
+              "modelId": "mdl-8f1246ea3112",
+              "version": 1,
+              "kind": "vehicle",
+              "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+              "deliverySha256": null,
+              "offlineValidation": {
+                "passed": true,
+                "glb": {
+                  "version": 2,
+                  "bytes": 13910804,
+                  "meshes": 98,
+                  "nodes": 111,
+                  "skins": 1,
+                  "animations": 0,
+                  "images": 10
+                },
+                "exportReadback": true,
+                "artifactHashes": true
+              },
+              "license": {
+                "id": "CC-BY-4.0",
+                "source": "制作包 manifest.json 来源声明 SHA-256：14f250fe950fee2085cfddd32227a663f91ea99d4f77e0377ac30f2a3fb116bb；原件 SHA-256：6bbeb92e0a24c0794e4010f784b425b0259f5a6b378544e77b2fab9622bedbb0",
+                "verified": true,
+                "originalAuthor": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+                "origin": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept",
+                "reference": "https://creativecommons.org/licenses/by/4.0/",
+                "changes": "移除商标贴图与胎侧法线，透明玻璃和灯罩无贴图面补平面 UV，前轮回正，按原装配枢轴创建骨架和蒙皮。；审核坐标转换为+X前向并落地；保持实际几何、原蒙皮和贴图分辨率。"
+              },
+              "sourceInfo": {
+                "provider": "external-blend",
+                "declaration": {
+                  "mode": "external",
+                  "author": "Eric Chadwick, Darmstadt Graphics Group GmbH",
+                  "origin": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/6927e3f720516e33929f0361d564a2c075f4b3d2/Models/CarConcept",
+                  "licenseName": "CC-BY-4.0",
+                  "licenseReference": "https://creativecommons.org/licenses/by/4.0/",
+                  "changes": "移除商标贴图与胎侧法线，透明玻璃和灯罩无贴图面补平面 UV，前轮回正，按原装配枢轴创建骨架和蒙皮。；审核坐标转换为+X前向并落地；保持实际几何、原蒙皮和贴图分辨率。",
+                  "licenseConfirmed": true
+                },
+                "sourceBlendSha256": "6bbeb92e0a24c0794e4010f784b425b0259f5a6b378544e77b2fab9622bedbb0"
+              },
+              "toolchain": {
+                "unrealEditorFileFound": false,
+                "unrealProjectFileFound": false,
+                "carlaShippingRuntimeFound": false,
+                "executed": false,
+                "nativeImportAvailable": false,
+                "detail": "文件探测不代表版本匹配或导入能力；发行版 CARLA 运行时不能替代 UE 开发工程"
+              },
+              "nativeImport": {
+                "status": "blocked",
+                "missing": [
+                  {
+                    "code": "ue-import",
+                    "detail": "缺少目标 CARLA UE 工程内实际导入回执"
+                  },
+                  {
+                    "code": "blueprint-physics",
+                    "detail": "缺少蓝图、骨骼/车轮与 PhysicsAsset 实际绑定证据"
+                  },
+                  {
+                    "code": "cook-deploy",
+                    "detail": "缺少目标版本 Cook/Pak、部署及服务端挂载回执"
+                  },
+                  {
+                    "code": "actor-readback",
+                    "detail": "缺少通过平台唯一 Run/租约链完成 Actor 创建与动力学写入回读"
+                  }
+                ],
+                "verificationTool": "tools/carla_import_verify.py",
+                "verificationBoundary": "导入部署后仍须使用已冻结任务及正式 Run/唯一租约，禁止直连写世界"
+              },
+              "engineVerified": false,
+              "productionAccepted": false
+            },
+            "toolchain": {
+              "schemaVersion": "aw-hil.carla-build-toolchain/1",
+              "checks": [
+                {
+                  "code": "fixed-config-shape",
+                  "passed": true,
+                  "detail": "受信构建配置字段已核对"
+                },
+                {
+                  "code": "carla-1.0-release",
+                  "passed": true,
+                  "detail": "locked official tool and runtime VERSION; actual mount remains unverified"
+                },
+                {
+                  "code": "ue-editor-uat-project",
+                  "passed": false,
+                  "detail": "missing:ue-commandlet"
+                },
+                {
+                  "code": "exact-base-release-metadata",
+                  "passed": false,
+                  "detail": "missing:matching-base-release-metadata-Windows-AssetRegistry"
+                },
+                {
+                  "code": "semantic-asset-import-adapter",
+                  "passed": true,
+                  "detail": "bundled and upstream semantic adapters locked by digest"
+                },
+                {
+                  "code": "blender-executable",
+                  "passed": true,
+                  "detail": "locked Blender executable found"
+                },
+                {
+                  "code": "windows-platform-lock",
+                  "passed": true,
+                  "detail": "内容包目标平台锁定为 Win64"
+                },
+                {
+                  "code": "cook-target-lock",
+                  "passed": true,
+                  "detail": "Cook 配置锁定为 Shipping"
+                }
+              ],
+              "ready": false,
+              "targetCarlaVersion": "1.0",
+              "targetPlatform": "Win64",
+              "carlaPackSha256": "ade85358550057fbe5d1f8092dfa7205b2b8b83647d6bce2fb3bb24340d16f7a",
+              "runtimeVersionSha256": "c56d0f7fe4202527ba6ec3ac8cf7f82ffba027c952b21f707eee02bd03b34efb",
+              "blenderSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f",
+              "engineVerified": false,
+              "productionAccepted": false
+            },
+            "projectFiles": {},
+            "implementation": {
+              "pipeline.py": "09b41684730d99dfe4c6d063ef5b51261d5a3fd49ff10cfffee2f526f720ea45",
+              "executor.py": "c372cc6d539a4748808d215f17a20a3b8a0d332cffa5a3e2e85f2c896a762955",
+              "prepare_blender.py": "682e8ee8024d7f403238d449234db7964653c6b116c8f857721e321671709360",
+              "ue_adapter.py": "3c5368c4e0a35eca3e2e9c67ccd81da8945ed4c346dbf0822b9cc38c1d0fc22d",
+              "log_driver.py": "2877a661ac2f2a85ab4eeb6d6031a5d0cb96447ab215c3ebd0339913b4892018",
+              "upstream-lock.json": "1e9583b08147189cd761aadc3f23ea5ddfab9f856cdc58285c4c1765c4d362ad",
+              "tool_process.py": "e501b25812c2b32584c81edacafc220ccb0bd135ac77d2ce957faf695c67bcb5"
+            },
+            "blockedReasons": [
+              "profile-schema-or-kind-mismatch",
+              "profile-must-pin-exact-published-package",
+              "explicit-native-blueprint-ID-required",
+              "meter-to-UE-import-scale-must-be-one",
+              "explicit-collision-anchor-required",
+              "one-reviewed-native-catalog-entry-required",
+              "explicit-donor-class-and-mesh-component-required",
+              "source-specific-rig-review-evidence-required",
+              "four-skin-bound-wheel-bones-required",
+              "explicit-vehicle-movement-component-required",
+              "UE-wheel-bone-and-mesh-mappings-must-match-reviewed-source",
+              "missing:ue-commandlet",
+              "missing:matching-base-release-metadata-Windows-AssetRegistry"
+            ],
+            "writeStarted": false,
+            "engineVerified": false,
+            "productionAccepted": false,
+            "planSha256": "36982a7dee5a6e9aa26c102454280629d5815d97d5e4535188c6d4a2df4d7414",
+            "planPath": "C:\\Users\\Administrator\\AppData\\Local\\aw-hil\\scene-editor\\modeling\\content-jobs\\80a98185-f5ba-42da-9092-19946609a483\\build\\build-plan.json"
+          }
+        },
+        "engineVerified": false,
+        "productionAccepted": false,
+        "startedAt": "2026-12-23T22:28:15Z",
+        "finishedAt": "2026-12-23T22:28:21Z"
+      },
+      "jobId": "80a98185-f5ba-42da-9092-19946609a483",
+      "error": {
+        "status": 409,
+        "message": "构建输入或工具链缺项，未执行UE/Cook"
+      },
+      "finishedAt": "2026-12-23T22:28:21Z"
+    }
+  }
+}

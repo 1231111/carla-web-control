@@ -1,9 +1,11 @@
 import { authoringWriteState, beginAuthoringCheck, beginAuthoringWrite, finishAuthoringCheck,
   finishAuthoringWrite, interruptAuthoringWrite, writeBlocked } from './authoringWriteState'
 import { EditorHttpFailure } from './editorHttp'
-import type { ModelDraft, ModelingOperation } from './modeling'
+import type { ModelDraft, ModelingAssetRef, ModelingOperation } from './modeling'
+import { modelingAssetIdentity } from './modelingAssetIdentity'
 
-export interface ModelingWriteTarget { key: string; action: string; draftId: string | null; inputRevision?: number; createdAt: string }
+export interface ModelingWriteTarget { key: string; action: string; draftId: string | null; inputRevision?: number; createdAt: string
+  contentTarget?: { modelId: string; version: number; assetRef: ModelingAssetRef } }
 const JOURNAL = 'aw-hil.modeling-operation/1:'
 /** One durable unresolved write per authenticated user. Never persist credentials or request bodies. */
 export function modelingWriteJournal(userId: string, storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> = sessionStorage) {
@@ -16,14 +18,16 @@ export function modelingWriteJournal(userId: string, storage: Pick<Storage, 'get
       if (!target || typeof target.key !== 'string' || target.key.length > 128 || !target.key
         || typeof target.action !== 'string' || target.action.length > 64
         || !(target.draftId === null || typeof target.draftId === 'string') || typeof target.createdAt !== 'string') throw new Error()
+      if (target.contentTarget && (!modelingAssetIdentity(target.contentTarget.assetRef) || target.contentTarget.version !== target.contentTarget.assetRef.version
+        || typeof target.contentTarget.modelId !== 'string' || !target.contentTarget.modelId)) throw new Error()
       const generation = beginAuthoringWrite(state, target)
       finishAuthoringWrite(state, generation, 'unknown', '检测到上次未确认操作，请只读核对结果，禁止重发。')
     } catch { state.phase = 'blocked'; state.detail = '建模操作登记损坏，当前只读；请保留会话并由管理员核对服务端操作记录。' }
   }
-  async function mutate<T>(action: string, draft: Pick<ModelDraft, 'id' | 'revision'> | null, invoke: (key: string) => Promise<T>): Promise<T> {
+  async function mutate<T>(action: string, draft: Pick<ModelDraft, 'id' | 'revision'> | null, invoke: (key: string) => Promise<T>, contentTarget?: ModelingWriteTarget['contentTarget']): Promise<T> {
     if (writeBlocked(state)) throw new Error('已有写入待确认，请先只读核对，禁止重复提交')
     const target: ModelingWriteTarget = { key: crypto.randomUUID(), action, draftId: draft?.id ?? null,
-      ...(draft ? { inputRevision: draft.revision } : {}), createdAt: new Date().toISOString() }
+      ...(draft ? { inputRevision: draft.revision } : {}), createdAt: new Date().toISOString(), ...(contentTarget ? { contentTarget: JSON.parse(JSON.stringify(contentTarget)) } : {}) }
     // Fail before dispatch if durable registration is unavailable.
     storage.setItem(name, JSON.stringify(target))
     const generation = beginAuthoringWrite(state, target)

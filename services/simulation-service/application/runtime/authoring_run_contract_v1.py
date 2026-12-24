@@ -171,6 +171,7 @@ def validate_authoring_plan(value):
         doc = SceneDocument.model_validate(value["document"])
     except ValueError as exc:
         raise ValueError("document：制作文档未通过统一契约") from exc
+    _need(doc.script is None, "document.script", "版本化剧本尚未完成原生事件/判定回读，正式运行阻断；禁止忽略剧本执行兼容投影")
     _need(_doc_hash(doc.model_dump(mode="json", exclude_none=True)) == value["documentSha256"],
           "document", "原文不是统一契约的完整规范版本")
     segmented = bool(doc.road.segments)
@@ -239,6 +240,7 @@ def validate_authoring_plan(value):
         identity = (actor.assetId, actor.assetVersion)
         _need(identity in assets, path, "缺少精确资产版本")
         asset = assets[identity]
+        _need(actor.assetDigest is None or actor.assetDigest == asset["source"]["sha256"], path + ".assetDigest", "参与者原件摘要与冻结资产不一致")
         used_assets.add(identity)
         _need(asset["blueprintId"] == actor.blueprintId and asset["kind"] == actor.kind, path, "蓝图或种类不一致")
         reference = actor.dynamicsProfile.model_dump(mode="json") if actor.dynamicsProfile else None

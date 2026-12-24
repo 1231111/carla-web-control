@@ -477,3 +477,15 @@
 
 
 | §78.24 / V1.2.71 | 建模候选制作、冻结审核、唯一资产登记、场景/任务精确冻结、独立交付 | 参数化建模资产链实证通过；GUI完整人工操作未验；CARLA blocked | 模块API1187/前端739/运行时36及15子断言；真实三类平台/GLB/ZIP读回、场景3/3重开、v2不改旧task、Run409；平台77/110子断言另2旧夹具失败，独立125静态/27HTTP及实际8010通过；[交付报告](../modules/scene-editor/docs/modeling-production-delivery-2026-12-23.md)。productionAccepted=false。 |
+| §78.25 / V1.2.72 | 本机已有admin显式改密、登录前后端规则一致、原身份门禁保留 | 软件与实际8000/8010身份验证通过 | DPAPI8/场景23/平台10及7子断言、Web751和基线登录构建通过；正确密码200、错误/旧凭据/匿名401，实际脚本minlength=1。见[报告](verification/local-admin-password-20261224/report.md)，内容包与生产未验。 |
+| §78.26 / V1.2.73 | 自主建模不要求外部许可/原件、创建类型准确、已有原件处理显示禁用原因 | 界面及真实Blender制作通过，8010前端已更新 | Web763、类型/双版本构建通过；隔离浏览器自主车辆GLB109248/FBX86268字节、独立复读及user-authored包声明，外部授权字段保留。见[报告](verification/model-creation-20261224/report.md)，CARLA/内容包门禁不变。 |
+
+| §78.27–78.28 / V1.2.75 | 真实原件来源与语义、完整包审核、唯一资产独立读回、内容构建生命周期和完整发行清单 | 第一辆真实车辆发布读回通过；全链未闭环 | mdl-8f1246ea3112@1，GLB13910804字节、包28146518字节；摘要与截图见[阶段进行报告](verification/production-chain-20261224/asset-stage-in-progress.md)。Web763/构建、建模59、内容工具8、运行时30、独立包装18/345子断言通过；UE执行、新人/灯、正式Run仍缺证据。 |
+
+| §78.29 / V1.2.76 | 全质量车/人/灯完整交付、审核、唯一平台发布及独立读回、失败/重启 | 阶段2制作资产通过；原生/全链未闭环 | 三类现场ID/源/包摘要、完整行人像素与动作证据见[阶段2报告](verification/production-chain-20261224/stage2-assets.md)。Web765、场景API450、平台80/129子断言、工具/交付12；原生蓝图/Actor/Run无证据，productionAccepted=false。 |
+| §78.30 / V1.2.77 | 真实道路/GLB剧本、事件/停止线/判定/时间轴、精确摘要和不可变版本 | 阶段3制作门禁通过，原生全链未闭环 | 超车/红灯现场v2、浏览器参数修改与重启恢复、8失败路径/坏车道拒绝；Web772/API157，详见[阶段3报告](verification/production-chain-20261224/stage3-scenes.md)。engineVerified/productionAccepted=false。 |
+
+
+| §78.27–78.28 / 阶段4 | CARLA 1.0目标metadata、UE5.8隔离导入/Cook生命周期、原生内容证据持久化 | 构建器与失败路径修复已通过测试；云机隔离复制首次因受控Definitions.def链接阻断，UE/Cook/挂载未验 | [阶段4进展](verification/production-chain-20261224/stage4-content-build-progress.md)。工具18项、内容接口9项、资产注册37项通过；`engineVerified=false`、`productionAccepted=false`。 |
+
+| §78.31 / 阶段4 | 目标1.0 metadata、隔离UE构建、真实蓝图唯一派生、行人/交通灯原生资格门禁 | 软件门禁与失败路径通过；云机隔离复制进行中，真实UE/Cook/挂载未验 | `stage4-content-build-progress.md`、云机链接/Blender/隔离回执；内容工具18、场景内容10、simulation内容32、资产37通过；`engineVerified=false`、`productionAccepted=false`。 |

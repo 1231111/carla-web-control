@@ -3,14 +3,14 @@
   "owner": "modules/scene-editor/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "6b309a901534384c17e5d5cedb6e6f817357b9beeb82423e6104e529f9cea7ba",
+      "sourceSha256": "119fbccad44370cb4278057c1777ba1521436022f10ec2d933e45a88a6205bf9",
       "platformFile": "authoring_schema_v1.py",
-      "publishedSha256": "475fbfcc56732bbb4847479433efbd5887eed6c34514585f601c82b352874347"
+      "publishedSha256": "ca4dc4c24219f9d790459fdfaa12566ca6ee3bc78a0371d6a4206761110d79e7"
     },
     "documents.py": {
-      "sourceSha256": "95b19ddd9ad0b49c70db421e9ea69611dac9a1747e1e1afd4f5313c7d434aafa",
+      "sourceSha256": "1b03ce3eff9c42d0cfa7e3f5d4331c50f3b2abcb86c28f88f24bfe703ea4db8a",
       "platformFile": "authoring_document_v1.py",
-      "publishedSha256": "974e9af29e1521d10cf6844819a3c1a4a373ddad82215fee281e4f233378348d"
+      "publishedSha256": "e09faeb7a05ff1471820333536b3799c645a7cad7d516aeb054b0296fd619807"
     },
     "asset_frames.py": {
       "sourceSha256": "e6737b83915b3f08ec077f2d64c84eb3b39d6ccb85faf9b3ccdf6c0c15e63a8a",
@@ -23,15 +23,15 @@
       "publishedSha256": "0ef4704bf9b780616527a989958147a8e3c1a5a7dfc938a6eba0a60e1d121b76"
     },
     "authoring_run_contract.py": {
-      "sourceSha256": "49284e0fac855ecdd637ef8eaa8529739b8623fcc936b2592a125c4a6fe390e4",
+      "sourceSha256": "e2d52e789178a6bd460fdfac2ce1c1a8ba98fbe991e9ab85528fd4c2078cd915",
       "platformFile": "authoring_run_contract_v1.py",
-      "publishedSha256": "de8b964f425166f45968619c688203f04621f01d6a4785a43fdc55705b7e0ee9"
+      "publishedSha256": "207c364cf1370b710665c318da5a0c91ca980bf61905e8baa6aac28736071cbc"
     }
   },
   "runtimeFiles": {
     "schemas.py": {
       "runtimeFile": "authoring_schema_v1.py",
-      "publishedSha256": "475fbfcc56732bbb4847479433efbd5887eed6c34514585f601c82b352874347"
+      "publishedSha256": "ca4dc4c24219f9d790459fdfaa12566ca6ee3bc78a0371d6a4206761110d79e7"
     },
     "asset_frames.py": {
       "runtimeFile": "actor_asset_frames.py",
@@ -43,7 +43,7 @@
     },
     "authoring_run_contract.py": {
       "runtimeFile": "authoring_run_contract_v1.py",
-      "publishedSha256": "de8b964f425166f45968619c688203f04621f01d6a4785a43fdc55705b7e0ee9"
+      "publishedSha256": "207c364cf1370b710665c318da5a0c91ca980bf61905e8baa6aac28736071cbc"
     }
   }
 }

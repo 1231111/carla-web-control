@@ -1,0 +1,9 @@
+{
+  "time": 1798082619.1021266,
+  "status": "INSTALLED",
+  "executable": "D:\\aw-hil-build\\production-chain-20261224\\blender-4.5.18\\blender-4.5.18-windows-x64\\blender.exe",
+  "executableSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f",
+  "archiveSha256": "a30713554b8fe83e92114d7792a75cbc5204333b6edd886852c82195572a6c34",
+  "engineVerified": false,
+  "productionAccepted": false
+}

@@ -42,3 +42,27 @@ def test_optimistic_revision_is_required(tmp_path):
     with pytest.raises(ModelingError):
         store.update_draft(draft['id'], name='lost update', params=None,
                            expected_revision=None)
+
+
+def test_imported_blend_keeps_explicit_source_declaration_in_the_reviewed_package(tmp_path):
+    import zipfile
+    from app.modeling import source_declaration
+    declaration = {'mode': 'external', 'author': 'Original artist', 'origin': 'https://example.org/source',
+        'licenseName': 'CC-BY-4.0', 'licenseReference': 'https://creativecommons.org/licenses/by/4.0/',
+        'changes': 'Reviewed engineering changes', 'licenseConfirmed': True}
+    store, draft, validation = candidate(tmp_path)
+    draft.update(route='blender', sourceDeclaration=source_declaration(declaration))
+    package = build_package(store, draft, validation)
+    with zipfile.ZipFile(package) as archive:
+        manifest = json.loads(archive.read('manifest.json'))
+    assert manifest['license']['id'] == 'CC-BY-4.0'
+    assert draft['sourceSha256'] in manifest['license']['source']
+    assert manifest['sourceInfo']['provider'] == 'external-blend'
+    assert manifest['sourceInfo']['sourceBlendSha256'] == draft['sourceSha256']
+    assert manifest['sourceDeclaration'] == declaration
+    store.save(draft)
+    variant = store.duplicate(draft['id'], 'operator')
+    assert variant['sourceDeclaration'] == declaration
+    assert variant['sourceSha256'] is None and variant.get('generated') is None
+    with pytest.raises(ModelingError):
+        source_declaration({**declaration, 'licenseConfirmed': False})

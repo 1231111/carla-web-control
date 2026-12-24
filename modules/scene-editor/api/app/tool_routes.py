@@ -18,7 +18,7 @@ from .roadgen_validate import configuration, RoadgenUnavailable
 from .roadgen_engine import probe_async, RoadgenBusy, RoadgenCleanupUnknown
 from .tool_lock import esmini_status
 
-MAX_SOURCE_BYTES = 16 * 1024 * 1024
+MAX_SOURCE_BYTES = 128 * 1024 * 1024
 BLENDER_VERSION = "4.5.18"
 
 

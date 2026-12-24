@@ -250,7 +250,7 @@ def test_zip_member_budget_is_checked_before_any_member_is_inflated(monkeypatch)
     with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as target:
         target.writestr('manifest.json', b'{}')
         target.writestr('assets/car@1.glb', b'0' * 1025)
-    monkeypatch.setattr(exporter, 'MAX_FILE', 1024)
+    monkeypatch.setattr(exporter, 'MAX_ASSET', 1024)
     monkeypatch.setattr(zipfile.ZipFile, 'read', lambda *args, **kwargs: pytest.fail('oversized ZIP was inflated'))
     with pytest.raises(ExportFailure, match='单件字节'):
         exporter.verify_package(output.getvalue())

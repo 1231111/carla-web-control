@@ -82,6 +82,23 @@ class ModelingError(Exception):
         self.outcome_unknown = outcome_unknown
 
 
+def source_declaration(value=None):
+    """An author's explicit declaration, frozen with source bytes and review."""
+    if value is None:
+        return {'mode': 'self-authored'}
+    if type(value) is not dict:
+        raise ModelingError(422, '模型来源声明无效')
+    if value == {'mode': 'self-authored'}:
+        return dict(value)
+    fields = {'mode', 'author', 'origin', 'licenseName', 'licenseReference', 'changes', 'licenseConfirmed'}
+    if set(value) != fields or value.get('mode') != 'external' or value.get('licenseConfirmed') is not True:
+        raise ModelingError(422, '导入外部模型须明确确认原作者、来源、使用授权和变更记录')
+    if any(type(value[k]) is not str or not value[k].strip() or len(value[k]) > 2048
+           for k in fields - {'mode', 'licenseConfirmed'}):
+        raise ModelingError(422, '外部模型来源声明字段须为1–2048字')
+    return {k: v.strip() if isinstance(v, str) else v for k, v in value.items()}
+
+
 def store_root() -> Path:
     configured = os.environ.get("SCENE_EDITOR_MODELING_HOME", "")
     root = Path(configured) if configured else ROOT / ".modeling"
@@ -202,11 +219,14 @@ class ModelingStore:
             raise ModelingError(422, "草稿编号无效")
         return self.root / "drafts" / draft_id
 
-    def create_draft(self, *, name: str, kind: str, route: str, params, author: str, dynamics=None, ai_spec=None, creation_request=None) -> dict:
+    def create_draft(self, *, name: str, kind: str, route: str, params, author: str, dynamics=None, ai_spec=None, creation_request=None, source_declaration_value=None) -> dict:
         if kind not in PARAM_SPECS:
             raise ModelingError(422, "模型类型无效")
         if route not in ("blender", "parametric", "ai"):
             raise ModelingError(422, "建模路线只支持 blender/parametric/ai")
+        declaration = source_declaration(source_declaration_value)
+        if declaration['mode'] == 'external' and route != 'blender':
+            raise ModelingError(422, '外部原件声明适用于 Blender 导入路线')
         checked_ai_spec = None
         if route == "ai":
             try:
@@ -241,6 +261,7 @@ class ModelingStore:
             "referenceGuideUsed": False,
             "aiSpec": checked_ai_spec, "aiPlan": [], "sourceInfo": None,
             "creationRequestId": creation_request,
+            "sourceDeclaration": declaration,
         }
         with _LOCK:
             _atomic_json(self.draft_dir(draft_id) / "draft.json", draft)
@@ -287,17 +308,23 @@ class ModelingStore:
         row["sourceBlendBytes"] = blend.stat().st_size if blend.is_file() else 0
         return row
 
-    def update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None, operation_key=None) -> dict:
+    def update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None, operation_key=None, source_declaration_value=None) -> dict:
         with self.transaction():
             return self._update_draft(draft_id, name=name, params=params,
                                       expected_revision=expected_revision,
-                                      dynamics=dynamics, ai_spec=ai_spec, operation_key=operation_key)
+                                      dynamics=dynamics, ai_spec=ai_spec, operation_key=operation_key, source_declaration_value=source_declaration_value)
 
-    def _update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None, operation_key=None) -> dict:
+    def _update_draft(self, draft_id: str, *, name, params, expected_revision, dynamics=None, ai_spec=None, operation_key=None, source_declaration_value=None) -> dict:
         draft = self.load(draft_id)
         if draft["status"] in ("published", "publishing", "approved", "ready_for_review", "validating", "submitted"):
             raise ModelingError(409, f"状态 {draft['status']} 的草稿不可直接修改，请先退回或新建变体")
         require_revision(draft, expected_revision)
+        if source_declaration_value is not None:
+            declaration = source_declaration(source_declaration_value)
+            if declaration['mode'] == 'external' and draft['route'] != 'blender':
+                raise ModelingError(422, '外部原件声明适用于 Blender 导入路线')
+            draft['sourceDeclaration'] = declaration
+            draft.pop('license', None)
         if name is not None:
             name = str(name).strip()
             if not name or len(name) > 80:
@@ -332,6 +359,7 @@ class ModelingStore:
         source = self.load(draft_id)
         return self.create_draft(name=source["name"] + " 变体", kind=source["type"],
                                  route=source["route"], params=source["params"], author=author,
+                                 source_declaration_value=source.get('sourceDeclaration'),
                                  dynamics=source.get("dynamics"),
                                  ai_spec=source.get("aiSpec"), creation_request=creation_request)
 
@@ -386,7 +414,7 @@ def run_blender_job(mode: str, draft: dict, store: ModelingStore, extra: dict | 
         _atomic_json(job_path, job)
         cleanup = False
         process = asyncio.run(run_process(
-            [str(executable), '-b', '--factory-startup', '--disable-autoexec', '--python', str(BLENDER_SCRIPT), '--', mode, str(job_path)],
+            [str(executable), '-b', '--factory-startup', '--disable-autoexec', '--python-exit-code', '1', '--python', str(BLENDER_SCRIPT), '--', mode, str(job_path)],
             cwd=draft_dir, timeout=300, max_output=256 * 1024,
             cancel_event=cancelled, env=_environment()))
         cleanup = process.get('cleanupConfirmed') is True
@@ -419,6 +447,8 @@ def validate_report(draft: dict, report: dict) -> dict:
         checks.append({"name": name, "passed": bool(passed), "detail": detail})
 
     check("导出文件重开回读", report.get("exportReadback", {}).get("passed") is True, "GLB/FBX independent import")
+    check('源坐标声明', report.get('sourceFrameDeclared') is True,
+          '源场景须显式声明米制、+X前向、+Z向上，单位比例为1；不根据文件扩展名推测')
     kind, params = draft["type"], draft["params"]
     check("网格存在", report.get("meshCount", 0) > 0, f"meshCount={report.get('meshCount')}")
     dims = report.get("dimensions") or [0, 0, 0]
@@ -433,7 +463,11 @@ def validate_report(draft: dict, report: dict) -> dict:
               f"referenceObjects={report.get('referenceObjects')} 已排除校验与导出")
     check("面数预算", 0 < report.get("polygonCount", 0) <= 500_000,
           f"polygons={report.get('polygonCount')}")
-    if kind == "person":
+    mapped = report.get('semanticMap') is not None
+    if mapped:
+        semantics = report.get('semanticReadback') or {}
+        check('原件语义映射与实际几何蒙皮', semantics.get('passed') is True, str(semantics.get('checks')))
+    if kind == "person" and not mapped:
         bones = set(report.get("bones") or [])
         required = {"hips", "spine", "head", "upper_arm.L", "thigh.L", "shin.R"}
         check("行人骨骼", required <= bones, f"missing={sorted(required - bones)}")
@@ -441,7 +475,7 @@ def validate_report(draft: dict, report: dict) -> dict:
         if draft["route"] in ("parametric", "ai"):
             check("身高回读", abs(dims[2] - params["height"]) <= 0.06,
                   f"expected={params['height']} actual={dims[2]:.3f}")
-    if kind == "vehicle":
+    if kind == "vehicle" and not mapped:
         parts = report.get("parts") or []
         wheels = [p for p in parts if p.startswith("wheel_")]
         check("四轮部件", len(wheels) >= 4, f"wheels={wheels}")
@@ -450,13 +484,17 @@ def validate_report(draft: dict, report: dict) -> dict:
                   f"expected={params['length']} actual={dims[0]:.3f}")
             check("车高回读", abs(dims[2] - params["height"]) <= 0.08,
                   f"expected={params['height']} actual={dims[2]:.3f}")
-    if kind == "traffic-light":
+    if kind == "traffic-light" and not mapped:
         parts = report.get("parts") or []
         lamps = [p for p in parts if p.startswith("lamp_")]
         check("三色灯面", len(lamps) >= 3, f"lamps={lamps}")
     if kind == "vehicle":
         try:
-            config = validate_dynamics(draft.get("dynamics"), params)
+            geometry = report.get('measuredGeometry')
+            check('动力学使用实测几何', type(geometry) is dict and
+                  set(geometry) == {'length','width','height','wheelbase','track','wheelRadius','wheelWidth'} and
+                  all(type(v) in (int,float) and math.isfinite(v) and v > 0 for v in geometry.values()), str(geometry))
+            config = validate_dynamics(draft.get("dynamics"), geometry or params)
             check("车辆动力学配置", True,
                   f"target={config['targetCarlaVersion']} params={sorted(config['params'])} configured_not_applied")
             if config["params"]:
@@ -508,17 +546,27 @@ def build_package(store: ModelingStore, draft: dict, validation: dict) -> Path:
         raise ModelingError(409, 'GLB/FBX export readback did not pass')
     source = draft.get('sourceInfo') or {}
     external = source.get('provider') in ('meshy', 'tripo')
-    license_info = draft.get('license') or {
+    declaration = source_declaration(draft.get('sourceDeclaration'))
+    declared_external = declaration['mode'] == 'external'
+    if declared_external:
+        license_info = {'id': declaration['licenseName'], 'source':
+            f"制作包 manifest.json 来源声明 SHA-256：{canonical_sha(declaration)}；原件 SHA-256：{draft['sourceSha256']}",
+            'verified': True, 'originalAuthor': declaration['author'], 'origin': declaration['origin'],
+            'reference': declaration['licenseReference'], 'changes': declaration['changes']}
+        source = {**source, 'provider': 'external-blend', 'declaration': declaration,
+                  'sourceBlendSha256': draft['sourceSha256']}
+    else:
+        license_info = draft.get('license') or {
         'id': 'unverified-provider-license' if external else 'user-authored',
-        'source': source.get('licenseNote') or ('Author declaration: ' + draft['author']),
+        'source': source.get('licenseNote') or ('Author declaration: ' + draft['author'] + '; source SHA-256: ' + draft['sourceSha256']),
         'verified': not external}
     snapshot = None
     if draft['type'] == 'vehicle':
         snapshot = build_snapshot(model_id=draft['modelId'], version=1,
-                                  geometry=draft['params'], dynamics=draft.get('dynamics'), frozen_at=_now())
+                                  geometry=validation['report']['measuredGeometry'], dynamics=draft.get('dynamics'), frozen_at=_now())
         _atomic_json(root / 'dynamics.json', snapshot)
     _atomic_json(root / 'parametric.json',
-                 {key: draft.get(key) for key in ('type', 'params', 'route', 'aiSpec', 'aiPlan', 'sourceInfo', 'dynamics')})
+                 {key: draft.get(key) for key in ('type', 'params', 'route', 'aiSpec', 'aiPlan', 'sourceInfo', 'dynamics', 'sourceDeclaration')})
     _atomic_json(root / 'validation.json', validation)
     report = validation['report']
     manifest = {'contract': CONTRACT, 'modelId': draft['modelId'], 'draftId': draft['id'], 'version': 1,
@@ -526,6 +574,7 @@ def build_package(store: ModelingStore, draft: dict, validation: dict) -> Path:
                 'author': draft['author'], 'createdAt': _now(), 'params': draft['params'],
                 'aiSpec': draft.get('aiSpec'), 'aiPlan': draft.get('aiPlan') or [], 'sourceInfo': source,
                 'license': license_info, 'units': 'meter', 'forwardAxis': '+X', 'upAxis': '+Z',
+                'sourceDeclaration': declaration,
                 'blenderVersion': report.get('probedVersion'),
                 'dynamicsSnapshot': snapshot,
                 'dynamicsBinding': ({'schemaVersion': 'aw-hil.model-dynamics-binding/1',
@@ -533,7 +582,7 @@ def build_package(store: ModelingStore, draft: dict, validation: dict) -> Path:
                                      'snapshotSha256': snapshot['sha256'],
                                      'effectiveness': 'configured_not_applied', 'engineVerified': False} if snapshot else None),
                 'engineBlueprintId': None, 'engineVerified': False, 'productionAccepted': False,
-                **{key: report.get(key) for key in ('dimensions', 'bounds', 'parts', 'bones', 'animations', 'materials', 'collision', 'collisionBounds', 'collisionGeometry', 'sourceAxes')},
+                **{key: report.get(key) for key in ('dimensions', 'bounds', 'parts', 'bones', 'animations', 'materials', 'collision', 'collisionBounds', 'collisionGeometry', 'sourceAxes', 'semanticMap')},
                 'inputIdentity': draft.get('inputIdentity')}
     files = delivery_files(store, draft)
     manifest['hashes'] = {name: _sha(path) for name, path in files.items()}

@@ -12,7 +12,7 @@ import struct
 import tempfile
 import threading
 
-MAX_ASSET_BYTES = 16 * 1024 * 1024
+MAX_ASSET_BYTES = 128 * 1024 * 1024
 MAX_VALIDATED_COMPONENTS = 4 * 1024 * 1024
 SHA_RE = re.compile(r"^[0-9a-f]{64}$")
 
@@ -36,7 +36,7 @@ def unique(pairs):
 
 def validate_glb(raw: bytes) -> dict:
     """Self-contained triangle-mesh subset. Reject unsupported decoding explicitly."""
-    require(type(raw) is bytes and 28 <= len(raw) <= MAX_ASSET_BYTES, "Actor 原件须为非空且不超过 16 MiB 的 GLB")
+    require(type(raw) is bytes and 28 <= len(raw) <= MAX_ASSET_BYTES, "Actor 原件须为非空且不超过 128 MiB 的 GLB")
     require(raw[:4] == b'glTF' and struct.unpack_from('<I', raw, 4)[0] == 2, "仅支持自包含 glTF 2.0 二进制原件")
     require(struct.unpack_from('<I', raw, 8)[0] == len(raw), "GLB 文件头长度不一致")
     chunks, offset = [], 12

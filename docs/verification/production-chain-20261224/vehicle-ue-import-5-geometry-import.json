@@ -1,0 +1,58 @@
+{
+  "contract": "aw-hil.content-build/1",
+  "action": "import-geometry",
+  "kind": "vehicle",
+  "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+  "engineVersion": "5.8.4-0+UE5",
+  "steps": [
+    {
+      "step": "started"
+    },
+    {
+      "step": "skeletal_mesh_imported",
+      "path": "/Awhil_80923c9ec91aed127c0d6c8775d1019c_v5/Static/Car/Awhil_80923c9ec91aed127c0d6c8775d1019c_v5/car-visual-193b74ee.car-visual-193b74ee"
+    },
+    {
+      "step": "source_geometry_saved",
+      "blueprintBound": false
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "meshPath": "/Awhil_80923c9ec91aed127c0d6c8775d1019c_v5/Static/Car/Awhil_80923c9ec91aed127c0d6c8775d1019c_v5/car-visual-193b74ee.car-visual-193b74ee",
+  "blueprintPath": null,
+  "meshClass": "SkeletalMesh",
+  "dimensionsM": [
+    4.357386474609375,
+    2.337910842895508,
+    1.1488963761104969
+  ],
+  "skeletonPath": "/Awhil_80923c9ec91aed127c0d6c8775d1019c_v5/Static/Car/Awhil_80923c9ec91aed127c0d6c8775d1019c_v5/car-visual-193b74ee_Skeleton.car-visual-193b74ee_Skeleton",
+  "materialSlots": [
+    "Mechanical",
+    "Paint_1_Carmine",
+    "Paint_2_Carmine",
+    "Material_2",
+    "Mirror",
+    "Glass",
+    "Headlight",
+    "Brakelight",
+    "Signallight",
+    "Interior_1",
+    "Interior_3_Carmine",
+    "Hardware",
+    "Floormat",
+    "Panel_Sides",
+    "Interior_2",
+    "Dashboard",
+    "License",
+    "Tireside",
+    "Tiretread",
+    "Disc",
+    "Brake",
+    "Rim2",
+    "Rim1"
+  ],
+  "physicsAsset": null,
+  "status": "GEOMETRY_IMPORTED"
+}

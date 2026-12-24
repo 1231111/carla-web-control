@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { hideCollisionNodes } from './glbPreview'
 import { disposeAssetModel } from './assetPreviewModel'
-import { inspectGlb } from './assetTypes'
+import { getAssetVersion, inspectGlb } from './assetTypes'
 import { editorIdentityRequest } from './editorIdentity'
 import { sameAuthoringValue } from './authoringWriteState'
 import { createSceneLeaveGuard, type SceneLeavePrompt } from './sceneLeaveGuard'
@@ -15,9 +15,13 @@ import {
   AI_PROVIDERS, AI_ROUTE_LABEL, BLENDER_START_COPY, STATUS_LABELS, aiPlanStepView, aiProviderConfigured,
   aiProviderLabel, aiProviderNotice, defaultParams, defaultVehicleDynamics, modelingApi, routeLabel, sourceInfoRows,
   type AiProvider, type AiSpec, type ModelDraft, type ModelRoute, type ModelType, type ModelingSpecs,
-  type VehicleDynamicsConfig,
+  type VehicleDynamicsConfig, type ModelingSourceDeclaration,
 } from './modeling'
 import ModelingDynamicsPanel from './ModelingDynamicsPanel.vue'
+import { creationEntry } from './modelCreation'
+import ModelingCarlaPanel from './ModelingCarlaPanel.vue'
+import { assertModelingAssetReadback, modelingAssetIdentity } from './modelingAssetIdentity'
+import { CONTENT_STATE_LABELS, activeContentJob, contentJobActive, modelingCarlaApi, normalizeContentJob, type ModelingCarlaContent } from './modelingCarla'
 
 const route = useRoute(), router = useRouter()
 const specs = ref<ModelingSpecs | null>(null), drafts = ref<ModelDraft[]>([]), current = ref<ModelDraft | null>(null)
@@ -28,15 +32,29 @@ const glbState = reactive({ status: 'none' as 'none' | 'loading' | 'loaded' | 'f
   sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '', identity: '' })
 const previewSource = ref<'glb' | 'procedural'>('procedural')
 const params = reactive<Record<string, number | string>>({}), dynamics = ref<VehicleDynamicsConfig>(defaultVehicleDynamics())
+const sourceDeclaration = ref<ModelingSourceDeclaration>({ mode: 'self-authored' })
+const externalSource = reactive({ author: '', origin: '', licenseName: '', licenseReference: '', changes: '', licenseConfirmed: false })
+function declaredSource(): ModelingSourceDeclaration {
+  return sourceDeclaration.value.mode === 'external' ? { mode: 'external', ...externalSource } : { mode: 'self-authored' }
+}
+function applySource(value?: ModelingSourceDeclaration) {
+  sourceDeclaration.value = { mode: value?.mode ?? 'self-authored' }
+  Object.assign(externalSource, { author: '', origin: '', licenseName: '', licenseReference: '', changes: '', licenseConfirmed: false }, value?.mode === 'external' ? value : {})
+}
 const reviewNote = ref(''), history = ref<string[]>([]), future = ref<string[]>([]), baseline = ref('')
 const viewport = ref<HTMLDivElement | null>(null), leavePrompt = ref<SceneLeavePrompt | null>(null), identityReady = ref(false)
 const viewer = ref(true)
+const carlaContent = ref<ModelingCarlaContent | null>(null), contentLoading = ref(false), contentError = ref('')
+const contentReadback = ref('')
 let journal: ReturnType<typeof modelingWriteJournal> | undefined, selectionEpoch = 0, closed = false, applying = false
 const journalWatchStops: (() => void)[] = []
 let readController: AbortController | undefined, pollTimer: ReturnType<typeof setTimeout> | undefined
 let downloadController: AbortController | undefined
+let contentController: AbortController | undefined, contentTimer: ReturnType<typeof setTimeout> | undefined, contentReadEpoch = 0
 const copy = <T,>(value: T): T => value == null ? value : JSON.parse(JSON.stringify(value)) as T
 const typeSpec = computed(() => specs.value?.types[form.type])
+const measuredGeometry = computed(() => current.value?.validation?.report?.measuredGeometry)
+const dynamicsGeometry = computed(() => form.route === 'blender' && measuredGeometry.value ? measuredGeometry.value : params)
 const statusLabel = computed(() => current.value ? STATUS_LABELS[current.value.status] ?? current.value.status : '未选择')
 const editable = computed(() => !!current.value && ['draft', 'editing', 'validation_failed', 'rejected'].includes(current.value.status))
 const writePhase = ref('idle'), operationDetail = ref('')
@@ -47,11 +65,17 @@ const formLocked = computed(() => busy.value || writeLocked.value || jobActive.v
 const aiNotice = computed(() => aiProviderNotice(form.aiProvider, specs.value))
 const aiConfigured = computed(() => aiProviderConfigured(form.aiProvider, specs.value))
 const currentSourceRows = computed(() => sourceInfoRows(current.value?.sourceInfo))
-function formValue() { return { ...form, params: copy(params), dynamics: copy(dynamics.value) } }
+function formValue() { return { ...form, params: copy(params), dynamics: copy(dynamics.value), sourceDeclaration: declaredSource() } }
 const fingerprint = () => JSON.stringify(formValue())
 const dirty = computed(() => !!baseline.value && fingerprint() !== baseline.value)
 const generatedIdentity = computed(() => dirty.value ? '' : modelingGeneratedKey(current.value))
 const exactPreview = computed(() => !!generatedIdentity.value && glbState.status === 'loaded' && glbState.identity === generatedIdentity.value)
+const publishedIdentity = computed(() => modelingAssetIdentity(current.value?.assetRef))
+const contentReference = computed(() => publishedIdentity.value ? current.value!.assetRef! : null)
+const contentMutationBlocked = computed(() => busy.value || writeLocked.value || dirty.value || !contentReference.value
+  || contentReadback.value !== publishedIdentity.value || carlaContent.value?.writePreconditions !== true)
+const nativeStatus = computed(() => carlaContent.value && contentReadback.value === publishedIdentity.value
+  ? `CARLA 1.0 · ${CONTENT_STATE_LABELS[carlaContent.value.state]}` : 'CARLA 原生接入状态待核对')
 const leaveGuard = createSceneLeaveGuard(() => ({ dirty: dirty.value, busy: busy.value,
   unknown: unknown.value, canSave: editable.value && !writeLocked.value }), () => save(), value => { leavePrompt.value = value })
 onBeforeRouteLeave(to => leaveGuard.request(to.fullPath))
@@ -68,22 +92,27 @@ function restore(serialized: string) {
   const value = JSON.parse(serialized)
   Object.assign(form, { name: value.name, type: value.type, route: value.route, aiPrompt: value.aiPrompt, aiProvider: value.aiProvider })
   Object.keys(params).forEach(key => delete params[key]); Object.assign(params, value.params); dynamics.value = value.dynamics
+  applySource(value.sourceDeclaration)
   applying = false; clearGlb(); rebuild()
 }
 function undo() { if (formLocked.value) return; const prev = history.value.pop(); if (prev) { future.value.push(fingerprint()); restore(prev) } }
 function redo() { if (formLocked.value) return; const next = future.value.pop(); if (next) { history.value.push(fingerprint()); restore(next) } }
-function stopRead() { clearTimeout(pollTimer); readController?.abort(); readController = undefined }
+function stopRead() { clearTimeout(pollTimer); readController?.abort(); readController = undefined; stopContentRead() }
+function stopContentRead() { contentReadEpoch++; clearTimeout(contentTimer); contentController?.abort(); contentController = undefined; contentLoading.value = false }
 function applyDraft(draft: ModelDraft, preserveHistory = false) {
   applying = true; current.value = copy(draft)
   Object.assign(form, { name: draft.name, type: draft.type, route: draft.route,
     aiPrompt: draft.aiSpec?.prompt ?? '', aiProvider: draft.aiSpec?.provider ?? 'local-agent' })
   Object.keys(params).forEach(key => delete params[key]); Object.assign(params, draft.params)
   dynamics.value = copy(draft.dynamics ?? defaultVehicleDynamics())
+  applySource(draft.sourceDeclaration)
   baseline.value = fingerprint(); applying = false
   if (!preserveHistory) { history.value = []; future.value = [] }
   if (glbState.identity !== modelingGeneratedKey(draft)) clearGlb()
   rebuild(); schedulePoll()
   if (modelingGeneratedKey(draft) && glbState.status !== 'loaded') void loadBackendGlb(draft.id)
+  const identity = modelingAssetIdentity(draft.assetRef)
+  if (identity && identity !== contentReadback.value) void readCarlaContent()
 }
 async function listDrafts() { const data = await modelingApi.drafts(); if (!closed) drafts.value = data.drafts }
 function entryDraftId(): string | null {
@@ -94,12 +123,15 @@ function entryDraftId(): string | null {
 }
 async function openEntry() {
   const epoch = ++selectionEpoch; stopRead(); clearGlb(); current.value = null; baseline.value = ''; error.value = ''
+  carlaContent.value = null; contentReadback.value = ''; contentError.value = ''
   try {
     const id = entryDraftId()
     if (!id) {
-      applying = true; form.name = '新建行人'; form.type = 'person'; form.route = 'parametric'; form.aiPrompt = ''; form.aiProvider = 'local-agent'
-      Object.keys(params).forEach(key => delete params[key]); if (specs.value) Object.assign(params, defaultParams(specs.value.types.person, 'person'))
-      dynamics.value = defaultVehicleDynamics(); history.value = []; future.value = []; baseline.value = fingerprint(); applying = false; rebuild(); return
+      if (!specs.value) throw new Error('建模规格尚未加载，未准备新建模型')
+      const entry = creationEntry(route.query.type, specs.value)
+      applying = true; form.name = entry.name; form.type = entry.type; form.route = 'parametric'; form.aiPrompt = ''; form.aiProvider = 'local-agent'
+      Object.keys(params).forEach(key => delete params[key]); Object.assign(params, defaultParams(specs.value.types[entry.type], entry.type))
+      dynamics.value = defaultVehicleDynamics(); applySource(); history.value = []; future.value = []; baseline.value = fingerprint(); applying = false; rebuild(); return
     }
     readController = new AbortController()
     const draft = await modelingApi.draft(id, readController.signal)
@@ -114,9 +146,9 @@ async function run(action: () => Promise<void>): Promise<boolean> {
   try { await action(); return true } catch (cause) { error.value = cause instanceof Error ? cause.message : '操作失败'; return false }
   finally { busy.value = false }
 }
-async function mutate<T>(action: string, draft: ModelDraft | null, invoke: (key: string) => Promise<T>) {
+async function mutate<T>(action: string, draft: ModelDraft | null, invoke: (key: string) => Promise<T>, contentTarget?: Parameters<ReturnType<typeof modelingWriteJournal>['mutate']>[3]) {
   if (!journal) throw new Error('身份尚未确认')
-  return journal.mutate(action, draft, invoke)
+  return journal.mutate(action, draft, invoke, contentTarget)
 }
 async function savedDraft(target: ModelDraft): Promise<ModelDraft> {
   if (!dirty.value) return target
@@ -125,10 +157,11 @@ async function savedDraft(target: ModelDraft): Promise<ModelDraft> {
   const frozen = formValue(), aiSpec = pendingAiSpec()
   return mutate('update', target, async key => {
     const written = await modelingApi.update(target.id, frozen.name, frozen.params, target.revision,
-      target.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key)
+      target.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key, frozen.sourceDeclaration)
     const readback = await modelingApi.draft(target.id)
     if (readback.id !== target.id || readback.revision !== written.revision || readback.name !== frozen.name
       || !sameAuthoringValue(readback.params, frozen.params)
+      || !sameAuthoringValue(readback.sourceDeclaration ?? { mode: 'self-authored' }, frozen.sourceDeclaration)
       || target.type === 'vehicle' && !sameAuthoringValue(readback.dynamics, frozen.dynamics)
       || aiSpec && !sameAuthoringValue(readback.aiSpec, aiSpec)) throw new Error('保存后独立读回不一致，请只读核对操作记录')
     return readback
@@ -149,7 +182,7 @@ const create = () => run(async () => {
   requireAiPrompt()
   const frozen = formValue(), aiSpec = currentAiSpec(), epoch = selectionEpoch
   const draft = await mutate('create', null, key => modelingApi.create(frozen.name, frozen.type, frozen.route,
-    frozen.params, frozen.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key))
+    frozen.params, frozen.type === 'vehicle' ? frozen.dynamics : null, aiSpec, key, frozen.sourceDeclaration))
   if (closed || epoch !== selectionEpoch) return
   applyDraft(draft); await installDraftUrl(draft); await listDrafts()
   message.value = `已创建${draft.typeLabel}草稿，提交后生成并核验真实产物`
@@ -211,6 +244,15 @@ async function reconcile() {
   try {
     const receipt = await journal.reconcile(modelingApi.operation)
     if (!unknown.value && receipt.status.toUpperCase() === 'SUCCEEDED') {
+      const frozen = journal.state.target
+      if (frozen?.contentTarget) {
+        const target = frozen.contentTarget
+        if (receipt.status.toUpperCase() === 'SUCCEEDED') normalizeContentJob(receipt.result, target.assetRef, frozen.draftId ?? undefined)
+        if (frozen.draftId === current.value?.id && modelingAssetIdentity(target.assetRef) === publishedIdentity.value) await readCarlaContent()
+        message.value = receipt.status.toUpperCase() === 'SUCCEEDED' ? '原接入作业已完成，状态从权威服务端刷新' :
+          `原接入操作已核对：${receipt.status}；请按当前服务端条件继续`
+        return
+      }
       const draft = modelingDraftFromOperation(receipt)
       if (draft && (!current.value || current.value.id === draft.id || receipt.action === 'create' || receipt.action === 'duplicate')) {
         applyDraft(await modelingApi.draft(draft.id)); await installDraftUrl(draft)
@@ -230,6 +272,56 @@ const downloadPackage = () => run(async () => {
   const url = URL.createObjectURL(new Blob([file.bytes], { type: 'application/zip' })), anchor = document.createElement('a')
   anchor.href = url; anchor.download = `${target.modelId}-v${target.publishedVersion ?? target.revision}.zip`; anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 0); message.value = '资产包身份、长度与 SHA-256 已核验'
+})
+async function readCarlaContent() {
+  const selected = current.value, reference = copy(contentReference.value), selection = selectionEpoch
+  if (!selected || !reference || !selected.publishedVersion) return
+  stopContentRead(); const readEpoch = contentReadEpoch
+  contentController = new AbortController(); const signal = contentController.signal
+  const identity = modelingAssetIdentity(reference), modelId = selected.modelId, draftId = selected.id
+  contentLoading.value = true; contentError.value = ''; contentReadback.value = ''; carlaContent.value = null
+  try {
+    const [asset, content] = await Promise.all([
+      getAssetVersion(reference.assetId, reference.version, signal),
+      modelingCarlaApi.read(modelId, reference.version, reference, draftId, signal),
+    ])
+    if (closed || signal.aborted || readEpoch !== contentReadEpoch || selection !== selectionEpoch || publishedIdentity.value !== identity) return
+    assertModelingAssetReadback(reference, asset)
+    carlaContent.value = content; contentReadback.value = identity
+    scheduleContentPoll()
+  } catch (cause) {
+    if (!closed && !signal.aborted && readEpoch === contentReadEpoch && selection === selectionEpoch) {
+      contentError.value = cause instanceof Error ? cause.message : 'CARLA 接入条件读取失败，未确认可用'
+    }
+  } finally { if (readEpoch === contentReadEpoch) contentLoading.value = false }
+}
+function scheduleContentPoll() {
+  clearTimeout(contentTimer)
+  const job = activeContentJob(carlaContent.value)
+  if (!closed && contentJobActive(job)) contentTimer = setTimeout(() => { void readCarlaContent() }, 1500)
+}
+const startContent = (action: 'build' | 'verify') => run(async () => {
+  const original = copy(current.value), reference = copy(contentReference.value), epoch = selectionEpoch, content = carlaContent.value
+  if (!original || !reference || dirty.value || contentReadback.value !== modelingAssetIdentity(reference)
+    || !content?.writePreconditions
+    || !content || content.state !== (action === 'build' ? 'ready_to_build' : 'built') || !content.checks.length || content.checks.some(check => !check.passed)) {
+    throw new Error('请先只读核对当前发布版本，并处理全部接入阻断条件')
+  }
+  const job = await mutate(action === 'build' ? 'content-build' : 'content-verify', original,
+    key => modelingCarlaApi.start(action, original.modelId, reference.version, original.revision, reference, original.id, key),
+    { modelId: original.modelId, version: reference.version, assetRef: reference })
+  if (closed || epoch !== selectionEpoch || original.id !== current.value?.id) return
+  if (carlaContent.value) carlaContent.value = { ...carlaContent.value,
+    ...(action === 'build' ? { buildJob: job } : { verificationJob: job }) }
+  await readCarlaContent()
+  message.value = job.status === 'BLOCKED' ? '接入作业已记录阻断条件，请逐项处理后重新核对' : '接入作业已受理，状态以服务端真实阶段与回读为准'
+})
+const cancelContent = () => run(async () => {
+  const original = copy(current.value), reference = copy(contentReference.value), job = copy(activeContentJob(carlaContent.value)), epoch = selectionEpoch
+  if (!original || !reference || !job || !contentJobActive(job)) throw new Error('没有可取消的当前版本接入作业')
+  await mutate('content-cancel', original, key => modelingCarlaApi.cancel(job.jobId, reference, original.id, key),
+    { modelId: original.modelId, version: reference.version, assetRef: reference })
+  if (!closed && epoch === selectionEpoch) { await readCarlaContent(); message.value = '取消请求已确认，最终清理状态以作业回读为准' }
 })
 function schedulePoll() {
   clearTimeout(pollTimer)
@@ -254,7 +346,7 @@ watch(fingerprint, (_next, previous) => {
   history.value.push(previous); if (history.value.length > 50) history.value.shift(); future.value = []
   if (dirty.value) clearGlb()
 }, { flush: 'sync' })
-watch(() => form.route, () => rebuild())
+watch(() => form.route, () => { if (form.route !== 'blender') applySource(); rebuild() })
 watch(() => form.type, () => {
   if (applying || current.value?.type === form.type) return
   if (typeSpec.value) { Object.keys(params).forEach(k => delete params[k]); Object.assign(params, defaultParams(typeSpec.value, form.type)) }
@@ -265,6 +357,8 @@ watch(() => form.type, () => {
 let renderer: THREE.WebGLRenderer | undefined, scene: THREE.Scene | undefined
 let camera: THREE.PerspectiveCamera | undefined, group: THREE.Group | undefined
 let glbGroup: THREE.Group | undefined, glbMixer: THREE.AnimationMixer | undefined
+let glbClips: THREE.AnimationClip[] = []
+const glbAnimationNames = ref<string[]>([]), selectedGlbAnimation = ref(''), glbAnimationPlaying = ref(true)
 let frame = 0, angle = 0.7, dragging: boolean = false, lastX = 0, glbGeneration = 0
 let glbController: AbortController | undefined, resizeObserver: ResizeObserver | undefined
 const clock = new THREE.Clock()
@@ -275,11 +369,20 @@ function disposeObject(root: THREE.Object3D | undefined) {
 function clearGlb() {
   glbGeneration++
   glbController?.abort(); glbController = undefined
-  glbMixer?.stopAllAction(); glbMixer = undefined
+  disposeGlbMixer()
   disposeObject(glbGroup); glbGroup = undefined
   Object.assign(glbState, { status: 'none', sha256: '', computedSha256: '', byteLength: 0, error: '', draftId: '', identity: '' })
   if (previewSource.value === 'glb') previewSource.value = 'procedural'
   if (group) group.visible = true
+}
+function disposeGlbMixer() {
+  if (glbMixer) { glbMixer.stopAllAction(); glbMixer.uncacheRoot(glbMixer.getRoot()); glbMixer = undefined }
+  glbClips = []; glbAnimationNames.value = []; selectedGlbAnimation.value = ''; glbAnimationPlaying.value = true
+}
+function selectGlbAnimation(name: string) {
+  const clip = glbClips.find(value => value.name === name)
+  if (!clip || !glbMixer) { error.value = '当前真实 GLB 不含此动画，无法播放'; return }
+  glbMixer.stopAllAction(); glbMixer.clipAction(clip).reset().play(); selectedGlbAnimation.value = name
 }
 function showPreview(source: 'glb' | 'procedural') {
   previewSource.value = source
@@ -311,11 +414,12 @@ async function loadBackendGlb(draftId: string) {
     if (box.isEmpty() || ![size.x, size.y, size.z].every(Number.isFinite)) {
       disposeObject(loaded.scene); throw new Error('回传 GLB 没有有效网格范围，拒绝预览')
     }
-    glbMixer?.stopAllAction(); disposeObject(glbGroup)
+    disposeGlbMixer(); disposeObject(glbGroup)
     glbGroup = new THREE.Group(); glbGroup.add(loaded.scene); scene.add(glbGroup)
     if (loaded.animations.length) {
       glbMixer = new THREE.AnimationMixer(loaded.scene)
-      loaded.animations.forEach(clip => glbMixer!.clipAction(clip).play())
+      glbClips = loaded.animations; glbAnimationNames.value = loaded.animations.map(clip => clip.name)
+      selectGlbAnimation(glbAnimationNames.value.includes('stand') ? 'stand' : glbAnimationNames.value[0])
     } else glbMixer = undefined
     const dist = Math.max(size.x, size.y, size.z) * 1.9 + 2
     if (camera) { camera.position.set(center.x + dist * 0.7, center.y + dist * 0.5, center.z + dist * 0.7); camera.lookAt(center) }
@@ -440,7 +544,8 @@ onMounted(async () => {
     resizeObserver = new ResizeObserver(resize); resizeObserver.observe(viewport.value); resize()
     const loop = () => {
       frame = requestAnimationFrame(loop)
-      glbMixer?.update(clock.getDelta())
+      const delta = clock.getDelta()
+      if (previewSource.value === 'glb' && glbAnimationPlaying.value) glbMixer?.update(delta)
       renderer?.render(scene!, camera!)
     }
     loop()
@@ -484,10 +589,11 @@ onBeforeUnmount(() => {
       <h1>建模工作台</h1>
       <span class="status">{{ current ? `${current.name} · ${statusLabel}` : '未选择草稿' }}{{ dirty ? ' · 未保存' : '' }}</span>
       <span class="spacer" />
-      <span class="engine">CARLA 导入 blocked · engineVerified=false</span>
+      <span class="engine">{{ nativeStatus }}</span>
     </header>
     <aside class="left">
       <h2>新建模型</h2>
+      <p class="muted">自主制作无需外部许可证。新建草稿后可直接用参数制作，或打开 Blender 手工建模；不需要先上传 GLB。</p>
       <label>名称<input v-model="form.name" maxlength="80" :disabled="formLocked" /></label>
       <label>类型
         <select v-model="form.type" :disabled="formLocked || !!current">
@@ -537,6 +643,13 @@ onBeforeUnmount(() => {
           {{ glbState.status === 'loading' ? '正在加载回传 GLB…' : '后端回传 GLB' }}
         </button>
         <button :class="{ active: previewSource === 'procedural' }" @click="showPreview('procedural')">程序化预览</button>
+        <template v-if="previewSource === 'glb' && glbAnimationNames.length">
+          <label>原件动画<select aria-label="原件动画" :value="selectedGlbAnimation" @change="selectGlbAnimation(($event.target as HTMLSelectElement).value)">
+            <option v-for="name in glbAnimationNames" :key="name" :value="name">{{ name }}</option>
+          </select></label>
+          <button @click="glbAnimationPlaying = !glbAnimationPlaying">{{ glbAnimationPlaying ? '暂停原件动画' : '播放原件动画' }}</button>
+          <span>制作预览 · 非 CARLA 运行</span>
+        </template>
       </div>
       <div class="hint" :class="{ fail: glbState.status === 'failed' && previewSource === 'procedural' }">{{
         previewSource === 'glb'
@@ -552,7 +665,7 @@ onBeforeUnmount(() => {
     </section>
     <aside class="right">
       <h2>参数</h2>
-      <template v-if="typeSpec">
+      <template v-if="typeSpec && form.route !== 'blender'">
         <label v-for="(spec, key) in typeSpec.params" :key="key" class="param">
           <span>{{ spec.label }} <em>{{ params[key] }}{{ spec.unit }}</em></span>
           <input type="range" :min="spec.min" :max="spec.max" :step="spec.step"
@@ -571,8 +684,16 @@ onBeforeUnmount(() => {
           </select>
         </label>
       </template>
+      <section v-if="form.route === 'blender'" aria-label="原件实测几何">
+        <p class="muted">几何在 Blender 原件中编辑，保存并提交校验后回读。此处显示实际交付物测量值。</p>
+        <dl v-if="measuredGeometry && typeSpec">
+          <template v-for="(value,key) in measuredGeometry" :key="key"><dt>{{ typeSpec.params[key]?.label ?? key }}</dt><dd>{{ value.toFixed(4) }} m</dd></template>
+        </dl>
+        <p v-else-if="current?.validation?.report?.dimensions" class="muted">外形尺寸：{{ current.validation.report.dimensions.map(v => v.toFixed(4)).join(' × ') }} m</p>
+        <p v-else class="muted">尚无当前原件的有效测量结果；请在 Blender 完成制作并提交校验。</p>
+      </section>
       <ModelingDynamicsPanel v-if="form.type === 'vehicle' && specs"
-        v-model="dynamics" :specs="specs.dynamics" :geometry="params"
+        v-model="dynamics" :specs="specs.dynamics" :geometry="dynamicsGeometry"
         :editable="!formLocked" />
       <div class="row">
         <button :disabled="formLocked || !history.length" @click="undo">撤销</button>
@@ -581,6 +702,19 @@ onBeforeUnmount(() => {
         <button :disabled="busy || writeLocked || !current || dirty" @click="duplicate">复制变体</button>
       </div>
       <h2>建模与闭环</h2>
+      <template v-if="form.route === 'blender'">
+        <label class="param"><span>制作起点</span><select v-model="sourceDeclaration.mode" :disabled="formLocked">
+          <option value="self-authored">从零自主制作</option><option value="external">导入已有模型继续制作</option>
+        </select></label>
+        <p v-if="sourceDeclaration.mode === 'self-authored'" class="muted">无需外部许可证。创建和保存表示确认模型由你自主制作，发布记录会绑定原件和制作声明。</p>
+        <template v-else>
+          <p class="muted">先记录已有模型来源，再在 Blender 导入原件、保留纹理和骨骼并完成工程化。发布时来源声明与实际 .blend 摘要一起冻结。</p>
+          <label v-for="field in ([['author','原作者'],['origin','模型来源'],['licenseName','使用授权名称'],['licenseReference','使用授权依据'],['changes','制作变更说明']] as const)" :key="field[0]" class="param">
+            <span>{{ field[1] }}</span><input v-model="externalSource[field[0]]" :aria-label="field[1]" :disabled="formLocked" maxlength="2048" />
+          </label>
+          <label class="muted"><input v-model="externalSource.licenseConfirmed" type="checkbox" :disabled="formLocked" />已核对该模型的使用授权</label>
+        </template>
+      </template>
       <button class="primary" :disabled="formLocked || !current" @click="openBlender(false)">{{ BLENDER_START_COPY.open }}</button>
       <p class="muted">无源文件时打开纯空白 .blend：没有车身、骨骼、轮位、灯位、碰撞占位或集合模板，只有平台插件和项目元数据，全部由你从 0 建。已有源文件时打开原文件，不覆盖。在 Blender 左侧 AWHIL建模 面板保存、提交校验。</p>
       <button :disabled="formLocked || !current" @click="openBlender(true)">{{ BLENDER_START_COPY.reference }}</button>
@@ -645,7 +779,11 @@ onBeforeUnmount(() => {
       <a v-if="current?.assetRef" :href="`/assets?assetId=${encodeURIComponent(current.assetRef.assetId)}&version=${current.assetRef.version}`"
         @click.prevent="router.push({path:'/assets',query:{assetId:current!.assetRef!.assetId,version:current!.assetRef!.version}})">查看已登记资产 {{ current.assetRef.assetId }} v{{ current.assetRef.version }}</a>
       <a v-if="current?.assetRef" href="/compose" @click.prevent="router.push('/compose')">前往场景编辑，从参与者资产库选择模型并点放</a>
-      <button disabled>导入 CARLA（尚未接入）</button>
+      <ModelingCarlaPanel v-if="contentReference" :reference="contentReference" :content="carlaContent"
+        :loading="contentLoading" :error="contentError" :readonly="viewer" :blocked="contentMutationBlocked"
+        :pending="busy" :unknown="unknown" @refresh="readCarlaContent" @build="startContent('build')"
+        @verify="startContent('verify')" @cancel="cancelContent" />
+      <p v-else class="muted">发布并独立登记到平台精确资产版本后，可核对 CARLA 内容包构建与原生验收条件。</p>
     </aside>
     <footer>
       <span v-if="error" class="error">{{ error }}</span><span v-else>{{ message }}</span>
@@ -678,7 +816,11 @@ button.primary { background: #2563eb; border-color: #2563eb; }
 .hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: rgba(17,24,39,.85);
   padding: 6px 14px; border-radius: 999px; color: #cbd5e1; font-size: 13px; max-width: 92%; text-align: center; }
 .hint.fail { color: #f87171; }
-.preview-switch { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; z-index: 2; }
+.preview-switch { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; z-index: 2; }
+.preview-switch button, .preview-switch label { flex: 0 0 auto; white-space: nowrap; margin: 0; }
+.preview-switch label { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.preview-switch select { width: auto; margin: 0; padding: 6px; }
+.preview-switch span { flex-basis: 100%; text-align: center; font-size: 11px; color: #94a3b8; pointer-events: none; }
 .preview-switch button.active { background: #2563eb; border-color: #38bdf8; }
 .muted.warn { color: #f59e0b; }
 .plan { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #cbd5e1; }

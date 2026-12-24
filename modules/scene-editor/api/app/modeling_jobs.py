@@ -152,7 +152,7 @@ class ModelingJobs:
                 job_id = 'job-' + uuid.uuid4().hex
                 row = {'jobId': job_id, 'draftId': draft['id'], 'owner': owner, 'operationId': key,
                        'inputRevision': draft['revision'], 'inputSourceSha256': actual,
-                       'parameters': copy.deepcopy({k: draft.get(k) for k in ('name', 'type', 'route', 'params', 'dynamics', 'aiSpec')}),
+                       'parameters': copy.deepcopy({k: draft.get(k) for k in ('name', 'type', 'route', 'params', 'dynamics', 'aiSpec', 'sourceDeclaration', 'sourceInfo')}),
                        'status': 'QUEUED', 'createdAt': _now(), 'cleanupConfirmed': True,
                        'cancelRequested': False, 'error': None}
                 row['inputSha256'] = canonical_sha({k: row[k] for k in ('draftId', 'inputRevision', 'inputSourceSha256', 'parameters')})
@@ -210,7 +210,7 @@ class ModelingJobs:
             work = self.work_store(row)
             frozen = work.load(row['draftId'])
             expected = {key: row[key] for key in ('draftId', 'inputRevision', 'inputSourceSha256', 'parameters')}
-            actual_params = {key: frozen.get(key) for key in ('name', 'type', 'route', 'params', 'dynamics', 'aiSpec')}
+            actual_params = {key: frozen.get(key) for key in row['parameters']}
             source = work.draft_dir(frozen['id']) / 'source.blend'
             if (canonical_sha(expected) != row['inputSha256'] or actual_params != row['parameters']
                     or (_sha(source) if source.is_file() else None) != row['inputSourceSha256']):

@@ -1,0 +1,86 @@
+{
+  "links": [
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Definitions.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Definitions.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Includes.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Includes.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Libraries.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Libraries.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Options.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Options.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\CarlaTools\\Definitions.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Definitions.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\CarlaTools\\Includes.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Includes.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\CarlaTools\\Libraries.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Libraries.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\CarlaTools\\Options.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Options.def"
+      ]
+    }
+  ],
+  "buildSources": [
+    "Unreal/CarlaUnreal/Plugins/Carla/.gitignore:1:Includes.def",
+    "Unreal/CarlaUnreal/Plugins/Carla/.gitignore:2:Libraries.def",
+    "Unreal/CarlaUnreal/Plugins/Carla/.gitignore:3:Options.def",
+    "Unreal/CarlaUnreal/Plugins/Carla/.gitignore:4:Definitions.def",
+    "Unreal/CarlaUnreal/Plugins/Carla/Source/Carla/Carla.Build.cs:60:    foreach (var Definition in ReadDef(\"Definitions.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/Carla/Source/Carla/Carla.Build.cs:67:    foreach (var Path in ReadDef(\"Includes.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/Carla/Source/Carla/Carla.Build.cs:74:    foreach (var Path in ReadDef(\"Libraries.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/Carla/Source/Carla/Carla.Build.cs:81:    foreach (var Option in ReadDef(\"Options.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/.gitignore:1:Includes.def",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/.gitignore:2:Libraries.def",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/.gitignore:3:Options.def",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/.gitignore:4:Definitions.def",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/Source/CarlaTools/CarlaTools.Build.cs:38:    foreach (var Definition in ReadDef(\"Definitions.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/Source/CarlaTools/CarlaTools.Build.cs:45:    foreach (var Path in ReadDef(\"Includes.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/Source/CarlaTools/CarlaTools.Build.cs:52:    foreach (var Path in ReadDef(\"Libraries.def\").Split(';'))",
+    "Unreal/CarlaUnreal/Plugins/CarlaTools/Source/CarlaTools/CarlaTools.Build.cs:59:    foreach (var Option in ReadDef(\"Options.def\").Split(';'))"
+  ]
+}

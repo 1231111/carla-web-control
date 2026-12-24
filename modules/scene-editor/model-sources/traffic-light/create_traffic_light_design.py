@@ -3,6 +3,9 @@ import bpy,math,json,hashlib,sys
 from pathlib import Path
 from mathutils import Vector
 OUT=Path(sys.argv[sys.argv.index('--')+1]).resolve();OUT.mkdir(exist_ok=True,parents=True)
+if any((OUT/name).exists() for name in ('aw-hil-traffic-light-design.blend','aw-hil-traffic-light-design.glb',
+                                       'workbench-source.blend','workbench-source.json')):
+ raise ValueError('Refuse to overwrite an existing authored design or delivery')
 P={'poleHeightM':4.2,'poleRadiusM':.057,'baseWidthM':.32,'baseHeightM':.055,
 'headWidthM':.34,'headHeightM':1.08,'headDepthM':.22,'headCenterHeightM':3.38,
 'lensRadiusM':.105,'lensSpacingM':.31,'visorDepthM':.16,'cylinderSegments':64}
@@ -16,7 +19,9 @@ black=mat('Black_housing_design',(.018,.022,.024),.28,.38)
 rubber=mat('Dark_lens_gasket',(.012,.012,.012),0,.72)
 colors={'red':(.19,.008,.006),'amber':(.23,.075,.003),'green':(.006,.10,.035)}
 lens={n:mat(n+'_unlit_lens_design',c,.05,.20) for n,c in colors.items()}
-def assign(obj,name,material):obj.name=name;obj.data.materials.append(material)
+def assign(obj,name,material):
+ obj.name=name
+ if material is not None:obj.data.materials.append(material)
 def bevel(obj,width,segments=3):
  mod=obj.modifiers.new('Manufactured_edge_radius_design','BEVEL');mod.width=width;mod.segments=segments
  obj.modifiers.new('Weighted_vertex_normals','WEIGHTED_NORMAL')
@@ -68,3 +73,24 @@ assert bpy.ops.export_scene.gltf(filepath=str(OUT/'aw-hil-traffic-light-design.g
 raw=(OUT/'aw-hil-traffic-light-design.glb').read_bytes();assert len(raw)<=16*1024*1024
 report={'schemaVersion':'aw-hil.original-model-design/1','source':'AW-HIL project engineering design','parameters':P,'designFrame':{'unit':'m','forward':'+X','left':'+Y','up':'+Z','origin':'pole base center on mounting surface'},'notMeasured':True,'lightState':'three lenses remain unlit authored materials; no signal controller','glbBytes':len(raw),'glbSha256':hashlib.sha256(raw).hexdigest(),'tool':bpy.app.version_string,'buildHash':bpy.app.build_hash.decode(),'engineVerified':False,'productionAccepted':False}
 (OUT/'design-parameters.json').write_text(json.dumps(report,indent=2),encoding='utf8');print('AW_SIGNAL_DESIGN',json.dumps(report))
+# Preserve the original design and source-catalog preview above. The editable
+# workbench source is a distinct delivery with explicit semantics and collision.
+visual=[o for o in scene.objects if o.type=='MESH']
+points=[o.matrix_world@Vector(corner) for o in visual for corner in o.bound_box]
+low=[min(p[i] for p in points) for i in range(3)];high=[max(p[i] for p in points) for i in range(3)]
+collision=box('collision_body',tuple((a+b)/2 for a,b in zip(low,high)),tuple(b-a for a,b in zip(low,high)),None,0)
+collision.hide_render=True
+scene['awhil_units']='meter';scene['awhil_forward_axis']='+X';scene['awhil_up_axis']='+Z'
+scene['awhil_start_mode']='original-engineering-design'
+semantics={'schemaVersion':'aw-hil.model-semantics/1','type':'traffic-light',
+           'lamps':{'red':'red_full_lens_mesh','yellow':'amber_full_lens_mesh','green':'green_full_lens_mesh'}}
+scene['awhil_semantic_map']=json.dumps(semantics)
+source=OUT/'workbench-source.blend'
+bpy.ops.wm.save_as_mainfile(filepath=str(source),compress=True)
+delivery={'schemaVersion':'aw-hil.original-model-workbench-source/1',
+ 'originalDesignSha256':hashlib.sha256((OUT/'aw-hil-traffic-light-design.blend').read_bytes()).hexdigest(),
+ 'sourceBlendSha256':hashlib.sha256(source.read_bytes()).hexdigest(),'sourceBytes':source.stat().st_size,
+ 'semantics':semantics,'bounds':{'min':low,'max':high},'measuredEquipment':False,
+ 'lightState':'unlit engineering surfaces; native signal controller not yet connected',
+ 'engineVerified':False,'productionAccepted':False}
+(OUT/'workbench-source.json').write_text(json.dumps(delivery,indent=2),encoding='utf-8')

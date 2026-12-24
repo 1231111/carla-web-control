@@ -8,9 +8,12 @@ Use the approved Blender 4.5.18 LTS build `4b433dc91dcc`, after checking the off
 
 ```powershell
 blender.exe --background --factory-startup --python convert_rocketbox.py -- C:/external/rocketbox-source
-python encode_preview_textures.py C:/external/rocketbox-source
 ```
 
-The Python image step uses Pillow. It retains all image dimensions, skinning and non-image buffer payloads. Two opaque base-color images use JPEG quality 88 with chroma subsampling; this is explicitly lossy. Other images use lossless PNG and decoded-pixel equality is checked. No texture, mesh or bone is removed. The final GLB must remain within the unchanged 16 MiB upload limit.
+Use the complete lossless PNG GLB (29,969,512 bytes) for the source catalog and asset pipeline. The asset limit is now 128 MiB and the complete modeling package limit is 256 MiB. Do not recompress textures to fit the previous limit. The historical JPEG88 preview report is retained only as an explicitly superseded record; it is not the source-catalog GLB or a production asset.
+
+For an editable animated source, run `tools/blender/prepare_person.py` with the digest-pinned `tools/blender/profiles/rocketbox-workbench.json` in the approved Blender process owner. It preserves the original mesh, 80 bones, weights and complete packed images, converts the reviewed -Y forward basis to +X, and authors three explicitly labeled in-place design cycles. Output is a distinct compressed `.blend`, not an overwrite of the original. Modeling export then independently verifies exact used texture pixels/resolutions, animation duration and joint positions in both GLB and FBX. FBX action namespaces and Blender 4.5 action slots are explicit, never selected by fuzzy name matching.
+
+These cycles are newly authored motion assets, not motion capture, gait calibration, CARLA animation or Run evidence. Publish only the exact reviewed complete delivery through the platform asset service; native skeleton compatibility and behavior remain separate runtime gates.
 
 The final candidate must separately pass the platform GLB validator and independent Blender/Three reads. Reports and full MIT attribution accompany the public candidate. No CARLA blueprint, collision behavior, animation control or physical precision is certified by this conversion.

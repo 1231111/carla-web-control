@@ -90,13 +90,13 @@ onBeforeUnmount(() => {
     <section class="identity-card" aria-labelledby="identity-title" :aria-busy="loading || busy">
       <p class="identity-kicker">AW-HIL · 场景制作</p>
       <h1 id="identity-title">连接主平台资产库</h1>
-      <p>从主平台登录后打开本页可自动单点登录。直接打开时也可使用主平台已有的用户编号和管理员签发凭据。资产与场景仍保存在主平台。</p>
+      <p>从主平台登录后打开本页可自动单点登录。直接打开时也可使用主平台已有的用户编号和密码或管理员签发凭据，读取已登记的车辆、行人和交通灯模型。资产与场景仍保存在主平台。</p>
       <p v-if="loading" role="status">正在核对场景身份…</p>
       <form v-else @submit.prevent="login">
         <label for="scene-user">用户编号</label>
         <input id="scene-user" v-model="userId" name="username" autocomplete="username" required maxlength="128" :disabled="busy" placeholder="管理员已登记的用户编号" />
-        <label for="scene-credential">运行凭据</label>
-        <input id="scene-credential" v-model="credential" name="password" type="password" autocomplete="off" required minlength="43" maxlength="128" :disabled="busy" placeholder="管理员签发的既有运行凭据" />
+        <label for="scene-credential">密码或运行凭据</label>
+        <input id="scene-credential" v-model="credential" name="password" type="password" autocomplete="off" required minlength="1" maxlength="128" :disabled="busy" placeholder="输入账号密码或管理员签发的运行凭据" />
         <p v-if="error" class="identity-error" role="alert">{{ error }}</p>
         <button class="identity-submit" type="submit" :disabled="busy">{{ busy ? '正在验证…' : '登录场景编辑器' }}</button>
         <button class="identity-retry" type="button" :disabled="busy" @click="refresh">重新检查受信入口</button>

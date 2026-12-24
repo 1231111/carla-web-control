@@ -10,7 +10,7 @@ import zlib
 from .actor_asset_files import ActorAssetFileStore, SHA_RE, require, unique, validate_glb
 from .authoring_schema_v1 import Dimensions, Collision
 
-MAX_BUNDLE_BYTES = 64 * 1024 * 1024
+MAX_BUNDLE_BYTES = 256 * 1024 * 1024
 MEMBERS = {'candidate.glb', 'candidate.fbx', 'candidate.manifest.json', 'report.json'}
 FIELDS = ('sha256','bytes','previewSha256','fbxSha256','manifestSha256','profileSha256','sourceSha256')
 
@@ -28,7 +28,7 @@ def document(raw):
         raise ValueError('候选报告或清单不是有效 JSON') from exc
 
 def validate_bundle(raw: bytes) -> dict:
-    require(type(raw) is bytes and 0 < len(raw) <= MAX_BUNDLE_BYTES, '制作候选包须为非空且不超过 64 MiB 的 ZIP')
+    require(type(raw) is bytes and 0 < len(raw) <= MAX_BUNDLE_BYTES, '制作候选包须为非空且不超过 256 MiB 的 ZIP')
     # The modeling workbench publishes its own immutable complete delivery.
     # Both subtypes share this one content-addressed store and version index.
     try:

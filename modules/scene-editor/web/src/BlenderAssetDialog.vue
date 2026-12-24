@@ -4,12 +4,18 @@ import AssetPreview from './AssetPreview.vue'
 import { AssetFailure, assetKindLabels } from './assetTypes'
 import { loadBlenderProfiles, processBlenderAsset, type BlenderCandidate, type BlenderProfile } from './blenderAssets'
 
-const emit = defineEmits<{ close: []; register: [candidate: BlenderCandidate] }>()
+const emit = defineEmits<{ close: []; register: [candidate: BlenderCandidate]; 'create-model': [kind: 'vehicle' | 'pedestrian' | 'traffic-light'] }>()
 const props = defineProps<{ initialKind?: 'vehicle' | 'pedestrian' | 'traffic-light' }>()
 const profiles = shallowRef<BlenderProfile[]>([]), selectedId = ref(''), input = ref<HTMLInputElement>(), source = shallowRef<File | null>(null)
 const loading = ref(false), busy = ref(false), error = ref(''), status = ref('正在核验制作服务…')
 const candidate = shallowRef<BlenderCandidate | null>(null), preview = shallowRef<Uint8Array | null>(null)
 const selected = computed(() => profiles.value.find(p => p.id === selectedId.value))
+const creationKind = computed(() => { const kind = selected.value?.kind ?? props.initialKind; return kind === 'pedestrian' || kind === 'traffic-light' ? kind : 'vehicle' })
+const disabledReason = computed(() => loading.value ? '正在核验已有模型处理配置，请稍候。'
+  : busy.value ? 'Blender 正在处理原件，请等待结果或取消。'
+  : !selected.value ? '请先选择已部署的处理配置。'
+  : !selected.value.available ? selected.value.reason || '当前处理配置不可用。'
+  : !source.value ? '尚未选择原件：此入口处理已有模型，请选择与审核配置匹配的 GLB / FBX。要从零制作，请点击“自主建模”。' : '')
 const dialogHost = ref<HTMLElement>(), previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
 const urls = new Map<string, string>(); let revision = 0, closed = false, controller = new AbortController()
 function message(e: unknown) { return e instanceof AssetFailure ? e.message : '制作响应读取或核验失败，未确认候选结果' }
@@ -17,14 +23,14 @@ function clearCandidate() { candidate.value = null; preview.value = null; for (c
 async function refresh() {
   controller.abort(); controller = new AbortController(); const current = ++revision
   loading.value = true; error.value = ''; profiles.value = []; selectedId.value = ''; source.value = null; clearCandidate()
-  try { const rows = await loadBlenderProfiles(controller.signal); if (closed || current !== revision) return; profiles.value = rows; selectedId.value = rows.find(p => props.initialKind && p.kind === props.initialKind)?.id ?? ''; status.value = rows.some(p => p.available) ? '请选择已审核配置及其对应原件' : '制作服务未接入，所有配置当前不可用' }
+  try { const rows = await loadBlenderProfiles(controller.signal); if (closed || current !== revision) return; profiles.value = rows; selectedId.value = rows.find(p => p.available && (props.initialKind ? p.kind === props.initialKind : true))?.id ?? ''; status.value = rows.some(p => p.available) ? '请选择已审核配置及其对应原件' : '制作服务未接入，所有配置当前不可用' }
   catch (e) { if (!closed && current === revision) { error.value = message(e); status.value = '制作服务未就绪' } }
   finally { if (!closed && current === revision) loading.value = false }
 }
 function changeProfile() { source.value = null; clearCandidate(); error.value = ''; status.value = '请选择与审核摘要一致的原件' }
 function selectFile(event: Event) { const node = event.target as HTMLInputElement; source.value = node.files?.[0] ?? null; node.value = ''; clearCandidate(); error.value = ''; status.value = source.value ? '原件已选择，尚未开始制作' : '请选择原件' }
 async function make() {
-  if (!selected.value || !source.value || busy.value) return
+  if (disabledReason.value || !selected.value || !source.value) return
   const current = ++revision; busy.value = true; error.value = ''; clearCandidate(); status.value = '正在执行 Blender 分件、材质、碰撞检查与双格式导出…'
   try {
     const result = await processBlenderAsset(selected.value, source.value, controller.signal)
@@ -56,13 +62,13 @@ onBeforeUnmount(() => { closed = true; revision++; controller.abort(); clearCand
 
 <template>
   <div class="blender-scrim"><section ref="dialogHost" class="blender-dialog" role="dialog" aria-modal="true" aria-labelledby="blender-title" tabindex="-1" @keydown="keydown">
-    <header><div><h2 id="blender-title">{{ initialKind ? assetKindLabels[initialKind] + '模型制作' : '模型制作' }} · Blender</h2><p>使用服务端已审核配置制作真实原件，生成 CARLA 候选包。</p></div><button class="close" @click="emit('close')" aria-label="关闭制作弹窗">×</button></header>
+    <header><div><h2 id="blender-title">{{ initialKind ? '已有' + assetKindLabels[initialKind] + '模型处理' : '已有模型处理' }} · Blender</h2><p>对已有 GLB / FBX 原件执行分件、碰撞检查与双格式导出。从零制作模型请进入自主建模。</p></div><button class="close" @click="emit('close')" aria-label="关闭制作弹窗">×</button></header>
     <div class="body">
       <div class="controls"><label>制作配置<select v-model="selectedId" @change="changeProfile" :disabled="loading || busy"><option value="" disabled>选择已部署配置</option><option v-for="p in profiles" :key="p.id" :value="p.id" :disabled="!p.available">{{ p.name }}{{ p.available ? '' : '（未接入）' }}</option></select></label><button @click="refresh" :disabled="loading || busy">{{ loading ? '核验中…' : '重新核验' }}</button><button @click="input?.click()" :disabled="!selected?.available || busy">选择 GLB / FBX 原件</button><input ref="input" hidden type="file" accept=".glb,.fbx" @change="selectFile"/></div>
-      <p class="source">{{ source?.name || '仅接受与审核配置摘要一致、非空且不超过 16 MiB 的原件。' }}</p>
+      <p class="source">{{ source?.name || '仅接受与审核配置摘要一致、非空且不超过 128 MiB 的原件。' }}</p>
       <p v-for="p in profiles.filter(row => !row.available)" :key="p.id" class="warning">{{ p.name }}：{{ p.reason }}</p>
-      <dl v-if="selected?.available" class="profile"><dt>许可</dt><dd>{{ selected.license?.name }} · {{ selected.license?.reference }}</dd><dt>原件审核摘要</dt><dd class="hash">{{ selected.sourceSha256 }}</dd></dl>
-      <p class="state" role="status">{{ status }}</p><p v-if="error" class="error" role="alert">{{ error }}</p>
+      <dl v-if="selected?.available" class="profile"><dt>外部原件授权</dt><dd>{{ selected.license?.name }} · {{ selected.license?.reference }}</dd><dt>原件审核摘要</dt><dd class="hash">{{ selected.sourceSha256 }}</dd></dl>
+      <p id="blender-start-state" class="state" role="status">{{ disabledReason || status }}</p><p v-if="error" class="error" role="alert">{{ error }}</p>
       <template v-if="candidate">
         <AssetPreview :bytes="preview" class="candidate-preview"/>
         <dl class="evidence"><dt>制作类型</dt><dd>{{ assetKindLabels[candidate.document.kind] }}</dd><dt>工具版本</dt><dd>Blender {{ candidate.report.blender }}</dd><dt>几何尺寸</dt><dd>{{ candidate.document.dimensions.lengthM }} × {{ candidate.document.dimensions.widthM }} × {{ candidate.document.dimensions.heightM }} 米</dd><dt>碰撞候选</dt><dd>已导出盒碰撞体，待引擎导入核验</dd><dt>包摘要</dt><dd class="hash">{{ candidate.packageSha256 }}</dd></dl>
@@ -70,7 +76,7 @@ onBeforeUnmount(() => { closed = true; revision++; controller.abort(); clearCand
       </template>
       <p class="warning boundary">候选制作通过不代表 CARLA 蓝图已存在或物理效果已生效。下一步补充中文名称、资产编号和蓝图标识，再由主平台保存并独立读回。</p>
     </div>
-    <footer><button @click="emit('close')">{{ busy ? '取消制作并关闭' : '关闭' }}</button><button v-if="!candidate" class="primary" @click="make" :disabled="busy || !selected?.available || !source">{{ busy ? '正在制作…' : '开始真实制作' }}</button><button v-else class="primary" @click="emit('register', candidate)">进入资产登记</button></footer>
+    <footer><button :disabled="busy" @click="emit('create-model', creationKind)">自主建模</button><button @click="emit('close')">{{ busy ? '取消制作并关闭' : '关闭' }}</button><button v-if="!candidate" class="primary" @click="make" :disabled="!!disabledReason" :title="disabledReason" aria-describedby="blender-start-state">{{ busy ? '正在处理…' : '开始处理已有模型' }}</button><button v-else class="primary" @click="emit('register', candidate)">进入资产登记</button></footer>
   </section></div>
 </template>
 

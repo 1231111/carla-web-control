@@ -45,8 +45,8 @@ function candidate(): BlenderCandidate {
 const identity = { assetId: 'tool-component-asset', name: '隔离工具登记模型', blueprintId: 'static.test' }
 function returned(value = candidate()): ActorAssetRecord { const { bytes, ...bundle } = value.bundle; return { ...sample(), ...validateAssetDocument({ ...value.document, ...identity }), versionNumbers: [1], productionBundle: { ...bundle, bytes: bytes.length, url: 'ignored', available: true, availabilityError: null } } }
 async function accept(root: Node) {
-  await click(root, '车辆模型制作'); expect(all(root, 'select')[0].props['onUpdate:modelValue']).toBeTypeOf('function')
-  await all(root, 'input').find(n => n.props.type === 'file')!.props.onChange({ target: { files: [new File(['fixture'], 'original.glb')], value: '' } }); await settle(); await click(root, '开始真实制作'); await click(root, '进入资产登记')
+  await click(root, '处理已审核的已有模型'); expect(all(root, 'select')[0].props['onUpdate:modelValue']).toBeTypeOf('function')
+  await all(root, 'input').find(n => n.props.type === 'file')!.props.onChange({ target: { files: [new File(['fixture'], 'original.glb')], value: '' } }); await settle(); await click(root, '开始处理已有模型'); await click(root, '进入资产登记')
   for (const [label, value] of [['中文名称', identity.name], ['资产编号', identity.assetId], ['目标蓝图标识', identity.blueprintId]]) { const container = all(root, 'label').find(n => text(n).trim() === label)!; container.children.find(n => n.type === 'input')!.props['onUpdate:modelValue'](value) }
   await settle()
 }
@@ -63,15 +63,31 @@ beforeEach(() => {
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlobals() })
 
 describe('制作入口与真实状态', () => {
+  it('缺原件显示具体禁用原因，自主建模不依赖配置上传且不会误发处理请求', async () => {
+    const create = vi.fn(), view = mount(BlenderAssetDialog, { initialKind: 'vehicle', onCreateModel: create }); await settle()
+    const start = button(view.root, '开始处理已有模型')
+    expect(start.props.disabled).toBe(true); expect(start.props.title).toContain('尚未选择原件')
+    expect(text(view.root)).toContain('要从零制作')
+    await click(view.root, '开始处理已有模型'); expect(calls.process).not.toHaveBeenCalled()
+    expect(button(view.root, '自主建模').props.disabled).toBe(false)
+    await click(view.root, '自主建模'); expect(create).toHaveBeenCalledWith('vehicle')
+  })
+  it('工具页创建直接进入建模，已有模型处理单独选择文件', async () => {
+    const view = mount(ToolStudio); await settle(); await click(view.root, '车辆模型制作')
+    expect(calls.push).toHaveBeenLastCalledWith('/modeling?type=vehicle'); expect(calls.profiles).not.toHaveBeenCalled()
+    await click(view.root, '处理已审核的已有模型'); expect(calls.profiles).toHaveBeenCalledOnce()
+    expect(text(view.root)).toContain('已有模型处理 · Blender')
+    expect(button(view.root, '开始处理已有模型').props.disabled).toBe(true)
+  })
   it.each(['vehicle', 'pedestrian', 'traffic-light'] as const)('Blender按%s精确预选现有profile，不自动选择原件或制作', async kind => {
-    const view = mount(BlenderAssetDialog, { initialKind: kind }); await settle(); const select = all(view.root, 'select')[0]; expect(select.options[select.selectedIndex!]?.value).toBe(`profile-${kind}`); expect(button(view.root, '开始真实制作').props.disabled).toBe(true); expect(calls.process).not.toHaveBeenCalled()
+    const view = mount(BlenderAssetDialog, { initialKind: kind }); await settle(); const select = all(view.root, 'select')[0]; expect(select.options[select.selectedIndex!]?.value).toBe(`profile-${kind}`); expect(button(view.root, '开始处理已有模型').props.disabled).toBe(true); expect(calls.process).not.toHaveBeenCalled()
   })
   it('未部署同类配置时不猜测其他profile，未接入配置保持禁用', async () => {
-    calls.profiles.mockResolvedValueOnce([{ id: 'vehicle-only', name: '车辆', kind: 'vehicle', available: true }]); const absent = mount(BlenderAssetDialog, { initialKind: 'pedestrian' }); await settle(); const select = all(absent.root, 'select')[0]; expect(select.options[select.selectedIndex!]?.value).toBe(''); expect(button(absent.root, '开始真实制作').props.disabled).toBe(true)
-    calls.profiles.mockResolvedValueOnce([{ id: 'pending-human', name: '行人', kind: 'pedestrian', available: false, reason: '原件未接入' }]); const pending = mount(BlenderAssetDialog, { initialKind: 'pedestrian' }); await settle(); expect(text(pending.root)).toContain('原件未接入'); expect(button(pending.root, '开始真实制作').props.disabled).toBe(true)
+    calls.profiles.mockResolvedValueOnce([{ id: 'vehicle-only', name: '车辆', kind: 'vehicle', available: true }]); const absent = mount(BlenderAssetDialog, { initialKind: 'pedestrian' }); await settle(); const select = all(absent.root, 'select')[0]; expect(select.options[select.selectedIndex!]?.value).toBe(''); expect(button(absent.root, '开始处理已有模型').props.disabled).toBe(true)
+    calls.profiles.mockResolvedValueOnce([{ id: 'pending-human', name: '行人', kind: 'pedestrian', available: false, reason: '原件未接入' }]); const pending = mount(BlenderAssetDialog, { initialKind: 'pedestrian' }); await settle(); expect(text(pending.root)).toContain('原件未接入'); expect(button(pending.root, '开始处理已有模型').props.disabled).toBe(true)
   })
   it('资产库三类制作按钮进入对应配置，工具占用中文显示且保留未接入边界', async () => {
-    const library = mount(AssetLibrary); await settle(); for (const label of ['车辆模型制作', '行人模型制作', '交通灯模型制作']) { await click(library.root, label); expect(text(library.root)).toContain(`${label} · Blender`); await click(library.root, '关闭') }
+    const library = mount(AssetLibrary); await settle(); for (const [label,type] of [['车辆模型制作','vehicle'], ['行人模型制作','person'], ['交通灯模型制作','traffic-light']]) { await click(library.root, label); expect(calls.push).toHaveBeenLastCalledWith(`/modeling?type=${type}`) }; expect(calls.process).not.toHaveBeenCalled(); expect(calls.profiles).not.toHaveBeenCalled()
     const tools = mount(ToolStudio); await settle(); expect(text(tools.root)).toContain('占用中'); expect(text(tools.root)).toContain('工具已核验可用'); expect(text(tools.root)).toContain('工具可用不代表已接入 CARLA')
   })
   it('未知蓝图空动力学档案显示待接入，支持蓝图仍提示设计档案', async () => {
@@ -111,7 +127,7 @@ describe('工具资产登记事务', () => {
 describe('资产库通用登记及退役同类事务',()=>{
   async function select(root:Node){all(root,'button').find(n=>n.props.class?.includes('asset-row'))!.props.onClick();await settle()}
   async function genericCandidate(root:Node){
-    await click(root,'车辆模型制作');await all(root,'input').find(n=>n.props.type==='file')!.props.onChange({target:{files:[new File(['fixture'],'original.glb')],value:''}});await settle();await click(root,'开始真实制作');await click(root,'进入资产登记')
+    await click(root,'处理已审核的已有模型');await all(root,'input').find(n=>n.props.type==='file')!.props.onChange({target:{files:[new File(['fixture'],'original.glb')],value:''}});await settle();await click(root,'开始处理已有模型');await click(root,'进入资产登记')
     for(const [label,value]of [['中文名称',identity.name],['资产编号',identity.assetId],['蓝图标识',identity.blueprintId]]){const host=all(root,'label').find(n=>text(n).trim()===label)!;host.children.find(n=>n.type==='input')!.props['onUpdate:modelValue'](value)}await settle()
   }
   it('通用候选登记unknown关闭重开保留目标，只读精确文档、GLB、ZIP后解锁',async()=>{

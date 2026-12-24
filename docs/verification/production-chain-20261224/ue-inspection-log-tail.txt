@@ -1,0 +1,95 @@
+2.28:979][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.data_table.DataTableTools
+[2026.12.24-05.12.28:981][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (10 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:981][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.material.MaterialTools
+[2026.12.24-05.12.28:982][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (11 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:982][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.material_instance.MaterialInstanceTools
+[2026.12.24-05.12.28:982][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (12 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:982][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.object.ObjectTools
+[2026.12.24-05.12.28:983][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (13 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:983][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.primitive.PrimitiveTools
+[2026.12.24-05.12.28:985][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (14 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:985][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.scene.SceneTools
+[2026.12.24-05.12.28:987][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (15 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:987][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.skeletal_mesh.SkeletalMeshTools
+[2026.12.24-05.12.28:988][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (16 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:988][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.static_mesh.StaticMeshTools
+[2026.12.24-05.12.28:989][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (17 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:989][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.string_table.StringTableTools
+[2026.12.24-05.12.28:989][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (18 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:989][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.programmatic.ProgrammaticToolset
+[2026.12.24-05.12.28:989][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (19 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.28:989][  0]LogToolsetRegistry: Display: Registering Toolset editor_toolset.toolsets.texture.TextureTools
+[2026.12.24-05.12.28:990][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Experimental/Toolsets/EditorToolset/Content/Python/init_unreal.py…… took 1.38 sec
+[2026.12.24-05.12.28:990][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Experimental/ToolsetRegistry/Content/Python/init_unreal.py…… started...
+[2026.12.24-05.12.29:154][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Experimental/ToolsetRegistry/Content/Python/init_unreal.py…… took 163.571 ms (total: 1.54 sec)
+[2026.12.24-05.12.29:154][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Animation/IKRig/Content/Python/init_unreal.py…… started...
+[2026.12.24-05.12.29:182][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Animation/IKRig/Content/Python/init_unreal.py…… took 26.941 ms (total: 1.57 sec)
+[2026.12.24-05.12.29:183][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Animation/ControlRig/Content/Python/init_unreal.py…… started...
+[2026.12.24-05.12.29:334][  0]LogPython: registering <class 'ControlRigWorkflows.workflow_deformation_rig_preset.provider'>
+
+[2026.12.24-05.12.29:340][  0]LogPython: Display: 正在运行启动脚本D:/UnrealEngine5_carla/Engine/Plugins/Animation/ControlRig/Content/Python/init_unreal.py…… took 157.536 ms (total: 1.72 sec)
+[2026.12.24-05.12.29:340][  0]LogPython: Python enabled via IPythonScriptPlugin::ForceEnablePythonAtRuntime: D:\UnrealEngine5_carla\Engine\Plugins\Experimental\PythonScriptPlugin\Source\PythonScriptPlugin\Private\PythonScriptCommandlet.cpp(43:30) int __cdecl UPythonScriptCommandlet::Main(const class FString &)
+[2026.12.24-05.12.29:340][  0]SourceControl: 版本控制已禁用
+[2026.12.24-05.12.29:340][  0]LogPythonScriptCommandlet: Display: Running Python script: D:\aw-hil-build\production-chain-20261224\tools-v1\module\tools\content_pack\ue_inspect.py
+[2026.12.24-05.12.29:427][  0]LogAssetRegistry: Display: Package D:/aw-hil-build/production-chain-20261224/isolated-baseline-v6/project/Content/Carla/HoudiniEngine/DT_Veg_Asset.uasset uses an unknown custom version and cannot be loaded for the AssetRegistry
+[2026.12.24-05.12.29:473][  0]LogAssetRegistry: Display: Package D:/aw-hil-build/production-chain-20261224/isolated-baseline-v6/project/Content/Carla/HoudiniEngine/DT_BuildingLoader_2.uasset uses an unknown custom version and cannot be loaded for the AssetRegistry
+[2026.12.24-05.12.29:535][  0]LogAssetRegistry: Display: Package D:/aw-hil-build/production-chain-20261224/isolated-baseline-v6/project/Content/Carla/HoudiniEngine/DT_BuildingLoader.uasset uses an unknown custom version and cannot be loaded for the AssetRegistry
+[2026.12.24-05.12.31:057][  0]LogPython: Warning: D:/aw-hil-build/production-chain-20261224/tools-v1/module/tools/content_pack/ue_inspect.py:36: DeprecationWarning: SkeletalMeshComponent: Property 'skeletal_mesh' on 'SkeletalMeshComponent' is deprecated: Use USkeletalMeshComponent::GetSkeletalMeshAsset() or GetSkinnedAsset() instead.
+  value=component.get_editor_property(name)
+
+[2026.12.24-05.12.31:072][  0]LogPythonScriptCommandlet: Display: Python script executed successfully
+[2026.12.24-05.12.31:072][  0]LogCore: Engine exit requested (reason: Commandlet PythonScriptCommandlet_0 finished execution (result 0))
+[2026.12.24-05.12.31:072][  0]LogInit: Display: 
+[2026.12.24-05.12.31:072][  0]LogInit: Display: Warning/Error Summary (Unique only)
+[2026.12.24-05.12.31:072][  0]LogInit: Display: -----------------------------------
+[2026.12.24-05.12.31:072][  0]LogInit: Display: LogWindows: Error: Visual C++ redistributable version 14.44.35211.0 is outdated.
+
+Please install version 14.50.35719.0 (or above) from Engine\Extras\Redist\en-us\vc_redist.x64.exe.
+[2026.12.24-05.12.31:072][  0]LogInit: Display: LogClass: Warning: ConsoleVariable-Backed Enum Property of type '/Script/Engine.EVelocityOutputPass' was set from a string. Please update the cvar in your ini files.
+[2026.12.24-05.12.31:072][  0]LogInit: Display: LogScript: Warning: Script Msg: A null object was passed as a world context object to UEngine::GetWorldFromContextObject().
+[2026.12.24-05.12.31:072][  0]LogInit: Display: LogPython: Warning: D:/aw-hil-build/production-chain-20261224/tools-v1/module/tools/content_pack/ue_inspect.py:36: DeprecationWarning: SkeletalMeshComponent: Property 'skeletal_mesh' on 'SkeletalMeshComponent' is deprecated: Use USkeletalMeshComponent::GetSkeletalMeshAsset() or GetSkinnedAsset() instead.
+  value=component.get_editor_property(name)
+
+[2026.12.24-05.12.31:072][  0]LogInit: Display: 
+[2026.12.24-05.12.31:072][  0]LogInit: Display: Failure - 1 error(s), 6 warning(s)
+[2026.12.24-05.12.31:072][  0]LogInit: Display: 
+Execution of commandlet took:  3.46 seconds, PeakPhysMemoryMB=4977 MB, PeakVirtMemoryMB=5055 MB
+[2026.12.24-05.12.31:072][  0]LogCore: Engine exit requested (reason: EngineExit() was called; note: exit was already requested)
+[2026.12.24-05.12.31:108][  0]LogStaticMesh: Display: 正在等待静态网格体就绪0/6（/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/SM_sc_LincolnMKZ）……
+[2026.12.24-05.12.31:274][  0]LogStaticMesh: Display: 正在等待静态网格体就绪4/6（/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Emissive/SM_LincolnMKZ_Emissive）……
+[2026.12.24-05.12.31:295][  0]LogSkinnedAsset: Display: 正在等待蒙皮资产就绪0/1（SK_LincolnMKZ）……
+[2026.12.24-05.12.31:497][  0]LogStaticMesh: Abandoning remaining async distance field tasks for shutdown
+[2026.12.24-05.12.31:497][  0]LogStaticMesh: Abandoning remaining async card representation tasks for shutdown
+[2026.12.24-05.12.31:508][  0]MassEntity: 新页面：MassEntity
+[2026.12.24-05.12.31:549][  0]LogMovieScene: USequencerBakeSubsystem subsystem deinitialized.
+[2026.12.24-05.12.31:574][  0]LogTedsSettings: UTedsSettingsEditorSubsystem::Deinitialize
+[2026.12.24-05.12.31:574][  0]LogToolsetRegistry: Display: Unregistering Toolset ToolsetRegistry.AgentSkillToolset
+[2026.12.24-05.12.31:574][  0]LogModelContextProtocol: Tool search enabled: registered 3 meta-tools (18 toolsets discoverable via list_toolsets)
+[2026.12.24-05.12.31:577][  0]LogLevelSequenceEditor: LevelSequenceEditor subsystem deinitialized.
+[2026.12.24-05.12.31:589][  0]LogRuntimeTelemetry: Recording EnginePreExit events
+[2026.12.24-05.12.31:607][  0]LogExit: Preparing to exit.
+[2026.12.24-05.12.32:098][  0]LogUObjectHash: Compacting FUObjectHashTables data took   3.45ms
+[2026.12.24-05.12.32:393][  0]LogAssetRegistry: Display: CleanupOrphanedCacheFiles (PostWrite): 0 .ref files found, 0 referenced binaries
+[2026.12.24-05.12.32:393][  0]LogAssetRegistry: Display: CleanupOrphanedCacheFiles: 0 total binaries, 0 referenced (kept), 0 old-style pre-migration (kept), 0 orphans deleted, 0 orphans locked (kept)
+[2026.12.24-05.12.32:667][  0]LogDemo: Cleaned up 0 splitscreen connections, owner deletion: enabled
+[2026.12.24-05.12.32:747][  0]LogExit: Editor shut down
+[2026.12.24-05.12.33:418][  0]LogEditorDataStorage: Destroyed TEDS Core.
+[2026.12.24-05.12.33:419][  0]LogEditorDataStorage: Destroyed TEDS Compatibility.
+[2026.12.24-05.12.33:535][  0]LogExit: Object subsystem successfully closed.
+[2026.12.24-05.12.33:647][  0]LogShaderCompilers: Display: Exiting ShaderCompilingThread
+[2026.12.24-05.12.33:783][  0]LogObjectProfiler: Shutdown
+[2026.12.24-05.12.33:783][  0]LogMemoryProfiler: Shutdown
+[2026.12.24-05.12.33:783][  0]LogNetworkingProfiler: Shutdown
+[2026.12.24-05.12.33:783][  0]LogLoadingProfiler: Shutdown
+[2026.12.24-05.12.33:783][  0]LogTimingProfiler: Shutdown
+[2026.12.24-05.12.33:788][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDGenericDebugDrawExtension] ...
+[2026.12.24-05.12.33:788][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDAccelerationStructuresExtension] ...
+[2026.12.24-05.12.33:788][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDCameraTracesExtension] ...
+[2026.12.24-05.12.33:788][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FChaosVDParticleExtraDataExtension] ...
+[2026.12.24-05.12.33:788][  0]LogChaosVDEditor: [FChaosVDExtensionsManager::UnRegisterExtension] UnRegistering CVD Extension [FPerformanceMetricsExtension] ...
+[2026.12.24-05.12.33:951][  0]LogChaosDD: Chaos Debug Draw Shutdown
+[2026.12.24-05.12.33:993][  0]LogEOSShared: FEOSSDKManager::Shutdown EOS_Shutdown Result=[EOS_Success]
+[2026.12.24-05.12.34:005][  0]LogNFORDenoise: NFORDenoise function shutting down
+[2026.12.24-05.12.34:018][  0]LogXGEController: Cleaning working directory: C:/Users/Administrator/AppData/Local/Temp/UnrealXGEWorkingDir/
+[2026.12.24-05.12.34:036][  0]LogPakFile: Destroying PakPlatformFile
+[2026.12.24-05.12.34:162][  0]LogExit: Exiting.

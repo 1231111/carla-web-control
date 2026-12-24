@@ -1,0 +1,534 @@
+{
+  "utc": "2026-12-24T02:06:23.8594630Z",
+  "content": [
+    {
+      "complete": true,
+      "files": 572713,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\.git",
+      "uassets": 0,
+      "maps": [],
+      "bytes": 55646086885,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 72,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\Animations",
+      "uassets": 72,
+      "maps": [],
+      "bytes": 45362532,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 822,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\Blueprints",
+      "uassets": 820,
+      "maps": [
+        "Content\\Carla\\Blueprints\\LevelDesign\\AssetSpawner\\DigitalTwinMap.umap"
+      ],
+      "bytes": 78955512,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 20,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\Config",
+      "uassets": 0,
+      "maps": [],
+      "bytes": 288821,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 0,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\ExportedMaps",
+      "uassets": 0,
+      "maps": [],
+      "bytes": 0,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 8,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\HDMaps",
+      "uassets": 0,
+      "maps": [],
+      "bytes": 1625966727,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 4,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\hooks",
+      "uassets": 0,
+      "maps": [],
+      "bytes": 1100,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 169,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\HoudiniEngine",
+      "uassets": 101,
+      "maps": [],
+      "bytes": 397461791,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 729,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\Maps",
+      "uassets": 537,
+      "maps": [
+        "Content\\Carla\\Maps\\Mine_01.umap",
+        "Content\\Carla\\Maps\\OpenDriveMap.umap",
+        "Content\\Carla\\Maps\\Town01_Opt.umap",
+        "Content\\Carla\\Maps\\Town02_Opt.umap",
+        "Content\\Carla\\Maps\\Town03_Opt.umap",
+        "Content\\Carla\\Maps\\Town04_Opt.umap",
+        "Content\\Carla\\Maps\\Town05_Opt.umap",
+        "Content\\Carla\\Maps\\Town06_Opt.umap",
+        "Content\\Carla\\Maps\\Town07_Opt.umap",
+        "Content\\Carla\\Maps\\Town10HD_Opt.umap",
+        "Content\\Carla\\Maps\\Town_C.umap",
+        "Content\\Carla\\Maps\\Twins\\Eixample\\Eixample.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_Buildings.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_Decals.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_Props.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_RepSplinesCaps.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_Road.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_Vegetation.umap",
+        "Content\\Carla\\Maps\\Town15\\Town15_YieldBoxes.umap",
+        "Content\\Carla\\Maps\\Town13\\Town13.umap",
+        "Content\\Carla\\Maps\\Town12\\Town12.umap",
+        "Content\\Carla\\Maps\\Town11\\Town11.umap",
+        "Content\\Carla\\Maps\\TestMaps\\EmptyMap.umap",
+        "Content\\Carla\\Maps\\TestMaps\\L_DrivingTest.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\Buildings_Creation.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Clouds.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Decals.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_FoliageImproved.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Litter.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Particles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Rendering_and_Lighting_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\T10HD_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\Weathers\\T10HD_Day.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\Weathers\\T10HD_Night.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town10HD_Opt\\Weathers\\T10HD_Sunset.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Rendering_and_Lighting_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Sky.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town07_Opt\\T07_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Rendering_and_Lighting_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Sky.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town06_Opt\\T06_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Rendering_and_Lighting_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Sky.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town05_Opt\\T05_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Rendering_and_Lighting_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Sky.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_TrafficLights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_TrafficSigns.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town04_Opt\\T04_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Rendering_and_Lighting_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Sky.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town03_Opt\\T03_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Decals.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Rendering_and_Lightning_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Sky.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_TrafficLights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_TrafficSigns.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town02_Opt\\T02_Walls.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Buildings.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Decals.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Foliage.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Ground.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Layout.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Parked_Vehicles.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Props.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Rendering_and_Lightning_components.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Streetlights.umap",
+        "Content\\Carla\\Maps\\Sublevels\\Town01_Opt\\T01_Walls.umap",
+        "Content\\Carla\\Maps\\BaseMap\\BaseMap.umap",
+        "Content\\Carla\\Maps\\BaseLargeMap\\DigitalTwinsTemplate.umap",
+        "Content\\Carla\\Maps\\BaseLargeMap\\LargeMap.umap"
+      ],
+      "bytes": 11359468085,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 2,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\OpenDrive",
+      "uassets": 2,
+      "maps": [],
+      "bytes": 278071,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 1,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\PostProcessMaterials",
+      "uassets": 1,
+      "maps": [],
+      "bytes": 8159,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 30,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\road_xodr",
+      "uassets": 30,
+      "maps": [],
+      "bytes": 3681100,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 43289,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\Static",
+      "uassets": 43273,
+      "maps": [],
+      "bytes": 36326209653,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 527436,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\__ExternalActors__",
+      "uassets": 527436,
+      "maps": [],
+      "bytes": 5556322499,
+      "skipped": []
+    },
+    {
+      "complete": true,
+      "files": 118,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\__ExternalObjects__",
+      "uassets": 118,
+      "maps": [],
+      "bytes": 221268,
+      "skipped": []
+    }
+  ],
+  "binaries": [
+    {
+      "Name": "CarlaUnreal.exe",
+      "Length": 363416064
+    },
+    {
+      "Name": "CarlaUnreal.exp",
+      "Length": 66808
+    },
+    {
+      "Name": "CarlaUnreal.lib",
+      "Length": 111964
+    },
+    {
+      "Name": "CarlaUnreal.pdb",
+      "Length": 2887012352
+    },
+    {
+      "Name": "CarlaUnreal.target",
+      "Length": 114021
+    },
+    {
+      "Name": "CarlaUnrealEditor.target",
+      "Length": 1097211
+    },
+    {
+      "Name": "embree4.dll",
+      "Length": 24595968
+    },
+    {
+      "Name": "tbb12.dll",
+      "Length": 331776
+    },
+    {
+      "Name": "tbbmalloc.dll",
+      "Length": 106496
+    },
+    {
+      "Name": "UnrealEditor-CarlaDeviceProfileSelector.dll",
+      "Length": 83968
+    },
+    {
+      "Name": "UnrealEditor-CarlaDeviceProfileSelector.pdb",
+      "Length": 61607936
+    },
+    {
+      "Name": "UnrealEditor-CarlaUnreal.dll",
+      "Length": 47616
+    },
+    {
+      "Name": "UnrealEditor-CarlaUnreal.pdb",
+      "Length": 60911616
+    },
+    {
+      "Name": "UnrealEditor.modules",
+      "Length": 208
+    }
+  ],
+  "registries": [
+    {
+      "path": "D:\\carla\\Unreal\\Package",
+      "directory": true,
+      "bytes": null,
+      "children": [
+        {
+          "Name": "CheckNoPackLeak.cmake",
+          "Mode": "-a----",
+          "Length": 10875
+        },
+        {
+          "Name": "Compress.cmake",
+          "Mode": "-a----",
+          "Length": 627
+        },
+        {
+          "Name": "CopyCarlaAdditionalFiles.cmake",
+          "Mode": "-a----",
+          "Length": 10220
+        },
+        {
+          "Name": "CreateBaseReleaseMetadata.cmake",
+          "Mode": "-a----",
+          "Length": 4236
+        },
+        {
+          "Name": "CreateCarlaVersionFile.cmake",
+          "Mode": "-a----",
+          "Length": 3931
+        },
+        {
+          "Name": "FlattenPackageLayout.cmake",
+          "Mode": "-a----",
+          "Length": 1279
+        },
+        {
+          "Name": "GenerateCookedMapStaging.cmake",
+          "Mode": "-a----",
+          "Length": 3029
+        },
+        {
+          "Name": "PackageAgents.md",
+          "Mode": "-a----",
+          "Length": 3486
+        },
+        {
+          "Name": "PackageMcp.json",
+          "Mode": "-a----",
+          "Length": 167
+        },
+        {
+          "Name": "RemoveUnrealPackageExtraFiles.cmake",
+          "Mode": "-a----",
+          "Length": 711
+        }
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "git",
+      "path": "C:\\Program Files\\Git\\cmd\\git.exe"
+    },
+    {
+      "name": "python",
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Programs\\Python\\Python38\\python.exe"
+    },
+    {
+      "name": "py",
+      "path": "C:\\windows\\py.exe"
+    },
+    {
+      "name": "ninja",
+      "path": "C:\\Users\\Administrator\\AppData\\Local\\Microsoft\\WindowsApps\\ninja.exe"
+    },
+    {
+      "name": "dotnet",
+      "path": "C:\\Program Files\\dotnet\\dotnet.exe"
+    }
+  ],
+  "project": {
+    "FileVersion": 3,
+    "EngineAssociation": "{EFC07C98-4070-2F0E-BE31-319DCE259DFF}",
+    "Category": "",
+    "Description": "",
+    "Modules": [
+      {
+        "Name": "CarlaUnreal",
+        "Type": "Runtime",
+        "LoadingPhase": "Default",
+        "AdditionalDependencies": [
+          "Engine",
+          "Carla",
+          "CoreUObject"
+        ]
+      },
+      {
+        "Name": "CarlaDeviceProfileSelector",
+        "Type": "Runtime",
+        "LoadingPhase": "PostConfigInit"
+      }
+    ],
+    "Plugins": [
+      {
+        "Name": "Carla",
+        "Enabled": true
+      },
+      {
+        "Name": "RenderDocPlugin",
+        "Enabled": true
+      },
+      {
+        "Name": "CarSim",
+        "Enabled": false,
+        "MarketplaceURL": "com.epicgames.launcher://ue/marketplace/content/2d712649ca864c80812da7b5252f5608"
+      },
+      {
+        "Name": "EditorScriptingUtilities",
+        "Enabled": true
+      },
+      {
+        "Name": "CarlaTools",
+        "Enabled": true
+      },
+      {
+        "Name": "GeometryScripting",
+        "Enabled": true
+      },
+      {
+        "Name": "PythonScriptPlugin",
+        "Enabled": true
+      },
+      {
+        "Name": "AlembicHairImporter",
+        "Enabled": true
+      },
+      {
+        "Name": "HairStrands",
+        "Enabled": true
+      },
+      {
+        "Name": "SunPosition",
+        "Enabled": true
+      },
+      {
+        "Name": "ModelingToolsEditorMode",
+        "Enabled": true,
+        "TargetAllowList": [
+          "Editor"
+        ]
+      },
+      {
+        "Name": "RigLogic",
+        "Enabled": true
+      },
+      {
+        "Name": "Volumetrics",
+        "Enabled": true
+      },
+      {
+        "Name": "PerformanceMonitor",
+        "Enabled": true
+      },
+      {
+        "Name": "NFORDenoise",
+        "Enabled": true
+      },
+      {
+        "Name": "NNEDenoiser",
+        "Enabled": false
+      },
+      {
+        "Name": "DLSSRRDenoiser",
+        "Enabled": true
+      },
+      {
+        "Name": "ModelContextProtocol",
+        "Enabled": true,
+        "TargetAllowList": [
+          "Editor"
+        ]
+      },
+      {
+        "Name": "EditorToolset",
+        "Enabled": true,
+        "TargetAllowList": [
+          "Editor"
+        ]
+      }
+    ],
+    "TargetPlatforms": [
+      "Linux",
+      "LinuxArm64",
+      "Windows"
+    ]
+  },
+  "package": [],
+  "contentGit": [
+    {
+      "path": "D:\\carla\\Util\\ContentPacks\\carla_pack.py",
+      "directory": false,
+      "bytes": 123010
+    },
+    {
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla\\.git",
+      "directory": true,
+      "bytes": null
+    }
+  ],
+  "instructions": [],
+  "elapsedSeconds": 41.7633985
+}

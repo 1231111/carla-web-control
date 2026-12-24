@@ -29,6 +29,7 @@ MAX_HEADER_BYTES = 16 * 1024
 MAX_SAFE_INTEGER = 2**53 - 1
 NATIVE_CAPTURE_PATH = "/api/engine/execution/capture"
 AUTHORING_PREPARATION_PATH = "/api/engine/execution/preparation-source"
+CONTENT_PACK_OBSERVE_PATH = "/api/engine/execution/content-packs/observe"
 CAPABILITIES = {"observe", "runLifecycle", "synchronousStep", "pause",
                 "rawRecording", "algorithmExecution"}
 
@@ -590,9 +591,9 @@ class EngineGatewayClient:
         """Fixed deployment-origin execution routes, one flight and no retries."""
         fixed_post = {"/api/engine/execution/lease", "/api/engine/execution/lease/renew",
                       "/api/engine/execution/lease/release", "/api/engine/execution/command",
-                      NATIVE_CAPTURE_PATH, AUTHORING_PREPARATION_PATH}
+                      NATIVE_CAPTURE_PATH, AUTHORING_PREPARATION_PATH, CONTENT_PACK_OBSERVE_PATH}
         fixed_get = {"/api/engine/execution/status"}
-        uuid_path = re.fullmatch(r"/api/engine/execution/(?:receipt|lease-request)/([0-9a-f-]{36})", path) if isinstance(path, str) else None
+        uuid_path = re.fullmatch(r"/api/engine/execution/(?:receipt|lease-request|content-packs/receipt)/([0-9a-f-]{36})", path) if isinstance(path, str) else None
         try:
             allowed_get = path in fixed_get or uuid_path is not None and str(uuid.UUID(uuid_path[1])) == uuid_path[1]
         except ValueError:
@@ -608,6 +609,17 @@ class EngineGatewayClient:
                 raise EngineGatewayError("gateway_execution_rejected", "expected a bound continuous advance")
         body = encode_execution_body(payload) if method == "POST" else None
         return await self._execution_request(method, path, body)
+
+    async def content_pack_observation(self):
+        return await self.execute_request("POST", CONTENT_PACK_OBSERVE_PATH, {})
+
+    async def content_pack_receipt(self, command_id):
+        try:
+            if not isinstance(command_id, str) or str(uuid.UUID(command_id)) != command_id:
+                raise ValueError
+        except ValueError:
+            raise EngineGatewayError("gateway_execution_route", "invalid content pack operation identity") from None
+        return await self.execute_request("GET", "/api/engine/execution/content-packs/receipt/" + command_id)
 
     async def opendrive_request(self, method, sha256, request_id, *, body=None, expected_gateway=None):
         try:

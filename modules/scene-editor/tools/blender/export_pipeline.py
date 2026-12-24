@@ -9,6 +9,7 @@ import sys
 import traceback
 
 import bpy
+from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -77,6 +78,39 @@ def verify(path, profile, expected, box):
     return actual
 
 
+def save_workbench_source(path, profile, visual, collider):
+    """A distinct editable source for the existing modeling delivery workflow.
+
+    Preserve vertices/materials/weights; apply the reviewed basis and explicit
+    wheel mapping. No donor geometry, guessed part names or scale fitting.
+    """
+    require(profile['kind'] == 'vehicle', '此源转换器只支持已审核四轮车辆配置')
+    spec = profile['mapping']
+    wheels = {label:{'bone':'wheel'+label,'mesh':spec['parts']['wheel'+label]['axisPlaneMesh']}
+              for label in ('FL','FR','RL','RR')}
+    basis = profile['coordinateFrame']['blender']
+    forward, left, up = (Vector(basis[k]) for k in ('forward','left','up'))
+    rotation = Matrix((forward,left,up)).to_4x4()
+    roots = [o for o in bpy.context.scene.objects if o.parent is None]
+    for obj in roots:
+        obj.matrix_world = rotation @ obj.matrix_world
+    bpy.context.view_layer.update()
+    min_z = min((obj.matrix_world @ Vector(corner)).z for obj in visual.values() for corner in obj.bound_box)
+    ground = Matrix.Translation((0,0,-min_z))
+    for obj in roots:
+        obj.matrix_world = ground @ obj.matrix_world
+    collider.name = 'collision_body'
+    scene = bpy.context.scene
+    scene.unit_settings.system = 'METRIC'; scene.unit_settings.scale_length = 1
+    scene['awhil_units'] = 'meter'; scene['awhil_forward_axis'] = '+X'; scene['awhil_up_axis'] = '+Z'
+    scene['awhil_semantic_map'] = json.dumps({'schemaVersion':'aw-hil.model-semantics/1','type':'vehicle','wheels':wheels})
+    scene['awhil_preparation'] = json.dumps({'sourceSha256':profile['sourceSha256'],'license':profile['license'],
+        'basisConversion':{'from':basis,'to':{'forward':'+X','left':'+Y','up':'+Z'}},'groundOffsetM':-min_z,
+        'geometryDecimated':False,'texturesResized':False,'engineVerified':False,'productionAccepted':False})
+    bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)
+    return {**artifact(path),'semanticMap':json.loads(scene['awhil_semantic_map'])}
+
+
 def process(args):
     lock = json.loads((HERE / "blender-lock.json").read_bytes())
     require(bpy.app.version_string == lock["version"] and bpy.app.build_hash.decode() == lock["build"],
@@ -105,6 +139,7 @@ def process(args):
     collider_sha = hashlib.sha256(json.dumps(collider_info, sort_keys=True).encode()).hexdigest()
     export_fbx(fbx)
     bindings = add_pbr(fbx, output)
+    workbench = save_workbench_source(args.workbench_source,profile,visual,collider) if args.workbench_source else None
     reread = {path.suffix[1:]: verify(path, profile, original, box) for path in (output, fbx)}
     pbr = verify_pbr(fbx, bindings)
     required = set(original["textureSha256"])
@@ -132,6 +167,8 @@ def process(args):
                     materials=original["materials"], outputSha256=sha(output), fbxSha256=sha(fbx),
                     artifacts={"preview": artifact(output), "fbx": artifact(fbx)},
                     engineVerified=False, productionAccepted=False)
+    if workbench:
+        evidence['workbenchSource'] = workbench
     publish(manifest, {**evidence, "materialBindings": bindings, "glTFMaterials": metadata,
                        "schemaVersion": "aw-hil.blender-manifest/1"})
     evidence["artifacts"]["manifest"] = artifact(manifest)
@@ -144,6 +181,7 @@ if __name__ == "__main__":
     parser.add_argument("--kind", required=True)
     for name in ("source", "profile", "output", "report"):
         parser.add_argument("--" + name, required=True, type=Path)
+    parser.add_argument('--workbench-source', type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--")+1:])
     try:
         process(args)

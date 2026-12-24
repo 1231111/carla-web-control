@@ -21,9 +21,9 @@ import httpx
 IDENTITY_CONTRACT = "aw-hil.scene-editor-session/1"
 ASSET_CONTRACT = "aw-hil.actor-assets/1"
 MAX_JSON = 5 * 1024 * 1024
-MAX_FILE = 16 * 1024 * 1024
+MAX_FILE = 128 * 1024 * 1024
 USER = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
-PROOF = re.compile(r"Bearer [A-Za-z0-9_-]{43,128}")
+PROOF = re.compile(r"Bearer [A-Za-z0-9_-]{1,128}")
 ID = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.:-]{0,127}")
 
 
@@ -156,7 +156,7 @@ class ModelingPlatform:
             receipt = _json((root / 'delivery.json').read_bytes())
             manifest = _json((root / 'manifest.json').read_bytes())
             package_path=root/'package.zip'
-            if package_path.is_symlink() or not 0<package_path.stat().st_size<=64*1024*1024:
+            if package_path.is_symlink() or not 0<package_path.stat().st_size<=256*1024*1024:
                 raise ValueError()
             package = package_path.read_bytes()
             def sha(raw): return hashlib.sha256(raw).hexdigest()
@@ -164,12 +164,12 @@ class ModelingPlatform:
             check = {key:value for key,value in receipt.items() if key != 'deliverySha256'}
             if (sha(json.dumps(check,ensure_ascii=False,sort_keys=True,separators=(',',':'),allow_nan=False).encode()) != claimed
                     or (draft.get('review') or {}).get('deliverySha256') != claimed
-                    or receipt['packageSha256'] != sha(package) or not 0<len(package)<=64*1024*1024
+                    or receipt['packageSha256'] != sha(package) or not 0<len(package)<=256*1024*1024
                     or manifest['modelId'] != draft['modelId'] or manifest['version'] != 1):
                 raise ValueError()
             with zipfile.ZipFile(io.BytesIO(package)) as archive:
                 if (set(archive.namelist())!=set(receipt['files']) or len(archive.namelist())!=len(receipt['files'])
-                        or sum(entry.file_size for entry in archive.infolist())>64*1024*1024):
+                        or sum(entry.file_size for entry in archive.infolist())>256*1024*1024):
                     raise ValueError()
                 members={name:archive.read(name) for name in archive.namelist()}
             if {name:sha(content) for name,content in members.items()} != receipt['files']:
@@ -221,7 +221,7 @@ class ModelingPlatform:
                 extra_headers={'X-Asset-Sha256':expected},contract=ASSET_CONTRACT,writing=True,operation_id=operation_id)
             if result.get('sha256')!=expected or result.get('bytes')!=len(content) or result.get('storageVerified') is not True:
                 raise PlatformFailure(502,'平台原件落盘回执不一致',outcome_unknown=True,operation_id=operation_id)
-            back, _=await self.request(headers,'GET',base+path+'/'+expected,limit=64*1024*1024)
+            back, _=await self.request(headers,'GET',base+path+'/'+expected,limit=256*1024*1024)
             if back!=content:
                 raise PlatformFailure(502,'平台原件独立读回字节不一致',outcome_unknown=True,operation_id=operation_id)
         # A previous ambiguous publication may already exist. Read it first;
@@ -253,7 +253,7 @@ class ModelingPlatform:
                 raise ValueError()
             aid=quote(asset['assetId'],safe='');digest=asset['source']['sha256']
             glb,_=await self.request(headers,'GET',f'/api/v1/resources/actor-assets/{aid}/versions/1/files/{digest}',limit=MAX_FILE)
-            package,_=await self.request(headers,'GET',f'/api/v1/resources/actor-assets/{aid}/versions/1/bundles/{bundle}',limit=64*1024*1024)
+            package,_=await self.request(headers,'GET',f'/api/v1/resources/actor-assets/{aid}/versions/1/bundles/{bundle}',limit=256*1024*1024)
             if glb!=original or hashlib.sha256(package).hexdigest()!=bundle:raise ValueError()
             return {'assetId':asset['assetId'],'assetVersion':1,'resourceId':row['resourceId'],
                 'version':1,
@@ -281,10 +281,10 @@ class ModelingPlatform:
                     or row['productionBundle'].get('available') is not True):raise ValueError()
             source=asset['source']['sha256'];bundle=reference['packageSha256']
             glb,_=await self.request(headers,'GET',f'/api/v1/resources/actor-assets/{quote(aid,safe="")}/versions/{version}/files/{source}',limit=MAX_FILE)
-            package,_=await self.request(headers,'GET',f'/api/v1/resources/actor-assets/{quote(aid,safe="")}/versions/{version}/bundles/{bundle}',limit=64*1024*1024)
+            package,_=await self.request(headers,'GET',f'/api/v1/resources/actor-assets/{quote(aid,safe="")}/versions/{version}/bundles/{bundle}',limit=256*1024*1024)
             if hashlib.sha256(glb).hexdigest()!=source or hashlib.sha256(package).hexdigest()!=bundle:raise ValueError()
             with zipfile.ZipFile(io.BytesIO(package)) as archive:
-                if sum(entry.file_size for entry in archive.infolist())>64*1024*1024:raise ValueError()
+                if sum(entry.file_size for entry in archive.infolist())>256*1024*1024:raise ValueError()
                 manifest=_json(archive.read('manifest.json'));report=_json(archive.read('report.json'))
                 if archive.read('model.glb')!=glb or manifest['modelId']!=aid or manifest['version']!=version:raise ValueError()
                 license=manifest['license'];dims=report['dimensions'];low=report['collisionBounds']['min'];high=report['collisionBounds']['max']
@@ -371,6 +371,8 @@ class ModelingPlatform:
                 raise PlatformFailure(409,'只能绑定既有且种类相同的Actor，不能隐式新增或改变对象类型')
             actor=actors[0];actor.assetId=asset.assetId;actor.assetVersion=asset.version
             actor.blueprintId=asset.blueprintId;actor.dynamicsProfile=asset.dynamicsProfile
+            if actor.assetDigest is not None or document.script is not None:
+                actor.assetDigest=asset.source.sha256
             document=SceneDocument.model_validate(document.model_dump(mode='json',exclude_none=True))
             wanted=canonical_sha256(document)
             if task:

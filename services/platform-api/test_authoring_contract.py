@@ -40,6 +40,19 @@ def document():
 
 
 class AuthoringContractTests(unittest.TestCase):
+    def test_script_projection_cannot_silently_bypass_native_event_admission(self):
+        from app.authoring_execution import _support
+        raw = document().model_dump(mode='json', exclude_none=True)
+        for actor in raw['actors']:
+            actor.update(assetDigest='a'*64, evaluationRefs=['safe'] if actor['role']=='ego' else [], behaviors=[])
+        ego = next(a for a in raw['actors'] if a['role']=='ego')
+        raw['script'] = {'schemaVersion':'aw-hil.scene-script/1', 'template':'custom', 'stopLines':[], 'events':[],
+            'evaluations':[{'id':'safe','metric':'collision-count','actorId':ego['id'],'comparison':'at-most','threshold':0,'required':True}]}
+        original = SceneDocument.model_validate(raw)
+        self.assertEqual(original, read_document(to_snapshot(original)))
+        with self.assertRaisesRegex(ValueError, 'script_runtime_unverified'):
+            _support(original)
+
     def test_old_serialization_does_not_gain_optional_metadata(self):
         old = default_snapshot("test", "旧场景", "Town03", created_at="2026-12-01").model_dump(mode="json")
         self.assertNotIn("authoringDocument", old["metadata"])

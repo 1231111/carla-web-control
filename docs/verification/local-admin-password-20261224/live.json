@@ -1,0 +1,19 @@
+{
+  "date": "2026-12-24",
+  "userId": "admin",
+  "passwordChanged": true,
+  "correctPasswordStatus": 200,
+  "wrongPasswordStatus": 401,
+  "oldCredentialStatus": 401,
+  "anonymousAssetsStatus": 401,
+  "editorLoginStatus": 200,
+  "editorDraftReadStatus": 200,
+  "cookieMinimumLength": 43,
+  "platformRelease": "C:\\Users\\Administrator\\.codex\\releases\\platform-api\\20261224-admin-password",
+  "editorRelease": "C:\\Users\\Administrator\\.codex\\releases\\scene-editor\\20261224-admin-password",
+  "gatewayPidPreserved": 30196,
+  "carlaPidPreserved": 45220,
+  "runCreated": false,
+  "secretInRepository": false,
+  "contentPackChangesDeployed": false
+}

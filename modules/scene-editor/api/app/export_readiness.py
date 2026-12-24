@@ -165,6 +165,8 @@ def design_issues(document):
     issues = []
     def add(field, code, message):
         issues.append({"field": field, "code": code, "message": message})
+    if document.script is not None:
+        add("document.script", "script-semantics-not-mapped", "此版本剧本的事件/停止线/判定尚未映射标准执行器；禁止丢弃后导出")
     for index, actor in enumerate(document.actors):
         field = f"document.actors.{index}"
         if not actor.blueprintId:

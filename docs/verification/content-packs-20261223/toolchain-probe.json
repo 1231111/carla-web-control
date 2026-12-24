@@ -1,0 +1,57 @@
+{
+  "baseline": "e6fed68",
+  "os": "Windows-11-10.0.22631-SP0",
+  "python": "3.12.3 (tags/v3.12.3:f6650f9, Apr  9 2024, 14:05:25) [MSC v.1938 64 bit (AMD64)]",
+  "carlaRoot": "U:\\tool\\Carla-1.0-Win64-Shipping",
+  "pythonModule": "C:\\Users/Administrator/AppData/Local/AI-STAR/runtime/carla-python/1.0/Lib/site-packages\\carla.cp312-win_amd64.pyd",
+  "address": {
+    "host": "127.0.0.1",
+    "port": 2000
+  },
+  "readOnlyNative": {
+    "clientVersion": "1.0",
+    "serverVersion": "1.0",
+    "packs": []
+  },
+  "apiSignatures": {
+    "Client": {
+      "get_content_packs": "\nget_content_packs( (Client)arg1) -> list :\n\n    C++ signature :\n        class boost::python::list get_content_packs(class carla::client::Client)",
+      "mount_content_pack": "\nmount_content_pack( (Client)arg1, (str)path) -> ContentPackInfo :\n\n    C++ signature :\n        class carla::rpc::ContentPackInfo mount_content_pack(class carla::client::Client,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >)",
+      "unmount_content_pack": "\nunmount_content_pack( (Client)arg1, (str)name) -> bool :\n\n    C++ signature :\n        bool unmount_content_pack(class carla::client::Client,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >)"
+    },
+    "World": {
+      "get_blueprint_library": "\nget_blueprint_library( (World)arg1) -> BlueprintLibrary :\n\n    C++ signature :\n        class std::shared_ptr<class carla::client::BlueprintLibrary> get_blueprint_library(class carla::client::World)",
+      "spawn_actor": "\nspawn_actor( (World)arg1, (ActorBlueprint)blueprint, (Transform)transform [, (Actor)attach_to=None [, (AttachmentType)attachment_type=carla.AttachmentType.Rigid]]) -> Actor :\n\n    C++ signature :\n        class std::shared_ptr<class carla::client::Actor> spawn_actor(class carla::client::World {lvalue},class carla::client::ActorBlueprint,class carla::geom::Transform [,class carla::client::Actor * __ptr64=None [,enum carla::rpc::AttachmentType=carla.AttachmentType.Rigid]])",
+      "try_spawn_actor": "\ntry_spawn_actor( (World)arg1, (ActorBlueprint)blueprint, (Transform)transform [, (Actor)attach_to=None [, (AttachmentType)attachment_type=carla.AttachmentType.Rigid]]) -> Actor :\n\n    C++ signature :\n        class std::shared_ptr<class carla::client::Actor> try_spawn_actor(class carla::client::World {lvalue},class carla::client::ActorBlueprint,class carla::geom::Transform [,class carla::client::Actor * __ptr64=None [,enum carla::rpc::AttachmentType=carla.AttachmentType.Rigid]])",
+      "spawn_custom_mesh": "\nspawn_custom_mesh( (World)arg1, (object)vertices, (object)triangles [, (str)material='grass']) -> None :\n\n    C++ signature :\n        void spawn_custom_mesh(class carla::client::World {lvalue},class boost::python::api::object,class boost::python::api::object [,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >='grass'])"
+    },
+    "BlueprintLibrary": {
+      "filter": "\nfilter( (BlueprintLibrary)arg1, (str)wildcard_pattern) -> BlueprintLibrary :\n\n    C++ signature :\n        class std::shared_ptr<class carla::client::BlueprintLibrary> filter(class carla::client::BlueprintLibrary {lvalue},class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >)",
+      "find": "\nfind( (BlueprintLibrary)arg1, (str)id) -> ActorBlueprint :\n\n    C++ signature :\n        class carla::client::ActorBlueprint find(class carla::client::BlueprintLibrary,class std::basic_string<char,struct std::char_traits<char>,class std::allocator<char> >)"
+    }
+  },
+  "documentation": {
+    "path": "U:\\tool\\Carla-1.0-Win64-Shipping\\PythonAPI\\python_api.md",
+    "sha256": "8efe791cc2b41fb1c30d537fbd50e6ac8578f3c569fa53463f30baec9e054f00"
+  },
+  "packTool": {
+    "path": "U:\\tool\\Carla-1.0-Win64-Shipping\\Tools\\carla_pack.py",
+    "sha256": "ade85358550057fbe5d1f8092dfa7205b2b8b83647d6bce2fb3bb24340d16f7a"
+  },
+  "disk": [
+    {
+      "path": "C:/",
+      "freeBytes": 114177929216
+    },
+    {
+      "path": "U:/",
+      "freeBytes": 142886477824
+    }
+  ],
+  "target": {
+    "carlaVersion": "1.0",
+    "platform": "Win64",
+    "serverSourceModified": false,
+    "serverRecompiled": false
+  }
+}

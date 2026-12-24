@@ -6,13 +6,16 @@ import tempfile
 import unittest
 
 from app.actor_asset_files import ActorAssetFileStore
+from app.actor_asset_bundles import ActorAssetBundleStore
 from app.actor_assets import ActorAssetRegistry, asset_resource_id
+from app.actor_asset_reviews import digest as review_digest
 from app.authoring_document_v1 import to_snapshot
 from app.authoring_schema_v1 import SceneDocument
 from app.authoring_execution import (freeze_authoring_plan, verify_frozen_plan, verify_plan,
                                      load_road, plan_hash, canonical)
 from app.standard_scene_files import StandardSceneFiles
 from test_actor_assets import asset, glb
+from test_actor_asset_bundles import candidate, sha as bundle_sha
 
 
 ROAD = b'''<OpenDRIVE><header revMajor="1" revMinor="6" name="isolated-authoring"/><road name="main" id="1" junction="-1" length="80" rule="RHT"><planView><geometry s="0" x="0" y="0" hdg="0" length="80"><line/></geometry></planView><lanes><laneSection s="0"><left><lane id="1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></left><center><lane id="0" type="none"/></center><right><lane id="-1" type="driving"><width sOffset="0" a="3.5" b="0" c="0" d="0"/><material sOffset="0" friction="0.4"/></lane></right></laneSection></lanes></road></OpenDRIVE>'''
@@ -32,15 +35,21 @@ class AuthoringFixture:
         self.resources = {"dyn-fixture": {"id": "dyn-fixture", "version": 1, "type": "vehicle", "status": "active",
             "name": "隔离动力学档案", "config": config, "history": [],
             "capabilities": {"nativePhysics": {"sha256": plan_hash(config)}}}}
-        self.registry = ActorAssetRegistry(self.resources, lambda *_: None, lambda *_: [], self.files)
+        self.bundles = ActorAssetBundleStore(self.root / 'bundles')
         value = asset(self.source_sha)
         value["blueprintId"] = "vehicle.tesla.model3"
         value["dynamicsProfile"] = {"resourceId": "dyn-fixture", "resourceVersion": 1, "resourceType": "vehicle"}
-        basis = {"forward": [1, 0, 0], "left": [0, 1, 0], "up": [0, 0, 1], "origin": [0, 0, 0]}
-        frame = {"schemaVersion": "aw-hil.actor-frame/1", "glbSha256": self.source_sha,
-            "unit": "m", "handedness": "right", "glb": deepcopy(basis), "collision": deepcopy(basis),
-            "source": {"method": "manual-review", "reference": "仅测试坐标基，不是真实模型审核证据"}, "engineVerified": False}
-        self.registry.create(value, self.raw, frame=frame, recorder="fixture-reviewer")
+        frame = {"schemaVersion": "aw-hil.asset-frame/1", "unit": "m", "handedness": "right",
+            "originPolicy": "asset-origin", "collisionSpace": "blender", "reviewedSourceSha256": "a" * 64,
+            "directionEvidenceSha256": "d" * 64,
+            "glb": {"forward": [0, 0, 1], "left": [1, 0, 0], "up": [0, 1, 0], "origin": [0, 0, 0]},
+            "blender": {"forward": [0, -1, 0], "left": [1, 0, 0], "up": [0, 0, 1], "origin": [0, 0, 0]},
+            "fbxExport": {"globalSettings": {"UpAxis": 2, "UnitScaleFactor": 100}}}
+        package, _, _ = candidate(raw=self.raw, frame=frame)
+        self.bundle_sha = bundle_sha(package)
+        self.bundles.write(package, self.bundle_sha)
+        self.registry = ActorAssetRegistry(self.resources, lambda *_: None, lambda *_: [], self.files, self.bundles)
+        self.registry.create(value, self.raw, bundle_sha=self.bundle_sha, recorder="fixture-reviewer")
         self.engine_binding = {"sourceSha256": self.source_sha, "blueprintId": value["blueprintId"],
             "targetCarlaVersion": "1.0", "reviewState": "approved", "evidenceSha256": "e" * 64}
         # Server-owned fixture metadata is injected directly; the public asset
@@ -55,6 +64,29 @@ class AuthoringFixture:
             'checks': {key: 'passed' for key in ('parts', 'rig', 'collision', 'pbr', 'frame', 'license')},
             'reference': '隔离协议夹具：显式人工审核替身；不是真实Blender、CARLA或生产审核证据',
         }, 'fixture-reviewer')
+        # This is an explicit isolated contract fixture, never CARLA evidence.
+        quality=self.registry.get(value['assetId'],1)['qualityReview']
+        build={'schemaVersion':'aw-hil.carla-content-build/1',
+            'assetRef':{'assetId':value['assetId'],'version':1,'sourceSha256':self.source_sha,
+                        'packageSha256':self.bundle_sha},
+            'pack':{'name':'FixturePack','version':'1.0.0','manifestSha256':'a'*64,
+                    'archiveSha256':'b'*64,'baseRelease':'carla-1.0-Windows',
+                    'targetCarlaVersion':'1.0','targetPlatform':'Win64',
+                    'blueprintIds':[value['blueprintId']]}}
+        proof={'schemaVersion':'aw-hil.carla-native-qualification/1','assetRef':deepcopy(build['assetRef']),
+            'packSha256':'b'*64,'blueprintIds':[value['blueprintId']], 'passed':True,
+            'steps':['version','mount','blueprints','spawn','control','readback','cleanup'],
+            'mountReceiptSha256':'c'*64,'qualificationReceiptSha256':'d'*64,
+            'qualificationEvidenceSha256':'e'*64,
+            'nativeChecks':{key:True for key in ('nativeBlueprint','nativePlacement','nativeBounds',
+                'nativeVehiclePhysics','propulsion','steering','braking')}}
+        proof['evidenceSha256']=review_digest(proof)
+        proof.update(engineVerified=True, productionAccepted=False)
+        content={'build':build,'buildEvidenceSha256':review_digest(build),'native':proof,
+                 'engineVerified':True,'productionAccepted':False}
+        self.engine_binding['evidenceSha256']=proof['evidenceSha256']
+        self.asset_record['engineAssetBinding']=deepcopy(self.engine_binding)
+        self.asset_record['carlaContent']=content
         road_sha = sha256(ROAD).hexdigest()
         self.document = {"schemaVersion": "aw-hil.scene-document/1", "name": "隔离正式制作计划",
             "road": {"source": "opendrive", "sourceFileId": road_sha, "fileSha256": road_sha, "roadMu": .4},
@@ -104,6 +136,7 @@ class AuthoringFreezeTests(unittest.TestCase):
     def test_missing_server_approval_cannot_be_supplied_by_blueprint_or_client_config(self):
         fixture = self.fixture
         del fixture.asset_record["engineAssetBinding"]
+        del fixture.asset_record["carlaContent"]
         with self.assertRaisesRegex(ValueError, "engine_asset_binding_missing"):
             fixture.freeze()
         fixture.asset_record["config"]["engineAssetBinding"] = fixture.engine_binding

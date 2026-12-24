@@ -150,7 +150,7 @@ describe('场景路由离开保护', () => {
     const navigation = routeHooks.leave[0]!({ fullPath: '/assets' }); await settle(); await click(root, '保存并离开'); await settle()
     expect(text(root)).toContain('保存未确认'); expect(text(root)).toContain('离开场景编辑'); expect(state!.name).toBe('保留失败草稿')
     await click(root, '继续编辑'); expect(await navigation).toBe(false)
-    state!.session.status = 'unknown'; await click(root, '新建'); await click(root, '打开'); expect(state!.session.status).toBe('unknown'); expect(state!.name).toBe('保留失败草稿')
+    state!.session.status = 'unknown'; await click(root, '文件与工具'); await click(root, '新建'); await click(root, '打开'); expect(state!.session.status).toBe('unknown'); expect(state!.name).toBe('保留失败草稿')
   })
   it('同路由身份更新经过确认后读取目标；只改锚点不会重置，非法身份不切换', async () => {
     let state: ComposerState | undefined
@@ -175,7 +175,7 @@ describe('道路制作结果进入新版画布', () => {
     const root = mount(SceneComposer, {}); await settle()
     expect(text(root)).toContain('使用道路制作结果'); expect(text(root)).toContain('实际路面 μ 0.62')
     expect(state?.road).toBeNull(); expect(calls.applyTransfer).not.toHaveBeenCalled()
-    expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === undefined)).toBe(true)
+    await click(root, '文件与工具'); expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === undefined)).toBe(true)
     await click(root, '取消'); expect(state?.road).toBeNull(); expect(text(root)).not.toContain('使用道路制作结果'); expect(calls.applyTransfer).not.toHaveBeenCalled()
   })
   it('用户确认才执行纯命令绑定，保存/历史原有链不替换', async () => {

@@ -1,7 +1,7 @@
 import { AssetFailure, MAX_ASSET_BYTES, byteSha256, inspectGlb, loadProductionBundle, readonlyKeys, type ActorAssetDocument, type ActorAssetRecord, type ActorKind, type AssetProductionUpload } from './assetTypes'
 
 const BASE = '/api/v1/scene-editor/blender', CONTRACT = 'aw-hil.blender-assets/1'
-export const MAX_BLENDER_PACKAGE = 64 * 1024 * 1024
+export const MAX_BLENDER_PACKAGE = 256 * 1024 * 1024
 const JSON_LIMIT = 1024 * 1024, SHA = /^[0-9a-f]{64}$/
 const names = ['candidate.glb', 'candidate.fbx', 'candidate.manifest.json', 'report.json'] as const
 type MemberName = typeof names[number]
@@ -73,7 +73,7 @@ const crcTable = Uint32Array.from({ length: 256 }, (_, index) => { let c = index
 function crc32(bytes: Uint8Array) { let c = 0xffffffff; for (const b of bytes) c = crcTable[(c ^ b) & 255] ^ c >>> 8; return (c ^ 0xffffffff) >>> 0 }
 /** Fixed four-file ZIP only; no paths, extensions, descriptors, encryption or ZIP64. */
 export async function unpackBlenderZip(bytes: Uint8Array, signal: AbortSignal): Promise<Record<MemberName, Uint8Array>> {
-  check(bytes.length >= 22 && bytes.length <= MAX_BLENDER_PACKAGE, '制作包为空或超过 64 MiB')
+  check(bytes.length >= 22 && bytes.length <= MAX_BLENDER_PACKAGE, '制作包为空或超过 256 MiB')
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), end = bytes.length - 22
   const u16 = (at: number) => view.getUint16(at, true), u32 = (at: number) => view.getUint32(at, true)
   check(u32(end) === 0x06054b50 && u16(end + 4) === 0 && u16(end + 6) === 0 && u16(end + 8) === 4 && u16(end + 10) === 4 && u16(end + 20) === 0, '制作包目录、分卷或成员数不符合契约')
@@ -164,7 +164,7 @@ export async function verifyBlenderPackage(bytes: Uint8Array, packageSha256: str
 }
 export async function processBlenderAsset(profile: BlenderProfile, file: File, signal: AbortSignal) {
   check(profile.available && profile.sourceSha256 && /^[a-z][a-z0-9-]{0,63}$/.test(profile.id), '请选择可用的已部署制作配置')
-  check(file.size > 0 && file.size <= MAX_ASSET_BYTES && file.name.length <= 256 && !/[\\/\0]/.test(file.name) && /\.(glb|fbx)$/i.test(file.name), '请选择不含路径、非空且不超过 16 MiB 的 GLB 或 FBX 原件')
+  check(file.size > 0 && file.size <= MAX_ASSET_BYTES && file.name.length <= 256 && !/[\\/\0]/.test(file.name) && /\.(glb|fbx)$/i.test(file.name), '请选择不含路径、非空且不超过 128 MiB 的 GLB 或 FBX 原件')
   const bytes = new Uint8Array(await file.arrayBuffer()), sourceSha256 = await byteSha256(bytes)
   check(sourceSha256 === profile.sourceSha256, '原件摘要与已审核制作配置不一致，请选择对应原件')
   if (/\.glb$/i.test(file.name)) inspectGlb(bytes)

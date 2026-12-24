@@ -1,0 +1,7 @@
+# 自主制作入口修复
+
+用户最新两次截图与纠正授权本轮修复。当前“创建车辆”实际为GLB资产登记，“模型制作”实际为已审核原件处理，因此分别出现外部许可证必填和未选文件时开始按钮禁用。
+
+范围为AssetLibrary、ToolStudio、VehicleActorDialog、BlenderAssetDialog及现有ModelingWorkbench的新建类型入口与组件测试。自主制作复用现有parametric/blender路线和制作声明，不增加API、存储或依赖。自主GLB登记显式选择自主制作后，用现有license/source字段记录绑定原件摘要的用户声明；外部原件继续登记原始许可。已有制作包的来源和许可不被自动覆盖。
+
+创建入口到`/modeling?type=vehicle|person|traffic-light`，只预填，不自动写草稿或执行Blender；精确draftId优先，原离开/未知操作保护保持。已有原件处理弹窗保留真实准入并显示禁用原因，提供自主建模入口。验证前端全量/类型/构建、自主与外部登记和旧草稿的真实组件交互，再在隔离服务执行Blender生成/复读并发布仅本次界面改动。内容包失败和CARLA门禁独立保留。

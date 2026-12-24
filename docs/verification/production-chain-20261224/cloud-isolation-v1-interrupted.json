@@ -1,0 +1,9 @@
+{
+  "stopped": [
+    16800
+  ],
+  "priorState": "{\r\n  \"updatedAt\": 1798079670.2728703,\r\n  \"status\": \"INSPECTING\"\r\n}",
+  "engineVerified": false,
+  "productionAccepted": false,
+  "processAbsent": true
+}

@@ -47,6 +47,76 @@ def road():
             "parameters": {"template": "straight", "lengthM": 80, "lanesPerDirection": 1, "laneWidthM": 3.5}}
 
 
+def script_example():
+    """Contract-only fixture; live road/GLB readback is recorded separately."""
+    doc = example()
+    for actor in doc['actors']:
+        actor.update(assetDigest='a'*64, behaviors=[], evaluationRefs=[])
+    doc['actors'][0].update(route=[], evaluationRefs=['stop'])
+    doc['actors'][1]['route'] = [{'x': 0, 'y': -12, 'z': 0}, {'x': 0, 'y': 80, 'z': 0}]
+    doc['script'] = {'schemaVersion': 'aw-hil.scene-script/1', 'template': 'red-light-stop',
+        'stopLines': [{'id': 'line', 'name': '停止线', 'signalActorId': 'traffic-signal',
+            'start': {'x': -2, 'y': 30, 'z': 0}, 'end': {'x': 2, 'y': 30, 'z': 0}, 'approachYawDeg': 90}],
+        'events': [{'id': 'red', 'name': '接近后红灯', 'actorId': 'traffic-signal', 'durationS': .05,
+            'trigger': {'type': 'distance-to-line', 'actorId': 'ego', 'stopLineId': 'line', 'value': 25, 'comparison': 'at-most'},
+            'action': {'type': 'signal-state', 'signalState': 'red'}},
+            {'id': 'cross', 'name': '横向车延迟出发', 'actorId': 'car-2', 'durationS': 15,
+             'trigger': {'type': 'after-event', 'eventId': 'red', 'value': 2, 'comparison': 'at-least'},
+             'action': {'type': 'follow-route', 'speedMps': 8, 'accelerationMps2': 2}}],
+        'evaluations': [{'id': 'stop', 'metric': 'stop-before-line', 'actorId': 'ego', 'stopLineId': 'line',
+            'comparison': 'at-most', 'threshold': 5, 'required': True}]}
+    return doc
+
+
+def test_script_canonical_snapshot_round_trip_and_absent_legacy_bytes():
+    original = SceneDocument.model_validate(script_example())
+    snapshot = to_snapshot(original)
+    recovered = read_document(snapshot)
+    assert make_envelope(recovered) == make_envelope(original)
+    assert recovered.script.events[1].trigger.eventId == 'red'
+    legacy = SceneDocument.model_validate(example()).model_dump(mode='json', exclude_none=True)
+    assert 'script' not in legacy and all('assetDigest' not in actor and 'evaluationRefs' not in actor for actor in legacy['actors'])
+
+
+@pytest.mark.parametrize('path,value', [
+    (('script','events',0,'actorId'), 'ego'),
+    (('script','events',1,'trigger','eventId'), 'missing'),
+    (('script','events',1,'trigger','comparison'), 'at-most'),
+    (('script','events',0,'trigger','stopLineId'), 'missing'),
+    (('script','events',0,'action','signalState'), 'blue'),
+    (('script','events',1,'action','speedMps'), 61),
+    (('script','stopLines',0,'signalActorId'), 'car-2'),
+    (('script','stopLines',0,'approachYawDeg'), 0),
+    (('script','evaluations',0,'actorId'), 'missing'),
+    (('actors',0,'evaluationRefs'), []),
+    (('actors',0,'assetDigest'), None),
+    (('actors',1,'route'), []),
+])
+def test_script_refuses_unfrozen_dangling_and_unexecutable_parameters(path, value):
+    doc = script_example(); target = doc
+    for key in path[:-1]: target = target[key]
+    target[path[-1]] = value
+    with pytest.raises(ValueError): SceneDocument.model_validate(doc)
+
+
+def test_script_rejects_dependency_cycle_and_duplicate_rule_ids():
+    doc = script_example()
+    doc['script']['events'][0]['trigger'] = {'type': 'after-event', 'eventId': 'cross', 'value': 0, 'comparison': 'at-least'}
+    with pytest.raises(ValueError, match='循环'): SceneDocument.model_validate(doc)
+    doc = script_example(); doc['script']['evaluations'].append(deepcopy(doc['script']['evaluations'][0]))
+    with pytest.raises(ValueError, match='重复'): SceneDocument.model_validate(doc)
+
+
+def test_script_lane_binding_checks_the_bound_original_not_just_a_road_name():
+    from app.documents import validate_script_lane_refs
+    doc = script_example()
+    doc['script']['events'][1]['action'].update(type='change-lane', targetLane={'roadId': '1', 'laneId': -1})
+    validate_script_lane_refs(doc, XODR)
+    doc['script']['events'][1]['action']['targetLane']['laneId'] = -99
+    with pytest.raises(ValueError, match='不存在'): validate_script_lane_refs(doc, XODR)
+    with pytest.raises(ValueError, match='实体'): validate_script_lane_refs(doc, b'<!DOCTYPE OpenDRIVE><OpenDRIVE/>')
+
+
 def asset():
     size = {"lengthM": 4, "widthM": 2, "heightM": 1.5}
     return {"schemaVersion": ASSET_CONTRACT, "assetId": "fixture", "version": 1,

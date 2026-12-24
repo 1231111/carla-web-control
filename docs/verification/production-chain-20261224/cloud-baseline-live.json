@@ -1,0 +1,570 @@
+{
+  "host": "10-23-191-70",
+  "user": "10-23-191-70\\Administrator",
+  "utc": "2026-12-24T01:55:08.9746468Z",
+  "powershell": "5.1.20348.4163",
+  "volumes": [
+    {
+      "DeviceID": "C:",
+      "Size": 107013451776,
+      "FreeSpace": 37207343104
+    },
+    {
+      "DeviceID": "D:",
+      "Size": 1073725014016,
+      "FreeSpace": 485145083904
+    }
+  ],
+  "paths": [
+    {
+      "path": "D:\\carla",
+      "exists": true,
+      "directory": true,
+      "bytes": null
+    },
+    {
+      "path": "D:\\UnrealEngine5_carla",
+      "exists": true,
+      "directory": true,
+      "bytes": null
+    },
+    {
+      "path": "D:\\UnrealEngine5_carla\\Engine\\Build\\Build.version",
+      "exists": true,
+      "directory": false,
+      "bytes": 198
+    },
+    {
+      "path": "D:\\UnrealEngine5_carla\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe",
+      "exists": true,
+      "directory": false,
+      "bytes": 499712
+    },
+    {
+      "path": "D:\\UnrealEngine5_carla\\Engine\\Binaries\\Win64\\UnrealEditor.exe",
+      "exists": true,
+      "directory": false,
+      "bytes": 499712
+    },
+    {
+      "path": "D:\\UnrealEngine5_carla\\Engine\\Build\\BatchFiles\\RunUAT.bat",
+      "exists": true,
+      "directory": false,
+      "bytes": 5025
+    },
+    {
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\CarlaUnreal.uproject",
+      "exists": true,
+      "directory": false,
+      "bytes": 1932
+    },
+    {
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content",
+      "exists": true,
+      "directory": true,
+      "bytes": null
+    },
+    {
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Binaries\\Win64",
+      "exists": true,
+      "directory": true,
+      "bytes": null
+    }
+  ],
+  "directories": [
+    {
+      "path": "D:\\carla",
+      "children": [
+        {
+          "Name": ".git",
+          "Mode": "d--h--",
+          "Length": null
+        },
+        {
+          "Name": ".github",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Build",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "CMake",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Docs",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Examples",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Import",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "LibCarla",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "PythonAPI",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Ros2Native",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Skills",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Temp",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Tools",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Unreal",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Util",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "_boost_extract",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": ".clangd.in",
+          "Mode": "-a----",
+          "Length": 68
+        },
+        {
+          "Name": ".gitattributes",
+          "Mode": "-a----",
+          "Length": 13
+        },
+        {
+          "Name": ".gitignore",
+          "Mode": "-a----",
+          "Length": 513
+        },
+        {
+          "Name": ".mcp.json",
+          "Mode": "-a----",
+          "Length": 261
+        },
+        {
+          "Name": ".pep8",
+          "Mode": "-a----",
+          "Length": 31
+        },
+        {
+          "Name": ".readthedocs.yaml",
+          "Mode": "-a----",
+          "Length": 460
+        },
+        {
+          "Name": ".travis.yml",
+          "Mode": "-a----",
+          "Length": 3167
+        },
+        {
+          "Name": "AGENTS.md",
+          "Mode": "-a----",
+          "Length": 19700
+        },
+        {
+          "Name": "CarlaSetup.bat",
+          "Mode": "-a----",
+          "Length": 4582
+        },
+        {
+          "Name": "CarlaSetup.sh",
+          "Mode": "-a----",
+          "Length": 5541
+        },
+        {
+          "Name": "CHANGELOG.md",
+          "Mode": "-a----",
+          "Length": 114391
+        },
+        {
+          "Name": "CHANGELOG_UE4.md",
+          "Mode": "-a----",
+          "Length": 70521
+        },
+        {
+          "Name": "CMakeLists.txt",
+          "Mode": "-a----",
+          "Length": 3103
+        },
+        {
+          "Name": "CMakePresets.json",
+          "Mode": "-a----",
+          "Length": 1025
+        },
+        {
+          "Name": "docs_hooks.py",
+          "Mode": "-a----",
+          "Length": 489
+        },
+        {
+          "Name": "Doxyfile",
+          "Mode": "-a----",
+          "Length": 1362
+        },
+        {
+          "Name": "Jenkinsfile",
+          "Mode": "-a----",
+          "Length": 2902
+        },
+        {
+          "Name": "LICENSE",
+          "Mode": "-a----",
+          "Length": 1155
+        },
+        {
+          "Name": "mkdocs.yml",
+          "Mode": "-a----",
+          "Length": 6397
+        },
+        {
+          "Name": "python-3.8.10-amd64.exe",
+          "Mode": "-a----",
+          "Length": 2340715
+        },
+        {
+          "Name": "README.md",
+          "Mode": "-a----",
+          "Length": 10561
+        },
+        {
+          "Name": "requirements.txt",
+          "Mode": "-a----",
+          "Length": 94
+        },
+        {
+          "Name": "TO_TEST.md",
+          "Mode": "-a----",
+          "Length": 13323
+        },
+        {
+          "Name": "wheel_config.ini",
+          "Mode": "-a----",
+          "Length": 93
+        }
+      ]
+    },
+    {
+      "path": "D:\\carla\\Unreal",
+      "children": [
+        {
+          "Name": "CarlaUnreal",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Package",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "CMakeLists.txt",
+          "Mode": "-a----",
+          "Length": 21427
+        }
+      ]
+    },
+    {
+      "path": "D:\\carla\\Unreal\\CarlaUnreal",
+      "children": [
+        {
+          "Name": "Binaries",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Config",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Content",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "DerivedDataCache",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Intermediate",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Plugins",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Saved",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Source",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": ".gitignore",
+          "Mode": "-a----",
+          "Length": 733
+        },
+        {
+          "Name": ".vsconfig",
+          "Mode": "-a----",
+          "Length": 611
+        },
+        {
+          "Name": "CarlaUnreal.png",
+          "Mode": "-a----",
+          "Length": 63399
+        },
+        {
+          "Name": "CarlaUnreal.uproject",
+          "Mode": "-a----",
+          "Length": 1932
+        }
+      ]
+    },
+    {
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Content",
+      "children": [
+        {
+          "Name": "Carla",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Collections",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Developers",
+          "Mode": "d-----",
+          "Length": null
+        }
+      ]
+    },
+    {
+      "path": "D:\\UnrealEngine5_carla",
+      "children": [
+        {
+          "Name": ".git",
+          "Mode": "d--h--",
+          "Length": null
+        },
+        {
+          "Name": ".vs",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Engine",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "FeaturePacks",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Samples",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": "Templates",
+          "Mode": "d-----",
+          "Length": null
+        },
+        {
+          "Name": ".editorconfig",
+          "Mode": "-a----",
+          "Length": 1391
+        },
+        {
+          "Name": ".gitattributes",
+          "Mode": "-a----",
+          "Length": 651
+        },
+        {
+          "Name": ".gitignore",
+          "Mode": "-a----",
+          "Length": 6306
+        },
+        {
+          "Name": ".tgitconfig",
+          "Mode": "-a----",
+          "Length": 70
+        },
+        {
+          "Name": ".uedependencies",
+          "Mode": "-a-h--",
+          "Length": 34046506
+        },
+        {
+          "Name": ".vsconfig",
+          "Mode": "-a----",
+          "Length": 673
+        },
+        {
+          "Name": "Automation_UE5.sln",
+          "Mode": "-a----",
+          "Length": 54667
+        },
+        {
+          "Name": "Automation_UE5.slnx",
+          "Mode": "-a----",
+          "Length": 6098
+        },
+        {
+          "Name": "cpp.hint",
+          "Mode": "-a----",
+          "Length": 1794
+        },
+        {
+          "Name": "Default.uprojectdirs",
+          "Mode": "-a----",
+          "Length": 294
+        },
+        {
+          "Name": "Directory.Build.props",
+          "Mode": "-a----",
+          "Length": 900
+        },
+        {
+          "Name": "Directory.Build.targets",
+          "Mode": "-a----",
+          "Length": 1308
+        },
+        {
+          "Name": "GenerateProjectFiles.bat",
+          "Mode": "-a----",
+          "Length": 417
+        },
+        {
+          "Name": "GenerateProjectFiles.command",
+          "Mode": "-a----",
+          "Length": 241
+        },
+        {
+          "Name": "GenerateProjectFiles.sh",
+          "Mode": "-a----",
+          "Length": 799
+        },
+        {
+          "Name": "LICENSE.md",
+          "Mode": "-a----",
+          "Length": 196
+        },
+        {
+          "Name": "PULL_REQUEST_TEMPLATE.md",
+          "Mode": "-a----",
+          "Length": 521
+        },
+        {
+          "Name": "README.md",
+          "Mode": "-a----",
+          "Length": 13205
+        },
+        {
+          "Name": "SECURITY.md",
+          "Mode": "-a----",
+          "Length": 1030
+        },
+        {
+          "Name": "Setup.bat",
+          "Mode": "-a----",
+          "Length": 1636
+        },
+        {
+          "Name": "Setup.command",
+          "Mode": "-a----",
+          "Length": 205
+        },
+        {
+          "Name": "Setup.sh",
+          "Mode": "-a----",
+          "Length": 2572
+        },
+        {
+          "Name": "UE5.sln",
+          "Mode": "-a----",
+          "Length": 1279116
+        },
+        {
+          "Name": "UE5.slnx",
+          "Mode": "-a----",
+          "Length": 507179
+        }
+      ]
+    }
+  ],
+  "git": [
+    {
+      "branch": "ue58-dev",
+      "path": "D:\\carla",
+      "status": "?? python-3.8.10-amd64.exe",
+      "head": "ee40982e6b5c81aef84ecfb1e5084969edbfe4e5",
+      "commit": "ee40982e6 Vehicle dynamics stage 4: 13 tire and suspension damping fields"
+    },
+    {
+      "branch": "ue58-dev-carla",
+      "path": "D:\\UnrealEngine5_carla",
+      "status": "",
+      "head": "b64c6e85a2bb8f6a6a8f24747e52a3968864c3ab",
+      "commit": "b64c6e85a ChaosVehicles: per-actor explicit suspension damper rates for G02/G03"
+    }
+  ],
+  "gpu": [
+    "NVIDIA GeForce RTX 4090, 24564 MiB, 81 MiB, 610.47"
+  ],
+  "engineBuild": {
+    "MajorVersion": 5,
+    "MinorVersion": 8,
+    "PatchVersion": 4,
+    "Changelist": 0,
+    "CompatibleChangelist": 55116800,
+    "IsLicenseeVersion": 0,
+    "IsPromotedBuild": 0,
+    "BranchName": "UE5"
+  }
+}

@@ -66,3 +66,15 @@ def test_rejects_missing_duplicate_unknown_wrong_and_missing_policy(monkeypatch)
         assert TOKEN not in result.text
     monkeypatch.delenv('AW_HIL_RUN_IDENTITIES')
     assert post(app, {'X-AW-User': 'fixture', 'Authorization': 'Bearer ' + TOKEN}).status_code == 503
+
+
+def test_explicit_short_password_requires_matching_user_and_configured_digest(monkeypatch):
+    app, _ = client(monkeypatch)
+    password = 'fixture-password'
+    monkeypatch.setenv('AW_HIL_RUN_IDENTITIES', json.dumps({'fixture': {
+        'sha256': hashlib.sha256(password.encode()).hexdigest(), 'role': 'operator'}}))
+    accepted = post(app, {'X-AW-User': 'fixture', 'Authorization': 'Bearer ' + password})
+    assert accepted.status_code == 200 and password not in accepted.text
+    assert post(app, {'X-AW-User': 'fixture', 'Authorization': 'Bearer wrong'}).status_code == 401
+    assert post(app, {'X-AW-User': 'other', 'Authorization': 'Bearer ' + password}).status_code == 401
+    assert post(app, {'X-AW-User': 'fixture', 'Authorization': 'Bearer ' + TOKEN}).status_code == 401

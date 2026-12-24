@@ -99,15 +99,16 @@ def validate_quality_review(value, row):
     return deepcopy(value)
 
 
-def validate_engine_binding(value, config):
+def validate_engine_binding(value, config, *, derived_blueprint=None):
     """Keep the established native binding wire format frozen and separate."""
     fields = {'sourceSha256', 'blueprintId', 'targetCarlaVersion', 'reviewState', 'evidenceSha256'}
-    _require(type(config.get('blueprintId')) is str and bool(config['blueprintId']),
+    blueprint = config.get('blueprintId') or derived_blueprint
+    _require(type(blueprint) is str and bool(blueprint),
              'engine_blueprint_missing：候选尚未映射真实引擎蓝图，禁止正式运行')
     _require(type(value) is dict and set(value) == fields,
              'engine_asset_binding_missing：资产精确版本缺少原生模型审核绑定，未接入')
     _require(value['sourceSha256'] == config['source']['sha256']
-             and value['blueprintId'] == config['blueprintId']
+             and value['blueprintId'] == blueprint
              and value['targetCarlaVersion'] in ('1.0', '0.9.16')
              and value['reviewState'] == 'approved'
              and type(value['evidenceSha256']) is str and SHA.fullmatch(value['evidenceSha256']),

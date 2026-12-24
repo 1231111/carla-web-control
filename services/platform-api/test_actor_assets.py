@@ -287,9 +287,13 @@ class RegistryTests(unittest.TestCase):
         actor={'assetId':'signal','assetVersion':1,'kind':'traffic-light','blueprintId':'traffic.traffic_light'}
         snapshot={'metadata':{'authoringDocument':{'document':{'actors':[actor]}}}}
         self.registry.validate_scene(snapshot)
-        for patch_value in ({'assetVersion':2},{'kind':'vehicle'},{'blueprintId':'traffic.fake'}):
+        actor['assetDigest']=self.digest
+        self.registry.validate_scene(snapshot,verify_files=False)
+        for patch_value in ({'assetVersion':2},{'kind':'vehicle'},{'blueprintId':'traffic.fake'},{'assetDigest':'0'*64}):
             bad=deepcopy(snapshot);bad['metadata']['authoringDocument']['document']['actors'][0].update(patch_value)
             with self.assertRaises(AssetError):self.registry.validate_scene(bad)
+            if 'assetDigest' in patch_value:
+                with self.assertRaises(AssetError):self.registry.validate_scene(bad,verify_files=False)
         self.refs.append({'type':'published-scenario','id':'s1','version':'v1'})
         with self.assertRaises(AssetError):self.registry.delete('signal',1)
     def test_sequential_stale_writers_only_confirm_once(self):

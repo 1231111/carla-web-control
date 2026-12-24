@@ -10,6 +10,7 @@ import ctypes
 from ctypes import wintypes as w
 from datetime import datetime, timezone
 import hashlib
+import getpass
 import json
 import os
 from pathlib import Path
@@ -21,7 +22,7 @@ import tempfile
 SCHEMA = "aw-hil.local-identity/1"
 MAGIC = b"AW-HIL-LOCAL-IDENTITY/1\0"
 MAX_BYTES = 16384
-TOKEN = re.compile(r"[A-Za-z0-9_-]{43,128}")
+TOKEN = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 def credential_path():
@@ -229,6 +230,28 @@ def provision(path=None):
             temporary.unlink()
 
 
+def set_password(password, path=None):
+    """Explicitly rotate an existing identity; keep DPAPI and ACL protection."""
+    if not isinstance(password, str) or not TOKEN.fullmatch(password):
+        raise ValueError("Password must contain 1-128 ASCII letters, digits, underscores or hyphens")
+    path = Path(path) if path is not None else credential_path()
+    document = _read(path)
+    document["credential"] = password
+    sealed = MAGIC + _dpapi(json.dumps(document, separators=(",", ":")).encode())
+    descriptor, temporary = tempfile.mkstemp(prefix=".identity-", suffix=".dpapi", dir=path.parent)
+    temporary = Path(temporary)
+    try:
+        with os.fdopen(descriptor, "wb") as output:
+            output.write(sealed); output.flush(); os.fsync(output.fileno())
+        protect_acl(temporary)
+        os.replace(temporary, path)
+        verify_acl(path)
+        _read(path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+
+
 def policy_overrides(environment=None, path=None):
     """An explicit existing policy wins; no file means no new policy or fallback."""
     environment = os.environ if environment is None else environment
@@ -278,7 +301,7 @@ def copy_credential(path=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Current-user Windows protection for the existing AW-HIL admin credential")
-    parser.add_argument("command", choices=("init", "status", "copy"))
+    parser.add_argument("command", choices=("init", "status", "copy", "set-password"))
     args = parser.parse_args(argv)
     try:
         path = credential_path()
@@ -286,6 +309,14 @@ def main(argv=None):
             provision(path)
             print("Existing admin credential provisioned with current-user DPAPI and restricted ACL.")
             print(str(path))
+        elif args.command == "set-password":
+            password = getpass.getpass("New password: ")
+            confirmation = getpass.getpass("Confirm password: ")
+            if password != confirmation:
+                raise ValueError("Password confirmation does not match")
+            set_password(password, path)
+            password = confirmation = ""
+            print("Existing admin password updated. Reload the idle management and editor services to apply it.")
         elif args.command == "copy":
             copy_credential(path)
             print("Existing admin credential copied by explicit request. Paste it into the local editor login.")

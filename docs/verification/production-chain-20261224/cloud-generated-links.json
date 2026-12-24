@@ -1,0 +1,41 @@
+{
+  "links": [
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Definitions.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Definitions.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Includes.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Includes.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Libraries.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Libraries.def"
+      ]
+    },
+    {
+      "targetExists": true,
+      "path": "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Options.def",
+      "linkType": "SymbolicLink",
+      "target": [
+        "D:\\carla\\Build\\Unreal\\Options.def"
+      ]
+    }
+  ],
+  "configuration": [],
+  "transfer": {
+    "bytes": 266092544,
+    "path": "D:\\aw-hil-build\\production-chain-20261224\\inputs\\blender-4.5.18-windows-x64.zip"
+  }
+}

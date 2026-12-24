@@ -27,8 +27,8 @@ from .vehicle_dynamics_routes import VehicleDynamicsLibrary, DynamicsFailure
 REFERENCE_ID = re.compile(r"^[\w-](?:[\w.-]{0,126}[\w-])?$")
 USER = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,127}$")
 MAX_JSON = 12 * 1024 * 1024
-MAX_ASSET = 16 * 1024 * 1024
-MAX_BUNDLE = 64 * 1024 * 1024
+MAX_ASSET = 128 * 1024 * 1024
+MAX_BUNDLE = 256 * 1024 * 1024
 
 
 def version_generated_at(value):

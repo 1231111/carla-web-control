@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "aw-hil.carla-content-execution/1",
+  "status": "FAILED",
+  "planSha256": "source-geometry-only-80923c9e",
+  "startedAt": 1798090896.1617255,
+  "phases": [
+    {
+      "name": "01-plugin-init",
+      "status": "ran",
+      "path": "phases\\01-plugin-init",
+      "exitCode": 0,
+      "cleanupConfirmed": true
+    },
+    {
+      "name": "02-real-vehicle-import",
+      "status": "error",
+      "path": "phases\\02-real-vehicle-import",
+      "exitCode": 0,
+      "cleanupConfirmed": true
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "error": "tool-phase-failed:02-real-vehicle-import; see phases/02-real-vehicle-import/stderr.log",
+  "finishedAt": 1798090940.9743981
+}

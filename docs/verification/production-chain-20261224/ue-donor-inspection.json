@@ -1,0 +1,1917 @@
+{
+  "schemaVersion": "aw-hil.ue-donor-inspection/1",
+  "status": "INSPECTED",
+  "engineVersion": "5.8.4-0+UE5",
+  "assets": [
+    {
+      "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT",
+      "loaded": true,
+      "class": "Blueprint",
+      "generatedClass": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C",
+      "cdoClass": "TrafficLightBase",
+      "cdoMethods": [
+        "__getstate__",
+        "get_group_traffic_lights",
+        "get_traffic_light_component",
+        "get_traffic_light_state",
+        "get_traffic_sign_state",
+        "notify_wheeled_vehicle",
+        "on_traffic_light_state_changed",
+        "set_group_traffic_lights",
+        "set_traffic_light_state",
+        "set_traffic_sign_state",
+        "un_notify_wheeled_vehicle"
+      ],
+      "components": [
+        {
+          "name": "Default__BP_TLOpenDrive_RHT_C",
+          "class": "TrafficLightBase",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.Default__BP_TLOpenDrive_RHT_C",
+          "properties": {}
+        },
+        {
+          "name": "SM_BackPlate_Black_03_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_03_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E527980) {x: -0.010721, y: -0.000000, z: -33.772095}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E527998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_03_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_03_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E527980) {x: -0.010721, y: -0.000000, z: -33.772095}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E527998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_04_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_04_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E528380) {x: 11.361348, y: -0.000000, z: -56.534082}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E528398) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_04_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_04_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E528380) {x: 11.361348, y: -0.000000, z: -56.534082}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E528398) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_06_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_06_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E529780) {x: 11.425460, y: -0.000000, z: -22.737434}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E529798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_06_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_06_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E529780) {x: 11.425460, y: -0.000000, z: -22.737434}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E529798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_08_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_08_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52AB80) {x: 0.000000, y: 0.000000, z: -22.737434}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52AB98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_08_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_08_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52AB80) {x: 0.000000, y: 0.000000, z: -22.737434}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52AB98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner02_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner02_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E526F80) {x: -0.081285, y: -0.000000, z: -56.534082}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E526F98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_07_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_07_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52A180) {x: 11.454479, y: 0.000000, z: -0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52A198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight_Connector01_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight_Connector01_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Connectors/SM_TrafficLight_Connector01.SM_TrafficLight_Connector01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E528D80) {x: -18.755991, y: 0.000000, z: 223.009755}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E528D98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight_Pole02_Black_Cable02_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight_Pole02_Black_Cable02_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_02/SM_TrafficLight_Pole02_Black_Cable02.SM_TrafficLight_Pole02_Black_Cable02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD60180) {x: -239.200516, y: 0.041491, z: 527.440507}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD60198) {pitch: 1.300000, yaw: -180.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight_Pole02_EndCap1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight_Pole02_EndCap1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_02/SM_TrafficLight_Pole02_EndCap.SM_TrafficLight_Pole02_EndCap"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6E780) {x: -628.902202, y: 0.000000, z: 525.133069}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6E798) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLights_Black_Crosswalk_05_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLights_Black_Crosswalk_05_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/TrafficLights/SM_TrafficLights_Black_Crosswalk_04.SM_TrafficLights_Black_Crosswalk_04"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52F180) {x: -29.671502, y: -0.000000, z: 258.875842}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52F198) {pitch: 0.000000, yaw: 90.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLights_Black_Crosswalk_04_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLights_Black_Crosswalk_04_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/TrafficLights/SM_TrafficLights_Black_Crosswalk_04.SM_TrafficLights_Black_Crosswalk_04"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6BF80) {x: -29.671502, y: -0.000000, z: 227.976798}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6BF98) {pitch: 0.000000, yaw: 90.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_07_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_07_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52A180) {x: 11.454479, y: 0.000000, z: -0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52A198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight_Pole02_Cap_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight_Pole02_Cap_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_02/SM_TrafficLight_Pole02_Cap1.SM_TrafficLight_Pole02_Cap1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6A180) {x: 0.000000, y: 0.000000, z: 543.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6A198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight_Pole02_Cable04_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight_Pole02_Cable04_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_02/SM_TrafficLight_Pole02_Black_Cable01.SM_TrafficLight_Pole02_Black_Cable01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52E780) {x: 0.000002, y: -0.000000, z: 524.094817}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52E798) {pitch: 0.000000, yaw: -180.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight__HPole01_Long1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight__HPole01_Long1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_01/SM_TrafficLight_Pole01_Black_04.SM_TrafficLight_Pole01_Black_04"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6B580) {x: -235.707210, y: -0.000000, z: 525.133069}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6B598) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner02_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner02_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E526F80) {x: -0.081285, y: -0.000000, z: -56.534082}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E526F98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "BoxTrigger_GEN_VARIABLE",
+          "class": "BoxComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:BoxTrigger_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D20D2EEF80) {x: -645.707406, y: 500.000000, z: 99.999995}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20D2EEF98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight_Pole01_Black_Connector1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight_Pole01_Black_Connector1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_02/SM_TrafficLight_Pole02_Connector1.SM_TrafficLight_Pole02_Connector1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E526580) {x: -0.000001, y: -0.000000, z: 458.842325}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E526598) {pitch: 0.000000, yaw: 180.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight__Ground_base_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight__Ground_base_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_02/SM_TrafficLight_Pole02_Base.SM_TrafficLight_Pole02_Base"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD60B80) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD60B98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight__VPole_Main_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_TrafficLight__VPole_Main_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_01/SM_TrafficLight_Pole01_01.SM_TrafficLight_Pole01_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52C980) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52C998) {pitch: 0.000000, yaw: 90.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "BoxTrigger_GEN_VARIABLE",
+          "class": "BoxComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:BoxTrigger_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D20D2EEF80) {x: -645.707406, y: 500.000000, z: 99.999995}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20D2EEF98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner03_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner03_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52B580) {x: -647.180409, y: 6.110827, z: 495.040034}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52B598) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Scene_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:Scene_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D20F448E80) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20F448E98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "TrafficLightComponent",
+          "class": "TrafficLightComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.Default__BP_TLOpenDrive_RHT_C:TrafficLightComponent",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D20F44CA80) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20F44CA98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_01_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_01_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD64780) {x: 11.414740, y: -0.000000, z: -33.772095}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD64798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_010_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_010_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52DD80) {x: 11.519855, y: 0.000000, z: -22.660820}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52DD98) {pitch: 90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner04_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner04_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52BF80) {x: 11.425460, y: -0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52BF98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_09_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_09_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52D380) {x: -0.034014, y: 0.000000, z: -22.660820}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52D398) {pitch: 90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_09_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_09_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52D380) {x: -0.034014, y: 0.000000, z: -22.660820}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52D398) {pitch: 90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_010_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_010_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_02.SM_BackPlate_Black_02"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52DD80) {x: 11.519855, y: 0.000000, z: -22.660820}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52DD98) {pitch: 90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner04_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner04_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20E52BF80) {x: 11.425460, y: -0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20E52BF98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner01_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner01_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6AB80) {x: 11.344175, y: -0.000000, z: -56.534082}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6AB98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_Corner01_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_Corner01_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_Corner01.SM_BackPlate_Black_Corner01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6AB80) {x: 11.344175, y: -0.000000, z: -56.534082}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6AB98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_BackPlate_Black_01_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT.BP_TLOpenDrive_RHT_C:SM_BackPlate_Black_01_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/BackPlates/SM_BackPlate_Black_01.SM_BackPlate_Black_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D20CD64780) {x: 11.414740, y: -0.000000, z: -33.772095}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD64798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        }
+      ]
+    },
+    {
+      "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base",
+      "loaded": true,
+      "class": "Blueprint",
+      "generatedClass": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.BP_TLOpenDrive_Base_C",
+      "cdoClass": "TrafficLightBase",
+      "cdoMethods": [
+        "__getstate__",
+        "get_group_traffic_lights",
+        "get_traffic_light_component",
+        "get_traffic_light_state",
+        "get_traffic_sign_state",
+        "notify_wheeled_vehicle",
+        "on_traffic_light_state_changed",
+        "set_group_traffic_lights",
+        "set_traffic_light_state",
+        "set_traffic_sign_state",
+        "un_notify_wheeled_vehicle"
+      ],
+      "components": [
+        {
+          "name": "Default__BP_TLOpenDrive_Base_C",
+          "class": "TrafficLightBase",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.Default__BP_TLOpenDrive_Base_C",
+          "properties": {}
+        },
+        {
+          "name": "TrafficLightComponent",
+          "class": "TrafficLightComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.Default__BP_TLOpenDrive_Base_C:TrafficLightComponent",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D211AB6780) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D211AB6798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Scene_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.BP_TLOpenDrive_Base_C:Scene_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2AC22CA80) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AC22CA98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "BoxTrigger_GEN_VARIABLE",
+          "class": "BoxComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.BP_TLOpenDrive_Base_C:BoxTrigger_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D25D7F6A80) {x: -645.707406, y: 500.000000, z: 99.999995}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D25D7F6A98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "BoxTrigger_GEN_VARIABLE",
+          "class": "BoxComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.BP_TLOpenDrive_Base_C:BoxTrigger_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D25D7F6A80) {x: -645.707406, y: 500.000000, z: 99.999995}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D25D7F6A98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_TrafficLight__VPole_Main_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base.BP_TLOpenDrive_Base_C:SM_TrafficLight__VPole_Main_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/TrafficLight/TrafficLights2025/Poles/Pole_01/SM_TrafficLight_Pole01_01.SM_TrafficLight_Pole01_01"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D29328C980) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D29328C998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        }
+      ]
+    },
+    {
+      "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ",
+      "loaded": true,
+      "class": "Blueprint",
+      "generatedClass": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C",
+      "cdoClass": "CarlaWheeledVehicle",
+      "cdoMethods": [
+        "__getstate__",
+        "adjust_vehicle_bounds",
+        "apply_vehicle_ackermann_control",
+        "apply_vehicle_control",
+        "get_ai_vehicle_state",
+        "get_cached_vehicle_socket_world_transform",
+        "get_chaos_wheeled_vehicle_movement_component",
+        "get_vehicle_ackermann_control",
+        "get_vehicle_bounding_box",
+        "get_vehicle_bounding_box_extent",
+        "get_vehicle_bounding_box_transform",
+        "get_vehicle_control",
+        "get_vehicle_current_gear",
+        "get_vehicle_forward_speed",
+        "get_vehicle_light_state",
+        "get_vehicle_orientation",
+        "get_vehicle_physics_control",
+        "get_vehicle_telemetry_data",
+        "get_vehicle_transform",
+        "is_two_wheeled_vehicle",
+        "mesh",
+        "player_state",
+        "refresh_light_state",
+        "restore_vehicle_physics_control",
+        "rider_mesh_component_name",
+        "vehicle_mesh_seat_socket_name",
+        "vehicle_movement_component"
+      ],
+      "components": [
+        {
+          "name": "Default__BP_LincolnMKZ_C",
+          "class": "CarlaWheeledVehicle",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C",
+          "properties": {}
+        },
+        {
+          "name": "back-blinker-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-blinker-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FD880) {x: -453.514811, y: 52.003264, z: 7.080412}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FD898) {pitch: -41.983093, yaw: 129.836487, roll: 31.970857}>"
+          }
+        },
+        {
+          "name": "back-blinker-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-blinker-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FD880) {x: -453.514811, y: 52.003264, z: 7.080412}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FD898) {pitch: -41.983093, yaw: 129.836487, roll: 31.970857}>"
+          }
+        },
+        {
+          "name": "back-fog-l-2_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-fog-l-2_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FC980) {x: -482.550771, y: -56.495664, z: -40.327562}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FC998) {pitch: -43.695370, yaw: -172.761794, roll: 174.140764}>"
+          }
+        },
+        {
+          "name": "back-fog-r-2_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-fog-r-2_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FA680) {x: -472.680231, y: 24.510533, z: -39.827558}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FA698) {pitch: -43.519464, yaw: 158.219938, roll: 176.044545}>"
+          }
+        },
+        {
+          "name": "back-fog-l-2_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-fog-l-2_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FC980) {x: -482.550771, y: -56.495664, z: -40.327562}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FC998) {pitch: -43.695370, yaw: -172.761794, roll: 174.140764}>"
+          }
+        },
+        {
+          "name": "back-fog-r-2_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-fog-r-2_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FA680) {x: -472.680231, y: 24.510533, z: -39.827558}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FA698) {pitch: -43.519464, yaw: 158.219938, roll: 176.044545}>"
+          }
+        },
+        {
+          "name": "back-reverse-1_GEN_VARIABLE",
+          "class": "RectLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-reverse-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FA180) {x: -492.823504, y: -14.361833, z: -4.064885}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FA198) {pitch: -44.519511, yaw: 172.707583, roll: 0.492401}>"
+          }
+        },
+        {
+          "name": "back-reverse-1_GEN_VARIABLE",
+          "class": "RectLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-reverse-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FA180) {x: -492.823504, y: -14.361833, z: -4.064885}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FA198) {pitch: -44.519511, yaw: 172.707583, roll: 0.492401}>"
+          }
+        },
+        {
+          "name": "back-blinker-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-blinker-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FD380) {x: -470.617302, y: -88.354579, z: 6.214066}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FD398) {pitch: -42.461785, yaw: -144.196984, roll: 26.843575}>"
+          }
+        },
+        {
+          "name": "back-blinker-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-blinker-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FD380) {x: -470.617302, y: -88.354579, z: 6.214066}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FD398) {pitch: -42.461785, yaw: -144.196984, roll: 26.843575}>"
+          }
+        },
+        {
+          "name": "front-high_beam-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-high_beam-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FBA80) {x: -5.784316, y: 2.259604, z: 3.446107}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FBA98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-high_beam-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-high_beam-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FBA80) {x: -5.784316, y: 2.259604, z: 3.446107}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FBA98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-high_beam-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-high_beam-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FB580) {x: -23.658389, y: -144.430511, z: 2.540675}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FB598) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-high_beam-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-high_beam-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FB580) {x: -23.658389, y: -144.430511, z: 2.540675}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FB598) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-position-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-position-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FE280) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FE298) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "front-position-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-position-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FE280) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FE298) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "front-position-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-position-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FCE80) {x: -17.874075, y: -146.690007, z: -0.905432}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FCE98) {pitch: -0.084934, yaw: -13.893857, roll: -0.696861}>"
+          }
+        },
+        {
+          "name": "front-position-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-position-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FCE80) {x: -17.874075, y: -146.690007, z: -0.905432}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FCE98) {pitch: -0.084934, yaw: -13.893857, roll: -0.696861}>"
+          }
+        },
+        {
+          "name": "back-position-l_GEN_VARIABLE",
+          "class": "RectLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-position-l_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8F9C80) {x: -493.903758, y: -14.229859, z: -4.119618}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8F9C98) {pitch: -44.519511, yaw: 172.707583, roll: 0.492401}>"
+          }
+        },
+        {
+          "name": "PhysConst_FL_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_FL_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1179480) {x: 95.953064, y: -87.410208, z: 87.399002}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1179498) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysCons_DoorsL_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysCons_DoorsL_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1178680) {x: 95.953064, y: -87.410208, z: 87.399002}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1178698) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "PhysCons_DoorsL_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysCons_DoorsL_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1178680) {x: 95.953064, y: -87.410208, z: 87.399002}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1178698) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConst_RL_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_RL_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B117A280) {x: -15.953773, y: -89.694784, z: 90.428513}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B117A298) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConst_RL_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_RL_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B117A280) {x: -15.953773, y: -89.694784, z: 90.428513}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B117A298) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConst_RR_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_RR_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B117A980) {x: -15.953276, y: 89.504412, z: 88.142204}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B117A998) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConst_RR_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_RR_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B117A980) {x: -15.953276, y: 89.504412, z: 88.142204}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B117A998) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConst_FL_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_FL_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1179480) {x: 95.953064, y: -87.410208, z: 87.399002}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1179498) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConst_FR_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_FR_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1179B80) {x: 95.953064, y: 88.020967, z: 87.398903}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1179B98) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "back-position-l_GEN_VARIABLE",
+          "class": "RectLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-position-l_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8F9C80) {x: -493.903758, y: -14.229859, z: -4.119618}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8F9C98) {pitch: -44.519511, yaw: 172.707583, roll: 0.492401}>"
+          }
+        },
+        {
+          "name": "PhysConst_FR_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConst_FR_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1179B80) {x: 95.953064, y: 88.020967, z: 87.398903}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1179B98) {pitch: 0.000000, yaw: 180.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "PhysCons_DoorsR_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysCons_DoorsR_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1178D80) {x: 95.953064, y: 88.020967, z: 87.398903}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1178D98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "PhysCons_DoorsR_GEN_VARIABLE",
+          "class": "PhysicsConstraintComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysCons_DoorsR_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1178D80) {x: 95.953064, y: 88.020967, z: 87.398903}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1178D98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "PhysConstr_GEN_VARIABLE",
+          "class": "BillboardComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:PhysConstr_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1177F80) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1177F98) {pitch: -0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "back-brake-l-1_GEN_VARIABLE",
+          "class": "RectLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-brake-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8F9780) {x: -492.879484, y: -14.355071, z: -4.067720}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8F9798) {pitch: -44.519511, yaw: 172.707583, roll: 0.492401}>"
+          }
+        },
+        {
+          "name": "back-brake-l-1_GEN_VARIABLE",
+          "class": "RectLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:back-brake-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8F9780) {x: -492.879484, y: -14.355071, z: -4.067720}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8F9798) {pitch: -44.519511, yaw: 172.707583, roll: 0.492401}>"
+          }
+        },
+        {
+          "name": "interior-1_GEN_VARIABLE",
+          "class": "PointLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:interior-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8F8D80) {x: -225.146883, y: -47.282514, z: 45.381222}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8F8D98) {pitch: 2.878338, yaw: -6.964823, roll: -0.351207}>"
+          }
+        },
+        {
+          "name": "interior-1_GEN_VARIABLE",
+          "class": "PointLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:interior-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8F8D80) {x: -225.146883, y: -47.282514, z: 45.381222}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8F8D98) {pitch: 2.878338, yaw: -6.964823, roll: -0.351207}>"
+          }
+        },
+        {
+          "name": "front-low_beam-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-low_beam-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FB080) {x: 1.927819, y: 0.000354, z: -1.760359}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FB098) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-low_beam-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-low_beam-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FB080) {x: 1.927819, y: 0.000354, z: -1.760359}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FB098) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Lincolnv1_lights_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Lincolnv1_lights_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Emissive/SM_LincolnMKZ_Emissive.SM_LincolnMKZ_Emissive"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2A4D4DD80) {x: 0.000031, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2A4D4DD98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-low_beam-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-low_beam-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FAB80) {x: -15.946254, y: -146.689761, z: -2.665791}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FAB98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorR_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorR_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_RR_Glass_Ext1.SM_LincolnMKZ_Door_RR_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE83380) {x: 15.953276, y: -89.504412, z: -88.142204}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE83398) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_LincolnDoor_Back_R_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_LincolnDoor_Back_R_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Doors/SM_LincolnMKZ_Door_RR.SM_LincolnMKZ_Door_RR"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE80180) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE80198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorL_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorL_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_RL_Glass_Ext1.SM_LincolnMKZ_Door_RL_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE81F80) {x: 15.953773, y: 89.694784, z: -90.428513}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE81F98) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorL_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorL_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_RL_Glass_Ext1.SM_LincolnMKZ_Door_RL_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE81F80) {x: 15.953773, y: 89.694784, z: -90.428513}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE81F98) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_LincolnDoor_Back_L_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_LincolnDoor_Back_L_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Doors/SM_LincolnMKZ_Door_RL.SM_LincolnMKZ_Door_RL"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2A4D4F180) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2A4D4F198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "CustomCollision_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:CustomCollision_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/SM_sc_LincolnMKZ.SM_sc_LincolnMKZ"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2A4D4C980) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2A4D4C998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_LincolnDoor_Front_L_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_LincolnDoor_Front_L_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Doors/SM_LincolnMKZ_Door_FL.SM_LincolnMKZ_Door_FL"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE80B80) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE80B98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "ArrowOffset_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:ArrowOffset_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B0AEAC80) {x: 0.000000, y: 0.000000, z: 250.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B0AEAC98) {pitch: -90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Arrow_GEN_VARIABLE",
+          "class": "ArrowComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:Arrow_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1177180) {x: -86.700027, y: 0.000000, z: 0.000001}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1177198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Arrow_GEN_VARIABLE",
+          "class": "ArrowComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:Arrow_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1177180) {x: -86.700027, y: 0.000000, z: 0.000001}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1177198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "ArrowOffset_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:ArrowOffset_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B0AEAC80) {x: 0.000000, y: 0.000000, z: 250.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B0AEAC98) {pitch: -90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "ArrowHolder_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:ArrowHolder_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B0AEA980) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B0AEA998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "VehicleBounds",
+          "class": "BoxComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C:VehicleBounds",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B117DA80) {x: 0.000000, y: 2520.000000, z: -1890.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B117DA98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "VehicleMesh",
+          "class": "SkeletalMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C:VehicleMesh",
+          "properties": {
+            "skeletal_mesh": {
+              "class": "SkeletalMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/SK_LincolnMKZ.SK_LincolnMKZ"
+            },
+            "anim_class": {
+              "class": "AnimBlueprintGeneratedClass",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/AnimBP_LincolnMKZ.AnimBP_LincolnMKZ_C"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2B11D5180) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B11D5198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorR_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorR_Lincoln_Rear_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_RR_Glass_Ext1.SM_LincolnMKZ_Door_RR_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE83380) {x: 15.953276, y: -89.504412, z: -88.142204}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE83398) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "front-blinker-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-blinker-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FDD80) {x: -1.024828, y: -140.587043, z: -2.031998}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FDD98) {pitch: -52.508469, yaw: -55.446800, roll: -3.067226}>"
+          }
+        },
+        {
+          "name": "front-low_beam-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-low_beam-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FAB80) {x: -15.946254, y: -146.689761, z: -2.665791}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FAB98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "front-fog-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-fog-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FC480) {x: 6.857431, y: -0.686966, z: -24.065877}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FC498) {pitch: -38.344724, yaw: 30.847079, roll: 176.587488}>"
+          }
+        },
+        {
+          "name": "front-fog-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-fog-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FC480) {x: 6.857431, y: -0.686966, z: -24.065877}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FC498) {pitch: -38.344724, yaw: 30.847079, roll: 176.587488}>"
+          }
+        },
+        {
+          "name": "front-fog-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-fog-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FBF80) {x: -11.016625, y: -147.377068, z: -24.971315}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FBF98) {pitch: -38.772974, yaw: -44.297861, roll: 171.947487}>"
+          }
+        },
+        {
+          "name": "front-fog-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-fog-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FBF80) {x: -11.016625, y: -147.377068, z: -24.971315}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FBF98) {pitch: -38.772974, yaw: -44.297861, roll: 171.947487}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorL_Lincoln_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorL_Lincoln_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_FL_Glass_Ext1.SM_LincolnMKZ_Door_FL_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2A4D4D380) {x: -95.953064, y: 87.410208, z: -87.399002}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2A4D4D398) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "front-blinker-l-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-blinker-l-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FDD80) {x: -1.024828, y: -140.587043, z: -2.031998}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FDD98) {pitch: -52.508469, yaw: -55.446800, roll: -3.067226}>"
+          }
+        },
+        {
+          "name": "front-blinker-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-blinker-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FE780) {x: 14.893125, y: -9.956707, z: -1.225327}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FE798) {pitch: -51.980199, yaw: 42.149601, roll: 4.323650}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorR_Lincoln_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorR_Lincoln_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_FR_Glass_Ext1.SM_LincolnMKZ_Door_FR_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE82980) {x: -95.953064, y: -88.020967, z: -87.398903}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE82998) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_LincolnDoor_Front_R_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_LincolnDoor_Front_R_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Doors/SM_LincolnMKZ_Door_FR.SM_LincolnMKZ_Door_FR"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2A4D4E780) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2A4D4E798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorL_Lincoln_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorL_Lincoln_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_FL_Glass_Ext1.SM_LincolnMKZ_Door_FL_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2A4D4D380) {x: -95.953064, y: 87.410208, z: -87.399002}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2A4D4D398) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "front-blinker-r-1_GEN_VARIABLE",
+          "class": "SpotLightComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:front-blinker-r-1_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D28E8FE780) {x: 14.893125, y: -9.956707, z: -1.225327}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D28E8FE798) {pitch: -51.980199, yaw: 42.149601, roll: 4.323650}>"
+          }
+        },
+        {
+          "name": "SM_Glass_DoorR_Lincoln_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_DoorR_Lincoln_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Door_FR_Glass_Ext1.SM_LincolnMKZ_Door_FR_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE82980) {x: -95.953064, y: -88.020967, z: -87.398903}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE82998) {pitch: 0.000000, yaw: -0.000000, roll: -0.000000}>"
+          }
+        },
+        {
+          "name": "SM_Glass_Lincoln_Ext1_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:SM_Glass_Lincoln_Ext1_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": {
+              "class": "StaticMesh",
+              "path": "/Game/Carla/Static/Car/4Wheeled/LincolnMKZ/Meshes/Glass/SM_LincolnMKZ_Glass_Ext1.SM_LincolnMKZ_Glass_Ext1"
+            },
+            "relative_location": "<Struct 'Vector' (0x000001D2AAE81580) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2AAE81598) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Lights_GEN_VARIABLE",
+          "class": "BillboardComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.BP_LincolnMKZ_C:Lights_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D2B1177880) {x: 224.492172, y: 73.889107, z: 70.538589}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D2B1177898) {pitch: -2.899709, yaw: 6.956017, roll: 0.000024}>"
+          }
+        },
+        {
+          "name": "VelocityControl",
+          "class": "VehicleVelocityControl",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C:VelocityControl",
+          "properties": {}
+        },
+        {
+          "name": "VehicleMovementComp",
+          "class": "ChaosWheeledVehicleMovementComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C:VehicleMovementComp",
+          "properties": {
+            "wheel_setups": [
+              {
+                "bone_name": "Wheel_Front_Left",
+                "wheel_class": {
+                  "class": "BlueprintGeneratedClass",
+                  "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_FLW.BP_LincolnMKZ_FLW_C"
+                },
+                "additional_offset": "<Struct 'Vector' (0x000001D2A4C91EA8) {x: 0.000000, y: 0.000000, z: 0.000000}>"
+              },
+              {
+                "bone_name": "Wheel_Front_Right",
+                "wheel_class": {
+                  "class": "BlueprintGeneratedClass",
+                  "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_FRW.BP_LincolnMKZ_FRW_C"
+                },
+                "additional_offset": "<Struct 'Vector' (0x000001D2A4C93F78) {x: 0.000000, y: 0.000000, z: 0.000000}>"
+              },
+              {
+                "bone_name": "Wheel_Rear_Left",
+                "wheel_class": {
+                  "class": "BlueprintGeneratedClass",
+                  "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_RLW.BP_LincolnMKZ_RLW_C"
+                },
+                "additional_offset": "<Struct 'Vector' (0x000001D2A4C953B8) {x: 0.000000, y: 0.000000, z: 0.000000}>"
+              },
+              {
+                "bone_name": "Wheel_Rear_Right",
+                "wheel_class": {
+                  "class": "BlueprintGeneratedClass",
+                  "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_RRW.BP_LincolnMKZ_RRW_C"
+                },
+                "additional_offset": "<Struct 'Vector' (0x000001D2A4C95388) {x: 0.000000, y: 0.000000, z: 0.000000}>"
+              }
+            ]
+          }
+        },
+        {
+          "name": "AccelerationControl",
+          "class": "VehicleAccelerationControl",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C:AccelerationControl",
+          "properties": {}
+        },
+        {
+          "name": "BaseMovementComponent",
+          "class": "BaseCarlaMovementComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ.Default__BP_LincolnMKZ_C:BaseMovementComponent",
+          "properties": {}
+        }
+      ]
+    },
+    {
+      "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn",
+      "loaded": true,
+      "class": "Blueprint",
+      "generatedClass": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C",
+      "cdoClass": "CarlaWheeledVehicle",
+      "cdoMethods": [
+        "__getstate__",
+        "adjust_vehicle_bounds",
+        "apply_vehicle_ackermann_control",
+        "apply_vehicle_control",
+        "get_ai_vehicle_state",
+        "get_cached_vehicle_socket_world_transform",
+        "get_chaos_wheeled_vehicle_movement_component",
+        "get_vehicle_ackermann_control",
+        "get_vehicle_bounding_box",
+        "get_vehicle_bounding_box_extent",
+        "get_vehicle_bounding_box_transform",
+        "get_vehicle_control",
+        "get_vehicle_current_gear",
+        "get_vehicle_forward_speed",
+        "get_vehicle_light_state",
+        "get_vehicle_orientation",
+        "get_vehicle_physics_control",
+        "get_vehicle_telemetry_data",
+        "get_vehicle_transform",
+        "is_two_wheeled_vehicle",
+        "mesh",
+        "player_state",
+        "refresh_light_state",
+        "restore_vehicle_physics_control",
+        "rider_mesh_component_name",
+        "vehicle_mesh_seat_socket_name",
+        "vehicle_movement_component"
+      ],
+      "components": [
+        {
+          "name": "Default__BaseVehiclePawn_C",
+          "class": "CarlaWheeledVehicle",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C",
+          "properties": {}
+        },
+        {
+          "name": "ArrowHolder_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C:ArrowHolder_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D211AB3780) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D211AB3798) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "ArrowOffset_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C:ArrowOffset_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D211AB3A80) {x: 0.000000, y: 0.000000, z: 250.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D211AB3A98) {pitch: -90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Arrow_GEN_VARIABLE",
+          "class": "ArrowComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C:Arrow_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D20F64BE80) {x: -86.700027, y: 0.000000, z: 0.000001}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20F64BE98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "Arrow_GEN_VARIABLE",
+          "class": "ArrowComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C:Arrow_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D20F64BE80) {x: -86.700027, y: 0.000000, z: 0.000001}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20F64BE98) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "ArrowOffset_GEN_VARIABLE",
+          "class": "SceneComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C:ArrowOffset_GEN_VARIABLE",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D211AB3A80) {x: 0.000000, y: 0.000000, z: 250.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D211AB3A98) {pitch: -90.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "CustomCollision_GEN_VARIABLE",
+          "class": "StaticMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.BaseVehiclePawn_C:CustomCollision_GEN_VARIABLE",
+          "properties": {
+            "static_mesh": null,
+            "relative_location": "<Struct 'Vector' (0x000001D20CD6C980) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D20CD6C998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "VehicleMesh",
+          "class": "SkeletalMeshComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C:VehicleMesh",
+          "properties": {
+            "skeletal_mesh": null,
+            "anim_class": null,
+            "relative_location": "<Struct 'Vector' (0x000001D211AEC980) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D211AEC998) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "VehicleBounds",
+          "class": "BoxComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C:VehicleBounds",
+          "properties": {
+            "relative_location": "<Struct 'Vector' (0x000001D210850180) {x: 0.000000, y: 0.000000, z: 0.000000}>",
+            "relative_rotation": "<Struct 'Rotator' (0x000001D210850198) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>"
+          }
+        },
+        {
+          "name": "VelocityControl",
+          "class": "VehicleVelocityControl",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C:VelocityControl",
+          "properties": {}
+        },
+        {
+          "name": "VehicleMovementComp",
+          "class": "ChaosWheeledVehicleMovementComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C:VehicleMovementComp",
+          "properties": {
+            "wheel_setups": []
+          }
+        },
+        {
+          "name": "AccelerationControl",
+          "class": "VehicleAccelerationControl",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C:AccelerationControl",
+          "properties": {}
+        },
+        {
+          "name": "BaseMovementComponent",
+          "class": "BaseCarlaMovementComponent",
+          "path": "/Game/Carla/Blueprints/Vehicles/BaseVehiclePawn.Default__BaseVehiclePawn_C:BaseMovementComponent",
+          "properties": {}
+        }
+      ]
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "catalog": [
+    {
+      "folder": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ",
+      "assetCount": 5,
+      "assets": [
+        {
+          "package": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ",
+          "name": "BP_LincolnMKZ",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D2AC27C5BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_FLW",
+          "name": "BP_LincolnMKZ_FLW",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D2AC27B33C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_FRW",
+          "name": "BP_LincolnMKZ_FRW",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D2AC27B13C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_RLW",
+          "name": "BP_LincolnMKZ_RLW",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D2AC27C83C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Vehicles/LincolnMKZ/BP_LincolnMKZ_RRW",
+          "name": "BP_LincolnMKZ_RRW",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D2AC27C33C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        }
+      ]
+    },
+    {
+      "folder": "/Game/Carla/Blueprints/Walkers",
+      "assetCount": 47,
+      "assets": [
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroB01_A_G3",
+          "name": "BP_AfroB01_A_G3",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8401BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF01_A_G2",
+          "name": "BP_AfroF01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840E3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF01_B_G2",
+          "name": "BP_AfroF01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840F3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF02_A_G2",
+          "name": "BP_AfroF02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840EBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF02_B_G2",
+          "name": "BP_AfroF02_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84043C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF02_Cop_G2",
+          "name": "BP_AfroF02_Cop_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840FBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF02_C_G2",
+          "name": "BP_AfroF02_C_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8404BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF02_D_G2",
+          "name": "BP_AfroF02_D_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840DBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF03_A_G2",
+          "name": "BP_AfroF03_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8400BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF03_B_G2",
+          "name": "BP_AfroF03_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840A3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroF03_C_G2",
+          "name": "BP_AfroF03_C_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8407BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroG01_A_G3",
+          "name": "BP_AfroG01_A_G3",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84093C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroM01_A_G2",
+          "name": "BP_AfroM01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84013C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroM01_B_G2",
+          "name": "BP_AfroM01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840B3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AfroM02_A_G2",
+          "name": "BP_AfroM02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8409BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AmerM01_A_G2",
+          "name": "BP_AmerM01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840CBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AmerM01_B_G2",
+          "name": "BP_AmerM01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840C3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AmerM01_Cop_G2",
+          "name": "BP_AmerM01_Cop_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840CBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AmerM01_C_G2",
+          "name": "BP_AmerM01_C_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8409BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaF01_A_G2",
+          "name": "BP_AsiaF01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840B3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaF01_B_G2",
+          "name": "BP_AsiaF01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84013C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaM01_A_G2",
+          "name": "BP_AsiaM01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84093C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaM01_B_G2",
+          "name": "BP_AsiaM01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8407BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaM02_A_G2",
+          "name": "BP_AsiaM02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840A3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaM02_B_G2",
+          "name": "BP_AsiaM02_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8400BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_AsiaM02_C_G2",
+          "name": "BP_AsiaM02_C_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840DBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroB02_A_G2",
+          "name": "BP_EuroB02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8404BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroF01_A_G2",
+          "name": "BP_EuroF01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840FBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroF01_B_G2",
+          "name": "BP_EuroF01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84043C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroF01_C_G2",
+          "name": "BP_EuroF01_C_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840EBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroF02_A_G2",
+          "name": "BP_EuroF02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840F3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroF02_B_G2",
+          "name": "BP_EuroF02_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840E3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroG02_A_G2",
+          "name": "BP_EuroG02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8401BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroM01_A_G2",
+          "name": "BP_EuroM01_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840E3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroM01_B_G2",
+          "name": "BP_EuroM01_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840F3C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroM02_A_G2",
+          "name": "BP_EuroM02_A_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840EBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_EuroM02_B_G2",
+          "name": "BP_EuroM02_B_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84043C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_Walker",
+          "name": "BP_Walker",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840FBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/BP_WalkerFactory",
+          "name": "BP_WalkerFactory",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8404BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/ShirtType",
+          "name": "ShirtType",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840DBC) {package_name: \"/Script/Engine\", asset_name: \"UserDefinedEnum\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/Walker",
+          "name": "Walker",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8400BC) {package_name: \"/Script/Engine\", asset_name: \"UserDefinedStruct\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/WalkerBodyType",
+          "name": "WalkerBodyType",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840A3C) {package_name: \"/Script/Engine\", asset_name: \"UserDefinedEnum\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/WalkerFunctions",
+          "name": "WalkerFunctions",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8407BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/WalkerGenre",
+          "name": "WalkerGenre",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84093C) {package_name: \"/Script/Engine\", asset_name: \"UserDefinedEnum\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/Walkerprops",
+          "name": "Walkerprops",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84013C) {package_name: \"/Script/Engine\", asset_name: \"UserDefinedStruct\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/WalkerPropsEnum",
+          "name": "WalkerPropsEnum",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840B3C) {package_name: \"/Script/Engine\", asset_name: \"UserDefinedEnum\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/Walkers/WalkerSelector",
+          "name": "WalkerSelector",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8409BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        }
+      ]
+    },
+    {
+      "folder": "/Game/Carla/Blueprints/TrafficLight",
+      "assetCount": 10,
+      "assets": [
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/ST_TrafficLightProps",
+          "name": "ST_TrafficLightProps",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84293C) {package_name: \"/Script/CoreUObject\", asset_name: \"UserDefinedStruct\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/ST_TrafficLightHead",
+          "name": "ST_TrafficLightHead",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84283C) {package_name: \"/Script/CoreUObject\", asset_name: \"UserDefinedStruct\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_RHT",
+          "name": "BP_TLOpenDrive_RHT",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8428BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_LHT",
+          "name": "BP_TLOpenDrive_LHT",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84273C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_CustomTriggerComponent",
+          "name": "BP_CustomTriggerComponent",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8427BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_Base",
+          "name": "BP_TLOpenDrive_Base",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8426BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TLOpenDrive_v02",
+          "name": "BP_TLOpenDrive_v02",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E841CBC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TrafficLightNew_T10_master_largeBIG_rsc",
+          "name": "BP_TrafficLightNew_T10_master_largeBIG_rsc",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84253C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TrafficLightNew_T10_master_mediumBIG_rsc",
+          "name": "BP_TrafficLightNew_T10_master_mediumBIG_rsc",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8425BC) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        },
+        {
+          "package": "/Game/Carla/Blueprints/TrafficLight/BP_TrafficLightNew_T10_master_noArmsBIG_rsc",
+          "name": "BP_TrafficLightNew_T10_master_noArmsBIG_rsc",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E84243C) {package_name: \"/Script/Engine\", asset_name: \"Blueprint\"}>"
+        }
+      ]
+    },
+    {
+      "folder": "/Game/Carla/Static/Pedestrian/00_GenericComponents/Definitions",
+      "assetCount": 5,
+      "assets": [
+        {
+          "package": "/Game/Carla/Static/Pedestrian/00_GenericComponents/Definitions/BoneMapping_G2",
+          "name": "BoneMapping_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E842A3C) {package_name: \"/Script/Engine\", asset_name: \"NodeMappingContainer\"}>"
+        },
+        {
+          "package": "/Game/Carla/Static/Pedestrian/00_GenericComponents/Definitions/BoneMapping_G3",
+          "name": "BoneMapping_G3",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E8429BC) {package_name: \"/Script/Engine\", asset_name: \"NodeMappingContainer\"}>"
+        },
+        {
+          "package": "/Game/Carla/Static/Pedestrian/00_GenericComponents/Definitions/Skel_Pedestrian_G2",
+          "name": "Skel_Pedestrian_G2",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E842E3C) {package_name: \"/Script/Engine\", asset_name: \"Skeleton\"}>"
+        },
+        {
+          "package": "/Game/Carla/Static/Pedestrian/00_GenericComponents/Definitions/Skel_Pedestrian_G3",
+          "name": "Skel_Pedestrian_G3",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E842DBC) {package_name: \"/Script/Engine\", asset_name: \"Skeleton\"}>"
+        },
+        {
+          "package": "/Game/Carla/Static/Pedestrian/00_GenericComponents/Definitions/TextureStructs",
+          "name": "TextureStructs",
+          "class": "<Struct 'TopLevelAssetPath' (0x000001D28E840F3C) {package_name: \"/Script/CoreUObject\", asset_name: \"UserDefinedStruct\"}>"
+        }
+      ]
+    }
+  ]
+}

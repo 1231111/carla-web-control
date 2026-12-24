@@ -64,7 +64,10 @@ TRANSITIONS = {"initialize": ({"LEASED"}, "READY", "runLifecycle"),
     "pause": ({"RUNNING"}, "PAUSED", "pause"), "resume": ({"PAUSED"}, "RUNNING", "pause"),
     "step": ({"PAUSED"}, "PAUSED", "synchronousStep"),
     "advance": ({"RUNNING"}, "RUNNING", "synchronousStep"),
-    "stop": ({"READY", "RUNNING", "PAUSED"}, "STOPPED", "runLifecycle")}
+    "stop": ({"READY", "RUNNING", "PAUSED"}, "STOPPED", "runLifecycle"),
+    "mount-content-pack": ({"LEASED"}, "LEASED", "contentPacks"),
+    "verify-content-pack": ({"LEASED"}, "LEASED", "contentPacks"),
+    "unmount-content-pack": ({"LEASED", "STOPPED"}, None, "contentPacks")}
 BINDING_KEYS = {"runRecordId", "runId", "scenarioVersionId", "sceneSnapshotHash",
     "algorithmVersionId", "algorithmSnapshotHash", "gatewayId", "source", "sensors"}
 HANDOFF_STAGES = ("streams-retired", "world-loaded", "ego-created", "sensors-created")
@@ -505,15 +508,24 @@ class ExecutionKernel:
             if self._inflight is not None:
                 _fail("busy", "One command is in flight; commands are never queued")
             allowed, target, _ = TRANSITIONS[action]
+            if target is None:
+                target = lease["phase"]
             if authoring_abort:
                 allowed = allowed | {"LEASED", "UNKNOWN"}
             if body["expectedState"] != lease["phase"] or lease["phase"] not in allowed:
                 _fail("illegal_state", "Action conflicts with the last provider-confirmed phase")
             if authoring and action == "initialize" and lease.get("preparationCommandId") is not None:
                 _fail("preparation_already_started", "Use the original initialization receipt; never repeat preparation")
+            content_pack = action in {"mount-content-pack", "verify-content-pack", "unmount-content-pack"}
+            if content_pack and (not authoring or lease.get("preparationCommandId") is not None and lease["phase"] != "STOPPED"):
+                _fail("content_pack_idle_lease_required", "Content pack operations require an idle authoring lease")
             bounded_preparation = authoring and action in {"initialize", "stop"}
-            deadline_limit = (AUTHORING_PREPARATION_LIMITS[action + "Seconds"]
-                              if bounded_preparation else self._max_deadline)
+            if content_pack:
+                from .content_pack_backend import CONTENT_PACK_SECONDS
+                deadline_limit = CONTENT_PACK_SECONDS[action]
+            else:
+                deadline_limit = (AUTHORING_PREPARATION_LIMITS[action + "Seconds"]
+                                  if bounded_preparation else self._max_deadline)
             remaining = body["deadlineAt"] - self._wall() if _finite(body["deadlineAt"]) else -1
             if not 0 < remaining <= deadline_limit:
                 _fail("deadline_expired", "Command deadline is expired or outside the admission window")
@@ -527,7 +539,7 @@ class ExecutionKernel:
                     "code": None, "replayed": False}}
             if authoring:
                 entry.update(handoffToken=object(), future=future, action=action, workerThread=None, recoveryStop=recovery_stop)
-            if bounded_preparation:
+            if bounded_preparation or content_pack:
                 entry["responseWaitSeconds"] = AUTHORING_PREPARATION_LIMITS["responseWaitSeconds"]
                 # One timer for the sole preparation/cleanup command, never
                 # one per driving frame. HTTP disconnection cannot cancel
@@ -543,6 +555,8 @@ class ExecutionKernel:
                                      recovery_stop=recovery_stop)
                     if self._mono() >= entry["deadlineMono"]:
                         _fail("deadline_expired", "Command expired before the actual provider write")
+            guard.command_id = body["commandId"]
+            guard.expected_state = target
             if authoring:
                 guard.origin_binding = deepcopy(body["binding"])
                 guard.runtime_identity = lambda: self._live_identity(lease)
@@ -659,6 +673,14 @@ class ExecutionKernel:
                                 entry["receipt"]["result"] = combined
                             except ExecutionError:
                                 logging.getLogger(__name__).exception("Invalid preparation diagnostic for %s", body["commandId"])
+                        pack_evidence = getattr(exc, "content_pack_evidence", None)
+                        if content_pack and isinstance(pack_evidence, dict):
+                            try:
+                                combined = {**(entry["receipt"]["result"] or {}), "contentPack": deepcopy(pack_evidence)}
+                                _canonical(combined)
+                                entry["receipt"]["result"] = combined
+                            except ExecutionError:
+                                logging.getLogger(__name__).exception("Invalid content pack diagnostic for %s", body["commandId"])
                         if uncertain:
                             lease["phase"] = "UNKNOWN"
                         self._inflight = None

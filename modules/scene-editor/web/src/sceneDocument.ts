@@ -3,6 +3,7 @@ import type { ActorKind } from './assetTypes'
 import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDynamics'
 import type { FrictionSegment, RoadParameters, RoadReference } from './roads'
 import { validateEnvironmentConsistency, validateStandardEnvironment, type StandardEnvironment } from './standardEnvironment'
+import { normalizeSceneScript, validateScriptLinks, type SceneScript } from './sceneScript'
 
 export const SCENE_CONTRACT = 'aw-hil.scene-document/1' as const
 export type JsonValue = null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue }
@@ -16,6 +17,7 @@ export interface SceneBehavior { action: BehaviorAction; trigger: SceneTrigger; 
 export interface SceneActor {
   id: string; role: ActorRole; kind: ActorKind; name: string; assetId: string; assetVersion: number; blueprintId?: string | null
   dynamicsProfile?: DynamicsProfileRef
+  assetDigest?: string; evaluationRefs?: string[]
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]
 }
 export interface SceneOpenScenarioEnvironment {
@@ -45,6 +47,7 @@ export type SceneRoadReference = RoadReference | {
 export interface SceneDocument {
   schemaVersion: typeof SCENE_CONTRACT; name: string; description?: string; coordinateSystem: SceneCoordinates
   road: SceneRoadReference; actors: SceneActor[]; environment: SceneEnvironment; durationS: number; provenance: SceneProvenance
+  script?: SceneScript
 }
 export interface SceneDraft extends Omit<SceneDocument, 'road'> { road: SceneRoadReference | null }
 export interface SceneIssue { field: string; message: string }
@@ -209,7 +212,7 @@ export function normalizeBehaviorTrigger(behavior: SceneBehavior, type: TriggerT
   return result
 }
 export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
-  const v = row(value, ['id', 'role', 'kind', 'name', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'pose', 'speedMps', 'route', 'behaviors'], field)
+  const v = row(value, ['id', 'role', 'kind', 'name', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'assetDigest', 'evaluationRefs', 'pose', 'speedMps', 'route', 'behaviors'], field)
   check(typeof v.assetVersion === 'number' && Number.isInteger(v.assetVersion) && v.assetVersion >= 1 && v.assetVersion <= 2 ** 31 - 1, field + '.assetVersion', '资产版本须为必填正整数')
   let dynamicsProfile: DynamicsProfileRef | undefined
   if (v.dynamicsProfile !== undefined) {
@@ -233,6 +236,8 @@ export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
   check(actor.route.length !== 1 && !actor.route.some((point, i) => i > 0 && sameSceneValue(point, actor.route[i - 1])), field + '.route', '路线至少两个点且相邻点不能重复')
   const limit = actor.kind === 'pedestrian' ? 3 : actor.kind === 'cyclist' ? 10 : 60
   check(actor.speedMps <= limit && actor.behaviors.every(b => b.speedMps === undefined || b.speedMps <= limit), field + '.speedMps', `该对象速度不能超过${limit}米/秒`)
+  if (present(v.assetDigest)) actor.assetDigest = sha(v.assetDigest, field + '.assetDigest')
+  if (present(v.evaluationRefs)) actor.evaluationRefs = list(v.evaluationRefs, 256, field + '.evaluationRefs').map(ref => identifier(ref, field + '.evaluationRefs'))
   return actor
 }
 function normalizeProvenance(value: unknown): SceneProvenance {
@@ -243,7 +248,7 @@ function normalizeProvenance(value: unknown): SceneProvenance {
   return result
 }
 export function normalizeSceneDocument(value: unknown): SceneDocument {
-  const v = row(value, ['schemaVersion', 'name', 'description', 'coordinateSystem', 'road', 'actors', 'environment', 'durationS', 'provenance'], 'document')
+  const v = row(value, ['schemaVersion', 'name', 'description', 'coordinateSystem', 'road', 'actors', 'environment', 'durationS', 'provenance', 'script'], 'document')
   check(v.schemaVersion === SCENE_CONTRACT, 'schemaVersion', '不支持的制作文档版本')
   const coordinates = v.coordinateSystem === undefined ? SCENE_COORDINATES : row(v.coordinateSystem, Object.keys(SCENE_COORDINATES), 'coordinateSystem')
   for (const [key, constant] of Object.entries(SCENE_COORDINATES)) check(coordinates[key as keyof SceneCoordinates] === undefined || coordinates[key as keyof SceneCoordinates] === constant, 'coordinateSystem.' + key, '坐标系或单位不受支持')
@@ -251,6 +256,7 @@ export function normalizeSceneDocument(value: unknown): SceneDocument {
     actors: list(v.actors, 4096, 'actors').map((actor, i) => normalizeActor(actor, `actors.${i}`)), environment: normalizeEnvironment(v.environment),
     durationS: number(v.durationS, 'durationS', 0, 86400), provenance: normalizeProvenance(v.provenance) }
   if (present(v.description)) document.description = text(v.description, 'description', 4096, true)
+  if (present(v.script)) document.script = normalizeSceneScript(v.script)
   check(document.durationS > 0, 'durationS', '时长须大于零')
   check(document.actors.length > 0, 'actors', '缺少主车')
   check(document.actors.filter(actor => actor.role === 'ego').length === 1, 'actors', '场景必须且只能有一辆主车')
@@ -265,5 +271,6 @@ export function normalizeSceneDocument(value: unknown): SceneDocument {
     check(behavior.action !== 'follow' || actors.get(behavior.targetId || '')?.kind === 'vehicle', 'actors.' + actor.id + '.behaviors', '跟车目标必须是车辆')
     check(behavior.trigger.type !== 'time' || behavior.trigger.value <= document.durationS, 'actors.' + actor.id + '.behaviors', '触发时间超过场景时长')
   }
+  if (document.script) validateScriptLinks(document.script, document.actors, document.durationS)
   return document
 }

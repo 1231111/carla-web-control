@@ -1,0 +1,15 @@
+{
+  "date": "2026-12-24",
+  "release": "C:\\Users\\Administrator\\.codex\\releases\\scene-editor\\20261224-model-creation",
+  "oldReleasePreserved": "C:\\Users\\Administrator\\.codex\\releases\\scene-editor\\20261224-admin-password",
+  "onlyFrontendChanged": true,
+  "apiBytesPreserved": true,
+  "contentPackChangesDeployed": false,
+  "assetsRoute": 200,
+  "loadedEntryScript": "/assets/index-C4v8OydD.js",
+  "gatewayPidPreserved": 30196,
+  "carlaPidPreserved": 45220,
+  "noProductionTestAssets": true,
+  "modelingStorePreserved": true,
+  "credentialsUnchanged": true
+}

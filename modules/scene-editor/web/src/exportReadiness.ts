@@ -24,7 +24,7 @@ export async function downloadAuthoringPackage(document: SceneDocument, signal: 
   }
   if (!response.body || response.headers.get('content-type')?.split(';')[0] !== 'application/zip') throw new Error('标准包回执不是 ZIP 附件')
   const reader = response.body.getReader(), chunks: Uint8Array[] = []; let length = 0
-  try { while (true) { combined.throwIfAborted(); const part = await reader.read(); if (part.done) break; length += part.value.byteLength; if (length > 64 * 1024 * 1024) throw new Error('标准包超过 64 MiB'); chunks.push(part.value) } }
+  try { while (true) { combined.throwIfAborted(); const part = await reader.read(); if (part.done) break; length += part.value.byteLength; if (length > 512 * 1024 * 1024) throw new Error('标准包超过 512 MiB'); chunks.push(part.value) } }
   finally { await reader.cancel().catch(() => {}); reader.releaseLock() }
   combined.throwIfAborted()
   const bytes = new Uint8Array(length); let offset = 0; for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }

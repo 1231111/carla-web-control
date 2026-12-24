@@ -954,7 +954,8 @@ def _actor_asset_auth(request: Request, action: str):
     return _require_perm(request, "delete" if action == "delete" else "write")
 
 
-app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit))
+app.include_router(create_actor_asset_router(_actor_asset_registry, _actor_asset_auth, _audit,
+                                              gateway=gateway_client))
 app.include_router(create_scene_identity_router(lambda: users))
 app.include_router(create_auth_router(lambda: users))
 
@@ -980,6 +981,8 @@ app.include_router(create_model_studio_router(_model_studio_store, _model_studio
 from .modeling_binding import create_modeling_binding_router
 import sys as _modeling_sys
 app.include_router(create_modeling_binding_router(lambda: _modeling_sys.modules[__name__]))
+from .actor_content import create_actor_content_router
+app.include_router(create_actor_content_router(lambda: _modeling_sys.modules[__name__], gateway=gateway_client))
 
 
 def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
@@ -996,6 +999,8 @@ def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
                 except FileNotFoundError as exc:raise HTTPException(422,'制作场景绑定道路原件不存在') from exc
                 except OSError as exc:raise HTTPException(503,'制作场景绑定道路原件暂不可读取，未保存场景') from exc
                 verify_road_material(raw,road)
+                from .authoring_document_v1 import validate_script_lane_refs
+                validate_script_lane_refs(doc,raw)
     except AssetError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     except ValueError as exc:

@@ -12,7 +12,7 @@ from .actor_asset_files import require, validate_glb
 from .authoring_schema_v1 import Dimensions, Collision
 
 CONTRACT = "aw-hil.modeling/1"
-MAX_BYTES = 64 * 1024 * 1024
+MAX_BYTES = 256 * 1024 * 1024
 BASE_MEMBERS = {"manifest.json", "source.blend", "model.glb", "model.fbx", "report.json", "parametric.json", "validation.json"}
 
 
@@ -44,7 +44,7 @@ def geometry(manifest, report):
 
 
 def validate_modeling_bundle(raw, document):
-    require(type(raw) is bytes and 0<len(raw)<=MAX_BYTES, '建模包须为非空且不超过64MiB')
+    require(type(raw) is bytes and 0<len(raw)<=MAX_BYTES, '建模包须为非空且不超过256MiB')
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as archive:
             entries=archive.infolist()

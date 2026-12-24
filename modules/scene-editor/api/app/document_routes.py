@@ -14,7 +14,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
-from .documents import MAX_DOCUMENT_BYTES, canonical_bytes, make_envelope, migrate_snapshot, scenario_fields
+from .documents import MAX_DOCUMENT_BYTES, canonical_bytes, make_envelope, migrate_snapshot, scenario_fields, validate_script_lane_refs
 from .schemas import ActorAsset, ContractModel, RoadReference, SceneDocument, Sha256
 
 MAX_XML_BYTES = 16 * 1024 * 1024
@@ -157,7 +157,7 @@ class Library:
             raise Failure(502, "主场景库回执不完整")
         return envelope["data"]
 
-    async def check_road(self, road: RoadReference):
+    async def check_road(self, road: RoadReference, document=None):
         if road.source != "opendrive":
             return
         async with self.client.stream("GET", f"{SCENARIOS}/source-files/{road.sourceFileId}/original") as response:
@@ -179,7 +179,10 @@ class Library:
                 raise Failure(422, f"摩擦分段 {index + 1} 引用了不存在的道路或超过道路长度")
         from .roadgen_validate import inspect_xodr
         try:
-            await asyncio.to_thread(inspect_xodr,bytes(raw),road)
+            def inspect():
+                inspect_xodr(bytes(raw), road)
+                if document is not None: validate_script_lane_refs(document.model_dump(mode='json', exclude_none=True), bytes(raw))
+            await asyncio.to_thread(inspect)
         except ValueError as exc: raise Failure(422,'道路原件与完整引用不一致：'+str(exc)) from exc
 
     async def check_vehicle_dynamics(self, document: SceneDocument):
@@ -250,7 +253,7 @@ class Library:
         target = make_envelope(document)
         if len(canonical_bytes(target)) > MAX_DOCUMENT_BYTES:
             raise Failure(413, "标准化后的制作文档超过 4 MiB")
-        await self.check_road(document.road)
+        await self.check_road(document.road, document)
         await self.check_vehicle_dynamics(document)
         if publish:
             result = await self.request("POST", f"/{sid}/versions", headers=headers)

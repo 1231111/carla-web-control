@@ -25,8 +25,8 @@ from .tool_process import MAX_OUTPUT, run_process
 
 ROOT = Path(__file__).resolve().parents[2]
 TOOLS = ROOT / "tools/blender"
-MAX_SOURCE_BYTES = 16 * 1024 * 1024
-MAX_ARTIFACT_BYTES = 64 * 1024 * 1024
+MAX_SOURCE_BYTES = 128 * 1024 * 1024
+MAX_ARTIFACT_BYTES = 256 * 1024 * 1024
 TIMEOUT_S = 300
 MAX_JSON_BYTES = 1024 * 1024
 STOP_TIMEOUT_S = 15
@@ -218,7 +218,7 @@ def package_candidate(output, report, archive, *, kind, source_sha256, profile, 
     paths = [output, output.with_suffix('.fbx'), output.with_suffix('.manifest.json'), report]
     expected = {p.name: _artifact(p, MAX_SOURCE_BYTES if p == output else MAX_ARTIFACT_BYTES) for p in paths}
     if sum(item['bytes'] for item in expected.values()) > MAX_ARTIFACT_BYTES:
-        raise RuntimeError('候选包解压总量超过 64 MiB，未确认交付')
+        raise RuntimeError('候选包解压总量超过 256 MiB，未确认交付')
     def check_cancelled():
         if cancelled is not None and cancelled.is_set(): raise RuntimeError('候选包制作已取消')
     try:
@@ -227,8 +227,8 @@ def package_candidate(output, report, archive, *, kind, source_sha256, profile, 
                 with path.open('rb') as source, package.open(path.name, 'w') as target:
                     while chunk := source.read(64 * 1024):
                         check_cancelled(); target.write(chunk)
-                        if archive.stat().st_size > MAX_ARTIFACT_BYTES: raise RuntimeError('候选包超过 64 MiB')
-        if archive.stat().st_size > MAX_ARTIFACT_BYTES: raise RuntimeError('候选包超过 64 MiB')
+                        if archive.stat().st_size > MAX_ARTIFACT_BYTES: raise RuntimeError('候选包超过 256 MiB')
+        if archive.stat().st_size > MAX_ARTIFACT_BYTES: raise RuntimeError('候选包超过 256 MiB')
         with zipfile.ZipFile(archive) as package:
             if package.namelist() != list(expected): raise RuntimeError('候选包成员清单不完整或重复')
             for name, original in expected.items():
@@ -254,9 +254,9 @@ def candidate_bundle(path, expected_glb, target):
     """Independently verify a retained bundle before attempting authority writes."""
     path = Path(path)
     if path.is_symlink() or not path.is_file() or not 0 < path.stat().st_size <= MAX_ARTIFACT_BYTES:
-        raise ValueError('候选资产包缺失、链接或超过 64 MiB')
+        raise ValueError('候选资产包缺失、链接或超过 256 MiB')
     with path.open('rb') as source: raw = source.read(MAX_ARTIFACT_BYTES + 1)
-    if len(raw) > MAX_ARTIFACT_BYTES: raise ValueError('候选资产包超过 64 MiB')
+    if len(raw) > MAX_ARTIFACT_BYTES: raise ValueError('候选资产包超过 256 MiB')
     names = {'candidate.glb': MAX_SOURCE_BYTES, 'candidate.fbx': MAX_ARTIFACT_BYTES,
              'candidate.manifest.json': MAX_JSON_BYTES, 'report.json': MAX_JSON_BYTES}
     try:
@@ -318,7 +318,7 @@ def export(kind: str, source: str, output: str, report: str, *, profile_id: str 
         raise ValueError("资产原件只支持 GLB 或 FBX")
     source_path = source_path.resolve()
     if not 0 < source_path.stat().st_size <= MAX_SOURCE_BYTES:
-        raise ValueError("资产原件须为 1 字节至 16 MiB")
+        raise ValueError("资产原件须为 1 字节至 128 MiB")
     output_path, report_path = Path(output).absolute(), Path(report).absolute()
     if output_path.suffix.lower() != ".glb" or output_path.parent != report_path.parent:
         raise ValueError("输出 GLB 和报告必须位于同一制作目录")

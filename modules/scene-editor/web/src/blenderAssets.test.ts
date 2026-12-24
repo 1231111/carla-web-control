@@ -96,7 +96,7 @@ describe('制作包边界与证据绑定', () => {
   it('错误包摘要、超限声明、路径、重复成员、尾随数据与 CRC 损坏均拒绝', async () => {
     const { bytes, entries } = fixture()
     await expect(verifyBlenderPackage(bytes, '0'.repeat(64), profile, sourceSha, signal())).rejects.toThrow('包摘要')
-    const tooLarge = bytes.slice(), view = new DataView(tooLarge.buffer), central = view.getUint32(tooLarge.length - 6, true); view.setUint32(central + 24, 16 * 1024 * 1024 + 1, true)
+    const tooLarge = bytes.slice(), view = new DataView(tooLarge.buffer), central = view.getUint32(tooLarge.length - 6, true); view.setUint32(central + 24, 128 * 1024 * 1024 + 1, true)
     await expect(unpackBlenderZip(tooLarge, signal())).rejects.toThrow('超限')
     await expect(unpackBlenderZip(zip([['../candidate.glb', entries[0][1]], ...entries.slice(1)]), signal())).rejects.toThrow('成员名')
     await expect(unpackBlenderZip(zip([entries[0], entries[0], ...entries.slice(2)]), signal())).rejects.toThrow('成员名')

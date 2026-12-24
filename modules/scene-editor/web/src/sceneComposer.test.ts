@@ -4,7 +4,44 @@ import { addActor, alignActors, copyActors, createComposerState, removeActors, r
   editScene, moveActors, selectActors, setActorBehaviors, setActorRoute, setRoad, setSceneFields, installComposerDocument, installReadOnlySource,
   forkComposer, composerDraft, type SceneDraft, type MigrationDraft } from './sceneComposer'
 import type { ActorAssetRecord } from './assetTypes'
+import { buildScriptTemplate } from './sceneScriptTemplates'
+import { normalizeSceneDocument } from './sceneDocument'
+import { installScript, updateScript } from './sceneComposer'
+import type { RoadPreviewData } from './roads'
 export const asset=(kind:'vehicle'|'pedestrian'='vehicle',id='car'):ActorAssetRecord=>({schemaVersion:'aw-hil.actor-asset/1',assetId:id,version:1,kind,blueprintId:`${kind}.real`,name:kind==='vehicle'?'测试车辆':'测试行人',dimensions:{lengthM:4,widthM:2,heightM:1.5},collision:{shape:'box',dimensions:{lengthM:4,widthM:2,heightM:1.5},center:{x:0,y:0,z:0}},physics:[],license:{name:'已核验',reference:'fixture'},source:{fileName:'real.glb',sha256:'a'.repeat(64),origin:'fixture'},available:true,status:'active',frameDeclaration:{schemaVersion:'aw-hil.actor-frame/1',glbSha256:'a'.repeat(64),unit:'m',handedness:'right',glb:{forward:[1,0,0],left:[0,1,0],up:[0,0,1],origin:[0,0,0]},collision:{forward:[1,0,0],left:[0,1,0],up:[0,0,1],origin:[0,0,0]},source:{method:'manual-review',reference:'explicit contract-fixture axes'},engineVerified:false}})
+
+describe('剧本精确资产、事件与撤销/重开回归', () => {
+ const preview:RoadPreviewData={roads:[{id:'0',name:'fixture',junctionId:'-1',lengthM:150,centerline:[[0,0],[150,0]],lanes:[-1,-2].map(id=>({id,type:'driving',widthM:3.5,marking:'broken',centerline:[[0,id*3.5],[150,id*3.5]],leftEdge:[[0,id*3.5+1.75],[150,id*3.5+1.75]],rightEdge:[[0,id*3.5-1.75],[150,id*3.5-1.75]]}))},
+ {id:'1',name:'cross-fixture',junctionId:'-1',lengthM:80,centerline:[[40,-40],[40,40]],lanes:[{id:-1,type:'driving',widthM:3.5,marking:'solid',centerline:[[42,-40],[42,40]],leftEdge:[[40,-40],[40,40]],rightEdge:[[44,-40],[44,40]]}]}],signals:[]}
+ const choices={ego:asset(),vehicle:asset(),person:asset('pedestrian','person'),signal:{...asset(),assetId:'signal',kind:'traffic-light' as const,blueprintId:null}}
+ it.each(['overtaking','red-light-stop','cut-in','pedestrian-crossing','custom'] as const)('%s从提供的道路与精确资产生成可完整保存的文档', template=>{
+  const s=ready(), built=buildScriptTemplate(template,preview,choices,60), before=composerDraft(s)
+  installScript(s,built.actors,built.assets,built.script)
+  const saved=snapshot(s);expect(saved.script?.template).toBe(template);expect(saved.actors.every(a=>a.assetDigest==='a'.repeat(64))).toBe(true)
+  expect(saved.actors.find(a=>a.role==='ego')!.behaviors).toEqual([])
+  undo(s);expect(composerDraft(s)).toEqual(before);expect(s.script).toBeUndefined();redo(s);expect(snapshot(s)).toEqual(saved)
+  const reopened=createComposerState();restoreDocument(reopened,JSON.parse(JSON.stringify(saved)));expect(snapshot(reopened)).toEqual(saved)
+ })
+ it('脚本编辑同步判定引用；悬空删除/依赖循环/主车控制整单拒绝',()=>{
+  const s=ready(),built=buildScriptTemplate('red-light-stop',preview,choices,60);installScript(s,built.actors,built.assets,built.script)
+  const original=snapshot(s), script=structuredClone(s.script!)
+  script.events.find(e=>e.id==='red')!.trigger.value=19;script.events.find(e=>e.id==='cross-traffic')!.trigger.value=3
+  script.evaluations.find(r=>r.id==='safe-gap')!.threshold=4;updateScript(s,script);const changed=snapshot(s)
+  expect(changed.script!.events.find(e=>e.id==='red')!.trigger.value).toBe(19)
+  undo(s);expect(snapshot(s)).toEqual(original);redo(s);expect(snapshot(s)).toEqual(changed)
+  expect(()=>removeActors(s,['signal'])).toThrow('不存在');expect(snapshot(s)).toEqual(changed)
+  const cycle=structuredClone(script);cycle.events.find(e=>e.id==='red')!.trigger={type:'after-event',eventId:'cross-traffic',value:0,comparison:'at-least'}
+  expect(()=>updateScript(s,cycle)).toThrow('循环');expect(snapshot(s)).toEqual(changed)
+  const ego=structuredClone(script);ego.events[0]!.actorId='ego';expect(()=>updateScript(s,ego)).toThrow('主车')
+  const omitted=structuredClone(changed);delete omitted.actors[0]!.assetDigest;expect(()=>normalizeSceneDocument(omitted)).toThrow('摘要')
+ })
+ it('不存在双车道/横向车道或缺精确资产时不生成替代模板',()=>{
+  const one=structuredClone(preview);one.roads[0]!.lanes.splice(1)
+  expect(()=>buildScriptTemplate('overtaking',one,choices,60)).toThrow('相邻车道')
+  one.roads.splice(1);expect(()=>buildScriptTemplate('red-light-stop',one,choices,60)).toThrow('横向车道')
+  expect(()=>buildScriptTemplate('overtaking',preview,{ego:asset()},60)).toThrow('精确资产')
+ })
+})
 describe('真实场景文档编排',()=>{
  it('拒绝无道路或无主车的文档',()=>{const s=createComposerState();expect(validateComposer(s)).toEqual(['未绑定道路','缺少主车']);expect(validateComposer(s)).toContain('未绑定道路')})
  it('100 个真实资产实例可复制、对齐、撤销且保留业务字段',()=>{const s=createComposerState();s.road={schemaVersion:'aw-hil.road-reference/1',source:'opendrive',fileSha256:'a'.repeat(64),sourceFileId:'a'.repeat(64),roadMu:.8,segments:[]};addActor(s,asset(),'ego');for(let i=0;i<99;i++)addActor(s,asset('pedestrian',`ped-${i}`),'traffic',{x:i,y:i,z:0});expect(s.actors).toHaveLength(100);s.selectedIds=s.actors.slice(1,4).map(a=>a.id);alignActors(s,'x');copyActors(s,s.selectedIds);expect(s.actors).toHaveLength(103);undo(s);expect(s.actors).toHaveLength(100)})

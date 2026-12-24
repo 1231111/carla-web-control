@@ -1,0 +1,143 @@
+{
+  "buildChildren": [
+    {
+      "Name": "bin",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "CMakeFiles",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "Examples",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "lib",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "LibCarla",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "PythonAPI",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "Unreal",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": "_deps",
+      "Mode": "d-----",
+      "Length": null
+    },
+    {
+      "Name": ".ninja_deps",
+      "Mode": "-a----",
+      "Length": 2393896
+    },
+    {
+      "Name": ".ninja_log",
+      "Mode": "-a----",
+      "Length": 80426
+    },
+    {
+      "Name": "build.ninja",
+      "Mode": "-a----",
+      "Length": 3247495
+    },
+    {
+      "Name": "buildtests.sh",
+      "Mode": "-a----",
+      "Length": 689
+    },
+    {
+      "Name": "check.sh",
+      "Mode": "-a----",
+      "Length": 670
+    },
+    {
+      "Name": "CMakeCache.txt",
+      "Mode": "-a----",
+      "Length": 94297
+    },
+    {
+      "Name": "cmake_install.cmake",
+      "Mode": "-a----",
+      "Length": 2473
+    },
+    {
+      "Name": "debug.sh",
+      "Mode": "-a----",
+      "Length": 44
+    },
+    {
+      "Name": "Help.md",
+      "Mode": "-a----",
+      "Length": 10577
+    },
+    {
+      "Name": "libsqlite3.lib",
+      "Mode": "-a----",
+      "Length": 3222984
+    },
+    {
+      "Name": "release.sh",
+      "Mode": "-a----",
+      "Length": 46
+    }
+  ],
+  "plugins": [
+    {
+      "Name": "Carla"
+    },
+    {
+      "Name": "CarlaDigitalTwinsTool"
+    },
+    {
+      "Name": "CarlaExporter"
+    },
+    {
+      "Name": "CarlaTools"
+    },
+    {
+      "Name": "StreetMap"
+    }
+  ],
+  "metadata": [],
+  "interpreters": [
+    {
+      "isDirectory": false,
+      "path": "D:\\UnrealEngine5_carla\\Engine\\Binaries\\ThirdParty\\Python3\\Win64\\python.exe"
+    },
+    {
+      "isDirectory": false,
+      "path": "C:\\Program Files\\Git\\bin\\bash.exe"
+    },
+    {
+      "isDirectory": false,
+      "path": "C:\\Program Files\\Git\\usr\\bin\\bash.exe"
+    }
+  ],
+  "processes": [],
+  "contentHead": "31dec7ae14dbe9bf3477670694aac349fa87e542",
+  "prerequisite": [
+    {
+      "text": "#!/usr/bin/env bash\r\n# Prerequisite checks for create-carla-content-pack. Read-only, no sudo, fast.\r\n# Hard blockers: no ue58-dev checkout, no engine, no editor binary, no base release.\r\nprintf '\\n\\033[1;36m>> using skill: %s\\033[0m\\n' \\\r\n  \"$(basename \"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")/..\" && pwd)\")\"\r\n\r\nset -uo pipefail\r\nHERE=\"$(cd \"$(dirname \"${BASH_SOURCE[0]}\")\" && pwd)\"\r\n# shellcheck disable=SC1091\r\nsource \"${HERE}/env.sh\" >/dev/null\r\nset +e\r\n\r\nrc=0\r\nok(){   echo \"  PASS $*\"; }\r\nwarn(){ echo \"  WARN $*\"; }\r\nbad(){  echo \"  FAIL $*\"; rc=1; }\r\n\r\necho \"== Checkout and engine ==\"\r\nif [ -z \"${CARLA_UE58_ROOT}\" ] || ! carla_ue58_is_root \"${CARLA_UE58_ROOT}\"; then\r\n  bad \"no ue58-dev checkout with Util/ContentPacks/carla_pack.py — export CARLA_UE58_ROOT\"\r\nelse\r\n  ok \"checkout ${CARLA_UE58_ROOT}\"\r\nfi\r\nEDITOR_CMD=\"${CARLA_UNREAL_ENGINE_PATH}/Engine/Binaries/Linux/UnrealEditor-Cmd\"\r\nif [ -z \"${CARLA_UNREAL_ENGINE_PATH}\" ]; then\r\n  bad \"CARLA_UNREAL_ENGINE_PATH unset and not in ${CARLA_BUILD_DIR}/CMakeCache.txt\"\r\nelif [ -x \"${EDITOR_CMD}\" ]; then\r\n  ok \"engine ${CARLA_UNREAL_ENGINE_PATH} (UnrealEditor-Cmd present: the cooker)\"\r\nelse\r\n  bad \"no ${EDITOR_CMD} — build the engine and carla-unreal-editor (build-carla-ue58)\"\r\nfi\r\n# The cook loads the project's editor modules.\r\nif ls \"${CARLA_UE58_ROOT}\"/Unreal/CarlaUnreal/Plugins/Carla/Binaries/Linux/libUnrealEditor-Carla*.so >/dev/null 2>&1; then\r\n  ok \"Carla editor module built\"\r\nelse\r\n  bad \"libUnrealEditor-Carla.so missing — build the carla-unreal-editor target first\"\r\nfi\r\n\"${PYTHON}\" -c 'import sys; sys.exit(sys.version_info < (3, 8))' 2>/dev/null \\\r\n  && ok \"$(\"${PYTHON}\" -V 2>&1) (carla_pack.py needs 3.8+)\" \\\r\n  || bad \"${PYTHON} is missing or older than 3.8\"\r\n\r\necho \"== Base release (what the pack is cooked against) ==\"\r\nBASE=\"$(carla_pack_default_base)\"\r\nif [ -z \"${BASE}\" ]; then\r\n  bad \"no release metadata in ${CARLA_BUILD_DIR}/Package/ — build the package (package-carla-ue58) or export CARLA_PACK_BASE=<the target package's *_release-metadata.tar.gz>\"\r\nelif [ -e \"${BASE}\" ]; then\r\n  ok \"base ${BASE}\"\r\n  PKG_DIR=\"$(dirname \"${BASE}\")\"\r\n  STAMP=\"$(cat \"${PKG_DIR}\"/Carla-*/BaseRelease 2>/dev/null | head -1)\"\r\n  [ -n \"${STAMP}\" ] && ok \"package next to it is stamped '${STAMP}'\"\r\nelse\r\n  bad \"CARLA_PACK_BASE=${BASE} does not exist\"\r\nfi\r\nN=\"$(find \"${CARLA_UE58_ROOT}/Build\" -name '*-release-metadata.tar.gz' 2>/dev/null | wc -l)\"\r\nR=\"$(ls -1d \"${CARLA_UE58_ROOT}\"/Unreal/CarlaUnreal/Releases/*/ 2>/dev/null | wc -l)\"\r\nif [ $((N + R)) -gt 1 ]; then\r\n  warn \"${N} metadata tarball(s) under Build/ and ${R} Releases/ dir(s): bare carla-pack refuses with 'several base releases found'; pack.sh passes --base for you\"\r\nfi\r\n\r\necho \"== Packs in this checkout ==\"\r\nif [ -d \"${CARLA_PACKS_ROOT}\" ]; then\r\n  for d in \"${CARLA_PACKS_ROOT}\"/*/; do\r\n    [ -f \"${d}carla-pack.json\" ] || continue\r\n    n=\"$(basename \"${d}\")\"\r\n    m=\"$(\"${PYTHON}\" -c 'import json,sys; print(\", \".join(x[\"name\"] for x in json.load(open(sys.argv[1])).get(\"maps\", [])) or \"-\")' \"${d}carla-pack.json\" 2>/dev/null)\"\r\n    ok \"${n}: maps ${m}\"\r\n  done\r\nelse\r\n  ok \"no Plugins/Packs yet (init creates it)\"\r\nfi\r\n# A pack enabled in the project gets cooked into the CARLA package itself.\r\nif grep -q '\"Packs/' \"${CARLA_UE58_ROOT}/Unreal/CarlaUnreal/CarlaUnreal.uproject\" 2>/dev/null; then\r\n  bad \"CarlaUnreal.uproject references a pack — remove it; the package target fails its leak check\"\r\nfi\r\nif pgrep -x UnrealEditor >/dev/null 2>&1; then\r\n  warn \"an UnrealEditor is running — save and close it before building (it holds the pack's assets)\"\r\nfi\r\n\r\nAVAIL_GB=$(df -BG --output=avail \"${CARLA_UE58_ROOT:-.}\" 2>/dev/null | tail -1 | tr -dc '0-9')\r\n# A pack needs its staged cook, the unpacked folder and the tarball: ~3x its size.\r\nif [ -n \"${AVAIL_GB}\" ] && [ \"${AVAIL_GB}\" -lt 25 ]; then\r\n  warn \"only ${AVAIL_GB} GB free — a pack needs ~3x its size (AdditionalMaps: ~7 GB -> ~21 GB)\"\r\nelse\r\n  ok \"disk ${AVAIL_GB:-?} GB free\"\r\nfi\r\n\r\necho\r\n[ \"${rc}\" -eq 0 ] && echo \"prerequisites OK — hard blockers clear\" \\\r\n                  || echo \"prerequisites BLOCKED — resolve FAIL lines above\"\r\nexit \"${rc}\"\r\n",
+      "path": "D:\\carla\\Skills\\ue58\\create-carla-content-pack\\scripts\\check_env.sh"
+    },
+    {
+      "text": "#!/usr/bin/env bash\r\n# Environment for create-carla-content-pack; variables are listed in SKILL.md.\r\n# Source before the skill's other scripts: source scripts/env.sh\r\n# Sets no shell options: this file is sourced.\r\n\r\n# Paths the install skills recorded, for keys with no value yet; an export wins.\r\n. \"$(dirname \"${BASH_SOURCE[0]}\")/../../../_common/env_common.sh\"\r\n\r\nexport CARLA_PRESET=\"${CARLA_PRESET:-Release}\"\r\nexport PYTHON=\"${PYTHON:-python3}\"\r\n\r\ncarla_ue58_is_root() {\r\n  [ -f \"${1:-}/CMakePresets.json\" ] && [ -f \"${1:-}/Util/ContentPacks/carla_pack.py\" ]\r\n}\r\n\r\nif [ -z \"${CARLA_UE58_ROOT:-}\" ]; then\r\n  for _c in \"${PWD}\" \"${HOME}/UE58/carla\" \"${HOME}/carla-ue58\" \"/workspace/carla\"; do\r\n    if carla_ue58_is_root \"${_c}\"; then CARLA_UE58_ROOT=\"${_c}\"; break; fi\r\n  done\r\nfi\r\nexport CARLA_UE58_ROOT=\"${CARLA_UE58_ROOT:-}\"\r\nexport CARLA_BUILD_DIR=\"${CARLA_UE58_ROOT}/Build/${CARLA_PRESET}\"\r\n\r\nif [ -z \"${CARLA_UNREAL_ENGINE_PATH:-}\" ] && [ -f \"${CARLA_BUILD_DIR}/CMakeCache.txt\" ]; then\r\n  CARLA_UNREAL_ENGINE_PATH=\"$(sed -n 's|^CARLA_UNREAL_ENGINE_PATH:[A-Z]*=||p' \"${CARLA_BUILD_DIR}/CMakeCache.txt\" | head -1)\"\r\nfi\r\nexport CARLA_UNREAL_ENGINE_PATH=\"${CARLA_UNREAL_ENGINE_PATH:-}\"\r\nexport CARLA_PACK_TOOL=\"${CARLA_UE58_ROOT}/Util/ContentPacks/carla_pack.py\"\r\nexport CARLA_PACKS_ROOT=\"${CARLA_UE58_ROOT}/Unreal/CarlaUnreal/Plugins/Packs\"\r\n\r\n# CARLA_PACK_BASE, else the newest metadata the preset's package target wrote;\r\n# carla-pack's own default refuses once a checkout holds more than one.\r\ncarla_pack_default_base() {\r\n  if [ -n \"${CARLA_PACK_BASE:-}\" ]; then printf '%s' \"${CARLA_PACK_BASE}\"; return; fi\r\n  ls -1t \"${CARLA_BUILD_DIR}\"/Package/*-release-metadata.tar.gz 2>/dev/null | head -1\r\n}\r\n\r\necho \"[env] CARLA_UE58_ROOT          = ${CARLA_UE58_ROOT:-<unset>}\"\r\necho \"[env] CARLA_UNREAL_ENGINE_PATH = ${CARLA_UNREAL_ENGINE_PATH:-<unset>}\"\r\necho \"[env] CARLA_PRESET             = ${CARLA_PRESET}  -> ${CARLA_BUILD_DIR}\"\r\necho \"[env] base release metadata    = $(carla_pack_default_base || true)\"\r\n",
+      "path": "D:\\carla\\Skills\\ue58\\create-carla-content-pack\\scripts\\env.sh"
+    }
+  ]
+}

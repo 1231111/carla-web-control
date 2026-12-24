@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import json
 import re
+import uuid
 from datetime import datetime, timezone
 from typing import Callable
 from urllib.parse import quote
@@ -39,6 +40,58 @@ def validate_asset(value: dict) -> dict:
         raise AssetError(422, '资产字段无效：' + '；'.join('.'.join(map(str,e['loc'])) for e in exc.errors()[:20])) from exc
 
 def asset_resource_id(asset_id): return 'actor-asset-' + hashlib.sha256(asset_id.encode('utf-8')).hexdigest()
+
+
+def validate_carla_content(value,config,binding,quality_review):
+    """Verify the existing platform derivative contract and its native receipt."""
+    require=lambda ok,msg: (_ for _ in ()).throw(ValueError(msg)) if not ok else None
+    require(type(value) is dict and set(value)=={'build','buildEvidenceSha256','native','engineVerified','productionAccepted'},
+            'CARLA内容回执字段损坏')
+    build=value['build']; pack=build.get('pack') if type(build) is dict else None
+    asset_ref=build.get('assetRef') if type(build) is dict else None
+    require(type(pack) is dict and type(asset_ref) is dict,'缺少精确资产版本构建回执')
+    require(asset_ref.get('assetId')==config['assetId'] and asset_ref.get('version')==config['version']
+            and asset_ref.get('sourceSha256')==config['source']['sha256']
+            and type(asset_ref.get('packageSha256')) is str and SHA_RE.fullmatch(asset_ref['packageSha256']),
+            '构建回执未绑定同一精确ActorAsset和制作包')
+    blueprints=pack.get('blueprintIds')
+    require(type(blueprints) is list and len(blueprints)==1 and type(blueprints[0]) is str and bool(blueprints[0])
+            and (config.get('blueprintId') is None or config['blueprintId']==blueprints[0]),
+            '构建包必须包含同一候选资产的唯一真实蓝图，不得替换已声明蓝图')
+    require(pack.get('targetCarlaVersion') in {'1.0','1.0.0'}
+            and pack.get('targetPlatform')=='Win64' and bool(pack.get('baseRelease'))
+            and type(pack.get('manifestSha256')) is str and SHA_RE.fullmatch(pack['manifestSha256'])
+            and type(pack.get('archiveSha256')) is str and SHA_RE.fullmatch(pack['archiveSha256']),
+            '构建包版本、平台、摘要或精确车型蓝图不符')
+    require(type(value['buildEvidenceSha256']) is str and SHA_RE.fullmatch(value['buildEvidenceSha256'])
+            and review_digest(build)==value['buildEvidenceSha256']
+            and type(value['productionAccepted']) is bool and value['productionAccepted'] is False,
+            '构建证据摘要无效或内容被错误标记为生产验收')
+    native=value['native']
+    if native is None:
+        require(value['engineVerified'] is False and binding is None,'未完成原生验收不得有正式引擎绑定')
+        return copy.deepcopy(value)
+    require(type(native) is dict and value['engineVerified'] is True and value['productionAccepted'] is False,
+            '原生内容回执或验收标记无效')
+    blueprint = blueprints[0]
+    require(native.get('schemaVersion')=='aw-hil.carla-native-qualification/1'
+            and native.get('assetRef')==asset_ref and native.get('packSha256')==pack['archiveSha256']
+            and native.get('blueprintIds')==blueprints
+            and native.get('passed') is True
+            and native.get('steps')==['version','mount','blueprints','spawn','control','readback','cleanup']
+            and native.get('engineVerified') is True and native.get('productionAccepted') is False,
+            '原生内容未通过同一资产、Cook包和完整步骤闭包')
+    native_payload={key:item for key,item in native.items() if key not in {'evidenceSha256','engineVerified','productionAccepted'}}
+    require(type(native.get('evidenceSha256')) is str and SHA_RE.fullmatch(native['evidenceSha256'])
+            and review_digest(native_payload)==native['evidenceSha256'],
+            'CARLA原生验收回执摘要不符')
+    require(type(quality_review) is dict and quality_review.get('decision')=='approved',
+            'CARLA原生绑定还需同一ActorAsset版本的人工质量、坐标和许可审核')
+    require(type(binding) is dict and binding=={
+        'sourceSha256':config['source']['sha256'],'blueprintId':blueprint,
+        'targetCarlaVersion':'1.0','reviewState':'approved','evidenceSha256':native['evidenceSha256']},
+        '原生Actor蓝图绑定与同一Cook和qualification receipt不符')
+    return copy.deepcopy(value)
 
 
 def resolve_vehicle_dynamics(resources, reference, blueprint):
@@ -159,8 +212,15 @@ class ActorAssetRegistry:
                 try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
                 except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
             try:
+                if 'carlaContent' in item:
+                    validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
                 if 'engineAssetBinding' in item:
-                    validate_engine_binding(item['engineAssetBinding'],config)
+                    # Only the validated exact immutable derivative may resolve
+                    # a previously-null authored blueprint. Config bytes stay fixed.
+                    derivative = item.get('carlaContent') or {}
+                    native_blueprints = ((derivative.get('native') or {}).get('blueprintIds') or [])
+                    validate_engine_binding(item['engineAssetBinding'],config,
+                        derived_blueprint=native_blueprints[0] if len(native_blueprints)==1 else None)
                 if 'qualityReview' in item:
                     validate_quality_review(item['qualityReview'],{**item,'config':config})
             except (ValueError, TypeError, KeyError) as exc:
@@ -187,6 +247,7 @@ class ActorAssetRegistry:
                         'frameDeclaration':copy.deepcopy(item.get('frameDeclaration')),
                         'engineAssetBinding':copy.deepcopy(item.get('engineAssetBinding')),
                         'qualityReview':copy.deepcopy(item.get('qualityReview')),
+                        'carlaContent':copy.deepcopy(item.get('carlaContent')),
                         'config':copy.deepcopy(item['config']), 'versionNumbers':list(range(1,latest['version']+1))}
         raise AssetError(404,'未找到资产版本')
 
@@ -228,12 +289,20 @@ class ActorAssetRegistry:
         review=copy.deepcopy(row.get('qualityReview'))
         extra.update(qualityContextSha256=review_context(row),qualityReview=review,
                      formalReviewReady=bool(extra.get('placementReady') and review
-                         and review['decision']=='approved' and row.get('engineAssetBinding')))
-        return {**config,**extra,'resourceId':row['id'],'status':row['status'],'versionNumbers':row.get('versionNumbers',list(range(1,row['version']+1))),
+                         and review['decision']=='approved' and row.get('engineAssetBinding')
+                         and row.get('carlaContent') is not None))
+        if row.get('engineAssetBinding') is not None: extra['engineAssetBinding']=copy.deepcopy(row['engineAssetBinding'])
+        if row.get('carlaContent') is not None: extra['carlaContent']=copy.deepcopy(row['carlaContent'])
+        return {**config,**extra,'resourceId':row['id'],'status':row['status'],
+                'versionNumbers':row.get('versionNumbers',list(range(1,row['version']+1))),
                 'available':available,'availabilityError':error,'previewUrl':base,'originalUrl':base}
 
     def bundle_info(self, asset, digest):
         if self.bundles is None: raise AssetError(501,'候选包存储未接入')
+        # Plans omit null optional fields while stored packages retain their
+        # schema defaults. Compare the same canonical asset representation;
+        # never rewrite the package or weaken its geometry/source binding.
+        asset = validate_asset(asset)
         try: info=self.bundles.inspect(digest)
         except FileNotFoundError as exc: raise AssetError(410,'候选包原件缺失') from exc
         except RuntimeError as exc: raise AssetError(409,'候选包原件摘要不符') from exc
@@ -315,11 +384,12 @@ class ActorAssetRegistry:
         candidate['history']=[{'version':current['version'],'config':copy.deepcopy(current['config']),
                                'productionBundle':copy.deepcopy(current.get('productionBundle')),
                                'frameDeclaration':copy.deepcopy(current.get('frameDeclaration')),
-                               **{key:copy.deepcopy(current[key]) for key in ('engineAssetBinding','qualityReview') if key in current},
+                               **{key:copy.deepcopy(current[key]) for key in ('engineAssetBinding','qualityReview','carlaContent') if key in current},
                                **({'dynamicsProfileSha256':current['dynamicsProfileSha256']} if 'dynamicsProfileSha256' in current else {}),
                                'updatedAt':current['updatedAt']}]+candidate['history']
         candidate.update(version=asset['version'],name=asset['name'],config=asset,updatedAt=_now())
         candidate.pop('engineAssetBinding',None)
+        candidate.pop('carlaContent',None)
         candidate.pop('qualityReview',None)
         if dynamics_digest is not None: candidate['dynamicsProfileSha256']=dynamics_digest
         else: candidate.pop('dynamicsProfileSha256',None)
@@ -402,7 +472,7 @@ class ActorAssetRegistry:
         doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
         if not isinstance(doc,dict): return
         for actor in doc.get('actors',[]):
-            if not verify_files and actor.get('dynamicsProfile') is None:
+            if not verify_files and actor.get('dynamicsProfile') is None and actor.get('assetDigest') is None:
                 # Existing metadata-only reads did not require asset files or a
                 # present legacy registry row. Add only the new binding check.
                 resource=self.resources.get(asset_resource_id(actor.get('assetId',''))) or {}
@@ -415,6 +485,8 @@ class ActorAssetRegistry:
                 raise AssetError(409,'场景 Actor 资产版本、种类或蓝图不符，或已退役')
             if actor.get('dynamicsProfile')!=config.get('dynamicsProfile'):
                 raise AssetError(409,'场景车辆动力学引用必须与所用资产精确版本的默认档案一致')
+            if actor.get('assetDigest') is not None and actor['assetDigest']!=config['source']['sha256']:
+                raise AssetError(409,'场景参与者锁定的原件摘要与平台精确资产版本不一致')
             if verify_files: self._verify_file(config)
             if verify_files and row.get('productionBundle') is not None:
                 self.bundle(config,row['productionBundle']['sha256'])
@@ -441,7 +513,7 @@ async def json_body(request):
         return value
     except (ValueError,UnicodeError,RecursionError) as exc: raise AssetError(400,'资产 JSON 无效、重复字段或非有限数值') from exc
 
-def create_actor_asset_router(registry,actor=None,audit=None):
+def create_actor_asset_router(registry,actor=None,audit=None,gateway=None):
     router=APIRouter(prefix='/api/v1/resources/actor-assets')
     def auth(request,action):
         users=request.headers.getlist('x-aw-user'); authorization=request.headers.getlist('authorization')

@@ -1,0 +1,19 @@
+{
+  "schemaVersion": "aw-hil.carla-content-execution/1",
+  "status": "FAILED",
+  "planSha256": "diagnostic-read-only",
+  "startedAt": 1798088941.5532286,
+  "phases": [
+    {
+      "name": "01-ue-real-load",
+      "status": "error",
+      "path": "phases\\01-ue-real-load",
+      "exitCode": 1,
+      "cleanupConfirmed": true
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "error": "tool-phase-failed:01-ue-real-load; see phases/01-ue-real-load/stderr.log",
+  "finishedAt": 1798089155.7906525
+}

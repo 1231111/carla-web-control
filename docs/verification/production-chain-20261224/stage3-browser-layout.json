@@ -1,0 +1,80 @@
+{
+  "document": [
+    1920,
+    1920,
+    1080,
+    1080
+  ],
+  "panels": [
+    {
+      "className": "scene-viewport",
+      "rect": {
+        "bottom": 856,
+        "height": 704,
+        "left": 270,
+        "right": 1590,
+        "top": 152,
+        "width": 1320,
+        "x": 270,
+        "y": 152
+      }
+    },
+    {
+      "className": "objects floating",
+      "rect": {
+        "bottom": 856,
+        "height": 747,
+        "left": 0,
+        "right": 270,
+        "top": 109,
+        "width": 270,
+        "x": 0,
+        "y": 109
+      }
+    },
+    {
+      "className": "script-inspector",
+      "rect": {
+        "bottom": 856,
+        "height": 747,
+        "left": 1590,
+        "right": 1920,
+        "top": 109,
+        "width": 330,
+        "x": 1590,
+        "y": 109
+      }
+    },
+    {
+      "className": "event-timeline",
+      "rect": {
+        "bottom": 1026,
+        "height": 169,
+        "left": 0,
+        "right": 1920,
+        "top": 857,
+        "width": 1920,
+        "x": 0,
+        "y": 857
+      }
+    }
+  ],
+  "stats": {
+    "assetCount": 2,
+    "drawCalls": 472,
+    "fps": 60,
+    "frame": 5382,
+    "height": 703,
+    "instanceCount": 3,
+    "meshInstances": 268,
+    "pendingCount": 0,
+    "pixelRatio": 1.0000000298023224,
+    "triangles": 907124,
+    "visibleCount": 3,
+    "width": 1320
+  },
+  "viewport": [
+    1920,
+    1080
+  ]
+}

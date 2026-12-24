@@ -24,6 +24,7 @@ CLIENT = "scene-editor"
 TTL = 1_296_000
 USER = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43,128}")
+CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{1,128}")
 
 
 class SessionFailure(Exception):
@@ -205,7 +206,7 @@ class EditorSessions:
                 body = json.loads(raw, object_pairs_hook=unique)
                 if (not isinstance(body, dict) or set(body) != {"userId", "credential"}
                         or not isinstance(body["userId"], str) or not USER.fullmatch(body["userId"])
-                        or not isinstance(body["credential"], str) or not TOKEN.fullmatch(body["credential"])):
+                        or not isinstance(body["credential"], str) or not CREDENTIAL.fullmatch(body["credential"])):
                     raise ValueError()
                 result = await self.upstream("POST", "/api/v1/auth/sso-login",
                     headers={"X-AW-Service-Client": CLIENT},
