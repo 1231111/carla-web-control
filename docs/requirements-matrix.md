@@ -479,3 +479,5 @@
 | §78.29 / V1.2.76 | 全质量车/人/灯完整交付、审核、唯一平台发布及独立读回、失败/重启 | 阶段2制作资产通过；原生/全链未闭环 | 三类现场ID/源/包摘要、完整行人像素与动作证据见[阶段2报告](verification/production-chain-20261224/stage2-assets.md)。Web765、场景API450、平台80/129子断言、工具/交付12；原生蓝图/Actor/Run无证据，productionAccepted=false。 |
 | §78.30 / V1.2.77 | 真实道路/GLB剧本、事件/停止线/判定/时间轴、精确摘要和不可变版本 | 阶段3制作门禁通过，原生全链未闭环 | 超车/红灯现场v2、浏览器参数修改与重启恢复、8失败路径/坏车道拒绝；Web772/API157，详见[阶段3报告](verification/production-chain-20261224/stage3-scenes.md)。engineVerified/productionAccepted=false。 |
 
+
+| §78.27–78.28 / 阶段4 | CARLA 1.0目标metadata、UE5.8隔离导入/Cook生命周期、原生内容证据持久化 | 构建器与失败路径修复已通过测试；云机隔离复制首次因受控Definitions.def链接阻断，UE/Cook/挂载未验 | [阶段4进展](verification/production-chain-20261224/stage4-content-build-progress.md)。工具18项、内容接口9项、资产注册37项通过；`engineVerified=false`、`productionAccepted=false`。 |

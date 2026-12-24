@@ -1,0 +1,12 @@
+{
+  "productionAccepted": false,
+  "originalProjectUnchangedByOperation": true,
+  "engineVerified": false,
+  "startedPid": 12388,
+  "toolArchiveSha256": "4195e3c596ffe42bac948635050216a6c8ddd26efc555ff5fbcb5e0e8a565b7a",
+  "job": {
+    "uproject": "D:\\carla\\Unreal\\CarlaUnreal\\CarlaUnreal.uproject",
+    "output": "D:\\aw-hil-build\\production-chain-20261224\\isolated-baseline-v1",
+    "supervisor": "D:\\aw-hil-build\\production-chain-20261224\\tools-v1\\project-probe-supervisor.json"
+  }
+}

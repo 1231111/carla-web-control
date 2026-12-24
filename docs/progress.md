@@ -2068,5 +2068,14 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 三类现场资产发布并独立字节读回：车mdl-8f1246ea3112@1、灯mdl-255639cabc26@1、人mdl-f20dd3e22a39@1。人完整GLB30MB/包104MB、原80骨/蒙皮/拓扑和7张2048贴图保持，站走跑设计动作在GLB/FBX逐相位/时长重读；交通灯实际独立三色灯面。实际三类篡改/缺件422、重复409、错误身份401；重启后摘要不变。Web765及构建，场景API450，平台80/129子断言，内容工具/交付12；另预算分拆导出22通过。仅制作资产阶段通过，进入剧本阶段；原生人工质量/UE/Cook/Actor/正式Run仍未验，productionAccepted=false。完整[阶段2报告](verification/production-chain-20261224/stage2-assets.md)。
 # 2026-12-24 真实业务链：剧本场景阶段3
 
+
+# 2026-12-24 · 阶段4内容构建器与云机门禁修复（V1.2.77）
+
+阶段3之后继续复核真实CARLA构建路径。云机通过SSH实测：Windows Server 2022、RTX4090、D盘约452GiB可用，`D:\carla` 为 `ue58-dev` HEAD `ee40982e...`，`D:\UnrealEngine5_carla` 为UE5.8.4，CARLA Content约55GiB且包含真实Blueprint/Static/Maps/Animations；没有把这些文件存在写成已Cook或可运行。官方CARLA 1.0 Windows release metadata从1.0发布页下载并独立校验，包含同一 `carla-1.0-Win64` 的 `AssetRegistry.bin` 和 `Metadata/DevelopmentAssetRegistry.bin`，摘要见 `verification/production-chain-20261224/target-metadata-inspection.json`。
+
+修复内容包执行器阶段名变量覆盖、源工程与目标运行包路径混淆、UE插件临时描述符恢复、`-EnablePlugins`加载、编辑器资产注册表扫描、车辆/行人使用完整UE编辑器、交通灯蓝图目录ID生成、目标运行包观测回执、metadata双注册表校验、构建回执/原生回执持久化摘要，以及候选蓝图为空时的构建读回边界。构建器不再把内容包写入基础 `.uproject`，不会将离线成功标成 `engineVerified`。
+
+验证：内容构建工具18项、场景内容接口9项、资产注册37项及Python语法检查通过。云机隔离复制首次因CARLA工程受控生成链接 `Plugins/Carla/Definitions.def` 阻断并确认进程清理；规则已只允许该精确目标链接复制，其他链接仍失败。修改后的隔离复制尚未重新完成，UE导入、Cook、真实内容包挂载、蓝图回读、车/人/灯原生功能、正式Run、评价归档回放和独立部署仍未验收。`productionAccepted=false`。
+
 master基线a816e2f后完成可选版本化剧本、事件/停止线/判定、精确原件摘要、五模板和剧本中心UI。现场真实道路+已发布资产，超车/红灯两个v2浏览器修改保存发布并独立重开，重启后原文一致，v1不变。8项现场错误路径及不存在车道阻断通过。Web772、API157、平台61/93子断言（2旧运行夹具仍失败单列）、类型/构建通过。详细身份/摘要/截图/部署见[阶段3报告](verification/production-chain-20261224/stage3-scenes.md)。阶段3制作门禁通过，UE/CARLA、两个正式Run和完整独立安装仍未闭环，productionAccepted=false。
 

@@ -54,11 +54,14 @@ def validate_carla_content(value,config,binding,quality_review):
             and asset_ref.get('sourceSha256')==config['source']['sha256']
             and type(asset_ref.get('packageSha256')) is str and SHA_RE.fullmatch(asset_ref['packageSha256']),
             '构建回执未绑定同一精确ActorAsset和制作包')
+    blueprints=pack.get('blueprintIds')
+    require(type(blueprints) is list and len(blueprints)==1 and type(blueprints[0]) is str and bool(blueprints[0])
+            and (config.get('blueprintId') is None or config['blueprintId']==blueprints[0]),
+            '构建包必须包含同一候选资产的唯一真实蓝图，不得替换已声明蓝图')
     require(pack.get('targetCarlaVersion') in {'1.0','1.0.0'}
             and pack.get('targetPlatform')=='Win64' and bool(pack.get('baseRelease'))
             and type(pack.get('manifestSha256')) is str and SHA_RE.fullmatch(pack['manifestSha256'])
-            and type(pack.get('archiveSha256')) is str and SHA_RE.fullmatch(pack['archiveSha256'])
-            and isinstance(pack.get('blueprintIds'),list) and config.get('blueprintId') in pack['blueprintIds'],
+            and type(pack.get('archiveSha256')) is str and SHA_RE.fullmatch(pack['archiveSha256']),
             '构建包版本、平台、摘要或精确车型蓝图不符')
     require(type(value['buildEvidenceSha256']) is str and SHA_RE.fullmatch(value['buildEvidenceSha256'])
             and review_digest(build)==value['buildEvidenceSha256']

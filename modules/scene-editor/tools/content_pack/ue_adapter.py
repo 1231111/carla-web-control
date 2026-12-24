@@ -81,7 +81,7 @@ def native_catalog(mesh_path=None, blueprint_class=None):
     elif job['kind'] == 'vehicle':
         actual_id = 'vehicle.'+entry['Make'].lower()+'.'+entry['Model'].lower()
     else:
-        actual_id = entry['Name']
+        actual_id = 'blueprint.'+entry['Name'].lower()
     require(actual_id == profile['blueprintId'], 'native-catalog-ID-does-not-match-reviewed-ID')
     return value
 
@@ -255,6 +255,7 @@ def do_verify():
 
 try:
     require(str(unreal.SystemLibrary.get_engine_version()).startswith('5.8.'),'target-UE-version-not-5.8')
+    unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([root],force_rescan=True)
     record('started')
     {'import':do_import,'verify':do_verify}[job['action']]()
 except Exception:
@@ -262,4 +263,4 @@ except Exception:
     record('failed')
     raise
 finally:
-    if job['kind']=='person': unreal.SystemLibrary.quit_editor()
+    if job.get('editorMode')=='full-editor': unreal.SystemLibrary.quit_editor()

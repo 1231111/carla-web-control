@@ -1,0 +1,18 @@
+{
+  "archiveSha256": "c38378a62552ed256e54474b454531b58d9b126c348f18eaeedbdb4ec9163ca2",
+  "baseRelease": "carla-1.0-Win64",
+  "registries": [
+    {
+      "path": "carla-1.0-Win64/Windows/AssetRegistry.bin",
+      "bytes": 3527328,
+      "sha256": "db6c824b18e9bdc707c6cbea7a6d9f95044ff8827cd3fd7acc7499b631486918"
+    },
+    {
+      "path": "carla-1.0-Win64/Windows/Metadata/DevelopmentAssetRegistry.bin",
+      "bytes": 8334266,
+      "sha256": "c050741f0c67347797b2cb66c38263301148e6b024ac4176621aebbd1abe184d"
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false
+}

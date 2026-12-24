@@ -30,8 +30,12 @@ MAX_ARCHIVE = 1024 * 1024 * 1024
 
 
 def digest(value):
-    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
-                                    separators=(',', ':'), allow_nan=False).encode()).hexdigest()
+    return hashlib.sha256(evidence_bytes(value)).hexdigest()
+
+
+def evidence_bytes(value):
+    return json.dumps(value, ensure_ascii=False, sort_keys=True,
+                      separators=(',', ':'), allow_nan=False).encode('utf-8')
 
 
 def file_sha(path):
@@ -145,10 +149,15 @@ class AssetContent:
                 'productionAccepted': False}
 
     def register_build(self, asset_id, version, data, before_save):
+        if type(data) is not dict:
+            raise ValueError('Versioned actual build receipt required')
         row = self.exact(asset_id, version)
         build = data.get('build')
         if not isinstance(build, dict) or build.get('schemaVersion') != 'aw-hil.carla-content-build/1':
             raise ValueError('Versioned actual build receipt required')
+        if any(key in value and value[key] is not False for value in (data,build)
+                for key in ('engineVerified','productionAccepted')):
+            raise ValueError('Offline build cannot supply engine or production acceptance flags')
         reference, pack = build.get('assetRef') or {}, build.get('pack') or {}
         if (reference.get('assetId') != asset_id or reference.get('version') != version
                 or reference.get('sourceSha256') != row['config']['source']['sha256']
@@ -160,15 +169,16 @@ class AssetContent:
             raise ValueError('Build receipt differs from cooked archive')
         if (build.get('ueReadback', {}).get('passed') is not True
                 or not SHA.fullmatch(build.get('ueReadback', {}).get('sha256', ''))
-                or not isinstance(pack.get('blueprintIds'), list) or not pack['blueprintIds']
-                or any(not isinstance(bp, str) or not bp.strip() for bp in pack['blueprintIds'])):
+                or not isinstance(pack.get('blueprintIds'), list) or len(pack['blueprintIds'])!=1
+                or any(not isinstance(bp, str) or not bp.strip() for bp in pack['blueprintIds'])
+                or (row['config'].get('blueprintId') is not None and row['config']['blueprintId']!=pack['blueprintIds'][0])):
             raise ValueError('Actual UE asset readback and exact blueprint catalog required')
         existing = row.get('carlaContent')
         if existing:
             if existing['build'] != build:
                 raise ValueError('An immutable compiled derivative already occupies this model version')
             return self.get(asset_id, version)
-        receipt = {'build': deepcopy(build), 'buildEvidenceSha256': self.evidence.put(build),
+        receipt = {'build': deepcopy(build), 'buildEvidenceSha256': self.evidence.put_bytes(evidence_bytes(build)),
                    'native': None, 'engineVerified': False, 'productionAccepted': False}
         latest = self.registry._latest(asset_id)
         candidate = deepcopy(latest)
@@ -179,7 +189,7 @@ class AssetContent:
         return self.get(asset_id, version)
 
     def register_native(self, asset_id, version, data, before_save):
-        if type(data) is not dict or data.get('engineVerified') is True or data.get('productionAccepted') is True:
+        if type(data) is not dict or any(key in data for key in ('engineVerified','productionAccepted')):
             raise ValueError('Caller cannot supply engine or production acceptance flags')
         current = self.get(asset_id, version)
         if not current['content']:
@@ -198,6 +208,15 @@ class AssetContent:
         expected = evidence.pop('evidenceSha256', None)
         if expected != digest(evidence):
             raise ValueError('Native evidence SHA-256 mismatch')
+        existing = current['content'].get('native')
+        if existing:
+            original = {key:value for key,value in existing.items()
+                if key not in ('engineVerified','productionAccepted')}
+            if original!=data:
+                raise ValueError('An immutable native qualification already occupies this model version')
+            return current
+        if self.evidence.put_bytes(evidence_bytes(evidence))!=expected:
+            raise ValueError('Stored native evidence SHA-256 mismatch')
         evidence.update(evidenceSha256=expected, engineVerified=True, productionAccepted=False)
         latest = self.registry._latest(asset_id)
         candidate = deepcopy(latest)

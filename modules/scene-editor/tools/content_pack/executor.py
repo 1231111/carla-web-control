@@ -1,6 +1,7 @@
 """Managed offline build lifecycle. No CARLA RPC or base-project mutation."""
 from __future__ import annotations
 import asyncio
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -31,6 +32,24 @@ def write(path, value, exclusive=False):
         temp.replace(path)
 
 
+@contextmanager
+def editor_plugin_descriptor(path):
+    """Mount only the isolated plugin for the editor; restore exact authored bytes."""
+    original = path.read_bytes()
+    document = P.load_json(path)
+    if document.get('ExplicitlyLoaded') is not True:
+        raise PhaseError('authored-plugin-must-be-explicitly-loaded')
+    try:
+        write(path, {**document, 'ExplicitlyLoaded':False, 'EnabledByDefault':False})
+        yield
+    finally:
+        temp = path.with_suffix('.restore.tmp')
+        with temp.open('xb') as stream:
+            stream.write(original)
+            stream.flush(); os.fsync(stream.fileno())
+        temp.replace(path)
+
+
 class PhaseError(RuntimeError):
     def __init__(self, message, status='FAILED'):
         super().__init__(message)
@@ -53,9 +72,10 @@ class Build:
 
     def phase(self, name, argv, cwd, extra_env=None, timeout=300):
         self.check_cancel()
-        for name, expected in plan['implementation'].items():
-            target = HERE.parents[1]/'api/app/tool_process.py' if name=='tool_process.py' else HERE/name
-            if P.digest(target)!=expected: raise PhaseError('build-implementation-changed:'+name)
+        for implementation_name, expected in self.plan['implementation'].items():
+            target = (HERE.parents[1]/'api/app/tool_process.py' if implementation_name=='tool_process.py'
+                else HERE/implementation_name)
+            if P.digest(target)!=expected: raise PhaseError('build-implementation-changed:'+implementation_name)
         folder = self.root/'phases'/name
         folder.mkdir(parents=True,exist_ok=False)
         environment = {key:os.environ[key] for key in ('PATH','SystemRoot','TEMP','TMP',
@@ -121,37 +141,48 @@ class Build:
                 or prepared.get('fbxSha256')!=P.digest(fbx)):
             raise PhaseError('prepared-FBX-readback-not-verified')
         pack_name = 'Awhil_'+candidate['packageSha256'][:32]
-        tool = Path(cfg['carlaRoot'])/'Tools/carla_pack.py'
+        tool = P.pack_tool(cfg)
         packs_root = project_root/'Plugins/Packs'
         common = ['--project',str(project),'--root',str(packs_root)]
         self.phase('02-plugin-init',[sys.executable,tool,'init',pack_name,*common,
             '--platform','Win64','--carla-version','1.0'],self.root)
         project_doc = P.load_json(project)
         plugins = project_doc.setdefault('Plugins',[])
-        for name in (pack_name,'PythonScriptPlugin','EditorScriptingUtilities'):
+        # Packs stay absent from the project descriptor. Only the particular
+        # editor invocation and official DLC cooker enable their mountpoint.
+        if any(row['Name']==pack_name for row in plugins):
+            raise PhaseError('content-pack-must-not-be-in-project-descriptor')
+        for name in ('PythonScriptPlugin','EditorScriptingUtilities'):
             existing = next((r for r in plugins if r['Name']==name),None)
             if existing: existing['Enabled']=True
             else: plugins.append({'Name':name,'Enabled':True})
         write(project,project_doc)
         lock = P.load_json(HERE/'upstream-lock.json')
-        tools = {key:{'path':str(Path(cfg['carlaRoot'])/row['path']),'lockedSha256':row['sha256']}
+        tools = {key:{'path':str(P.source_root(cfg)/row['path']),'lockedSha256':row['sha256']}
             for key,row in lock['sources'].items() if key in ('walker','prop')}
+        full_editor = candidate['kind'] in ('vehicle','person')
         job = {'action':'import','kind':candidate['kind'],'packageSha256':candidate['packageSha256'],
             'packName':pack_name,'fbx':str(fbx),'profile':self.profile,'tools':tools,
-            'result':str(self.root/'ue-import.json'),'expectedDimensionsM':prepared['visualDimensionsM']}
+            'result':str(self.root/'ue-import.json'),'expectedDimensionsM':prepared['visualDimensionsM'],
+            'editorMode':'full-editor' if full_editor else 'commandlet'}
         job_path = self.root/'ue-job.json'
         write(job_path,job,exclusive=True)
-        editor = Path(cfg['unrealRoot'])/'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
-        argv = [editor,project,'-run=pythonscript','-script='+cfg['importAdapter'],
+        editor = Path(cfg['unrealRoot'])/'Engine/Binaries/Win64'/('UnrealEditor.exe' if full_editor else 'UnrealEditor-Cmd.exe')
+        python_args = (['-ExecutePythonScript='+cfg['importAdapter']] if full_editor else
+            ['-run=pythonscript','-script='+cfg['importAdapter']])
+        argv = [editor,project,*python_args,'-EnablePlugins='+pack_name,
             '-unattended','-nop4','-nosplash','-nullrhi','-NoSound','-NoLiveCoding','-UTF8Output']
-        self.phase('03-ue-import',argv,project_root,{'AWHIL_CONTENT_JOB':str(job_path)},timeout=1800)
+        descriptor = packs_root/pack_name/(pack_name+'.uplugin')
+        with editor_plugin_descriptor(descriptor):
+            self.phase('03-ue-import',argv,project_root,{'AWHIL_CONTENT_JOB':str(job_path)},timeout=1800)
         imported = P.load_json(Path(job['result']))
         if (imported.get('status')!='IMPORTED' or imported.get('packageSha256')!=candidate['packageSha256']
                 or not imported.get('catalog')): raise PhaseError('UE-import-produced-no-verified-native-catalog')
         job.update(action='verify',expected=imported,result=str(self.root/'ue-readback.json'))
         verify_job = self.root/'ue-verify-job.json'
         write(verify_job,job,exclusive=True)
-        self.phase('04-ue-fresh-readback',argv,project_root,{'AWHIL_CONTENT_JOB':str(verify_job)},timeout=900)
+        with editor_plugin_descriptor(descriptor):
+            self.phase('04-ue-fresh-readback',argv,project_root,{'AWHIL_CONTENT_JOB':str(verify_job)},timeout=900)
         verified = P.load_json(Path(job['result']))
         if (verified.get('status')!='VERIFIED' or verified.get('packageSha256')!=candidate['packageSha256']
                 or verified.get('catalog')!=imported['catalog']): raise PhaseError('fresh-UE-readback-failed')
@@ -160,11 +191,6 @@ class Build:
         flag = {'vehicle':'--vehicles','person':'--walkers','traffic-light':'--blueprints',
             'obstacle':'--props','building':'--props'}[candidate['kind']]
         self.phase('05-native-catalog',[sys.executable,tool,'add',pack_name,*common,flag,catalog],self.root)
-        # Import needs the plugin enabled. DLC build needs it disabled in the
-        # base descriptor; the official cooker enables only this DLC explicitly.
-        for row in project_doc['Plugins']:
-            if row['Name']==pack_name: row['Enabled']=False
-        write(project,project_doc)
         self.phase('06-uat-cook',[sys.executable,tool,'build',pack_name,*common,
             '--base',cfg['releaseMetadata'],'--engine',cfg['unrealRoot'],'--platform','Win64',
             '--config','Shipping','--work',self.root/'cook','--out',self.root/'output'],self.root,timeout=7200)
@@ -172,9 +198,12 @@ class Build:
         if len(archives)!=1: raise PhaseError('exactly-one-cooked-archive-required')
         archive = archives[0]
         self.phase('07-archive-verify',[sys.executable,tool,'verify',archive],self.root)
-        self.phase('08-runtime-compatibility',[sys.executable,tool,'inspect',archive,'--server',cfg['carlaRoot'],'--json'],self.root)
-        inspection = P.load_json(self.root/'phases/08-runtime-compatibility/stdout.log')
-        if inspection.get('server',{}).get('compatible') is not True:
+        # This proves manifest stamps only; the native runtime must still mount,
+        # read back the exact blueprint and qualify this archive separately.
+        target_args = ['--server',cfg['carlaRoot']] if cfg.get('carlaRoot') else []
+        self.phase('08-target-stamp-check',[sys.executable,tool,'inspect',archive,*target_args,'--json'],self.root)
+        inspection = P.load_json(self.root/'phases/08-target-stamp-check/stdout.log')
+        if cfg.get('carlaRoot') and inspection.get('server',{}).get('compatible') is not True:
             raise PhaseError('cooked-pack-does-not-match-target-runtime-release')
         cooked_manifest = inspection['manifest']
         if (cooked_manifest['name']!=pack_name or cooked_manifest['platform']!='Win64'
@@ -192,6 +221,7 @@ class Build:
         return {'packArchive':str(archive),'packArchiveSha256':P.digest(archive),'packName':pack_name,
             'packVersion':cooked_manifest['version'],'manifestSha256':manifest_sha,'baseRelease':cooked_manifest['base_release'],
             'expectedBlueprintIds':[self.profile['blueprintId']],'ueReadbackSha256':P.digest(Path(job['result'])),
+            'targetRuntimeIdentitySha256':P.canonical(probe['targetRuntime']),
             'engineVerified':False,'productionAccepted':False}
 
 

@@ -10,6 +10,7 @@ import sys
 import pytest
 import zipfile
 import asyncio
+from copy import deepcopy
 
 from app import carla_content
 
@@ -134,6 +135,72 @@ def test_content_registry_rejects_native_flag_without_all_exact_evidence(tmp_pat
     else:
         raise AssertionError('caller-provided success flag cannot promote a model')
     assert store._saved is False
+
+
+def test_real_content_evidence_storage_survives_readback_and_rejects_native_replacement(tmp_path):
+    """Structural pack fixture exercises durable authority, not native acceptance."""
+    class Store:
+        def __init__(self):
+            self.row = {'id':'row','assetId':'fixture','version':1,'status':'active','history':[],
+                'config':{'blueprintId':'vehicle.fixture.car','source':{'sha256':'a'*64}},
+                'productionBundle':{'sha256':'b'*64}}
+            self.files = type('Files', (), {'root':tmp_path})()
+        def get(self,*_): return deepcopy(self.row)
+        def _latest(self,*_): return deepcopy(self.row)
+        def _verify_file(self,*_): pass
+        def bundle_info(self,*_): return {}
+        def require_quality_review(self,*_): pass
+        def _save(self,candidate,previous):
+            assert previous == self.row
+            self.row = candidate
+    registry = Store()
+    content = AssetContent(registry)
+    archive = cooked_pack(tmp_path)
+    checked = inspect_archive(archive)
+    path = content.archive_path(checked['archiveSha256']);path.parent.mkdir(parents=True)
+    path.write_bytes(archive.read_bytes())
+    reference = {'assetId':'fixture','version':1,'sourceSha256':'a'*64,'packageSha256':'b'*64}
+    pack = {key:checked[key] for key in ('name','version','manifestSha256','targetCarlaVersion',
+        'targetPlatform','baseRelease','archiveSha256')}
+    pack['blueprintIds']=['vehicle.fixture.car']
+    build = {'schemaVersion':'aw-hil.carla-content-build/1','assetRef':reference,'pack':pack,
+        'ueReadback':{'passed':True,'sha256':'c'*64},'notes':'结构夹具，不是原生验证'}
+    for flagged in ({'build':{**build,'engineVerified':True}}, {'build':build,'productionAccepted':True}):
+        with pytest.raises(ValueError,match='acceptance flags'):
+            content.register_build('fixture',1,flagged,lambda _:None)
+        assert 'carlaContent' not in registry.row
+    read = content.register_build('fixture',1,{'build':build},lambda _:None)
+    assert read['content']['buildEvidenceSha256']==_authority.digest(build)
+    assert AssetContent(registry).get('fixture',1)==read
+    native = {'schemaVersion':'aw-hil.carla-native-qualification/1','assetRef':reference,
+        'packSha256':pack['archiveSha256'],'blueprintIds':pack['blueprintIds'],'passed':True,
+        'steps':['version','mount','blueprints','spawn','control','readback','cleanup'],'notes':'结构存储夹具'}
+    native['evidenceSha256']=_authority.digest(native)
+    # The structural store is not quality/native evidence; this only checks
+    # byte durability and immutable replacement semantics.
+    read = content.register_native('fixture',1,native,lambda _:None)
+    assert AssetContent(registry).get('fixture',1)==read
+    assert content.evidence.fetch(native['evidenceSha256'])=={k:v for k,v in native.items() if k!='evidenceSha256'}
+    assert content.register_native('fixture',1,native,lambda _:None)==read
+    changed = {**native,'notes':'different receipt'};changed.pop('evidenceSha256')
+    changed['evidenceSha256']=_authority.digest(changed)
+    with pytest.raises(ValueError,match='immutable native qualification'):
+        content.register_native('fixture',1,changed,lambda _:None)
+    assert AssetContent(registry).get('fixture',1)==read
+
+
+def test_pre_native_candidate_can_read_back_build_without_mutating_its_blueprint_or_passing_native_gate():
+    validator = __import__(_name+'.actor_assets',fromlist=['validate_carla_content']).validate_carla_content
+    config = {'assetId':'candidate','version':1,'source':{'sha256':'a'*64},'blueprintId':None}
+    build = {'assetRef':{'assetId':'candidate','version':1,'sourceSha256':'a'*64,'packageSha256':'b'*64},
+        'pack':{'targetCarlaVersion':'1.0','targetPlatform':'Win64','baseRelease':'carla-1.0-Win64',
+            'manifestSha256':'c'*64,'archiveSha256':'d'*64,'blueprintIds':['vehicle.fixture.generated']}}
+    content = {'build':build,'buildEvidenceSha256':_authority.digest(build),'native':None,
+        'engineVerified':False,'productionAccepted':False}
+    assert validator(content,config,None,None)==content
+    assert config['blueprintId'] is None
+    with pytest.raises(ValueError): validator({**content,'engineVerified':True},config,None,None)
+    with pytest.raises(ValueError): validator(content,{**config,'blueprintId':'vehicle.different.car'},None,None)
 
 
 def test_content_writes_require_the_current_revision_and_exact_published_reference(tmp_path):

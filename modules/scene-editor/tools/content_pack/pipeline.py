@@ -4,6 +4,7 @@ Readiness admits offline tools only, never a successful mount or Actor control.
 """
 from __future__ import annotations
 import hashlib
+import gzip
 import importlib.util
 import json
 import math
@@ -17,8 +18,9 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 SHA = re.compile(r'^[0-9a-f]{64}$')
-CONFIG_KEYS = {'carlaRoot','unrealRoot','uproject','releaseMetadata','releaseMetadataSha256',
-    'runtimeVersionSha256','importAdapter','importAdapterSha256','blender','platform','configuration'}
+CONFIG_KEYS = {'carlaRoot','carlaSourceRoot','unrealRoot','uproject','releaseMetadata','releaseMetadataSha256',
+    'runtimeVersionSha256','targetRuntimeReceipt','targetRuntimeReceiptSha256',
+    'importAdapter','importAdapterSha256','blender','platform','configuration'}
 PROJECT_DIRS = ('Config','Content','Plugins','Binaries','Source','Resources')
 IGNORED_DIRS = {'.git','Saved','Intermediate','DerivedDataCache','__pycache__'}
 MIN_FREE_BYTES = 20 * 1024**3
@@ -64,44 +66,143 @@ def linked(path):
         & getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0))
 
 
+def allowed_project_file_link(path, project_root):
+    """CARLA's checked project has one source-controlled generated-definition link.
+
+    It is copied as bytes into the isolated workspace; linked directories and all
+    other links remain rejected so a project cannot redirect the build tree.
+    """
+    path = Path(path)
+    root = Path(project_root)
+    expected = root.parent.parent/'Build/Unreal/Definitions.def'
+    return (path.relative_to(root).as_posix()=='Plugins/Carla/Definitions.def'
+            and linked(path) and path.is_file() and not linked(expected)
+            and not any(linked(p) for p in expected.parents)
+            and path.resolve()==expected.absolute())
+
+
 def file(path):
     return bool(path and Path(path).is_absolute() and Path(path).is_file() and not linked(path))
 
 
-def base_metadata(path):
+def inspect_base_metadata(path):
     """Inspect without extraction; only this exact archive is passed to UAT."""
     if not file(path): raise BuildError('missing:matching-base-release-metadata-Windows-AssetRegistry')
-    registries, names, total = [], set(), 0
-    with tarfile.open(path,'r:gz') as archive:
-        for entry in archive:
-            rel = PurePosixPath(entry.name)
-            total += entry.size
-            if (rel.is_absolute() or '..' in rel.parts or '\\' in entry.name or entry.name in names
-                    or not (entry.isfile() or entry.isdir()) or total > 16*1024**3 or len(names)>=100_000):
-                raise BuildError('invalid-base-release-metadata-archive')
-            names.add(entry.name)
-            if entry.isfile() and rel.name=='AssetRegistry.bin' and rel.parent.name=='Windows':
-                if entry.size<32: raise BuildError('empty-base-asset-registry')
-                registries.append(rel.parent.parent.name)
+    registries, development, names, total = {}, {}, set(), 0
+    with gzip.open(path,'rb') as compressed:
+        with tarfile.open(fileobj=compressed,mode='r|') as archive:
+            for entry in archive:
+                rel = PurePosixPath(entry.name)
+                total += entry.size
+                if (rel.is_absolute() or '..' in rel.parts or '\\' in entry.name or ':' in entry.name
+                        or rel.as_posix() in names or not (entry.isfile() or entry.isdir())
+                        or total > 16*1024**3 or len(names)>=100_000):
+                    raise BuildError('invalid-base-release-metadata-archive')
+                names.add(rel.as_posix())
+                store, windows = None, None
+                if entry.isfile() and rel.name=='AssetRegistry.bin' and rel.parent.name=='Windows':
+                    store, windows = registries, rel.parent
+                elif (entry.isfile() and rel.name=='DevelopmentAssetRegistry.bin'
+                        and rel.parent.name=='Metadata' and rel.parent.parent.name=='Windows'):
+                    store, windows = development, rel.parent.parent
+                if store is not None:
+                    if entry.size<32: raise BuildError('empty-base-asset-registry')
+                    store[windows] = {'path':rel.as_posix(),'bytes':entry.size,
+                        'sha256':hashlib.file_digest(archive.extractfile(entry),'sha256').hexdigest()}
+        # tar EOF precedes gzip's integrity trailer; a truncated/corrupt trailer
+        # must fail before a plan can be admitted or a build directory allocated.
+        tail = 0
+        while block := compressed.read(1024*1024):
+            tail += len(block)
+            if tail>1024*1024 or block.strip(b'\0'):
+                raise BuildError('invalid-base-metadata-trailing-data')
     if len(registries)!=1: raise BuildError('exactly-one-Windows-base-asset-registry-required')
-    return registries[0]
+    if set(development)!=set(registries):
+        raise BuildError('matching-Windows-DevelopmentAssetRegistry-required')
+    windows = next(iter(registries))
+    return {'baseRelease':windows.parent.name,'registries':[registries[windows],development[windows]]}
+
+
+def base_metadata(path):
+    return inspect_base_metadata(path)['baseRelease']
+
+
+def source_root(config):
+    value = config.get('carlaSourceRoot') or config.get('carlaRoot')
+    return Path(value) if value else None
+
+
+def pack_tool(config):
+    root = source_root(config)
+    if root is None: raise BuildError('missing:CARLA-runtime-VERSION-and-official-pack-tool')
+    return root/('Util/ContentPacks/carla_pack.py' if config.get('carlaSourceRoot') else 'Tools/carla_pack.py')
+
+
+def capture_target_runtime(root):
+    """Observe the real runtime on its host, without inventing a builder-side installation."""
+    root = Path(root)
+    version = root/'VERSION'
+    stamp = next((p for p in (root/'BaseRelease',root/'CarlaUnreal/BaseRelease') if file(p)),None)
+    executable = root/'CarlaUnreal/Binaries/Win64/CarlaUnreal-Win64-Shipping.exe'
+    if not file(version) or stamp is None or not file(executable):
+        raise BuildError('missing:actual-target-runtime-VERSION-BaseRelease-and-shipping-executable')
+    return {'schemaVersion':'aw-hil.carla-target-runtime/1','observedRoot':str(root),
+        'versionText':version.read_bytes().decode('utf-8'),'versionSha256':digest(version),
+        'baseRelease':stamp.read_text(encoding='utf-8').strip(),'platform':'Win64',
+        'executable':{'path':executable.relative_to(root).as_posix(),'bytes':executable.stat().st_size,
+            'sha256':digest(executable)},'engineVerified':False,'productionAccepted':False}
+
+
+def target_runtime(config):
+    receipt = config.get('targetRuntimeReceipt')
+    if receipt:
+        if config.get('carlaRoot') or not file(receipt) or Path(receipt).stat().st_size>64*1024:
+            raise BuildError('target-runtime-requires-exactly-one-trusted-local-root-or-observation-receipt')
+        if digest(receipt)!=config.get('targetRuntimeReceiptSha256'):
+            raise BuildError('target-runtime-observation-receipt-digest-mismatch')
+        value = load_json(receipt)
+    elif config.get('carlaRoot'):
+        value = capture_target_runtime(config['carlaRoot'])
+    else:
+        raise BuildError('missing:actual-target-runtime-or-pinned-observation-receipt')
+    if (type(value) is not dict or set(value)!={'schemaVersion','observedRoot','versionText','versionSha256',
+            'baseRelease','platform','executable','engineVerified','productionAccepted'}
+            or value['schemaVersion']!='aw-hil.carla-target-runtime/1' or value['platform']!='Win64'
+            or value['engineVerified'] is not False or value['productionAccepted'] is not False
+            or type(value['versionText']) is not str or type(value['observedRoot']) is not str
+            or not value['baseRelease'] or type(value['baseRelease']) is not str
+            or hashlib.sha256(value['versionText'].encode('utf-8')).hexdigest()!=value['versionSha256']
+            or not all(k in value['versionText'] for k in ('Carla git hash:','Content git hash:','UnrealEngine git hash:'))):
+        raise BuildError('invalid-target-runtime-observation-receipt')
+    executable = value['executable']
+    if (type(executable) is not dict or set(executable)!={'path','bytes','sha256'}
+            or executable['path']!='CarlaUnreal/Binaries/Win64/CarlaUnreal-Win64-Shipping.exe'
+            or type(executable['bytes']) is not int or executable['bytes']<=0
+            or type(executable['sha256']) is not str or not SHA.fullmatch(executable['sha256'])):
+        raise BuildError('invalid-target-runtime-executable-observation')
+    return value
 
 
 def project_files(project, hashes=False):
     project = Path(project)
     if not file(project) or project.suffix.lower()!='.uproject': raise BuildError('missing:carla-uproject')
-    root, paths = project.parent, [project]
-    for directory in PROJECT_DIRS:
-        start = root/directory
-        if not start.exists(): continue
-        for parent, dirs, files in os.walk(start,followlinks=False):
-            if linked(parent) or any(linked(Path(parent)/name) for name in dirs):
-                raise BuildError('linked-project-directory')
-            dirs[:] = sorted(name for name in dirs if name not in IGNORED_DIRS)
-            paths += [Path(parent)/name for name in sorted(files)]
+    root = project.parent
+    def paths():
+        yield project
+        for directory in PROJECT_DIRS:
+            start = root/directory
+            if not start.exists(): continue
+            for parent, dirs, files in os.walk(start,followlinks=False):
+                dirs[:] = sorted(name for name in dirs if name not in IGNORED_DIRS)
+                if linked(parent): raise BuildError('linked-project-directory:'+str(Path(parent).relative_to(root)))
+                for name in dirs:
+                    if linked(Path(parent)/name):
+                        raise BuildError('linked-project-directory:'+str((Path(parent)/name).relative_to(root)))
+                yield from (Path(parent)/name for name in sorted(files))
     result = {}
-    for path in paths:
-        if linked(path) or not path.is_file(): raise BuildError('linked-or-invalid-project-file')
+    for path in paths():
+        if (linked(path) and not allowed_project_file_link(path,root)) or not path.is_file():
+            raise BuildError('linked-or-invalid-project-file:'+str(path.relative_to(root)))
         result[path.relative_to(root).as_posix()] = {'bytes':path.stat().st_size,
             **({'sha256':digest(path)} if hashes else {})}
     for passed, error in (
@@ -122,25 +223,26 @@ def probe_toolchain(config):
             labels = {'fixed-config-shape':'受信构建配置字段已核对',
                 'windows-platform-lock':'内容包目标平台锁定为 Win64','cook-target-lock':'Cook 配置锁定为 Shipping'}
             checks.append({'code':code,'passed':True,'detail':labels.get(code,str(result or 'passed'))})
-        except (OSError,ValueError,TypeError,KeyError,tarfile.TarError) as exc:
+        except (OSError,EOFError,ValueError,TypeError,KeyError,tarfile.TarError) as exc:
             checks.append({'code':code,'passed':False,'detail':str(exc)[:500]})
     check('fixed-config-shape',lambda:not (set(config)-CONFIG_KEYS))
-    root = Path(config['carlaRoot']) if config.get('carlaRoot') else None
     lock = load_json(HERE/'upstream-lock.json')
     def release():
-        if not root or not file(root/'VERSION') or not file(root/'Tools/carla_pack.py'):
+        tool = pack_tool(config)
+        if not file(tool):
             raise BuildError('missing:CARLA-runtime-VERSION-and-official-pack-tool')
-        text = (root/'VERSION').read_text(encoding='utf-8')
-        if not all(k in text for k in ('Carla git hash:','Content git hash:','UnrealEngine git hash:')):
-            raise BuildError('invalid:runtime-VERSION')
-        if digest(root/'Tools/carla_pack.py')!=lock['sources']['pack']['sha256']:
+        runtime = target_runtime(config)
+        if digest(tool)!=lock['sources']['pack']['sha256']:
             raise BuildError('unapproved:official-pack-tool-digest')
-        facts.update(carlaPackSha256=digest(root/'Tools/carla_pack.py'),runtimeVersionSha256=digest(root/'VERSION'))
-        return 'locked official tool and runtime VERSION; actual mount remains unverified'
+        facts.update(carlaPackSha256=digest(tool),runtimeVersionSha256=runtime['versionSha256'],
+            targetRuntime=runtime)
+        if config.get('targetRuntimeReceipt'):facts['targetRuntimeReceiptSha256']=digest(config['targetRuntimeReceipt'])
+        return 'locked official tool and observed target runtime identity; actual mount remains unverified'
     check('carla-1.0-release',release)
     ue = Path(config['unrealRoot']) if config.get('unrealRoot') else None
     def editor():
         if not ue or not all(file(ue/p) for p in ('Engine/Binaries/Win64/UnrealEditor-Cmd.exe',
+                'Engine/Binaries/Win64/UnrealEditor.exe',
                 'Engine/Build/BatchFiles/RunUAT.bat','Engine/Build/Build.version')):
             raise BuildError('missing:ue-commandlet')
         version = load_json(ue/'Engine/Build/Build.version')
@@ -153,16 +255,16 @@ def probe_toolchain(config):
         return 'UE5.8 Editor/UAT, compiled CARLA project and nonempty Content found'
     check('ue-editor-uat-project',editor)
     def base():
-        release = base_metadata(config.get('releaseMetadata'))
+        metadata = inspect_base_metadata(config.get('releaseMetadata'))
+        release = metadata['baseRelease']
         if (digest(config['releaseMetadata'])!=config.get('releaseMetadataSha256') or
                 facts.get('runtimeVersionSha256')!=config.get('runtimeVersionSha256')):
             raise BuildError('base-metadata-and-runtime-require-explicit-digest-pins')
-        stamps = [root/'BaseRelease',root/'CarlaUnreal/BaseRelease'] if root else []
-        stamp = next((p for p in stamps if file(p)),None)
-        if not stamp or stamp.read_text(encoding='utf-8').strip()!=release:
+        if (facts.get('targetRuntime') or {}).get('baseRelease')!=release:
             raise BuildError('metadata-base-release-does-not-match-target-runtime')
-        facts.update(baseRelease=release,releaseMetadataSha256=digest(config['releaseMetadata']))
-        return 'archive digest and target BaseRelease agree; mount test remains required'
+        facts.update(baseRelease=release,releaseMetadataSha256=digest(config['releaseMetadata']),
+            baseRegistries=metadata['registries'])
+        return 'pinned archive has both registries and target BaseRelease agrees; native compatibility remains unverified'
     check('exact-base-release-metadata',base)
     def adapter():
         path = config.get('importAdapter')
@@ -171,7 +273,8 @@ def probe_toolchain(config):
             raise BuildError('missing:reviewed-bundled-UE-semantic-adapter')
         for name in ('walker','prop'):
             row = lock['sources'][name]
-            source = root/row['path'] if root else None
+            upstream = source_root(config)
+            source = upstream/row['path'] if upstream else None
             if not file(source) or digest(source)!=row['sha256']:
                 raise BuildError('missing-or-modified:upstream-'+name+'-editor-script')
         return 'bundled and upstream semantic adapters locked by digest'

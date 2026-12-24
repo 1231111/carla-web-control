@@ -1,0 +1,57 @@
+{
+  "cancelledInspection": [
+    {
+      "command": "git.exe -C D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla status --short",
+      "pid": 10792
+    },
+    {
+      "command": "\"C:\\Program Files\\Git\\cmd\\git.exe\" -C D:\\carla\\Unreal\\CarlaUnreal\\Content\\Carla status --short",
+      "pid": 12296
+    }
+  ],
+  "windowsChecks": {
+    "D:\\UnrealEngine5_carla\\Engine\\Build\\BatchFiles\\RunUAT.bat": true,
+    "D:\\carla\\Unreal\\CarlaUnreal\\Binaries\\Win64\\UnrealEditor-CarlaUnreal.dll": true,
+    "D:\\UnrealEngine5_carla\\Engine\\Binaries\\Win64\\UnrealEditor.exe": true,
+    "D:\\UnrealEngine5_carla\\Engine\\Binaries\\Win64\\UnrealEditor-Cmd.exe": true,
+    "D:\\carla\\Unreal\\CarlaUnreal\\Plugins\\Carla\\Binaries\\Win64\\UnrealEditor-Carla.dll": true
+  },
+  "skill": {
+    "exitCode": 1,
+    "output": [
+      "",
+      "\u001b[1;36m>> using skill: create-carla-content-pack\u001b[0m",
+      "== Checkout and engine ==",
+      "  PASS checkout /d/carla",
+      "  FAIL CARLA_UNREAL_ENGINE_PATH unset and not in /d/carla/Build/Release/CMakeCache.txt",
+      "  FAIL libUnrealEditor-Carla.so missing — build the carla-unreal-editor target first",
+      "  FAIL python3 is missing or older than 3.8",
+      "== Base release (what the pack is cooked against) ==",
+      "  FAIL no release metadata in /d/carla/Build/Release/Package/ — build the package (package-carla-ue58) or export CARLA_PACK_BASE=<the target package's *_release-metadata.tar.gz>",
+      "== Packs in this checkout ==",
+      "  PASS no Plugins/Packs yet (init creates it)",
+      "  PASS disk 452 GB free",
+      "",
+      "prerequisites BLOCKED — resolve FAIL lines above"
+    ]
+  },
+  "download": {
+    "status": 200,
+    "url": "https://downloads.carlasim.com/Windows/CARLA_1.0_release-metadata.tar.gz",
+    "headers": {
+      "Cf-Ray": "a6ec1f6f8857af9c-AMS",
+      "Report-To": "{\"group\":\"cf-nel\",\"max_age\":604800,\"endpoints\":[{\"url\":\"https://a.nel.cloudflare.com/report/v4?s=0pqk%2B9sVIFB1L42UrsvpWfdJQcxMQkLkzomEr1xggiMdjCFIrs5cr1O2MgEIlWFtUS7jCMiuX8xThGW5SvI4JdwsOtakx1GRiY6LyyMKTC6I3z0%2BkLhdD6Ct5k1c%2BaHYInJd8blMB5tD\"}]}",
+      "cf-cache-status": "DYNAMIC",
+      "Nel": "{\"report_to\":\"cf-nel\",\"success_fraction\":0.0,\"max_age\":604800}",
+      "Connection": "keep-alive",
+      "Accept-Ranges": "bytes",
+      "Content-Length": "2504558",
+      "Content-Type": "application/x-tar",
+      "Date": "Thu, 24 Dec 2026 02:19:43 GMT",
+      "ETag": "\"7912788292a7243206a002b20b0efc87\"",
+      "Last-Modified": "Tue, 17 Nov 2026 17:21:29 GMT",
+      "Server": "cloudflare"
+    }
+  },
+  "references": []
+}

@@ -483,3 +483,5 @@
 - **A277 — 全质量行人与容量（2026-12-24）。** 实际Rocketbox完整GLB约30MB、源41MB/FBX94MB；按用户禁止降质调整资产限额128MiB、包256MiB、含资产导出512MiB，其他文本/解析预算保持。已用真实三类包现场验证发布/独立GET/篡改失败；原骨架新设计站走跑只为原件动画，非CARLA共享骨架或Run证据。制作阶段通过，原生资格与全链未通过。
 - **A278 — 剧本与原生执行分级（2026-12-24）。** §78.30按用户冻结设计增加可选script及精确参与者原件摘要。超车规则是算法目标，主车不得脚本控制；红灯状态保持至后续灯态事件，依赖从前置完成加延迟。两真实道路/场景v2制作持久化已实证，native资格仍缺，标准/Run不得静默丢弃script。远端云机连接仍待提供，未查证Content或空间不等于缺失。productionAccepted=false。
 
+
+- **A279 — 阶段4云机构建准入（2026-12-24）。** SSH现场核对确认云机UE5.8.4、CARLA Content、官方1.0 metadata和磁盘/GPU存在；Windows skill的Linux检查脚本因平台不适用而保留失败，不作为Windows成功证据。内容构建器只允许CARLA工程中精确的 `Plugins/Carla/Definitions.def -> D:/carla/Build/Unreal/Definitions.def` 生成链接被复制，其它链接拒绝；第一次隔离复制在旧规则下失败并清理，修复后的复制和UE/Cook仍待完成。目标运行版通过独立观测回执锁定，不用源码目录或同名BaseRelease冒充兼容。engineVerified/productionAccepted保持false。
