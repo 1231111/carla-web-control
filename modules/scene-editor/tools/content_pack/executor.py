@@ -162,7 +162,8 @@ class Build:
             for key,row in lock['sources'].items() if key in ('walker','prop')}
         full_editor = candidate['kind'] in ('vehicle','person')
         job = {'action':'import','kind':candidate['kind'],'packageSha256':candidate['packageSha256'],
-            'packName':pack_name,'fbx':str(fbx),'profile':self.profile,'tools':tools,
+            'packName':pack_name,'fbx':str(fbx),'fbxSha256':prepared['fbxSha256'],'profile':self.profile,'tools':tools,
+            'collisionFbx':prepared.get('collisionFbx'),'collisionFbxSha256':prepared.get('collisionFbxSha256'),
             'result':str(self.root/'ue-import.json'),'expectedDimensionsM':prepared['visualDimensionsM'],
             'editorMode':'full-editor' if full_editor else 'commandlet'}
         job_path = self.root/'ue-job.json'

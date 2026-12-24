@@ -105,6 +105,8 @@ def imported_static():
 
 
 def skeletal_import():
+    require(hashlib.sha256(Path(job['fbx']).read_bytes()).hexdigest() == job['fbxSha256'],
+            'prepared-FBX-digest-mismatch')
     skeleton = unreal.load_asset(profile['skeleton']) if profile.get('skeleton') else None
     if job['kind'] == 'person': require(skeleton is not None, 'shared-walker-skeleton-missing')
     options = unreal.FbxImportUI()
@@ -113,6 +115,9 @@ def skeletal_import():
         options.set_editor_property(key,value)
     if skeleton is not None: options.set_editor_property('skeleton',skeleton)
     options.skeletal_mesh_import_data.set_editor_property('import_uniform_scale',float(profile['importScale']))
+    # The skeletal derivative contains the complete skinned visual assembly.
+    # Source collision has its own pinned FBX; it must not become bodywork.
+    options.skeletal_mesh_import_data.set_editor_property('import_meshes_in_bone_hierarchy', True)
     options.skeletal_mesh_import_data.set_editor_property('update_skeleton_reference_pose',False)
     task=unreal.AssetImportTask()
     dest=root+'/Static/'+('Pedestrian' if job['kind']=='person' else 'Car')+'/'+job['packName']
@@ -243,6 +248,41 @@ def do_import():
     record('imported_saved_assets',status=state['status'])
 
 
+def geometry_facts(path):
+    mesh = unreal.load_asset(path)
+    require(isinstance(mesh, unreal.SkeletalMesh), 'saved-skeletal-mesh-missing')
+    facts = inspect_saved(mesh_path=path)
+    facts['skeletonPath'] = str(prop(mesh, 'skeleton').get_path_name())
+    facts['materialSlots'] = [str(slot.material_slot_name) for slot in mesh.materials]
+    facts['physicsAsset'] = reference_path(prop(mesh, 'physics_asset'))
+    return facts
+
+
+def do_import_geometry():
+    """Persist and measure source geometry before attempting native Actor binding.
+
+    This is an intermediate build result: it carries no blueprint/catalog and
+    cannot qualify an asset or satisfy the executor's final IMPORTED gate.
+    """
+    require(job['kind'] in ('vehicle', 'person'), 'skeletal-geometry-kind-required')
+    path, _ = skeletal_import()
+    state.update(geometry_facts(path), status='GEOMETRY_IMPORTED')
+    record('source_geometry_saved', blueprintBound=False)
+
+
+def do_verify_geometry():
+    expected = job['expected']
+    actual = geometry_facts(expected['meshPath'])
+    for key, value in actual.items():
+        require(value == expected.get(key), 'fresh-geometry-readback-difference:' + key)
+    state.update(actual, status='GEOMETRY_VERIFIED')
+    record('fresh_process_geometry_readback', blueprintBound=False)
+
+
+def reference_path(value):
+    return None if value is None else str(value.get_path_name())
+
+
 def do_verify():
     expected=job['expected']
     job['resolvedBindings']=expected.get('resolvedBindings',{})
@@ -257,7 +297,8 @@ try:
     require(str(unreal.SystemLibrary.get_engine_version()).startswith('5.8.'),'target-UE-version-not-5.8')
     unreal.AssetRegistryHelpers.get_asset_registry().scan_paths_synchronous([root],force_rescan=True)
     record('started')
-    {'import':do_import,'verify':do_verify}[job['action']]()
+    {'import':do_import,'verify':do_verify,'import-geometry':do_import_geometry,
+        'verify-geometry':do_verify_geometry}[job['action']]()
 except Exception:
     state.update(status='FAILED',error=traceback.format_exc())
     record('failed')

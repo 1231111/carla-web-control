@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "aw-hil.carla-content-execution/1",
+  "status": "SUCCEEDED",
+  "planSha256": "cfc6b74195c39a4f1a8cf88d60b0b4f116c8038f839beb9af3ed194099135940",
+  "startedAt": 1798091233.347696,
+  "phases": [
+    {
+      "name": "01-real-source-prepare",
+      "status": "ran",
+      "path": "phases\\01-real-source-prepare",
+      "exitCode": 0,
+      "cleanupConfirmed": true
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "result": {
+    "passed": true,
+    "sourceSha256": "6bbeb92e0a24c0794e4010f784b425b0259f5a6b378544e77b2fab9622bedbb0",
+    "fbxSha256": "193b74ee53aafd0354e4d632aa9392ab415de3db4150b9d234de0d760fc2a89f",
+    "visualDimensionsM": [
+      4.357386827468872,
+      2.337911009788513,
+      1.1488964557647705
+    ],
+    "readbackDimensionsM": [
+      4.357386827468872,
+      2.337911009788513,
+      1.148896277227319
+    ],
+    "collisionNames": [
+      "UCX_BodyUnderside_00"
+    ],
+    "collisionFbx": "C:\\Users\\Administrator\\.codex\\tools\\scene-editor\\production-chain-20261224\\vehicle-native-prepare-v2\\prepared-collision.fbx",
+    "collisionFbxSha256": "d3627a7bd239e070353df399fc52a954b6f586daa7376d45d49a96595ea94872",
+    "collisionReadback": {
+      "UCX_BodyUnderside_00": {
+        "dimensionsM": [
+          4.35738730430603,
+          2.3379123210906982,
+          1.1488964557647705
+        ],
+        "vertices": 8,
+        "polygons": 6
+      }
+    },
+    "rig": {
+      "bones": [
+        "doorLeft",
+        "doorRight",
+        "hatch",
+        "hood",
+        "root",
+        "steerFL",
+        "steerFR",
+        "steeringWheel",
+        "wheelFL",
+        "wheelFR",
+        "wheelRL",
+        "wheelRR"
+      ],
+      "weightedBones": [
+        "doorLeft",
+        "doorRight",
+        "hatch",
+        "hood",
+        "root",
+        "steerFL",
+        "steerFR",
+        "steeringWheel",
+        "wheelFL",
+        "wheelFR",
+        "wheelRL",
+        "wheelRR"
+      ]
+    },
+    "blenderVersion": "4.5.18 LTS",
+    "engineVerified": false,
+    "productionAccepted": false
+  },
+  "finishedAt": 1798091242.7771895
+}

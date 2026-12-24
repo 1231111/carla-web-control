@@ -28,7 +28,7 @@ COMMON = (
     "tools/configure.py", "tools/carla_import_verify.py", "tools/modeling_import.py",
     "tools/content_pack/pipeline.py",
     "tools/content_pack/executor.py", "tools/content_pack/cli.py",
-    "tools/content_pack/prepare_blender.py", "tools/content_pack/ue_adapter.py",
+    "tools/content_pack/prepare_blender.py", "tools/content_pack/ue_adapter.py", "tools/content_pack/ue_inspect.py",
     "tools/content_pack/log_driver.py", "tools/content_pack/upstream-lock.json",
     "tools/esmini/install.py", "tools/esmini/upstream-lock.json", "tools/esmini/LICENSE.md",
     FOUNDATION, FOUNDATION + ".json",

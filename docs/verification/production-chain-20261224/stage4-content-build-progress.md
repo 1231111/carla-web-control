@@ -37,5 +37,13 @@
 
 - 隔离工程复制完成：573494文件，59605701286字节，源工程未写入，受控进程清理确认。
 - 真实工具链 probe 全部通过：官方 pack 工具、UE5.8.4 Editor/UAT、Win64/Shipping、目标 CARLA 1.0 观测回执、同一 BaseRelease 的 AssetRegistry/DevelopmentAssetRegistry、Blender 4.5.18。
-- 三份真实发布包独立读回并校验：车 `80923c...` 28146518 字节、灯 `6f3a4e...` 651051 字节、人 `35cb6e...` 104819126 字节。缺少原生 profile 的计划准入均返回 BLOCKED，原因包括唯一蓝图、碰撞锚点、车轮/骨骼、交通灯状态契约缺失；没有启动 UE/Cook。
+- 三份真实发布包在本机独立读回并校验：车 `80923c...` 28146518 字节、灯 `6f3a4e...` 651051 字节、人 `35cb6e...` 104819126 字节。云机仅车、灯已完整传输并校验；行人传输尚未完成。此前“三类云机传输通过、三个缺 profile 计划均 BLOCKED”的表述超出证据，撤回；当前仅有交通灯缺 profile 的实际 BLOCKED 记录。
 - 仍未完成：UE 导入与新进程读回、Cook/Pak、目标 CARLA 1.0 实际挂载、蓝图目录回读、车/人/灯原生 Actor 功能、两个正式 Run、评价归档回放和独立部署。`engineVerified=false`、`productionAccepted=false`。
+
+## 实际 UE 加载与车辆导入（继续进行）
+
+- 第一轮 UE 初始化在 900 秒期限内没有执行到检查脚本，作业失败并清理：[回执](ue-initial-load-timeout.json)。未进行导入。
+- 第二轮使用 UE 支持的局部注册表扫描参数，214 秒内执行完真实蓝图检查。实际引擎 `5.8.4-0+UE5`；读回四个车辆/交通灯 Blueprint、原生 CDO、组件、车轮，以及 CARLA G2/G3 行人骨架目录：[读回原文](ue-donor-inspection.json)。Python 执行成功，但 UE 因 VC++ 运行库过旧以 1 退出，整体仍记失败：[执行结果](ue-inspection-execution.json)、[日志](ue-inspection-log-tail.txt)。读回的内置蓝图不是新资产资格证据。
+- 使用引擎自带、微软签名有效的安装器将 VC++ 运行库从 `14.44.35211` 升至 `14.50.35719`；退出码 3010，系统报告需重启，尚未重启：[安装回执](vc-redist-install.json)。不得把安装器退出或注册表版本视为后续 UE 已成功。
+- 从已发布车包抽取同一源文件，受控 Blender 实际准备并独立导回 FBX，保持 12 骨/蒙皮/四轮和实测尺寸；FBX `714107e9277ce4343864c385e3bde11c6cadbf841099f9b097bc7d83a8abe2e6`，云机摘要一致：[准备回执](vehicle-native-prepare.json)。这仍不是 UE/Cook 成功。
+- 新作业 `D:\aw-hil-build\production-chain-20261224\vehicle-ue-import-1` 正在隔离插件导入真实车 FBX；导入及独立 UE 读回结果待收集，未生成 CARLA 原生 Actor 或正式 Run。

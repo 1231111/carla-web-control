@@ -1,0 +1,69 @@
+{
+  "schemaVersion": "aw-hil.carla-content-execution/1",
+  "status": "SUCCEEDED",
+  "planSha256": "0fe37847a9c355a4e53a1e8470afae7729c91e982cd213ff733bcfbe0c58a05c",
+  "startedAt": 1798088248.706784,
+  "phases": [
+    {
+      "name": "01-real-source-prepare",
+      "status": "ran",
+      "path": "phases\\01-real-source-prepare",
+      "exitCode": 0,
+      "cleanupConfirmed": true
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "result": {
+    "passed": true,
+    "sourceSha256": "6bbeb92e0a24c0794e4010f784b425b0259f5a6b378544e77b2fab9622bedbb0",
+    "fbxSha256": "714107e9277ce4343864c385e3bde11c6cadbf841099f9b097bc7d83a8abe2e6",
+    "visualDimensionsM": [
+      4.357386827468872,
+      2.337911009788513,
+      1.1488964557647705
+    ],
+    "readbackDimensionsM": [
+      4.357386827468872,
+      2.337911009788513,
+      1.148896277227319
+    ],
+    "collisionNames": [
+      "UCX_BodyUnderside_00"
+    ],
+    "rig": {
+      "bones": [
+        "doorLeft",
+        "doorRight",
+        "hatch",
+        "hood",
+        "root",
+        "steerFL",
+        "steerFR",
+        "steeringWheel",
+        "wheelFL",
+        "wheelFR",
+        "wheelRL",
+        "wheelRR"
+      ],
+      "weightedBones": [
+        "doorLeft",
+        "doorRight",
+        "hatch",
+        "hood",
+        "root",
+        "steerFL",
+        "steerFR",
+        "steeringWheel",
+        "wheelFL",
+        "wheelFR",
+        "wheelRL",
+        "wheelRR"
+      ]
+    },
+    "blenderVersion": "4.5.18 LTS",
+    "engineVerified": false,
+    "productionAccepted": false
+  },
+  "finishedAt": 1798088253.98487
+}

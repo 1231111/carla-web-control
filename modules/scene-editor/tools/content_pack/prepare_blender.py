@@ -91,7 +91,22 @@ def main():
     for index, obj in enumerate(collisions):
         obj.name = f'UCX_{anchor}_{index:02d}'
     bpy.ops.object.select_all(action='DESELECT')
-    selected = visual+collisions+[o for o in bpy.data.objects if o.type == 'ARMATURE']
+    skeletal = job['kind'] in ('vehicle', 'person')
+    # An unskinned UCX object is a second skeletal mesh in UE's FBX importer.
+    # Keep source collision in a separate, pinned derivative instead of letting
+    # it become visible bodywork or dropping it from the build.
+    selected = visual+([] if skeletal else collisions)+[o for o in bpy.data.objects if o.type == 'ARMATURE']
+    collision_path = target.with_name(target.stem+'-collision.fbx') if skeletal else None
+    collision_facts = {o.name:{'dimensionsM':bounds([o]),'vertices':len(o.data.vertices),
+        'polygons':len(o.data.polygons)} for o in collisions}
+    if collision_path:
+        require(not collision_path.exists(), 'collision-FBX-target-exists')
+        for obj in collisions: obj.select_set(True)
+        status=bpy.ops.export_scene.fbx(filepath=str(collision_path),use_selection=True,
+            object_types={'MESH'},apply_unit_scale=True,apply_scale_options='FBX_SCALE_UNITS',
+            bake_anim=False,axis_forward='-Y',axis_up='Z')
+        require(status=={'FINISHED'} and collision_path.is_file(),'collision-FBX-export-failed')
+        bpy.ops.object.select_all(action='DESELECT')
     for obj in selected: obj.select_set(True)
     bpy.context.view_layer.objects.active = visual[0]
     status = bpy.ops.export_scene.fbx(filepath=str(target), use_selection=True,
@@ -110,9 +125,27 @@ def main():
     require(rig == recovered_rig, 'UE-FBX-skin-or-skeleton-changed')
     require(all(abs(a-b) <= max(.02, abs(a)*.01) for a,b in zip(dims,reread)), 'UE-FBX-scale-changed')
     require(sha(source) == job['sourceSha256'], 'source-was-modified')
+    collision_readback = {}
+    if collision_path:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        require(bpy.ops.import_scene.fbx(filepath=str(collision_path))=={'FINISHED'},
+                'collision-FBX-independent-readback-failed')
+        for obj in bpy.data.objects:
+            if obj.type=='MESH':
+                collision_readback[obj.name]={'dimensionsM':bounds([obj]),'vertices':len(obj.data.vertices),
+                    'polygons':len(obj.data.polygons)}
+        require(set(collision_readback)==set(collision_facts),'collision-FBX-parts-changed')
+        for name, expected in collision_facts.items():
+            actual=collision_readback[name]
+            require(actual['vertices']==expected['vertices'] and actual['polygons']==expected['polygons']
+                and all(abs(a-b)<.0001 for a,b in zip(actual['dimensionsM'],expected['dimensionsM'])),
+                'collision-FBX-geometry-changed:'+name)
     result = {'passed': True, 'sourceSha256': job['sourceSha256'], 'fbxSha256': sha(target),
               'visualDimensionsM': dims, 'readbackDimensionsM': reread,
-              'collisionNames': sorted(n for n in actual if n.startswith('UCX_')),
+              'collisionNames': sorted(collision_facts),
+              'collisionFbx':str(collision_path) if collision_path else None,
+              'collisionFbxSha256':sha(collision_path) if collision_path else None,
+              'collisionReadback':collision_readback,
               'rig': rig,
               'blenderVersion': bpy.app.version_string, 'engineVerified': False, 'productionAccepted': False}
     Path(job['result']).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf-8')

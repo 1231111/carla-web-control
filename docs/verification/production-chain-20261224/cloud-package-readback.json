@@ -1,0 +1,20 @@
+{
+  "productionAccepted": false,
+  "packages": [
+    {
+      "sha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+      "name": "mdl-8f1246ea3112-v1.zip",
+      "bytes": 28146518
+    },
+    {
+      "sha256": "6f3a4e38dbff7be1cf412e0db9a81f3d513931bcd69a5665151cfd6f49b02544",
+      "name": "mdl-255639cabc26-v1.zip",
+      "bytes": 651051
+    },
+    {
+      "sha256": "35cb6e19b4e876f48c78f103085592e5f57423fbeff82deed47b0752a20b4173",
+      "name": "mdl-f20dd3e22a39-v1.zip",
+      "bytes": 104819126
+    }
+  ]
+}

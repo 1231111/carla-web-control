@@ -1,0 +1,19 @@
+{
+  "contract": "aw-hil.content-build/1",
+  "action": "import-geometry",
+  "kind": "vehicle",
+  "packageSha256": "80923c9ec91aed127c0d6c8775d1019c8f1b9496963f03ecf21d40bfbb4b2efa",
+  "engineVersion": "5.8.4-0+UE5",
+  "steps": [
+    {
+      "step": "started"
+    },
+    {
+      "step": "failed"
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false,
+  "status": "FAILED",
+  "error": "Traceback (most recent call last):\n  File \"D:/aw-hil-build/production-chain-20261224/native-tools-v2/module/tools/content_pack/ue_adapter.py\", line 302, in <module>\n    {'import':do_import,'verify':do_verify,'import-geometry':do_import_geometry,\n  File \"D:/aw-hil-build/production-chain-20261224/native-tools-v2/module/tools/content_pack/ue_adapter.py\", line 270, in do_import_geometry\n    path, _ = skeletal_import()\n              ^^^^^^^^^^^^^^^^^\n  File \"D:/aw-hil-build/production-chain-20261224/native-tools-v2/module/tools/content_pack/ue_adapter.py\", line 121, in skeletal_import\n    options.skeletal_mesh_import_data.set_editor_property('combine_meshes', True)\nException: FbxSkeletalMeshImportData: Failed to find property 'combine_meshes' for attribute 'combine_meshes' on 'FbxSkeletalMeshImportData'\n"
+}
