@@ -10,7 +10,8 @@ from copy import deepcopy
 import hashlib
 import math
 
-from .authoring_run_contract_v1 import AUTHORING_TOLERANCES, validate_authoring_plan, plan_hash
+from .authoring_run_contract_v1 import AUTHORING_TOLERANCES, validate_authoring_plan as validate_authoring_plan_v1, plan_hash
+from .scene_script_runtime import ActorObservation, ActorSpec, SceneScriptRuntime, SceneScriptRuntimeError
 from .dynamics_capability import carla_family
 from .execution_kernel import ExecutionError
 from .native_dynamics import NativeDynamics, prepare_fleet_dynamics, validate_params
@@ -107,7 +108,11 @@ def _state(snapshot, native_id):
 
 class AuthoringTransaction:
     def __init__(self, plan, *, world, carla, guard, scheduler, clock, native_version, baseline_factory=None):
-        self.plan = validate_authoring_plan(plan)
+        if plan.get("schemaVersion") == "aw-hil.authoring-plan/2":
+            from .authoring_run_contract_v2 import validate_authoring_plan as validate_authoring_plan_v2
+            self.plan = validate_authoring_plan_v2(plan)
+        else:
+            self.plan = validate_authoring_plan_v1(plan)
         self.plan_sha = plan_hash(self.plan)
         self.world, self.carla, self.guard, self.clock = world, carla, guard, clock
         if scheduler is None:
@@ -135,6 +140,9 @@ class AuthoringTransaction:
         self._frame = self._time = self._origin = None
         self._step = 0
         self._pending = None
+        self._script_runtime = None
+        self._script_step = None
+        self._script_native_readback = []
         self._closed = None
         self._route_index = {}
         self._route_complete = set()
@@ -144,6 +152,17 @@ class AuthoringTransaction:
                                if self.doc["road"].get("segments") else None)
         self._grip_inputs, self._grip_bases = {}, {}
         self._validate_supported()
+        if self.plan["schemaVersion"] == "aw-hil.authoring-plan/2":
+            role_map = {"ego": "ego", "traffic": "npc"}
+            actor_specs = {aid: ActorSpec(spec["kind"],
+                                           "traffic-light" if spec["kind"] == "traffic-light" else
+                                           "obstacle" if spec["role"] == "static" else
+                                           role_map[spec["role"]], len(spec.get("route", [])))
+                           for aid, spec in self.specs.items()}
+            try:
+                self._script_runtime = SceneScriptRuntime(self.doc["script"], self.doc["durationS"], actor_specs)
+            except SceneScriptRuntimeError as exc:
+                _fail("authoring_script_invalid", str(exc))
 
     def custody(self):
         """Local ownership evidence; never a native-state or cleanup claim."""
@@ -191,6 +210,19 @@ class AuthoringTransaction:
             for index, behavior in enumerate(actor.get("behaviors", [])):
                 if behavior["action"] not in ("set-speed", "stop") or behavior.get("targetId") is not None:
                     _fail("authoring_behavior_unsupported", f"对象{actor['id']}动作{index+1}没有已实现的正式控制语义")
+        if self.plan["schemaVersion"] == "aw-hil.authoring-plan/2":
+            for event in self.doc["script"]["events"]:
+                action = event["action"]
+                spec = self.specs.get(event["actorId"])
+                if action["type"] == "change-lane":
+                    _fail("authoring_script_lane_unsupported", "变道事件尚未接入已验证的原生车道控制，正式运行阻断")
+                if action["type"] in {"set-speed", "follow-route"}:
+                    if spec is None or spec["kind"] not in {"vehicle", "pedestrian"}:
+                        _fail("authoring_script_actor_unsupported", "速度事件必须绑定车辆或行人")
+                    if spec["kind"] == "vehicle" and (self.baseline_factory is None or len(spec.get("route", [])) < 2):
+                        _fail("authoring_script_controller_unavailable", "剧本车辆速度事件需要已验证控制器和至少两个路线点")
+                if action["type"] == "signal-state" and (spec is None or spec["kind"] != "traffic-light"):
+                    _fail("authoring_script_signal_actor_invalid", "信号灯事件必须绑定交通灯参与者")
 
     def _check(self):
         self.guard()
@@ -486,7 +518,8 @@ class AuthoringTransaction:
                 if spec["kind"] == "vehicle":
                     self._apply_dynamics(aid, tick)
                 if (spec["kind"] == "vehicle" and spec["role"] != "ego" and self.baseline_factory
-                        and (spec["speedMps"] or spec.get("route") or spec.get("behaviors"))):
+                        and (spec["speedMps"] or spec.get("route") or spec.get("behaviors")
+                             or self._script_runtime is not None and any(event["actorId"] == aid for event in self.doc.get("script", {}).get("events", [])))):
                     self.controllers[aid] = self.baseline_factory(self.world, self._actor(aid), deepcopy(spec))
                     if not callable(getattr(self.controllers[aid], "step", None)):
                         _fail("authoring_controller_invalid", "交通车辆控制器缺少纯step接口")
@@ -598,18 +631,67 @@ class AuthoringTransaction:
         if self.segmented_grip:
             self._prepare_grip_step(snapshot)
         states = {aid: _state(snapshot, actor.id) for aid,actor in self.actors.items()}
+        script_commands = {}
+        if self._script_runtime is not None:
+            observations = {aid: ActorObservation((row["x"], -row["y"], row["z"]), row["speedMps"], -row["yawDeg"])
+                            for aid, row in states.items()}
+            try:
+                self._script_step = self._script_runtime.advance(self._frame, self._time - self._origin, observations)
+            except SceneScriptRuntimeError as exc:
+                _fail("authoring_script_frame_invalid", str(exc))
+            for command in self._script_step.commands:
+                if command.actor_id in script_commands:
+                    _fail("authoring_script_action_conflict", "同一帧存在多个同一参与者剧本动作")
+                script_commands[command.actor_id] = command
+            # Validate every native operation before any signal mutation.
+            for command in self._script_step.commands:
+                spec = self.specs[command.actor_id]
+                action = command.action
+                if action["type"] == "signal-state":
+                    actor = self._actor(command.actor_id)
+                    if not callable(getattr(actor, "set_state", None)) or not callable(getattr(actor, "get_state", None)):
+                        _fail("authoring_signal_native_unavailable", "交通灯缺少可回读的原生set_state/get_state，禁止下发")
+                elif action["type"] in {"set-speed", "follow-route"} and spec["kind"] == "vehicle":
+                    if command.actor_id not in self.controllers:
+                        _fail("authoring_script_controller_unavailable", "剧本车辆动作没有归属已验证控制器")
+                elif action["type"] == "change-lane":
+                    _fail("authoring_script_lane_unsupported", "变道动作未接入原生控制")
+            self._script_native_readback = []
+            for command in self._script_step.commands:
+                if command.action["type"] != "signal-state":
+                    continue
+                actor = self._actor(command.actor_id)
+                state_name = command.action["signalState"]
+                state_value = getattr(getattr(self.carla, "TrafficLightState", None), state_name.capitalize(), None)
+                if state_value is None:
+                    _fail("authoring_signal_state_unsupported", "CARLA交通灯状态枚举缺少精确映射")
+                self._check()
+                self._unknown_write = True
+                actor.set_state(state_value)
+                self._unknown_write = False
+                observed = actor.get_state()
+                if observed != state_value:
+                    _fail("authoring_signal_readback_mismatch", "交通灯状态原生回读与下发不一致")
+                self._script_native_readback.append({"eventId": command.event_id, "actorId": command.actor_id,
+                    "nativeActorId": actor.id, "action": deepcopy(command.action), "applied": True,
+                    "readbackState": state_name})
         controls = []
         for aid,spec in self.specs.items():
             if aid in self.dynamics and not self.segmented_grip:
                 self.dynamics[aid].verify(self._actor(aid))
             if spec["role"] == "ego" or spec["role"] == "static":
                 continue
-            for index,behavior in enumerate(spec.get("behaviors", [])):
+            for index,behavior in enumerate(() if self._script_runtime is not None else spec.get("behaviors", [])):
                 key = aid,index
                 if key not in self._fired and self._trigger(behavior["trigger"],aid,states,self._time-self._origin):
                     self._fired.add(key)
                     self._target_speeds[aid] = 0. if behavior["action"] == "stop" else behavior["speedMps"]
-            speed = self._target_speeds[aid]
+            command = script_commands.get(aid)
+            action = command.action if command else None
+            speed = (action["speedMps"] if action and action["type"] in {"set-speed", "follow-route"}
+                     else 0. if action and action["type"] == "hold" else self._target_speeds[aid])
+            if action and action["type"] == "signal-state":
+                continue
             if spec["kind"] == "pedestrian":
                 controls.append(self._walker(aid,speed,states[aid]))
             elif aid in self.controllers:
@@ -644,6 +726,13 @@ class AuthoringTransaction:
             if walker and any(not _same(getattr(observed.direction,key,None),getattr(control.direction,key,None)) for key in "xyz"):
                 self._failed=True
                 _fail("authoring_control_mismatch", "行人原生方向回读与本帧下发不一致")
+        if self._script_step is not None:
+            for row in self._script_native_readback:
+                actor = self._actor(row["actorId"])
+                expected = getattr(getattr(self.carla, "TrafficLightState", None), row["readbackState"].capitalize(), None)
+                if expected is None or actor.get_state() != expected:
+                    self._failed = True
+                    _fail("authoring_signal_readback_mismatch", "同一确认帧交通灯状态回读不一致")
         self._check()
         self._verify_weather()
         for aid,transaction in self.dynamics.items():
@@ -651,9 +740,12 @@ class AuthoringTransaction:
         self._frame,self._time = frame,elapsed
         self._step = self._pending["step"]
         self._pending = None
-        return {"frame":frame,"simulationTime":elapsed,"step":self._step,
+        result = {"frame":frame,"simulationTime":elapsed,"step":self._step,
                 "actors":self._actor_rows(snapshot),"triggeredActions":[{"actorId":aid,"index":i} for aid,i in sorted(self._fired)],
                 "productionAccepted":False, **({"roadGripFrame": self._grip_frame(snapshot, "step")} if self.segmented_grip else {})}
+        if self._script_step is not None:
+            result["sceneScript"] = {"step": self._script_step.as_dict(), "nativeReadback": deepcopy(self._script_native_readback)}
+        return result
 
     def observe(self,snapshot):
         try:

@@ -22,6 +22,7 @@ from .evaluation import evaluate as _evaluate_engine
 from .models import EvaluateRequest
 from .sensor_fault_evidence import bound_fault_plan, unavailable_fault_coverage
 from .task_domain import RUN_TERMINAL
+from .script_evaluation import evaluate_scene_script
 
 logger = logging.getLogger(__name__)
 
@@ -246,6 +247,92 @@ def _report_snapshot(sources: dict) -> dict | None:
     return verified
 
 
+def _frozen_scene_script(snapshot: dict | None) -> dict | None:
+    """Return only the script frozen into this Run's execution binding.
+
+    The current scene store is intentionally not consulted during evaluation;
+    a re-opened or subsequently edited scene must never change an archived Run.
+    """
+    if not isinstance(snapshot, dict):
+        return None
+    components = snapshot.get("components") or {}
+    execution = (components.get("execution") or {}).get("value") or {}
+    plan = execution.get("authoringPlan")
+    document = plan.get("document") if isinstance(plan, dict) else None
+    script = document.get("script") if isinstance(document, dict) else None
+    return copy.deepcopy(script) if isinstance(script, dict) else None
+
+
+def _script_run_evidence(run_id: str, replay: dict | None) -> dict:
+    """Project one immutable replay into the SceneScript evaluator shape.
+
+    Replay rows use the public archive names (``frameId``/``simTime`` and
+    event ``time``); this adapter only renames fields and binds every row to the
+    requested Run. It never reads another Run or fabricates a missing row.
+    """
+    replay = replay if isinstance(replay, dict) else {}
+    frames = [copy.deepcopy(row) for row in (replay.get("frames") or [])
+              if isinstance(row, dict)]
+    by_frame = {}
+    for row in frames:
+        frame = row.get("frame", row.get("frameId"))
+        if isinstance(frame, int):
+            by_frame[frame] = row
+    events = []
+    receipt_events = []
+    for source in (replay.get("events") or []):
+        if not isinstance(source, dict):
+            events.append(source)
+            continue
+        event = copy.deepcopy(source)
+        frame = event.get("frame", event.get("frameId"))
+        if frame is not None:
+            event["frame"] = frame
+        stamp = event.get("simulationTime", event.get("simTime", event.get("time")))
+        if stamp is None and isinstance(frame, int):
+            stamp = by_frame.get(frame, {}).get("simulationTime", by_frame.get(frame, {}).get("simTime"))
+        if stamp is not None:
+            event["simulationTime"] = stamp
+        # Preserve an explicit source identity so a copied event cannot be
+        # relabelled as this Run. Legacy rows without identity inherit the
+        # archive identity supplied by the caller.
+        event.setdefault("runId", run_id)
+        events.append(event)
+    for row in frames:
+        frame = row.get("frame", row.get("frameId"))
+        stamp = row.get("simulationTime", row.get("simTime"))
+        for container in (row, row.get("recordedFrame"), row.get("authoringFrame")):
+            if not isinstance(container, dict):
+                continue
+            scene_script = container.get("sceneScript")
+            if not isinstance(scene_script, dict):
+                continue
+            receipts = scene_script.get("eventReceipts")
+            if not isinstance(receipts, list):
+                continue
+            for receipt in receipts:
+                if not isinstance(receipt, dict):
+                    continue
+                event_id = receipt.get("eventId")
+                receipt_frame = receipt.get("frame", frame)
+                receipt_time = receipt.get("simulationTimeS", stamp)
+                if not isinstance(event_id, str) or not isinstance(receipt_frame, int):
+                    continue
+                state = receipt.get("state", "observed")
+                # The runtime may emit triggered and completed receipts for
+                # one event. Keep each immutable receipt distinct while
+                # retaining the original event id in the payload.
+                unique_id = f"scene-script:{event_id}:{state}:{receipt_frame}"
+                receipt_events.append({
+                    "runId": run_id, "eventId": unique_id,
+                    "sourceEventId": event_id, "kind": "scene-script-receipt",
+                    "actorId": receipt.get("actorId"), "state": state,
+                    "frame": receipt_frame, "simulationTime": receipt_time,
+                })
+    events.extend(receipt_events)
+    return {"runId": run_id, "frames": frames, "events": events}
+
+
 async def _execute_evaluation(run_id: str, actor_id: str | None, request: EvaluateRequest | None = None) -> dict:
     """Gather sources, run the engine, persist the evaluation record."""
     sources = await _provider("_gather_evaluation_sources")(run_id)
@@ -273,6 +360,16 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
                     "registry": copy.deepcopy(snapshot["capabilityRegistry"]),
                     "ruleSource": "frozen" if same_rule and not override else "explicit"}
     body = _provider("_evaluate_engine")(definitions, dict(rule, required=required), sources)
+    script = _frozen_scene_script(snapshot)
+    if script is not None:
+        script_evaluation = evaluate_scene_script(
+            script, _script_run_evidence(run_id, sources.get("replay")))
+        body["scriptEvaluation"] = script_evaluation
+        if script_evaluation["verdict"] == "failed":
+            body["verdict"] = "failed"
+        elif script_evaluation["verdict"] in ("blocked", "inconclusive"):
+            body["verdict"] = "incomplete"
+        notes.append("版本化剧本评价绑定本 Run 的冻结脚本与归档帧/事件证据")
     participant_plan = run_traffic.bound_traffic_plan(snapshot)
     if participant_plan and "trafficCoverage" not in body:
         body["trafficCoverage"] = run_traffic.unavailable_traffic_coverage(participant_plan)
@@ -337,6 +434,8 @@ async def _execute_evaluation(run_id: str, actor_id: str | None, request: Evalua
         "createdAt": now,
         "createdBy": actor_id or "system",
     }
+    if "scriptEvaluation" in body:
+        record["scriptEvaluation"] = body["scriptEvaluation"]
     _ext("evaluations")[record["id"]] = record
     _eval_persist("evaluations", _ext("evaluations"), record["id"], None)
     replay = sources.get("replay")

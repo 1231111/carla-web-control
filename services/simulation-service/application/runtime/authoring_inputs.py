@@ -52,7 +52,7 @@ class AuthoringInputs:
                     raise AuthoringInputError("Preparation plan must use canonical platform bytes")
             except (UnicodeError, ValueError, RecursionError, OverflowError) as exc:
                 raise AuthoringInputError("Preparation plan is not bounded canonical finite JSON") from exc
-            if (type(plan) is not dict or plan.get("schemaVersion") != "aw-hil.authoring-plan/1"
+            if (type(plan) is not dict or plan.get("schemaVersion") not in {"aw-hil.authoring-plan/1", "aw-hil.authoring-plan/2"}
                     or type(plan.get("road")) is not dict or type(plan["road"].get("fileSha256")) is not str
                     or not SHA.fullmatch(plan["road"]["fileSha256"])):
                 raise AuthoringInputError("Preparation plan needs its version and exact road digest")

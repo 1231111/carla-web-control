@@ -12,7 +12,7 @@ import math
 import threading
 
 from .authoring_run_contract_v1 import (AUTHORING_SUPPORT, SEGMENTED_AUTHORING_SUPPORT, canonical_plan, plan_hash,
-                                      validate_authoring_plan)
+                                      validate_authoring_plan as validate_authoring_plan_v1)
 from .authoring_road_material_binding import build_road_material_index
 from .authoring_transaction import AuthoringTransaction, role_name
 from .actor_scheduler import ActorScheduler
@@ -181,7 +181,11 @@ class AuthoringBackend:
         if self._active is not None:
             raise ExecutionNotApplied("authoring_preparation_started", "已有制作准备，不能重复生成")
         inputs = guard.read_authoring_inputs()
-        plan = validate_authoring_plan(inputs["plan"])
+        if inputs["plan"].get("schemaVersion") == "aw-hil.authoring-plan/2":
+            from .authoring_run_contract_v2 import validate_authoring_plan as validate_authoring_plan_v2
+            plan = validate_authoring_plan_v2(inputs["plan"])
+        else:
+            plan = validate_authoring_plan_v1(inputs["plan"])
         _receipt_budget(plan)
         if plan["document"]["road"].get("segments"):
             if build_road_material_index(inputs["road"], plan["document"]["road"]) != plan["roadMaterialIndex"]:

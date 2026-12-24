@@ -23,7 +23,11 @@ from .actor_asset_reviews import validate_engine_binding
 from .dynamics_contract import validate_profile
 from .authoring_run_contract_v1 import (ENGINE_PLAN_SCHEMA as SCHEMA, MAX_PLAN_BYTES,
     AUTHORING_SUPPORT as SUPPORT, AUTHORING_TOLERANCES as TOLERANCES,
-    SEGMENTED_AUTHORING_SUPPORT, canonical_plan as canonical, plan_hash, validate_authoring_plan)
+    SEGMENTED_AUTHORING_SUPPORT, canonical_plan as canonical, plan_hash,
+    validate_authoring_plan as validate_authoring_plan_v1)
+from .authoring_run_contract_v2 import (ENGINE_PLAN_SCHEMA as SCRIPT_SCHEMA,
+    SCRIPT_AUTHORING_SUPPORT, SCRIPT_SEGMENTED_AUTHORING_SUPPORT,
+    validate_authoring_plan as validate_authoring_plan_v2)
 from .authoring_road_material_binding import build_road_material_index
 
 MAX_ROAD_BYTES = 2 * 1024 * 1024
@@ -44,13 +48,19 @@ def _engine_binding(value, config):
 
 
 def _support(document):
-    _require(document.script is None, "script_runtime_unverified：剧本事件/判定尚未完成原生接线和回读，不能运行丢失剧本的兼容投影")
+    scripted = document.script is not None
+    _require(not scripted or document.script.template in {"overtaking", "red-light-stop"},
+             "script_runtime_unverified：此版本只冻结超车与路口红灯急停剧本")
     _require(document.road.source == "opendrive", "authoring_support：正式制作运行需要权威OpenDRIVE原件")
     environment = document.environment.model_dump(mode="json", exclude_none=True)
     _require(type(environment.get("nativeWeather")) is dict,
              "native_weather_missing：缺少有来源的CARLA原生天气参数，不能将OSC参数冒充生效")
+    support = SCRIPT_AUTHORING_SUPPORT if scripted else SUPPORT
     for actor in document.actors:
-        _require(actor.kind in SUPPORT["actorKinds"], f"authoring_support：对象{actor.id}的种类未接入")
+        _require(actor.kind in support["actorKinds"], f"authoring_support：对象{actor.id}的种类未接入")
+        if scripted:
+            _require(not actor.behaviors, f"authoring_support：剧本参与者{actor.id}不能同时保留旧行为源")
+            continue
         for index, behavior in enumerate(actor.behaviors):
             _require(behavior.action in SUPPORT["actions"] and behavior.targetId is None
                      and behavior.trigger.type in SUPPORT["triggers"],
@@ -128,12 +138,20 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
                 dynamics.append(row)
                 seen_dyn[dyn_key] = row
         bindings.append(actor_binding)
-    result = {"schemaVersion": SCHEMA, "scenarioId": scene["scenarioId"], "scenarioVersionId": scene["versionId"],
+    scripted = document.script is not None
+    segmented = bool(road.get("segments"))
+    result = {"schemaVersion": SCRIPT_SCHEMA if scripted else SCHEMA,
+              "scenarioId": scene["scenarioId"], "scenarioVersionId": scene["versionId"],
               "sceneSnapshotHash": scene["snapshotHash"], "documentSha256": canonical_sha256(doc), "document": doc,
               "road": {**{key: deepcopy(road[key]) for key in ("source", "sourceFileId", "fileSha256", "roadMu")},
                        "segments": deepcopy(road.get("segments", [])), "bytes": len(raw),
                        "semanticSha256": road_semantic_hash(raw)}, "assets": assets, "dynamics": dynamics,
-              "actorBindings": bindings, "support": deepcopy(SEGMENTED_AUTHORING_SUPPORT if road.get("segments") else SUPPORT), "productionAccepted": False}
+              "actorBindings": bindings,
+              "support": deepcopy((SCRIPT_SEGMENTED_AUTHORING_SUPPORT if segmented else SCRIPT_AUTHORING_SUPPORT)
+                                   if scripted else (SEGMENTED_AUTHORING_SUPPORT if segmented else SUPPORT)),
+              "productionAccepted": False}
+    if scripted:
+        result["scriptSha256"] = canonical_sha256(doc["script"])
     if road.get("segments"):
         result["roadMaterialIndex"] = build_road_material_index(raw, road)
     verify_plan(result)
@@ -143,7 +161,14 @@ def freeze_authoring_plan(scene, registry, source_files, resources):
 def verify_plan(plan):
     # Mechanically published by the editor-owned pure wire contract. The
     # platform never imports the editor's working source directory.
-    return validate_authoring_plan(plan)
+    if type(plan) is not dict:
+        raise ValueError("authoringPlan：计划必须是对象")
+    schema = plan.get("schemaVersion")
+    if schema == SCHEMA:
+        return validate_authoring_plan_v1(plan)
+    if schema == SCRIPT_SCHEMA:
+        return validate_authoring_plan_v2(plan)
+    raise ValueError("authoringPlan.schemaVersion：不支持的运行计划版本")
 
 
 def verify_frozen_plan(scene, plan, registry, source_files, resources):

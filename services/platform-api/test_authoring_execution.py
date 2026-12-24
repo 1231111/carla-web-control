@@ -10,6 +10,7 @@ from app.actor_asset_bundles import ActorAssetBundleStore
 from app.actor_assets import ActorAssetRegistry, asset_resource_id
 from app.actor_asset_reviews import digest as review_digest
 from app.authoring_document_v1 import to_snapshot
+from app.authoring_document_v1 import canonical_sha256
 from app.authoring_schema_v1 import SceneDocument
 from app.authoring_execution import (freeze_authoring_plan, verify_frozen_plan, verify_plan,
                                      load_road, plan_hash, canonical)
@@ -132,6 +133,80 @@ class AuthoringFreezeTests(unittest.TestCase):
         self.assertEqual(plan_hash(plan), sha256(canonical(plan)).hexdigest())
         self.assertEqual(plan["assets"][0]["engineAssetBinding"], fixture.engine_binding)
         self.assertEqual(plan["dynamics"][0]["configSha256"], plan_hash(plan["dynamics"][0]["config"]))
+
+    def test_unscripted_plan_stays_v1_without_script_digest(self):
+        plan = self.fixture.freeze()
+        self.assertEqual("aw-hil.authoring-plan/1", plan["schemaVersion"])
+        self.assertNotIn("scriptSha256", plan)
+        self.assertEqual(plan, verify_plan(plan))
+
+    def test_supported_overtaking_script_is_frozen_as_v2_with_script_digest(self):
+        fixture = self.fixture
+        document = deepcopy(fixture.document)
+        source_sha = fixture.source_sha
+        document["actors"][0].update(assetDigest=source_sha, evaluationRefs=["overtake"])
+        document["actors"].append({
+            "id": "target", "role": "traffic", "kind": "vehicle", "name": "参照车辆",
+            "assetId": document["actors"][0]["assetId"], "assetVersion": 1,
+            "assetDigest": source_sha, "evaluationRefs": ["overtake"],
+            "blueprintId": document["actors"][0]["blueprintId"],
+            "dynamicsProfile": deepcopy(document["actors"][0]["dynamicsProfile"]),
+            "pose": {"x": 20, "y": 2, "z": 0, "yawDeg": 90}, "speedMps": 8,
+            "route": [{"x": 20, "y": 2, "z": 0}, {"x": 80, "y": 2, "z": 0}], "behaviors": [],
+        })
+        document["script"] = {
+            "schemaVersion": "aw-hil.scene-script/1", "template": "overtaking",
+            "stopLines": [],
+            "events": [{"id": "target-speed", "name": "参照车辆保持速度", "actorId": "target",
+                "trigger": {"type": "time", "value": 0, "comparison": "at-least"},
+                "action": {"type": "set-speed", "speedMps": 8, "accelerationMps2": 1},
+                "durationS": 1}],
+            "evaluations": [{"id": "overtake", "metric": "overtaking-time", "actorId": "ego",
+                "targetId": "target", "comparison": "at-most", "threshold": 20, "required": True,
+                "overtaking": {"triggerDistanceM": 25, "earliestLaneChangeS": 2,
+                    "targetLane": {"roadId": "1", "laneId": -1}, "maxAccelerationMps2": 3,
+                    "completionGapM": 5}}],
+        }
+        fixture.document = document
+        fixture.freeze_scene()
+
+        plan = fixture.freeze()
+        self.assertEqual("aw-hil.authoring-plan/2", plan["schemaVersion"])
+        self.assertEqual(canonical_sha256(plan["document"]), plan["documentSha256"])
+        self.assertEqual(canonical_sha256(plan["document"]["script"]), plan["scriptSha256"])
+        self.assertEqual(plan, verify_plan(plan))
+        self.assertEqual(plan, verify_frozen_plan(fixture.scene, plan, fixture.registry, fixture.sources, fixture.resources))
+
+    def test_supported_v2_plan_digest_cannot_drift_without_script_version_update(self):
+        fixture = self.fixture
+        document = deepcopy(fixture.document)
+        source_sha = fixture.source_sha
+        document["actors"][0].update(assetDigest=source_sha, evaluationRefs=["overtake"])
+        document["actors"].append({
+            "id": "target", "role": "traffic", "kind": "vehicle", "name": "参照车辆",
+            "assetId": document["actors"][0]["assetId"], "assetVersion": 1,
+            "assetDigest": source_sha, "evaluationRefs": ["overtake"],
+            "blueprintId": document["actors"][0]["blueprintId"],
+            "dynamicsProfile": deepcopy(document["actors"][0]["dynamicsProfile"]),
+            "pose": {"x": 20, "y": 2, "z": 0, "yawDeg": 90}, "speedMps": 8,
+            "route": [{"x": 20, "y": 2, "z": 0}, {"x": 80, "y": 2, "z": 0}], "behaviors": [],
+        })
+        document["script"] = {
+            "schemaVersion": "aw-hil.scene-script/1", "template": "overtaking",
+            "stopLines": [], "events": [],
+            "evaluations": [{"id": "overtake", "metric": "overtaking-time", "actorId": "ego",
+                "targetId": "target", "comparison": "at-most", "threshold": 20, "required": True,
+                "overtaking": {"triggerDistanceM": 25, "earliestLaneChangeS": 2,
+                    "targetLane": {"roadId": "1", "laneId": -1}, "maxAccelerationMps2": 3,
+                    "completionGapM": 5}}],
+        }
+        fixture.document = document
+        fixture.freeze_scene()
+        plan = fixture.freeze()
+        plan["document"]["script"]["evaluations"][0]["threshold"] = 21
+        plan["documentSha256"] = canonical_sha256(plan["document"])
+        with self.assertRaisesRegex(ValueError, "scriptSha256"):
+            verify_plan(plan)
 
     def test_missing_server_approval_cannot_be_supplied_by_blueprint_or_client_config(self):
         fixture = self.fixture

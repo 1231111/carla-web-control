@@ -26,6 +26,11 @@
       "sourceSha256": "e2d52e789178a6bd460fdfac2ce1c1a8ba98fbe991e9ab85528fd4c2078cd915",
       "platformFile": "authoring_run_contract_v1.py",
       "publishedSha256": "207c364cf1370b710665c318da5a0c91ca980bf61905e8baa6aac28736071cbc"
+    },
+    "authoring_run_contract_v2.py": {
+      "sourceSha256": "038b803d030ee05898b78e0830bd0fd15797aff79d88de100b79f5b6395d4915",
+      "platformFile": "authoring_run_contract_v2.py",
+      "publishedSha256": "f081033f730a3c3ffa67c91182cffe5ff40a81299e796bd43b0424fd434d12b9"
     }
   },
   "runtimeFiles": {
@@ -44,6 +49,10 @@
     "authoring_run_contract.py": {
       "runtimeFile": "authoring_run_contract_v1.py",
       "publishedSha256": "207c364cf1370b710665c318da5a0c91ca980bf61905e8baa6aac28736071cbc"
+    },
+    "authoring_run_contract_v2.py": {
+      "runtimeFile": "authoring_run_contract_v2.py",
+      "publishedSha256": "f081033f730a3c3ffa67c91182cffe5ff40a81299e796bd43b0424fd434d12b9"
     }
   }
 }

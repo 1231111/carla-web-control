@@ -18,8 +18,10 @@ FILES = {
     "asset_frames.py": "actor_asset_frames.py",
     "road_material_binding.py": "authoring_road_material_binding.py",
     "authoring_run_contract.py": "authoring_run_contract_v1.py",
+    "authoring_run_contract_v2.py": "authoring_run_contract_v2.py",
 }
 BANNER = "# Published aw-hil.scene-document/1 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
+V2_BANNER = "# Published aw-hil.authoring-plan/2 contract. DO NOT EDIT; use tools/publish-contract.py.\n"
 
 
 def publish(check=False):
@@ -27,7 +29,10 @@ def publish(check=False):
     for source, target in FILES.items():
         raw = (MODULE / "api/app" / source).read_text(encoding="utf-8")
         body = raw.replace("from .schemas import ", "from .authoring_schema_v1 import ").replace("from .asset_frames import ", "from .actor_asset_frames import ")
-        published = (BANNER + body).encode("utf-8")
+        if source == "authoring_run_contract_v2.py":
+            body = body.replace("from .authoring_run_contract import ", "from .authoring_run_contract_v1 import ")
+        banner = V2_BANNER if source == "authoring_run_contract_v2.py" else BANNER
+        published = (banner + body).encode("utf-8")
         destination = ROOT / "services/platform-api/app" / target
         if check:
             if not destination.is_file() or destination.read_bytes() != published:
@@ -38,7 +43,7 @@ def publish(check=False):
                         "platformFile": target,
                         "publishedSha256": hashlib.sha256(published).hexdigest()}
     runtime_rows = {}
-    for source in ("schemas.py", "asset_frames.py", "road_material_binding.py", "authoring_run_contract.py"):
+    for source in ("schemas.py", "asset_frames.py", "road_material_binding.py", "authoring_run_contract.py", "authoring_run_contract_v2.py"):
         target = FILES[source]
         published = (ROOT / "services/platform-api/app" / target).read_bytes()
         destination = ROOT / "services/simulation-service/application/runtime" / target
