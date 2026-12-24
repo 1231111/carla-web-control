@@ -4,7 +4,7 @@
 
 ## 启动
 
-Windows 使用仓库根目录的 `start_all.bat`。独立启动管理服务可使用 `services/platform-api/run.sh`，默认端口 8000。通过 `AW_HIL_CARLA_GATEWAY_URL` 配置可访问的 8001 网关。启用 Run 执行时设置 `AW_HIL_ENABLE_GATEWAY_EXECUTION=1`，并从部署环境提供与网关一致的执行凭证。
+Windows 使用仓库根目录的 `start_all.bat`。独立启动管理服务可使用 `services/platform-api/run.sh`，默认端口 8000。平台登录和场景 SSO 要求 `AW_HIL_AUTH_REDIS_URL` 指向可用 Redis，并启用 `AW_HIL_REQUIRE_PLATFORM_SESSION=1`；Windows 根入口和 `run.sh` 默认设置，Docker Compose 提供带 AOF 的本机 Redis。Redis 不可达时登录和受保护 API fail-closed，不回退内存会话或默认 admin。首次登录复用既有用户编号及管理员签发的运行凭据；Redis 不保存原始凭据。通过 `AW_HIL_CARLA_GATEWAY_URL` 配置可访问的 8001 网关。启用 Run 执行时设置 `AW_HIL_ENABLE_GATEWAY_EXECUTION=1`，并从部署环境提供与网关一致的执行凭据。
 
 工作站的 `VITE_BACKEND_URL` 只指向平台。开发与预览使用 `vite.platform.config.ts`，工作站实时 HTTP 与 WebSocket 都由平台转发。前端不得携带运行时凭据。四车隔离开关、专属目录及共用运行时启动命令见[隔离部署手册](../../docs/cloud-fleet-deployment.md)。
 

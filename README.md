@@ -59,12 +59,15 @@ npm run preview -- --port 4173 --host
 ```bat
 start_all.bat
 start_all.bat --check
+start_all.bat --rebuild-scene-editor
 start_all.bat carla-only
 ```
 
-双击或指定 `carla` 会依次检查并补起 CARLA 引擎（2000）、执行网关（8001）、管理服务（8000）和 Vue 工作站（5173）。两条同源 API 路由通过后打开工作站。重复运行会复用健康服务。管理服务与工作站也可在引擎启动失败时单独启动，终端会显示失败项。空地图就绪后可在工作站创建自车。启动器不会创建 Run。
+双击或指定 `carla` 会依次检查并补起 Redis 登录存储（6379）、CARLA 引擎（2000）、执行网关（8001）、管理服务（8000）、Vue 工作站（5173）和独立场景编辑服务（8010）。Redis 默认由 `deploy/docker-compose.yml` 中的 `auth-redis` 容器提供，需要 Docker Desktop 正在运行；已有 Redis 可设 `AW_HIL_AUTH_REDIS_URL` 复用。Redis 健康检查失败时启动器停止在引擎之前，不退化为内存登录。场景模块仍使用自己的虚拟环境和进程；依赖缺失时按既有锁文件安装，前端构建缺失或输入变化时自动执行校验、类型检查和构建。两条同源 API 路由及场景页面和入口资源通过后打开工作站。重复运行会复用健康服务，已构建且源码未变时跳过重建。管理服务、工作站和场景编辑器也可在引擎启动失败时补起，终端会显示失败项。空地图就绪后可在工作站创建自车。启动器不会创建 Run。
 
-`--check` 只显示就绪情况和占用进程。`--no-browser` 跳过打开浏览器。`carla-only` 仅启动或复用引擎。
+`--check` 只显示就绪情况和占用进程，不安装或构建。`--rebuild-scene-editor` 强制重建场景前端；构建前备份旧 `web/dist` 到本机运行目录，失败保留错误与回退制品。构建完成后已打开的场景页面按 `Ctrl+F5` 刷新。该选项不能与 `--check` 或 `carla-only` 合用。`--no-browser` 跳过打开浏览器。`carla-only` 仅启动或复用引擎。
+
+主平台登录状态存 Redis，15 天固定有效期。登录接口返回 `token`，前端只将 token 保存在当前标签页 `sessionStorage`，业务 HTTP 请求统一发送 `Authorization: Bearer <token>`，不使用 Cookie 认证。验证接口 `POST /api/v1/auth/verify` 仅接收 `{token}`；业务接口没有有效 token 返回401，前端清除 token 并跳 `/login`。登录复用既有用户编号与管理员签发的运行凭据，不新建密码账号，原始凭据不进入浏览器存储。主平台到 `http://127.0.0.1:8010/compose` 通过限时、单次 SSO code 换取目标模块 token。构建前端不会自动重启已健康的场景进程；修改 Python 服务代码后，须确认该编辑器无在途操作，再停止原实例并重新启动。
 
 ### 画质档位（可配置）
 

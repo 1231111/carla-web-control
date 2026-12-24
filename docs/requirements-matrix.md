@@ -469,5 +469,11 @@
 
 | §78.23 | 用户批准的本机受保护admin凭据与编辑器登录 | 已签发、ACL/DPAPI核验、8000启用、8010浏览器登录及资产200通过 | [启用证据](../modules/scene-editor/docs/evidence/local-identity-enabled-2026-12-23.json)。现库0资产，不造场景/运行；CARLA世界及网关身份保持。 |
 
+| §78.24 | Windows start_all 编排独立场景服务、按需及强制前端重建、只读检查 | Windows 123项测试、真实类型/构建与重复启动复用通过 | [维护报告](verification/start-all-scene-editor-2026-12-23.md)。不改产品API/权限；现场验证误切后已恢复0.9.16，原引擎会话发生重建；当前用户登录与生产门禁未由本次验证。 |
+
+| §78.25 | 平台首屏登录、Redis token 校验、15天固定会话、场景编辑 SSO | 平台相关66、场景编辑API22、Web714、认证前端51、Windows130通过；主站构建/类型通过 | [验证报告](verification/redis-platform-sso-2026-12-23.md)。当前无Redis listener、Docker daemon不可用、8000仍旧版、当前本机凭据未配置；没有现场登录/SSO验证。另列主站1项旧LidarScene SHA基线失败。 |
+
+| §78.27 / V1.2.74 | 全页面同源业务 HTTP Bearer、下载/模型/纹理、内部入口复用身份；按改动选择测试类 | 127项定向测试通过；两套前端类型/构建，现场静态入口另核对 | [文件与测试映射](verification/http-token-page-coverage-2026-12-23.md)。用户 Chrome 登录点击链未实测，不代替生产验收。 |
+
 
 | §78.24 / V1.2.71 | 建模候选制作、冻结审核、唯一资产登记、场景/任务精确冻结、独立交付 | 参数化建模资产链实证通过；GUI完整人工操作未验；CARLA blocked | 模块API1187/前端739/运行时36及15子断言；真实三类平台/GLB/ZIP读回、场景3/3重开、v2不改旧task、Run409；平台77/110子断言另2旧夹具失败，独立125静态/27HTTP及实际8010通过；[交付报告](../modules/scene-editor/docs/modeling-production-delivery-2026-12-23.md)。productionAccepted=false。 |

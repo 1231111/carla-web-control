@@ -80,7 +80,7 @@ class OneClickTests(unittest.TestCase):
         self.home = self.directory / "CARLA"
         self.key = "local-test-key" * 3
         self.mock(app.runtime, "execution_key", return_value=self.key)
-        ports = {"gateway": 8001, "management": 8000, "workstation": 5173, "carla": 2000}
+        ports = {"gateway": 8001, "management": 8000, "workstation": 5173, "scene-editor": 8010, "carla": 2000}
         self.mock(app.runtime, "port_owners", side_effect=lambda port: self.running.get(port, set()))
         def spawn(name, args, cwd, env, log_dir):
             self.launched.append((name, env))
@@ -104,23 +104,27 @@ class OneClickTests(unittest.TestCase):
         self.mock(app, "gateway_session", return_value=None)
         self.mock(app.gateway, "choose_manifest", return_value=None)
         self.mock(app.platform, "prepare_management")
+        self.mock(app.auth_redis, "ensure")
+        self.mock(app.auth_redis, "ready", return_value=True)
         self.mock(app.platform, "prepare_frontend")
+        self.editor_prepare = self.mock(app.scene_editor, "prepare")
+        self.mock(app.scene_editor, "ready", side_effect=lambda **kw: self.running.get(8010) == {8010})
         self.mock(app.shutil, "which", return_value=r"C:\Program Files\nodejs\node.exe")
         self.mock(app.platform, "management_ready", side_effect=lambda **kw: self.running.get(8000) == {8000})
         self.mock(app.platform, "frontend_ready", side_effect=lambda: self.running.get(5173) == {5173})
-        self.routes = self.mock(app.platform, "route_problem", return_value=None)
+        self.routes = self.mock(app.platform, "startup_route_problem", return_value=None)
         self.browser = self.mock(app.webbrowser, "open")
 
     def mock(self, obj, name, **kwargs):
         return self.stack.enter_context(patch.object(obj, name, **kwargs))
 
-    def start(self, mode="carla"):
-        app.start(mode, self.python, self.home, self.directory, True)
+    def start(self, mode="carla", **options):
+        app.start(mode, self.python, self.home, self.directory, True, **options)
 
     def test_cold_start_then_double_click_adds_no_process(self):
         self.start()
         self.start()
-        self.assertEqual([name for name, env in self.launched], ["carla", "gateway", "management", "workstation"])
+        self.assertEqual([name for name, env in self.launched], ["carla", "gateway", "management", "workstation", "scene-editor"])
         envs = dict(self.launched)
         self.assertEqual(envs["gateway"]["AW_HIL_CARLA_EXECUTION_KEY"], envs["management"]["AW_HIL_CARLA_EXECUTION_KEY"])
         self.assertEqual(envs["management"]["AW_HIL_CARLA_GATEWAY_URL"], app.platform.GATEWAY)
@@ -133,6 +137,30 @@ class OneClickTests(unittest.TestCase):
     def test_carla_only_does_not_start_management_or_browser(self):
         self.start("carla-only")
         self.assertEqual([name for name, _ in self.launched], ["carla"])
+        self.browser.assert_not_called()
+        self.editor_prepare.assert_not_called()
+        app.auth_redis.ensure.assert_not_called()
+
+    def test_editor_rebuild_is_explicit_even_when_process_is_already_healthy(self):
+        self.start()
+        self.editor_prepare.reset_mock()
+        self.start(rebuild_scene_editor=True)
+        self.editor_prepare.assert_called_once_with(app.ROOT, self.python, self.directory, rebuild=True)
+        self.assertEqual(sum(name == "scene-editor" for name, _ in self.launched), 1)
+
+    def test_editor_build_failure_does_not_claim_ready_or_open_browser(self):
+        self.editor_prepare.side_effect = RuntimeError("frontend build failed")
+        with self.assertRaisesRegex(RuntimeError, "Scene editor: frontend build failed"):
+            self.start()
+        self.browser.assert_not_called()
+        self.assertNotIn(8010, self.running)
+        self.assertIn(5173, self.running)
+
+    def test_editor_foreign_listener_is_retained_and_not_reported_as_ready(self):
+        self.running[8010] = {1234}
+        with self.assertRaisesRegex(RuntimeError, "scene-editor: port 8010 is occupied"):
+            self.start()
+        self.assertEqual(self.running[8010], {1234})
         self.browser.assert_not_called()
 
     def test_foreign_listener_never_stopped_and_no_false_browser_success(self):
@@ -165,11 +193,11 @@ class OneClickTests(unittest.TestCase):
             del self.running[8001], self.running[8000]
         self.mock(app.runtime, "stop_gateway", side_effect=stop)
         self.start()
-        self.assertEqual([name for name, _ in self.launched], ["gateway", "management", "workstation"])
+        self.assertEqual([name for name, _ in self.launched], ["gateway", "management", "workstation", "scene-editor"])
         self.assertEqual(dict(self.launched)["gateway"]["AISTAR_RESUME_SESSION_FILE"], str(manifest))
 
     def test_engine_recovery_waits_for_current_world_without_replacing_gateway(self):
-        self.running.update({8001: {8001}, 8000: {8000}, 5173: {5173}})
+        self.running.update({8001: {8001}, 8000: {8000}, 5173: {5173}, 8010: {8010}})
         stale = {**self.session, "source": {**self.session["source"], "worldId": "41"}}
         self.mock(app, "gateway_session", side_effect=[stale, stale, stale, stale, self.session])
         self.mock(app.gateway, "gateway_ready", return_value=True)
@@ -188,7 +216,7 @@ class OneClickTests(unittest.TestCase):
         self.start()
         self.assertEqual([name for name, _ in self.launched], ["carla"])
         migrated.assert_not_called()
-        self.routes.assert_called_once_with("carla", self.session["gatewayId"], require_ego=True, expected_world="42")
+        self.routes.assert_called_once_with("carla")
 
     def test_existing_execution_gateway_with_wrong_key_is_never_replaced(self):
         self.running.update({2000: {2000}, 8001: {8001}})
@@ -203,7 +231,7 @@ class OneClickTests(unittest.TestCase):
         self.assertEqual(self.running[8001], {8001})
 
     def test_reconnection_wait_does_not_accept_a_different_gateway_instance(self):
-        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})
+        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}, 8010: {8010}})
         replacement = {**self.session, "gatewayId": "replacement-gateway"}
         self.mock(app, "gateway_session", return_value=self.session)
         self.mock(app.gateway, "gateway_ready", return_value=True)
@@ -224,7 +252,7 @@ class OneClickTests(unittest.TestCase):
         stop.assert_not_called()
 
     def test_final_proxy_check_rejects_old_world_after_native_replacement(self):
-        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})
+        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}, 8010: {8010}})
         native_world = self.mock(app.gateway, "engine_world_id", side_effect=["42", "43"])
 
         def expire(name, probe, *args):
@@ -243,6 +271,8 @@ class OneClickTests(unittest.TestCase):
         self.mock(app.gateway, "engine_world_id", side_effect=ImportError("missing carla"))
         self.assertEqual(app.check("carla", self.directory), 1)
         app.authenticated_session.assert_not_called()
+        self.editor_prepare.assert_not_called()
+        app.scene_editor.ready.assert_called_once()
 
     def test_reconnect_exited_gateway_requires_idle_and_stable_world(self):
         for idle, world, allowed in [(False, "42", False), (True, "43", False), (True, "42", True)]:
@@ -271,7 +301,7 @@ class OneClickTests(unittest.TestCase):
             del self.running[8001]
         self.mock(app, "stop_previous", side_effect=replace)
         self.start()
-        self.assertEqual([name for name, _ in self.launched], ["gateway", "management", "workstation"])
+        self.assertEqual([name for name, _ in self.launched], ["gateway", "management", "workstation", "scene-editor"])
 
     def test_spectator_requires_explicit_model_or_known_history(self):
         self.running[2000] = {2000}
@@ -329,7 +359,7 @@ class OneClickTests(unittest.TestCase):
                 self.assertEqual(result, self.session)
                 app.ready_vehicle(result, self.directory, self.key, family, None, None)
                 restore.assert_called_once_with(empty, self.key, "vehicle.tesla.model3", self.directory)
-                self.routes.assert_called_with("carla", self.session["gatewayId"], require_ego=True, expected_world="42")
+                self.routes.assert_called_with("carla")
 
     def test_auto_restore_only_skips_verified_prewrite_block_not_uncertain_write_or_explicit_failure(self):
         empty = {**self.session, "connected": False, "source": {**self.session["source"], "egoId": None}}
@@ -346,7 +376,8 @@ class OneClickTests(unittest.TestCase):
     def test_spectator_and_restore_cli_are_exclusive_and_never_write_on_check(self):
         self.mock(app, "start")
         self.mock(app, "check")
-        for flags in (["--spectator", "--restore-ego"], ["--spectator", "--check"], ["carla-only", "--spectator"]):
+        for flags in (["--spectator", "--restore-ego"], ["--spectator", "--check"], ["carla-only", "--spectator"],
+                      ["--rebuild-scene-editor", "--check"], ["carla-only", "--rebuild-scene-editor"]):
             with self.subTest(flags=flags), patch.object(app.sys, "argv", ["start_all.py", *flags]), self.assertRaises(SystemExit):
                 app.main()
         app.start.assert_not_called()
@@ -367,7 +398,7 @@ class OneClickTests(unittest.TestCase):
         app.verify_vehicle.assert_called_once_with(self.session, None)
 
     def test_transient_execution_status_error_does_not_cancel_reconnection(self):
-        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}})
+        self.running.update({2000: {2000}, 8001: {8001}, 8000: {8000}, 5173: {5173}, 8010: {8010}})
         self.mock(app, "gateway_session", return_value=self.session)
         self.mock(app.gateway, "gateway_ready", return_value=True)
         self.mock(app, "authenticated_session", side_effect=[None, self.session])

@@ -7,7 +7,7 @@ import type { ComposerState } from './sceneComposer'
 
 const calls = vi.hoisted(() => ({ versions: vi.fn(), publish: vi.fn(), prepare: vi.fn(), save: vi.fn(), load: vi.fn(),
   leave: [] as Array<(to: { fullPath: string }) => Promise<boolean>>, update: [] as Array<(to: { fullPath: string }, from: { fullPath: string }) => Promise<boolean>> }))
-vi.mock('vue-router', () => ({ onBeforeRouteLeave: (hook: typeof calls.leave[number]) => calls.leave.push(hook), onBeforeRouteUpdate: (hook: typeof calls.update[number]) => calls.update.push(hook) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), onBeforeRouteLeave: (hook: typeof calls.leave[number]) => calls.leave.push(hook), onBeforeRouteUpdate: (hook: typeof calls.update[number]) => calls.update.push(hook) }))
 vi.mock('./SceneViewport.vue', () => ({ default: { render: () => null, methods: { fit() {}, cancel() {}, focus() {} } } }))
 vi.mock('./sceneDocumentApi', async original => ({ ...await original<typeof import('./sceneDocumentApi')>(),
   listComposerVersions: calls.versions, publishComposerDocument: calls.publish, saveComposerDocument: calls.save, loadComposerDocument: calls.load }))

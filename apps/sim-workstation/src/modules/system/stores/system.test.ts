@@ -47,12 +47,12 @@ describe('useSystemStore', () => {
     expect(store.auditTotal).toBe(1)
   })
 
-  it('setActor：切换身份时调 setApiActor（请求头 X-AW-User），切回默认传 null', () => {
+  it('bindSessionActor：同步通过平台会话核验的身份，不提供用户选择语义', () => {
     const store = useSystemStore()
-    store.setActor('user-1')
+    store.bindSessionActor('user-1')
     expect(store.actorId).toBe('user-1')
     expect(setApiActor).toHaveBeenCalledWith('user-1')
-    store.setActor(null)
+    store.bindSessionActor(null)
     expect(store.actorId).toBeNull()
     expect(setApiActor).toHaveBeenCalledWith(null)
   })

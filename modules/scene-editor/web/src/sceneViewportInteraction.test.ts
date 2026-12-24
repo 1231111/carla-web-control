@@ -44,6 +44,7 @@ vi.mock('three/addons/controls/OrbitControls.js', () => ({ OrbitControls: class 
   update() {}
   dispose() {}
 } }))
+vi.mock('./editorTexture', () => ({ loadEditorTexture: () => new T.Texture() }))
 vi.mock('./sceneAssetCache', async original => {
   const module = await original<typeof import('./sceneAssetCache')>()
   return { ...module, createSceneAssetCache: () => new module.SceneAssetCache({

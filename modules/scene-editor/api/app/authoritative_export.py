@@ -66,6 +66,8 @@ def identity_headers(request: Request):
     headers = {"X-AW-User": users[0], "Accept-Encoding": "identity"}
     if auth:
         headers["Authorization"] = auth[0]
+    if request.headers.get('x-aw-service-client'):
+        headers['X-AW-Service-Client'] = request.headers['x-aw-service-client']
     return headers
 
 

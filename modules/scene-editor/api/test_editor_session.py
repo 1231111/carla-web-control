@@ -1,4 +1,4 @@
-"""Session boundary tests with a fixed HTTP transport, no listeners or real users."""
+"""Header-token scene SSO boundary tests with an isolated mocked platform."""
 import json
 
 import httpx
@@ -6,29 +6,57 @@ import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
 
-from app.editor_session import (BASE, COOKIE, CONTRACT, EditorSessions, EditorSessionMiddleware, MAX_SESSIONS, TTL)
+from app.editor_session import BASE, CLIENT, SSO, TTL, EditorSessions, EditorSessionMiddleware
 
 ORIGIN = 'http://127.0.0.1:8010'
-TOKEN = 'a' * 43
+CREDENTIAL = 'a' * 43
+SESSION_TOKEN = 'b' * 43
+SSO_CODE = 'c' * 43
 ASSETS = '/api/v1/scene-editor/assets'
 
 
-def setup(*, role='operator', clock=None, changed=None, public_origin=''):
-    calls = []
+def setup(*, role='operator', changed=None, public_origin=''):
+    calls, revoked = [], set()
+    def response(data=None, status=200):
+        return httpx.Response(status, json={'code': 0, 'data': data or {}})
     def handler(request):
         calls.append(request)
         if changed:
             result = changed(request)
             if result is not None:
                 return result
-        if request.url.path.endswith('/identity/verify'):
-            if request.headers.get('authorization') != 'Bearer ' + TOKEN or request.headers.get('x-aw-user') != 'fixture':
-                return httpx.Response(401, json={'detail': 'invalid'})
-            return httpx.Response(200, json={'code': 0, 'contract': CONTRACT, 'data': {
-                'userId': 'fixture', 'name': '测试用户', 'role': role}})
-        return httpx.Response(200, json={'code': 0, 'contract': 'aw-hil.actor-assets/1', 'data': {'assets': [], 'total': 0}})
-    options = {'clock': clock} if clock else {}
-    authority = EditorSessions('http://127.0.0.1:8000', 1, lambda: httpx.MockTransport(handler), public_origin=public_origin, **options)
+        body = json.loads(request.content) if request.content else {}
+        auth = request.headers.get('authorization')
+        if request.url.path.endswith('/auth/sso-login'):
+            if body != {'client': CLIENT, 'userId': 'fixture', 'credential': CREDENTIAL}:
+                return httpx.Response(401, json={'reason': 'identity-invalid'})
+            return response({'token': SESSION_TOKEN,
+                'user': {'id': 'fixture', 'name': '测试用户', 'role': role},
+                'expiresInSeconds': TTL})
+        if request.url.path.endswith('/auth/sso-redeem'):
+            if body != {'client': CLIENT, 'code': SSO_CODE}:
+                return httpx.Response(401, json={'reason': 'sso-code-invalid'})
+            return response({'token': SESSION_TOKEN,
+                'user': {'id': 'fixture', 'name': '测试用户', 'role': role},
+                'expiresInSeconds': TTL})
+        if request.url.path.endswith('/auth/session/resolve'):
+            if (request.method != 'GET' or auth != 'Bearer ' + SESSION_TOKEN or SESSION_TOKEN in revoked
+                    or request.headers.get('x-aw-service-client') != CLIENT):
+                return httpx.Response(401, json={'reason': 'session-expired'})
+            expected = request.headers.get('x-aw-user')
+            if expected is not None and expected != 'fixture':
+                return httpx.Response(401, json={'reason': 'session-identity-mismatch'})
+            return response({'authenticated': True,
+                'user': {'id': 'fixture', 'name': '测试用户', 'role': role},
+                'expiresInSeconds': TTL})
+        if request.url.path.endswith('/auth/sso-revoke'):
+            if auth != 'Bearer ' + SESSION_TOKEN or body != {'client': CLIENT}:
+                return httpx.Response(401, json={'reason': 'session-expired'})
+            revoked.add(SESSION_TOKEN)
+            return response({'revoked': True})
+        return httpx.Response(404, json={'detail': 'not found'})
+    authority = EditorSessions('http://127.0.0.1:8000', 1,
+        lambda: httpx.MockTransport(handler), public_origin=public_origin)
     app = FastAPI()
     app.add_middleware(EditorSessionMiddleware, authority=authority)
     app.include_router(authority.router())
@@ -36,181 +64,160 @@ def setup(*, role='operator', clock=None, changed=None, public_origin=''):
     @app.api_route('/api/v1/scene-export/esmini', methods=['GET', 'POST'])
     @app.api_route('/api/v1/scene-import/validate', methods=['GET', 'POST'])
     async def assets(request: Request):
-        return {'user': request.headers.get('x-aw-user'), 'hasProof': request.headers.get('authorization') == 'Bearer ' + TOKEN}
-    return TestClient(app, base_url=ORIGIN, headers={'X-AW-Scene-User': 'fixture'}), authority, calls
+        return {'user': request.headers.get('x-aw-user'),
+                'hasToken': request.headers.get('authorization') == 'Bearer ' + SESSION_TOKEN,
+                'client': request.headers.get('x-aw-service-client')}
+    return TestClient(app, base_url=ORIGIN), authority, calls, revoked
 
 
-@pytest.mark.parametrize('path', ['/api/v1/scene-export/esmini', '/api/v1/scene-import/validate'])
-def test_import_export_cookie_identity_and_permissions_share_the_editor_boundary(path):
-    client, _, _ = setup(role='viewer')
+def login(client, *, user='fixture', credential=CREDENTIAL, origin=ORIGIN):
+    return client.post(BASE, headers={'Origin': origin}, json={'userId': user, 'credential': credential})
+
+
+def headers(*, token=SESSION_TOKEN, user='fixture', write=False):
+    result = {'Authorization': 'Bearer ' + token, 'X-AW-Scene-User': user}
+    if write:
+        result['Origin'] = ORIGIN
+    return result
+
+
+def test_login_returns_token_without_cookie_and_each_request_must_send_header():
+    client, authority, calls, revoked = setup()
     with client:
-        assert login(client).status_code == 200
-        assert client.get(path).json() == {'user': 'fixture', 'hasProof': True}
-        assert client.post(path, headers={'Origin': ORIGIN}).status_code == 403
-        assert client.get(path, headers={'X-AW-Scene-User': 'other'}).status_code == 409
-        client.cookies.clear()
-        assert client.post(path, headers={'Origin': ORIGIN}).status_code == 401
-
-
-def login(client, user='fixture', token=TOKEN, origin=ORIGIN):
-    return client.post(BASE, headers={'Origin': origin}, json={'userId': user, 'credential': token})
-
-
-def test_explicit_login_injects_identity_and_logout_revokes_cookie():
-    client, authority, calls = setup()
-    with client:
-        assert client.get(BASE).json()['data'] == {'authenticated': False}
+        assert client.get(BASE).status_code == 401
         assert client.get(ASSETS).status_code == 401
         result = login(client)
         assert result.status_code == 200, result.text
-        cookie = result.headers['set-cookie'].lower()
-        assert 'httponly' in cookie and 'samesite=strict' in cookie and 'path=/api/v1' in cookie and 'max-age=900' in cookie
-        assert TOKEN not in cookie and TOKEN not in result.text
-        assert client.get(ASSETS).json() == {'user': 'fixture', 'hasProof': True}
-        assert client.post(ASSETS, headers={'Origin': ORIGIN}).status_code == 200
-        assert client.delete(ASSETS, headers={'Origin': ORIGIN}).status_code == 403
-        assert client.get(BASE).json()['data']['userId'] == 'fixture'
-        assert client.delete(BASE, headers={'Origin': ORIGIN}).status_code == 200
-        assert authority.sessions == {}
-        assert client.get(BASE).json()['data']['authenticated'] is False
-    assert all(request.url.host == '127.0.0.1' for request in calls)
-    assert TOKEN not in repr(authority.sessions)
+        assert result.json()['data']['token'] == SESSION_TOKEN
+        assert result.json()['data']['expiresInSeconds'] == TTL
+        assert 'set-cookie' not in result.headers and CREDENTIAL not in result.text
+        assert client.get(ASSETS).status_code == 401
+        assert client.get(ASSETS, headers=headers()).json() == {'user': 'fixture', 'hasToken': True, 'client': CLIENT}
+        assert client.post(ASSETS, headers=headers(write=True)).status_code == 200
+        assert client.get(BASE, headers={'Authorization': 'Bearer ' + SESSION_TOKEN}).json()['data']['userId'] == 'fixture'
+        assert client.delete(BASE, headers=headers(write=True)).status_code == 200
+        assert SESSION_TOKEN in revoked
+        assert client.get(ASSETS, headers=headers()).status_code == 401
+    assert all(item.url.host == '127.0.0.1' for item in calls)
+    assert not hasattr(authority, 'sessions') and not hasattr(authority, 'attempts')
 
 
-@pytest.mark.parametrize('headers', [
-    {}, {'Origin': 'http://attacker.invalid'}, {'Origin': 'null'},
-    [('Origin', ORIGIN), ('Origin', ORIGIN)],
-    {'Origin': ORIGIN, 'Sec-Fetch-Site': 'cross-site'},
-    {'Origin': ORIGIN, 'X-AW-User': 'admin'},
-    {'Origin': ORIGIN, 'Authorization': 'Bearer ' + TOKEN},
-])
-def test_login_rejects_wrong_source_or_mixed_headers_without_verifying(headers):
-    client, authority, calls = setup()
+@pytest.mark.parametrize('path', [ASSETS, '/api/v1/scene-export/esmini', '/api/v1/scene-import/validate'])
+def test_every_business_api_rejects_missing_bad_duplicate_and_cookie_tokens(path):
+    client, _, _, _ = setup()
     with client:
-        result = client.post(BASE, headers=headers, json={'userId': 'fixture', 'credential': TOKEN})
-    assert result.status_code in (401, 403)
-    assert not authority.sessions and not calls and TOKEN not in result.text
+        assert client.get(path).status_code == 401
+        assert client.get(path, headers={'Cookie': 'aw_scene_session=' + SESSION_TOKEN}).status_code == 401
+        assert client.get(path, headers=headers(token='bad')).status_code == 401
+        assert client.get(path, headers=[('Authorization', 'Bearer ' + SESSION_TOKEN),
+            ('Authorization', 'Bearer ' + SESSION_TOKEN), ('X-AW-Scene-User', 'fixture')]).status_code == 401
+        assert client.get(path, headers=headers()).status_code == 200
 
 
-def test_cookie_requests_reverify_and_revoke_on_permission_change():
+def test_sso_code_is_exchanged_server_side_and_returns_only_child_token():
+    client, _, calls, _ = setup()
+    with client:
+        result = client.post(SSO, headers={'Origin': ORIGIN}, json={'code': SSO_CODE})
+        assert result.status_code == 200
+        data = result.json()['data']
+        assert data['token'] == SESSION_TOKEN and data['mode'] == 'sso'
+        assert SSO_CODE not in result.text and CREDENTIAL not in result.text
+        assert 'set-cookie' not in result.headers
+        exchange = next(item for item in calls if item.url.path.endswith('/auth/sso-redeem'))
+        assert json.loads(exchange.content) == {'client': CLIENT, 'code': SSO_CODE}
+        assert not exchange.headers.get('cookie')
+
+
+@pytest.mark.parametrize('request_headers', [{}, {'Origin': 'http://attacker.invalid'}, {'Origin': 'null'},
+    [('Origin', ORIGIN), ('Origin', ORIGIN)], {'Origin': ORIGIN, 'Sec-Fetch-Site': 'cross-site'},
+    {'Origin': ORIGIN, 'Authorization': 'Bearer ' + SESSION_TOKEN}])
+def test_login_rejects_bad_source_or_mixed_existing_tokens_without_upstream(request_headers):
+    client, _, calls, _ = setup()
+    with client:
+        result = client.post(BASE, headers=request_headers, json={'userId': 'fixture', 'credential': CREDENTIAL})
+    assert result.status_code in (401, 403) and calls == []
+    assert CREDENTIAL not in result.text
+
+
+def test_sso_rejects_bad_code_or_origin_before_upstream():
+    client, _, calls, _ = setup()
+    with client:
+        assert client.post(SSO, json={'code': SSO_CODE}).status_code == 403
+        assert client.post(SSO, headers={'Origin': ORIGIN}, json={'code': 'bad'}).status_code == 400
+    assert calls == []
+
+
+def test_redis_revalidation_and_revocation_happen_for_every_request():
     state = {'deny': False}
     def changed(request):
-        if state['deny']:
-            return httpx.Response(401, json={'detail': TOKEN})
-    client, authority, calls = setup(changed=changed)
+        if state['deny'] and request.url.path.endswith('/auth/session/resolve'):
+            return httpx.Response(401, json={'detail': SESSION_TOKEN})
+    client, _, calls, _ = setup(changed=changed)
     with client:
-        assert login(client).status_code == 200
-        assert client.get(ASSETS).status_code == 200
-        assert len(calls) == 2
+        assert client.get(ASSETS, headers=headers()).status_code == 200
+        assert client.get(ASSETS, headers=headers()).status_code == 200
+        assert sum(item.url.path.endswith('/auth/session/resolve') for item in calls) == 2
         state['deny'] = True
-        result = client.get(ASSETS)
-        assert result.status_code == 401 and TOKEN not in result.text
-        assert not authority.sessions
+        denied = client.get(ASSETS, headers=headers())
+        assert denied.status_code == 401 and SESSION_TOKEN not in denied.text
 
 
-def test_viewer_reads_but_never_writes_and_bad_source_cannot_use_cookie():
-    client, _, _ = setup(role='viewer')
+def test_viewer_read_only_and_user_binding_cannot_be_forged():
+    client, _, _, _ = setup(role='viewer')
     with client:
-        assert login(client).status_code == 200
-        assert client.get(ASSETS).status_code == 200
-        assert client.post(ASSETS, headers={'Origin': ORIGIN}).status_code == 403
-        assert client.post(ASSETS).status_code == 403
-        assert client.get(ASSETS, headers={'Origin': 'https://attacker.invalid'}).status_code == 403
-        assert client.get(ASSETS, headers={'X-AW-User': 'admin'}).status_code == 401
-        cookie = client.cookies.get(COOKIE)
-        client.cookies.clear()
-        assert client.get(ASSETS, headers={'Cookie': f'{COOKIE}={cookie}; {COOKIE}={cookie}'}).status_code == 401
+        assert client.get(ASSETS, headers=headers()).status_code == 200
+        assert client.post(ASSETS, headers=headers(write=True)).status_code == 403
+        assert client.get(ASSETS, headers=headers(user='other')).status_code == 401
+        assert client.get(ASSETS, headers={'Authorization': 'Bearer ' + SESSION_TOKEN}).status_code == 401
+        assert client.post(ASSETS, headers=headers()).status_code == 403
+        wrong_origin = {**headers(), 'Origin': 'https://attacker.invalid'}
+        assert client.get(ASSETS, headers=wrong_origin).status_code == 403
 
 
-def test_expiry_and_restart_fail_closed_without_losing_trusted_proxy_mode():
-    clock = [10]
-    client, authority, calls = setup(clock=lambda: clock[0])
+@pytest.mark.parametrize('status,reason', [(401, 'identity-invalid'), (503, 'identity-store-unavailable'),
+    (404, 'identity-route-unavailable'), (302, 'identity-upstream-invalid')])
+def test_platform_errors_never_expose_tokens_or_credentials(status, reason):
+    client, _, _, _ = setup(changed=lambda _: httpx.Response(status, json={'detail': CREDENTIAL}))
     with client:
-        assert login(client).status_code == 200
-        clock[0] += TTL + 1
-        assert client.get(ASSETS).status_code == 401
-        assert not authority.sessions
-        client.cookies.clear()
-        result = client.get(BASE, headers={'X-AW-User': 'fixture'})
-        assert result.status_code == 200 and result.json()['data']['mode'] == 'trusted-proxy'
-        assert client.get(ASSETS, headers={'X-AW-User': 'fixture'}).json()['user'] == 'fixture'
-        assert login(client).status_code == 200
-        authority.sessions.clear()
-        assert client.get(ASSETS).status_code == 401
+        denied = login(client)
+        assert denied.json()['reason'] == reason
+        assert CREDENTIAL not in denied.text and SESSION_TOKEN not in denied.text
 
 
-@pytest.mark.parametrize('status,reason', [(401,'identity-invalid'), (503,'identity-policy-unavailable'), (404,'identity-route-unavailable'), (302,'identity-upstream-invalid')])
-def test_platform_errors_are_bounded_and_never_expose_proof(status, reason):
-    client, authority, _ = setup(changed=lambda _: httpx.Response(status, json={'detail': TOKEN}))
+def test_duplicate_json_and_insecure_remote_platform_are_rejected():
+    client, authority, calls, _ = setup()
     with client:
-        result = login(client)
-        assert result.json()['reason'] == reason
-        assert TOKEN not in result.text and not authority.sessions
-
-
-def test_request_json_duplicates_rate_limit_and_session_capacity():
-    client, authority, _ = setup()
-    with client:
-        result = client.post(BASE, headers={'Origin': ORIGIN, 'Content-Type': 'application/json'},
-            content=json.dumps({'credential': TOKEN})[:-1] + ',"userId":"fixture","userId":"fixture"}')
-        assert result.status_code == 400
-        for _ in range(9):
-            assert login(client, token='b'*43).status_code == 401
-        assert login(client).status_code == 429
-        authority.attempts.clear()
-        from app.editor_session import Session
-        for index in range(MAX_SESSIONS):
-            authority.sessions[str(index)] = Session('fixture', TOKEN, authority.clock() + TTL)
-        assert login(client).json()['reason'] == 'session-capacity'
-
-
-def test_https_public_origin_sets_secure_cookie_and_http_remote_platform_cannot_receive_proof():
-    client, authority, calls = setup(public_origin='https://editor.example')
-    with client:
-        result = login(client, origin='https://editor.example')
-        assert result.status_code == 200 and 'Secure' in result.headers['set-cookie']
+        duplicate = '{"userId":"fixture","userId":"fixture","credential":"' + CREDENTIAL + '"}'
+        assert client.post(BASE, headers={'Origin': ORIGIN, 'Content-Type': 'application/json'}, content=duplicate).status_code == 400
         authority.platform_url = 'http://platform.example'
         calls.clear()
-        assert login(client, origin='https://editor.example').json()['reason'] == 'identity-transport-insecure'
+        assert login(client).json()['reason'] == 'identity-transport-insecure'
         assert calls == []
 
 
-def test_shared_cookie_user_change_never_rebinds_another_tabs_draft():
-    def changed(request):
-        if request.headers.get('x-aw-user') == 'other':
-            assert request.headers.get('authorization') == 'Bearer ' + 'b' * 43
-            return httpx.Response(200, json={'code': 0, 'contract': CONTRACT, 'data': {
-                'userId': 'other', 'name': '另一用户', 'role': 'operator'}})
-    client, authority, _ = setup(changed=changed)
-    with client:
-        assert login(client).status_code == 200
-        first_cookie = client.cookies.get(COOKIE)
-        # A second tab replaces the shared cookie with a different valid user.
-        assert login(client, user='other', token='b' * 43).status_code == 200
-        assert client.cookies.get(COOKIE) != first_cookie
-        for method in ('GET', 'POST'):
-            result = client.request(method, ASSETS, headers={'Origin': ORIGIN})
-            assert result.status_code == 409
-            assert result.json()['reason'] == 'identity-changed'
-            assert result.json()['outcomeUnknown'] is False
-            assert 'a' * 43 not in result.text and 'b' * 43 not in result.text
-        # A newly mounted tab can assert its own verified user.
-        assert client.get(ASSETS, headers={'X-AW-Scene-User': 'other'}).json()['user'] == 'other'
-        client.headers.pop('X-AW-Scene-User')
-        assert client.get(ASSETS).status_code == 409
-        duplicate = client.post(ASSETS, headers=[('Origin', ORIGIN), ('X-AW-Scene-User', 'other'), ('X-AW-Scene-User', 'other')])
-        assert duplicate.status_code == 409 and duplicate.json()['outcomeUnknown'] is False
-
-
-def test_another_tab_logout_cannot_fall_back_to_anonymous_legacy_proxy():
-    client, _, calls = setup()
-    with client:
-        assert login(client).status_code == 200
-        client.cookies.clear()  # browser-wide logout in another tab
-        calls.clear()
-        for method in ('GET', 'POST'):
-            result = client.request(method, ASSETS, headers={'Origin': ORIGIN})
-            assert result.status_code == 401 and result.json()['outcomeUnknown'] is False
-        assert calls == []
-        # An existing trusted proxy still supplies its separately verified identity.
-        assert client.get(ASSETS, headers={'X-AW-User': 'fixture'}).json()['user'] == 'fixture'
+def test_actual_editor_proxy_forwards_header_token_and_service_audience_for_scenarios_and_assets():
+    from app import main
+    calls = []
+    def handler(request):
+        calls.append(request)
+        assert request.headers.get('authorization') == 'Bearer ' + SESSION_TOKEN
+        assert request.headers.get('x-aw-service-client') == CLIENT
+        if request.url.path.endswith('/auth/session/resolve'):
+            return httpx.Response(200, json={'code': 0, 'data': {'authenticated': True,
+                'user': {'id': 'fixture', 'name': '测试用户', 'role': 'operator'}, 'expiresInSeconds': TTL}})
+        assert request.headers.get('x-aw-user') == 'fixture'
+        if request.url.path == '/api/v1/scenarios':
+            return httpx.Response(200, json={'code': 0, 'data': {'scenarios': []}})
+        if request.url.path == '/api/v1/resources/actor-assets':
+            return httpx.Response(200, json={'code': 0, 'contract': 'aw-hil.actor-assets/1',
+                'data': {'assets': [], 'total': 0}})
+        return httpx.Response(404, json={'detail': 'not found'})
+    main.set_transport(httpx.MockTransport(handler))
+    try:
+        with TestClient(main.app, base_url=ORIGIN) as client:
+            assert client.get('/api/v1/scenarios', headers=headers()).status_code == 200
+            assert client.get('/api/v1/scene-editor/assets', headers=headers()).status_code == 200
+        assert {request.url.path for request in calls} >= {
+            '/api/v1/scenarios', '/api/v1/resources/actor-assets', '/api/v1/auth/session/resolve'}
+    finally:
+        main.set_transport(None)

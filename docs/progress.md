@@ -2032,6 +2032,33 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 
 启用前确认平台idle、run/runRecord空和无管理连接。初次重载误用无uvicorn依赖的基础Python，随后立即改为项目.venv312恢复。8000已重载并健康，8010真实浏览器admin登录及资产读取通过（当前资产0，不创建假资产/场景）；CARLA世界、自车、相机、gatewayId保持一致，8001/2000未重启。身份/平台15项、启动器27项及11子断言通过，浏览器无页面异常。凭据领取需用户显式运行local_identity.py copy，未改剪贴板。现场制品仍为前轮已验证8010，不以此次平台登录证明最新工具进程或CARLA生产门禁全过。[启用证据](../modules/scene-editor/docs/evidence/local-identity-enabled-2026-12-23.json)
 
+## 2026-12-23 · 当前 Windows 场景编辑入口恢复
+
+- 用户现场截图为 `127.0.0.1:8010/compose` 的 `ERR_CONNECTION_REFUSED`。当前机器核对主平台路由与独立模块 `/compose` 一致，但 8010 无监听；8000、8001、5173、2000 已运行。根目录启动器不包含独立场景服务，模块仍按既有边界单独启动。
+- 已通过 `modules/scene-editor/deploy/start_scene_editor.bat` 实际启动独立服务（本次 PID 24948）。仓库原 `web/dist` 为 12 月 22 日构建，已备份到 `%LOCALAPPDATA%/AI-STAR/runtime/scene-editor-backups/20261223-111935/dist`，随后以当前主线源码执行 `tools/editor.py build`；vendor 摘要/锁核对、TypeScript 检查和 Vite 生产构建均通过。当前入口脚本为 `index-BCgS1XVV.js`，保留既有大分块警告。
+- HTTP 验证：8010 `/health`、`/compose`、`/api/v1/scene-editor/contract` 与 8000 `/health` 均 200。真实浏览器从主平台 `/scenario-editor` 成功跳转 8010 新版身份页；只读来源模型入口已实际显示车辆网格，控制台 error 为 0。已有 `test_site.py test_editor_session.py` 回归 24 项通过，2 条依赖弃用警告。
+- 本次未修改业务源码、API、模型或产品流程，未重启 CARLA、仿真网关或管理服务，未创建测试场景/资产/Run。只更新本报告及可再生前端构建，并保持场景服务运行。
+- 当前 Windows 用户 `abc` 执行 `local_identity.py status` 显示本机受保护管理员凭据未配置；历史其他用户/机器的启用记录不能作为当前登录已通过的证据。本次仅验证入口和公开只读模型预览，场景读取/编辑/保存仍须有效的现有平台身份；未签发新凭据、未改权限或剪贴板，不宣称本轮已验证登录后写入或 CARLA 生产能力。
+
+## 2026-12-23 · start_all 统一场景服务与按需重建
+
+用户要求沿用 `start_all`。V1.2.71 §78.24 接入独立 8010 进程，默认检测场景前端输入/锁与构建资源，按需安装和构建；`--rebuild-scene-editor` 强制重建，`--check` 仅检查，`carla-only` 不受影响。旧 dist 先备份，失败恢复，未知端口不抢占，实际页面/JS/CSS 与当前构建一致才报成功。Windows 相关 123 项测试通过，真实类型/构建与正常启动、重复启动复用通过；产品 API/模型/身份权限不变。
+
+现场验证首次因 EOF 默认选择 1.0 而误切原 0.9.16，已中断并显式恢复 0.9.16 和已记录 Patrol 自车/五路传感器。CARLA/网关会话已重建，不保证原临时 Actor/世界状态保留；管理、工作站、场景服务原进程保持。后续命令显式指定原版本。完整文件、测试、回退与影响见[维护报告](verification/start-all-scene-editor-2026-12-23.md)。当前用户身份配置与生产验收门禁仍保留。
+
+## 2026-12-23 · Redis 平台登录与场景 SSO
+
+- 平台新增登录/会话/注销/就绪/一次性 SSO code/子会话解析与撤销；会话固定15天、Redis仅存 token 摘要和权限信息，原始运行凭据不持久化。主站路由缺少有效 token 进入登录页；写权限仍按当前用户/角色验证。场景编辑是首个 SSO client，编辑器不保留用户或凭据服务器状态，每个受保护请求回主平台核验。
+- 相关平台API66项、编辑器API22项、场景编辑器Web714项、主站认证/路由/系统页51项、Windows启动器130项通过；主站生产构建/类型检查通过；Docker Compose语法通过。主站全量1,164/1,165，唯一失败为未改的LidarScene既存SHA baseline不匹配，详见[验证记录](verification/redis-platform-sso-2026-12-23.md)。
+- 当前机器没有6379 Redis监听，Docker daemon不可用；现运行8000对新auth/ready返回404。没有重载现有管理服务、没有Redis实时E2E；当前 Windows 用户凭据尚未配置。该功能目前是已实现并自验的代码，尚未部署为当前现场登录流程。待 Redis 可用、确认无活动Run/在途写入且现8000实现身份安全重载后，方可核验真实登录/SSO；无有效身份不得降级到默认admin。
+
+## 2026-12-23 · 全页面 HTTP 凭证与定向测试规则
+
+- 定位创建道路重复登录为 noopener 新标签没有当前 sessionStorage token；内部业务入口改为同标签 SPA，复用登录态并执行原有未保存/未知写离开保护。
+- 主站 fetch/XHR、场景模块同源 fetch 统一携带当前 Bearer；下载和原生图片读取改经认证 fetch/blob，处理取消、解码期限与资源释放；旧 401 不误清新会话。不改后端 API、权限、引擎或运行状态。
+- 用户要求按改动选择测试类，已记录到 AGENTS.md 和 V1.2.74 §78.27。最终相关类127项通过；两个前端执行类型检查和构建。未运行无关全量功能回归。真实用户 Chrome 未暴露给 CUA，未将单测或静态 HTTP 核对描述为登录点击链已实测。
+- 文件、选择依据、结果与现场范围见[报告](verification/http-token-page-coverage-2026-12-23.md)。productionAccepted=false。
+
 
 ## 2026-12-23 建模资产管线生产整改（V1.2.71）
 

@@ -10,8 +10,11 @@ import AdminBreadcrumb from './AdminBreadcrumb.vue'
 import RecordPicker from './RecordPicker.vue'
 import BenchIcon from './BenchIcon.vue'
 import { useTheme } from '../../shared/theme/theme'
+import { logoutPlatform } from '../platformAuth'
+import { useRouter } from 'vue-router'
 
 const route = useRoute()
+const router = useRouter()
 const app = useAppStore()
 const system = useSystemStore()
 const catalogue = useCatalogue()
@@ -22,6 +25,8 @@ const searchButton = ref<HTMLButtonElement>()
 const avatar = ref<HTMLButtonElement>()
 const panel = ref<'search' | 'account' | 'keys' | null>(null)
 const soundOn = ref(false)
+const logoutError = ref('')
+const logoutBusy = ref(false)
 const { resolved: theme, toggleTheme } = useTheme()
 let audioCtx: AudioContext | undefined
 function toggleSound() {
@@ -67,6 +72,21 @@ function toggleAccount() {
   const wasOpen = panel.value === 'account' || panel.value === 'keys'
   close()
   if (!wasOpen) panel.value = 'account'
+}
+async function logout() {
+  if (logoutBusy.value) return
+  logoutBusy.value = true
+  logoutError.value = ''
+  try {
+    await logoutPlatform()
+    system.bindSessionActor(null)
+    close()
+    await router.replace({ name: 'login' })
+  } catch (cause) {
+    logoutError.value = cause instanceof Error ? cause.message : '退出登录失败，请检查平台服务。'
+  } finally {
+    logoutBusy.value = false
+  }
 }
 function onShortcut(event: KeyboardEvent) {
   if (event.metaKey || event.ctrlKey || event.altKey || event.isComposing || event.repeat || event.defaultPrevented) return
@@ -134,6 +154,10 @@ onBeforeUnmount(() => {
         :title="user + ' · 账户与系统设置'" @click="toggleAccount">{{ Array.from(user)[0] }}</button>
       <nav class="account" v-if="panel === 'account' || panel === 'keys'" id="account-menu" aria-label="账户与系统设置">
         <div class="identity"><strong>{{ user }}</strong><small>{{ identity }}</small></div>
+        <p v-if="logoutError" class="logout-error" role="alert">{{ logoutError }}</p>
+        <button type="button" data-testid="platform-logout" :disabled="logoutBusy" @click="logout">
+          {{ logoutBusy ? '正在退出…' : '退出平台登录' }}
+        </button>
         <p class="account-note">系统功能统一在左侧「05 系统」进入</p>
         <button type="button" :aria-expanded="panel === 'keys'" aria-controls="header-shortcuts"
           data-testid="header-shortcuts-toggle" @click="panel = panel === 'keys' ? 'account' : 'keys'">
@@ -180,6 +204,7 @@ button, .account a { display: flex; align-items: center; gap: 9px; background: t
 .account-note { margin: 0; padding: 4px 10px 8px; font-size: 11.5px; color: var(--bench-muted); }
 small { display: block; font-size: 11.5px; color: var(--bench-muted); margin-top: 3px; }
 .account button { width: 100%; }
+.logout-error { color:#fca5a5; white-space:normal; }
 .account :is(a,button):hover, .account button[aria-expanded=true] { background: var(--bench-surface-3); color: var(--aw-color-text-primary); }
 section { margin-top: 6px; padding: 8px 10px; }
 section div { display: flex; align-items: center; font-size: 12px; line-height: 28px; }

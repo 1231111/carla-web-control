@@ -34,6 +34,8 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
                 "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
                 "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
                 "AW_HIL_CARLA_EXECUTION_KEY": key,
+                "AW_HIL_AUTH_REDIS_URL": os.environ.get("AW_HIL_AUTH_REDIS_URL", "redis://127.0.0.1:6379/1"),
+                "AW_HIL_REQUIRE_PLATFORM_SESSION": "1",
                 **identity,
             })
 
@@ -118,7 +120,7 @@ class RequestRejected(RuntimeError):
     """A verified gateway explicitly refused a write before performing it."""
 
 
-def _request(origin: str, path: str, *, body=None, html=False, require_platform_proxy=False,
+def _request(origin: str, path: str, *, body=None, html=False, text=False, require_platform_proxy=False,
              timeout=2.5, limit=128 * 1024, raise_rejected=False):
     # Direct loopback HTTP: never follow redirects, use HTTP proxies, or send deployment credentials.
     url = urlsplit(origin)
@@ -136,13 +138,14 @@ def _request(origin: str, path: str, *, body=None, html=False, require_platform_
                     and response.status in (409, 422))
         if response.status != 200 and not rejected:
             return None
-        expected = "text/html" if html else "application/json"
-        if response.headers.get_content_type() != expected:
+        expected = ({"text/javascript", "application/javascript", "text/css"} if text else
+                    {"text/html" if html else "application/json"})
+        if response.headers.get_content_type() not in expected:
             return None
         raw = response.read(limit + 1)
         if len(raw) > limit:
             return None
-        if html:
+        if html or text:
             return raw.decode("utf-8")
         value = json.loads(raw)
         if rejected:
@@ -167,6 +170,23 @@ def management_identity(origin: str = MANAGEMENT) -> bool:
             and (_request(origin, "/health") or {}).get("status") == "ok")
 
 
+def authentication_ready(origin: str = MANAGEMENT) -> bool:
+    result = _request(origin, "/api/v1/auth/ready")
+    data = _data(result)
+    return (isinstance(result, dict) and result.get("contract") == "aw-hil.platform-session/1"
+            and data.get("status") == "ready" and data.get("sessionTtlSeconds") == 15 * 24 * 60 * 60
+            and "scene-editor" in data.get("ssoClients", []))
+
+
+def authentication_route_ready(origin: str = WORKSTATION) -> bool:
+    """Verify the workstation's public bootstrap route to the Redis-backed API."""
+    result = _request(origin, "/api/v1/auth/ready")
+    data = _data(result)
+    return (isinstance(result, dict) and result.get("contract") == "aw-hil.platform-session/1"
+            and data.get("status") == "ready" and data.get("sessionTtlSeconds") == 1296000
+            and "scene-editor" in data.get("ssoClients", []))
+
+
 def _preflight(origin, target):
     # The platform implements this POST as a read-only diagnostic: no Run, lease, or world command.
     return _data(_request(origin, "/api/v1/engine/preflight", body={"executionTarget": target}))
@@ -180,14 +200,7 @@ def _checks(report):
 
 
 def management_ready(origin: str = MANAGEMENT) -> bool:
-    if not management_identity(origin):
-        return False
-    caps = _data(_request(origin, "/api/v1/engine/capabilities"))
-    if caps.get("adapter") != "carla-gateway":
-        return False
-    report = _preflight(origin, "carla-gateway")
-    return (report.get("executionTarget") == "carla-gateway"
-            and _checks(report).get("platform_execution_transport") is True)
+    return management_identity(origin) and authentication_ready(origin)
 
 
 def frontend_ready(origin: str = WORKSTATION) -> bool:
@@ -242,6 +255,15 @@ def route_problem(mode: str, gateway_id: str | None = None, ui_origin: str = WOR
             or (not session["connected"] and source.get("egoId") is not None)
             or observed.get("source") != source):
         return "5173 -> 8000 -> 8001: gateway/world/ego/camera identities differ from the management route"
+    return None
+
+
+def startup_route_problem(mode: str, ui_origin: str = WORKSTATION) -> str | None:
+    """Only probe the safe bootstrap route before a browser user is authenticated."""
+    if mode != "carla":
+        raise ValueError("Unsupported workstation mode")
+    if not authentication_route_ready(ui_origin):
+        return "5173 -> 8000: Redis-backed login bootstrap route was not confirmed"
     return None
 
 

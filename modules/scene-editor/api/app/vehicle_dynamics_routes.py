@@ -189,6 +189,8 @@ def create_vehicle_dynamics_router(platform_url: str, timeout: float, transport)
             headers = {"X-AW-User": users[0], "Accept-Encoding": "identity"}
             if authorizations:
                 headers["Authorization"] = authorizations[0]
+            if request.headers.get('x-aw-service-client'):
+                headers['X-AW-Service-Client'] = request.headers['x-aw-service-client']
             payload = None
             if action in ("create", "update"):
                 try:

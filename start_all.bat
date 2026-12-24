@@ -1,6 +1,7 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-rem Default: start CARLA, the execution gateway, the management API and the workstation.
+rem Default: start CARLA, the execution gateway, management, workstation and independent scene editor.
+rem The editor frontend builds when missing or changed; --rebuild-scene-editor forces a rebuild.
 rem CARLA version: interactive choice 1=1.0 / 2=0.9.16 (Enter defaults to 1.0);
 rem skip the prompt with --carla-version 1.0|0.9.16 or env CARLA_VERSION=1.0|0.9.16.
 rem Modes: carla (default), carla-only. Options: --check, --no-browser,

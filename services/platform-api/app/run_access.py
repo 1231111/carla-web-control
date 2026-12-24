@@ -80,7 +80,7 @@ def released_terminal(record):
             and execution.get("lease") is None and execution.get("pending") is None)
 
 
-def authorize(connection, users, record):
+def authorize(connection, users, record, session_resolver=None):
     if connection.scope["type"] != "http":
         return None
     # Use the matched template, not the raw URL or the client-supplied body.
@@ -97,7 +97,26 @@ def authorize(connection, users, record):
               or path.startswith("/api/v1/dynamics/report/")
               or write and (path == _TASK or path.startswith(_TASK + "/"))):
         return None
-    actor = authenticate(connection.headers, users)
+    session_actor = getattr(connection.state, "platform_session_actor", None)
+    if session_actor is not None:
+        actor = {**session_actor, "role": session_actor["runRole"]}
+    else:
+        # Compatibility for isolated legacy tests/development with the session
+        # middleware disabled. Production start_all enables required sessions.
+        clients = connection.headers.getlist("x-aw-service-client")
+        proofs = connection.headers.getlist("authorization")
+        if clients:
+            identities = connection.headers.getlist("x-aw-user")
+            match = _BEARER.fullmatch(proofs[0]) if len(proofs) == 1 else None
+            if (clients != ["scene-editor"] or not match or len(identities) != 1
+                    or connection.headers.getlist("origin") or session_resolver is None):
+                raise HTTPException(401, "run_identity_invalid: 场景 SSO 会话无效")
+            resolved = session_resolver(match[1], "scene-editor")
+            if resolved["id"] != identities[0]:
+                raise HTTPException(401, "run_identity_invalid: 场景 SSO 用户与会话不匹配")
+            actor = {**resolved, "role": resolved["runRole"]}
+        else:
+            actor = authenticate(connection.headers, users)
     if write and actor["role"] != "operator":
         raise HTTPException(403, "run_permission_denied: 当前运行身份只允许查看")
     # Submit/cancel may enter the same manager without going through /run.

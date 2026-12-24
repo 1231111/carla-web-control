@@ -6,6 +6,7 @@ import type { ActorAssetRecord } from './assetTypes'
 import type { SceneActor, ScenePoint, ScenePose } from './sceneDocument'
 import { meshStrip, type RoadPreviewData, type XY } from './roads'
 import { brokenMarking } from './roadRendering'
+import { loadEditorTexture } from './editorTexture'
 
 export type ViewActor = Pick<SceneActor, 'id' | 'assetId' | 'assetVersion' | 'kind' | 'blueprintId' | 'role' | 'pose'> & { route: readonly ScenePoint[] }
 export interface PoseUpdate { id: string; pose: ScenePose }
@@ -425,9 +426,9 @@ export class SceneViewportController {
     this.canvas.tabIndex = 0
     this.canvas.setAttribute('aria-label', '场景编排三维视口')
     host.appendChild(this.canvas)
-    const loader = new T.TextureLoader()
     const texture = (file: string, srgb: boolean) => {
-      const map = loader.load('/textures/' + file, undefined, undefined, () => this.problem(file, '道路纹理加载失败 ' + file))
+      const map = loadEditorTexture('/textures/' + file, this.listeners.signal,
+        () => { this.redraw = true }, () => this.problem(file, '道路纹理加载失败 ' + file))
       if (srgb) map.colorSpace = T.SRGBColorSpace
       map.wrapS = map.wrapT = T.RepeatWrapping
       map.anisotropy = this.renderer.capabilities.getMaxAnisotropy()

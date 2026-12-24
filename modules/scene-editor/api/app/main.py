@@ -38,7 +38,7 @@ from .editor_session import EditorSessions, EditorSessionMiddleware
 CONTRACT = "aw-hil.scene-editor/1"
 PLATFORM_API_URL = os.environ.get("PLATFORM_API_URL", "http://127.0.0.1:8000").rstrip("/")
 TIMEOUT = float(os.environ.get("SCENE_EDITOR_UPSTREAM_TIMEOUT", "15"))
-FORWARD_HEADERS = ("x-aw-user", "authorization", "content-type")
+FORWARD_HEADERS = ("x-aw-user", "authorization", "x-aw-service-client", "content-type")
 app = FastAPI(title="scene-editor-service", version="1.0.0")
 _transport: httpx.AsyncBaseTransport | None = None
 

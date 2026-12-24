@@ -1,9 +1,6 @@
 /**
- * src/modules/system/stores/system.ts — P16 管理业务：系统 store（用户 / 角色 / 审计 + 身份切换）。
- * 权限由后端按 X-AW-User 请求头校验（admin 全部、operator 仅写、viewer 只读）；
- * 前端身份切换器只改请求头，不绕过任何校验。默认不设置即种子 admin。
- * 注意：切换身份后，工作站的场景保存也会按该身份校验——这是权限模型的
- * 正常行为，切换器旁有说明。
+ * src/modules/system/stores/system.ts — P16 管理业务：用户、角色与审计。
+ * actorId 是已验证的平台会话主体，不提供管理页面身份模拟入口。
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
@@ -24,14 +21,14 @@ export const useSystemStore = defineStore('system', () => {
   const loading = ref(false)
   const error = ref<string | null>(null)
   const selectedUserId = ref<string | null>(null)
-  /** 当前身份 userId；null = 未设置（后端默认种子 admin）。 */
+  /** 当前身份来自平台 Redis 会话；null 表示会话尚未绑定或已退出。 */
   const actorId = ref<string | null>(getApiActor())
 
   const selectedUser = computed(() => users.value.find((u) => u.id === selectedUserId.value) ?? null)
   const actor = computed(() => users.value.find((u) => u.id === actorId.value) ?? null)
 
-  /** 切换当前身份：只改请求头；切换后管理写操作按该身份走后端校验。 */
-  function setActor(userId: string | null): void {
+  /** Bind or clear the user proven by the central platform session. */
+  function bindSessionActor(userId: string | null): void {
     actorId.value = userId
     setApiActor(userId)
   }
@@ -85,12 +82,11 @@ export const useSystemStore = defineStore('system', () => {
     await api.deleteUser(id)
     users.value = users.value.filter((u) => u.id !== id)
     if (selectedUserId.value === id) selectedUserId.value = null
-    if (actorId.value === id) setActor(null)
   }
 
   return {
     users, auditLogs, auditTotal, loading, error, selectedUserId, actorId,
-    selectedUser, actor, setActor,
+    selectedUser, actor, bindSessionActor,
     loadUsers, loadAuditLogs, selectUser, createUser, updateUser, deleteUser,
   }
 })

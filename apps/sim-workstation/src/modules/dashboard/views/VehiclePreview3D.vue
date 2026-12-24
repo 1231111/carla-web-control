@@ -12,6 +12,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as THREE from 'three'
 import { loadGlbScene } from '../../../shared/glbLoader'
+import { loadHttpTexture } from '../../../shared/httpTexture'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { GroundedSkybox } from 'three/addons/objects/GroundedSkybox.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -36,7 +37,7 @@ const loading = ref(true)
 const loadPct = ref(0)
 const hoodOpen = ref(false)
 const isSuv = computed(() => props.model.includes('patrol'))
-let panoObjectUrl = ''
+const panoController = new AbortController()
 /** 三维工厂全景：直载 jpg，失败时回退同名 .jpg.b64 解码（远程缺图片本体时仍可显示）。
  *  全景投影为三维地面+厂房（GroundedSkybox），旋转时背景随相机一起转；
  *  同时作环境贴图，车辆反射厂房光线。加载失败保留影棚环境与深色底，不退回积木场景。 */
@@ -62,17 +63,12 @@ function applyPanorama(tex: THREE.Texture) {
   scene.add(sky)
 }
 function loadFactoryPanorama() {
-  const direct = '/backgrounds/factory-panorama.jpg'
-  new THREE.TextureLoader().load(direct, applyPanorama, undefined, () => {
-    fetch(direct + '.b64').then(r => (r.ok ? r.text() : Promise.reject(new Error('pano'))))
-      .then(text => {
-        const bin = atob(text.trim())
-        const bytes = new Uint8Array(bin.length)
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
-        panoObjectUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }))
-        new THREE.TextureLoader().load(panoObjectUrl, applyPanorama, undefined, () => {})
-      }).catch(() => { /* 全景缺失时保留影棚环境与深色渐变底 */ })
-  })
+  // TextureLoader uses <img>, which cannot set Authorization. Read the image
+  // through the shared bearer transport, then decode the resulting local blob.
+  loadHttpTexture<THREE.Texture>('/backgrounds/factory-panorama.jpg',
+    (url, loaded, failed) => new THREE.TextureLoader().load(url, loaded, undefined, failed), panoController.signal)
+    .then(texture => { if (panoController.signal.aborted) texture.dispose(); else applyPanorama(texture) })
+    .catch(() => { /* 全景缺失时保留影棚环境与深色渐变底 */ })
 }
 
 let renderer: THREE.WebGLRenderer | undefined
@@ -1334,12 +1330,12 @@ watch(() => props.model, () => { if (scene) loadModel() })
 watch(() => props.label, text => drawLabel(text))
 
 onBeforeUnmount(() => {
+  panoController.abort()
   loadToken++
   cancelAnimationFrame(raf)
   resizeObserver?.disconnect()
   if (scene) disposeObject(scene)
   labelTexture?.dispose()
-  if (panoObjectUrl) URL.revokeObjectURL(panoObjectUrl)
   renderer?.dispose()
   renderer?.domElement.remove()
   renderer = undefined; scene = undefined; camera = undefined; carGroup = undefined

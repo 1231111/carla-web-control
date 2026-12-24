@@ -471,5 +471,11 @@
 
 - **A272 — 本机凭据启用（2026-12-23）。** 用户已选建立本机管理员凭据；仅为既有admin生成当前Windows用户保护的外置凭据，摘要加载既有策略，不另建账号。真实登录/资产读取已通过，现场资产库为空，保存/点放尚需正式登记资料，不用测试数据充数。主线已推master，后续直接在主线维护。
 
+- **Windows 统一启动补充（V1.2.71，2026-12-23）。** 用户要求使用 `start_all`，根脚本可编排独立场景进程，主平台网页不拥有其生命周期。仅自动重建前端，已健康 Python 进程不自动重载。`--check` 不安装/构建，凭据仍须用户既有策略。历史其他 Windows 用户的凭据启用不能推定当前 `abc` 已配置。现场验证误切版本后已恢复 0.9.16 与已记录自车，但原引擎会话已重建，未承诺保留临时世界状态；详见[维护报告](verification/start-all-scene-editor-2026-12-23.md)。
+
+- **A274 — Redis 平台登录/单点会话（V1.2.72，2026-12-23）。** 用户要求有效 token 命中 Redis 即保留登录，缺失时展示登录页，并将登录态设为固定 15 天。仅复用既有用户和管理员签发的运行凭据验证器，不创建账号/第二密码；Redis 存 token SHA-256 key、角色/到期/单次 SSO ticket，credential 不落 Redis。Redis 不可用 fail-closed。主站 cookie 和 editor audience-scoped child token 均 HttpOnly；场景 editor 是首个 SSO client。Windows `start_all`/Compose 必须设置 `AW_HIL_REQUIRE_PLATFORM_SESSION=1`，代码默认未启用该严格兼容门以保留既有直接 API 测试/开发方式。当前环境未检测到 Redis listener，Docker daemon 不可用；源测试以 fake Redis 验证，真实 15 天 Redis 使用、服务端重载与登录浏览器链仍待本机 Redis 启动及安全重载后验证。
+
+- **A275 — 全页面凭证与定向回归（2026-12-23）。** 认证方案以总规格 §78.26/27 的 header Bearer 为准，A274 的 cookie 描述已被取代。sessionStorage 仅属于当前标签；内部业务入口采用同标签 SPA，独立平台继续使用一次性 SSO，不把长期 token 放 URL/localStorage。用户要求测试按本轮文件及引用影响选择，无关功能不跑全量。现场真实登录点击与生产验收仍须分别取证。
+
 
 - **A273 — 建模候选权威交接（2026-12-23）。** 用户明确批准master直接整改。候选blueprintId可空且正式执行阻断，不造pending假蓝图；制作包复用平台bundle明确子契约，建模模块无第二资产库。单写进程、单有界Blender执行槽、最多8待执行作业；重启不自动重执行，原生清理未知保守封锁。GUI错误已证实启动环境SYSTEMROOT/WINDIR漏传，修后UI/插件就绪，但用户Esc终止手工操作验收；真实bpy+HTTP单独通过。Windows独立包和实际8000/8010通过，不等于Linux容器或CARLA新Actor可用。UE工程、Cook、原生物理/灯态/动画与正式归档仍blocked。见本轮建模交付报告，productionAccepted=false。

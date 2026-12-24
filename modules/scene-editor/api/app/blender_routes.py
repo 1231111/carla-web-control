@@ -101,6 +101,7 @@ def create_blender_router(platform_url: str, timeout: float, transport):
             raise AccessFailure(401, '资产制作需要唯一可信用户身份')
         headers = {'X-AW-User': identities[0], 'Accept-Encoding': 'identity'}
         if authorization: headers['Authorization'] = authorization[0]
+        if request.headers.get('x-aw-service-client'): headers['X-AW-Service-Client'] = request.headers['x-aw-service-client']
         try:
             async with asyncio.timeout(timeout):
                 async with httpx.AsyncClient(base_url=platform_url, timeout=timeout,

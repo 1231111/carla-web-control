@@ -36,6 +36,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
 
 from . import checkpoint_timing, run_access, vehicle_physics
+from .auth_sessions import (PlatformSessionMiddleware, create_auth_router,
+                            principal_from_request, resolve_session_token)
 from .scene_identity import create_scene_identity_router
 from .capability_registry import registry_snapshot
 from .fleet_runs import FleetRuns, fleet_router, is_fleet
@@ -134,7 +136,8 @@ async def lifespan(app):
 
 async def _run_authority(connection: HTTPConnection):
     record = manager.run_record
-    access = run_access.authorize(connection, users, record)
+    access = run_access.authorize(connection, users, record,
+        session_resolver=lambda token, client: resolve_session_token(token, users, client=client))
     if access is None:
         yield
         return
@@ -177,6 +180,8 @@ async def _run_authority(connection: HTTPConnection):
 
 app = FastAPI(title="AW-HIL Platform API", version="0.1.0", lifespan=lifespan,
               dependencies=[Depends(_run_authority)])
+
+app.add_middleware(PlatformSessionMiddleware, users=lambda: users)
 
 app.add_middleware(
     CORSMiddleware,
@@ -804,6 +809,12 @@ def _actor_from_request(request: Request) -> dict:
     authenticated = getattr(request.state, "run_actor", None)
     if authenticated is not None:
         return authenticated
+    authenticated = getattr(request.state, "platform_session_actor", None)
+    if authenticated is not None:
+        return {key: authenticated[key] for key in ("id", "name", "role")}
+    session_actor = principal_from_request(request, users)
+    if session_actor is not None:
+        return {key: session_actor[key] for key in ("id", "name", "role")}
     user_id = request.headers.get("X-AW-User")
     if not user_id:
         return users["admin"]
@@ -929,6 +940,11 @@ except AssetError as exc:
 
 def _actor_asset_auth(request: Request, action: str):
     # Unlike legacy single-user management, actor assets never fall back to admin.
+    session_actor = principal_from_request(request, users)
+    if session_actor is not None:
+        if action == "read":
+            return {key: session_actor[key] for key in ("id", "name", "role")}
+        return _require_perm(request, "delete" if action == "delete" else "write")
     identities = request.headers.getlist("X-AW-User")
     user_id = identities[0] if len(identities) == 1 else None
     if not user_id or user_id not in users:

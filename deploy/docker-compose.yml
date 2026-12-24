@@ -7,6 +7,21 @@
 # docs/progress.md.
 
 services:
+  auth-redis:
+    image: redis:7.4-alpine
+    container_name: aw-hil-auth-redis
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - aw-hil-auth-sessions:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   platform-api:
     build:
       context: ../services/platform-api
@@ -22,10 +37,15 @@ services:
       # exact external browser origins (scheme, host and port) for LAN use.
       - AW_HIL_WORKSTATION_TRUSTED_PROXIES=sim-workstation
       - AW_HIL_WORKSTATION_ORIGINS=${AW_HIL_WORKSTATION_ORIGINS:-}
+      - AW_HIL_AUTH_REDIS_URL=${AW_HIL_AUTH_REDIS_URL:-redis://auth-redis:6379/1}
+      - AW_HIL_REQUIRE_PLATFORM_SESSION=1
       - UVICORN_PROXY_HEADERS=false
       - PYTHONUNBUFFERED=1
     extra_hosts:
       - "host.docker.internal:host-gateway"
+    depends_on:
+      auth-redis:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
@@ -48,3 +68,6 @@ services:
       platform-api:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  aw-hil-auth-sessions:

@@ -2,7 +2,7 @@
 // Base: http://localhost:8000 (proxied as /api by Vite in dev/preview).
 // Envelope: { code: 0, message: "success", data: {...}, traceId: "..." }
 
-import { ref } from 'vue'
+import { getPlatformToken, rejectPlatformToken } from './app/platformAuth'
 import type {
   ParticipantEntity, SceneSnapshot, ScenarioVersion,
 } from './modules/simulation/models/scene'
@@ -550,35 +550,10 @@ export interface CatalogQuery {
 
 const BASE = '' // same-origin via Vite proxy (/api -> localhost:8000)
 
-// 身份选择只设置请求头。运行凭据不进 store、浏览器存储或网关客户端。
+// Session token is the single credential for every protected same-origin API.
 let apiActor: string | null = null
-let runCredential: { token: string } | null = null
-const credentialLoaded = ref(false)
-function clearRunCredential(): void {
-  runCredential = null
-  credentialLoaded.value = false
-}
 export function setApiActor(userId: string | null): void {
-  if (apiActor !== userId) clearRunCredential()
   apiActor = userId
-}
-function setRunCredential(token: string): void {
-  clearRunCredential()
-  if (!apiActor || !/^[A-Za-z0-9_.@-]{1,128}$/.test(apiActor)) throw new Error('请先选择有效的用户身份。')
-  if (!/^[A-Za-z0-9_-]{43,128}$/.test(token)) throw new Error('运行凭据格式无效，请使用管理员签发的凭据。')
-  runCredential = { token }
-  credentialLoaded.value = true
-}
-function credentialFor(path: string, method = 'GET') {
-  if (!runCredential) return null
-  const url = new URL(BASE + path, document.baseURI)
-  if (url.origin !== window.location.origin) throw new Error('仅允许访问同源管理服务。')
-  const route = url.pathname
-  if (/^\/api\/v1\/engine\/run(?:\/|$)/.test(route)
-    || route === '/api/v1/engine/status'
-    || /^\/api\/v1\/dynamics\/report\/[^/]+$/.test(route)
-    || (!/^(GET|HEAD)$/i.test(method) && /^\/api\/v1\/test-tasks(?:\/|$)/.test(route))) return runCredential
-  return null
 }
 export function getApiActor(): string | null { return apiActor }
 export class ApiResponseError extends Error {
@@ -586,26 +561,24 @@ export class ApiResponseError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const bound = credentialFor(path, init?.method)
-  const redact = (message: string) => bound ? message.split(bound.token).join('[已隐藏]') : message
+  const token = getPlatformToken()
+  const redact = (message: string) => token ? message.split(token).join('[已隐藏]') : message
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(apiActor ? { 'X-AW-User': apiActor } : {}),
     ...(init?.headers as Record<string, string> | undefined ?? {}),
-    ...(bound ? { Authorization: 'Bearer ' + bound.token } : {}),
+    ...(token ? { Authorization: 'Bearer ' + token } : {}),
   }
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, {
-      ...init, headers, ...(bound ? { redirect: 'error', mode: 'same-origin' } as const : {}),
+      ...init, headers, credentials: 'omit', mode: 'same-origin', redirect: 'error',
     })
   } catch (cause) {
     if (init?.signal?.aborted || (cause instanceof Error && cause.name === 'AbortError')) throw cause
     throw new Error('管理业务服务不可达，请恢复服务连接后点击刷新。')
   }
   if (!res.ok) {
-    // A delayed 401 for a previous request must not revoke a replacement credential.
-    if (res.status === 401 && bound && runCredential === bound) clearRunCredential()
     // P13：透传后端信封里的字段级原因（如 409 状态机拒绝），而不是只
     // 剩 "HTTP 409 /path"，这样 toast 才能说明原因与所属状态。
     let message = `HTTP ${res.status} ${path}`
@@ -614,6 +587,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       const value: unknown = JSON.parse(await res.text())
       if (value !== null && typeof value === 'object' && !Array.isArray(value)) body = value as Record<string, unknown>
     } catch { /* 非 JSON 错误体时保留默认消息 */ }
+    const bootstrapAuthPath = path === '/api/v1/auth/login' || path === '/api/v1/auth/verify'
+    if (res.status === 401 && !bootstrapAuthPath && token === getPlatformToken()) {
+      rejectPlatformToken(token)
+    }
     // Only the proxy's explicit transport-failure envelope identifies an
     // unavailable management service. A genuine upstream 500 stays a 500.
     if (res.status === 503 && body?.reason === 'management_service_unavailable') {
@@ -636,9 +613,6 @@ async function boundedRequest<T>(path: string, init: RequestInit = {}, signal?: 
 }
 
 export const api = {
-  get hasRunCredential() { return credentialLoaded.value },
-  setRunCredential,
-  clearRunCredential,
   fleetReadiness: (signal?: AbortSignal) =>
     boundedRequest<Readiness>('/api/v1/cloud-control/readiness', { cache: 'no-store' }, signal),
   fleetPreflight: (taskId: string, signal?: AbortSignal) =>
@@ -744,6 +718,29 @@ export const api = {
     }, signal, 30000),
   listStandardSceneFiles: (signal?: AbortSignal) =>
     boundedRequest<{ files: StandardSceneFile[] }>('/api/v1/scenarios/source-files', {}, signal),
+  /** Download a protected standard scene source through the bearer-aware client. */
+  downloadStandardSceneFile: async (id: string, fallbackName: string): Promise<void> => {
+    const res = await fetch(`/api/v1/scenarios/source-files/${encodeURIComponent(id)}/original`, { signal: AbortSignal.timeout(20_000) })
+    if (!res.ok) {
+      let message = `原件下载失败（HTTP ${res.status}）`
+      try {
+        const body = (await res.json()) as { message?: string }
+        if (body.message) message = body.message
+      } catch { /* 非 JSON 响应：保留默认提示。 */ }
+      throw new Error(message)
+    }
+    const blob = await res.blob()
+    const disposition = res.headers.get('content-disposition') ?? ''
+    const nameMatch = /filename="?([^";]+)"?/.exec(disposition)
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = nameMatch?.[1] ?? fallbackName
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    URL.revokeObjectURL(url)
+  },
   loadOpenDrive: (sha256: string, input: { requestId: string; expectedGateway: Record<string, unknown> }, signal?: AbortSignal) =>
     boundedRequest<OpenDriveLoadReceipt>(`/api/v1/scenarios/source-files/${encodeURIComponent(sha256)}/load-opendrive`,
       { method: 'POST', body: JSON.stringify(input) }, signal),

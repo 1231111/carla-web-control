@@ -68,6 +68,7 @@ def create_authoring_export_router(platform_url: str, timeout: float, transport)
                 if len(canonical_bytes(document)) > MAX_DOCUMENT_BYTES: raise ReadinessFailure("request-size-limit", "标准化文档超过4 MiB", 413)
                 headers = {"X-AW-User": users[0], "Accept-Encoding": "identity"}
                 if auth: headers["Authorization"] = auth[0]
+                if request.headers.get('x-aw-service-client'): headers['X-AW-Service-Client'] = request.headers['x-aw-service-client']
                 async with httpx.AsyncClient(base_url=platform_url, timeout=timeout, headers=headers, transport=transport(), follow_redirects=False) as client:
                     admission = ExportAdmission(client)
                     if document.road.source != 'opendrive': raise ReadinessFailure('builtin-road-original-missing','内置地图无可复核XODR原件',422)

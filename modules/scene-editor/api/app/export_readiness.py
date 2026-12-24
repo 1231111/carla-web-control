@@ -356,6 +356,7 @@ def create_export_readiness_router(platform_url: str, timeout: float, transport)
                     raise ReadinessFailure("request-size-limit", "标准化制作文档超过 4 MiB", 413)
                 headers = {"X-AW-User": users[0], "Accept-Encoding": "identity"}
                 if authorizations: headers["Authorization"] = authorizations[0]
+                if request.headers.get('x-aw-service-client'): headers['X-AW-Service-Client'] = request.headers['x-aw-service-client']
                 async with httpx.AsyncClient(base_url=platform_url, timeout=timeout,
                                              headers=headers, transport=transport(), follow_redirects=False) as client:
                     result = await assess_export(document, client)

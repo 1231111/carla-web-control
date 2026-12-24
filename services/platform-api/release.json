@@ -9,8 +9,8 @@
   "clusterRuntime": {
     "version": "aw-hil.cluster/1",
     "sha256": {
-      "__init__": "cc03d23a2909ba2a553f8e2b625600810157d6915c3e8cd53db068378022bccd",
-      "transport": "dc614a5e24de6f54ee38a1ac5a05386468b161ec5dd96461809aa244a5a3ccd2"
+      "__init__": "f7fbc7d7f885e259fdf2935f80820ac87a2dc1f9212f4d7e1bcddf18ab629330",
+      "transport": "7c02ef78e7e0e117cfec45b3fd047c6c109c4418d97584b0d470fbd1961bfc33"
     }
   },
   "files": [
@@ -19,6 +19,7 @@
     "app/actor_asset_files.py",
     "app/actor_assets.py",
     "app/algorithm_process_contract.py",
+    "app/auth_sessions.py",
     "app/authoring_access.py",
     "app/authoring_document_v1.py",
     "app/authoring_schema_v1.py",
@@ -77,7 +78,6 @@
     "app/workstation_bridge.py",
     "config/service.env.example",
     "main.py",
-    "requirements.txt",
-    "test_actor_assets.py"
+    "requirements.txt"
   ]
 }

@@ -1,18 +1,15 @@
-"""Bounded process-local scene sessions, proven by the platform on every use.
+"""Scene-editor SSO boundary backed by the platform's Redis sessions.
 
-The browser receives an opaque HttpOnly cookie. Credentials remain in memory,
-are never logged or forwarded to tools/engines, and disappear on expiry/restart.
-Existing trusted-proxy headers without a session keep their original behavior.
+The browser receives an opaque, editor-scoped bearer token after login or SSO
+and sends it in Authorization on each protected API request. No cookie or
+process-local account/session table is used. Platform Redis remains authority.
 """
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-import hashlib
 import json
 import re
-import secrets
-import time
 from urllib.parse import urlsplit
 
 import httpx
@@ -22,9 +19,9 @@ from starlette.requests import HTTPConnection
 
 CONTRACT = "aw-hil.scene-editor-session/1"
 BASE = "/api/v1/scene-editor/session"
-COOKIE = "aw_scene_session"
-TTL = 900
-MAX_SESSIONS = 128
+SSO = BASE + "/sso"
+CLIENT = "scene-editor"
+TTL = 1_296_000
 USER = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43,128}")
 
@@ -41,11 +38,16 @@ def unique(pairs):
     return data
 
 
-@dataclass
+@dataclass(frozen=True)
 class Session:
+    """Per-request verified identity; never retained beyond the request."""
+
     user: str
-    credential: str = field(repr=False)
-    expires: float = 0
+    token: str = field(repr=False)
+    name: str = ""
+    role: str = "viewer"
+    expires_in: int = 0
+    client: str = CLIENT
 
 
 def response(status, *, data=None, reason=None, message=None):
@@ -61,16 +63,15 @@ def _origin(value, *, secure=True):
             or parsed.password or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
         raise ValueError("invalid editor origin")
     if secure and parsed.scheme == "http" and parsed.hostname not in ("127.0.0.1", "localhost", "::1"):
-        raise ValueError("editor login requires HTTPS or loopback HTTP")
+        raise ValueError("editor SSO requires HTTPS or loopback HTTP")
     return parsed.scheme + "://" + parsed.netloc.lower()
 
 
 class EditorSessions:
-    def __init__(self, platform_url, timeout, transport, *, public_origin="", clock=time.monotonic):
+    def __init__(self, platform_url, timeout, transport, *, public_origin=""):
         _origin(platform_url, secure=False)
         self.platform_url, self.timeout, self.transport = platform_url, min(timeout, 5), transport
         self.public_origin = _origin(public_origin) if public_origin else ""
-        self.clock, self.sessions, self.attempts = clock, {}, {}
 
     def source(self, connection, *, write=False):
         headers = connection.headers
@@ -79,53 +80,46 @@ class EditorSessions:
         try:
             expected = self.public_origin or _origin(f"{connection.url.scheme}://{headers['host']}")
         except ValueError:
-            raise SessionFailure(403, "https-required", "请使用 HTTPS 或本机回环地址登录场景编辑器") from None
+            raise SessionFailure(403, "https-required", "请使用 HTTPS 或本机回环地址登录") from None
         origin = headers.get("origin")
         if ((origin is not None and origin != expected) or (write and origin is None)
                 or headers.get("sec-fetch-site") not in (None, "same-origin", "none")):
-            raise SessionFailure(403, "source-invalid", "场景身份操作仅允许来自当前编辑器页面")
+            raise SessionFailure(403, "source-invalid", "登录请求仅允许来自当前场景编辑器页面")
         return expected
 
-    def cookie(self, connection):
-        values = []
-        for line in connection.headers.getlist("cookie"):
-            for part in line.split(";"):
-                name, separator, value = part.strip().partition("=")
-                if name == COOKIE and separator:
-                    values.append(value)
-        if len(values) > 1 or values and not TOKEN.fullmatch(values[0]):
-            raise SessionFailure(401, "session-invalid", "场景会话无效，请重新登录")
-        return values[0] if values else None
+    def token(self, connection, *, required=True):
+        values = connection.headers.getlist("authorization")
+        if len(values) > 1:
+            raise SessionFailure(401, "session-expired", "场景会话无效，请重新登录")
+        if not values:
+            if required:
+                raise SessionFailure(401, "session-expired", "请先登录场景编辑器")
+            return None
+        scheme, separator, token = values[0].partition(" ")
+        if scheme.lower() != "bearer" or not separator or not TOKEN.fullmatch(token.strip()):
+            raise SessionFailure(401, "session-expired", "场景会话无效或已过期，请重新登录")
+        return token.strip()
 
-    def prune(self):
-        now = self.clock()
-        for key, session in list(self.sessions.items()):
-            if session.expires <= now:
-                del self.sessions[key]
-        for key, (_, since) in list(self.attempts.items()):
-            if now - since >= 60:
-                del self.attempts[key]
+    def no_token(self, connection):
+        if connection.headers.getlist("authorization"):
+            raise SessionFailure(401, "identity-ambiguous", "登录请求不能混用既有会话，请重新登录")
 
-    def lookup(self, token):
-        self.prune()
-        key = hashlib.sha256(token.encode()).hexdigest()
-        value = self.sessions.get(key)
-        if value is None:
-            raise SessionFailure(401, "session-expired", "场景会话已过期或服务已重启，请重新登录")
-        return key, value
-
-    async def upstream(self, method, path, headers, *, limit=8192):
+    async def upstream(self, method, path, *, headers=None, body=None, limit=8192):
+        try:
+            _origin(self.platform_url)
+        except ValueError:
+            raise SessionFailure(503, "identity-transport-insecure", "跨机身份验证必须配置 HTTPS 主平台地址") from None
         try:
             async with httpx.AsyncClient(base_url=self.platform_url, timeout=self.timeout,
                     transport=self.transport(), follow_redirects=False, trust_env=False) as client:
                 async with asyncio.timeout(self.timeout):
-                    async with client.stream(method, path, headers=headers) as result:
+                    async with client.stream(method, path, headers=headers or {}, json=body) as result:
                         if result.status_code in (401, 403):
-                            raise SessionFailure(401, "identity-invalid", "用户身份或凭据无效，或权限已撤销")
+                            raise SessionFailure(401, "identity-invalid", "主平台登录态无效、已到期或权限已撤销")
                         if result.status_code == 503:
-                            raise SessionFailure(503, "identity-policy-unavailable", "主平台身份策略未配置或暂不可用，请联系管理员配置既有用户的运行凭据")
+                            raise SessionFailure(503, "identity-store-unavailable", "主平台 Redis 身份会话服务暂不可用")
                         if result.status_code == 404:
-                            raise SessionFailure(503, "identity-route-unavailable", "主平台身份验证接口尚未部署，请更新并重载管理服务")
+                            raise SessionFailure(503, "identity-route-unavailable", "主平台 SSO 接口尚未部署，请更新并重载管理服务")
                         if result.status_code != 200 or result.headers.get("content-type", "").split(";")[0] != "application/json":
                             raise SessionFailure(503, "identity-upstream-invalid", "主平台身份验证回执无效")
                         raw = bytearray()
@@ -137,47 +131,46 @@ class EditorSessions:
         except SessionFailure:
             raise
         except Exception:
-            raise SessionFailure(503, "identity-upstream-unavailable", "主平台身份服务不可达或验证失败，请检查服务后重试") from None
+            raise SessionFailure(503, "identity-upstream-unavailable", "主平台身份服务不可达，请恢复服务后重试") from None
 
-    async def verify(self, user, credential):
-        try:
-            _origin(self.platform_url)
-        except ValueError:
-            raise SessionFailure(503, "identity-transport-insecure", "跨机身份验证必须配置 HTTPS 主平台地址；既有受信代理入口仍可使用") from None
-        result = await self.upstream("POST", "/api/v1/scene-editor/identity/verify",
-                {"X-AW-User": user, "Authorization": "Bearer " + credential})
-        actor = result.get("data") if isinstance(result, dict) else None
-        if (not isinstance(result, dict) or result.get("code") != 0 or result.get("contract") != CONTRACT or not isinstance(actor, dict)
-                or set(actor) != {"userId", "name", "role"} or actor["userId"] != user
-                or not isinstance(actor["name"], str) or len(actor["name"]) > 256
-                or actor["role"] not in ("operator", "viewer")):
-            raise SessionFailure(503, "identity-upstream-invalid", "主平台身份验证契约不匹配")
-        return actor
+    @staticmethod
+    def actor(result, *, require_authenticated=False):
+        data = result.get("data") if isinstance(result, dict) else None
+        user = data.get("user") if isinstance(data, dict) else None
+        if (not isinstance(result, dict) or result.get("code") != 0 or not isinstance(data, dict)
+                or (require_authenticated and data.get("authenticated") is not True) or not isinstance(user, dict)
+                or set(user) != {"id", "name", "role"} or not isinstance(user["id"], str)
+                or not USER.fullmatch(user["id"]) or not isinstance(user["name"], str)
+                or len(user["name"]) > 256 or user["role"] not in ("admin", "operator", "viewer")
+                or isinstance(data.get("expiresInSeconds"), bool)
+                or not isinstance(data.get("expiresInSeconds"), int)
+                or not 0 < data["expiresInSeconds"] <= TTL):
+            raise SessionFailure(503, "identity-upstream-invalid", "主平台 SSO 身份回执不完整")
+        return data, user
 
-    def mixed(self, connection):
-        if connection.headers.getlist("x-aw-user") or connection.headers.getlist("authorization"):
-            raise SessionFailure(401, "identity-ambiguous", "不能混用场景会话与请求自报身份，请退出后重新登录")
+    async def resolve(self, token, expected_user=None):
+        if not isinstance(token, str) or not TOKEN.fullmatch(token):
+            raise SessionFailure(401, "session-expired", "场景会话已退出或过期，请重新登录")
+        headers = {"Authorization": "Bearer " + token, "X-AW-Service-Client": CLIENT}
+        if expected_user is not None:
+            headers["X-AW-User"] = expected_user
+        result = await self.upstream("GET", "/api/v1/auth/session/resolve", headers=headers)
+        data, user = self.actor(result, require_authenticated=True)
+        if expected_user is not None and user['id'] != expected_user:
+            raise SessionFailure(401, "session-expired", "场景用户与 token 不匹配，请重新登录")
+        return Session(user["id"], token, user["name"], user["role"], data["expiresInSeconds"])
 
-    async def principal(self, connection, *, write=False):
-        token = self.cookie(connection)
-        if not token:
-            return None
-        self.source(connection, write=write)
-        self.mixed(connection)
-        key, session = self.lookup(token)
-        try:
-            actor = await self.verify(session.user, session.credential)
-        except SessionFailure as exc:
-            if exc.status == 401:
-                self.sessions.pop(key, None)
-            raise
-        if self.clock() >= session.expires or self.sessions.get(key) is not session:
-            raise SessionFailure(401, "session-expired", "场景会话已过期，请重新登录")
-        if write and actor["role"] == "viewer":
-            raise SessionFailure(403, "identity-readonly", "当前场景身份只允许读取，请使用具有编辑权限的既有凭据")
-        if write and connection.scope.get("method") == "DELETE":
-            raise SessionFailure(403, "identity-delete-denied", "场景运行凭据不授予管理员删除权限，请使用既有受信管理入口")
-        return session, actor
+    async def issue_session(self, result):
+        data, user = self.actor(result)
+        token = data.get("token")
+        if not isinstance(token, str) or not TOKEN.fullmatch(token):
+            raise SessionFailure(503, "identity-upstream-invalid", "主平台没有返回有效的场景会话")
+        session = await self.resolve(token, expected_user=user["id"])
+        if session.user != user["id"] or session.role != user["role"]:
+            raise SessionFailure(503, "identity-upstream-invalid", "主平台场景会话身份不匹配")
+        return response(200, data={"authenticated": True, "mode": "sso", "token": token,
+                                   "userId": session.user, "name": session.name, "role": session.role,
+                                   "expiresInSeconds": session.expires_in})
 
     def router(self):
         router = APIRouter()
@@ -186,23 +179,13 @@ class EditorSessions:
         async def status(request: Request):
             try:
                 self.source(request)
-                current = await self.principal(request)
-                if current:
-                    session, actor = current
-                    return response(200, data={"authenticated": True, "mode": "session", **actor,
-                        "expiresInSeconds": max(0, int(session.expires - self.clock()))})
-                users, auth = request.headers.getlist("x-aw-user"), request.headers.getlist("authorization")
-                if len(users) == 1 and USER.fullmatch(users[0]) and len(auth) <= 1:
-                    headers = {"X-AW-User": users[0]}
-                    if auth:
-                        headers["Authorization"] = auth[0]
-                    result = await self.upstream("GET", "/api/v1/resources/actor-assets", headers, limit=4 * 1024 * 1024)
-                    if not isinstance(result, dict) or result.get("code") != 0 or result.get("contract") != "aw-hil.actor-assets/1":
-                        raise SessionFailure(503, "identity-upstream-invalid", "受信入口身份未获主平台确认")
-                    return response(200, data={"authenticated": True, "mode": "trusted-proxy", "userId": users[0]})
-                if users or auth:
-                    raise SessionFailure(401, "identity-invalid", "受信入口身份无效")
-                return response(200, data={"authenticated": False})
+                token = self.token(request)
+                expected = request.headers.getlist("x-aw-scene-user")
+                if len(expected) > 1:
+                    raise SessionFailure(401, "session-expired", "场景用户身份无效，请重新登录")
+                session = await self.resolve(token, expected_user=expected[0] if expected else None)
+                return response(200, data={"authenticated": True, "mode": "sso", "userId": session.user,
+                    "name": session.name, "role": session.role, "expiresInSeconds": session.expires_in})
             except SessionFailure as exc:
                 return response(exc.status, reason=exc.reason, message=exc.message)
 
@@ -210,14 +193,7 @@ class EditorSessions:
         async def login(request: Request):
             try:
                 origin = self.source(request, write=True)
-                self.mixed(request)
-                self.cookie(request)  # reject ambiguous cookies before any verification
-                self.prune()
-                key = request.client.host if request.client else "unknown"
-                count, since = self.attempts.get(key, (0, self.clock()))
-                if count >= 10 or key not in self.attempts and len(self.attempts) >= MAX_SESSIONS:
-                    raise SessionFailure(429, "login-rate-limited", "登录尝试过多，请稍后重试")
-                self.attempts[key] = (count + 1, since)
+                self.no_token(request)
                 raw = bytearray()
                 async with asyncio.timeout(5):
                     async for chunk in request.stream():
@@ -231,37 +207,50 @@ class EditorSessions:
                         or not isinstance(body["userId"], str) or not USER.fullmatch(body["userId"])
                         or not isinstance(body["credential"], str) or not TOKEN.fullmatch(body["credential"])):
                     raise ValueError()
-                actor = await self.verify(body["userId"], body["credential"])
-                old = self.cookie(request)
-                old_key = hashlib.sha256(old.encode()).hexdigest() if old else None
-                if len(self.sessions) >= MAX_SESSIONS and old_key not in self.sessions:
-                    raise SessionFailure(503, "session-capacity", "场景会话数量已达上限，请稍后登录")
-                token = secrets.token_urlsafe(32)
-                self.sessions[hashlib.sha256(token.encode()).hexdigest()] = Session(body["userId"], body["credential"], self.clock() + TTL)
-                if old_key:
-                    self.sessions.pop(old_key, None)
-                self.attempts.pop(key, None)
-                result = response(200, data={"authenticated": True, "mode": "session", **actor, "expiresInSeconds": TTL})
-                result.set_cookie(COOKIE, token, max_age=TTL, path="/api/v1", httponly=True,
-                                  secure=origin.startswith("https:"), samesite="strict")
-                return result
+                result = await self.upstream("POST", "/api/v1/auth/sso-login",
+                    headers={"X-AW-Service-Client": CLIENT},
+                    body={"client": CLIENT, **body})
+                return await self.issue_session(result)
             except SessionFailure as exc:
                 return response(exc.status, reason=exc.reason, message=exc.message)
             except (ValueError, UnicodeError, RecursionError, TimeoutError):
                 return response(400, reason="login-invalid", message="请输入有效的用户编号和管理员签发的既有运行凭据")
 
+        @router.post(SSO)
+        async def sso(request: Request):
+            try:
+                origin = self.source(request, write=True)
+                self.no_token(request)
+                raw = bytearray()
+                async with asyncio.timeout(5):
+                    async for chunk in request.stream():
+                        raw.extend(chunk)
+                        if len(raw) > 1024:
+                            raise ValueError()
+                if request.headers.get("content-type", "").split(";")[0] != "application/json":
+                    raise ValueError()
+                body = json.loads(raw, object_pairs_hook=unique)
+                if not isinstance(body, dict) or set(body) != {"code"} or not isinstance(body["code"], str) or not TOKEN.fullmatch(body["code"]):
+                    raise ValueError()
+                result = await self.upstream("POST", "/api/v1/auth/sso-redeem",
+                                             body={"client": CLIENT, "code": body["code"]})
+                return await self.issue_session(result)
+            except SessionFailure as exc:
+                return response(exc.status, reason=exc.reason, message=exc.message)
+            except (ValueError, UnicodeError, RecursionError, TimeoutError):
+                return response(400, reason="sso-code-invalid", message="单点登录凭证无效或已过期，请从主平台重新进入")
+
         @router.delete(BASE)
         async def logout(request: Request):
             try:
                 self.source(request, write=True)
-                self.mixed(request)
-                token = self.cookie(request)
-                if token:
-                    self.sessions.pop(hashlib.sha256(token.encode()).hexdigest(), None)
-                result = response(200, data={"authenticated": False})
-                result.delete_cookie(COOKIE, path="/api/v1", httponly=True, samesite="strict")
-                return result
+                token = self.token(request)
+                await self.upstream("POST", "/api/v1/auth/sso-revoke", headers={
+                    "Authorization": "Bearer " + token, "X-AW-Service-Client": CLIENT,
+                }, body={"client": CLIENT})
+                return response(200, data={"authenticated": False})
             except SessionFailure as exc:
+                # A Redis failure is not treated as a successful revocation.
                 return response(exc.status, reason=exc.reason, message=exc.message)
 
         return router
@@ -273,25 +262,30 @@ class EditorSessionMiddleware:
 
     async def __call__(self, scope, receive, send):
         path = scope.get("path", "")
-        protected = any(path == prefix or path.startswith(prefix + "/") for prefix in
-                        ("/api/v1/scenarios", "/api/v1/scene-pipeline", "/api/v1/scene-editor",
-                         "/api/v1/scene-export", "/api/v1/scene-import"))
-        if scope["type"] != "http" or not protected or path == BASE:
+        protected = scope["type"] == "http" and path.startswith("/api/v1/") and path not in (
+            "/api/v1/scene-editor/contract", "/api/v1/scene-editor/identity/verify")
+        if (scope["type"] != "http" or not protected
+                or path == SSO and scope["method"] == "POST"
+                or path == BASE and scope["method"] == "POST"):
             return await self.app(scope, receive, send)
         connection = HTTPConnection(scope)
         try:
-            current = await self.authority.principal(connection, write=scope["method"] not in ("GET", "HEAD"))
-            if (current is None and connection.headers.getlist("x-aw-scene-user")
-                    and not connection.headers.getlist("x-aw-user") and not connection.headers.getlist("authorization")):
-                raise SessionFailure(401, "session-expired", "场景会话已退出或过期，当前编辑内容已保留，请重新登录")
-            if current:
-                session, _ = current
-                expected = connection.headers.getlist("x-aw-scene-user")
-                if len(expected) != 1 or expected[0] != session.user:
-                    raise SessionFailure(409, "identity-changed", "其他页面已更换场景登录身份，当前编辑内容已保留；请使用原用户重新登录后再操作")
-                scope = {**scope, "headers": [*scope["headers"],
-                    (b"x-aw-user", session.user.encode("ascii")),
-                    (b"authorization", ("Bearer " + session.credential).encode("ascii"))]}
+            token = self.authority.token(connection)
+            self.authority.source(connection, write=scope["method"] not in ("GET", "HEAD"))
+            expected = connection.headers.getlist("x-aw-scene-user")
+            if (path != BASE and (len(expected) != 1 or not USER.fullmatch(expected[0]))) or len(expected) > 1:
+                raise SessionFailure(401, "session-expired", "场景用户身份未绑定，请重新登录")
+            session = await self.authority.resolve(token, expected_user=expected[0] if expected else None)
+            if path == BASE:
+                return await self.app(scope, receive, send)
+            if scope["method"] not in ("GET", "HEAD") and session.role == "viewer":
+                raise SessionFailure(403, "identity-readonly", "当前场景身份只允许读取")
+            headers = [(name, value) for name, value in scope["headers"]
+                       if name.lower() not in {b"x-aw-user", b"authorization", b"x-aw-platform-session", b"x-aw-service-client"}]
+            headers.extend([(b"x-aw-user", session.user.encode("ascii")),
+                            (b"authorization", ("Bearer " + session.token).encode("ascii")),
+                            (b"x-aw-service-client", CLIENT.encode("ascii"))])
+            scope = {**scope, "headers": headers}
         except SessionFailure as exc:
             return await response(exc.status, reason=exc.reason, message=exc.message)(scope, receive, send)
         await self.app(scope, receive, send)

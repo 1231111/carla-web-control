@@ -19,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
         self.server.seen.append((self.command, self.path, json.loads(body) if body else None))
         content = self.server.replies.get(self.path)
         self.send_response(404 if content is None else 200)
-        media = "text/html" if isinstance(content, str) else "application/json"
+        media = self.server.media.get(self.path, "text/html" if isinstance(content, str) else "application/json")
         self.send_header("Content-Type", media)
         if self.path.startswith("/engine-api/"):
             for route in self.server.proxy_headers:
@@ -42,6 +42,7 @@ class PlatformStartupTests(unittest.TestCase):
         self.server.proxy_headers = ["platform-api"]
         self.server.seen = []
         self.server.replies = {}
+        self.server.media = {}
         self.origin = "http://127.0.0.1:%d" % server.server_port
 
     def preflight(self, enabled=True):
@@ -59,15 +60,25 @@ class PlatformStartupTests(unittest.TestCase):
     def test_management_identity_health_and_actual_transport_mode(self):
         self.server.replies["/health"] = {"status": "ok"}
         self.assertFalse(services.management_ready(self.origin))
+        self.server.replies["/api/v1/auth/ready"] = {"code": 0,
+            "contract": "aw-hil.platform-session/1", "data": {
+                "status": "ready", "sessionTtlSeconds": 1296000, "ssoClients": ["scene-editor"]}}
         self.server.replies["/"] = {"code": 0, "data": {"service": "aw-hil-platform-api"}}
-        self.server.replies["/api/v1/engine/capabilities"] = {"code": 0, "data": {"adapter": "carla-gateway"}}
-        self.preflight()
         self.assertTrue(services.management_ready(self.origin))
-        self.preflight(enabled=False)
-        self.assertFalse(services.management_ready(self.origin))
-        self.preflight()
-        self.server.replies["/api/v1/engine/capabilities"]["data"]["adapter"] = "carla"
-        self.assertFalse(services.management_ready(self.origin))
+        self.server.replies["/api/v1/auth/ready"]["data"]["sessionTtlSeconds"] = 900
+        self.assertFalse(services.authentication_ready(self.origin))
+        self.server.replies["/api/v1/auth/ready"]["data"]["sessionTtlSeconds"] = 1296000
+        self.assertTrue(services.authentication_ready(self.origin))
+
+    def test_unauthenticated_startup_only_uses_public_bootstrap_route(self):
+        self.server.replies["/api/v1/auth/ready"] = {"code": 0,
+            "contract": "aw-hil.platform-session/1", "data": {
+                "status": "ready", "sessionTtlSeconds": 1296000, "ssoClients": ["scene-editor"]}}
+        self.assertIsNone(services.startup_route_problem("carla", self.origin))
+        self.server.replies["/api/v1/auth/ready"]["data"]["status"] = "unavailable"
+        self.assertIn("bootstrap route", services.startup_route_problem("carla", self.origin))
+        self.assertEqual(self.server.seen, [
+            ("GET", "/api/v1/auth/ready", None), ("GET", "/api/v1/auth/ready", None)])
 
     def test_declines_an_unrelated_frontend_and_prevents_vite_port_fallback(self):
         self.server.replies["/sim-workstation"] = "<title>Different UI</title>"
@@ -139,6 +150,7 @@ class PlatformStartupTests(unittest.TestCase):
         self.assertIn("--no-proxy-headers", command)
         self.assertEqual(overrides["AW_HIL_CARLA_EXECUTION_KEY"], secret)
         self.assertEqual(overrides["AW_HIL_ENABLE_GATEWAY_EXECUTION"], "1")
+        self.assertEqual(overrides["AW_HIL_REQUIRE_PLATFORM_SESSION"], "1")
         with self.assertRaises(ValueError):
             services.management_spec(Path("repo"), Path("py"), "carla", "")
 
@@ -179,6 +191,18 @@ class PlatformStartupTests(unittest.TestCase):
                     path.touch()
                 services.prepare_frontend(root, node)
                 run.assert_not_called()
+
+    def test_static_text_probe_rejects_html_missing_and_oversized_assets(self):
+        for path, media, content in (("/entry.js", "text/javascript", "export {};"),
+                                     ("/legacy.js", "application/javascript", "export {};"),
+                                     ("/entry.css", "text/css", "body{}")):
+            self.server.replies[path] = content
+            self.server.media[path] = media
+            self.assertEqual(services._request(self.origin, path, text=True), content)
+            self.assertIsNone(services._request(self.origin, path, text=True, limit=2))
+        self.server.replies["/fallback.js"] = "<html>wrong route</html>"
+        self.assertIsNone(services._request(self.origin, "/fallback.js", text=True))
+        self.assertIsNone(services._request(self.origin, "/missing.js", text=True))
 
 
 if __name__ == "__main__":

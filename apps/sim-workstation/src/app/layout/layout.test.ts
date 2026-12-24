@@ -3,7 +3,7 @@
  * 覆盖：Header/Sidebar/Breadcrumb/PageContainer/StatusBar/AdminLayout、
  * ModulePlaceholder、app store。fetch 一律打桩（在线/离线两路）。
  */
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import ElementPlus from 'element-plus'
@@ -19,11 +19,25 @@ import AdminStatusBar from './AdminStatusBar.vue'
 import AdminLayout from './AdminLayout.vue'
 import ModulePlaceholder from './ModulePlaceholder.vue'
 import { PLATFORM_MODULES, getNavItem } from './nav'
+import { clearPlatformToken, setPlatformToken } from '../platformAuth'
 
 vi.mock('../../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => ({ status: null, sensorFeed: null, lastError: '', statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), release: vi.fn(), refresh: vi.fn(async () => {}) }) }))
 
+beforeEach(() => {
+  setPlatformToken('T'.repeat(43))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 0, data: {
+    valid: true, user: { id: 'admin', name: '管理员', role: 'admin' },
+    expiresAt: '2027-01-07T00:00:00Z', expiresInSeconds: 15 * 24 * 60 * 60,
+  } }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+})
+
 function onlineFetch() {
-  return vi.fn(async () => ({
+  return vi.fn(async (input: RequestInfo | URL) => {
+    if (String(input).includes('/api/v1/auth/verify')) return new Response(JSON.stringify({ code: 0, data: {
+      valid: true, user: { id: 'admin', name: '管理员', role: 'admin' },
+      expiresAt: '2027-01-07T00:00:00Z', expiresInSeconds: 15 * 24 * 60 * 60,
+    } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
+    return {
     ok: true,
     json: async () => ({
       code: 0,
@@ -37,7 +51,8 @@ function onlineFetch() {
         run: null,
       },
     }),
-  }))
+  } as Response
+  })
 }
 
 function offlineFetch() {
@@ -54,6 +69,7 @@ function mountWithPlugins(component: Component, options: Parameters<typeof mount
 }
 
 afterEach(() => {
+  clearPlatformToken()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
@@ -91,12 +107,12 @@ describe('AdminHeader', () => {
     wrapper.unmount()
   })
 
-  it('头像菜单展示本地权限及系统页面，点击空白或 Esc 关闭，显示快捷键作用范围', async () => {
+  it('头像菜单展示已登录身份及系统页面，点击空白或 Esc 关闭，显示快捷键作用范围', async () => {
     await router.push('/')
     const wrapper = mountWithPlugins(AdminHeader, { attachTo: document.body })
     const avatar = wrapper.get('[data-testid="user-area"]')
     await avatar.trigger('click')
-    expect(wrapper.get('#account-menu').text()).toContain('本地权限模式')
+    expect(wrapper.get('#account-menu').text()).toContain('admin')
     expect(wrapper.findAll('#account-menu a')).toHaveLength(0)
     expect(wrapper.get('#account-menu').text()).toContain('05 系统')
     await wrapper.get('[data-testid="header-shortcuts-toggle"]').trigger('click')

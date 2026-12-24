@@ -8,7 +8,7 @@ import { fetchEngineGateway } from '../services/engineGateway'
 import CarlaSceneImportPanel from './CarlaSceneImportPanel.vue'
 
 vi.mock('../../../api', async original => ({ ...await original<Record<string, unknown>>(),
-  api: { importScenario: vi.fn(), importStandardSceneFile: vi.fn(), listStandardSceneFiles: vi.fn(),
+  api: { importScenario: vi.fn(), importStandardSceneFile: vi.fn(), listStandardSceneFiles: vi.fn(), downloadStandardSceneFile: vi.fn(),
     loadOpenDrive: vi.fn(), getOpenDriveLoad: vi.fn() } }))
 vi.mock('../../../shared/components', async original => ({ ...await original<Record<string, unknown>>(), confirmDialog: vi.fn() }))
 vi.mock('../services/engineGateway', () => ({ fetchEngineGateway: vi.fn() }))
@@ -62,7 +62,11 @@ describe('CARLA 同页文件导入', () => {
     vi.mocked(api.importStandardSceneFile).mockResolvedValue(result as never)
     await w.get('button').trigger('click'); await flushPromises()
     expect(api.importStandardSceneFile).toHaveBeenCalledWith(road, expect.any(AbortSignal))
-    expect(w.get('a').attributes('href')).toBe(`/api/v1/scenarios/source-files/${result.id}/original`)
+    // A native download navigation cannot set Authorization. The click must
+    // use the HTTP client, which fetches the protected source before saving.
+    expect(w.get('a').attributes('href')).toBe('#')
+    await w.get('a').trigger('click'); await flushPromises()
+    expect(api.downloadStandardSceneFile).toHaveBeenCalledWith(result.id, road.name)
     expect(w.emitted('imported')).toBeUndefined(); expect(api.importScenario).not.toHaveBeenCalled()
     w.unmount()
   })

@@ -27,6 +27,7 @@ vi.mock('../modules/dashboard/views/BenchViewport.vue', () => ({ default: { temp
 import { api } from '../api'
 import { useTasksStore } from '../modules/tasks/stores/tasks'
 import { useSystemStore } from '../modules/system/stores/system'
+import { clearPlatformToken, setPlatformToken } from './platformAuth'
 import {
   fakeAlgorithm, fakeAppUser, fakeArchivePolicy, fakeArchiveRecord,
   fakeAuditLog, fakeCatalogEntry, fakeCleanupResult, fakeDataCenterOverview,
@@ -110,6 +111,14 @@ vi.mock('../api', () => ({
   getApiActor: vi.fn(() => null),
 }))
 
+beforeEach(() => {
+  setPlatformToken('T'.repeat(43))
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ code: 0, data: {
+    valid: true, user: { id: 'admin', name: '管理员', role: 'admin' },
+    expiresAt: '2027-01-07T00:00:00Z', expiresInSeconds: 15 * 24 * 60 * 60,
+  } }), { status: 200, headers: { 'Content-Type': 'application/json' } })))
+})
+
 async function settle(): Promise<void> {
   await flushPromises()
   await nextTick()
@@ -124,6 +133,7 @@ function mountWithPlugins(component: Component, options: Parameters<typeof mount
 }
 
 afterEach(() => {
+  clearPlatformToken()
   vi.unstubAllGlobals()
   document.body.innerHTML = ''
 })
@@ -302,7 +312,7 @@ describe('P16 管理业务真实页', () => {
     wrapper.unmount()
   })
 
-  it('系统页：身份切换器与用户/审计列表齐全', async () => {
+  it('系统页：会话固定身份与用户/审计列表齐全', async () => {
     vi.mocked(api.listUsers).mockResolvedValue({
       users: [fakeAppUser({ id: 'admin', name: '管理员', role: 'admin' }), fakeAppUser()],
     })
@@ -315,7 +325,9 @@ describe('P16 管理业务真实页', () => {
     expect(wrapper.text()).toContain('测试操作员')
     expect(wrapper.text()).toContain('操作员')
     expect(wrapper.text()).toContain('共 1 条')
-    expect(wrapper.text()).toContain('切换身份后，工作站的场景保存也会按该身份校验')
+    expect(wrapper.text()).toContain('需要更换身份时，请先退出平台登录')
+    expect(wrapper.find('[aria-label="切换当前身份"]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('设为当前身份')
 
     const store = useSystemStore()
     store.selectUser('user-1')

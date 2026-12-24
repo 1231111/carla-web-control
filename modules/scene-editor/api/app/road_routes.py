@@ -119,6 +119,7 @@ def _identity(request: Request):
             or len(auth) > 1 or auth and not re.fullmatch(r"[ -~]+", auth[0])):
         raise Failure(401, "保存道路需要唯一且有效的主平台用户身份")
     return {"X-AW-User": users[0], **({"Authorization": auth[0]} if auth else {}),
+            **({"X-AW-Service-Client": request.headers['x-aw-service-client']} if request.headers.get('x-aw-service-client') else {}),
             "Accept-Encoding": "identity"}
 
 
@@ -181,7 +182,7 @@ def create_road_router(platform_url: str, timeout: float,
         try:
             headers=_identity(request) if action=='derive' else {'Accept-Encoding':'identity'}
             if action!='derive':
-                for header in ('x-aw-user','authorization'):
+                for header in ('x-aw-user','authorization','x-aw-service-client'):
                     values=request.headers.getlist(header)
                     if len(values)>1: raise Failure(401,'道路请求身份头不能重复')
                     if values:headers[header]=values[0]

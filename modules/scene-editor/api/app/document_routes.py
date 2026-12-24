@@ -299,7 +299,7 @@ def create_document_router(platform_url: str, timeout: float,
             elif action == "migrate":
                 value = migrate_snapshot(raw)
             else:
-                headers = {k: v for k, v in request.headers.items() if k in ("x-aw-user", "authorization")}
+                headers = {k: v for k, v in request.headers.items() if k in ("x-aw-user", "authorization", "x-aw-service-client")}
                 headers['Accept-Encoding']='identity'
                 async with httpx.AsyncClient(base_url=platform_url, headers=headers, timeout=timeout,
                                              transport=transport(), follow_redirects=False) as client:

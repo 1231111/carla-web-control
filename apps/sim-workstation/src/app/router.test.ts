@@ -13,6 +13,7 @@ describe('导航定义（nav.ts）', () => {
   it('菜单只剩流程入口，路径与路由名唯一', () => {
     expect(ADMIN_NAV_ITEMS.map(i => i.path)).toEqual([
       '/scenarios', '/algorithms', '/cloud-control', '/tasks', '/reports', '/data-center',
+      '/business-loop',
       '/projects', '/resources', '/system', '/requirements',
     ])
     const paths = ADMIN_NAV_ITEMS.map((i) => i.path)
@@ -36,9 +37,9 @@ describe('导航定义（nav.ts）', () => {
     expect(PLATFORM_MODULES.map(m => m.title)).toEqual(['准备考题', '接入考生', '配置考场', '开始测试', '查看成绩', '平台管理'])
     const children = PLATFORM_MODULES.flatMap(m => m.children)
     expect(new Set(children).size).toBe(children.length)
-    // 闭环六段：准备考题/接入考生/配置考场/开始测试/查看成绩/平台管理 = 13 项。
+    // 闭环六段：准备考题/接入考生/配置考场/开始测试/查看成绩/平台管理 = 14 项。
     expect(children).toEqual(['scenarios', 'scenario-editor', 'algorithms', 'cloud-control',
-      'resource-library', 'dashboard', 'tasks', 'reports', 'data-center',
+      'resource-library', 'dashboard', 'tasks', 'reports', 'data-center', 'business-loop',
       'projects', 'resources', 'system', 'requirements'])
     expect(moduleOf('dashboard').id).toBe('run')
     expect(moduleOf('simulation').id).toBe('run')
@@ -102,7 +103,7 @@ describe('路由表', () => {
       expect(route.name).toBe(item.name)
       expect(route.meta.title).toBe(item.title)
       expect(route.meta.module).toBe(item.module)
-      expect(route.meta.requiresAuth).toBe(false)
+      expect(route.meta.requiresAuth).toBe(true)
       expect(route.matched.length).toBe(2)
       expect(route.matched[0].components?.default).toBe(AdminLayout)
     }
@@ -114,6 +115,13 @@ describe('路由表', () => {
     expect(route.name).toBe('scenario-editor')
     expect(route.meta.standalone).toBe(true)
     expect(route.matched).toHaveLength(1)
+  })
+
+  it('/login 是不受保护的独立入口', () => {
+    const route = router.resolve('/login?redirect=%2Fscenarios')
+    expect(route.name).toBe('login')
+    expect(route.meta.requiresAuth).toBe(false)
+    expect(route.meta.standalone).toBe(true)
   })
 
   it('未知路由走 404 页（独立路由）', () => {

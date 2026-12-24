@@ -112,6 +112,7 @@ def create_asset_router(platform_url:str,timeout:float,transport):
             if len(users)!=1 or not USER.fullmatch(users[0]) or len(auth)>1:raise Failure(401,'资产接口需要唯一且有效的主平台登录身份')
             headers={'X-AW-User':users[0],'Accept-Encoding':'identity'}
             if auth:headers['Authorization']=auth[0]
+            if request.headers.get('x-aw-service-client'):headers['X-AW-Service-Client']=request.headers['x-aw-service-client']
             if request.method in ('POST','PUT'):
                 headers['Content-Type']=('application/zip' if bundle else 'model/gltf-binary') if upload else 'application/json'
             if upload:

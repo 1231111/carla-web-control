@@ -10,3 +10,4 @@ pydantic==2.10.4
 # JPEG encoding for the CARLA RGB camera stream (dev-grade polling;
 # production video path is WebRTC - see docs/architecture-carla.md).
 pillow==11.0.0
+redis==5.2.1

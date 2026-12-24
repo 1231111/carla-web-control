@@ -5,6 +5,10 @@ import AdminLayout from './app/layout/AdminLayout.vue'
 import NotFoundView from './app/views/NotFoundView.vue'
 import { DASHBOARD_NAV } from './app/layout/nav'
 import { sceneEditorExternalUrl } from './app/sceneEditorEntry'
+import LoginView from './app/views/LoginView.vue'
+import { createSceneEditorGrant, getPlatformSession, PLATFORM_SESSION_EXPIRED_EVENT,
+  PlatformAuthError, safeInternalRedirect, type PlatformSession } from './app/platformAuth'
+import { setApiActor } from './api'
 export { sceneEditorExternalUrl } from './app/sceneEditorEntry'
 
 declare module 'vue-router' {
@@ -26,12 +30,12 @@ const serviceRoute = (
   id: string, title: string, module: string,
 ): RouteRecordRaw => ({
   path: `services/${id}`, name: `service-${id}`, component: serviceConsoleView,
-  props: { serviceId: id }, meta: { title, module, requiresAuth: false },
+  props: { serviceId: id }, meta: { title, module, requiresAuth: true },
 })
 type PageLoader = () => Promise<{ default: unknown }>
 const page = (path: string, title: string, component: PageLoader): RouteRecordRaw => ({
   path, name: path, component: component as RouteRecordSingleView['component'],
-  meta: { title, module: path, requiresAuth: false },
+  meta: { title, module: path, requiresAuth: true },
 })
 /** Legacy URL -> merged destination. Query and hash survive the redirect so
  * record selection, run ids and deep links keep working. */
@@ -41,7 +45,7 @@ const legacyRedirect = (path: string, query: Record<string, string> = {}) =>
   })
 const adminChildren: RouteRecordRaw[] = [
   { path: '', name: 'dashboard', component: DashboardView,
-    meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: false } },
+    meta: { title: DASHBOARD_NAV.title, module: 'dashboard', icon: 'dashboard', requiresAuth: true } },
   page('cloud-control', '云控调度', () => import('./modules/cloud-control/views/CloudControlView.vue')),
   page('scenarios', '场景库', () => import('./modules/scenarios/views/ScenariosView.vue')),
   page('tasks', '测试任务', tasksView),
@@ -78,6 +82,8 @@ const adminChildren: RouteRecordRaw[] = [
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
+    { path: '/login', name: 'login', component: LoginView,
+      meta: { title: '登录', standalone: true, requiresAuth: false } },
     { path: '/', component: AdminLayout, children: adminChildren },
     // The old standalone workstation is the same simulation window; send it
     // to the one workstation instead of keeping a second copy.
@@ -85,14 +91,7 @@ export const router = createRouter({
       redirect: to => legacyRedirect('/',
         to.query.panel === 'control' ? { panel: 'control' } : {})(to) },
     { path: '/scenario-editor', name: 'scenario-editor', component: sceneEditorEntry,
-      meta: { title: '场景编辑', standalone: true, requiresAuth: false },
-      beforeEnter: to => {
-        const external = sceneEditorExternalUrl(
-          import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined,
-          to.query, to.hash)
-        if (external && typeof window !== 'undefined') { window.location.assign(external); return false }
-        return true
-      } },
+      meta: { title: '场景编辑', standalone: true, requiresAuth: true } },
     // Fixed legacy endpoint used by the independent scene editor.
     { path: '/scenario-editor/legacy', name: 'scenario-editor-legacy', component: sceneEditorView,
       meta: { title: '旧版场景编辑', standalone: true, requiresAuth: false } },
@@ -100,3 +99,92 @@ export const router = createRouter({
       meta: { title: '页面不存在', standalone: true, requiresAuth: false } },
   ],
 })
+
+export interface AuthGuardDependencies {
+  session: () => Promise<PlatformSession>
+  grant: () => Promise<string>
+  setActor: (userId: string | null) => void
+  externalUrl: (query: Record<string, unknown>, hash: string) => string | null
+  navigateExternal: (url: string) => void
+  origin: string
+}
+
+export function installPlatformAuthGuard(
+  target = router,
+  dependencies: AuthGuardDependencies = {
+    session: getPlatformSession,
+    grant: createSceneEditorGrant,
+    setActor: setApiActor,
+    externalUrl: (query, hash) => sceneEditorExternalUrl(
+      import.meta.env.VITE_SCENE_EDITOR_URL as string | undefined, query, hash),
+    navigateExternal: url => window.location.assign(url),
+    origin: window.location.origin,
+  },
+): void {
+  target.beforeEach(async to => {
+    const redirect = safeInternalRedirect(to.query.redirect, dependencies.origin)
+    if (to.name === 'login') {
+      // Errors sent here from an unavailable auth service or failed one-time
+      // SSO exchange must be shown instead of immediately trying that route again.
+      if (typeof to.query.authError === 'string') return true
+      try {
+        const current = await dependencies.session()
+        if (current.authenticated) {
+          dependencies.setActor(current.user?.id ?? null)
+          return redirect
+        }
+      } catch { /* The login page remains available when Redis/platform is down. */ }
+      return true
+    }
+
+    let current: PlatformSession
+    try {
+      current = await dependencies.session()
+    } catch (cause) {
+      dependencies.setActor(null)
+      const sessionExpired = cause instanceof PlatformAuthError && cause.status === 401
+      return { name: 'login', query: {
+        redirect: safeInternalRedirect(to.fullPath, dependencies.origin),
+        ...(!sessionExpired ? { authError: 'auth-unavailable' } : {}),
+      } }
+    }
+    if (!current.authenticated || !current.user?.id) {
+      dependencies.setActor(null)
+      return { name: 'login', query: { redirect: safeInternalRedirect(to.fullPath, dependencies.origin) } }
+    }
+    dependencies.setActor(current.user.id)
+
+    if (to.name === 'scenario-editor') {
+      const external = dependencies.externalUrl(to.query, to.hash)
+      if (external) {
+        try {
+          const code = await dependencies.grant()
+          const targetUrl = new URL(external)
+          const fragment = new URLSearchParams()
+          fragment.set('sso_code', code)
+          if (to.hash) fragment.set('return_hash', to.hash)
+          targetUrl.hash = fragment.toString()
+          dependencies.navigateExternal(targetUrl.toString())
+          return false
+        } catch {
+          return { name: 'login', query: {
+            redirect: safeInternalRedirect(to.fullPath, dependencies.origin), authError: 'sso-unavailable',
+          } }
+        }
+      }
+    }
+    return true
+  })
+}
+
+installPlatformAuthGuard()
+
+if (typeof window !== 'undefined') {
+  window.addEventListener(PLATFORM_SESSION_EXPIRED_EVENT, event => {
+    if (router.currentRoute.value.name === 'login') return
+    const detail = (event as CustomEvent<{ redirect?: unknown }>).detail
+    void router.replace({ name: 'login', query: {
+      redirect: safeInternalRedirect(detail?.redirect, window.location.origin),
+    } })
+  })
+}

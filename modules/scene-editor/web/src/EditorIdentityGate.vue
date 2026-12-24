@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { bindEditorIdentity, clearEditorIdentity, editorIdentityRequest, type EditorIdentity } from './editorIdentity'
+import { bindEditorIdentity, clearEditorIdentity, editorIdentityRequest, exchangeEditorSso, getEditorToken,
+  readAndClearEditorSsoCode, SCENE_SESSION_EXPIRED_EVENT, type EditorIdentity } from './editorIdentity'
 import SourceModelLibrary from './SourceModelLibrary.vue'
 
 const identity = ref<EditorIdentity | null>(null), loading = ref(true), busy = ref(false), sourceModels = ref(new URLSearchParams(window.location.search).get('models') === '1')
@@ -9,15 +10,15 @@ const controller = new AbortController()
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 function accept(value: EditorIdentity) {
   if (value.authenticated) {
-    try { bindEditorIdentity(value.userId!) }
+    try { bindEditorIdentity(value.userId!, value.token) }
     catch (cause) { identity.value = null; throw cause }
   }
   identity.value = value
   clearTimeout(expiryTimer)
   if (value.authenticated) {
     entered.value = true; mountedUser.value = value.userId || ''; userId.value = mountedUser.value
-    if (value.mode === 'session' && typeof value.expiresInSeconds === 'number') {
-      expiryTimer = setTimeout(() => { identity.value = null; error.value = '场景会话已过期，请使用原用户重新登录。当前编辑内容仍保留。' }, Math.max(0, value.expiresInSeconds) * 1000)
+    if ((value.mode === 'sso' || value.mode === 'trusted-proxy') && typeof value.expiresInSeconds === 'number') {
+      expiryTimer = setTimeout(() => { identity.value = null; entered.value = false; error.value = '平台会话已过期，请重新登录。当前编辑内容仍保留。' }, Math.max(0, value.expiresInSeconds) * 1000)
     }
   }
 }
@@ -47,16 +48,40 @@ async function logout() {
   catch (cause) { error.value = cause instanceof Error ? cause.message : '退出场景会话失败' }
   finally { busy.value = false }
 }
-onMounted(refresh)
-onBeforeUnmount(() => { controller.abort(); clearTimeout(expiryTimer); credential.value = '' })
+async function start() {
+  const code = readAndClearEditorSsoCode()
+  if (code === null) {
+    if (getEditorToken()) return refresh()
+    identity.value = { authenticated: false }
+    loading.value = false
+    return
+  }
+  loading.value = true; error.value = ''
+  try { accept(await exchangeEditorSso(code, controller.signal)) }
+  catch (cause) { error.value = cause instanceof Error ? cause.message : '主平台单点登录失败'; identity.value = null }
+  finally { loading.value = false }
+}
+function expired() {
+  clearEditorIdentity()
+  identity.value = { authenticated: false }
+  entered.value = false
+  mountedUser.value = ''
+  error.value = '登录会话已失效，请重新登录。'
+}
+onMounted(start)
+onMounted(() => window.addEventListener(SCENE_SESSION_EXPIRED_EVENT, expired))
+onBeforeUnmount(() => {
+  controller.abort(); clearTimeout(expiryTimer); credential.value = ''
+  window.removeEventListener(SCENE_SESSION_EXPIRED_EVENT, expired)
+})
 </script>
 
 <template>
   <div v-if="entered" class="identity-ready">
     <div class="identity-toolbar" aria-label="场景编辑身份">
-      <span>{{ identity?.name || mountedUser }} · {{ identity?.mode === 'trusted-proxy' ? '受信入口' : identity?.role === 'viewer' ? '只读会话' : '编辑会话' }}</span>
+      <span>{{ identity?.name || mountedUser }} · {{ identity?.mode === 'trusted-proxy' ? '受信入口' : identity?.role === 'viewer' ? '只读会话' : '平台单点登录' }}</span>
       <button type="button" :disabled="busy || loading" @click="refresh">核对身份</button>
-      <button v-if="identity?.mode === 'session'" type="button" :disabled="busy" @click="logout">退出登录</button>
+      <button v-if="identity?.mode === 'sso'" type="button" :disabled="busy" @click="logout">退出编辑器</button>
       <span v-if="error" role="alert">{{ error }}</span>
     </div>
     <slot />
@@ -65,7 +90,7 @@ onBeforeUnmount(() => { controller.abort(); clearTimeout(expiryTimer); credentia
     <section class="identity-card" aria-labelledby="identity-title" :aria-busy="loading || busy">
       <p class="identity-kicker">AW-HIL · 场景制作</p>
       <h1 id="identity-title">连接主平台资产库</h1>
-      <p>使用主平台已有的用户编号和运行凭据登录，读取已登记的车辆、行人和交通灯模型。资产与场景仍保存在主平台。</p>
+      <p>从主平台登录后打开本页可自动单点登录。直接打开时也可使用主平台已有的用户编号和管理员签发凭据。资产与场景仍保存在主平台。</p>
       <p v-if="loading" role="status">正在核对场景身份…</p>
       <form v-else @submit.prevent="login">
         <label for="scene-user">用户编号</label>
@@ -77,7 +102,7 @@ onBeforeUnmount(() => { controller.abort(); clearTimeout(expiryTimer); credentia
         <button class="identity-retry" type="button" :disabled="busy" @click="refresh">重新检查受信入口</button>
       </form>
       <button class="identity-models" type="button" @click="sourceModels = true">查看车辆、行人、交通灯建模</button><p class="identity-note">可先查看带来源许可的真实网格；登记到主平台及场景点放需要登录。</p>
-      <p class="identity-note">没有凭据时请联系管理员。这里不创建新账号；凭据不写入浏览器存储，场景会话 15 分钟后过期，服务重启后需重新登录。</p>
+      <p class="identity-note">没有凭据时请联系管理员。这里不创建新账号；密码凭据不会存储，登录 token 保存在当前标签页会话中。场景会话由主平台 Redis 管理，最多有效 15 天，注销、权限撤销或到期后需重新登录。</p>
     </section>
   </main>
   <SourceModelLibrary v-if="sourceModels" read-only @close="sourceModels = false" />

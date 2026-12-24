@@ -7,8 +7,9 @@ import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
 import SceneComposer from './SceneComposer.vue'
 import { editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
-const routeHooks = vi.hoisted(() => ({ leave: [] as Array<(to: { fullPath: string }) => Promise<boolean>>, update: [] as Array<(to: { fullPath: string }, from: { fullPath: string }) => Promise<boolean>> }))
+const routeHooks = vi.hoisted(() => ({ push: vi.fn(), leave: [] as Array<(to: { fullPath: string }) => Promise<boolean>>, update: [] as Array<(to: { fullPath: string }, from: { fullPath: string }) => Promise<boolean>> }))
 vi.mock('vue-router', async original => ({ ...await original<typeof import('vue-router')>(),
+  useRouter: () => ({ push: routeHooks.push }),
   onBeforeRouteLeave: (callback: typeof routeHooks.leave[number]) => routeHooks.leave.push(callback),
   onBeforeRouteUpdate: (callback: typeof routeHooks.update[number]) => routeHooks.update.push(callback) }))
 const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), derive: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn(), viewportProps: vi.fn() }))
@@ -44,6 +45,7 @@ function deferred<T>() { let resolve!: (value: T) => void; const promise = new P
 const actor: SceneActor = { id: 'actor-one', name: '测试车', kind: 'vehicle', role: 'ego', assetId: 'asset-one', assetVersion: 1, blueprintId: 'vehicle.fixture', pose: { x: 1, y: 2, z: 0, yawDeg: 10 }, speedMps: 2, route: [], behaviors: [] }
 beforeEach(() => {
   routeHooks.leave.length = 0; routeHooks.update.length = 0
+  routeHooks.push.mockReset()
   calls.prepareTransfer.mockReset().mockResolvedValue(null); calls.applyTransfer.mockReset()
   calls.saveDocument.mockReset()
   calls.viewportProps.mockReset()
@@ -111,6 +113,26 @@ describe('完整业务选择与未知结果画布门禁', () => {
 })
 
 describe('场景路由离开保护', () => {
+  it('所有内部制作入口在当前标签走SPA路由，保留精确版本与离开守卫', async () => {
+    let state: ComposerState | undefined
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle()
+    state!.session.scenarioId = 'scene-1'; state!.session.versionId = 'version-2'; await settle()
+    const paths = ['/', '/compose-standard?scenarioId=scene-1&versionId=version-2', '/tools', '/assets?create=vehicle', '/assets']
+    for (const path of paths) {
+      const link = all(root, 'a').find(row => row.props.href === path)!
+      expect(link, path).toBeTruthy(); expect(link.props.target).toBeUndefined()
+      const preventDefault = vi.fn(); link.props.onClick({ preventDefault })
+      expect(preventDefault).toHaveBeenCalledOnce(); expect(routeHooks.push).toHaveBeenLastCalledWith(path)
+    }
+    expect(routeHooks.leave).toHaveLength(1)
+    calls.roads.mockResolvedValueOnce([])
+    const picker = mount(SceneRoadPicker, {}); await settle()
+    const road = all(picker, 'a').find(row => row.props.href === '/roads')!
+    expect(road.props.target).toBeUndefined()
+    const preventDefault = vi.fn(); road.props.onClick({ preventDefault })
+    expect(preventDefault).toHaveBeenCalledOnce(); expect(routeHooks.push).toHaveBeenLastCalledWith('/roads')
+  })
   it('浏览器SPA返回时等待明确确认，取消保留草稿；放弃才放行', async () => {
     let state: ComposerState | undefined
     calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
@@ -153,7 +175,7 @@ describe('道路制作结果进入新版画布', () => {
     const root = mount(SceneComposer, {}); await settle()
     expect(text(root)).toContain('使用道路制作结果'); expect(text(root)).toContain('实际路面 μ 0.62')
     expect(state?.road).toBeNull(); expect(calls.applyTransfer).not.toHaveBeenCalled()
-    expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === '_blank')).toBe(true)
+    expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === undefined)).toBe(true)
     await click(root, '取消'); expect(state?.road).toBeNull(); expect(text(root)).not.toContain('使用道路制作结果'); expect(calls.applyTransfer).not.toHaveBeenCalled()
   })
   it('用户确认才执行纯命令绑定，保存/历史原有链不替换', async () => {

@@ -20,6 +20,8 @@ from ego_restore import EgoRestoreBlocked, reconcile_ego, restore_ego
 from infrastructure.carla.ego_preference import PREFERENCE_NAME, preferred_blueprint, preserve_checkpoint, remember_blueprint
 import launcher_runtime as runtime
 import platform_services as platform
+import scene_editor_service as scene_editor
+import auth_redis
 from shared.config import carla_client_wheel, discover_carla_installations
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -434,7 +436,7 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
 
 
 def verify_vehicle(session, expected=None):
-    """Confirm two live samples through the same proxy that feeds the workstation."""
+    """Check native sensor progress before the browser user logs into the platform."""
     if not session.get("connected"):
         say("[ego] Spectator camera only. No vehicle or vehicle-mounted sensors.")
         return
@@ -442,11 +444,11 @@ def verify_vehicle(session, expected=None):
 
     def advancing():
         nonlocal previous, issue
-        latest = platform._request(platform.WORKSTATION, "/engine-api/engine/session", require_platform_proxy=True)
-        status = platform._request(platform.WORKSTATION, "/engine-api/status", require_platform_proxy=True,
+        latest = platform._request(GATEWAY, "/api/engine/session")
+        status = platform._request(GATEWAY, "/api/status",
                                    limit=4 * 1024 * 1024)
         if not latest or not status:
-            issue = "workstation sensor proxy unavailable"
+            issue = "native gateway sensor status unavailable"
             return None
         if latest.get("gatewayId") != session["gatewayId"] or latest.get("source") != session["source"]:
             raise RuntimeError("Gateway or vehicle identity changed during sensor verification.")
@@ -501,10 +503,14 @@ def ready_vehicle(session, state_dir, key, version, restore, carry_ego):
     return session
 
 
-def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False, restore=None):
+def start(mode, python, home, state_dir, open_browser, version="1.0", switch_version=False, restore=None,
+          rebuild_scene_editor=False):
     if mode not in ("carla", "carla-only"):
         raise ValueError("Unsupported launcher mode")
     logs = state_dir / "logs"
+    if mode != "carla-only":
+        auth_redis.ensure(ROOT, url=auth_redis.configured_url())
+        say("[6379] Redis login/session store ready.")
     key = runtime.execution_key(state_dir) if mode != "carla-only" else None
     failures = []
     session = None
@@ -532,6 +538,20 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
                 ensure_service(name, port, factory, probe, logs)
             except RECOVERABLE as exc:
                 failures.append(str(exc))
+        try:
+            # Prepare before the reuse check: a healthy editor can still serve an
+            # older frontend. Keep its process and identity sessions while updating
+            # static files; no platform or simulation process owns this service.
+            if not scene_editor.ready() and runtime.port_owners(8010):
+                raise RuntimeError("scene-editor: port 8010 is occupied by an unrecognized or unhealthy service; "
+                                   "the listener was retained.")
+            rebuilt = scene_editor.prepare(ROOT, python, state_dir, rebuild=rebuild_scene_editor)
+            if rebuilt:
+                say("[8010] Scene editor frontend rebuilt. Refresh open editor tabs with Ctrl+F5.")
+            ensure_service("scene-editor", 8010, lambda: scene_editor.scene_editor_spec(ROOT),
+                           lambda: scene_editor.ready(root=ROOT), logs)
+        except RECOVERABLE as exc:
+            failures.append(f"Scene editor: {exc}")
         if not failures:
             problem = wait_for_routes(mode, session, version)
             if problem:
@@ -549,15 +569,14 @@ def start(mode, python, home, state_dir, open_browser, version="1.0", switch_ver
     if session and not session.get("connected"):
         say("Select a vehicle in the workstation when the world is idle.")
     say(f"Ready: {url}")
+    say(f"Scene editor: {scene_editor.SCENE_EDITOR}/compose")
     if open_browser:
         webbrowser.open(url)
 
 
 def workstation_route_problem(mode, session, version):
     expected_world = (session or {}).get("source", {}).get("worldId")
-    problem = platform.route_problem(mode, (session or {}).get("gatewayId"),
-                                     require_ego=bool((session or {}).get("connected")),
-                                     expected_world=expected_world)
+    problem = platform.startup_route_problem(mode)
     if problem is None and mode == "carla":
         world_id = gateway.engine_world_id(version)
         if world_id is None or world_id != expected_world:
@@ -611,6 +630,8 @@ def check(mode, state_dir, version="1.0"):
     if mode != "carla-only":
         checks[8000] = platform.management_ready()
         checks[5173] = platform.frontend_ready()
+        checks[8010] = scene_editor.ready(root=ROOT)
+        checks[6379] = auth_redis.ready(auth_redis.configured_url())
     for port, ready in checks.items():
         say(f"[{port}] {'ready' if ready else 'not ready'} (listening PIDs: {sorted(runtime.port_owners(port))})")
     if all(checks.values()) and mode != "carla-only":
@@ -627,6 +648,8 @@ def main():
     parser.add_argument("mode", nargs="?", choices=("carla", "carla-only"), default="carla")
     parser.add_argument("--check", action="store_true", help="check existing services without starting them")
     parser.add_argument("--no-browser", action="store_true", help="skip opening the browser")
+    parser.add_argument("--rebuild-scene-editor", action="store_true",
+                        help="force rebuilding the independent scene editor before startup")
     parser.add_argument("--carla-version", choices=("1", "2", *gateway.CARLA_VERSIONS, "0.9.16"),
                         help="选择引擎版本：1/1.0 或 2/0.9.16；也可设环境变量 CARLA_VERSION 跳过交互选择，"
                              "都不指定时启动时交互选择（回车默认 1.0）")
@@ -640,6 +663,8 @@ def main():
                         help="engine render profile: low / medium / high / epic / cinematic "
                              "(overrides CARLA_RENDER_PROFILE; changing it restarts the engine)")
     args = parser.parse_args()
+    if args.rebuild_scene_editor and (args.mode == "carla-only" or args.check):
+        parser.error("--rebuild-scene-editor requires a normal workstation startup")
     if args.switch_version and (args.mode != "carla" or not args.carla_version or args.check):
         parser.error("--switch-version requires carla --carla-version and a normal startup")
     if args.restore_ego and (args.mode != "carla" or args.check or args.switch_version):
@@ -679,7 +704,8 @@ def main():
             package = validate_carla_installation(version)
             apply_version_environment(version, package)
         restore = "spectator" if args.spectator else args.restore_ego
-        start(args.mode, python, None, state_dir, not args.no_browser, version, switch_version, restore)
+        start(args.mode, python, None, state_dir, not args.no_browser, version, switch_version, restore,
+              rebuild_scene_editor=args.rebuild_scene_editor)
         if explicit or args.switch_version:
             preference = state_dir / "carla-version.json"
             temp = preference.with_suffix(".tmp")

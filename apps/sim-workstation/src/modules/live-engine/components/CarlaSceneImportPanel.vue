@@ -85,6 +85,12 @@ async function refreshSources() {
     if (current === generation) busy.value = null
   }
 }
+async function downloadSource(source: StandardSceneFile) {
+  if (busy.value) return
+  error.value = ''
+  try { await api.downloadStandardSceneFile(source.id, source.fileName) }
+  catch (cause) { error.value = cause instanceof Error ? cause.message : String(cause) }
+}
 onBeforeUnmount(() => { ++generation; controller?.abort() })
 </script>
 <template>
@@ -105,7 +111,7 @@ onBeforeUnmount(() => { ++generation; controller?.abort() })
       <p v-if="listed && !sources.length" class="hint">尚无已存标准文件。</p>
       <ul v-if="sources.length" aria-label="已存标准文件"><li v-for="source in sources" :key="source.id">
         <span>{{ source.fileName }} · {{ source.format }} {{ source.revision }}</span>
-        <a :href="`/api/v1/scenarios/source-files/${encodeURIComponent(source.id)}/original`" :download="source.fileName">下载原件</a>
+        <a href="#" @click.prevent="downloadSource(source)">下载原件</a>
         <AwButton v-if="source.format === 'OpenDRIVE'" data-testid="load-opendrive"
           :disabled="props.locked || !props.worldId || !!busy || mapLocked" @click="loadMap(source)">加载到 CARLA</AwButton>
       </li></ul>
