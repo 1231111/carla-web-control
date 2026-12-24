@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "aw-hil.carla-build-toolchain/1",
+  "checks": [
+    {
+      "code": "fixed-config-shape",
+      "passed": true,
+      "detail": "受信构建配置字段已核对"
+    },
+    {
+      "code": "carla-1.0-release",
+      "passed": true,
+      "detail": "locked official tool and observed target runtime identity; actual mount remains unverified"
+    },
+    {
+      "code": "ue-editor-uat-project",
+      "passed": true,
+      "detail": "UE5.8 Editor/UAT, compiled CARLA project and nonempty Content found"
+    },
+    {
+      "code": "exact-base-release-metadata",
+      "passed": true,
+      "detail": "pinned archive has both registries and target BaseRelease agrees; native compatibility remains unverified"
+    },
+    {
+      "code": "semantic-asset-import-adapter",
+      "passed": true,
+      "detail": "bundled and upstream semantic adapters locked by digest"
+    },
+    {
+      "code": "blender-executable",
+      "passed": true,
+      "detail": "locked Blender executable found"
+    },
+    {
+      "code": "windows-platform-lock",
+      "passed": true,
+      "detail": "内容包目标平台锁定为 Win64"
+    },
+    {
+      "code": "cook-target-lock",
+      "passed": true,
+      "detail": "Cook 配置锁定为 Shipping"
+    }
+  ],
+  "ready": true,
+  "targetCarlaVersion": "1.0",
+  "targetPlatform": "Win64",
+  "carlaPackSha256": "ade85358550057fbe5d1f8092dfa7205b2b8b83647d6bce2fb3bb24340d16f7a",
+  "runtimeVersionSha256": "c56d0f7fe4202527ba6ec3ac8cf7f82ffba027c952b21f707eee02bd03b34efb",
+  "targetRuntime": {
+    "schemaVersion": "aw-hil.carla-target-runtime/1",
+    "observedRoot": "U:\\tool\\Carla-1.0-Win64-Shipping",
+    "versionText": "Carla git hash:         3ea166118d2c3c094b13b15c5b7a66a9a279998d\r\nContent git hash:       3ea166118d2c3c094b13b15c5b7a66a9a279998d\r\nUnrealEngine git hash:  \r\n",
+    "versionSha256": "c56d0f7fe4202527ba6ec3ac8cf7f82ffba027c952b21f707eee02bd03b34efb",
+    "baseRelease": "carla-1.0-Win64",
+    "platform": "Win64",
+    "executable": {
+      "path": "CarlaUnreal/Binaries/Win64/CarlaUnreal-Win64-Shipping.exe",
+      "bytes": 198662656,
+      "sha256": "f66ec3db9d69c87d581fe5244e80a63b208fe8956043bd4d4e764da09a62c190"
+    },
+    "engineVerified": false,
+    "productionAccepted": false
+  },
+  "targetRuntimeReceiptSha256": "9110033e551398ca8d529bb54fceae299e54d4fb6b04e184e9b9f1f96024bc26",
+  "projectBytes": 59605701286,
+  "projectFileCount": 573494,
+  "ueBuildVersionSha256": "fd2de6c15b12300c4747d4cb7a8af5eef436adde562d4093637368ac4a66e6e1",
+  "ueVersion": "5.8.4",
+  "baseRelease": "carla-1.0-Win64",
+  "releaseMetadataSha256": "c38378a62552ed256e54474b454531b58d9b126c348f18eaeedbdb4ec9163ca2",
+  "baseRegistries": [
+    {
+      "path": "carla-1.0-Win64/Windows/AssetRegistry.bin",
+      "bytes": 3527328,
+      "sha256": "db6c824b18e9bdc707c6cbea7a6d9f95044ff8827cd3fd7acc7499b631486918"
+    },
+    {
+      "path": "carla-1.0-Win64/Windows/Metadata/DevelopmentAssetRegistry.bin",
+      "bytes": 8334266,
+      "sha256": "c050741f0c67347797b2cb66c38263301148e6b024ac4176621aebbd1abe184d"
+    }
+  ],
+  "blenderSha256": "8959b9801e03f57181df777b851119c82259820bc765e43754bffb0468b4254f",
+  "engineVerified": false,
+  "productionAccepted": false
+}

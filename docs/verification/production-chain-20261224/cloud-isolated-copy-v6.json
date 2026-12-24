@@ -1,0 +1,15 @@
+{
+  "status": "SUCCEEDED",
+  "process": {
+    "status": "ran",
+    "exitCode": 0,
+    "stdout": "",
+    "stderr": "",
+    "cleanupConfirmed": true,
+    "pid": 9608,
+    "durationMs": 1378297.0
+  },
+  "finishedAt": 1798085441.4421575,
+  "engineVerified": false,
+  "productionAccepted": false
+}

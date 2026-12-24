@@ -32,3 +32,10 @@
 - 云机已发现 CARLA 和 CarlaTools 两个插件各有 Definitions/Includes/Libraries/Options 四个源码构建链接，隔离复制规则已限定到这些精确链接及其 `D:\carla\Build\Unreal` 目标；旧复制作业逐次失败均保留清理回执。
 - Blender 4.5.18 LTS 在云机下载、解压并独立核对 EXE SHA-256 `8959b980...`，但这仍只是建模工具可用性，不是UE/CARLA资格。
 - 平台资产唯一蓝图派生、CARLA版本/平台严格别名、原生行人站走跑和交通灯原生状态校验已加回归测试；均不设置 `engineVerified` 或 `productionAccepted`。
+
+## 云机隔离与工具链准入（2026-12-24）
+
+- 隔离工程复制完成：573494文件，59605701286字节，源工程未写入，受控进程清理确认。
+- 真实工具链 probe 全部通过：官方 pack 工具、UE5.8.4 Editor/UAT、Win64/Shipping、目标 CARLA 1.0 观测回执、同一 BaseRelease 的 AssetRegistry/DevelopmentAssetRegistry、Blender 4.5.18。
+- 三份真实发布包独立读回并校验：车 `80923c...` 28146518 字节、灯 `6f3a4e...` 651051 字节、人 `35cb6e...` 104819126 字节。缺少原生 profile 的计划准入均返回 BLOCKED，原因包括唯一蓝图、碰撞锚点、车轮/骨骼、交通灯状态契约缺失；没有启动 UE/Cook。
+- 仍未完成：UE 导入与新进程读回、Cook/Pak、目标 CARLA 1.0 实际挂载、蓝图目录回读、车/人/灯原生 Actor 功能、两个正式 Run、评价归档回放和独立部署。`engineVerified=false`、`productionAccepted=false`。

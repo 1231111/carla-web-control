@@ -487,3 +487,5 @@
 - **A279 — 阶段4云机构建准入（2026-12-24）。** SSH现场核对确认云机UE5.8.4、CARLA Content、官方1.0 metadata和磁盘/GPU存在；Windows skill的Linux检查脚本因平台不适用而保留失败，不作为Windows成功证据。内容构建器只允许CARLA工程中精确的 `Plugins/Carla/Definitions.def -> D:/carla/Build/Unreal/Definitions.def` 生成链接被复制，其它链接拒绝；第一次隔离复制在旧规则下失败并清理，修复后的复制和UE/Cook仍待完成。目标运行版通过独立观测回执锁定，不用源码目录或同名BaseRelease冒充兼容。engineVerified/productionAccepted保持false。
 
 - **A280 — 构建与原生派生门禁补强（2026-12-24）。** 官方1.0内容包只接受目标版本1.0/Win64与原生1.0.0/Windows的精确别名；平台构建包要求唯一蓝图ID，空blueprintId候选只有在真实Cook与唯一qualification之后才能形成engineAssetBinding，资产原文和场景版本字节不变。原生行人资格增加站/走/跑/骨骼/停止回读；交通灯仍要求CARLA原生可控Actor的set_state/get_state，不把BlueprintParameters静态网格目录当作灯。CARLA工程的Carla和CarlaTools各四个生成.def链接只按精确目标复制。构建工具、平台资产、simulation-service内容包与资格测试均通过；云机隔离复制正在进行，仍未形成UE/Cook/挂载成功证据，productionAccepted=false。
+
+- **A281 — 云机隔离工程与工具链准入实证（2026-12-24）。** 云机已完成CARLA Unreal工程隔离复制：573494文件、59605701286字节、逐文件摘要与受控进程清理通过。真实工具链probe全部通过（官方pack工具、UE5.8.4 Editor/UAT、同一1.0 metadata双registry、Blender摘要、Win64/Shipping、目标运行观测），但probe仍标记实际挂载未验证。三类真实发布包独立传输和摘要复核通过；用缺少原生profile的真实包执行plan_build时按预期BLOCKED，未启动UE/Cook。车/人/灯UE导入/Cook/挂载/Actor回读与正式Run仍未验，productionAccepted=false。
