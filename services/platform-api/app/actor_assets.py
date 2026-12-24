@@ -463,7 +463,7 @@ class ActorAssetRegistry:
         doc=(((snapshot or {}).get('metadata') or {}).get('authoringDocument') or {}).get('document')
         if not isinstance(doc,dict): return
         for actor in doc.get('actors',[]):
-            if not verify_files and actor.get('dynamicsProfile') is None:
+            if not verify_files and actor.get('dynamicsProfile') is None and actor.get('assetDigest') is None:
                 # Existing metadata-only reads did not require asset files or a
                 # present legacy registry row. Add only the new binding check.
                 resource=self.resources.get(asset_resource_id(actor.get('assetId',''))) or {}
@@ -476,6 +476,8 @@ class ActorAssetRegistry:
                 raise AssetError(409,'场景 Actor 资产版本、种类或蓝图不符，或已退役')
             if actor.get('dynamicsProfile')!=config.get('dynamicsProfile'):
                 raise AssetError(409,'场景车辆动力学引用必须与所用资产精确版本的默认档案一致')
+            if actor.get('assetDigest') is not None and actor['assetDigest']!=config['source']['sha256']:
+                raise AssetError(409,'场景参与者锁定的原件摘要与平台精确资产版本不一致')
             if verify_files: self._verify_file(config)
             if verify_files and row.get('productionBundle') is not None:
                 self.bundle(config,row['productionBundle']['sha256'])

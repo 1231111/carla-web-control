@@ -159,6 +159,8 @@ class Actor(ContractModel):
     name: Text
     assetId: Identifier
     assetVersion: Version
+    assetDigest: Sha256 | None = None
+    evaluationRefs: list[Identifier] | None = Field(default=None, max_length=256)
     blueprintId: Identifier | None = None
     dynamicsProfile: VehicleDynamicsReference | None = None
     pose: Pose
@@ -171,6 +173,9 @@ class Actor(ContractModel):
         value = handler(self)
         if self.dynamicsProfile is None:
             value.pop("dynamicsProfile", None)
+        for key in ("assetDigest", "evaluationRefs"):
+            if getattr(self, key) is None:
+                value.pop(key, None)
         return value
 
     @model_validator(mode="after")
@@ -343,6 +348,203 @@ class Provenance(ContractModel):
     toolVersion: Text | None = None
 
 
+class ScriptLane(ContractModel):
+    roadId: Identifier
+    laneId: int = Field(ge=-1000, le=1000)
+
+    @model_validator(mode="after")
+    def driving_lane(self):
+        if self.laneId == 0:
+            raise ValueError("目标车道不能为道路参考线 0")
+        return self
+
+
+class StopLine(ContractModel):
+    id: Identifier
+    name: Text
+    signalActorId: Identifier
+    start: Point
+    end: Point
+    approachYawDeg: float = Field(ge=-180, le=180)
+
+    @model_validator(mode="after")
+    def geometry(self):
+        dx, dy = self.end.x - self.start.x, self.end.y - self.start.y
+        length = math.hypot(dx, dy)
+        yaw = math.radians(self.approachYawDeg)
+        if not .1 <= length <= 100 or abs(self.end.z - self.start.z) > 2:
+            raise ValueError("停止线须为 0.1–100 米的非退化路面线段")
+        if abs((dx * math.cos(yaw) + dy * math.sin(yaw)) / length) > .1:
+            raise ValueError("停止线须与接近行驶方向垂直")
+        return self
+
+
+class ScriptTrigger(ContractModel):
+    type: Literal["time", "distance", "distance-to-line", "speed", "after-event"]
+    value: float = Field(ge=0, le=1_000_000)
+    comparison: Literal["at-least", "at-most"]
+    actorId: Identifier | None = None
+    targetId: Identifier | None = None
+    stopLineId: Identifier | None = None
+    eventId: Identifier | None = None
+
+    @model_validator(mode="after")
+    def fields(self):
+        expected = {"time": set(), "distance": {"actorId", "targetId"},
+                    "distance-to-line": {"actorId", "stopLineId"}, "speed": {"actorId"},
+                    "after-event": {"eventId"}}[self.type]
+        actual = {key for key in ("actorId", "targetId", "stopLineId", "eventId") if getattr(self, key) is not None}
+        if actual != expected or self.type == "distance" and self.actorId == self.targetId:
+            raise ValueError("剧本触发条件的参照字段不完整、冗余或引用自身")
+        if self.type == "speed" and self.value > 60:
+            raise ValueError("触发速度超过 60 米/秒")
+        if self.type == "after-event" and self.comparison != "at-least":
+            raise ValueError("事件依赖只能在前置事件完成指定延迟后触发")
+        return self
+
+
+class ScriptAction(ContractModel):
+    type: Literal["set-speed", "follow-route", "change-lane", "signal-state", "hold"]
+    speedMps: Speed | None = None
+    accelerationMps2: float | None = Field(default=None, gt=0, le=30)
+    targetLane: ScriptLane | None = None
+    signalState: Literal["red", "yellow", "green"] | None = None
+
+    @model_validator(mode="after")
+    def fields(self):
+        actual = {key for key in ("speedMps", "accelerationMps2", "targetLane", "signalState") if getattr(self, key) is not None}
+        expected = {"set-speed": {"speedMps", "accelerationMps2"},
+                    "follow-route": {"speedMps", "accelerationMps2"},
+                    "change-lane": {"speedMps", "accelerationMps2", "targetLane"},
+                    "signal-state": {"signalState"}, "hold": set()}[self.type]
+        if actual != expected:
+            raise ValueError("动作参数不完整或包含不适用参数")
+        return self
+
+
+class ScriptEvent(ContractModel):
+    id: Identifier
+    name: Text
+    actorId: Identifier
+    trigger: ScriptTrigger
+    action: ScriptAction
+    durationS: float = Field(gt=0, le=86400)
+
+
+class OvertakingGoal(ContractModel):
+    triggerDistanceM: float = Field(gt=0, le=1000)
+    earliestLaneChangeS: float = Field(ge=0, le=86400)
+    targetLane: ScriptLane
+    maxAccelerationMps2: float = Field(gt=0, le=30)
+    completionGapM: float = Field(gt=0, le=100)
+
+
+class ScriptEvaluation(ContractModel):
+    id: Identifier
+    metric: Literal["collision-count", "red-light-violations", "stop-before-line", "minimum-gap",
+                    "maximum-deceleration", "overtaking-time"]
+    actorId: Identifier
+    targetId: Identifier | None = None
+    stopLineId: Identifier | None = None
+    comparison: Literal["at-least", "at-most"]
+    threshold: float = Field(ge=0, le=1_000_000)
+    required: bool
+    overtaking: OvertakingGoal | None = None
+
+    @model_validator(mode="after")
+    def fields(self):
+        if (self.metric in ("minimum-gap", "overtaking-time")) != (self.targetId is not None):
+            raise ValueError("间距或超车判定必须且仅能指定参照参与者")
+        if (self.metric in ("red-light-violations", "stop-before-line")) != (self.stopLineId is not None):
+            raise ValueError("红灯或停车判定必须且仅能绑定停止线")
+        if (self.metric == "overtaking-time") != (self.overtaking is not None):
+            raise ValueError("超车判定必须且仅能保存超车目标参数")
+        expected = "at-least" if self.metric == "minimum-gap" else "at-most"
+        if self.comparison != expected:
+            raise ValueError("判定方向与指标不符")
+        if self.metric in ("collision-count", "red-light-violations") and self.threshold % 1:
+            raise ValueError("计数判定须使用整数阈值")
+        return self
+
+
+class SceneScript(ContractModel):
+    schemaVersion: Literal["aw-hil.scene-script/1"]
+    template: Literal["overtaking", "red-light-stop", "cut-in", "pedestrian-crossing", "custom"]
+    stopLines: list[StopLine] = Field(max_length=256)
+    events: list[ScriptEvent] = Field(max_length=1024)
+    evaluations: list[ScriptEvaluation] = Field(min_length=1, max_length=256)
+
+    def validate_links(self, actors, duration):
+        def unique(rows, label):
+            values = {row.id: row for row in rows}
+            if len(values) != len(rows):
+                raise ValueError(label + "编号重复")
+            return values
+        lines = unique(self.stopLines, "停止线")
+        events = unique(self.events, "事件")
+        unique(self.evaluations, "判定规则")
+        def actor_ref(aid):
+            if aid not in actors:
+                raise ValueError("剧本引用不存在的参与者：" + aid)
+            return actors[aid]
+        for line in self.stopLines:
+            if actor_ref(line.signalActorId).kind != "traffic-light":
+                raise ValueError("停止线必须绑定真实交通灯参与者")
+        for event in self.events:
+            owner, trigger, action = actor_ref(event.actorId), event.trigger, event.action
+            if owner.role == "ego":
+                raise ValueError("主车由被测算法控制，剧本不能给主车写驾驶动作")
+            if event.durationS > duration or trigger.type in ("time", "after-event") and trigger.value > duration:
+                raise ValueError("事件时长或触发延迟超过场景时长")
+            if trigger.type == "time" and trigger.comparison == "at-least" and trigger.value + event.durationS > duration:
+                raise ValueError("定时事件结束时间超过场景时长")
+            for aid in (trigger.actorId, trigger.targetId):
+                if aid is not None: actor_ref(aid)
+            if trigger.stopLineId is not None and trigger.stopLineId not in lines:
+                raise ValueError("触发条件引用不存在的停止线")
+            if trigger.eventId is not None and (trigger.eventId not in events or trigger.eventId == event.id):
+                raise ValueError("事件依赖不存在或引用自身")
+            if (action.type == "signal-state") != (owner.kind == "traffic-light"):
+                raise ValueError("灯态动作只能且必须施加给交通灯")
+            if owner.kind == "obstacle" and action.type != "hold":
+                raise ValueError("障碍物只能保持静态")
+            if action.type == "change-lane" and owner.kind != "vehicle":
+                raise ValueError("变道动作仅支持车辆")
+            if action.type in ("follow-route", "change-lane") and len(owner.route) < 2:
+                raise ValueError("路线动作缺少至少两个已保存路线点")
+            limit = {"pedestrian": 3, "cyclist": 10}.get(owner.kind, 60)
+            if (action.speedMps or 0) > limit:
+                raise ValueError("剧本速度超过参与者类型上限")
+        # Each event has at most one predecessor; iterative walks avoid recursion on untrusted input.
+        done = set()
+        for eid in events:
+            chain, current = set(), eid
+            while current is not None and current not in done:
+                if current in chain: raise ValueError("事件依赖形成循环")
+                chain.add(current); current = events[current].trigger.eventId
+            done.update(chain)
+        refs = {aid: [] for aid in actors}
+        for rule in self.evaluations:
+            owner = actor_ref(rule.actorId)
+            refs[owner.id].append(rule.id)
+            if rule.targetId is not None:
+                if rule.targetId == owner.id: raise ValueError("判定目标不能引用自身")
+                target = actor_ref(rule.targetId); refs[target.id].append(rule.id)
+                if rule.metric == "overtaking-time" and (owner.role != "ego" or target.kind != "vehicle"):
+                    raise ValueError("超车目标须判定算法主车与参照车辆")
+            if rule.stopLineId is not None and rule.stopLineId not in lines:
+                raise ValueError("判定引用不存在的停止线")
+            if rule.overtaking and rule.overtaking.earliestLaneChangeS > duration:
+                raise ValueError("变道最早时间超过场景时长")
+        for aid, actor in actors.items():
+            if actor.assetDigest is None:
+                raise ValueError("剧本参与者必须锁定精确资产原件摘要")
+            if actor.evaluationRefs is None or sorted(actor.evaluationRefs) != sorted(refs[aid]):
+                raise ValueError("参与者判定引用与剧本判定规则不一致")
+            if actor.behaviors:
+                raise ValueError("剧本事件为唯一行为源，不能同时保留旧驾驶动作")
+
+
 class SceneDocument(ContractModel):
     schemaVersion: Literal[DOCUMENT_CONTRACT]
     name: Text
@@ -353,6 +555,14 @@ class SceneDocument(ContractModel):
     environment: Environment
     durationS: float = Field(gt=0, le=86400)
     provenance: Provenance
+    script: SceneScript | None = None
+
+    @model_serializer(mode="wrap")
+    def omit_absent_script(self, handler):
+        value = handler(self)
+        if self.script is None:
+            value.pop("script", None)
+        return value
 
     @model_validator(mode="after")
     def linked(self):
@@ -377,6 +587,8 @@ class SceneDocument(ContractModel):
                     raise ValueError(field + "的跟车目标必须是车辆")
                 if trigger.type == "time" and trigger.value > self.durationS:
                     raise ValueError(field + "的触发时间超过场景时长")
+        if self.script is not None:
+            self.script.validate_links(actors, self.durationS)
         return self
 
 

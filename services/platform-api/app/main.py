@@ -962,6 +962,8 @@ def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:
                 except FileNotFoundError as exc:raise HTTPException(422,'制作场景绑定道路原件不存在') from exc
                 except OSError as exc:raise HTTPException(503,'制作场景绑定道路原件暂不可读取，未保存场景') from exc
                 verify_road_material(raw,road)
+                from .authoring_document_v1 import validate_script_lane_refs
+                validate_script_lane_refs(doc,raw)
     except AssetError as exc:
         raise HTTPException(exc.status, str(exc)) from exc
     except ValueError as exc:

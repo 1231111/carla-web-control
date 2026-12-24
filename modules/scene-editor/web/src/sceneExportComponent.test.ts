@@ -190,15 +190,16 @@ describe('编排页发布与导出事务', () => {
   async function composer() {
     let state!: ComposerState
     calls.prepare.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
-    const view = mount(SceneComposer); await settle(); saved(state); await settle()
+    const view = mount(SceneComposer); await settle(); saved(state); await settle(); await click(view.root, '文件与工具')
     return { ...view, state }
   }
-  it('已保存草稿显式确认后发布，经原发布client并自动选中返回版本导出', async () => {
+  it('已保存草稿显式确认后发布，经原发布client并可手动选择返回版本导出', async () => {
     const view = await composer()
     calls.publish.mockImplementationOnce(async (state: ComposerState) => { state.session.status = 'saved'; return { versionId: 'version-two', version: 'v2' } })
     await click(view.root, '发布不可变版本'); expect(calls.publish).not.toHaveBeenCalled()
     await click(view.root, '发布并读回版本'); expect(calls.publish).toHaveBeenCalledOnce()
-    expect(calls.publish.mock.calls[0][0]).toBe(view.state); expect(text(view.root)).toContain('导出与离线验证')
+    expect(calls.publish.mock.calls[0][0]).toBe(view.state); expect(text(view.root)).toContain('已发布并独立读回')
+    expect(text(view.root)).not.toContain('导出与离线验证'); await click(view.root, '导出与验证')
     expect(all(view.root, 'select').find(row => row.props['aria-label'] === '导出不可变版本')!.value).toBe('version-two')
   })
   it('dirty/unknown/历史不可发布，陈旧确认点击也拦截且unknown不显示发布成功', async () => {

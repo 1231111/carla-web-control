@@ -5,10 +5,35 @@ from copy import deepcopy
 from hashlib import sha256
 import json
 import math
+import re
+from xml.etree import ElementTree as ET
 
 from .schemas import AUTHORING_SOURCE, DOCUMENT_CONTRACT, SceneDocument
 
 MAX_DOCUMENT_BYTES = 4 * 1024 * 1024
+
+
+def validate_script_lane_refs(document, raw):
+    """Sole scene writer checks script target lanes against its bound original."""
+    script = document.get('script')
+    if script is None:
+        return
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= 2 * 1024 * 1024:
+        raise ValueError('剧本道路原件缺失或超限')
+    if re.search(br'<!\s*(DOCTYPE|ENTITY)\b', raw, re.I):
+        raise ValueError('剧本道路禁止文档类型或实体声明')
+    try:
+        root = ET.fromstring(raw)
+        lanes = {(road.attrib['id'], int(lane.attrib['id'])) for road in root.findall('./road')
+                 for lane in road.findall('./lanes/laneSection/left/lane') + road.findall('./lanes/laneSection/right/lane')
+                 if lane.get('type') == 'driving'}
+    except (ET.ParseError, KeyError, ValueError) as exc:
+        raise ValueError('剧本道路车道目录无效') from exc
+    targets = [event['action']['targetLane'] for event in script['events'] if event['action'].get('targetLane') is not None]
+    targets.extend(rule['overtaking']['targetLane'] for rule in script['evaluations'] if rule.get('overtaking') is not None)
+    for target in targets:
+        if (target['roadId'], target['laneId']) not in lanes:
+            raise ValueError('剧本目标引用不存在或非行驶车道')
 
 
 def canonical_bytes(value) -> bytes:

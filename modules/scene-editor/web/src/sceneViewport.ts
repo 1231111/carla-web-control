@@ -6,8 +6,9 @@ import type { ActorAssetRecord } from './assetTypes'
 import type { SceneActor, ScenePoint, ScenePose } from './sceneDocument'
 import { meshStrip, type RoadPreviewData, type XY } from './roads'
 import { brokenMarking } from './roadRendering'
+import type { SceneScript } from './sceneScript'
 
-export type ViewActor = Pick<SceneActor, 'id' | 'assetId' | 'assetVersion' | 'kind' | 'blueprintId' | 'role' | 'pose'> & { route: readonly ScenePoint[] }
+export type ViewActor = Pick<SceneActor, 'id' | 'assetId' | 'assetVersion' | 'kind' | 'blueprintId' | 'role' | 'pose' | 'assetDigest'> & { route: readonly ScenePoint[] }
 export interface PoseUpdate { id: string; pose: ScenePose }
 export interface RouteUpdate { id: string; route: ScenePoint[] }
 export type ViewMode = 'move' | 'rotate' | 'route' | 'box'
@@ -95,6 +96,7 @@ export class ActorLayer {
       try {
         if (!record || invalid.has(address) || record.kind !== actor.kind || (record.blueprintId ?? null) !== (actor.blueprintId ?? null))
           throw new Error('缺少唯一匹配的资产版本、种类或蓝图')
+        if (actor.assetDigest !== undefined && actor.assetDigest !== record.source.sha256) throw new Error('参与者原件摘要与已读回的资产版本不一致')
         const key = assetKey(record)
         const group = groups.get(key) ?? { record, actors: [] }
         group.actors.push(actor)
@@ -393,6 +395,8 @@ export class SceneViewportController {
   private roadBounds = new T.Box3()
   private grid = new T.GridHelper(2000, 200, 0x405063, 0x243346)
   private overlay = new T.Group()
+  private scriptOverlay = new T.Group()
+  private currentScript?: SceneScript
   private layer = new ActorLayer(() => { this.dirty = this.redraw = true }, reason => this.problem('asset', reason))
   private actors = new Map<string, ViewActor>()
   private selection: string[] = []
@@ -441,7 +445,7 @@ export class SceneViewportController {
     const sun = new T.DirectionalLight(0xffffff, 2.8)
     sun.position.set(80, 160, 70)
     this.overlay.renderOrder = 1
-    this.scene.add(this.grid, new T.HemisphereLight(0xe0efff, 0x797765, 2.4), sun, this.layer.root, this.overlay)
+    this.scene.add(this.grid, new T.HemisphereLight(0xe0efff, 0x797765, 2.4), sun, this.layer.root, this.overlay, this.scriptOverlay)
     const { signal } = this.listeners
     this.canvas.addEventListener('pointerdown', this.down, { capture: true, signal })
     this.canvas.addEventListener('pointermove', this.move, { capture: true, signal })
@@ -547,11 +551,39 @@ export class SceneViewportController {
     } catch (error) { this.problem('road', message(error)) }
   }
 
+  setScript(script?: SceneScript) {
+    this.currentScript = script
+    freeLayer(this.scriptOverlay); this.scriptOverlay.clear()
+    if (!script) return
+    const line = (points: ScenePoint[], color: number) => {
+      const geometry = new T.BufferGeometry().setFromPoints(points.map(p => toThree({ ...p, z: p.z + .08 })))
+      this.scriptOverlay.add(new T.Line(geometry, new T.LineBasicMaterial({ color, depthTest: false })))
+    }
+    for (const s of script.stopLines) line([s.start, s.end], 0xf8fafc)
+    for (const e of script.events) {
+      if (e.trigger.type !== 'distance-to-line') continue
+      const s = script.stopLines.find(l => l.id === e.trigger.stopLineId)
+      if (!s) continue
+      const yaw = s.approachYawDeg * Math.PI / 180, p = { x: (s.start.x + s.end.x) / 2 - Math.cos(yaw) * e.trigger.value, y: (s.start.y + s.end.y) / 2 - Math.sin(yaw) * e.trigger.value, z: (s.start.z + s.end.z) / 2 }
+      line([{ x: p.x - Math.sin(yaw), y: p.y + Math.cos(yaw), z: p.z }, { x: p.x + Math.sin(yaw), y: p.y - Math.cos(yaw), z: p.z }], 0xf59e0b)
+      line([p, { x: (s.start.x + s.end.x) / 2, y: (s.start.y + s.end.y) / 2, z: p.z }], 0xf59e0b)
+    }
+    for (const rule of script.evaluations) {
+      if (!rule.overtaking || !rule.targetId) continue
+      const target = this.actors.get(rule.targetId)
+      if (!target) continue
+      const radius = rule.overtaking.triggerDistanceM
+      line(Array.from({ length: 65 }, (_, i) => ({ x: target.pose.x + Math.cos(i * Math.PI / 32) * radius, y: target.pose.y + Math.sin(i * Math.PI / 32) * radius, z: target.pose.z })), 0xf59e0b)
+    }
+    this.dirty = true
+  }
+
   setActors(actors: readonly ViewActor[], assets: readonly ActorAssetRecord[]) {
     this.cancel()
     if (!this.actors.size && actors.length && this.roadBounds.isEmpty()) this.needsFit = true
     this.actors = new Map(actors.map(actor => [actor.id, actor]))
     this.layer.replace(actors, assets)
+    this.setScript(this.currentScript)
   }
 
   select(ids: readonly string[]) {
@@ -769,6 +801,7 @@ export class SceneViewportController {
     this.layer.dispose()
     freeLayer(this.road)
     freeLayer(this.overlay)
+    freeLayer(this.scriptOverlay)
     this.grid.dispose()
     Object.values(this.textures).forEach(texture => texture.dispose())
     this.scene.clear()

@@ -1,0 +1,108 @@
+{
+  "scenarioId": "5a7f327f-74cb-4a9d-b9ef-3c05ffac70e8",
+  "documentSha256": "c9a9d989e33c1424ecfefd4fd56e78d70f463e1974fd1370f0c2d2b27c3495e2",
+  "cases": [
+    {
+      "case": "missing-asset",
+      "status": 404,
+      "response": {
+        "code": 404,
+        "message": "主场景库拒绝请求或不可用（404）",
+        "issues": [],
+        "outcomeUnknown": false
+      },
+      "authorityUnchanged": true
+    },
+    {
+      "case": "tampered-asset-digest",
+      "status": 409,
+      "response": {
+        "code": 409,
+        "message": "主场景库拒绝请求或不可用（409）",
+        "issues": [],
+        "outcomeUnknown": false
+      },
+      "authorityUnchanged": true
+    },
+    {
+      "case": "missing-event",
+      "status": 422,
+      "response": {
+        "code": 422,
+        "message": "请修正场景契约中的字段",
+        "issues": [
+          {
+            "field": "document",
+            "message": "事件依赖不存在或引用自身"
+          }
+        ],
+        "outcomeUnknown": false
+      },
+      "authorityUnchanged": true
+    },
+    {
+      "case": "missing-signal",
+      "status": 422,
+      "response": {
+        "code": 422,
+        "message": "请修正场景契约中的字段",
+        "issues": [
+          {
+            "field": "document",
+            "message": "剧本引用不存在的参与者：missing-signal"
+          }
+        ],
+        "outcomeUnknown": false
+      },
+      "authorityUnchanged": true
+    },
+    {
+      "case": "ego-controller",
+      "status": 422,
+      "response": {
+        "code": 422,
+        "message": "请修正场景契约中的字段",
+        "issues": [
+          {
+            "field": "document",
+            "message": "主车由被测算法控制，剧本不能给主车写驾驶动作"
+          }
+        ],
+        "outcomeUnknown": false
+      },
+      "authorityUnchanged": true
+    },
+    {
+      "case": "missing-scene",
+      "status": 404,
+      "response": {
+        "code": 404,
+        "message": "主场景库拒绝请求或不可用（404）",
+        "issues": [],
+        "outcomeUnknown": false
+      }
+    },
+    {
+      "case": "missing-scene-binding",
+      "status": 404,
+      "response": {
+        "code": 404,
+        "message": "主场景库拒绝请求或不可用（404）",
+        "issues": [],
+        "outcomeUnknown": false
+      }
+    },
+    {
+      "case": "stale-scene-digest",
+      "status": 409,
+      "response": {
+        "code": 409,
+        "message": "主平台草稿已变化，请重新加载后再编辑",
+        "issues": [],
+        "outcomeUnknown": false
+      }
+    }
+  ],
+  "engineVerified": false,
+  "productionAccepted": false
+}

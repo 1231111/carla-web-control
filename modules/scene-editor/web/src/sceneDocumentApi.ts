@@ -199,7 +199,7 @@ export async function loadComposerDocument(state: ComposerState, scenarioId: str
     if (result.kind === 'authored') {
       const value = result.receipt
       installComposerDocument(state, value.document, { mode: value.readOnly ? 'history' : 'draft', readOnly: value.readOnly,
-        status: 'idle', scenarioId: value.scenarioId, ...(value.versionId ? { versionId: value.versionId } : {}), baseSha256: value.sha256, warnings: value.warnings, dirty: false })
+        status: 'saved', scenarioId: value.scenarioId, ...(value.versionId ? { versionId: value.versionId } : {}), baseSha256: value.sha256, warnings: value.warnings, dirty: false })
     } else installReadOnlySource(state, { mode: result.kind, readOnly: true, status: 'idle', scenarioId: result.scenarioId,
       ...(result.versionId ? { versionId: result.versionId } : {}), warnings: result.warnings, originalSnapshot: result.originalSnapshot,
       ...(result.migrationDraft ? { migrationDraft: result.migrationDraft } : {}), dirty: false })

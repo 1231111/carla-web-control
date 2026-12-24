@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { ActorAssetRecord } from './assetTypes'
 import type { RoadPreviewData } from './roads'
+import type { SceneScript } from './sceneScript'
 import { SceneViewportController, type ViewActor, type ViewMode, type ViewStats, type PoseUpdate, type RouteUpdate, type SelectionBox } from './sceneViewport'
 
 const props = defineProps<{
@@ -10,6 +11,7 @@ const props = defineProps<{
   road: RoadPreviewData | null
   selectedIds: readonly string[]
   readonly?: boolean
+  script?: SceneScript
 }>()
 const emit = defineEmits<{
   select: [ids: string[]]
@@ -45,6 +47,7 @@ function sync() {
 }
 watch([() => props.actors, () => props.assets], sync, { deep: true })
 watch(() => props.road, road => viewport?.setRoad(road))
+watch(() => props.script, script => viewport?.setScript(script), { deep: true })
 watch(() => props.readonly, () => choose('move'))
 watch(() => props.selectedIds, ids => viewport?.select(ids), { deep: true })
 onMounted(() => {
@@ -59,6 +62,7 @@ onMounted(() => {
     })
     choose('move')
     viewport.setRoad(props.road)
+    viewport.setScript(props.script)
     sync()
   } catch (error) {
     viewport?.dispose()

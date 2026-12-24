@@ -44,6 +44,7 @@ def _engine_binding(value, config):
 
 
 def _support(document):
+    _require(document.script is None, "script_runtime_unverified：剧本事件/判定尚未完成原生接线和回读，不能运行丢失剧本的兼容投影")
     _require(document.road.source == "opendrive", "authoring_support：正式制作运行需要权威OpenDRIVE原件")
     environment = document.environment.model_dump(mode="json", exclude_none=True)
     _require(type(environment.get("nativeWeather")) is dict,

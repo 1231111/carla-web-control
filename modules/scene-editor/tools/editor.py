@@ -38,7 +38,6 @@ COMMON = (
     "tools/blender/run.py", "tools/blender/export_pipeline.py",
     "tools/blender/modeling.py", "tools/blender/awhil_modeling_addon.py",
     "tools/blender/prepare_person.py", "tools/blender/profiles/rocketbox-workbench.json",
-    "tools/modeling_import.py",
     "tools/blender/install.py", "tools/blender/upstream-lock.json",
     "tools/blender/geometry.py", "tools/blender/rigging.py",
     "tools/blender/materials.py", "tools/blender/fbx_materials.py",

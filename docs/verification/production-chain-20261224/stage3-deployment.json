@@ -1,0 +1,13 @@
+{
+  "platformPid": 53720,
+  "editorPid": 57208,
+  "platformRelease": "C:\\Users\\Administrator\\.codex\\releases\\production-chain-20261224\\platform-api-v4",
+  "editorRelease": "C:\\Users\\Administrator\\.codex\\releases\\production-chain-20261224\\scene-editor-v8",
+  "packages": {
+    "platform-api-v4.zip": "6fbb672fb84a1e8cd08f4b0d6083cf28b82e5106ae7355c7d62c4b755b8744c5",
+    "scene-editor-runtime-v8.zip": "2fd5e347f33f88589913e2b351cc5bd1aa40639adb97bdf9d4a3d87fbf3a286c"
+  },
+  "assetsUnchanged": true,
+  "gatewayAndCarlaUntouched": true,
+  "productionAccepted": false
+}

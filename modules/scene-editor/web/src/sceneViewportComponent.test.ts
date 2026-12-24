@@ -8,6 +8,7 @@ vi.mock('./sceneViewport', () => ({ SceneViewportController: class {
   constructor(_host: unknown, events: { error(message: string): void }) { controller.error = events.error }
   setMode() {}
   setRoad() {}
+  setScript() {}
   setActors() {}
   select() {}
   dispose() {}

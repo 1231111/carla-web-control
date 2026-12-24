@@ -1,12 +1,13 @@
 /** Pure editable draft, explicit commands and bounded reversible transactions. */
 import { validateFrameDeclaration, type ActorAssetRecord } from './assetTypes'
+import { normalizeSceneScript, scriptEvaluationRefs, validateScriptLinks, type SceneScript } from './sceneScript'
 import { SCENE_CONTRACT, SCENE_COORDINATES, cloneSceneValue, normalizeActor, normalizeEnvironment, normalizeSceneDocument, sameSceneValue,
   type ActorRole, type JsonValue, type SceneActor, type SceneDocument, type SceneDraft, type SceneEnvironment,
   type ScenePoint, type ScenePose, type SceneProvenance, type SceneRoadReference, type SceneBehavior } from './sceneDocument'
 export * from './sceneDocument'
 export { readDocument, postDocument } from './sceneDocumentApi'
 
-export type SceneFields = Partial<Pick<SceneDraft, 'name' | 'description' | 'environment' | 'durationS' | 'provenance'>>
+export type SceneFields = Partial<Pick<SceneDraft, 'name' | 'description' | 'environment' | 'durationS' | 'provenance' | 'script'>>
 export type ComposerMode = 'new' | 'draft' | 'history' | 'legacy' | 'native' | 'migration'
 export interface MigrationActorDraft {
   id: string; name?: string; role: ActorRole; kind?: SceneActor['kind']; blueprintId?: string | null
@@ -26,6 +27,8 @@ export interface ComposerSession {
 export interface HistoryEntry { before: SceneDraft; after: SceneDraft; selectedBefore: string[]; selectedAfter: string[]; bytes: number; label: string; migrationBefore?: MigrationDraft; migrationAfter?: MigrationDraft }
 export interface ComposerState extends SceneDraft { selectedIds: string[]; undo: HistoryEntry[]; redo: HistoryEntry[]; revision: number; session: ComposerSession }
 export type ComposerCommand =
+  | { type: 'script.install'; actors: SceneActor[]; assets: ActorAssetRecord[]; script: SceneScript }
+  | { type: 'script.update'; script: SceneScript }
   | { type: 'scene.update'; patch: SceneFields }
   | { type: 'scene.edit'; fields?: SceneFields; road?: SceneRoadReference | null }
   | { type: 'road.bind'; road: SceneRoadReference | null }
@@ -59,12 +62,14 @@ export function resetComposer(state: ComposerState) {
 export function composerDraft(state: ComposerState): SceneDraft {
   return cloneSceneValue({ schemaVersion: state.schemaVersion, name: state.name,
     ...(state.description === undefined ? {} : { description: state.description }), coordinateSystem: state.coordinateSystem,
+    ...(state.script === undefined ? {} : { script: state.script }),
     road: state.road, actors: state.actors, environment: state.environment, durationS: state.durationS, provenance: state.provenance })
 }
 export const draftSnapshot = composerDraft
 function assignDraft(state: ComposerState, draft: SceneDraft) {
   const copy = cloneSceneValue(draft)
   if (copy.description === undefined) delete state.description
+  if (copy.script === undefined) delete state.script
   Object.assign(state, copy)
 }
 function editable(state: ComposerState) {
@@ -92,6 +97,7 @@ function uniqueIds(draft: SceneDraft) {
       if (target !== undefined && (target === row.id || !ids.has(target))) throw new Error(`${row.name}的行为引用自身或不存在的对象`)
     }
   }
+  if (draft.script) validateScriptLinks(normalizeSceneScript(draft.script), draft.actors, draft.durationS)
 }
 function newId(draft: SceneDraft) {
   if (!globalThis.crypto?.randomUUID) throw new Error('创建对象需要安全上下文中的唯一编号能力')
@@ -107,13 +113,27 @@ function checkedAsset(asset: ActorAssetRecord) {
 }
 function patchActor(draft: SceneDraft, id: string, patch: Partial<SceneActor>) {
   const current = actor(draft, id)
-  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile'] as const) {
+  for (const key of ['id', 'role', 'kind', 'assetId', 'assetVersion', 'blueprintId', 'dynamicsProfile', 'assetDigest', 'evaluationRefs'] as const) {
     if (Object.prototype.hasOwnProperty.call(patch, key) && !sameSceneValue(patch[key], current[key])) throw new Error('资产身份与角色不能通过普通属性修改，请显式换绑已审核资产')
   }
   Object.assign(current, cloneSceneValue(patch))
 }
 function apply(draft: SceneDraft, selected: string[], command: ComposerCommand): string[] {
   switch (command.type) {
+    case 'script.install': {
+      for (const asset of command.assets) checkedAsset(asset)
+      const actors = command.actors.map(a => normalizeActor(a))
+      for (const a of actors) {
+        const asset = command.assets.find(s => s.assetId === a.assetId && s.version === a.assetVersion)
+        if (!asset || asset.kind !== a.kind || (asset.blueprintId ?? null) !== (a.blueprintId ?? null) || asset.source.sha256 !== a.assetDigest || !sameSceneValue(asset.dynamicsProfile, a.dynamicsProfile)) throw new Error('剧本参与者未绑定已读回的同一精确资产')
+      }
+      draft.actors = actors; draft.script = normalizeSceneScript(command.script)
+      return actors.filter(a => a.role === 'ego').map(a => a.id)
+    }
+    case 'script.update':
+      draft.script = normalizeSceneScript(command.script)
+      for (const a of draft.actors) a.evaluationRefs = scriptEvaluationRefs(draft.script, a.id)
+      return selected
     case 'scene.update': Object.assign(draft, cloneSceneValue(command.patch)); return selected
     case 'scene.edit':
       if (command.fields) Object.assign(draft, cloneSceneValue(command.fields))
@@ -136,6 +156,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
       checkedAsset(command.asset)
       const old = actor(draft, command.id), asset = command.asset
       const replacement = normalizeActor({ ...old, kind: asset.kind, assetId: asset.assetId, assetVersion: asset.version, blueprintId: asset.blueprintId,
+        assetDigest: asset.source.sha256,
         dynamicsProfile: asset.dynamicsProfile })
       // The normalized actor is complete. Replacing it also removes optional fields
       // omitted by the newly bound asset instead of retaining the previous version.
@@ -160,6 +181,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
         const value = cloneSceneValue(row), id = mapping.get(row.id)
         if (!id) throw new Error('复制对象编号未生成')
         value.id = id; value.pose = { ...value.pose, x: value.pose.x + offset.x, y: value.pose.y + offset.y, z: value.pose.z + offset.z }
+        if (draft.script) value.evaluationRefs = []
         for (const behavior of value.behaviors) {
           if (behavior.targetId && mapping.has(behavior.targetId)) behavior.targetId = mapping.get(behavior.targetId)
           if (behavior.trigger.targetId && mapping.has(behavior.trigger.targetId)) behavior.trigger.targetId = mapping.get(behavior.trigger.targetId)
@@ -253,10 +275,13 @@ export function selectActors(state: ComposerState, ids: readonly string[]) { sta
 export function addActor(state: ComposerState, asset: ActorAssetRecord, role: ActorRole, at: ScenePoint & { yawDeg?: number } = { x: 0, y: 0, z: 0 }): SceneActor {
   checkedAsset(asset)
   const value = normalizeActor({ id: newId(state), role, kind: asset.kind, name: asset.name, assetId: asset.assetId, assetVersion: asset.version,
+    assetDigest: asset.source.sha256, ...(state.script ? { evaluationRefs: [] } : {}),
     blueprintId: asset.blueprintId, ...(asset.dynamicsProfile === undefined ? {} : { dynamicsProfile: asset.dynamicsProfile }), pose: { ...at, yawDeg: at.yawDeg ?? 0 }, speedMps: 0, route: [], behaviors: [] })
   executeCommand(state, { type: 'actors.add', actors: [value], asset }); return state.actors.find(row => row.id === value.id)!
 }
 export function updateActor(state: ComposerState, id: string, patch: Partial<SceneActor>) { executeCommand(state, { type: 'actors.update', updates: [{ id, patch }] }) }
+export function installScript(state: ComposerState, actors: SceneActor[], assets: ActorAssetRecord[], script: SceneScript) { executeCommand(state, { type: 'script.install', actors, assets, script }) }
+export function updateScript(state: ComposerState, script: SceneScript) { executeCommand(state, { type: 'script.update', script }) }
 export function editActor(state: ComposerState, id: string, patch: Omit<Partial<SceneActor>, 'pose'> & { pose?: Partial<ScenePose> }) {
   const current = state.actors.find(row => row.id === id)
   if (!current) throw new Error('对象不存在')

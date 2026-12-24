@@ -477,3 +477,5 @@
 | §78.27–78.28 / V1.2.75 | 真实原件来源与语义、完整包审核、唯一资产独立读回、内容构建生命周期和完整发行清单 | 第一辆真实车辆发布读回通过；全链未闭环 | mdl-8f1246ea3112@1，GLB13910804字节、包28146518字节；摘要与截图见[阶段进行报告](verification/production-chain-20261224/asset-stage-in-progress.md)。Web763/构建、建模59、内容工具8、运行时30、独立包装18/345子断言通过；UE执行、新人/灯、正式Run仍缺证据。 |
 
 | §78.29 / V1.2.76 | 全质量车/人/灯完整交付、审核、唯一平台发布及独立读回、失败/重启 | 阶段2制作资产通过；原生/全链未闭环 | 三类现场ID/源/包摘要、完整行人像素与动作证据见[阶段2报告](verification/production-chain-20261224/stage2-assets.md)。Web765、场景API450、平台80/129子断言、工具/交付12；原生蓝图/Actor/Run无证据，productionAccepted=false。 |
+| §78.30 / V1.2.77 | 真实道路/GLB剧本、事件/停止线/判定/时间轴、精确摘要和不可变版本 | 阶段3制作门禁通过，原生全链未闭环 | 超车/红灯现场v2、浏览器参数修改与重启恢复、8失败路径/坏车道拒绝；Web772/API157，详见[阶段3报告](verification/production-chain-20261224/stage3-scenes.md)。engineVerified/productionAccepted=false。 |
+

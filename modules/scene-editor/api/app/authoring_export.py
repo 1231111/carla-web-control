@@ -142,6 +142,8 @@ def compile_document(document: SceneDocument, assets: dict[str, dict], road: byt
 
 
 def _compile_document(document: SceneDocument, assets: dict[str, dict], road: bytes, *, source_rows: dict | None = None):
+    if document.script is not None:
+        raise ExportFailure("script-semantics-not-mapped", "此版本的事件、停止线与判定尚未映射标准执行器，不能静默导出空剧本")
     if document.road.source != "opendrive": raise ExportFailure("builtin-road-original-missing", "只允许绑定可读回 OpenDRIVE 原件")
     names = {actor.id: _name(actor.id) for actor in document.actors}
     entities, init = xosc.Entities(), xosc.Init()

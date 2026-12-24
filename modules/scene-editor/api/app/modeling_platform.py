@@ -371,6 +371,8 @@ class ModelingPlatform:
                 raise PlatformFailure(409,'只能绑定既有且种类相同的Actor，不能隐式新增或改变对象类型')
             actor=actors[0];actor.assetId=asset.assetId;actor.assetVersion=asset.version
             actor.blueprintId=asset.blueprintId;actor.dynamicsProfile=asset.dynamicsProfile
+            if actor.assetDigest is not None or document.script is not None:
+                actor.assetDigest=asset.source.sha256
             document=SceneDocument.model_validate(document.model_dump(mode='json',exclude_none=True))
             wanted=canonical_sha256(document)
             if task:
