@@ -481,3 +481,5 @@
 
 
 | §78.27–78.28 / 阶段4 | CARLA 1.0目标metadata、UE5.8隔离导入/Cook生命周期、原生内容证据持久化 | 构建器与失败路径修复已通过测试；云机隔离复制首次因受控Definitions.def链接阻断，UE/Cook/挂载未验 | [阶段4进展](verification/production-chain-20261224/stage4-content-build-progress.md)。工具18项、内容接口9项、资产注册37项通过；`engineVerified=false`、`productionAccepted=false`。 |
+
+| §78.31 / 阶段4 | 目标1.0 metadata、隔离UE构建、真实蓝图唯一派生、行人/交通灯原生资格门禁 | 软件门禁与失败路径通过；云机隔离复制进行中，真实UE/Cook/挂载未验 | `stage4-content-build-progress.md`、云机链接/Blender/隔离回执；内容工具18、场景内容10、simulation内容32、资产37通过；`engineVerified=false`、`productionAccepted=false`。 |

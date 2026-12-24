@@ -244,8 +244,11 @@ class ContentBuildTests(unittest.TestCase):
         for name in ('Content/fixture.uasset','Binaries/Win64/fixture.dll','Config/DefaultEngine.ini'):
             path=project/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_bytes(b'structural-path-fixture')
         plugins=project/'Plugins'/'Carla';plugins.mkdir(parents=True)
-        target=self.root/'Build/Unreal/Definitions.def';target.parent.mkdir(parents=True);target.write_text('generated definitions')
-        (plugins/'Definitions.def').symlink_to(target)
+        for plugin in (plugins,project/'Plugins/CarlaTools'):
+            plugin.mkdir(parents=True,exist_ok=True)
+            for name in ('Definitions.def','Includes.def','Libraries.def','Options.def'):
+                target=self.root/'Build/Unreal'/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_text('generated definitions')
+                (plugin/name).symlink_to(target)
         listed=P.project_files(project/'CarlaUnreal.uproject')
         self.assertEqual(listed['Plugins/Carla/Definitions.def']['bytes'],len('generated definitions'))
         (plugins/'bad.txt').symlink_to(target)

@@ -1,0 +1,15 @@
+{
+  "status": "FAILED",
+  "process": {
+    "status": "ran",
+    "exitCode": 4294967295,
+    "stdout": "",
+    "stderr": "",
+    "cleanupConfirmed": true,
+    "pid": 13884,
+    "durationMs": 946188.0
+  },
+  "finishedAt": 1798084062.4841247,
+  "engineVerified": false,
+  "productionAccepted": false
+}

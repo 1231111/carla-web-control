@@ -137,12 +137,13 @@ def test_content_registry_rejects_native_flag_without_all_exact_evidence(tmp_pat
     assert store._saved is False
 
 
-def test_real_content_evidence_storage_survives_readback_and_rejects_native_replacement(tmp_path):
+@pytest.mark.parametrize('declared_blueprint',[None,'vehicle.fixture.car'])
+def test_real_content_evidence_storage_survives_readback_and_rejects_native_replacement(tmp_path,declared_blueprint):
     """Structural pack fixture exercises durable authority, not native acceptance."""
     class Store:
         def __init__(self):
             self.row = {'id':'row','assetId':'fixture','version':1,'status':'active','history':[],
-                'config':{'blueprintId':'vehicle.fixture.car','source':{'sha256':'a'*64}},
+                'config':{'blueprintId':declared_blueprint,'source':{'sha256':'a'*64}},
                 'productionBundle':{'sha256':'b'*64}}
             self.files = type('Files', (), {'root':tmp_path})()
         def get(self,*_): return deepcopy(self.row)
@@ -154,6 +155,7 @@ def test_real_content_evidence_storage_survives_readback_and_rejects_native_repl
             assert previous == self.row
             self.row = candidate
     registry = Store()
+    authored_config=deepcopy(registry.row['config'])
     content = AssetContent(registry)
     archive = cooked_pack(tmp_path)
     checked = inspect_archive(archive)
@@ -182,6 +184,8 @@ def test_real_content_evidence_storage_survives_readback_and_rejects_native_repl
     assert AssetContent(registry).get('fixture',1)==read
     assert content.evidence.fetch(native['evidenceSha256'])=={k:v for k,v in native.items() if k!='evidenceSha256'}
     assert content.register_native('fixture',1,native,lambda _:None)==read
+    assert registry.row['config']==authored_config
+    assert registry.row['engineAssetBinding']['blueprintId']=='vehicle.fixture.car'
     changed = {**native,'notes':'different receipt'};changed.pop('evidenceSha256')
     changed['evidenceSha256']=_authority.digest(changed)
     with pytest.raises(ValueError,match='immutable native qualification'):
@@ -201,6 +205,18 @@ def test_pre_native_candidate_can_read_back_build_without_mutating_its_blueprint
     assert config['blueprintId'] is None
     with pytest.raises(ValueError): validator({**content,'engineVerified':True},config,None,None)
     with pytest.raises(ValueError): validator(content,{**config,'blueprintId':'vehicle.different.car'},None,None)
+    native = {'schemaVersion':'aw-hil.carla-native-qualification/1','assetRef':build['assetRef'],
+        'packSha256':build['pack']['archiveSha256'],'blueprintIds':build['pack']['blueprintIds'],'passed':True,
+        'steps':['version','mount','blueprints','spawn','control','readback','cleanup']}
+    proof_sha = _authority.digest(native)
+    native.update(evidenceSha256=proof_sha,engineVerified=True,productionAccepted=False)
+    binding = {'sourceSha256':'a'*64,'blueprintId':'vehicle.fixture.generated','targetCarlaVersion':'1.0',
+        'reviewState':'approved','evidenceSha256':proof_sha}
+    qualified = {**content,'native':native,'engineVerified':True}
+    assert validator(qualified,config,binding,{'decision':'approved'})==qualified
+    assert config['blueprintId'] is None
+    with pytest.raises(ValueError):
+        validator(qualified,config,{**binding,'blueprintId':'vehicle.other.car'},{'decision':'approved'})
 
 
 def test_content_writes_require_the_current_revision_and_exact_published_reference(tmp_path):

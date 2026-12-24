@@ -73,9 +73,10 @@ def validate_carla_content(value,config,binding,quality_review):
         return copy.deepcopy(value)
     require(type(native) is dict and value['engineVerified'] is True and value['productionAccepted'] is False,
             '原生内容回执或验收标记无效')
+    blueprint = blueprints[0]
     require(native.get('schemaVersion')=='aw-hil.carla-native-qualification/1'
             and native.get('assetRef')==asset_ref and native.get('packSha256')==pack['archiveSha256']
-            and native.get('blueprintIds')==pack['blueprintIds'] and config.get('blueprintId') in native['blueprintIds']
+            and native.get('blueprintIds')==blueprints
             and native.get('passed') is True
             and native.get('steps')==['version','mount','blueprints','spawn','control','readback','cleanup']
             and native.get('engineVerified') is True and native.get('productionAccepted') is False,
@@ -87,7 +88,7 @@ def validate_carla_content(value,config,binding,quality_review):
     require(type(quality_review) is dict and quality_review.get('decision')=='approved',
             'CARLA原生绑定还需同一ActorAsset版本的人工质量、坐标和许可审核')
     require(type(binding) is dict and binding=={
-        'sourceSha256':config['source']['sha256'],'blueprintId':config['blueprintId'],
+        'sourceSha256':config['source']['sha256'],'blueprintId':blueprint,
         'targetCarlaVersion':'1.0','reviewState':'approved','evidenceSha256':native['evidenceSha256']},
         '原生Actor蓝图绑定与同一Cook和qualification receipt不符')
     return copy.deepcopy(value)
@@ -211,10 +212,15 @@ class ActorAssetRegistry:
                 try: validate_frame(item['frameDeclaration'],config['source']['sha256'])
                 except ValueError as exc: raise AssetError(409,'资产坐标版本绑定损坏') from exc
             try:
-                if 'engineAssetBinding' in item:
-                    validate_engine_binding(item['engineAssetBinding'],config)
                 if 'carlaContent' in item:
                     validate_carla_content(item['carlaContent'],config,item.get('engineAssetBinding'),item.get('qualityReview'))
+                if 'engineAssetBinding' in item:
+                    # Only the validated exact immutable derivative may resolve
+                    # a previously-null authored blueprint. Config bytes stay fixed.
+                    derivative = item.get('carlaContent') or {}
+                    native_blueprints = ((derivative.get('native') or {}).get('blueprintIds') or [])
+                    validate_engine_binding(item['engineAssetBinding'],config,
+                        derived_blueprint=native_blueprints[0] if len(native_blueprints)==1 else None)
                 if 'qualityReview' in item:
                     validate_quality_review(item['qualityReview'],{**item,'config':config})
             except (ValueError, TypeError, KeyError) as exc:

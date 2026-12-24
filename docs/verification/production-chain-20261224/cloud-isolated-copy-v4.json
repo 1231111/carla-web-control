@@ -1,0 +1,15 @@
+{
+  "status": "FAILED",
+  "process": {
+    "status": "ran",
+    "exitCode": 1,
+    "stdout": "",
+    "stderr": "Traceback (most recent call last):\r\n  File \"D:\\aw-hil-build\\production-chain-20261224\\tools-v1\\cloud-project-probe-v3.py\", line 48, in <module>\r\n    {'supervise':lambda:supervise(Path(sys.argv[2])),'snapshot':lambda:snapshot(P.load_json(sys.argv[2]))}[sys.argv[1]]()\r\n  File \"D:\\aw-hil-build\\production-chain-20261224\\tools-v1\\cloud-project-probe-v3.py\", line 48, in <lambda>\r\n    {'supervise':lambda:supervise(Path(sys.argv[2])),'snapshot':lambda:snapshot(P.load_json(sys.argv[2]))}[sys.argv[1]]()\r\n                                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"D:\\aw-hil-build\\production-chain-20261224\\tools-v1\\cloud-project-probe-v3.py\", line 18, in snapshot\r\n    files=P.project_files(project,hashes=False)\r\n          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\r\n  File \"D:\\aw-hil-build\\production-chain-20261224\\tools-v1\\module\\tools\\content_pack\\pipeline.py\", line 206, in project_files\r\n    raise BuildError('linked-or-invalid-project-file:'+str(path.relative_to(root)))\r\ncloud_pipeline.BuildError: linked-or-invalid-project-file:Plugins\\CarlaTools\\Definitions.def\r\n",
+    "cleanupConfirmed": true,
+    "pid": 14452,
+    "durationMs": 142578.0
+  },
+  "finishedAt": 1798082598.943354,
+  "engineVerified": false,
+  "productionAccepted": false
+}

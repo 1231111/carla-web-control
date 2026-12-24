@@ -1,5 +1,5 @@
 # 自动驾驶 AI 在环测试平台 Vibe Coding 开发总规格书
-版本：V1.2.77（精确资产剧本、事件与判定编辑） | 用途：Cursor、Claude Code、Codex 等开发工具的统一约束依据
+版本：V1.2.78（内容包目标身份、隔离工具与原生派生绑定） | 用途：Cursor、Claude Code、Codex 等开发工具的统一约束依据
 
 > 原始招标DOCX已于2026-12-03按用户最新授权读取，第五章技术条款及段落定位见 `docs/tender/2026-12-03/`。旧阶段完成记录仅表示对应软件验证，不代表招标全项验收。用户原文件SHA256为 `699af97455ca7164903bb181cdd26e5231c29b341f01f39b400ef906847ecc9a`。
 
@@ -1140,3 +1140,13 @@ ActorAsset 和完整制作 SceneActor 允许 blueprintId 为空，明确表示�
 超车/红灯急停/加塞/行人横穿/自定义模板只使用独立读回道路的真实车道几何与用户明确选择的精确资产。超车判定配置触发距离、最早变道、目标车道、加速度上限、超越净距和安全阈值，这些是算法考核目标而非主车控制指令。红灯条件、横车依赖、停止线、停车/闯红灯/间距判定可编辑。顶部场景/版本/核验/发布，左模板/道路/参与者/环境，中间真实道路/GLB及路线/停止线标记，右参数，底事件条件时间轴；资源/建模是辅助入口。
 
 原生编排与同Run评价未完成前，正式预检与标准编译器必须具体阻断新剧本，禁止保存成功后静默丢弃script运行普通投影。制作编辑、登记、引擎资格和Run验收仍分别标识；本节软件实现不构成阶段3现场或后续CARLA验收，productionAccepted=false。
+
+### 78.31 内容包目标身份与隔离构建（2026-12-24）
+
+依据§78.27–78.28既定授权，构建机显式区分CARLA源码工具目录与目标运行版。分机时，目标运行机只读观测VERSION原始字节、BaseRelease及真实Shipping可执行文件摘要，形成固定摘要的受信观测回执；构建机不可创建只放印章的假运行目录。官方1.0发布页锁定的Windows release metadata必须同时包含同一release的AssetRegistry和DevelopmentAssetRegistry，完整读至gzip校验尾部。相同BaseRelease名、静态inspect或离线Cook都不构成兼容通过，仍以目标1.0真实挂载/Actor为准。
+
+UE导入与新进程复读在隔离工程执行；内容包不写入基础uproject插件表，临时关闭独立插件的ExplicitlyLoaded并以-EnablePlugins启动，结束按原字节恢复。骨骼FBX使用完整编辑器。云机实际CARLA/CarlaTools各四个生成链接（Definitions/Includes/Libraries/Options.def）只允许指向同一源码根Build/Unreal中的同名普通文件，复制时冻结为普通文件并校验摘要；目录或其它文件链接均拒绝，不改原工程/原生C++。
+
+已发布候选blueprintId可空。平台只允许精确构建包的唯一真实蓝图作为同一资产版本的原生派生绑定，人工质量审核和唯一runtime原始功能回执均通过后才可登记；不改候选config、不改已发布场景。离线构建读回可以保留空blueprintId并维持engineVerified=false。正式任务仍须冻结并验证实际解析的原生绑定；尚未接通时阻断，禁止静默补写场景或借用蓝图。原生资格字段沿用ActorAsset的pedestrian种类；官方通用蓝图目录ID为blueprint.<小写名称>，灯的set/get_state仍须实际原生Actor验证。
+
+CARLA官方内容包声明版本1.0/Win64，原生SDK可报告1.0.0/Windows；仅这两个精确版本写法和该平台别名可对齐，不接受1.0.1、dev或custom为兼容版本。所有构建/原生证据先持久化同一canonical字节再登记，重复请求只读回同一证据，不覆盖已登记资格。以上均是门禁实现；完整阶段4–6未通过前productionAccepted=false。

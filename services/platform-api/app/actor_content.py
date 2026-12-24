@@ -197,6 +197,10 @@ class AssetContent:
         build = current['content']['build']
         row = self.registry.get(asset_id, version)
         self.registry.require_quality_review(row)
+        blueprints = build['pack']['blueprintIds']
+        if (len(blueprints)!=1 or not isinstance(blueprints[0],str)
+                or row['config'].get('blueprintId') not in (None,blueprints[0])):
+            raise ValueError('Native derivative must resolve the exact unique cooked blueprint')
         if (data.get('schemaVersion') != 'aw-hil.carla-native-qualification/1'
                 or data.get('assetRef') != build['assetRef']
                 or data.get('packSha256') != build['pack']['archiveSha256']
@@ -225,7 +229,7 @@ class AssetContent:
         selected['carlaContent']['engineVerified'] = True
         selected['engineAssetBinding'] = {
             'sourceSha256': row['config']['source']['sha256'],
-            'blueprintId': row['config']['blueprintId'],
+            'blueprintId': blueprints[0],
             'targetCarlaVersion': '1.0', 'reviewState': 'approved',
             'evidenceSha256': expected,
         }
@@ -349,8 +353,9 @@ def create_actor_content_router(provider, gateway=None):
                     or native_pack.get('platform')!='Windows' or mount.get('pack')!=native_pack
                     or proof.get('mountCommandId')!=mount.get('commandId')
                     or proof.get('sourceSha256')!=row['config']['source']['sha256']
-                    or proof.get('blueprintId')!=row['config']['blueprintId']
-                    or proof.get('kind')!={'vehicle':'vehicle','person':'pedestrian','traffic-light':'traffic-light'}[row['config']['kind']]
+                    or pack.get('blueprintIds')!=[proof.get('blueprintId')]
+                    or row['config'].get('blueprintId') not in (None,proof.get('blueprintId'))
+                    or proof.get('kind')!=row['config']['kind']
                     or proof.get('functionalChecksPassed') is not True
                     or proof.get('unknownNativeWrite') is not False
                     or proof.get('cleanupConfirmed') is not True or proof.get('settingsRestored') is not True
@@ -358,7 +363,7 @@ def create_actor_content_router(provider, gateway=None):
                 raise ValueError('Native qualification does not cover this exact published model and cooked pack')
             required = {'nativeBlueprint','nativePlacement','nativeBounds'}
             required |= {'nativeVehiclePhysics','propulsion','steering','braking'} if row['config']['kind']=='vehicle' else set()
-            required |= {'nativeSkeleton','walkerMovement','boneAnimation','walkerStop'} if row['config']['kind']=='person' else set()
+            required |= {'nativeSkeleton','walkerMovement','walkerStand','walkerWalk','walkerRun','boneAnimation','walkerStop'} if row['config']['kind']=='pedestrian' else set()
             required |= {'nativeSignalControl'} if row['config']['kind']=='traffic-light' else set()
             checks = proof.get('checks')
             if type(checks) is not dict or any(checks.get(key) is not True for key in required):

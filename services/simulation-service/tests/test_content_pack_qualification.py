@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 
-from application.runtime.content_pack_qualification import ContentPackQualification, PROCEDURE
+from application.runtime.content_pack_qualification import ContentPackQualification, PROCEDURE, validate_qualification
 from application.runtime.execution_kernel import ExecutionError
 from tests.test_authoring_transaction import Actor, CARLA, World, make_plan
 from tests.test_content_packs import Fixture, async_case
@@ -86,6 +86,11 @@ def test_probe_uses_sole_clock_and_cleans_only_owned_actor_with_two_absent_frame
     assert all(not row["inRegistry"] and not row["inSnapshot"] for row in result["cleanupFrames"])
     assert all(row[1] != 7 for row in world.writes if row[0] in {"destroy", "control", "signal"})
     assert saved[-1]["evidenceSha256"] == result["evidenceSha256"]
+    if kind=='pedestrian':
+        motion=result['nativeWalkerMotion']
+        assert motion['standFrame']<motion['walkFrame']<motion['runFrame']<motion['stopFrame']
+        assert motion['runSpeedMps']>motion['walkSpeedMps']>motion['stoppedSpeedMps']
+        assert result['checks']['walkerStand'] is result['checks']['walkerWalk'] is result['checks']['walkerRun'] is True
 
 
 def test_unknown_spawn_keeps_settings_and_never_destroys_a_guessed_actor():
@@ -97,6 +102,18 @@ def test_unknown_spawn_keeps_settings_and_never_destroys_a_guessed_actor():
     assert world.settings.synchronous_mode is True
     assert saved[-1]["unknownNativeWrite"] is True
     assert saved[-1]["cleanupBlocked"] == "unknown-native-write"
+
+
+def test_official_generic_blueprint_signal_id_still_requires_actual_native_signal_methods():
+    probe,world,payload,saved=qualification_fixture('traffic-light')
+    payload['blueprintId']='blueprint.pack_signal'
+    validate_qualification(payload,{'confirmedBlueprintIds':[payload['blueprintId']]})
+    # Catalog namespace alone never grants functional readiness.
+    probe.actor=NS()
+    with pytest.raises(ExecutionError) as caught:
+        probe._traffic_light()
+    assert caught.value.code=='content_qualification_signal_missing'
+    assert not world.writes
 
 
 def test_explicit_spawn_refusal_restores_world_without_claiming_a_generated_actor():

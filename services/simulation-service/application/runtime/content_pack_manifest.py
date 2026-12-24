@@ -119,9 +119,12 @@ def validate_pack(root: Path | None, descriptor, *, base_release, platform, nati
         fail("content_pack_identity_mismatch", "Manifest identity differs from the frozen descriptor", 422)
     if not base_release or base_release != descriptor["baseRelease"]:
         fail("content_pack_base_mismatch", "Pack must match the installed CARLA BaseRelease stamp", 422)
-    if native_version != descriptor["targetCarlaVersion"] or not native_version.startswith("1.0"):
+    # The official release tool writes "1.0"; CARLA's matching native SDK
+    # reports "1.0.0". Only these two exact supported spellings are aliases.
+    if native_version not in {'1.0','1.0.0'} or descriptor['targetCarlaVersion'] not in {'1.0','1.0.0'}:
         fail("content_pack_version_mismatch", "Pack target must match the native CARLA 1.0 version", 422)
-    if manifest["platform"] != platform:
+    allowed_platforms = {'Windows','Win64'} if platform in {'Windows','Win64'} else {platform}
+    if manifest["platform"] not in allowed_platforms:
         fail("content_pack_platform_mismatch", "Pack target platform differs from this server", 422)
     if (type(manifest["engine"]) is not dict or not manifest["engine"].get("version")
             or type(manifest["maps"]) is not list or type(manifest["catalogs"]) is not list

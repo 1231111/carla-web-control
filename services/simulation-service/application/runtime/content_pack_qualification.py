@@ -41,7 +41,7 @@ def validate_qualification(payload, owner):
                 ("x", 100000), ("y", 100000), ("z", 10000), ("pitch", 360), ("yaw", 360), ("roll", 360)))):
         raise ExecutionNotApplied("invalid_content_qualification_pose", "An explicit finite native CARLA transform is required", 400)
     expected_prefix = {"vehicle": "vehicle.", "pedestrian": "walker.pedestrian.",
-                       "traffic-light": "traffic.traffic_light", "obstacle": "static."}[payload["kind"]]
+                       "traffic-light": ("traffic.traffic_light", "blueprint."), "obstacle": "static."}[payload["kind"]]
     if not payload["blueprintId"].startswith(expected_prefix):
         raise ExecutionNotApplied("content_qualification_kind_mismatch", "Blueprint namespace does not match the requested actor kind", 422)
 
@@ -190,11 +190,23 @@ class ContentPackQualification:
             if (index + 1) % 6 == 0:
                 after = self._bones()
                 hashes.append(_hash(after))
+        run_start = moving
+        for index in range(18):
+            running = self._control(walker=3.)
+            if (index+1)%6==0:
+                hashes.append(_hash(self._bones()))
         for _ in range(5):
             stopped = self._control(walker=0.)
         displacement = math.dist([start["transform"][key] for key in "xy"], [moving["transform"][key] for key in "xy"])
-        self.evidence.update(nativeBonesBefore=before, nativeBonesAfter=after, boneSampleSha256=hashes)
+        run_displacement = math.dist([run_start['transform'][key] for key in 'xy'],[running['transform'][key] for key in 'xy'])
+        self.evidence.update(nativeBonesBefore=before, nativeBonesAfter=after, boneSampleSha256=hashes,
+            nativeWalkerMotion={'standFrame':start['frame'],'walkFrame':moving['frame'],
+                'runFrame':running['frame'],'stopFrame':stopped['frame'],
+                'walkDisplacementM':displacement,'runDisplacementM':run_displacement,
+                'walkSpeedMps':moving['speedMps'],'runSpeedMps':running['speedMps'],'stoppedSpeedMps':stopped['speedMps']})
         self.evidence["checks"].update(nativeSkeleton=True, walkerMovement=displacement > .1,
+            walkerStand=start['speedMps']<=.1,walkerWalk=displacement>.1 and moving['speedMps']>.1,
+            walkerRun=run_displacement>displacement and running['speedMps']>moving['speedMps']+.1,
             boneAnimation=any(value != _hash(before) for value in hashes), walkerStop=stopped["speedMps"] <= .1)
 
     def _traffic_light(self):

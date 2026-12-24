@@ -219,6 +219,26 @@ def test_raw_models_archives_and_outside_paths_are_refused_before_native(tmp_pat
     assert not fixture.native.writes
 
 
+def test_official_1_0_win64_manifest_matches_native_1_0_0_windows_without_other_version_aliases(tmp_path):
+    fixture=Fixture(tmp_path)
+    path=fixture.pack_root/'TestPack/carla-pack.json'
+    doc=json.loads(path.read_bytes());doc.update(carla_version='1.0',platform='Win64')
+    raw=json.dumps(doc).encode();path.write_bytes(raw)
+    descriptor={**fixture.pack,'targetCarlaVersion':'1.0','manifestSha256':sha256(raw).hexdigest()}
+    directory,checked=validate_pack(fixture.pack_root,descriptor,base_release=fixture.backend.base_release,
+        platform='Windows',native_version='1.0.0')
+    assert checked['targetCarlaVersion']=='1.0' and directory==path.parent
+    for version in ('1.0.1','1.0-dev','1.0.0-custom','0.9.16'):
+        with pytest.raises(ExecutionError) as caught:
+            validate_pack(fixture.pack_root,descriptor,base_release=fixture.backend.base_release,
+                platform='Windows',native_version=version)
+        assert caught.value.code=='content_pack_version_mismatch'
+    with pytest.raises(ExecutionError) as caught:
+        validate_pack(fixture.pack_root,descriptor,base_release=fixture.backend.base_release,
+            platform='Linux',native_version='1.0.0')
+    assert caught.value.code=='content_pack_platform_mismatch'
+
+
 @async_case
 async def test_unmount_cannot_address_another_operation_or_lease_run(tmp_path):
     fixture = Fixture(tmp_path); fixture.acquire()

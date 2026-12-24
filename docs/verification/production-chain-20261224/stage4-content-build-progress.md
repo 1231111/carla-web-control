@@ -25,3 +25,10 @@
 - 两个正式剧本Run、逐帧算法控制、评价、归档、回放和干净目录部署均未执行。
 
 真实性：本阶段修复和测试是构建准入/失败路径证据，不是CARLA原生运行证据；`engineVerified=false`、`productionAccepted=false`。
+
+## 后续补强（2026-12-24）
+
+- 目标运行版的官方 `CARLA_1.0_release-metadata.tar.gz` 已核对为同一 `carla-1.0-Win64`，Windows registry 3527328 字节、Development registry 8334266 字节；压缩包摘要和发布页见同目录 JSON。
+- 云机已发现 CARLA 和 CarlaTools 两个插件各有 Definitions/Includes/Libraries/Options 四个源码构建链接，隔离复制规则已限定到这些精确链接及其 `D:\carla\Build\Unreal` 目标；旧复制作业逐次失败均保留清理回执。
+- Blender 4.5.18 LTS 在云机下载、解压并独立核对 EXE SHA-256 `8959b980...`，但这仍只是建模工具可用性，不是UE/CARLA资格。
+- 平台资产唯一蓝图派生、CARLA版本/平台严格别名、原生行人站走跑和交通灯原生状态校验已加回归测试；均不设置 `engineVerified` 或 `productionAccepted`。

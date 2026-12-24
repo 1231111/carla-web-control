@@ -67,15 +67,17 @@ def linked(path):
 
 
 def allowed_project_file_link(path, project_root):
-    """CARLA's checked project has one source-controlled generated-definition link.
+    """Copy CARLA/CarlaTools generated build-definition links as frozen bytes.
 
     It is copied as bytes into the isolated workspace; linked directories and all
     other links remain rejected so a project cannot redirect the build tree.
     """
     path = Path(path)
     root = Path(project_root)
-    expected = root.parent.parent/'Build/Unreal/Definitions.def'
-    return (path.relative_to(root).as_posix()=='Plugins/Carla/Definitions.def'
+    names = {'Definitions.def','Includes.def','Libraries.def','Options.def'}
+    expected = root.parent.parent/'Build/Unreal'/path.name
+    return (path.name in names and path.relative_to(root).as_posix() in {
+            'Plugins/Carla/'+path.name,'Plugins/CarlaTools/'+path.name}
             and linked(path) and path.is_file() and not linked(expected)
             and not any(linked(p) for p in expected.parents)
             and path.resolve()==expected.absolute())
