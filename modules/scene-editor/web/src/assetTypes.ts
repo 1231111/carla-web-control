@@ -31,7 +31,7 @@ export interface StandardVehicleDefinition {
 export interface StandardVehicleAxle { positionX: number; positionZ: number; trackWidth: number; wheelDiameter: number; maxSteeringRad: number }
 export interface ActorAssetDocument {
   schemaVersion: 'aw-hil.actor-asset/1'; assetId: string; version: number; kind: ActorKind
-  blueprintId: string; name: string; dimensions: AssetDimension
+  blueprintId: string | null; name: string; dimensions: AssetDimension
   collision: { shape: string; dimensions: AssetDimension; center: { x: number; y: number; z: number }; meshSha256?: string | null }
   physics: AssetPhysics[]; license: { name: string; reference: string }
   source: { fileName: string; sha256: string; origin: string; tool?: string | null; toolVersion?: string | null }
@@ -63,6 +63,7 @@ export interface AssetProductionUpload {
 }
 export interface AssetProductionBundle extends Omit<AssetProductionUpload, 'bytes'> {
   bytes: number; url: string; available: boolean; availabilityError: string | null
+  contract?: 'aw-hil.modeling/1'
 }
 export interface AssetList { assets: ActorAssetRecord[]; total: number }
 export const assetKindLabels: Record<ActorKind, string> = { vehicle: '车辆', pedestrian: '行人', cyclist: '自行车', 'traffic-light': '交通灯', obstacle: '障碍物' }
@@ -172,7 +173,7 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(Number.isInteger(v.version) && numeric(v.version, 1, 2 ** 31 - 1), '资产版本必须是正整数')
   requireValue(own(assetKindLabels, v.kind), '请选择资产分类')
   requireValue(text(v.name, 128) && /\p{Script=Han}/u.test(v.name), '资产名称须包含中文且不超过 128 字')
-  requireValue(typeof v.blueprintId === 'string' && idPattern.test(v.blueprintId), '请填写实际蓝图标识')
+  requireValue(v.blueprintId == null || typeof v.blueprintId === 'string' && idPattern.test(v.blueprintId), '蓝图标识须为实际编号；未映射设计候选请留空')
   const dimensions = dimension(v.dimensions, '几何尺寸'), c = v.collision
   requireValue(object(c), '请填写碰撞体'); exact(c, ['shape', 'dimensions', 'center', 'meshSha256'], '碰撞体')
   requireValue(['box', 'capsule', 'convex-hull', 'mesh'].includes(c.shape), '请选择已核验的碰撞体形状')
@@ -209,7 +210,7 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   const standardDefinition = v.standardDefinition === undefined ? undefined : validateStandardVehicleDefinition(v.standardDefinition, v.source.sha256)
   requireValue(!standardDefinition || v.kind === 'vehicle', '只有车辆资产可以绑定标准车辆定义')
   requireValue(!openScenario || v.kind === 'vehicle', '只有车辆资产可以填写 OpenSCENARIO 车辆目录')
-  return { schemaVersion: v.schemaVersion, assetId: v.assetId, version: v.version, kind: v.kind, blueprintId: v.blueprintId, name: v.name, dimensions,
+  return { schemaVersion: v.schemaVersion, assetId: v.assetId, version: v.version, kind: v.kind, blueprintId: v.blueprintId ?? null, name: v.name, dimensions,
     collision: { shape: c.shape, dimensions: collisionDimensions, center, meshSha256: meshHash }, physics, license: { name: v.license.name, reference: v.license.reference },
     source: { fileName: v.source.fileName, sha256: v.source.sha256, origin: v.source.origin, tool: v.source.tool ?? null, toolVersion: v.source.toolVersion ?? null },
     ...(dynamicsProfile ? { dynamicsProfile } : {}), ...(openScenario ? { openScenario } : {}), ...(standardDefinition ? { standardDefinition } : {}) }
@@ -232,7 +233,9 @@ export function normalizeAsset(row: unknown): ActorAssetRecord {
     requireValue(object(p) && ['sha256', 'previewSha256', 'fbxSha256', 'manifestSha256', 'profileSha256', 'sourceSha256'].every(k => typeof p[k] === 'string' && shaPattern.test(p[k])) && p.previewSha256 === doc.source.sha256 && Number.isInteger(p.bytes) && p.bytes > 0 && p.bytes <= 64 * 1024 * 1024 && typeof p.available === 'boolean' && (p.available ? p.availabilityError === null : text(p.availabilityError, 2048)), '平台候选包版本元数据无效')
     const url = `${BASE}/${encodeURIComponent(doc.assetId)}/versions/${doc.version}/bundles/${p.sha256}`
     requireValue(p.url === url || p.url === `${BASE}/${doc.assetId}/versions/${doc.version}/bundles/${p.sha256}`, '平台候选包地址未绑定当前资产版本')
-    productionBundle = { sha256: p.sha256, bytes: p.bytes, previewSha256: p.previewSha256, fbxSha256: p.fbxSha256, manifestSha256: p.manifestSha256, profileSha256: p.profileSha256, sourceSha256: p.sourceSha256, url, available: p.available, availabilityError: p.availabilityError }
+    requireValue(p.contract === undefined || p.contract === 'aw-hil.modeling/1', '平台制作包子契约不受支持')
+    productionBundle = { sha256: p.sha256, bytes: p.bytes, previewSha256: p.previewSha256, fbxSha256: p.fbxSha256, manifestSha256: p.manifestSha256, profileSha256: p.profileSha256, sourceSha256: p.sourceSha256, url, available: p.available, availabilityError: p.availabilityError,
+      ...(p.contract ? { contract: p.contract } : {}) }
   }
   const frameDeclaration=row.frameDeclaration===undefined || row.frameDeclaration===null ? undefined : validateFrameDeclaration(row.frameDeclaration,doc.source.sha256)
   if(row.placementReady!==undefined)requireValue(typeof row.placementReady==='boolean'&&(!row.placementReady||frameDeclaration!==undefined&&row.available===true&&(!productionBundle||productionBundle.available)&&(row.frameError===null||row.frameError===undefined)),'平台摆放准入状态与坐标或原件不符')

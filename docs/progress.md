@@ -2031,3 +2031,10 @@ CARLA 0.9.16 两次确认从管理 API 进入原生地图加载，读回 SHA-256
 用户明确批准本机管理员凭据。已为既有admin签发随机用户凭据，外置CurrentUser DPAPI与当前SID/SYSTEM/Administrators受保护ACL核验通过，不进代码、日志、URL或浏览器存储。启动器只派生摘要策略并保留显式部署策略优先，角色仍受既有Run验证器限制，场景会话不授删除权限。
 
 启用前确认平台idle、run/runRecord空和无管理连接。初次重载误用无uvicorn依赖的基础Python，随后立即改为项目.venv312恢复。8000已重载并健康，8010真实浏览器admin登录及资产读取通过（当前资产0，不创建假资产/场景）；CARLA世界、自车、相机、gatewayId保持一致，8001/2000未重启。身份/平台15项、启动器27项及11子断言通过，浏览器无页面异常。凭据领取需用户显式运行local_identity.py copy，未改剪贴板。现场制品仍为前轮已验证8010，不以此次平台登录证明最新工具进程或CARLA生产门禁全过。[启用证据](../modules/scene-editor/docs/evidence/local-identity-enabled-2026-12-23.json)
+
+
+## 2026-12-23 建模资产管线生产整改（V1.2.71）
+
+按用户冻结任务书在master实现：真实Blender候选制作与双格式复读、冻结/审核/完整包摘要、持久作业与幂等对账、平台唯一ActorAsset原件/包/精确版本登记、场景三GLB重开、草稿任务冻结及新版本不改旧任务。Windows环境大小写遗漏导致GUI驱动崩溃已修复并真实READY；用户Esc终止GUI操作后手工按钮验收未完成，真实bpy插件+HTTP另通过。空闲下实际重载8000/8010，/modeling与真实登录接口200，CARLA/网关与现场资产未变。
+
+模块1187通过，末轮相关58通过，Web739/类型/构建通过，运行时36/15子断言，平台77/110子断言及2已登记旧夹具失败。独立新venv锁安装、125静态/27 HTTP及重启恢复通过。UE开发工程/导入/Cook/原生Actor控制及正式归档缺失，CARLA闭环blocked；productionAccepted=false。完整文件/命令/证据：[交付报告](../modules/scene-editor/docs/modeling-production-delivery-2026-12-23.md)。

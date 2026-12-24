@@ -27,6 +27,7 @@ export function sceneEditorRoutes(): RouteRecordRaw[] {
     { path: '/tools', name: 'scene-tools', component: () => import('./ToolStudio.vue') },
     { path: '/roads', component: () => import('./RoadStudio.vue') },
     { path: '/assets', component: () => import('./AssetLibrary.vue') },
+    { path: '/modeling', name: 'scene-modeling', component: () => import('./ModelingWorkbench.vue') },
     { path: '/pipeline', component: () => import('./PipelineStatus.vue') },
     { path: '/workstation', component: () => import('./LegacyEditor.vue') },
     { path: '/canvas-legacy', name: 'scene-canvas-legacy', component: () => import('./CanvasEditor.vue') },

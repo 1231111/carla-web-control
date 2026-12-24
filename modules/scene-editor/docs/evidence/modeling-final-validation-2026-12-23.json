@@ -1,0 +1,69 @@
+{
+  "baseline": "3d0859f",
+  "branch": "master",
+  "moduleApi": {
+    "command": "cd modules/scene-editor/api; ../.venv/Scripts/python.exe -B -m pytest -q --tb=short",
+    "environment": [
+      "Node 24.22.3 first in PATH",
+      "SCENE_EDITOR_BLENDER / MODELING_BLENDER = approved Blender 4.5.18",
+      "SCENE_EDITOR_ROADGEN_HOME = verified roadgen 0.47.3-dev.3"
+    ],
+    "passed": 1187,
+    "failed": 0,
+    "seconds": 131.54,
+    "warnings": 2,
+    "rawLog": "C:/Users/Administrator/AppData/Local/Temp/awhil-modeling-api-delivery.log"
+  },
+  "finalChangedBackendRegression": {
+    "passed": 58,
+    "failed": 0,
+    "seconds": 40.14
+  },
+  "web": {
+    "command": "npm test -- --run; npm run typecheck; npm run build",
+    "passed": 739,
+    "failed": 0,
+    "typecheck": true,
+    "build": true
+  },
+  "platform": {
+    "command": "../../.venv312/Scripts/python.exe -B -m pytest -q test_actor_asset_bundles.py test_actor_assets.py test_actor_vehicle_dynamics.py test_authoring_contract.py --tb=short",
+    "passed": 77,
+    "subtests": 110,
+    "failed": 2,
+    "baselineFailures": [
+      "test_authoring_contract.py::AuthoringExecutionTests::test_direct_run_without_mode_cannot_execute_compatibility_projection",
+      "test_authoring_contract.py::AuthoringExecutionTests::test_initialize_rechecks_an_existing_created_run_before_lease"
+    ],
+    "reason": "Existing asyncSetUp fixtures: synchronous gateway Mock used with await and incomplete old authoringPlan; original assertions retained",
+    "rawLog": "C:/Users/Administrator/AppData/Local/Temp/awhil-modeling-platform-final.log"
+  },
+  "runtime": {
+    "command": "pytest -q tests/test_authoring_inputs.py tests/test_native_scene.py",
+    "passed": 36,
+    "subtests": 15,
+    "failed": 0
+  },
+  "packageBoundary": {
+    "passed": 10
+  },
+  "nativeOfflineCandidate": {
+    "passed": 5,
+    "engineVerified": false
+  },
+  "realBlenderExportRoundtrip": {
+    "types": [
+      "vehicle",
+      "person",
+      "traffic-light"
+    ],
+    "glbAndFbxReopened": true,
+    "corruptGlbRejected": true
+  },
+  "blenderGui": {
+    "ready": true,
+    "manualSaveSubmit": "User stopped Computer Use via Escape; not verified",
+    "realBpyOperatorAndHttp": "passed separately"
+  },
+  "productionAccepted": false
+}

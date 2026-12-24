@@ -9,6 +9,14 @@ import { createAssetPreviewLoader, disposeAssetModel } from './assetPreviewModel
 const base = '/api/v1/scene-editor/assets', contract = 'aw-hil.actor-assets/1'
 const scopes: ReturnType<typeof effectScope>[] = []
 afterEach(() => { scopes.forEach(s => s.stop()); scopes.length = 0; vi.unstubAllGlobals(); vi.restoreAllMocks() })
+it('保留已验证建模包子契约，拒绝未知契约且不替旧包补契约', () => {
+  const hash = 'f'.repeat(64), row = record('modeling-contract', 1)
+  const bundle = { sha256: hash, previewSha256: row.source.sha256, fbxSha256: hash, manifestSha256: hash, profileSha256: hash,
+    sourceSha256: hash, bytes: 1, available: true, availabilityError: null, url: `${base}/${row.assetId}/versions/1/bundles/${hash}` }
+  expect(normalizeAsset({ ...row, productionBundle: { ...bundle, contract: 'aw-hil.modeling/1' } }).productionBundle?.contract).toBe('aw-hil.modeling/1')
+  expect(normalizeAsset({ ...row, productionBundle: bundle }).productionBundle).not.toHaveProperty('contract')
+  expect(() => normalizeAsset({ ...row, productionBundle: { ...bundle, contract: 'unverified' } })).toThrow('子契约')
+})
 function glb(extra = {}, binaryOverride?: Uint8Array) {
   const binary = binaryOverride ?? new Uint8Array(new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]).buffer)
   const document = { asset: { version: '2.0' }, buffers: [{ byteLength: binary.length }], bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: binary.length }],

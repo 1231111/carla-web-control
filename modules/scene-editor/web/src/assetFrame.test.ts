@@ -67,4 +67,19 @@ describe('模型、碰撞与 ENU 的独立坐标链', () => {
     row.frameDeclaration!.source = { method: 'manual-review', reference: 'test' }
     expect(() => assetFrame(row)).toThrow('制作包')
   })
+  it('已验证建模子契约严格绑定签核清单，不放宽既有制作包规则', () => {
+    const row = asset(), digest = 'f'.repeat(64), review = 'e'.repeat(64)
+    row.productionBundle = { contract: 'aw-hil.modeling/1', sha256: digest, previewSha256: row.source.sha256, manifestSha256: digest, fbxSha256: digest,
+      profileSha256: digest, sourceSha256: digest, available: true, bytes: 1, url: '/test', availabilityError: null }
+    row.frameDeclaration!.source = { method: 'manual-review', reference: `sha256:${digest}#manifest.json;review:${review}`, evidenceSha256: digest }
+    expect(assetFrame(row).glb.determinant()).toBeCloseTo(1)
+    delete row.productionBundle.contract; expect(() => assetFrame(row)).toThrow('制作包')
+    row.productionBundle.contract = 'aw-hil.modeling/1'
+    row.frameDeclaration!.source.evidenceSha256 = 'a'.repeat(64); expect(() => assetFrame(row)).toThrow('制作包')
+    row.frameDeclaration!.source.evidenceSha256 = digest
+    row.frameDeclaration!.source.reference += 'extra'; expect(() => assetFrame(row)).toThrow('制作包')
+    row.frameDeclaration!.source.reference = `sha256:${'a'.repeat(64)}#manifest.json;review:${review}`; expect(() => assetFrame(row)).toThrow('制作包')
+    row.frameDeclaration!.source.reference = `sha256:${digest}#manifest.json;review:${review}`
+    row.frameDeclaration!.source.method = 'blender-profile'; expect(() => assetFrame(row)).toThrow('制作包')
+  })
 })

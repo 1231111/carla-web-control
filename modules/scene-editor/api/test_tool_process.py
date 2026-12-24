@@ -143,6 +143,39 @@ def test_parent_exit_never_abandons_child_even_if_it_does_not_hold_pipes(tmp_pat
     assert_tree_gone(tmp_path)
 
 
+@pytest.mark.skipif(os.name != 'nt', reason='Windows Job and process-object exit ordering')
+def test_windows_cleanup_waits_original_descendant_handles_before_closing(tmp_path, monkeypatch):
+    original_retain = tool_process._WindowsJob._retain_members
+    original_wait = tool_process._kernel.WaitForSingleObject
+    original_close = tool_process._kernel.CloseHandle
+    retained, observed_exit, closed = set(), set(), set()
+
+    def retain(tree):
+        original_retain(tree)
+        retained.update(int(handle) for handle in tree._process_handles.values())
+
+    def wait(handle, timeout):
+        state = original_wait(handle, timeout)
+        if int(handle) in retained and state == 0:
+            observed_exit.add(int(handle))
+        return state
+
+    def close(handle):
+        if int(handle) in retained:
+            assert int(handle) in observed_exit, 'cleanup must observe the original process object exit before releasing it'
+            closed.add(int(handle))
+        return original_close(handle)
+
+    monkeypatch.setattr(tool_process._WindowsJob, '_retain_members', retain)
+    monkeypatch.setattr(tool_process._kernel, 'WaitForSingleObject', wait)
+    monkeypatch.setattr(tool_process._kernel, 'CloseHandle', close)
+    result = run(tree_script(tmp_path, exit_parent=True, redirect_child=True), tmp_path, timeout=10)
+    assert result['status'] == 'error' and result['cleanupConfirmed'] is True, result
+    assert len(retained) >= 2, 'the real child and grandchild must have independent retained handles'
+    assert retained == observed_exit == closed
+    assert_tree_gone(tmp_path)
+
+
 def test_external_cancellation_is_structured_and_loop_keeps_serving(tmp_path):
     cancelled = threading.Event()
 

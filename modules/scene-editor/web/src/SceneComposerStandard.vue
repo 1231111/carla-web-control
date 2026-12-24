@@ -487,7 +487,7 @@ onBeforeUnmount(() => {
       <label>名称<input :value="selected.name" @change="changeActor('name', $event)" /></label>
       <label v-for="(label,axis) in {x:'东 X（米）',y:'北 Y（米）',z:'高 Z（米）',yawDeg:'航向（度）'}" :key="axis">{{ label }}<input :value="selected.pose[axis]" type="number" step="any" @change="changePose(axis, $event)" /></label>
       <label>速度（米/秒）<input :value="selected.speedMps" type="number" step="any" @change="changeActor('speedMps', $event)" /></label>
-      <VehicleDynamicsSummary v-if="selected.kind === 'vehicle'" :key="selected.id" :profile="selected.dynamicsProfile" :blueprint-id="selected.blueprintId" />
+      <VehicleDynamicsSummary v-if="selected.kind === 'vehicle'" :key="selected.id" :profile="selected.dynamicsProfile" :blueprint-id="selected.blueprintId ?? ''" />
       <button @click="addRoute">添加当前位置为路线点</button><div v-for="(point,i) in selected.route" :key="i" class="route-point"><label v-for="axis in (['x','y','z'] as const)" :key="axis">路线 {{ i+1 }} {{ axis.toUpperCase() }}<input :value="point[axis]" type="number" step="any" @change="changeRoute(i,axis,$event)" /></label><button @click="removeRoute(i)">删除点</button></div>
       <button @click="addBehavior">添加行为</button><div v-for="(behavior,i) in selected.behaviors" :key="i" class="behavior">
         <label>动作<select :value="behavior.action" aria-label="行为动作" @change="changeBehavior(i,'action',$event)"><option value="follow">跟车</option><option value="cut-in">切入</option><option value="cross">横穿</option><option value="wrong-way">逆行</option><option value="run-red-light">闯红灯</option><option value="set-speed">变速</option><option value="stop">停车</option></select></label>

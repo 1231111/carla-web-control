@@ -167,6 +167,8 @@ def design_issues(document):
         issues.append({"field": field, "code": code, "message": message})
     for index, actor in enumerate(document.actors):
         field = f"document.actors.{index}"
+        if not actor.blueprintId:
+            add(field + ".blueprintId", "engine-blueprint-missing", "候选尚未映射引擎蓝图，不能导出可执行标准场景")
         if actor.kind == "vehicle":
             add(field + ".assetId", "missing-design-data",
                 "该精确资产版本缺少标准车辆类别及来源；不能把所有车辆固定成 car")

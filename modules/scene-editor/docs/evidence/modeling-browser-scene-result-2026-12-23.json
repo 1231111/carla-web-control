@@ -1,0 +1,103 @@
+{
+  "stages": [
+    {
+      "stage": "saved-scene-opened-exact-three-glbs",
+      "scenarioId": "3897acba-824f-4e94-972d-5b338f80856f",
+      "stats": {
+        "width": 1920,
+        "height": 1050,
+        "pixelRatio": 1,
+        "fps": 55.97760895641735,
+        "frame": 825,
+        "drawCalls": 34,
+        "triangles": 4064,
+        "instanceCount": 3,
+        "visibleCount": 3,
+        "meshInstances": 33,
+        "assetCount": 3,
+        "pendingCount": 0
+      }
+    },
+    {
+      "stage": "exact-scene-reopened",
+      "passed": true
+    },
+    {
+      "stage": "existing-catalog-picker-three-assets-placed",
+      "actorCount": 3,
+      "passed": true
+    },
+    {
+      "stage": "dirty-selection-cancel-and-real-save-readback",
+      "draftId": "mdl-b7037cbffcf6",
+      "passed": true
+    }
+  ],
+  "pageErrors": [],
+  "drafts": [
+    {
+      "type": "person",
+      "draftId": "mdl-604f63b3b30d",
+      "jobId": "job-c1641a94cc25417c92580eb9a8bffe96",
+      "modelSha256": "4d1563bbb503b1fd856cf9860f8f004f154434a937d45ee1ef05f77d692ac38e",
+      "modelBytes": 150160,
+      "assetRef": {
+        "assetId": "mdl-604f63b3b30d",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-2b56d10e0cacaf77703db38530fc163e597c15aa88e6c92426b508198f0e8134",
+        "version": 1,
+        "sourceSha256": "4d1563bbb503b1fd856cf9860f8f004f154434a937d45ee1ef05f77d692ac38e",
+        "packageSha256": "97af680d1b2db3bd8f8803dac9b6b55d008c02e91902a08ea9f0dbe8cf419e46",
+        "platformStored": true,
+        "assetSha256": "d63fa72c8ff2d1bf4c665e0eb0509df19cd28e8bf58084cfb6279303d17a79fe",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    },
+    {
+      "type": "vehicle",
+      "draftId": "mdl-f7b6d6c3437e",
+      "jobId": "job-003ad04811a740b790ee05be731c6d9a",
+      "modelSha256": "1ee1083ded98eafa3c3925f615cf9ca28fc5683ea0d9a8077e99d7e8da359a07",
+      "modelBytes": 109248,
+      "assetRef": {
+        "assetId": "mdl-f7b6d6c3437e",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-4a43f78f049f890ad460710fd988c7f750566d1f809adcfb322124072095aa35",
+        "version": 1,
+        "sourceSha256": "1ee1083ded98eafa3c3925f615cf9ca28fc5683ea0d9a8077e99d7e8da359a07",
+        "packageSha256": "cc7d474bd82832a39703a1c1b0d2282def2f1314740a5128664a0d4f50007395",
+        "platformStored": true,
+        "assetSha256": "4ae5f77ed5440052076fb7fb8f8bca366d353d96f4cad4b4aaa72127dd2a5ff1",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    },
+    {
+      "type": "traffic-light",
+      "draftId": "mdl-b52a2cd3509f",
+      "jobId": "job-adf5d5662fc54d71938fc73edd55e8d7",
+      "modelSha256": "e422d0b08e5f76bc8b750c0a7763038d03a6dec93a3d35e954e829b94fb54f1a",
+      "modelBytes": 48724,
+      "assetRef": {
+        "assetId": "mdl-b52a2cd3509f",
+        "assetVersion": 1,
+        "resourceId": "actor-asset-ac5b755e294f2725a1d69e4fb75eb89ba06686191d0e150ef68574a1a3784e8c",
+        "version": 1,
+        "sourceSha256": "e422d0b08e5f76bc8b750c0a7763038d03a6dec93a3d35e954e829b94fb54f1a",
+        "packageSha256": "212726046a37ce5c9fb7e37a883fc7102d99edd457c97ee5f6558952481761a0",
+        "platformStored": true,
+        "assetSha256": "8c135856e7aa07591f0aebd10ed3d63eff3879b495de01fe2e1f85f76e053164",
+        "blueprintId": null,
+        "engineVerified": false,
+        "productionAccepted": false,
+        "formalReady": false
+      }
+    }
+  ],
+  "success": true
+}

@@ -961,6 +961,9 @@ def _model_studio_auth(request: Request, action: str):
 _model_studio_store = ModelStudioStore(
     _ModelStudioPath(os.environ.get("AW_HIL_MODEL_STUDIO_DIR", str(management_store.base_dir / "model-studio"))))
 app.include_router(create_model_studio_router(_model_studio_store, _model_studio_auth))
+from .modeling_binding import create_modeling_binding_router
+import sys as _modeling_sys
+app.include_router(create_modeling_binding_router(lambda: _modeling_sys.modules[__name__]))
 
 
 def _validate_scene_assets(snapshot: dict | None, *, verify_files=True) -> None:

@@ -102,6 +102,8 @@ def validate_quality_review(value, row):
 def validate_engine_binding(value, config):
     """Keep the established native binding wire format frozen and separate."""
     fields = {'sourceSha256', 'blueprintId', 'targetCarlaVersion', 'reviewState', 'evidenceSha256'}
+    _require(type(config.get('blueprintId')) is str and bool(config['blueprintId']),
+             'engine_blueprint_missing：候选尚未映射真实引擎蓝图，禁止正式运行')
     _require(type(value) is dict and set(value) == fields,
              'engine_asset_binding_missing：资产精确版本缺少原生模型审核绑定，未接入')
     _require(value['sourceSha256'] == config['source']['sha256']

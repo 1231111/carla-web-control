@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { hideCollisionNodes } from './glbPreview'
 import { inspectGlb, loadAssetBytes, type ActorAssetRecord } from './assetTypes'
 
 /** Shared glTF objects may use one material, texture or geometry many times. */
@@ -28,6 +29,7 @@ export async function parseAssetModel(bytes: Uint8Array): Promise<THREE.Group> {
   const loader = new GLTFLoader(manager)
   const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer
   const gltf = await loader.parseAsync(buffer, '')
+  hideCollisionNodes(gltf.scene) // 碰撞占位体不渲染，GLB 本体与节点保留
   return gltf.scene
 }
 

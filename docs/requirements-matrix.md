@@ -468,3 +468,6 @@
 | §78.18 | 已完成场景分支合并master并保留两侧交易/合同/模型能力 | 合并冲突已解决，Web411/模块API375/平台80及110子断言通过，类型及构建通过 | 主线历史不覆盖，CARLA/生产门禁保留；本机凭据随后独立启用。 |
 
 | §78.23 | 用户批准的本机受保护admin凭据与编辑器登录 | 已签发、ACL/DPAPI核验、8000启用、8010浏览器登录及资产200通过 | [启用证据](../modules/scene-editor/docs/evidence/local-identity-enabled-2026-12-23.json)。现库0资产，不造场景/运行；CARLA世界及网关身份保持。 |
+
+
+| §78.24 / V1.2.71 | 建模候选制作、冻结审核、唯一资产登记、场景/任务精确冻结、独立交付 | 参数化建模资产链实证通过；GUI完整人工操作未验；CARLA blocked | 模块API1187/前端739/运行时36及15子断言；真实三类平台/GLB/ZIP读回、场景3/3重开、v2不改旧task、Run409；平台77/110子断言另2旧夹具失败，独立125静态/27HTTP及实际8010通过；[交付报告](../modules/scene-editor/docs/modeling-production-delivery-2026-12-23.md)。productionAccepted=false。 |

@@ -3,9 +3,9 @@
   "owner": "modules/scene-editor/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "91683068ddb93001065f067b825867fd0734dde0fab567c25e208c665c188bbb",
+      "sourceSha256": "6b309a901534384c17e5d5cedb6e6f817357b9beeb82423e6104e529f9cea7ba",
       "platformFile": "authoring_schema_v1.py",
-      "publishedSha256": "1b20af1a8bb4c97bb32cf6404c7c3d481471b0908eb9d65898acf4613e783e2e"
+      "publishedSha256": "475fbfcc56732bbb4847479433efbd5887eed6c34514585f601c82b352874347"
     },
     "documents.py": {
       "sourceSha256": "95b19ddd9ad0b49c70db421e9ea69611dac9a1747e1e1afd4f5313c7d434aafa",
@@ -31,7 +31,7 @@
   "runtimeFiles": {
     "schemas.py": {
       "runtimeFile": "authoring_schema_v1.py",
-      "publishedSha256": "1b20af1a8bb4c97bb32cf6404c7c3d481471b0908eb9d65898acf4613e783e2e"
+      "publishedSha256": "475fbfcc56732bbb4847479433efbd5887eed6c34514585f601c82b352874347"
     },
     "asset_frames.py": {
       "runtimeFile": "actor_asset_frames.py",

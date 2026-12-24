@@ -220,10 +220,23 @@ def test_asset_license_and_all_ignored_wheel_fields_are_mandatory_and_never_writ
     c = client()
     endpoint = URL + "/validate-asset"
     assert c.post(endpoint, json=asset()).status_code == 200
-    for prop in ("license", "source", "collision", "blueprintId"):
+    for prop in ("license", "source", "collision"):
         value = asset()
         del value[prop]
         assert c.post(endpoint, json=value).status_code == 422
+    # A real, unmapped design candidate has no invented engine blueprint.
+    # This optional field grants no native execution or physics authority.
+    for missing in (True, False):
+        value = asset()
+        if missing: del value['blueprintId']
+        else: value['blueprintId'] = None
+        assert c.post(endpoint, json=value).status_code == 200
+    from test_modeling_platform import platform_modules
+    from importlib import import_module
+    platform_modules()
+    engine = import_module('_isolated_modeling_platform.actor_asset_reviews')
+    with pytest.raises(ValueError, match='engine_blueprint_missing'):
+        engine.validate_engine_binding(None, {'blueprintId':None})
     value = asset()
     value["license"]["name"] = "  "
     assert c.post(endpoint, json=value).status_code == 422

@@ -39,6 +39,15 @@ function wire(target = document(), sha = SHA) {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 describe('canonical目标、CAS与独立读回', () => {
+  it('读取服务端省略未映射蓝图的设计候选，不补造字段破坏标准化回执', async () => {
+    const target = document(); delete target.actors[0].blueprintId
+    wire(target)
+    const state = createComposerState(); await loadComposerDocument(state, 'scene-1')
+    expect(state.actors[0]).not.toHaveProperty('blueprintId')
+    expect(snapshot(state)).toEqual(target)
+    await saveComposerDocument(state)
+    expect(state.session.status).toBe('saved')
+  })
   it('群组位姿/路线/三类触发/对齐/复制与历史组合保存后独立读回再重开逐字段一致', async () => {
     const initial = document()
     initial.actors.push({ ...cloneSceneValue(initial.actors[0]), id: 'npc-a', role: 'traffic', name: '交通车甲', pose: { x: 5, y: 7, z: .5, yawDeg: 20 } },

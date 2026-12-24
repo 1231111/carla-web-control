@@ -20,8 +20,13 @@ COPY api/app/ app/
 COPY contracts/ /editor/contracts/
 COPY tools/roadgen/ /editor/tools/roadgen/
 COPY tools/esmini/ /editor/tools/esmini/
+COPY tools/blender/ /editor/tools/blender/
+COPY tools/modeling_import.py /editor/tools/modeling_import.py
 COPY --from=build /editor/web/dist/ /editor/web/dist/
-ENV SCENE_EDITOR_STATIC_DIR=/editor/web/dist
+RUN mkdir -p /var/lib/aw-hil/modeling && chown 65534:65534 /var/lib/aw-hil/modeling
+ENV SCENE_EDITOR_STATIC_DIR=/editor/web/dist \
+    SCENE_EDITOR_MODELING_HOME=/var/lib/aw-hil/modeling
+VOLUME ["/var/lib/aw-hil/modeling"]
 USER 65534:65534
 EXPOSE 8010
 CMD ["python", "-I", "-B", "-m", "uvicorn", "app.site:app", "--app-dir", ".", "--host", "0.0.0.0", "--port", "8010", "--workers", "1"]

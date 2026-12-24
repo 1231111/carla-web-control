@@ -2,6 +2,8 @@
 
 本目录是独立安装和交付边界。编辑器维护画布与离线生成工具，主平台持有唯一的场景库、版本、权限和运行记录，仿真网关独占世界控制权。部署阶段保持 `productionAccepted=false`。
 
+建模脚本、Blender 插件、草稿持久化及 UE/CARLA 离线候选核验的交付要求见 [建模部署边界](docs/modeling-deployment.md)。当前核准 Blender 执行锁适用于 Windows；Linux 容器的真实建模执行尚未核准。
+
 [本阶段验证](docs/isolation-verification.md) · [地图与 Actor 制作路线](docs/asset-workflow.md) · [接口契约](contracts/API.md) · [使用流程](docs/user-guide.md) · [阶段 8 报告](docs/stage8.md)
 
 ## 主平台打开新版编辑器

@@ -6,6 +6,10 @@
 !contracts/*.xsd
 !tools/roadgen/**
 !tools/esmini/**
+!tools/blender/*.py
+!tools/blender/*.json
+!tools/blender/profiles/*.json
+!tools/modeling_import.py
 !vendor/*.tgz
 !web/package*.json
 !web/*.ts

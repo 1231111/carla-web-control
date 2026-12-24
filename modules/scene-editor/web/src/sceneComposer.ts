@@ -9,7 +9,7 @@ export { readDocument, postDocument } from './sceneDocumentApi'
 export type SceneFields = Partial<Pick<SceneDraft, 'name' | 'description' | 'environment' | 'durationS' | 'provenance'>>
 export type ComposerMode = 'new' | 'draft' | 'history' | 'legacy' | 'native' | 'migration'
 export interface MigrationActorDraft {
-  id: string; name?: string; role: ActorRole; kind?: SceneActor['kind']; blueprintId?: string
+  id: string; name?: string; role: ActorRole; kind?: SceneActor['kind']; blueprintId?: string | null
   dynamicsProfile?: SceneActor['dynamicsProfile']
   pose: ScenePose; speedMps: number; route: ScenePoint[]; behaviors: SceneBehavior[]; behaviorsResolved: boolean
   assetId?: string; assetVersion?: number; legacyBehavior: JsonValue; legacyTrigger: JsonValue
@@ -122,7 +122,7 @@ function apply(draft: SceneDraft, selected: string[], command: ComposerCommand):
     case 'road.bind': draft.road = cloneSceneValue(command.road); return selected
     case 'actors.add':
       checkedAsset(command.asset)
-      for (const row of command.actors) if (row.assetId !== command.asset.assetId || row.assetVersion !== command.asset.version || row.kind !== command.asset.kind || row.blueprintId !== command.asset.blueprintId || !sameSceneValue(row.dynamicsProfile, command.asset.dynamicsProfile))
+      for (const row of command.actors) if (row.assetId !== command.asset.assetId || row.assetVersion !== command.asset.version || row.kind !== command.asset.kind || (row.blueprintId ?? null) !== (command.asset.blueprintId ?? null) || !sameSceneValue(row.dynamicsProfile, command.asset.dynamicsProfile))
         throw new Error('新对象与已审核资产身份不一致')
       draft.actors.push(...command.actors.map(row => normalizeActor(row))); return command.actors.map(row => row.id)
     case 'actors.update': for (const update of command.updates) patchActor(draft, update.id, update.patch); return selected
@@ -183,7 +183,7 @@ function projectedMigration(migration: MigrationDraft): SceneDraft {
   // Missing values remain visibly incomplete, never valid save defaults.
   draft.durationS = migration.durationS ?? Number.NaN
   draft.environment = migration.environment ? cloneSceneValue(migration.environment) : { weather: 'clear' }
-  draft.actors = migration.actors.filter(row => row.assetId !== undefined && row.assetVersion !== undefined && row.kind !== undefined && row.blueprintId !== undefined).map(row => ({
+  draft.actors = migration.actors.filter(row => row.assetId !== undefined && row.assetVersion !== undefined && row.kind !== undefined).map(row => ({
     id: row.id, name: row.name ?? '', role: row.role, kind: row.kind!, blueprintId: row.blueprintId!, assetId: row.assetId!, assetVersion: row.assetVersion!,
     ...(row.dynamicsProfile === undefined ? {} : { dynamicsProfile: cloneSceneValue(row.dynamicsProfile) }),
     pose: cloneSceneValue(row.pose), speedMps: row.speedMps, route: cloneSceneValue(row.route), behaviors: cloneSceneValue(row.behaviors) }))

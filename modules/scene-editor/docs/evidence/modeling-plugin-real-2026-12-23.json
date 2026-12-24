@@ -1,0 +1,75 @@
+{
+  "operator": {
+    "operatorResult": [
+      "FINISHED"
+    ],
+    "revision": 3,
+    "uploadedSha256": "192456f61b440e218a774c710b85180c7889819a58bcc4dd0bce4e57f0562665",
+    "operationId": "mdl-ca450efc88d1-b9eb615f81c3448e87bf25b49c59f5f8"
+  },
+  "blenderExitCode": 0,
+  "draftId": "mdl-ca450efc88d1",
+  "status": "ready_for_review",
+  "job": {
+    "jobId": "job-6d621b155c9b4ef59392446dbcb7c0bf",
+    "draftId": "mdl-ca450efc88d1",
+    "owner": "admin",
+    "operationId": "mdl-ca450efc88d1-b9eb615f81c3448e87bf25b49c59f5f8",
+    "inputRevision": 2,
+    "inputSourceSha256": "192456f61b440e218a774c710b85180c7889819a58bcc4dd0bce4e57f0562665",
+    "parameters": {
+      "name": "Real bpy plugin upload (isolated)",
+      "type": "vehicle",
+      "route": "blender",
+      "params": {
+        "length": 4.7,
+        "width": 1.86,
+        "height": 1.48,
+        "wheelbase": 2.8,
+        "track": 1.6,
+        "wheelRadius": 0.33,
+        "wheelWidth": 0.23,
+        "color": "#b91c1c"
+      },
+      "dynamics": {
+        "targetCarlaVersion": "1.0",
+        "source": "",
+        "params": {},
+        "referenceProfile": null
+      },
+      "aiSpec": null
+    },
+    "status": "SUCCEEDED",
+    "createdAt": "2026-12-23T14:42:33Z",
+    "cleanupConfirmed": true,
+    "cancelRequested": false,
+    "error": null,
+    "inputSha256": "fcf6d5407e9678c56e6f5758898e5f924b97bc77c4c8da32777c1318fbef1c2e",
+    "startedAt": "2026-12-23T14:42:33Z",
+    "finishedAt": "2026-12-23T14:42:36Z",
+    "outputSha256": "9f1ee6641fa3a747eccee38b402ef421c001962633f5b279e7cd5b26cb3ef3ba"
+  },
+  "generated": {
+    "jobId": "job-6d621b155c9b4ef59392446dbcb7c0bf",
+    "inputRevision": 2,
+    "modelSha256": "1ee1083ded98eafa3c3925f615cf9ca28fc5683ea0d9a8077e99d7e8da359a07",
+    "modelBytes": 109248,
+    "packageSha256": "73f8b2f8d7b8044f6d88ddf030ec801d58769a8f3a4fbdb030622bfd9eee236b",
+    "packageBytes": 148991,
+    "deliverySha256": "9f1ee6641fa3a747eccee38b402ef421c001962633f5b279e7cd5b26cb3ef3ba",
+    "sourceSha256": "192456f61b440e218a774c710b85180c7889819a58bcc4dd0bce4e57f0562665"
+  },
+  "exportReadbackPassed": true,
+  "actualBpy": true,
+  "actualHttp": true,
+  "manualGuiActionsVerified": false,
+  "gui": {
+    "launchConfirmed": true,
+    "blenderVersion": "4.5.18 LTS",
+    "pid": 14048,
+    "readiness": "actual Blender UI timer + nonce/PID/VIEW_3D window handshake",
+    "environmentFix": "case-insensitive Windows environment lookup retains SYSTEMROOT/WINDIR",
+    "manualOperation": "not verified; user stopped Computer Use via physical Escape",
+    "productionAccepted": false
+  }
+}

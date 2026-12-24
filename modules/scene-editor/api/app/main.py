@@ -26,6 +26,7 @@ from .asset_routes import create_asset_router
 from .tool_routes import create_tool_router
 
 from .blender_routes import create_blender_router
+from .modeling_routes import create_modeling_router
 from .export_routes import create_export_router
 from .import_routes import create_import_router
 from .tool_job_routes import create_tool_job_router
@@ -55,6 +56,7 @@ app.include_router(create_asset_router(PLATFORM_API_URL, TIMEOUT, lambda: _trans
 app.include_router(create_tool_router())
 
 app.include_router(create_blender_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
+app.include_router(create_modeling_router(TIMEOUT, PLATFORM_API_URL, lambda: _transport))
 app.include_router(create_export_router(PLATFORM_API_URL, TIMEOUT, lambda: _transport))
 app.include_router(create_import_router())
 app.include_router(create_tool_job_router())
@@ -95,6 +97,11 @@ async def contract():
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/files/{sha256}",
                        "/api/v1/scene-editor/assets/{assetId}/versions/{version}/quality-review",
                        "/api/v1/scene-editor/blender/profiles",
+                       "/api/v1/scene-editor/modeling/specs",
+                       "/api/v1/scene-editor/modeling/drafts",
+                       "/api/v1/scene-editor/modeling/drafts/{id}/blender-session",
+                       "/api/v1/scene-editor/modeling/drafts/{id}/submit",
+                       "/api/v1/scene-editor/modeling/published",
                        "/api/v1/scene-editor/blender/process",
                        "/api/v1/scene-export/contract",
                        "/api/v1/scene-export/validate",
