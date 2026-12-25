@@ -1,0 +1,48 @@
+{
+  "requirement": "PRODUCT_SPEC V1.2.88 / §78.41",
+  "environment": { "editor": "http://127.0.0.1:8010/compose", "browserViewportPx": [1280, 720], "savedScene": false },
+  "actors": [
+    {
+      "id": "temporary-editor-actor-1",
+      "assetId": "aw-hil-traffic-light-design",
+      "kind": "traffic-light",
+      "sourceSha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+      "beforeEnu": { "x": -0.7949739694595337, "y": 2.4467525482177734, "z": 0, "yawDeg": 0 },
+      "afterEnu": { "x": -1.3766757249832153, "y": 0.9638552665710449, "z": 0, "yawDeg": 0 }
+    },
+    {
+      "id": "temporary-editor-actor-2",
+      "assetId": "aw-hil-traffic-light-design",
+      "kind": "traffic-light",
+      "sourceSha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+      "beforeEnu": { "x": -0.08810869604349136, "y": 4.312938213348389, "z": 0, "yawDeg": 0 },
+      "afterEnu": { "x": -0.6698104739189148, "y": 2.83004093170166, "z": 0, "yawDeg": 0 }
+    }
+  ],
+  "selection": { "method": "Ctrl-click existing Actor row after placing second actor", "selectedCountObserved": 2 },
+  "groupDrag": {
+    "pointerCssPx": { "from": [561, 392], "to": [501, 442] },
+    "sharedDeltaEnuM": { "dx": -0.581702, "dy": -1.482897 },
+    "relativeActorOffsetPreserved": true,
+    "statusObserved": "已选 2 个 · 拖动任一对象可整体移动"
+  },
+  "undo": {
+    "singleUndoRestoredGroupOperation": true,
+    "firstActorOriginalPoseReadbackObserved": true,
+    "controllerTestAssertsExactFullGroupUndoRedo": true,
+    "remainingActorAdditionsUndone": true,
+    "finalActorCount": 0,
+    "roadBindingChanged": false,
+    "sceneSaved": false,
+    "runCreated": false,
+    "nativeCarlaActorCreated": false
+  },
+  "compactResourceUi": {
+    "roadNameAndKindOrHashVisible": true,
+    "longHashVisibleWithoutBreakingRows": false,
+    "longHashAndFullReasonsAvailableInTitle": true,
+    "toolbarStyle": "compact segmented, anchored at viewport upper-left"
+  },
+  "engineVerified": false,
+  "productionAccepted": false
+}

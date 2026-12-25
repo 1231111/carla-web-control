@@ -19,6 +19,7 @@
 - 本机登记库原为空。本轮只登记项目已有自主设计交通灯 GLB：`aw-hil-traffic-light-design@1`，1,025,272字节，SHA `55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2`。已有来源、米制设计坐标及几何证据，正常上传/登记/精确版本原件读回字节一致。只授予制作摆放条件，`blueprintId=null`，没有新建模型或原生资格，见 [actor-source-evidence.json](actor-source-evidence.json)。
 - 浏览器真实拖灯到 ENU `(-4.051215196652386, 8.755916220394909, 0)`；鼠标移动后 `(-3.06009045312968, 8.77349540660396, 0)`，再拖航向到27.5°。移动撤销/重做以及添加→移动→旋转三步撤销/重做均恢复精确位姿，真实 GLB 可见。六类软件交互验证与仅交通灯一类真实浏览器验证分开记录，见 [actor-drag-evidence.json](actor-drag-evidence.json)。
 - 1920×1080中央视口1360×848；900×700中央视口450×408；时间轴44px，两尺寸均无文档横向溢出，工具栏在视口内。临时视口覆盖已重置。
+- 后续针对截图重做资源行与工具条后，在1280×720再次真实浏览器复核。道路/Actor条目为紧凑两行，SHA显示前12位且完整值在title中；拖动握柄清楚，视口工具条靠左并采用窄分段样式。通过Ctrl点选两份真实交通灯Actor，在第一个Actor上实际拖动，两个ENU位姿同幅变化（Δx≈-0.581702m、Δy≈-1.482897m）；真实UI显示2个选中，单次撤销还原组事务，之后继续撤销两个临时添加命令到0对象。详细数字见[多Actor组拖证据](group-drag-evidence.json)。
 - 独立验收草稿最后撤销到0对象、无道路绑定；未保存缺主车的无效场景，未修改保存校验。新原件与新资产留作可用资源，没有改写历史业务记录，没有创建 Run 或原生 Actor。
 
 ## 模型、接口与文件范围
@@ -48,7 +49,8 @@
 
 | 修改 | 已通过的定向验证 |
 |---|---|
-| 菜单/布局、道路与Actor拖拽、原件/保存/离页/渲染关联 | 最终15文件265项：`sceneComponents`、`sceneExportComponent`、`sceneComposer`、`sceneDocumentApi`、`sceneLeaveGuard`、`sceneRoadBinding`、`sceneRoadTransfer`、`toolRoadTransfer`、`roadDragTransfer`、`SceneRoadPicker`、`AssetSelectionDialog`、`actorDragTransfer`、`sceneViewportInteraction`、`sceneViewportComponent`、`sceneViewport`（均 `.test.ts`） |
+| 菜单/布局、道路与Actor拖拽、原件/保存/离页/渲染关联（上一提交） | 15文件265项 |
+| 当前视觉/群组串联回归 | `AssetSelectionDialog`、`SceneRoadPicker`、`sceneViewportComponent`、`sceneViewportInteraction`、`sceneComponents`五文件111项；包含Ctrl+Shift两对象选择后单步群移、共同增量、相对间距、撤销/重做及资源显示摘要截断 |
 | 标线资产、完整文档及登记组件 | `assetTypes.test.ts`83、`sceneDocument.test.ts`105、`assetQualityComponent.test.ts`10，共198项 |
 | 场景API标线/封套/导出/运行拒绝 | `test_road_marking_contract.py`、`test_documents.py`、`test_xosc_export.py`、`test_authoring_run_contract.py`共136项，其中新增标线测试9项 |
 | 仿真原生未支持类型拦截 | `tests/test_authoring_transaction.py`45项；新增2种情况验证现合同白名单拒绝、以及隔离替代上游准入后带approved绑定仍由事务明确拒绝；世界写入/生成/帧/天气/注册表均无副作用 |
@@ -77,7 +79,7 @@
 
 标书B1139第五章§2.4的“道路、交通参与者、环境要素的拖拽式添加与参数配置”引用仓库现有逐条原文目录与交叉映射；原DOCX提取文件当前缺失，不声称本轮重新读取附件，也不将道路/Actor切片标为环境等整条标书全项验收通过。
 
-本轮软件和本机交互范围符合§78.38–§78.40，交付用户复核；本报告不等于最终生产签收。
+本轮软件和本机交互范围符合§78.38–§78.41，交付用户复核；本报告不等于最终生产签收。
 
 ## 用户授权本地提交及独立复验
 

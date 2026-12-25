@@ -508,3 +508,4 @@
 | B1139 / §78.39 / V1.2.86 | 已保存道路拖入画布并参数配置 | 道路库拖入/平台复读/单次撤销重做和真实尺寸重生成通过；整图坐标保持 | [道路拖拽](verification/ai-exam-20261225/editor-usability/road-drag-evidence.json)；单个OpenDRIVE引用，非鼠标平移/多路拼接，不标整条环境等要求全部通过 |
 | §78.40 / V1.2.87 | 车辆、行人、骑行者、交通灯、障碍物、路面标线统一拖入/移动/航向 | 六类软件交互通过，真实灯GLB拖入/移动/旋转/撤销重做通过，现场已发布 | [Actor实测](verification/ai-exam-20261225/editor-usability/actor-drag-evidence.json)、[报告与测试](verification/ai-exam-20261225/editor-usability/report.md)；本机缺行人/标线登记原件，落点为z=0制作平面，非CARLA能力证明 |
 | §78.40 road-marking | 斑马线独立静态类型、无碰撞、完整文档保真 | 模型/登记/保存契约通过；XOSC/原生语义未接入保持拒绝 | 仅标线允许none碰撞；真实GLB/来源/坐标/版本仍必需，productionAccepted=false，见[限制](verification/ai-exam-20261225/editor-usability/report.md) |
+| §78.41 / V1.2.88 | 紧凑资源拖拽与多Actor组移动 | 实测Ctrl选中两Actor后拖动任一个，两对象共享ENU增量；单次撤销及清理通过 | [真实组拖证据](verification/ai-exam-20261225/editor-usability/group-drag-evidence.json)；完整原件摘要仍在提示/诊断中，旋转不绕群组pivot |

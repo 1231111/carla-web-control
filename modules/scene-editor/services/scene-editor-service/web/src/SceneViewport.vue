@@ -30,7 +30,13 @@ const toolbar = [
   { mode: 'route', label: '路线', hint: '单击添加路线点，拖动调整，按 Shift 单击已有点删除' },
   { mode: 'box', label: '框选', hint: '拖出选框，按住 Shift 追加选择' },
 ] as const
-const note = computed(() => props.readonly && mode.value !== 'box' ? '只读 · 单击对象选择，拖动空白区域环视' : toolbar.find(t => t.mode === mode.value)?.hint)
+const note = computed(() => {
+  if (props.readonly && mode.value !== 'box') return '只读 · 单击对象选择，拖动空白区域环视'
+  if (props.selectedIds.length > 1 && mode.value === 'move') return `已选 ${props.selectedIds.length} 个 · 拖动任一对象可整体移动`
+  if (props.selectedIds.length > 1 && mode.value === 'rotate') return `已选 ${props.selectedIds.length} 个 · 同步调整所选对象航向`
+  if (props.selectedIds.length > 1 && mode.value === 'route') return '路线编辑需选择单个交通参与者'
+  return toolbar.find(t => t.mode === mode.value)?.hint
+})
 let viewport: SceneViewportController | undefined
 function cancel() { viewport?.cancel() }
 function focus(ids: readonly string[] = props.selectedIds) { viewport?.focus(ids) }
@@ -78,7 +84,7 @@ defineExpose({ focus, fit, diagnostics, dropPoint, cancel })
 <template>
   <section class="scene-viewport" data-testid="scene-viewport" :data-stats="JSON.stringify(stats)">
     <div ref="host" class="drawing" />
-    <div class="toolbar" role="group" aria-label="视口工具">
+    <div class="toolbar" role="toolbar" aria-label="视口工具">
       <button v-for="tool in toolbar" :key="tool.mode" type="button"
         :aria-pressed="mode === tool.mode" :disabled="readonly && tool.mode !== 'box'"
         :title="tool.hint" :data-testid="'viewport-' + tool.mode" @click="choose(tool.mode)">{{ tool.label }}</button>
@@ -93,11 +99,11 @@ defineExpose({ focus, fit, diagnostics, dropPoint, cancel })
 <style scoped>
 .scene-viewport{height:100%;width:100%;min-height:0;position:relative;overflow:hidden;background:#101926;color:#e2e8f0;font:12px/1.5 system-ui,sans-serif}
 .drawing{position:absolute;inset:0}.drawing :deep(canvas){display:block;width:100%;height:100%;touch-action:none;outline:none}
-.toolbar{display:flex;position:absolute;top:87px;right:14px;padding:7px;gap:4px;background:#10212bdd;border:1px solid #334155;border-radius:10px;max-width:96%;flex-wrap:wrap;justify-content:center}
-.toolbar button{color:inherit;font:inherit;white-space:nowrap;background:none;border:none;border-radius:4px;cursor:pointer;padding:5px 9px}
-.toolbar button:hover:enabled{background:#26374e}.toolbar button[aria-pressed=true]:enabled{background:#215ab6;color:white}.toolbar button:disabled{opacity:.45;cursor:default}
+.toolbar{display:flex;position:absolute;top:12px;left:12px;padding:3px;gap:2px;background:#0b1220df;border:1px solid #334155;border-radius:7px;max-width:calc(100% - 24px);flex-wrap:wrap;justify-content:flex-start;box-shadow:0 5px 16px #0004;backdrop-filter:blur(8px)}
+.toolbar button{color:#b9c7d8;font:inherit;white-space:nowrap;background:transparent;border:1px solid transparent;border-radius:4px;cursor:pointer;padding:5px 8px;line-height:1.4}
+.toolbar button:hover:enabled{background:#1e293b;color:#f8fafc}.toolbar button[aria-pressed=true]:enabled{background:#1d4ed8;color:white;border-color:#3b82f6}.toolbar button:disabled{opacity:.45;cursor:default}.toolbar button:nth-child(5){margin-left:4px;border-left-color:#334155}
 .status{position:absolute;bottom:100px;left:50%;transform:translateX(-50%);pointer-events:none;display:flex;justify-content:space-between;gap:16px;background:#10212be0;padding:6px 12px;border-radius:7px;max-width:calc(100% - 40px);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .status span:last-child{white-space:nowrap}.selection{pointer-events:none;box-sizing:border-box;position:absolute;background:#3b82f62b;border:1px solid #60a5fa}
-@media(max-width:1130px){.toolbar{top:142px}.status{left:auto;right:14px;transform:none;max-width:calc(100% - 320px)}}
-@media(max-width:760px){.toolbar{right:8px;top:181px;padding:2px;gap:2px;max-width:calc(100% - 220px)}.toolbar button{padding:2px 4px;font-size:11px}.status{right:8px;max-width:calc(100% - 228px);gap:4px;font-size:10px;flex-wrap:wrap}}
+@media(max-width:1130px){.toolbar{top:12px;left:10px}.status{left:auto;right:14px;transform:none;max-width:calc(100% - 320px)}}
+@media(max-width:760px){.toolbar{left:8px;top:10px;padding:2px;gap:1px;max-width:calc(100% - 220px)}.toolbar button{padding:3px 5px;font-size:10px}.status{right:8px;max-width:calc(100% - 228px);gap:4px;font-size:10px;flex-wrap:wrap}}
 </style>

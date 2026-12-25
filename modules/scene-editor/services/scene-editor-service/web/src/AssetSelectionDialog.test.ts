@@ -42,9 +42,13 @@ describe('inline exact participant asset library', () => {
   it('does not default a vehicle to ego and sends only an exact reference after an explicit role choice', async () => {
     const record = asset(), { root } = mount({ assets: [record], inline: true })
     expect(all(root).some(row => row.props.role === 'dialog' || row.props['aria-modal'])).toBe(false)
-    expect(rows(root)[0].props.draggable).toBe(false); expect(text(root)).toContain('请先明确选择车辆角色')
+    expect(rows(root)[0].props.draggable).toBe(false); expect(text(rows(root)[0])).toContain('先选车辆角色')
+    expect(rows(root)[0].props.title).toContain('请先明确选择车辆角色')
     const roleSelect = all(root, 'select')[0]; roleSelect.props['onUpdate:modelValue']('traffic'); await settle()
     expect(rows(root)[0].props.draggable).toBe(true)
+    expect(text(rows(root)[0])).toContain(record.source.sha256.slice(0, 12))
+    expect(text(rows(root)[0])).not.toContain(record.source.sha256)
+    expect(rows(root)[0].props.title).toContain(`SHA-256 ${record.source.sha256}`)
     const transfer = data(), preventDefault = vi.fn(); rows(root)[0].props.onDragstart({ dataTransfer: transfer, preventDefault })
     expect(preventDefault).not.toHaveBeenCalled(); expect(transfer.effectAllowed).toBe('copy')
     expect(transfer.setData).toHaveBeenCalledExactlyOnceWith(ACTOR_DRAG_MIME, JSON.stringify({ schemaVersion: 'aw-hil.actor-drag/1', assetId: record.assetId, version: 2, role: 'traffic', sourceSha256: record.source.sha256 }))
@@ -65,7 +69,10 @@ describe('inline exact participant asset library', () => {
   it('shows missing original, frame, placement and bundle reasons and blocks dragging them', async () => {
     const records = [asset('obstacle', { assetId: 'no-original', available: false, availabilityError: '原件缺失' }), asset('obstacle', { assetId: 'no-frame', frameDeclaration: undefined }), asset('obstacle', { assetId: 'bad-placement', placementReady: false, frameError: '坐标核验未通过' }), asset('obstacle', { assetId: 'no-bundle', productionBundle: { available: false, availabilityError: '制作包缺件' } as any })]
     const { root } = mount({ assets: records, inline: true })
-    expect(text(root)).toContain('原件缺失'); expect(text(root)).toContain('坐标待审核'); expect(text(root)).toContain('坐标核验未通过'); expect(text(root)).toContain('制作包缺件')
+    const rowTitles = rows(root).map(row => String(row.props.title))
+    for (const reason of ['原件缺失', '坐标待审核', '坐标核验未通过', '制作包缺件']) {
+      expect(rowTitles.some(title => title.endsWith(reason))).toBe(true)
+    }
     for (const row of rows(root)) { expect(row.props.draggable).toBe(false); const transfer = data(), preventDefault = vi.fn(); row.props.onDragstart({ dataTransfer: transfer, preventDefault }); expect(preventDefault).toHaveBeenCalledOnce(); expect(transfer.setData).not.toHaveBeenCalled() }
   })
 
@@ -85,7 +92,8 @@ describe('inline exact participant asset library', () => {
     calls.load.mockResolvedValueOnce(record); rows(root)[0].props.onClick(); await settle()
     expect(rows(root)[0].props.draggable).toBe(true)
     state.assets = [asset('obstacle', { available: false, availabilityError: '原件已退役' })]; await settle()
-    expect(rows(root)[0].props.draggable).toBe(false); expect(text(root)).toContain('原件已退役')
+    expect(rows(root)[0].props.draggable).toBe(false); expect(text(rows(root)[0])).toContain('原件不可用')
+    expect(rows(root)[0].props.title).toContain('原件已退役')
   })
 
   it('filters the existing kind catalog and reports the real empty state without placeholders', async () => {

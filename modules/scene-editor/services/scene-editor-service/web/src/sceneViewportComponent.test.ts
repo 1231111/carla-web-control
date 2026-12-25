@@ -16,6 +16,7 @@ vi.mock('./sceneViewport', () => ({ SceneViewportController: class {
 } }))
 interface Node { text: string; children: Node[]; parent?: Node; props: Record<string, unknown> }
 const node = (): Node => ({ text: '', children: [], props: {} })
+const text = (target: Node): string => target.text + target.children.map(text).join('')
 const renderer = createRenderer<Node, Node>({
   createElement: () => node(), createText: text => ({ ...node(), text }), createComment: () => node(),
   setText: (target, text) => { target.text = text }, setElementText: (target, text) => { target.text = text; target.children = [] },
@@ -51,5 +52,14 @@ describe('视口错误来源状态传播', () => {
       controller.error!('另一真实模型校验失败'); await nextTick()
       expect(reported.mock.calls).toEqual([['测试资产缺失'], [''], ['另一真实模型校验失败']])
     } finally { app.unmount() }
+  })
+
+  it('明确提示多选后拖动任一对象可整体移动', () => {
+    const root = node(), app = renderer.createApp(SceneViewport, {
+      actors: [], assets: [], road: null, selectedIds: ['A', 'B'],
+    })
+    app.mount(root)
+    try { expect(text(root)).toContain('已选 2 个 · 拖动任一对象可整体移动') }
+    finally { app.unmount() }
   })
 })

@@ -151,6 +151,32 @@ describe('真实控制器手势与单次持久事务', () => {
     redo(state); expect(composerDraft(state)).toEqual(after)
   })
 
+  it('Ctrl与Shift多选后拖动任一已选Actor，整组同幅移动并保留相对位置', () => {
+    const { viewport, state, events, canvas, internal } = setup()
+    selectActors(state, []); viewport.select([])
+    viewport.setMode('move', false)
+    pointer(canvas, 'pointerdown', 10, 10, { ctrlKey: true }); pointer(canvas, 'pointerup', 10, 10)
+    expect(state.selectedIds).toEqual(['A'])
+    internal.layer.pick.mockReturnValue('B')
+    pointer(canvas, 'pointerdown', 20, 10, { shiftKey: true }); pointer(canvas, 'pointerup', 20, 10)
+    expect(state.selectedIds).toEqual(['A', 'B'])
+    internal.layer.pick.mockReturnValue('A')
+
+    const before = composerDraft(state)
+    pointer(canvas, 'pointerdown', 10, 10); pointer(canvas, 'pointermove', 35, 24); pointer(canvas, 'pointerup', 35, 24)
+    const after = composerDraft(state)
+    expect(events.poses).toHaveBeenCalledOnce()
+    expect(after.actors.map(row => row.id)).toEqual(['A', 'B'])
+    expect(after.actors[0]!.pose.x - before.actors[0]!.pose.x).toBeCloseTo(25)
+    expect(after.actors[1]!.pose.x - before.actors[1]!.pose.x).toBeCloseTo(25)
+    expect(after.actors[0]!.pose.y - before.actors[0]!.pose.y).toBeCloseTo(14)
+    expect(after.actors[1]!.pose.y - before.actors[1]!.pose.y).toBeCloseTo(14)
+    expect(after.actors[1]!.pose.x - after.actors[0]!.pose.x).toBeCloseTo(before.actors[1]!.pose.x - before.actors[0]!.pose.x)
+    expect(state.undo).toHaveLength(1)
+    undo(state); expect(composerDraft(state)).toEqual(before)
+    redo(state); expect(composerDraft(state)).toEqual(after)
+  })
+
   it.each(['pointercancel', 'lostpointercapture', 'Escape', 'blur'])('%s取消只恢复预览，无命令或历史', cancel => {
     const { viewport, state, events, canvas } = setup()
     viewport.setMode('move', false)
