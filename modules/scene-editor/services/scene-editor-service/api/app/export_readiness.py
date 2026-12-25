@@ -182,6 +182,9 @@ def design_issues(document):
                 "该精确资产版本缺少有来源的最大速度、加速度和减速度；不能用初速、参数上界或质量推定")
             if actor.dynamicsProfile is None:
                 add(field + ".dynamicsProfile", "missing-dynamics-binding", "车辆没有版本化动力学档案，不能导出为已绑定物理配置")
+        elif actor.kind == "road-marking":
+            add(field + ".kind", "road-marking-semantics-not-mapped",
+                "路面标线尚无保真 XOSC 映射，禁止导出为障碍物或静默丢弃")
         elif actor.kind in ("pedestrian", "cyclist", "obstacle", "traffic-light"):
             add(field + ".assetId", "missing-design-data",
                 "XOSC 对象分类、质量、模型框架及引用尚缺有来源的导出元数据，禁止把所有 Actor 转成通用车辆")

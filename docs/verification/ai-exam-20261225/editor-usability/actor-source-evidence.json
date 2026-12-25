@@ -1,0 +1,14 @@
+{
+  "assetId": "aw-hil-traffic-light-design",
+  "version": 1,
+  "kind": "traffic-light",
+  "sourceSha256": "55f7bbe4b85c8df78d611bdd03ab6a5a6c5e088e91557f765ed784016e0465c2",
+  "bytes": 1025272,
+  "source": "existing repository original-design GLB and recorded designFrame/geometry evidence",
+  "placementReady": true,
+  "engineVerified": false,
+  "productionAccepted": false,
+  "collision": "configured bounding box, not runtime applied or qualified",
+  "newAssetOnly": true,
+  "sourceBytesUnchanged": true
+}

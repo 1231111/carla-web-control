@@ -3,7 +3,7 @@ import { validateDynamicsProfileRef, type DynamicsProfileRef } from './vehicleDy
 import { parseEditorJson } from './editorHttp'
 import { normalizeQualityReview, matchesQualitySubmission, verifyQualityDigest, type AssetQualityReview, type QualitySubmission } from './assetQuality'
 
-export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' | 'obstacle'
+export type ActorKind = 'vehicle' | 'pedestrian' | 'cyclist' | 'traffic-light' | 'obstacle' | 'road-marking'
 export interface AssetDimension { lengthM: number; widthM: number; heightM: number }
 export type PhysicsEffect = 'runtime' | 'read-only' | 'asset-reload' | 'unavailable'
 export interface AssetPhysics { key: string; value?: number | null; unit: string; source: string; effect: PhysicsEffect; reason?: string | null }
@@ -66,7 +66,7 @@ export interface AssetProductionBundle extends Omit<AssetProductionUpload, 'byte
   contract?: 'aw-hil.modeling/1'
 }
 export interface AssetList { assets: ActorAssetRecord[]; total: number }
-export const assetKindLabels: Record<ActorKind, string> = { vehicle: '车辆', pedestrian: '行人', cyclist: '自行车', 'traffic-light': '交通灯', obstacle: '障碍物' }
+export const assetKindLabels: Record<ActorKind, string> = { vehicle: '车辆', pedestrian: '行人', cyclist: '自行车', 'traffic-light': '交通灯', obstacle: '障碍物', 'road-marking': '路面标线（含斑马线）' }
 export const physicsLabels: Record<string, string> = { wheelWidthM: '轮胎宽度', corneringStiffness: '侧偏刚度', springRate: '弹簧刚度', suspensionDampingRatio: '悬架阻尼比', massKg: '质量', tireFrictionMultiplier: '轮胎摩擦倍率', maxBrakeTorqueNm: '最大制动扭矩', wheelbaseM: '轴距' }
 export const effectLabels: Record<PhysicsEffect, string> = { runtime: '运行时可写', 'read-only': '只读', 'asset-reload': '更换资产生效', unavailable: '未接入' }
 export const readonlyKeys = ['wheelWidthM', 'corneringStiffness', 'springRate', 'suspensionDampingRatio']
@@ -176,7 +176,9 @@ export function validateAssetDocument(v: unknown): ActorAssetDocument {
   requireValue(v.blueprintId == null || typeof v.blueprintId === 'string' && idPattern.test(v.blueprintId), '蓝图标识须为实际编号；未映射设计候选请留空')
   const dimensions = dimension(v.dimensions, '几何尺寸'), c = v.collision
   requireValue(object(c), '请填写碰撞体'); exact(c, ['shape', 'dimensions', 'center', 'meshSha256'], '碰撞体')
-  requireValue(['box', 'capsule', 'convex-hull', 'mesh'].includes(c.shape), '请选择已核验的碰撞体形状')
+  requireValue(['box', 'capsule', 'convex-hull', 'mesh', 'none'].includes(c.shape), '请选择已核验的碰撞体形状')
+  requireValue(c.shape !== 'none' || v.kind === 'road-marking', '仅路面标线资产可声明无碰撞体')
+  requireValue(v.kind !== 'road-marking' || c.shape === 'none', '路面标线须明确声明无碰撞体，不能冒充障碍物')
   const collisionDimensions = dimension(c.dimensions, '碰撞体尺寸')
   requireValue(object(c.center), '请填写碰撞中心'); exact(c.center, ['x', 'y', 'z'], '碰撞中心')
   const center = { x: c.center.x, y: c.center.y, z: c.center.z ?? 0 }, meshHash = c.meshSha256 ?? null

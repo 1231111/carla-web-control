@@ -257,6 +257,19 @@ class RegistryTests(unittest.TestCase):
             self.store.save('resources',row)
         self.registry=ActorAssetRegistry(self.resources,persist,lambda _:self.refs,self.files)
         self.raw=glb();self.digest=hashlib.sha256(self.raw).hexdigest();self.files.write(self.raw,self.digest)
+    def test_road_marking_is_stored_with_real_glb_and_reopened_without_obstacle_coercion(self):
+        marking=asset(self.digest,asset_id='fixture-crosswalk',kind='road-marking')
+        marking.update(name='契约测试斑马线',blueprintId=None)
+        marking['collision']['shape']='none'
+        saved=self.registry.create(marking)
+        self.assertEqual('road-marking',saved['config']['kind'])
+        reopened=ActorAssetRegistry(self.resources,lambda *_:None,lambda _:[],ActorAssetFileStore(self.files.root))
+        reopened.validate_loaded()
+        self.assertEqual('none',reopened.get('fixture-crosswalk')['config']['collision']['shape'])
+        self.assertEqual(self.raw,reopened.files.read(self.digest))
+        for kind in ('obstacle','traffic-light','pedestrian','cyclist'):
+            with self.subTest(kind=kind),self.assertRaises(AssetError):
+                validate_asset({**marking,'kind':kind})
     def test_first_version_single_identity_and_portable_filename(self):
         first=self.registry.create(asset(self.digest));self.assertNotIn(':',first['id'])
         self.assertTrue((self.store.base_dir/'resources'/f"{first['id']}.json").is_file())

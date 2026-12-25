@@ -503,3 +503,8 @@
 
 
 | §78.36 / V1.2.83 | 平台与仿真持久数据也归模块内服务，消除根services路径依赖 | 实际数据迁移及定向验证完成；生产门禁保持 | [报告](technical-design/module-ownership/module-state-migration.md)。平台1929+仿真1文件逐一同大小/摘要；默认路径和Windows入口更新；平台20/10子断言及71别名、Windows/仿真62、发行与边界15/674子断言通过，组间不累加；根services移除，生成缓存可恢复归档。不切现场、不连接CARLA，productionAccepted=false。 |
+
+| §78.38 / V1.2.85 | 场景编辑操作收敛；道路生成工具本机真实接线 | 文件/工具菜单与三栏视口；六模板真实生成/校验/导出，内置地图和仿真门禁保持 | [实测道路证据](verification/ai-exam-20261225/editor-usability/roadgen-evidence.json)，页面/测试与部署结果见[本轮报告](verification/ai-exam-20261225/editor-usability/report.md) |
+| B1139 / §78.39 / V1.2.86 | 已保存道路拖入画布并参数配置 | 道路库拖入/平台复读/单次撤销重做和真实尺寸重生成通过；整图坐标保持 | [道路拖拽](verification/ai-exam-20261225/editor-usability/road-drag-evidence.json)；单个OpenDRIVE引用，非鼠标平移/多路拼接，不标整条环境等要求全部通过 |
+| §78.40 / V1.2.87 | 车辆、行人、骑行者、交通灯、障碍物、路面标线统一拖入/移动/航向 | 六类软件交互通过，真实灯GLB拖入/移动/旋转/撤销重做通过，现场已发布 | [Actor实测](verification/ai-exam-20261225/editor-usability/actor-drag-evidence.json)、[报告与测试](verification/ai-exam-20261225/editor-usability/report.md)；本机缺行人/标线登记原件，落点为z=0制作平面，非CARLA能力证明 |
+| §78.40 road-marking | 斑马线独立静态类型、无碰撞、完整文档保真 | 模型/登记/保存契约通过；XOSC/原生语义未接入保持拒绝 | 仅标线允许none碰撞；真实GLB/来源/坐标/版本仍必需，productionAccepted=false，见[限制](verification/ai-exam-20261225/editor-usability/report.md) |

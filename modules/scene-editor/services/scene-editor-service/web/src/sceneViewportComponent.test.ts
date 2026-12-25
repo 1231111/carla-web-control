@@ -3,7 +3,7 @@ import { createRenderer, nextTick } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import SceneViewport from './SceneViewport.vue'
 
-const controller = vi.hoisted(() => ({ error: undefined as undefined | ((message: string) => void) }))
+const controller = vi.hoisted(() => ({ error: undefined as undefined | ((message: string) => void), dropPoint: vi.fn() }))
 vi.mock('./sceneViewport', () => ({ SceneViewportController: class {
   constructor(_host: unknown, events: { error(message: string): void }) { controller.error = events.error }
   setMode() {}
@@ -11,6 +11,7 @@ vi.mock('./sceneViewport', () => ({ SceneViewportController: class {
   setScript() {}
   setActors() {}
   select() {}
+  dropPoint(x: number, y: number) { return controller.dropPoint(x, y) }
   dispose() {}
 } }))
 interface Node { text: string; children: Node[]; parent?: Node; props: Record<string, unknown> }
@@ -26,6 +27,20 @@ const renderer = createRenderer<Node, Node>({
 afterEach(() => { controller.error = undefined })
 
 describe('视口错误来源状态传播', () => {
+  it('暴露控制器的真实落点结果，只读或控制器不可用时不猜测坐标', async () => {
+    controller.dropPoint.mockReturnValue({ x: 7, y: -4, z: 0 })
+    const root = node(), app = renderer.createApp(SceneViewport, { actors: [], assets: [], road: null, selectedIds: [] })
+    const instance = app.mount(root) as unknown as { dropPoint(x: number, y: number): { x: number; y: number; z: number } | null }
+    try {
+      expect(instance.dropPoint(123, 456)).toEqual({ x: 7, y: -4, z: 0 })
+      expect(controller.dropPoint).toHaveBeenCalledWith(123, 456)
+      controller.dropPoint.mockReturnValue(null); expect(instance.dropPoint(123, 456)).toBeNull()
+    } finally { app.unmount() }
+    const readonly = renderer.createApp(SceneViewport, { actors: [], assets: [], road: null, selectedIds: [], readonly: true })
+    const read = readonly.mount(node()) as unknown as { dropPoint(x: number, y: number): null }
+    controller.dropPoint.mockClear()
+    try { expect(read.dropPoint(123,456)).toBeNull(); expect(controller.dropPoint).not.toHaveBeenCalled() } finally { readonly.unmount() }
+  })
   it('缺失资产错误恢复为空时也通知父页，后续真实错误仍继续发布', async () => {
     const reported = vi.fn(), root = node()
     const app = renderer.createApp(SceneViewport, { actors: [], assets: [], road: null, selectedIds: [], onError: reported })

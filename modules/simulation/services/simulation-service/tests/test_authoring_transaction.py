@@ -225,6 +225,38 @@ def test_missing_engine_review_cannot_be_made_ready_by_blueprint_name():
         setup(plan)
 
 
+@pytest.mark.parametrize("exercise_native_boundary", [False, True])
+def test_approved_road_marking_is_rejected_before_any_native_side_effect(exercise_native_boundary, monkeypatch):
+    plan=make_plan(static=True)
+    marking=plan["document"]["actors"][1]
+    marking["kind"]="road-marking"
+    plan["document"]=SceneDocument.model_validate(plan["document"]).model_dump(mode="json",exclude_none=True)
+    plan["documentSha256"]=utf8_hash(plan["document"])
+    asset=plan["assets"][1]
+    asset["config"]["kind"]="road-marking"
+    asset["config"]["collision"]["shape"]="none"
+    asset["config"]=ActorAsset.model_validate(asset["config"]).model_dump(mode="json",exclude_none=True)
+    asset["assetSha256"]=utf8_hash(asset["config"])
+    assert asset["engineAssetBinding"]["reviewState"]=="approved"
+    world=World(plan);guard=Mock();scheduler=ActorScheduler(guard,CARLA)
+    before=deepcopy(world.weather);initial_frame=world.frame
+    if exercise_native_boundary:
+        # Exercise the transaction's independent unsupported-kind guard even
+        # if a future/alternative plan validator admits this reviewed kind.
+        monkeypatch.setattr("application.runtime.authoring_transaction.validate_authoring_plan_v1",lambda value:deepcopy(value))
+        expected=pytest.raises(ExecutionError,match="路面标线原生部署尚未接入")
+    else:
+        expected=pytest.raises(ValueError,match=r"actors\[other\].kind.*未接入")
+    with expected as failure:
+        AuthoringTransaction(plan,world=world,carla=CARLA,guard=guard,scheduler=scheduler,
+                             clock=NS(advance=world.advance),native_version="1.0.0")
+    if exercise_native_boundary:
+        assert failure.value.code=="road_marking_unsupported"
+    assert world.writes==[] and world.spawn_count==0 and world.frame==initial_frame
+    assert vars(world.weather)==vars(before) and set(world.registry)=={7}
+    guard.assert_not_called()
+
+
 def test_missing_dynamic_vehicle_controller_is_a_prewrite_rejection():
     with pytest.raises(ExecutionError,match="控制基准"):
         setup(make_plan(vehicle=True))

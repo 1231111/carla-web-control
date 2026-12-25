@@ -50,7 +50,7 @@ async function submit() {
           :disabled="busy" placeholder="管理员已登记的用户编号" />
         <label for="platform-credential">运行凭据</label>
         <input id="platform-credential" v-model="credential" type="password" autocomplete="off" required
-          minlength="43" maxlength="128" :disabled="busy" placeholder="管理员签发的既有运行凭据" />
+          minlength="1" maxlength="128" :disabled="busy" placeholder="管理员签发的既有运行凭据" />
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <button type="submit" :disabled="busy">{{ busy ? '正在验证…' : '登录平台' }}</button>
       </form>

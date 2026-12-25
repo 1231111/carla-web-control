@@ -23,6 +23,18 @@ function environmentCatalog() {
     cloudState: 'overcast' as const, sun: { azimuthRad: 0, elevationRad: -.2, intensity: 0 }, fogVisualRangeM: 500, roadFrictionScaleFactor: .7 }
 }
 
+it('keeps road markings static and exactly typed through scene normalization', () => {
+  const source = document()
+  const marking = { id: 'crosswalk', name: '已登记斑马线', role: 'static' as const, kind: 'road-marking' as const,
+    assetId: 'fixture-crosswalk', assetVersion: 2, pose: { x: 8, y: 5, z: .02, yawDeg: 90 },
+    speedMps: 0, route: [], behaviors: [] }
+  source.actors.push(marking)
+  expect(normalizeSceneDocument(source).actors.at(-1)).toEqual(marking)
+  for (const patch of [{ role: 'traffic' }, { role: 'ego' }, { speedMps: 1 }, { route: [{ x: 0, y: 0 }, { x: 1, y: 1 }] }]) {
+    expect(() => normalizeActor({ ...marking, ...patch }, 'actors.crosswalk')).toThrow()
+  }
+})
+
 function nativeWeather() {
   return { source: '显式协议夹具，非实测天气', targetCarlaVersion: '1.0' as const, parameters: {
     precipitation: 40, fog_density: 20, sun_altitude_angle: 15, sun_azimuth_angle: 180,

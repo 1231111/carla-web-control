@@ -20,7 +20,7 @@ Coordinate = Annotated[float, Field(ge=-1_000_000, le=1_000_000)]
 Friction = Annotated[float, Field(ge=0.1, le=0.9)]
 Fraction = Annotated[float, Field(ge=0, le=1)]
 Speed = Annotated[float, Field(ge=0, le=60)]
-ActorKind = Literal["vehicle", "pedestrian", "cyclist", "traffic-light", "obstacle"]
+ActorKind = Literal["vehicle", "pedestrian", "cyclist", "traffic-light", "obstacle", "road-marking"]
 
 
 class ContractModel(BaseModel):
@@ -183,8 +183,8 @@ class Actor(ContractModel):
             raise ValueError("仅车辆可绑定动力学档案")
         if self.role == "ego" and self.kind != "vehicle":
             raise ValueError("主车必须使用车辆资产")
-        if (self.role == "static") != (self.kind in ("traffic-light", "obstacle")):
-            raise ValueError("静态角色仅用于交通灯或障碍物")
+        if (self.role == "static") != (self.kind in ("traffic-light", "obstacle", "road-marking")):
+            raise ValueError("静态角色仅用于交通灯、障碍物或路面标线")
         if self.role == "static" and (self.speedMps or self.route or self.behaviors):
             raise ValueError("静态对象不能设置速度、行驶路线或驾驶动作")
         if self.id == "scene" or self.id.startswith("route:"):
@@ -598,7 +598,7 @@ class Dimensions(ContractModel):
 
 
 class Collision(ContractModel):
-    shape: Literal["box", "capsule", "convex-hull", "mesh"]
+    shape: Literal["box", "capsule", "convex-hull", "mesh", "none"]
     dimensions: Dimensions
     center: Point
     meshSha256: Sha256 | None = None
@@ -791,6 +791,10 @@ class ActorAsset(ContractModel):
 
     @model_validator(mode="after")
     def distinct_parameters(self):
+        if self.collision.shape == "none" and self.kind != "road-marking":
+            raise ValueError("仅路面标线资产可声明无碰撞体")
+        if self.kind == "road-marking" and self.collision.shape != "none":
+            raise ValueError("路面标线须明确声明无碰撞体，不能冒充障碍物")
         if self.dynamicsProfile is not None and self.kind != "vehicle":
             raise ValueError("仅车辆资产可绑定动力学档案")
         if self.standardDefinition is not None:

@@ -3,14 +3,14 @@
   "owner": "modules/scene-editor/services/scene-editor-service/api/app",
   "files": {
     "schemas.py": {
-      "sourceSha256": "119fbccad44370cb4278057c1777ba1521436022f10ec2d933e45a88a6205bf9",
+      "sourceSha256": "8739213e70d30b539092954f85a0a49711072a61970c72251237bb8bb647e243",
       "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/contracts/authoring_schema_v1.py",
-      "publishedSha256": "ca4dc4c24219f9d790459fdfaa12566ca6ee3bc78a0371d6a4206761110d79e7"
+      "publishedSha256": "e302f8504c151e17ef2671f765707b3dc443e65fe806258534b652059784c7f4"
     },
     "documents.py": {
-      "sourceSha256": "1b03ce3eff9c42d0cfa7e3f5d4331c50f3b2abcb86c28f88f24bfe703ea4db8a",
+      "sourceSha256": "9f5fb848c2f24d4f611ac4b77fd730a7dc68e6ec750473dd99cd089df2eaffc8",
       "platformFile": "modules/platform/services/platform-api/modules/platform/modules/scenarios/domain/authoring_document_v1.py",
-      "publishedSha256": "505a99e9ee2f9ccaa678a6e873e3ee64b3168f989100e6ff90014ca1383facf9"
+      "publishedSha256": "9d4008634f1f857464131fe1378519cdfd2c19a2c680cd55ae194504b0eacb5e"
     },
     "asset_frames.py": {
       "sourceSha256": "e6737b83915b3f08ec077f2d64c84eb3b39d6ccb85faf9b3ccdf6c0c15e63a8a",
@@ -36,7 +36,7 @@
   "runtimeFiles": {
     "schemas.py": {
       "runtimeFile": "authoring_schema_v1.py",
-      "publishedSha256": "ca4dc4c24219f9d790459fdfaa12566ca6ee3bc78a0371d6a4206761110d79e7"
+      "publishedSha256": "e302f8504c151e17ef2671f765707b3dc443e65fe806258534b652059784c7f4"
     },
     "asset_frames.py": {
       "runtimeFile": "actor_asset_frames.py",

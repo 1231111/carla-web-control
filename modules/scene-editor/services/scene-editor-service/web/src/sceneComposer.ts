@@ -92,7 +92,7 @@ function uniqueIds(draft: SceneDraft) {
   if (draft.actors.filter(row => row.role === 'ego').length > 1) throw new Error('场景只能有一辆主车')
   for (const row of draft.actors) {
     if (row.role === 'ego' && row.kind !== 'vehicle') throw new Error('主车必须使用车辆资产')
-    if ((row.role === 'static') !== ['traffic-light', 'obstacle'].includes(row.kind)) throw new Error('静态角色仅用于交通灯或障碍物')
+    if ((row.role === 'static') !== ['traffic-light', 'obstacle', 'road-marking'].includes(row.kind)) throw new Error('静态角色仅用于交通灯、障碍物或路面标线')
     for (const behavior of row.behaviors) for (const target of [behavior.targetId, behavior.trigger.targetId]) {
       if (target !== undefined && (target === row.id || !ids.has(target))) throw new Error(`${row.name}的行为引用自身或不存在的对象`)
     }

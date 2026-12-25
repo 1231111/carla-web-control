@@ -67,10 +67,11 @@ beforeEach(() => {
 })
 afterEach(() => { mounted.splice(0).forEach(viewport => viewport.dispose()); vi.restoreAllMocks(); vi.unstubAllGlobals() })
 
-function setup(ids = ['A', 'B']) {
-  const state = createComposerState(), record = viewportAsset()
+function setup(ids = ['A', 'B'], supplied = viewportAsset()) {
+  const state = createComposerState(), record = supplied
+  const role = ['traffic-light', 'obstacle', 'road-marking'].includes(record.kind) ? 'static' : 'traffic'
   for (const [index, id] of ids.entries()) {
-    const actor = addActor(state, record, 'static', { x: index * 5, y: 2, z: .5 })
+    const actor = addActor(state, record, role, { x: index * 5, y: 2, z: .5 })
     actor.id = id
   }
   state.undo = []; state.redo = []
@@ -100,6 +101,37 @@ function pointer(canvas: Canvas, name: string, x: number, y: number, extra = {})
 }
 
 describe('真实控制器手势与单次持久事务', () => {
+  it('dropPoint以真实相机射线返回ENU米，不改变文档，拒绝界外/无效/平行与只读视口', () => {
+    const { viewport, state, internal, canvas } = setup([])
+    vi.mocked(internal.ground).mockRestore()
+    const before = composerDraft(state)
+    internal.camera.position.set(0, 10, 10); internal.camera.lookAt(0, 0, 0); internal.camera.updateProjectionMatrix()
+    const center = viewport.dropPoint(400, 300)!
+    expect(center.x).toBeCloseTo(0); expect(center.y).toBeCloseTo(0); expect(center.z).toBe(0)
+    const side = viewport.dropPoint(600, 300)!
+    expect(side.x).not.toBeCloseTo(center.x); expect(Math.abs(side.x)).toBeLessThan(100)
+    for (const point of [[-1, 200], [801, 200], [400, 601], [NaN, 300], [400, Infinity]]) expect(viewport.dropPoint(point[0], point[1])).toBeNull()
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValueOnce({ left: 0, top: 0, width: 0, height: 600 })
+    expect(viewport.dropPoint(0, 0)).toBeNull()
+    internal.camera.position.set(0, 10, 10); internal.camera.lookAt(0, 10, 0)
+    expect(viewport.dropPoint(400, 300)).toBeNull()
+    viewport.setMode('move', true); expect(viewport.dropPoint(400, 300)).toBeNull()
+    expect(composerDraft(state)).toEqual(before); expect(state.undo).toHaveLength(0)
+    viewport.dispose(); expect(viewport.dropPoint(400, 300)).toBeNull()
+  })
+  it.each(['vehicle', 'pedestrian', 'cyclist', 'traffic-light', 'obstacle', 'road-marking'] as const)('%s使用相同真实移动/航向手势且每步单次事务可撤销重做', kind => {
+    const record = { ...viewportAsset(), kind }
+    const { viewport, state, events, canvas } = setup(['A'], record)
+    for (const mode of ['move', 'rotate'] as const) {
+      viewport.setMode(mode, false); const before = composerDraft(state), history = state.undo.length
+      pointer(canvas, 'pointerdown', 10, 10); pointer(canvas, 'pointermove', 30, 35)
+      expect(composerDraft(state)).toEqual(before)
+      pointer(canvas, 'pointerup', 30, 35); expect(state.undo).toHaveLength(history + 1)
+      const after = composerDraft(state); expect(after.actors[0]!.pose).not.toEqual(before.actors[0]!.pose)
+      undo(state); expect(composerDraft(state)).toEqual(before); redo(state); expect(composerDraft(state)).toEqual(after)
+    }
+    expect(events.poses).toHaveBeenCalledTimes(2)
+  })
   it.each(['move', 'rotate'] as const)('%s预览不修改文档，抬起恰好提交一次完整群组且可撤销重做', mode => {
     const { viewport, state, events, canvas } = setup()
     viewport.setMode(mode, false)

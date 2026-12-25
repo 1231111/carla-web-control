@@ -184,6 +184,8 @@ class AuthoringTransaction:
                 or not all(_finite(v) for v in weather["parameters"].values())):
             _fail("authoring_native_weather_required", "需有来源且与引擎版本一致的完整原生天气目录，不能猜测OSC映射")
         for actor in self.specs.values():
+            if actor["kind"] == "road-marking":
+                _fail("road_marking_unsupported", "路面标线原生部署尚未接入，禁止作为静态障碍物生成或静默忽略")
             asset = self.assets[(actor["assetId"], actor["assetVersion"])]
             engine = asset.get("engineAssetBinding")
             if (type(engine) is not dict or set(engine) != {"sourceSha256", "blueprintId", "targetCarlaVersion", "reviewState", "evidenceSha256"}

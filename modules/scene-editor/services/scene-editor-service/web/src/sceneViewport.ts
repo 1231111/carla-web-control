@@ -660,6 +660,18 @@ export class SceneViewportController {
     return result ? { ...fromThree(result), z } : undefined
   }
 
+  /** Convert an actual canvas drop into ENU metres on the z=0 work plane.
+   * Missing intersections and off-canvas pointers never acquire a guessed pose.
+   */
+  dropPoint(clientX: number, clientY: number): ScenePoint | null {
+    if (this.disposed || this.readonlyView || !Number.isFinite(clientX) || !Number.isFinite(clientY)) return null
+    const rect = this.canvas.getBoundingClientRect()
+    if (!(rect.width > 0 && rect.height > 0) || clientX < rect.left || clientY < rect.top
+        || clientX > rect.left + rect.width || clientY > rect.top + rect.height) return null
+    const point = this.ground(new T.Vector2(clientX - rect.left, clientY - rect.top), 0)
+    return point && [point.x, point.y, point.z].every(value => Number.isFinite(value) && Math.abs(value) <= 1_000_000) ? point : null
+  }
+
   private routeHit(actor: ViewActor, point: T.Vector2) {
     const { width, height } = this.canvas.getBoundingClientRect()
     let result = -1, min = 10

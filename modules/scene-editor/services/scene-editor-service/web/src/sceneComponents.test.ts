@@ -7,20 +7,23 @@ import AssetSelectionDialog from './AssetSelectionDialog.vue'
 import OpenSceneDialog from './OpenSceneDialog.vue'
 import SceneComposer from './SceneComposer.vue'
 import { editScene, installReadOnlySource, setRoad, type ComposerState, type SceneActor } from './sceneComposer'
+import { ROAD_DRAG_MIME } from './roadDragTransfer'
+import { ACTOR_DRAG_MIME } from './actorDragTransfer'
+import { asset as renderAsset } from './sceneViewport.fixture'
 const routeHooks = vi.hoisted(() => ({ push: vi.fn(), leave: [] as Array<(to: { fullPath: string }) => Promise<boolean>>, update: [] as Array<(to: { fullPath: string }, from: { fullPath: string }) => Promise<boolean>> }))
 vi.mock('vue-router', async original => ({ ...await original<typeof import('vue-router')>(),
   useRouter: () => ({ push: routeHooks.push }),
   onBeforeRouteLeave: (callback: typeof routeHooks.leave[number]) => routeHooks.leave.push(callback),
   onBeforeRouteUpdate: (callback: typeof routeHooks.update[number]) => routeHooks.update.push(callback) }))
-const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), derive: vi.fn(), asset: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn(), viewportProps: vi.fn() }))
-vi.mock('./SceneViewport.vue', () => ({ default: { props: ['actors', 'assets', 'selectedIds', 'readonly'],
+const calls = vi.hoisted(() => ({ roads: vi.fn(), road: vi.fn(), derive: vi.fn(), asset: vi.fn(), bytes: vi.fn(), dropPoint: vi.fn(), scenes: vi.fn(), versions: vi.fn(), loadDocument: vi.fn(), saveDocument: vi.fn(), loadCatalog: vi.fn(), prepareTransfer: vi.fn(), applyTransfer: vi.fn(), viewportProps: vi.fn() }))
+vi.mock('./SceneViewport.vue', () => ({ default: { props: ['actors', 'assets', 'road', 'selectedIds', 'readonly'],
   emits: ['error', 'select', 'poses', 'route'],
-  render(this: any) { calls.viewportProps({ actors: this.actors, selectedIds: this.selectedIds, readonly: this.readonly, error: (message: string) => this.$emit('error', message) }); return null },
-  methods: { fit() {}, focus() {}, cancel() {} } } }))
+  render(this: any) { calls.viewportProps({ actors: this.actors, road: this.road, selectedIds: this.selectedIds, readonly: this.readonly, error: (message: string) => this.$emit('error', message) }); return null },
+  methods: { fit() {}, focus() {}, cancel() {}, dropPoint: calls.dropPoint } } }))
 vi.mock('./sceneRoadBinding', () => ({ listSavedRoads: calls.roads, loadSavedRoad: calls.road, deriveRoadFriction: calls.derive }))
 vi.mock('./sceneDocumentApi', () => ({ listComposerScenes: calls.scenes, listComposerVersions: calls.versions,
   loadComposerDocument: calls.loadDocument, saveComposerDocument: calls.saveDocument, saveComposerAsNew: vi.fn() }))
-vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset,
+vi.mock('./assetTypes', async original => ({ ...await original<typeof import('./assetTypes')>(), getAssetVersion: calls.asset, loadAssetBytes: calls.bytes,
   useActorAssets: () => ({ assets: { value: [] }, loading: { value: false }, error: { value: '' }, load: calls.loadCatalog }) }))
 vi.mock('./sceneRoadTransfer', () => ({ prepareComposerRoadTransfer: calls.prepareTransfer, applyComposerRoadTransfer: calls.applyTransfer }))
 
@@ -50,8 +53,297 @@ beforeEach(() => {
   calls.saveDocument.mockReset()
   calls.viewportProps.mockReset()
   calls.derive.mockReset()
+  calls.bytes.mockReset().mockResolvedValue(new Uint8Array([1,2,3]))
+  calls.dropPoint.mockReset().mockReturnValue({x:12.5,y:-7.25,z:0})
   vi.stubGlobal('document', { activeElement: null })
   vi.stubGlobal('window', { location: { search: '' }, addEventListener: vi.fn(), removeEventListener: vi.fn() })
+})
+
+describe('Actor资源真实原件拖入编排', () => {
+  function drag(record = renderAsset(), role = 'static', mime = ACTOR_DRAG_MIME) {
+    return { dataTransfer: { types: [mime], getData: vi.fn(() => JSON.stringify({ schemaVersion: 'aw-hil.actor-drag/1', assetId: record.assetId, version: record.version, role, sourceSha256: record.source.sha256 })), dropEffect: 'none' }, clientX: 531, clientY: 217, preventDefault: vi.fn(), stopPropagation: vi.fn(), target: { closest: () => null } }
+  }
+  function zone(root: Node) { return all(root, 'div').find(row => row.props['aria-label'] === '道路拖入画布')! }
+  async function composer() {
+    let state!: ComposerState
+    calls.asset.mockReset(); calls.road.mockReset()
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle(); return { root, state }
+  }
+  it.each(['vehicle', 'pedestrian', 'cyclist', 'traffic-light', 'obstacle', 'road-marking'] as const)('%s精确版本和原件读回后在射线ENU落点单次创建，可撤销重做', async kind => {
+    const { root, state } = await composer(), record = { ...renderAsset(), kind }
+    const role = ['traffic-light', 'obstacle', 'road-marking'].includes(kind) ? 'static' : 'traffic'
+    calls.asset.mockResolvedValueOnce(record)
+    const event = drag(record, role); zone(root).props.onDragover(event); await settle()
+    expect(event.dataTransfer.getData).not.toHaveBeenCalled(); expect(event.dataTransfer.dropEffect).toBe('copy')
+    await zone(root).props.onDrop(event); await settle()
+    expect(calls.dropPoint).toHaveBeenCalledWith(531,217)
+    expect(calls.asset).toHaveBeenCalledOnce(); expect(calls.asset).toHaveBeenCalledWith(record.assetId,record.version,expect.any(AbortSignal))
+    expect(calls.bytes).toHaveBeenCalledWith(record,expect.any(AbortSignal))
+    expect(state.actors).toHaveLength(1); expect(state.actors[0]!.kind).toBe(kind); expect(state.actors[0]!.pose).toEqual({x:12.5,y:-7.25,z:0,yawDeg:0})
+    expect(state.undo).toHaveLength(1); await click(root,'撤销'); expect(state.actors).toHaveLength(0)
+    await click(root,'重做'); expect(state.actors[0]!.pose).toEqual({x:12.5,y:-7.25,z:0,yawDeg:0})
+  })
+  it.each(['point','readonly','unknown','migration','properties'] as const)('%s不满足放置条件时不读取资产、不猜默认坐标',async blocked=>{
+    const {root,state}=await composer()
+    if(blocked==='point')calls.dropPoint.mockReturnValue(null)
+    if(blocked==='readonly')state.session.readOnly=true
+    if(blocked==='unknown')state.session.status='unknown'
+    if(blocked==='migration')state.session.mode='migration'
+    if(blocked==='properties'){const inspector=all(root,'aside').find(row=>row.props['aria-label']==='剧本属性')!;all(inspector,'div').find(row=>row.props.onInput)!.props.onInput()}
+    await settle();await zone(root).props.onDrop(drag());await settle()
+    expect(calls.asset).not.toHaveBeenCalled();expect(calls.bytes).not.toHaveBeenCalled();expect(state.actors).toHaveLength(0)
+  })
+  it.each(['identity','sha','unavailable','frame','bytes','role'] as const)('%s核验失败保留草稿，不创建替身Actor',async failed=>{
+    const {root,state}=await composer(),record=renderAsset(),returned=structuredClone(record)
+    if(failed==='identity')returned.version++
+    if(failed==='sha')returned.source.sha256='e'.repeat(64)
+    if(failed==='unavailable')returned.available=false
+    if(failed==='frame')returned.frameDeclaration=undefined
+    if(failed==='bytes')calls.bytes.mockRejectedValueOnce(new Error('测试注入：GLB原件摘要错误'))
+    calls.asset.mockResolvedValueOnce(returned)
+    await zone(root).props.onDrop(drag(record,failed==='role'?'traffic':'static'));await settle()
+    expect(state.actors).toHaveLength(0);expect(state.undo).toHaveLength(0)
+  })
+  it('Actor坏引用/混合MIME和控件落点不请求，落点不在GLB读取前被像素值替代',async()=>{
+    const {root,state}=await composer()
+    const invalid=drag();invalid.dataTransfer.getData=vi.fn(()=>'{"schemaVersion":"aw-hil.actor-drag/1"}')
+    await zone(root).props.onDrop(invalid)
+    const mixed=drag();mixed.dataTransfer.types.push(ROAD_DRAG_MIME);await zone(root).props.onDrop(mixed)
+    const control=drag();control.target.closest=()=>({}) as any;await zone(root).props.onDrop(control)
+    expect(calls.asset).not.toHaveBeenCalled();expect(calls.bytes).not.toHaveBeenCalled();expect(calls.dropPoint).not.toHaveBeenCalled();expect(state.actors).toHaveLength(0)
+  })
+  it.each(['revision','session','unknown','readonly'] as const)('Actor读取期间%s变化丢弃晚回执',async changed=>{
+    const {root,state}=await composer(),record=renderAsset(),response=deferred<typeof record>()
+    calls.asset.mockReturnValueOnce(response.promise)
+    const pending=zone(root).props.onDrop(drag(record));await settle()
+    const leaving=routeHooks.leave[0]!({fullPath:'/assets'});await settle();expect(text(root)).toContain('当前操作尚未确认')
+    await click(root,'继续编辑');expect(await leaving).toBe(false)
+    if(changed==='revision')editScene(state,{fields:{name:'读取中的新修改'}})
+    if(changed==='session')state.session={...state.session,scenarioId:'changed-scene'}
+    if(changed==='unknown')state.session.status='unknown'
+    if(changed==='readonly')state.session.readOnly=true
+    response.resolve(record);await pending;await settle()
+    expect(state.actors).toHaveLength(0);expect(text(root)).toContain('未采用过期 Actor 回执')
+  })
+  it('Actor/道路读取互斥，取消Actor请求后迟到原件不影响下一道路操作',async()=>{
+    const {root,state}=await composer(),record=renderAsset(),response=deferred<typeof record>()
+    calls.asset.mockReturnValueOnce(response.promise)
+    const pending=zone(root).props.onDrop(drag(record));await settle()
+    const roadEvent={...drag(),dataTransfer:{types:[ROAD_DRAG_MIME],getData:()=>JSON.stringify({schemaVersion:'aw-hil.road-drag/1',sha256:'d'.repeat(64)})}}
+    await zone(root).props.onDrop(roadEvent);expect(calls.road).not.toHaveBeenCalled()
+    await zone(root).props.onDrop(drag(record));expect(calls.asset).toHaveBeenCalledOnce()
+    button(root,'取消读取').props.onClick({stopPropagation(){}});await settle();await pending
+    expect((calls.asset.mock.calls[0][2] as AbortSignal).aborted).toBe(true)
+    response.resolve(record);await settle();expect(calls.bytes).not.toHaveBeenCalled();expect(state.actors).toHaveLength(0)
+  })
+  it('GLB读取期间状态改变也不采用回执，保留原有Actor而非只校验元数据阶段',async()=>{
+    const {root,state}=await composer(),record=renderAsset(),bytes=deferred<Uint8Array>()
+    calls.asset.mockResolvedValueOnce(record);calls.bytes.mockReturnValueOnce(bytes.promise)
+    const pending=zone(root).props.onDrop(drag(record));await settle();expect(calls.bytes).toHaveBeenCalledOnce()
+    state.name='原件下载时的新草稿';bytes.resolve(new Uint8Array([1,2]));await pending;await settle()
+    expect(state.name).toBe('原件下载时的新草稿');expect(state.actors).toHaveLength(0);expect(text(root)).toContain('未采用过期 Actor 回执')
+  })
+  it('Actor读取有界超时和卸载都中止请求，不产生对象',async()=>{
+    vi.useFakeTimers()
+    try{
+      const {root,state}=await composer(),record=renderAsset(),response=deferred<typeof record>()
+      calls.asset.mockReturnValueOnce(response.promise);const pending=zone(root).props.onDrop(drag(record));await settle()
+      await vi.advanceTimersByTimeAsync(15000);await pending;await settle()
+      expect(text(root)).toContain('Actor 原件读取超过15秒');response.resolve(record);await settle();expect(state.actors).toHaveLength(0)
+      const next=deferred<typeof record>();calls.asset.mockReturnValueOnce(next.promise)
+      const second=zone(root).props.onDrop(drag(record));await settle();mounted.pop()!.unmount();await second
+      next.resolve(record);await settle();expect(state.actors).toHaveLength(0)
+    }finally{vi.useRealTimers()}
+  })
+})
+
+describe('真实道路拖入编排画布', () => {
+  const sha = 'd'.repeat(64)
+  const binding = { road: { schemaVersion: 'aw-hil.road-reference/1' as const, source: 'opendrive' as const, fileSha256: sha, sourceFileId: sha, roadMu: .65, segments: [] }, preview: { roads: [{ id: 'road-from-platform' }], signals: [] } }
+  function drag(mime = ROAD_DRAG_MIME, value = JSON.stringify({ schemaVersion: 'aw-hil.road-drag/1', sha256: sha })) {
+    return { dataTransfer: { types: [mime], getData: vi.fn(() => value), dropEffect: 'none' }, preventDefault: vi.fn(), stopPropagation: vi.fn(), target: { closest: () => null } }
+  }
+  function zone(root: Node) { return all(root, 'div').find(row => row.props['aria-label'] === '道路拖入画布')! }
+  async function composer() {
+    let state!: ComposerState
+    calls.road.mockReset()
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle()
+    return { root, state }
+  }
+  it('拖入仅传摘要，独立读回后绑定原引用/预览且只产生一次可撤销命令，保留参与者', async () => {
+    const { root, state } = await composer()
+    calls.asset.mockResolvedValueOnce({ assetId: actor.assetId, version: actor.assetVersion, name: '精确模型', available: false })
+    state.actors = [structuredClone(actor)]; await settle()
+    calls.road.mockResolvedValueOnce(binding)
+    const event = drag(); zone(root).props.onDragover(event); await settle()
+    expect(event.preventDefault).toHaveBeenCalledOnce(); expect(event.dataTransfer.getData).not.toHaveBeenCalled()
+    expect(event.dataTransfer.dropEffect).toBe('copy'); expect(text(root)).toContain('保持原 ENU 坐标')
+    await zone(root).props.onDrop(event); await settle()
+    expect(calls.road).toHaveBeenCalledOnce(); expect(calls.road).toHaveBeenCalledWith(sha, expect.any(AbortSignal))
+    expect(state.road).toEqual(binding.road); expect(state.actors).toEqual([actor]); expect(state.undo).toHaveLength(1)
+    expect(calls.viewportProps.mock.calls.at(-1)![0].road).toEqual(binding.preview)
+    await click(root, '撤销'); await settle(); expect(state.road).toBeNull(); expect(state.actors).toEqual([actor])
+  })
+  it('坏MIME/摘要、画布工具按钮落点和只读/未知状态不读取原件', async () => {
+    const { root, state } = await composer()
+    for (const event of [drag('text/plain'), drag('text/uri-list'), drag('Files'), drag(ROAD_DRAG_MIME, '{"sha256":"bad"}')]) {
+      zone(root).props.onDragover(event); await zone(root).props.onDrop(event)
+      expect(event.preventDefault).toHaveBeenCalledTimes(2); expect(event.stopPropagation).toHaveBeenCalledTimes(2)
+      if (event.dataTransfer.types[0] !== ROAD_DRAG_MIME) expect(event.dataTransfer.dropEffect).toBe('none')
+    }
+    const control = drag(); control.target.closest = () => ({}) as any; await zone(root).props.onDrop(control)
+    state.session.readOnly = true; await settle(); await zone(root).props.onDrop(drag())
+    state.session.readOnly = false; state.session.status = 'unknown'; await settle(); await zone(root).props.onDrop(drag())
+    expect(calls.road).not.toHaveBeenCalled(); expect(state.road).toBeNull(); expect(state.undo).toHaveLength(0)
+  })
+  it('属性修改未应用时拒绝拖入，避免道路绑定丢失右侧输入', async () => {
+    const { root, state } = await composer()
+    const inspector = all(root, 'aside').find(row => row.props['aria-label'] === '剧本属性')!
+    all(inspector, 'div').find(row => row.props.onInput)!.props.onInput(); await settle()
+    await zone(root).props.onDrop(drag()); await settle()
+    expect(calls.road).not.toHaveBeenCalled(); expect(state.road).toBeNull()
+    expect(text(root)).toContain('右侧属性有未应用修改')
+  })
+  it.each(['revision', 'session', 'unknown', 'readonly', 'draft'] as const)('读取期间%s变化时过期回执不覆盖当前道路', async change => {
+    const { root, state } = await composer(), response = deferred<typeof binding>()
+    calls.road.mockReturnValueOnce(response.promise)
+    const pending = zone(root).props.onDrop(drag()); await settle()
+    expect(button(root, '处理中…').props.disabled).toBe(true)
+    if (change === 'revision') editScene(state, { fields: { name: '读取期间的新编辑' } })
+    if (change === 'session') state.session = { ...state.session, scenarioId: 'another-scene' }
+    if (change === 'unknown') state.session.status = 'unknown'
+    if (change === 'readonly') state.session.readOnly = true
+    if (change === 'draft') state.name = '直接恢复的另一份草稿'
+    response.resolve(binding); await pending; await settle()
+    expect(state.road).toBeNull(); expect(text(root)).toContain('未绑定过期道路回执')
+  })
+  it('读取中拒绝第二次drop，取消会中止请求并使后到结果失效', async () => {
+    const { root, state } = await composer(), response = deferred<typeof binding>()
+    calls.road.mockReturnValueOnce(response.promise)
+    const pending = zone(root).props.onDrop(drag()); await settle()
+    await zone(root).props.onDrop(drag()); expect(calls.road).toHaveBeenCalledOnce()
+    const leaving = routeHooks.leave[0]!({ fullPath: '/roads' }); await settle()
+    expect(text(root)).toContain('当前操作尚未确认'); await click(root, '继续编辑'); expect(await leaving).toBe(false)
+    const signal = calls.road.mock.calls[0][1] as AbortSignal
+    button(root, '取消读取').props.onClick({ stopPropagation() {} }); await settle(); await pending; expect(signal.aborted).toBe(true)
+    response.resolve(binding); await settle(); expect(state.road).toBeNull(); expect(state.undo).toHaveLength(0)
+    expect(button(root, '保存并读回').props.disabled).toBe(false)
+  })
+  it('读取超过15秒自动取消，晚到原件不绑定', async () => {
+    vi.useFakeTimers()
+    try {
+      const { root, state } = await composer(), response = deferred<typeof binding>()
+      calls.road.mockReturnValueOnce(response.promise)
+      const pending = zone(root).props.onDrop(drag()); await settle()
+      await vi.advanceTimersByTimeAsync(15000); await pending; await settle()
+      expect((calls.road.mock.calls[0][1] as AbortSignal).aborted).toBe(true)
+      expect(text(root)).toContain('道路读取超过15秒'); response.resolve(binding); await settle()
+      expect(state.road).toBeNull(); expect(state.undo).toHaveLength(0)
+    } finally { vi.useRealTimers() }
+  })
+  it('平台读回身份不匹配时保留原草稿，不绑定被替换的引用', async () => {
+    const { root, state } = await composer()
+    calls.road.mockResolvedValueOnce({ ...binding, road: { ...binding.road, fileSha256: 'f'.repeat(64) } })
+    await zone(root).props.onDrop(drag()); await settle()
+    expect(state.road).toBeNull(); expect(state.undo).toHaveLength(0); expect(text(root)).toContain('回读身份与拖拽引用不一致')
+  })
+  it('原件读取失败保留旧道路和草稿，不产生替代几何', async () => {
+    const { root, state } = await composer()
+    const previous = { ...binding.road, fileSha256: 'e'.repeat(64), sourceFileId: 'e'.repeat(64) }
+    calls.road.mockResolvedValueOnce({ ...binding, road: previous }); setRoad(state, previous); await settle()
+    calls.road.mockReset().mockRejectedValueOnce(new Error('测试注入：原件SHA核验失败'))
+    await zone(root).props.onDrop(drag()); await settle()
+    expect(state.road).toEqual(previous); expect(state.undo).toHaveLength(1); expect(text(root)).toContain('原件SHA核验失败')
+  })
+  it('读取中卸载会中止请求，晚到结果不写入业务状态', async () => {
+    const { root, state } = await composer(), response = deferred<typeof binding>()
+    calls.road.mockReturnValueOnce(response.promise)
+    const pending = zone(root).props.onDrop(drag()); await settle()
+    const app = mounted.pop()!; app.unmount(); await pending
+    expect((calls.road.mock.calls[0][1] as AbortSignal).aborted).toBe(true)
+    response.resolve(binding); await settle(); expect(state.road).toBeNull(); expect(state.undo).toHaveLength(0)
+  })
+})
+
+describe('编排页操作收纳与视口空间', () => {
+  it('顶栏只保留文件、工具和保存发布，校验唯一且没有伪装可用的预览入口', async () => {
+    const root = mount(SceneComposer, {}); await settle()
+    const header = all(root, 'header').find(row => String(row.props.class).includes('bar'))!
+    const nav = all(header, 'nav')[0]
+    const actions = nav.children.flatMap(child => child.type === 'button' ? [child] : child.children.filter(row => row.type === 'button'))
+    expect(actions.map(text)).toEqual(['文件', '工具', '发布不可变版本', '保存并读回'])
+    expect(all(root, 'button').filter(row => text(row) === '校验')).toHaveLength(1)
+    expect(all(root, 'button').some(row => text(row) === '预览运行')).toBe(false)
+    expect(text(root)).toContain('制作视图 · 不执行仿真')
+    expect(all(root, 'div').find(row => row.props.id === 'scene-file-menu')!.props.hidden).toBe(true)
+    expect(all(root, 'div').find(row => row.props.id === 'scene-tools-menu')!.props.hidden).toBe(true)
+    expect(all(root, 'select').find(row => row.props['aria-label'] === '选择剧本模板')!.children.filter(row => row.type === 'option')).toHaveLength(6)
+  })
+  it('文件/工具菜单互斥，Escape收起并归还焦点，外点收起而菜单内点击保留', async () => {
+    const root = mount(SceneComposer, {}); await settle()
+    const file = all(root, 'div').find(row => row.props.id === 'scene-file-menu')!
+    const tools = all(root, 'div').find(row => row.props.id === 'scene-tools-menu')!
+    await click(root, '文件'); expect(file.props.hidden).toBe(false); expect(button(root, '文件').props['aria-expanded']).toBe(true)
+    await click(root, '工具'); expect(file.props.hidden).toBe(true); expect(tools.props.hidden).toBe(false)
+    const focus = vi.spyOn(button(root, '工具'), 'focus')
+    const key = vi.mocked(window.addEventListener).mock.calls.find(row => row[0] === 'keydown')![1] as (event: unknown) => void
+    const preventDefault = vi.fn(); key({ key: 'Escape', preventDefault }); await settle()
+    expect(preventDefault).toHaveBeenCalledOnce(); expect(tools.props.hidden).toBe(true); expect(focus).toHaveBeenCalledOnce()
+    await click(root, '文件')
+    const pointer = vi.mocked(window.addEventListener).mock.calls.find(row => row[0] === 'pointerdown')![1] as (event: unknown) => void
+    pointer({ target: { closest: () => ({}) } }); await settle(); expect(file.props.hidden).toBe(false)
+    pointer({ target: { closest: () => null } }); await settle(); expect(file.props.hidden).toBe(true)
+    await click(root, '文件'); await click(root, '另存为'); expect(file.props.hidden).toBe(true); expect(text(root)).toContain('另存为新场景')
+  })
+  it('收纳后的文件菜单仍执行未知写保护，不能用新建解除未决结果', async () => {
+    let state!: ComposerState
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle()
+    state.session.status = 'unknown'; await settle(); await click(root, '文件')
+    for (const label of ['新建', '打开', '另存为', '导出与验证', '保存并读回', '发布不可变版本']) expect(button(root, label).props.disabled, label).toBe(true)
+    await click(root, '新建'); await settle(); expect(state.session.status).toBe('unknown')
+    expect(button(root, '工具').props.disabled).not.toBe(true)
+  })
+  it('空时间轴默认折叠，显式展开或事件到达才占用时间轴空间，收起不删剧本', async () => {
+    let state!: ComposerState
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle()
+    const track = all(root, 'div').find(row => row.props.id === 'scene-event-track')!
+    expect(track.props.hidden).toBe(true); expect(button(root, '展开时间轴').props['aria-expanded']).toBe(false)
+    await click(root, '展开时间轴'); expect(track.props.hidden).toBe(false)
+    await click(root, '收起时间轴'); expect(track.props.hidden).toBe(true)
+    state.script = { schemaVersion: 'aw-hil.scene-script/1', template: 'custom', stopLines: [], evaluations: [], events: [
+      { id: 'event-one', name: '显式事件', actorId: actor.id, trigger: { type: 'time', value: 1, comparison: 'at-least' }, action: { type: 'hold' }, durationS: 1 },
+    ] }
+    await settle(); expect(track.props.hidden).toBe(false); expect(text(track)).toContain('显式事件')
+    await click(root, '收起时间轴'); expect(track.props.hidden).toBe(true); expect(state.script.events).toHaveLength(1)
+    await click(root, '展开时间轴'); state.script.events = []; await settle()
+    expect(track.props.hidden).toBe(true)
+    await click(root, '展开时间轴'); await click(root, '文件'); await click(root, '新建'); await settle()
+    expect(track.props.hidden).toBe(true); expect(state.script).toBeUndefined()
+  })
+  it('旧档案建立解析副本后仍能绑定道路和编辑环境，未知结果继续锁定两入口', async () => {
+    let state!: ComposerState
+    calls.prepareTransfer.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
+    const root = mount(SceneComposer, {}); await settle()
+    const original = { metadata: { name: '旧档案' } }
+    installReadOnlySource(state, { mode: 'legacy', readOnly: true, status: 'idle', dirty: false, warnings: [], originalSnapshot: original,
+      migrationDraft: { name: '旧档案', actors: [], sourceRoad: null, provenance: { source: 'legacy' } } })
+    await settle(); await click(root, '建立解析副本'); await settle()
+    expect(state.session.mode).toBe('migration'); expect(state.session.readOnly).toBe(false)
+    expect(button(root, '选择真实道路').props.disabled).toBe(false)
+    expect(button(root, '场景与环境').props.disabled).toBe(false)
+    expect(all(root, 'select').find(row => row.props['aria-label'] === '选择剧本模板')!.props.disabled).toBe(true)
+    calls.roads.mockResolvedValueOnce([]); await click(root, '选择真实道路'); await settle()
+    expect(text(root)).toContain('选择已保存道路'); await click(root, '取消')
+    await click(root, '场景与环境'); await settle(); expect(text(root)).toContain('应用设置'); await click(root, '取消')
+    state.session.status = 'unknown'; await settle()
+    expect(button(root, '选择真实道路').props.disabled).toBe(true)
+    expect(button(root, '场景与环境').props.disabled).toBe(true)
+    expect(state.session.originalSnapshot).toEqual(original)
+  })
 })
 
 describe('完整业务选择与未知结果画布门禁', () => {
@@ -150,7 +442,7 @@ describe('场景路由离开保护', () => {
     const navigation = routeHooks.leave[0]!({ fullPath: '/assets' }); await settle(); await click(root, '保存并离开'); await settle()
     expect(text(root)).toContain('保存未确认'); expect(text(root)).toContain('离开场景编辑'); expect(state!.name).toBe('保留失败草稿')
     await click(root, '继续编辑'); expect(await navigation).toBe(false)
-    state!.session.status = 'unknown'; await click(root, '文件与工具'); await click(root, '新建'); await click(root, '打开'); expect(state!.session.status).toBe('unknown'); expect(state!.name).toBe('保留失败草稿')
+    state!.session.status = 'unknown'; await click(root, '文件'); await click(root, '新建'); await click(root, '打开'); expect(state!.session.status).toBe('unknown'); expect(state!.name).toBe('保留失败草稿')
   })
   it('同路由身份更新经过确认后读取目标；只改锚点不会重置，非法身份不切换', async () => {
     let state: ComposerState | undefined
@@ -175,7 +467,7 @@ describe('道路制作结果进入新版画布', () => {
     const root = mount(SceneComposer, {}); await settle()
     expect(text(root)).toContain('使用道路制作结果'); expect(text(root)).toContain('实际路面 μ 0.62')
     expect(state?.road).toBeNull(); expect(calls.applyTransfer).not.toHaveBeenCalled()
-    await click(root, '文件与工具'); expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === undefined)).toBe(true)
+    await click(root, '工具'); expect(all(root,'a').some(row => row.props.href === '/assets?create=vehicle' && row.props.target === undefined)).toBe(true)
     await click(root, '取消'); expect(state?.road).toBeNull(); expect(text(root)).not.toContain('使用道路制作结果'); expect(calls.applyTransfer).not.toHaveBeenCalled()
   })
   it('用户确认才执行纯命令绑定，保存/历史原有链不替换', async () => {

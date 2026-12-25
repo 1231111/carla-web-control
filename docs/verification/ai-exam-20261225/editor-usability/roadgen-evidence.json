@@ -1,0 +1,84 @@
+{
+  "tools": {
+    "id": "roadgen",
+    "name": "roadgen",
+    "version": "0.47.3-dev.3",
+    "license": "Apache-2.0",
+    "status": "ready",
+    "detail": "工具、Pyodide、ASAM摘要及真实版本探针已核验"
+  },
+  "generation": [
+    {
+      "template": "straight",
+      "status": 200,
+      "validationPassed": true,
+      "sha256": "59363346af5c28439d8fb905c07f798346a75eba7bf4a4060428a7e214ec1ef7",
+      "roads": 1,
+      "elapsedSeconds": 2.687,
+      "exportByteMatch": true,
+      "engineVerified": false,
+      "persistedToBusiness": false
+    },
+    {
+      "template": "curve",
+      "status": 200,
+      "validationPassed": true,
+      "sha256": "0b29e4d5b530f50372b954f47a84143a7e6ea673be237309574ba2a315a64789",
+      "roads": 1,
+      "elapsedSeconds": 2.688,
+      "exportByteMatch": true,
+      "engineVerified": false,
+      "persistedToBusiness": false
+    },
+    {
+      "template": "cross",
+      "status": 200,
+      "validationPassed": true,
+      "sha256": "a0661be65be1a0f833d181f5cb7c0c9a8d5618073afe2b6694a1c44d1814f3e4",
+      "roads": 16,
+      "elapsedSeconds": 2.531,
+      "exportByteMatch": true,
+      "engineVerified": false,
+      "persistedToBusiness": false
+    },
+    {
+      "template": "t-junction",
+      "status": 200,
+      "validationPassed": true,
+      "sha256": "4c969d9d94e08545d047ffbac1cb2a2071e6852859d4214a4c386b3435068257",
+      "roads": 9,
+      "elapsedSeconds": 2.531,
+      "exportByteMatch": true,
+      "engineVerified": false,
+      "persistedToBusiness": false
+    },
+    {
+      "template": "roundabout",
+      "status": 200,
+      "validationPassed": true,
+      "sha256": "ec1826bfe927aac55d8f27b16ee3b96b867cbbccf9a865022bf7a288de1dec05",
+      "roads": 20,
+      "elapsedSeconds": 2.407,
+      "exportByteMatch": true,
+      "engineVerified": false,
+      "persistedToBusiness": false
+    },
+    {
+      "template": "merge",
+      "status": 200,
+      "validationPassed": true,
+      "sha256": "8c8195828ed90d7a596b13aa3d5ec86e3df9752cc4ba2556a1d317688d3907f4",
+      "roads": 5,
+      "elapsedSeconds": 2.25,
+      "exportByteMatch": true,
+      "engineVerified": false,
+      "persistedToBusiness": false
+    }
+  ],
+  "worldUnchanged": true,
+  "businessWrites": false,
+  "machineConfigIgnored": true,
+  "uiRoadLengthEditedM": 160,
+  "uiGeometryValidationObserved": true,
+  "toolPinnedFilesVerified": 32
+}

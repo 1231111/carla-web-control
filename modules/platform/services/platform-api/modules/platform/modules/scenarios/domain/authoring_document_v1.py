@@ -54,7 +54,12 @@ def make_envelope(document: SceneDocument) -> dict:
 
 
 def to_snapshot(document: SceneDocument, scene_id: str = "authoring-draft") -> dict:
-    """Project compatible fields only. Lights and unmeasured obstacle geometry stay in the envelope."""
+    """Project compatible fields only; static actors stay in the full envelope.
+
+    Road markings have no legacy obstacle equivalent. The authored source and
+    complete document remain authoritative; this projection cannot bypass the
+    authoring-plan kind allowlist or qualify the scene for native execution.
+    """
     snapshot = {
         "schemaVersion": "1.0", "sceneId": scene_id,
         "map": {"mapId": document.road.map_id},

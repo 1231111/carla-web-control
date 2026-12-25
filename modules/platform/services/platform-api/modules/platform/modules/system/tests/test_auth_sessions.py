@@ -100,6 +100,57 @@ def test_login_returns_token_and_redis_stores_15d_sha256_record_not_credential()
     assert json.loads(redis.get(key))["credentialDigest"] == hashlib.sha256(RAW.encode()).hexdigest()
 
 
+@pytest.mark.parametrize("route,scope", [("login", "platform"), ("sso-login", "scene-editor")])
+@pytest.mark.parametrize("password", ["p", "fixture-short", "p" * 128])
+def test_explicit_passwords_require_matching_policy_and_issue_full_length_sessions(route,scope,password):
+    client, authority, redis, _, policy = build()
+    policy[USER]["sha256"] = hashlib.sha256(password.encode()).hexdigest()
+    body = {"userId": USER, "credential": password}
+    if scope == "scene-editor": body["client"] = scope
+    with patch.dict("os.environ", AW_HIL_RUN_IDENTITIES=json.dumps(policy)):
+        response = client.post("/api/v1/auth/" + route, headers={"Origin": "http://127.0.0.1"}, json=body)
+        assert response.status_code == 200
+        token = response.json()["data"]["token"]
+        assert len(token) >= 43 and token != password
+        assert authority.lookup(token, client=scope)[0]["id"] == USER
+        record = json.loads(redis.get(authority._key(token)))
+        assert record["credentialDigest"] == hashlib.sha256(password.encode()).hexdigest()
+        assert "credential" not in record
+        wrong = client.post("/api/v1/auth/" + route, headers={"Origin": "http://127.0.0.1"},
+                            json={**body, "credential": "wrong-fixture"})
+        unknown = client.post("/api/v1/auth/" + route, headers={"Origin": "http://127.0.0.1"},
+                              json={**body, "userId": "unknown-fixture"})
+        assert wrong.status_code == unknown.status_code == 401
+
+
+@pytest.mark.parametrize("route", ["login", "sso-login"])
+def test_password_input_keeps_ascii_length_and_type_boundaries(route):
+    client, _, _, _, policy = build()
+    with patch.dict("os.environ", AW_HIL_RUN_IDENTITIES=json.dumps(policy)):
+        for password in ("", "p" * 129, "has space", "\u4e2d", None, ["fixture"]):
+            body = {"userId": USER, "credential": password}
+            if route == "sso-login": body["client"] = "scene-editor"
+            response = client.post("/api/v1/auth/" + route, headers={"Origin": "http://127.0.0.1"}, json=body)
+            assert response.status_code == 400
+
+
+def test_short_passwords_cannot_be_used_as_session_tokens_even_with_a_matching_redis_record():
+    client, authority, redis, _, policy = build()
+    @client.app.get("/api/v1/protected-fixture")
+    async def protected(request: Request): return {"user": request.state.platform_session_actor["id"]}
+    with patch.dict("os.environ", AW_HIL_RUN_IDENTITIES=json.dumps(policy)):
+        token = login(client).json()["data"]["token"]
+        short = "fixture-short"
+        redis.set(authority._key(short), redis.get(authority._key(token)), ex=SESSION_TTL)
+        assert client.post("/api/v1/auth/verify", json={"token": short}).status_code == 401
+        assert client.get("/api/v1/auth/session", headers=bearer(short)).status_code == 401
+        assert client.get("/api/v1/protected-fixture", headers=bearer(short)).status_code == 401
+        assert client.get("/api/v1/auth/session/resolve", headers={**bearer(short), "X-AW-Service-Client": "scene-editor"}).status_code == 401
+        assert client.post("/api/v1/auth/sso-redeem", json={"code": short, "client": "scene-editor"}).status_code == 401
+        with pytest.raises(SessionFailure) as error: authority.lookup(short, client="platform")
+        assert error.value.status == 401
+
+
 def test_verify_only_accepts_token_and_returns_valid_user_or_401():
     client, _, _, _, policy = build()
     with patch.dict("os.environ", AW_HIL_RUN_IDENTITIES=json.dumps(policy)):

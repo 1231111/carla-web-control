@@ -17,8 +17,8 @@ import ScriptProperties from './ScriptProperties.vue'
 import { describeScriptTrigger, scriptTemplates, type SceneScript, type ScriptTemplate } from './sceneScript'
 import type { buildScriptTemplate } from './sceneScriptTemplates'
 import type { AuthoringOperation } from './authoringWriteState'
-import { assetKindLabels, getAssetVersion, useActorAssets, type ActorAssetRecord } from './assetTypes'
-import { addActor, alignActors, bindActorAsset, copyActors, createComposerState, editScene, forkComposer, moveActors, normalizeActor,
+import { assetKindLabels, getAssetVersion, loadAssetBytes, useActorAssets, validateFrameDeclaration, type ActorAssetRecord } from './assetTypes'
+import { addActor, alignActors, bindActorAsset, composerDraft, copyActors, createComposerState, editScene, forkComposer, moveActors, normalizeActor,
   removeActors, selectActors, setActorRoute, setRoad, undo, redo, updateActor, validateComposer, beginLegacyMigration, finishMigration,
   resolveMigrationActor, setMigrationActor, setMigrationFields, resetComposer, installScript, updateScript, type ComposerState, type SceneActor, type ScenePose, type MigrationActorDraft } from './sceneComposer'
 import { isSceneRecord } from './sceneDocument'
@@ -27,23 +27,43 @@ import { deriveRoadFriction, loadSavedRoad } from './sceneRoadBinding'
 import type { RoadPreviewData } from './roads'
 import { sceneEntryTarget } from './sceneEntry'
 import { applyComposerRoadTransfer, prepareComposerRoadTransfer, type ComposerRoadTransfer } from './sceneRoadTransfer'
+import { hasRoadDrag, readRoadDrag } from './roadDragTransfer'
+import { hasActorDrag, readActorDrag } from './actorDragTransfer'
 
 // Treat the root as an object to avoid Vue recursively expanding arbitrary archived JSON in its TypeScript unwrap type.
 const state = reactive<object>(createComposerState()) as ComposerState, catalog = useActorAssets(), exactAssets = shallowRef<ActorAssetRecord[]>([]), roadPreview = shallowRef<RoadPreviewData | null>(null)
 const router = useRouter()
 const standardTarget = computed(() => '/compose-standard' + (state.session.scenarioId ? '?scenarioId=' + encodeURIComponent(state.session.scenarioId) + (state.session.versionId ? '&versionId=' + encodeURIComponent(state.session.versionId) : '') : ''))
-function navigate(path: string) { void router.push(path) }
+function navigate(path: string) { closeMenu(); void router.push(path) }
 const viewport = ref<InstanceType<typeof SceneViewport>>(), status = ref('先选择真实道路，再从剧本模板建立参与者、事件和判定规则。'), error = ref(''), viewError = ref(''), busy = ref(false), resourceBusy = ref(false)
 const visibleError = computed(() => [error.value, viewError.value].filter(Boolean).join('；'))
 const settings = ref(false), roadPicker = ref(false), assetPicker = ref(false), openPicker = ref(false), actorDialog = shallowRef<SceneActor | MigrationActorDraft | null>(null), actorError = ref(''), settingsError = ref(''), assetError = ref(''), bindingTarget = ref(''), query = ref(''), objectsCollapsed = ref(false)
 const pendingOpen = shallowRef<{ id: string; versionId?: string } | null>(null), confirmNew = ref(false), confirmRemove = ref(false), saveAsDialog = ref(false), saveAsName = ref(''), showOriginal = ref(false)
 const exportDialog = ref(false), publishConfirm = ref(false), publishedVersion = ref('')
 const sourceDialog = ref(false)
-const templatePicker = ref<ScriptTemplate | null>(null), eventSelection = ref(''), auxiliaries = ref(false)
+const roadLibraryOpen = ref(false), actorLibraryOpen = ref(false), roadDragActive = ref(false), actorDragActive = ref(false), roadDropBusy = ref(false), actorDropBusy = ref(false)
+let roadDropController: AbortController | undefined
+let actorDropController: AbortController | undefined
+const templatePicker = ref<ScriptTemplate | null>(null), eventSelection = ref(''), timelineExpanded = ref(false)
+type CommandMenu = 'file' | 'tools' | 'align'
+const activeMenu = ref<CommandMenu | null>(null)
+const fileMenuButton = ref<HTMLButtonElement>(), toolsMenuButton = ref<HTMLButtonElement>(), alignMenuButton = ref<HTMLButtonElement>()
+function toggleMenu(menu: CommandMenu) { activeMenu.value = activeMenu.value === menu ? null : menu }
+function closeMenu(restoreFocus = false) {
+  const previous = activeMenu.value
+  activeMenu.value = null
+  if (restoreFocus && previous) void nextTick(() => ({ file: fileMenuButton, tools: toolsMenuButton, align: alignMenuButton })[previous].value?.focus())
+}
+function dismissMenu(event: PointerEvent) { if (activeMenu.value && !(event.target as Element | null)?.closest?.('[data-command-menu]')) closeMenu() }
+function chooseTemplate(event: Event) {
+  const target = event.target as HTMLSelectElement, template = target.value
+  target.value = ''
+  if (!scriptLocked.value && Object.prototype.hasOwnProperty.call(scriptTemplates, template)) templatePicker.value = template as ScriptTemplate
+}
+watch(() => state.script?.events.length, count => { timelineExpanded.value = !!count })
 const inspectorPending = ref(false)
 const inspectorRevision = ref(0)
 const scriptLocked = computed(() => readOnly.value || busy.value || unresolvedWrite.value || migration.value)
-const runBlocker = computed(() => !state.script ? '先选择模板并完成剧本、保存发布。' : state.session.dirty || !state.session.versionId && !publishedVersion.value ? '先保存并发布不可变版本。' : '资产原生资格与剧本运行时尚未完成真机验证；到建模工作台补内容包与原生验证后继续。')
 function applyTemplate(result: ReturnType<typeof buildScriptTemplate>) {
   perform(() => installScript(state, result.actors, result.assets, result.script), '剧本已基于真实道路和精确资产建立，可整体撤销；参数是设计值，尚未执行 CARLA。')
   if (!error.value) { result.assets.forEach(a => assetMetadata.set(`${a.assetId}@${a.version}`, a)); templatePicker.value = null; eventSelection.value = ''; viewport.value?.fit() }
@@ -76,6 +96,9 @@ const assetMetadata = new Map<string, ActorAssetRecord>(); let previewSha = ''
 const migration = computed(() => state.session.mode === 'migration'), readOnly = computed(() => state.session.readOnly)
 const unresolvedWrite = computed(() => state.session.status === 'unknown')
 const exportSourceLocked = computed(() => exportDialog.value && (exportOperation.value.pending || exportOperation.value.unknown))
+const roadBindingLocked = computed(() => readOnly.value || busy.value || unresolvedWrite.value || exportSourceLocked.value || inspectorPending.value)
+const actorBindingLocked = computed(() => roadBindingLocked.value || migration.value)
+const roadLibraryKey = computed(() => `${state.revision}|${state.session.mode}|${state.session.scenarioId || ''}|${state.session.versionId || ''}`)
 const canSave = computed(() => !readOnly.value && !migration.value && !unresolvedWrite.value && !inspectorPending.value)
 const leavePrompt = shallowRef<SceneLeavePrompt | null>(null)
 const leaveGuard = createSceneLeaveGuard(() => ({ dirty: state.session.dirty || inspectorPending.value, busy: busy.value || exportOperation.value.pending,
@@ -122,6 +145,11 @@ function useAsset(value: { asset: ActorAssetRecord; role: SceneActor['role'] }) 
   try { if (bindingTarget.value) { if (migration.value) resolveMigrationActor(state, bindingTarget.value, value.asset); else bindActorAsset(state, bindingTarget.value, value.asset) } else addActor(state, value.asset, value.role); assetMetadata.set(`${value.asset.assetId}@${value.asset.version}`, value.asset); assetPicker.value = false; status.value = '已明确绑定登记资产版本；蓝图和引擎效果仍待验证。' }
   catch (e) { assetError.value = failure(e) }
 }
+function useInlineAsset(value: { asset: ActorAssetRecord; role: SceneActor['role'] }) {
+  if (actorBindingLocked.value) { if (inspectorPending.value) pendingProperties(); return }
+  bindingTarget.value = ''
+  useAsset(value)
+}
 function onPoses(poses: { id: string; pose: ScenePose }[]) { perform(() => moveActors(state, poses), '位姿已作为一次事务应用，可撤销。') }
 function onRoute(value: { id: string; route: SceneActor['route'] }) { perform(() => setActorRoute(state, value.id, value.route), '路线修改已应用，可撤销。') }
 async function resources(force = false) {
@@ -148,7 +176,120 @@ async function resources(force = false) {
   if (issues.length) error.value = [...new Set(issues)].join('；')
 }
 watch(() => `${state.road?.source === 'opendrive' ? state.road.fileSha256 : state.road?.source ?? ''}|${[...new Set(state.actors.map(actor => `${actor.assetId}@${actor.assetVersion}`))].sort().join(',')}`, () => void resources())
-function bindRoad(binding: Awaited<ReturnType<typeof loadSavedRoad>>) { perform(() => migration.value ? setMigrationFields(state, { road: binding.road }) : setRoad(state, binding.road), '道路原件已核验并绑定，可撤销。'); if (!error.value) { roadPreview.value = binding.preview; roadPicker.value = false; viewport.value?.fit() } }
+function bindRoad(binding: Awaited<ReturnType<typeof loadSavedRoad>>) {
+  if (roadBindingLocked.value) { if (inspectorPending.value) pendingProperties(); else error.value = '当前场景只读或有未确认操作，未绑定道路。'; return }
+  perform(() => migration.value ? setMigrationFields(state, { road: binding.road }) : setRoad(state, binding.road), '道路原件已核验并绑定，可撤销；保持原 ENU 坐标及现有参与者，未拼接地图。')
+  if (!error.value) { roadPreview.value = binding.preview; previewSha = binding.road.source === 'opendrive' ? binding.road.fileSha256 : ''; roadPicker.value = false; viewport.value?.fit() }
+}
+function roadDropTarget(event: DragEvent) { return !(event.target as Element | null)?.closest?.('button,a,input,select,textarea,[role="dialog"]') }
+function dragRoadOver(event: DragEvent) {
+  // This canvas is a controlled drop surface: reject unknown files/URLs
+  // without letting the browser navigate away from an unsaved draft.
+  event.preventDefault(); event.stopPropagation()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'none'
+  actorDragActive.value = false
+  if (event.dataTransfer && hasActorDrag(event.dataTransfer) && !hasRoadDrag(event.dataTransfer) && roadDropTarget(event)) {
+    actorDragActive.value = !actorBindingLocked.value; roadDragActive.value = false
+    event.dataTransfer.dropEffect = actorDragActive.value ? 'copy' : 'none'; return
+  }
+  if (!event.dataTransfer || !hasRoadDrag(event.dataTransfer) || hasActorDrag(event.dataTransfer) || !roadDropTarget(event)) { roadDragActive.value = false; return }
+  if (event.dataTransfer) event.dataTransfer.dropEffect = roadBindingLocked.value ? 'none' : 'copy'
+  roadDragActive.value = !roadBindingLocked.value
+}
+function dragRoadLeave(event: DragEvent) {
+  if (event.relatedTarget && (event.currentTarget as Element | null)?.contains?.(event.relatedTarget as Node)) return
+  roadDragActive.value = false
+  actorDragActive.value = false
+}
+function cancelRoadDrop() {
+  const pending = roadDropController
+  roadDropController = undefined; pending?.abort()
+  if (roadDropBusy.value) { roadDropBusy.value = false; busy.value = false; status.value = '已取消道路读取，当前道路和编排保留。' }
+  roadDragActive.value = false
+}
+async function dropRoad(event: DragEvent) {
+  roadDragActive.value = false
+  actorDragActive.value = false
+  event.preventDefault(); event.stopPropagation()
+  const transfer = event.dataTransfer
+  if (transfer && hasActorDrag(transfer) && !hasRoadDrag(transfer)) { await dropActor(event); return }
+  if (closed || !transfer || !hasRoadDrag(transfer) || hasActorDrag(transfer)) return
+  if (!roadDropTarget(event) || roadBindingLocked.value) { if (inspectorPending.value) pendingProperties(); return }
+  const sha = readRoadDrag(transfer)
+  if (!sha) { error.value = '道路拖拽引用无效，未读取或更改场景。'; return }
+  const revision = state.revision, session = state.session, mode = session.mode, scenario = session.scenarioId, version = session.versionId
+  const original = JSON.stringify(composerDraft(state))
+  const request = roadDropController = new AbortController(), signal = AbortSignal.any([controller.signal, request.signal])
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; request.abort() }, 15000)
+  let abortRead = () => {}
+  const aborted = new Promise<never>((_resolve, reject) => { abortRead = () => reject(new Error('道路原件读取已取消')); signal.addEventListener('abort', abortRead, { once: true }) })
+  roadDropBusy.value = busy.value = true; error.value = ''; status.value = '正在从主平台独立读取并核验拖入的道路，尚未改变场景。'
+  try {
+    const binding = await Promise.race([loadSavedRoad(sha, signal), aborted])
+    if (closed || signal.aborted || roadDropController !== request) return
+    if (state.revision !== revision || state.session !== session || session.mode !== mode || session.scenarioId !== scenario || session.versionId !== version
+        || JSON.stringify(composerDraft(state)) !== original || readOnly.value || unresolvedWrite.value || exportSourceLocked.value || inspectorPending.value) {
+      error.value = '读取期间场景或操作状态已变化，已保留当前编排，未绑定过期道路回执。'; return
+    }
+    if (binding.road.source !== 'opendrive' || binding.road.fileSha256 !== sha) throw new Error('道路原件回读身份与拖拽引用不一致，未绑定道路。')
+    // Release this read-only preparation before the existing single undoable
+    // road command. Pointer coordinates never translate the whole road network.
+    roadDropBusy.value = busy.value = false
+    bindRoad(binding)
+  } catch (cause) {
+    if (!closed && roadDropController === request && (!signal.aborted || timedOut)) error.value = timedOut ? '道路读取超过15秒，已取消；当前道路和编排保留。' : failure(cause)
+  } finally {
+    clearTimeout(timer); signal.removeEventListener('abort', abortRead)
+    if (roadDropController === request) { roadDropController = undefined; roadDropBusy.value = busy.value = false }
+  }
+}
+function cancelActorDrop() {
+  const pending = actorDropController
+  actorDropController = undefined; pending?.abort()
+  if (actorDropBusy.value) { actorDropBusy.value = false; busy.value = false; status.value = '已取消 Actor 原件读取，当前道路和编排保留。' }
+  actorDragActive.value = false
+}
+async function dropActor(event: DragEvent) {
+  const transfer = event.dataTransfer
+  if (closed || !transfer || !roadDropTarget(event) || actorBindingLocked.value) { if (inspectorPending.value) pendingProperties(); return }
+  const reference = readActorDrag(transfer)
+  if (!reference) { error.value = 'Actor 拖拽引用无效，未读取或更改场景。'; return }
+  const point = viewport.value?.dropPoint(event.clientX, event.clientY)
+  if (!point) { error.value = '落点未与画布 ENU 地平面相交，未创建 Actor；请将资源拖入画布范围。'; return }
+  const revision = state.revision, session = state.session, mode = session.mode, scenario = session.scenarioId, version = session.versionId
+  const original = JSON.stringify(composerDraft(state))
+  const request = actorDropController = new AbortController(), signal = AbortSignal.any([controller.signal, request.signal])
+  let timedOut = false
+  const timer = setTimeout(() => { timedOut = true; request.abort() }, 15000)
+  let abortRead = () => {}
+  const aborted = new Promise<never>((_resolve, reject) => { abortRead = () => reject(new Error('Actor 原件读取已取消')); signal.addEventListener('abort', abortRead, { once: true }) })
+  actorDropBusy.value = busy.value = true; error.value = ''; status.value = '正在独立读取 Actor 精确版本和原件，尚未创建对象。'
+  try {
+    const asset = await Promise.race([(async () => {
+      const record = await getAssetVersion(reference.assetId, reference.version, signal)
+      if (signal.aborted) throw new Error('Actor 原件读取已取消')
+      if (record.assetId !== reference.assetId || record.version !== reference.version || record.source.sha256 !== reference.sourceSha256) throw new Error('Actor 版本或原件摘要与拖拽引用不一致，未创建对象。')
+      if (!ready(record) || record.status !== 'active') throw new Error(record.frameError || 'Actor 原件、坐标或摆放证据不可用，未创建对象。')
+      validateFrameDeclaration(record.frameDeclaration, record.source.sha256)
+      if (reference.role === 'ego' && record.kind !== 'vehicle' || ['traffic-light', 'obstacle', 'road-marking'].includes(record.kind) && reference.role !== 'static') throw new Error('Actor 种类与角色不匹配，未创建对象。')
+      await loadAssetBytes(record, signal)
+      return record
+    })(), aborted])
+    if (closed || signal.aborted || actorDropController !== request) return
+    if (state.revision !== revision || state.session !== session || session.mode !== mode || session.scenarioId !== scenario || session.versionId !== version
+        || JSON.stringify(composerDraft(state)) !== original || readOnly.value || unresolvedWrite.value || exportSourceLocked.value || inspectorPending.value || migration.value) {
+      error.value = '读取期间场景或操作状态已变化，已保留当前编排，未采用过期 Actor 回执。'; return
+    }
+    assetMetadata.set(`${asset.assetId}@${asset.version}`, asset)
+    perform(() => addActor(state, asset, reference.role, point), `已在 ENU (${point.x.toFixed(2)}, ${point.y.toFixed(2)}, ${point.z.toFixed(2)}) 放置${assetKindLabels[asset.kind]}，可撤销；尚未执行 CARLA。`)
+  } catch (cause) {
+    if (!closed && actorDropController === request && (!signal.aborted || timedOut)) error.value = timedOut ? 'Actor 原件读取超过15秒，已取消；当前编排保留。' : failure(cause)
+  } finally {
+    clearTimeout(timer); signal.removeEventListener('abort', abortRead)
+    if (actorDropController === request) { actorDropController = undefined; actorDropBusy.value = busy.value = false }
+  }
+}
 async function receiveRoadTransfer(incomingScene = false) {
   try {
     const offer = await prepareComposerRoadTransfer(state, { incomingScene, signal: controller.signal })
@@ -234,6 +375,7 @@ function startSaveAs() { if (busy.value || unresolvedWrite.value || exportSource
 async function confirmSaveAs() { if (exportSourceLocked.value) return; try { if (state.session.readOnly) forkComposer(state); editScene(state, { fields: { name: saveAsName.value } }); await save(true) } catch (e) { error.value = failure(e) } }
 function check() { const issues = validateComposer(state); error.value = issues.join('；'); status.value = issues.length ? '制作文档尚有待处理项。' : '本地结构核验通过；保存时仍会执行服务端规范化与完整读回。' }
 function keys(event: KeyboardEvent) {
+  if (event.key === 'Escape' && activeMenu.value) { event.preventDefault(); closeMenu(true); return }
   if (exportDialog.value || publishConfirm.value) return
   if ((event.target as HTMLElement)?.closest('input,select,textarea,[role="dialog"]')) return
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); if (!readOnly.value && !busy.value && !migration.value) void save(); return }
@@ -245,15 +387,18 @@ function keys(event: KeyboardEvent) {
 }
 function beforeUnload(event: BeforeUnloadEvent) { if (state.session.dirty || inspectorPending.value || busy.value || unresolvedWrite.value || exportOperation.value.pending || exportDialog.value && exportOperation.value.unknown) { event.preventDefault(); event.returnValue = '' } }
 onMounted(() => {
-  void catalog.load(); window.addEventListener('keydown', keys); window.addEventListener('beforeunload', beforeUnload)
+  void catalog.load(); window.addEventListener('keydown', keys); window.addEventListener('pointerdown', dismissMenu); window.addEventListener('beforeunload', beforeUnload)
   try { const target = sceneEntryTarget(window.location.search); if (target) { void receiveRoadTransfer(true); void open(target) } else void receiveRoadTransfer() }
   catch (e) { void receiveRoadTransfer(true); error.value = failure(e); status.value = '场景链接未打开，未选择替代场景。' }
 })
-onBeforeUnmount(() => { closed = true; leaveGuard.dispose(); resourceRevision++; transferRevision++; controller.abort(); transferController?.abort(); resourceController?.abort(); window.removeEventListener('keydown', keys); window.removeEventListener('beforeunload', beforeUnload) })
+onBeforeUnmount(() => { closed = true; cancelRoadDrop(); cancelActorDrop(); leaveGuard.dispose(); resourceRevision++; transferRevision++; controller.abort(); transferController?.abort(); resourceController?.abort(); window.removeEventListener('keydown', keys); window.removeEventListener('pointerdown', dismissMenu); window.removeEventListener('beforeunload', beforeUnload) })
 </script>
 <template>
-  <main class="composer" data-testid="scene-composer">
-    <SceneViewport ref="viewport" :actors="renderActors" :assets="exactAssets" :road="roadPreview" :script="state.script" :selected-ids="state.selectedIds" :readonly="readOnly||busy||unresolvedWrite" @select="choose" @poses="onPoses" @route="onRoute" @error="viewError=$event"/>
+  <main class="composer" :class="{ 'objects-collapsed': objectsCollapsed, 'timeline-expanded': timelineExpanded }" data-testid="scene-composer">
+    <div class="viewport-drop-zone" :class="{ 'road-drag-active': roadDragActive||actorDragActive }" aria-label="道路拖入画布" @dragover="dragRoadOver" @dragleave="dragRoadLeave" @drop="dropRoad">
+      <SceneViewport ref="viewport" :actors="renderActors" :assets="exactAssets" :road="roadPreview" :script="state.script" :selected-ids="state.selectedIds" :readonly="readOnly||busy||unresolvedWrite" @select="choose" @poses="onPoses" @route="onRoute" @error="viewError=$event"/>
+      <div v-if="roadDragActive||actorDragActive||roadDropBusy||actorDropBusy" class="road-drop-status" role="status"><span>{{ actorDropBusy ? '正在独立读取 Actor 精确版本及原件…' : roadDropBusy ? '正在独立读取并核验道路…' : actorDragActive ? '松开以在画布 ENU 地平面放置 Actor' : '松开以绑定此道路 · 保持原 ENU 坐标' }}</span><button v-if="roadDropBusy" @click.stop="cancelRoadDrop">取消读取</button><button v-if="actorDropBusy" @click.stop="cancelActorDrop">取消读取</button></div>
+    </div>
     <header class="bar floating">
       <a href="/" @click.prevent="navigate('/')">〈 场景编辑</a>
       <div class="scene-name">
@@ -261,35 +406,56 @@ onBeforeUnmount(() => { closed = true; leaveGuard.dispose(); resourceRevision++;
         <input v-else :value="sceneTitle" aria-label="场景名称" :disabled="scriptLocked" maxlength="256" @change="perform(()=>editScene(state,{name:($event.target as HTMLInputElement).value}))"/>
         <span>{{ readOnly?'只读':migration?'待解析副本':state.session.dirty?'有未保存修改':saveLabel }} · {{ state.session.versionId||publishedVersion||'草稿' }} · {{ state.script?scriptTemplates[state.script.template]:'待建立剧本' }} · {{ rows.length }} 个对象</span>
       </div>
-      <nav>
-        <button @click="check">校验</button>
-        <div class="run-readiness"><button disabled aria-describedby="run-blocker">预览运行</button><span id="run-blocker">{{ runBlocker }}</span></div>
-        <button @click="newScene()" :disabled="busy||unresolvedWrite||exportSourceLocked">新建</button>
-        <button @click="beginOpenPicker" :disabled="busy||unresolvedWrite||exportSourceLocked">打开</button>
-        <button @click="startSaveAs" :disabled="busy||migration||unresolvedWrite||exportSourceLocked">另存为</button>
-        <button @click="settings=true" :disabled="busy||unresolvedWrite">场景与环境</button>
-        <button @click="sourceDialog=true">模型来源</button>
-        <a :href="standardTarget" @click.prevent="navigate(standardTarget)" title="读取已保存的精确场景；当前修改请先保存">兼容标准包</a>
-        <a href="/tools" @click.prevent="navigate('/tools')">开源工具</a>
-        <a href="/assets?create=vehicle" @click.prevent="navigate('/assets?create=vehicle')">创建车辆</a>
-        <a href="/assets" @click.prevent="navigate('/assets')">资产库</a>
+      <nav aria-label="场景文件与发布">
+        <div class="command-dropdown" data-command-menu>
+          <button ref="fileMenuButton" aria-controls="scene-file-menu" :aria-expanded="activeMenu==='file'" @click="toggleMenu('file')">文件</button>
+          <div id="scene-file-menu" class="command-menu" :hidden="activeMenu!=='file'" aria-label="场景文件">
+            <button @click="closeMenu();newScene()" :disabled="busy||unresolvedWrite||exportSourceLocked">新建</button>
+            <button @click="closeMenu();beginOpenPicker()" :disabled="busy||unresolvedWrite||exportSourceLocked">打开</button>
+            <button @click="closeMenu();startSaveAs()" :disabled="busy||migration||unresolvedWrite||exportSourceLocked">另存为</button>
+            <button @click="closeMenu();beginExport()" :disabled="busy||migration||unresolvedWrite||!state.session.scenarioId||!['draft','history'].includes(state.session.mode)">导出与验证</button>
+          </div>
+        </div>
+        <div class="command-dropdown" data-command-menu>
+          <button ref="toolsMenuButton" aria-controls="scene-tools-menu" :aria-expanded="activeMenu==='tools'" @click="toggleMenu('tools')">工具</button>
+          <div id="scene-tools-menu" class="command-menu tools-menu" :hidden="activeMenu!=='tools'" aria-label="场景制作工具">
+            <a href="/roads" @click.prevent="navigate('/roads')">道路制作</a>
+            <a href="/assets?create=vehicle" @click.prevent="navigate('/assets?create=vehicle')">创建车辆</a>
+            <a href="/assets" @click.prevent="navigate('/assets')">资产库</a>
+            <a href="/modeling" @click.prevent="navigate('/modeling')">建模工作台</a>
+            <button @click="closeMenu();sourceDialog=true">模型来源</button>
+            <a href="/tools" @click.prevent="navigate('/tools')">开源工具</a>
+            <a :href="standardTarget" @click.prevent="navigate(standardTarget)" title="读取已保存的精确场景；当前修改请先保存">兼容标准包</a>
+            <p>本页制作道路、参与者和剧本，不执行仿真。正式运行须在 AI 考试中完成检查和任务冻结。</p>
+          </div>
+        </div>
         <button @click="beginPublish" :disabled="readOnly||busy||migration||unresolvedWrite||exportSourceLocked||state.session.mode!=='draft'||!state.session.scenarioId||state.session.dirty">发布不可变版本</button>
-        <button @click="beginExport" :disabled="busy||migration||unresolvedWrite||!state.session.scenarioId||!['draft','history'].includes(state.session.mode)">导出与验证</button>
         <button class="primary" @click="save()" :disabled="readOnly||busy||migration||unresolvedWrite">{{ busy?'处理中…':'保存并读回' }}</button>
-        <button @click="auxiliaries=!auxiliaries" :aria-expanded="auxiliaries">文件与工具</button>
       </nav>
     </header>
-    <section v-if="auxiliaries" class="auxiliary floating" aria-label="辅助工具">
-      <a href="/tools" @click.prevent="navigate('/tools')">道路制作 ↗</a>
-      <a href="/assets?create=vehicle" @click.prevent="navigate('/assets?create=vehicle')">创建车辆 ↗</a>
-      <a href="/assets" @click.prevent="navigate('/assets')">资产库 ↗</a>
-      <a href="/modeling" @click.prevent="navigate('/modeling')">建模工作台 ↗</a>
-      <a :href="standardTarget" @click.prevent="navigate(standardTarget)">兼容标准包 ↗</a>
-    </section>    <section class="operations floating" aria-label="编排操作"><button @click="roadPicker=true" :disabled="readOnly||busy||unresolvedWrite">{{ state.road?'更换道路':'选择道路' }}</button><button @click="beginAdd" :disabled="readOnly||busy||unresolvedWrite||migration">添加对象</button><span class="separator"/><button @click="perform(()=>undo(state))" :disabled="readOnly||busy||unresolvedWrite||!state.undo.length" title="Ctrl+Z">撤销</button><button @click="perform(()=>redo(state))" :disabled="readOnly||busy||unresolvedWrite||!state.redo.length" title="Ctrl+Y">重做</button><span class="separator"/><button @click="perform(()=>copyActors(state,state.selectedIds))" :disabled="readOnly||busy||unresolvedWrite||migration||!state.selectedIds.length">复制</button><button @click="confirmRemove=true" :disabled="readOnly||busy||unresolvedWrite||migration||!state.selectedIds.length">删除</button><button @click="perform(()=>alignActors(state,'x'))" :disabled="readOnly||busy||unresolvedWrite||migration||state.selectedIds.length<2">东向对齐</button><button @click="perform(()=>alignActors(state,'y'))" :disabled="readOnly||busy||unresolvedWrite||migration||state.selectedIds.length<2">北向对齐</button><button @click="check">校验</button></section>
-    <aside class="objects floating" :class="{collapsed:objectsCollapsed}"><div class="objects-head"><button @click="objectsCollapsed=!objectsCollapsed" :aria-expanded="!objectsCollapsed">{{ objectsCollapsed?'展开对象':'场景对象' }}<span>{{ rows.length }}</span></button><span v-if="!objectsCollapsed">已选 {{ state.selectedIds.length }}</span></div><template v-if="!objectsCollapsed"><section class="template-list"><h3>剧本模板</h3><button v-for="(label,key) in scriptTemplates" :key="key" :class="{active:state.script?.template===key}" :disabled="scriptLocked" @click="templatePicker=key">{{ label }}</button><h3>道路</h3><p>{{ state.road?.source==='opendrive'?'已绑定真实 OpenDRIVE':state.road?'地图几何待接入':'尚未选择道路' }}</p><button @click="roadPicker=true" :disabled="scriptLocked">{{ state.road?'更换道路':'选择真实道路' }}</button><a href="/tools" @click.prevent="navigate('/tools')">制作道路 ↗</a><h3>参与者</h3><button @click="beginAdd" :disabled="scriptLocked">添加真实资产</button><button @click="settings=true" :disabled="scriptLocked">场景与环境</button></section><input v-model="query" aria-label="搜索场景对象" placeholder="搜索对象名称"/><div class="object-list"><p v-if="!filtered.length" class="empty">{{ rows.length?'没有匹配对象':'选择已登记资产添加对象，未生成占位模型。' }}</p><button v-for="actor in filtered" :key="actor.id" class="object-row" :class="{selected:state.selectedIds.includes(actor.id)}" @click="chooseRow(actor.id,$event)" @dblclick="choose([actor.id]);editSelected()"><strong>{{ actor.name||'名称待补充' }}</strong><small>{{ roles[actor.role] }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本未绑定' }}</small><span v-if="!exactAssets.some(asset=>asset.assetId===actor.assetId&&asset.version===actor.assetVersion&&ready(asset))" class="unavailable">{{ resourceBusy?'核验中':'原件或坐标待处理' }}</span><span v-if="migration&&'behaviorsResolved' in actor&&!actor.behaviorsResolved" class="unavailable">原行为待复核</span></button></div><div v-if="selected" class="selected-actions"><button @click="editSelected">{{ readOnly?'查看对象':'编辑对象' }}</button><button @click="beginBinding" :disabled="readOnly||busy||unresolvedWrite">{{ migration?'明确绑定资产':'换绑资产版本' }}</button><button @click="viewport?.focus()">聚焦</button><button v-if="migration" @click="perform(()=>setMigrationActor(state,selected!.id,{behaviorsResolved:true}),'已明确复核当前对象的动作与触发。')">确认行为已复核</button></div></template></aside>
+    <section class="operations" aria-label="编排操作">
+      <button @click="perform(()=>undo(state))" :disabled="readOnly||busy||unresolvedWrite||!state.undo.length" title="Ctrl+Z">撤销</button>
+      <button @click="perform(()=>redo(state))" :disabled="readOnly||busy||unresolvedWrite||!state.redo.length" title="Ctrl+Y">重做</button>
+      <span class="separator"/>
+      <button @click="perform(()=>copyActors(state,state.selectedIds))" :disabled="readOnly||busy||unresolvedWrite||migration||!state.selectedIds.length">复制</button>
+      <button @click="confirmRemove=true" :disabled="readOnly||busy||unresolvedWrite||migration||!state.selectedIds.length">删除</button>
+      <div class="command-dropdown" data-command-menu>
+        <button ref="alignMenuButton" aria-controls="scene-align-menu" :aria-expanded="activeMenu==='align'" :disabled="readOnly||busy||unresolvedWrite||migration||state.selectedIds.length<2" @click="toggleMenu('align')">对齐</button>
+        <div id="scene-align-menu" class="command-menu" :hidden="activeMenu!=='align'" aria-label="对象对齐">
+          <button @click="closeMenu();perform(()=>alignActors(state,'x'))" :disabled="readOnly||busy||unresolvedWrite||migration||state.selectedIds.length<2">东向对齐</button>
+          <button @click="closeMenu();perform(()=>alignActors(state,'y'))" :disabled="readOnly||busy||unresolvedWrite||migration||state.selectedIds.length<2">北向对齐</button>
+        </div>
+      </div>
+      <button @click="check">校验</button>
+      <span class="capability-note">制作视图 · 不执行仿真</span>
+    </section>
+    <aside class="objects floating" :class="{collapsed:objectsCollapsed}"><div class="objects-head"><button @click="objectsCollapsed=!objectsCollapsed" :aria-expanded="!objectsCollapsed">{{ objectsCollapsed?'展开对象':'场景对象' }}<span>{{ rows.length }}</span></button><span v-if="!objectsCollapsed">已选 {{ state.selectedIds.length }}</span></div><template v-if="!objectsCollapsed"><section class="template-list"><label class="template-picker"><span>剧本模板</span><select aria-label="选择剧本模板" :disabled="scriptLocked" @change="chooseTemplate"><option value="">{{ state.script ? scriptTemplates[state.script.template] + " · 更换模板" : "选择模板建立剧本" }}</option><option v-for="(label,key) in scriptTemplates" :key="key" :value="key">{{ label }}</option></select></label><h3>道路</h3><p>{{ state.road?.source==='opendrive'?'已绑定真实 OpenDRIVE':state.road?'地图几何待接入':'尚未选择道路' }}</p><button @click="roadPicker=true" :disabled="readOnly||busy||unresolvedWrite">{{ state.road?'更换道路':'选择真实道路' }}</button><button class="road-library-toggle" aria-controls="scene-road-library" :aria-expanded="roadLibraryOpen" @click="roadLibraryOpen=!roadLibraryOpen">道路库 · 拖入画布</button><section v-if="roadLibraryOpen" id="scene-road-library" class="road-library"><SceneRoadPicker :key="roadLibraryKey" inline :disabled="roadBindingLocked" @bind="bindRoad" @close="roadLibraryOpen=false"/></section><a href="/tools" @click.prevent="navigate('/tools')">制作道路 ↗</a><h3>参与者</h3><button @click="beginAdd" :disabled="scriptLocked">添加真实资产</button><button class="road-library-toggle" aria-controls="scene-actor-library" :aria-expanded="actorLibraryOpen" @click="actorLibraryOpen=!actorLibraryOpen">Actor资源库 · 拖入画布</button><section v-if="actorLibraryOpen" id="scene-actor-library" class="road-library"><AssetSelectionDialog :key="roadLibraryKey" inline :assets="catalog.assets.value" :loading="catalog.loading.value" :error="catalog.error.value" :disabled="actorBindingLocked" @refresh="catalog.load()" @choose="useInlineAsset" @close="actorLibraryOpen=false"/></section><button @click="settings=true" :disabled="readOnly||busy||unresolvedWrite">场景与环境</button></section><input v-model="query" aria-label="搜索场景对象" placeholder="搜索对象名称"/><div class="object-list"><p v-if="!filtered.length" class="empty">{{ rows.length?'没有匹配对象':'选择已登记资产添加对象，未生成占位模型。' }}</p><button v-for="actor in filtered" :key="actor.id" class="object-row" :class="{selected:state.selectedIds.includes(actor.id)}" @click="chooseRow(actor.id,$event)" @dblclick="choose([actor.id]);editSelected()"><strong>{{ actor.name||'名称待补充' }}</strong><small>{{ roles[actor.role] }} · {{ actor.kind?assetKindLabels[actor.kind]:'分类待绑定' }} · {{ actor.assetVersion?`第 ${actor.assetVersion} 版`:'版本未绑定' }}</small><span v-if="!exactAssets.some(asset=>asset.assetId===actor.assetId&&asset.version===actor.assetVersion&&ready(asset))" class="unavailable">{{ resourceBusy?'核验中':'原件或坐标待处理' }}</span><span v-if="migration&&'behaviorsResolved' in actor&&!actor.behaviorsResolved" class="unavailable">原行为待复核</span></button></div><div v-if="selected" class="selected-actions"><button @click="editSelected">{{ readOnly?'查看对象':'编辑对象' }}</button><button @click="beginBinding" :disabled="readOnly||busy||unresolvedWrite">{{ migration?'明确绑定资产':'换绑资产版本' }}</button><button @click="viewport?.focus()">聚焦</button><button v-if="migration" @click="perform(()=>setMigrationActor(state,selected!.id,{behaviorsResolved:true}),'已明确复核当前对象的动作与触发。')">确认行为已复核</button></div></template></aside>
     <section v-if="readOnly||migration" class="readonly-note floating"><b>{{ migration?'旧档案解析副本':state.session.mode==='history'?'历史版本只读':state.session.mode==='legacy'?'旧场景档案只读':'原生场景原件只读' }}</b><span>{{ migration?'逐对象明确绑定版本、复核行为；补道路、环境与时长后形成新场景。':'原始快照保持不变；编辑需另存为新场景。' }}</span><button @click="showOriginal=true">原始档案与待处理项</button><button v-if="state.session.mode==='legacy'" @click="perform(()=>beginLegacyMigration(state),'已建立待解析副本，未改写原始档案。')">建立解析副本</button><button v-if="migration" class="primary" @click="perform(()=>finishMigration(state),'解析完成，已成为新的制作场景；请保存并读回。')">完成解析为新场景</button></section>
     <div v-if="!migration" class="script-inspector"><ScriptProperties :actor="state.actors.find(a=>a.id===selected?.id)" :actors="state.actors" :script="state.script" :readonly="scriptLocked" :revision="state.revision+inspectorRevision" :event-id="eventSelection" @actor="applyInlineActor" @script="applyScript" @advanced="editSelected" @dirty="inspectorPending=$event"/></div>
-    <section class="event-timeline" aria-label="事件时间轴"><header><b>事件时间轴</b><span>{{ state.durationS }} s · {{ state.script?.events.length||0 }} 个事件 · 条件触发不推定时刻</span><button @click="eventSelection='';choose([])">查看全部事件</button></header><div class="event-track"><p v-if="!state.script">从左侧模板建立剧本；每个条件、动作和判定随场景版本一起保存。</p><button v-for="(e,i) in state.script?.events" :key="e.id" :class="{active:eventSelection===e.id}" @click="chooseEvent(e.id)"><small>{{ String(i+1).padStart(2,'0') }} · {{ e.trigger.type==='time'?e.trigger.value+' s':'条件触发' }}</small><b>{{ e.name }}</b><span>{{ describeScriptTrigger(e.trigger,state.actors,state.script?.events) }}</span><small>{{ state.actors.find(a=>a.id===e.actorId)?.name }} · {{ e.action.type }} · {{ e.durationS }} s</small></button></div></section>
+    <section class="event-timeline" aria-label="事件时间轴">
+      <header><b>事件时间轴</b><span>{{ state.durationS }} s · {{ state.script?.events.length||0 }} 个事件</span><small>条件触发不推定时刻</small><button v-if="timelineExpanded&&state.script" @click="eventSelection='';choose([])">查看全部事件</button><button class="timeline-toggle" aria-controls="scene-event-track" :aria-expanded="timelineExpanded" @click="timelineExpanded=!timelineExpanded">{{ timelineExpanded ? '收起时间轴' : '展开时间轴' }}</button></header>
+      <div id="scene-event-track" class="event-track" :hidden="!timelineExpanded"><p v-if="!state.script">从左侧模板建立剧本；每个条件、动作和判定随场景版本一起保存。</p><button v-for="(e,i) in state.script?.events" :key="e.id" :class="{active:eventSelection===e.id}" @click="chooseEvent(e.id)"><small>{{ String(i+1).padStart(2,'0') }} · {{ e.trigger.type==='time'?e.trigger.value+' s':'条件触发' }}</small><b>{{ e.name }}</b><span>{{ describeScriptTrigger(e.trigger,state.actors,state.script?.events) }}</span><small>{{ state.actors.find(a=>a.id===e.actorId)?.name }} · {{ e.action.type }} · {{ e.durationS }} s</small></button></div>
+    </section>
     <ScriptTemplatePicker v-if="templatePicker" :template="templatePicker" :road="roadPreview" :assets="catalog.assets.value" :duration="state.durationS" :has-actors="!!state.actors.length" @close="templatePicker=null" @install="applyTemplate"/>
     <footer class="status floating"><span>{{ visibleError||status }}</span><button v-if="error" @click="error=''" aria-label="关闭编排错误">×</button><small>制作编辑预览 · 未执行 CARLA · {{ state.road?(state.road.source==='opendrive'?'已绑定核验道路':'内置地图引用'):'道路未绑定' }}</small></footer>
     <ActorEditorDialog v-if="actorDialog" :actor="actorDialog" :actors="rows" :readonly="readOnly||unresolvedWrite" :error="actorError" @close="actorDialog=null" @apply="applyActor"/>
@@ -306,10 +472,20 @@ onBeforeUnmount(() => { closed = true; leaveGuard.dispose(); resourceRevision++;
   </main>
 </template>
 <style scoped>
-.composer{position:fixed;inset:0;overflow:hidden;background:#0b1520;color:#e7f1f6;font-family:"Microsoft YaHei",system-ui,sans-serif}.floating{background:#10212bdd;backdrop-filter:blur(18px);border-radius:12px;box-shadow:0 12px 42px #0003}button,input,a{font:inherit;font-size:12px;min-width:0;box-sizing:border-box}button{border:0;border-radius:6px;background:#274455;color:#ddecf5;padding:7px 10px;cursor:pointer}button:hover{background:#345b71}button:disabled{opacity:.42;cursor:default}.primary{background:#247bbb}.danger{background:#663631;color:#ffd3c8}.bar{position:absolute;top:14px;left:14px;right:14px;display:flex;align-items:center;gap:18px;padding:10px 16px;min-height:60px;box-sizing:border-box;z-index:12}.bar>a{color:#9db9c8;text-decoration:none;white-space:nowrap}.scene-name{min-width:0}.scene-name h1{font-size:16px;margin:0;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:450px}.scene-name span{font-size:10px;color:#90acbc;display:block;margin-top:5px}.bar nav{margin-left:auto;display:flex;align-items:center;gap:7px;flex-shrink:0}.bar nav a{color:#8dc3df;text-decoration:none;padding:7px 5px}.operations{position:absolute;top:87px;left:14px;display:flex;align-items:center;gap:5px;padding:7px;z-index:11}.operations button{font-size:11px;padding:7px 9px}.separator{border-left:1px solid #385565;height:18px;margin:0 4px}.objects{position:absolute;top:142px;left:14px;width:248px;max-height:calc(100vh - 245px);display:flex;flex-direction:column;padding:10px;box-sizing:border-box;z-index:10}.objects.collapsed{width:140px}.objects-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.objects-head>button{background:transparent;padding:3px 0;font-size:12px}.objects-head>button>span{margin-left:8px;color:#7facc4}.objects-head>span{font-size:10px;color:#8ba8ba}.objects>input{border:0;border-radius:6px;background:#1c3545;color:#dcecf5;padding:8px 10px;margin:10px 0;width:100%;font-size:11px}.object-list{overflow:auto;min-height:0}.object-row{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:transparent;border-radius:5px;border-bottom:1px dashed #2c4858;padding:10px 8px}.object-row.selected{background:#244c64}.object-row strong{font-weight:500;font-size:12px;overflow-wrap:anywhere}.object-row small{font-size:10px;color:#92adbb}.unavailable{font-size:9px;color:#d5ad83}.empty{color:#88a5b6;font-size:11px;line-height:1.8;text-align:center;padding:14px 6px}.selected-actions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px dashed #365465;padding-top:10px;margin-top:8px}.selected-actions button{font-size:10px;padding:6px 8px}.readonly-note{position:absolute;top:142px;right:14px;display:flex;align-items:flex-start;flex-direction:column;gap:8px;max-width:300px;padding:13px 15px;z-index:10}.readonly-note b{font-size:12px;color:#d9bb85}.readonly-note span{font-size:10px;color:#94adbc;line-height:1.8}.readonly-note button{font-size:10px}.status{position:absolute;bottom:14px;left:14px;right:14px;z-index:12;display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:11px;color:#b4ccd9;line-height:1.8;max-height:84px;box-sizing:border-box}.status>span{overflow:auto;min-width:0;overflow-wrap:anywhere}.status small{margin-left:auto;white-space:nowrap;color:#7fa1b4;font-size:10px}.status>button{padding:0 5px;background:transparent;font-size:17px}.scrim{position:fixed;inset:0;z-index:80;background:#07111d88;display:flex;align-items:center;justify-content:center}.small-dialog{width:440px;max-width:calc(100vw - 32px);padding:22px;box-sizing:border-box;max-height:calc(100vh - 48px);overflow:auto;background:#10212af5}.small-dialog h2{font-size:17px;margin:0 0 12px}.small-dialog p{font-size:12px;line-height:1.9;color:#9cb7c7}.small-dialog label{display:flex;flex-direction:column;gap:8px;font-size:11px;color:#9cb8c7;margin:14px 0}.small-dialog input{padding:8px;border:1px solid #3d596b;background:#1b3443;border-radius:6px;color:#edf6fb}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.warning{color:#e1b17f!important}.small-dialog.original{width:850px}.original pre{font-size:10px;color:#9cb8c9;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1b25;padding:12px;border-radius:8px}@media(max-width:1150px){.bar{gap:12px}.scene-name h1{max-width:220px}.bar nav{gap:3px}.bar nav button{font-size:11px;padding:7px}.operations{gap:2px}.operations button{font-size:10px;padding:7px}.objects{width:220px}}@media(max-width:760px){.bar{top:8px;left:8px;right:8px;padding:10px;flex-wrap:wrap;gap:10px}.scene-name{flex:1}.scene-name h1{max-width:280px}.bar nav{margin-left:0;flex-wrap:wrap;width:100%;gap:5px}.operations{left:8px;right:8px;top:134px;overflow:auto;white-space:nowrap}.operations .separator{flex-shrink:0}.operations button{white-space:nowrap;flex-shrink:0}.objects{left:8px;top:192px;width:190px;max-height:calc(100vh - 300px)}.status{bottom:8px;left:8px;right:8px;padding:9px 10px}.status small{display:none}.readonly-note{right:8px;top:192px;max-width:190px}.readonly-note span{max-width:170px}.readonly-note button{font-size:9px}}
-</style>
-<style scoped>
-.composer{background:#0b1120}.composer>:deep(.scene-viewport){position:absolute;left:270px;right:330px;top:122px;bottom:224px;width:auto;height:auto;border-top:1px solid #334155}.composer>:deep(.scene-viewport .toolbar){top:10px;right:10px}.composer>:deep(.scene-viewport .status){bottom:10px;left:12px;right:12px;max-width:none;transform:none;font-size:10px}.floating{border-radius:5px;background:#111827f5;backdrop-filter:none;border:1px solid #334155;box-shadow:none}.bar{top:0;left:0;right:0;min-height:72px;border-radius:0;gap:12px;padding:9px 14px;flex-wrap:nowrap}.bar nav{width:auto;flex-wrap:nowrap;align-items:center;margin-left:auto}.scene-name{max-width:420px}.scene-name>input{font-size:16px;background:transparent;border:0;color:#f8fafc;width:100%;padding:3px 0}.run-readiness{max-width:300px;display:flex;gap:7px;align-items:center}.run-readiness>span{font-size:10px;color:#fbbf24;line-height:1.5}.bar nav>button{white-space:nowrap}.operations{top:80px;left:278px;right:338px;height:34px;padding:3px;border:0;border-radius:0;background:transparent;overflow:auto;white-space:nowrap}.operations>button{white-space:nowrap}.operations>button:nth-child(-n+2){display:none}.objects,.objects.collapsed{left:0;top:79px;bottom:224px;width:270px;max-height:none;border-radius:0;padding:12px;overflow:auto}.objects.collapsed{width:160px;bottom:auto}.objects-head{flex-shrink:0}.object-list{min-height:120px;flex:1;overflow:visible}.template-list{padding-bottom:10px;border-bottom:1px solid #334155}.template-list h3{color:#94a3b8;font-size:11px;margin:14px 0 7px}.template-list button{font-size:11px;margin:0 5px 5px 0}.template-list button.active{background:#1d4ed8}.template-list p{font-size:11px;color:#94a3b8}.template-list a{font-size:11px;color:#60a5fa;text-decoration:none}.script-inspector{position:absolute;right:0;top:79px;bottom:224px;width:330px;z-index:9}.event-timeline{position:absolute;left:0;right:0;bottom:54px;height:169px;background:#111827;border-top:1px solid #334155;z-index:10;padding:0 14px;box-sizing:border-box}.event-timeline>header{display:flex;align-items:center;gap:14px;height:38px;font-size:12px}.event-timeline header span{color:#94a3b8;font-size:10px}.event-timeline header button{margin-left:auto;font-size:10px}.event-track{display:flex;gap:8px;overflow:auto;height:123px}.event-track>p{color:#94a3b8;font-size:12px}.event-track>button{min-width:240px;max-width:310px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:7px;background:#1e293b;border:1px solid #334155;border-radius:4px;padding:9px;line-height:1.3}.event-track button.active{border-color:#3b82f6}.event-track small,.event-track span{font-size:10px;color:#94a3b8}.event-track b{font-size:12px;font-weight:500}.status{left:0;right:0;bottom:0;height:54px;border-radius:0;padding:7px 14px;max-height:54px}.readonly-note{top:130px;right:346px;max-width:220px}.auxiliary{position:absolute;right:12px;top:74px;z-index:35;max-width:520px;padding:12px;display:flex;flex-wrap:wrap;gap:8px}.auxiliary a{color:#60a5fa;text-decoration:none;padding:7px;font-size:12px}
-@media(max-width:1300px){.bar{height:104px;flex-wrap:wrap}.bar nav{width:100%;margin-left:0}.scene-name{max-width:none}.run-readiness{max-width:390px}.objects,.script-inspector{top:111px}.operations{top:112px}.composer>:deep(.scene-viewport){top:151px}.auxiliary{top:105px}}
-@media(max-width:900px){.script-inspector{width:280px}.objects{width:220px}.composer>:deep(.scene-viewport){left:220px;right:280px}.operations{left:228px;right:288px}.run-readiness{max-width:250px}.event-timeline{height:144px}.script-inspector,.objects{bottom:199px}.composer>:deep(.scene-viewport){bottom:199px}.event-track{height:98px}.status small{display:none}}
+.composer{--objects-width:250px;--inspector-width:310px;--header-height:76px;--operations-height:42px;--timeline-height:44px;--footer-height:40px;position:fixed;inset:0;overflow:hidden;background:#0b1120;color:#f8fafc;color-scheme:dark;font:12px/1.5 "Microsoft YaHei",system-ui,sans-serif}
+.composer.objects-collapsed{--objects-width:160px}.composer.timeline-expanded{--timeline-height:174px}
+button,input,select,a{font:inherit;min-width:0;box-sizing:border-box}button{border:0;border-radius:5px;background:#274455;color:#ddecf5;padding:7px 10px;cursor:pointer}button:hover{background:#345b71}button:disabled{opacity:.42;cursor:default}button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}.primary{background:#247bbb}.danger{background:#663631;color:#ffd3c8}a{color:#8dc3df;text-decoration:none}
+.floating{background:#111827;border:1px solid #334155;border-radius:5px;box-shadow:none}
+.bar{position:absolute;inset:0 0 auto;z-index:30;display:flex;align-items:center;gap:16px;height:var(--header-height);padding:10px 16px;border-radius:0;box-sizing:border-box}.bar>a{flex-shrink:0;white-space:nowrap}.scene-name{flex:1;min-width:180px}.scene-name h1,.scene-name>input{width:100%;font-size:16px;color:#f8fafc;margin:0;padding:3px 0;background:transparent;border:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.scene-name span{display:block;font-size:10px;color:#94a3b8;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.bar nav{display:flex;align-items:center;gap:8px;flex-shrink:0}.bar nav>button{white-space:nowrap}
+.command-dropdown{position:relative}.command-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:45;width:208px;max-width:calc(100vw - 24px);max-height:calc(100vh - 160px);overflow:auto;box-sizing:border-box;padding:6px;background:#111827;border:1px solid #475569;border-radius:6px;box-shadow:0 8px 24px #0008}.command-menu:not([hidden]){display:flex;flex-direction:column;gap:2px}.command-menu[hidden],.event-track[hidden]{display:none}.command-menu button,.command-menu a{display:block;width:100%;padding:9px 10px;background:transparent;text-align:left;border-radius:3px;font-size:12px}.command-menu button:hover,.command-menu a:hover{background:#1e293b}.command-menu p{font-size:11px;color:#94a3b8;padding:8px 10px;margin:4px 0 0;border-top:1px solid #334155;line-height:1.7}.tools-menu{width:252px}
+.viewport-drop-zone{position:absolute;left:var(--objects-width);right:var(--inspector-width);top:calc(var(--header-height) + var(--operations-height));bottom:calc(var(--timeline-height) + var(--footer-height));width:auto;height:auto;border-top:1px solid #334155}.viewport-drop-zone>:deep(.scene-viewport){width:100%;height:100%}.viewport-drop-zone.road-drag-active{outline:3px solid #60a5fa;outline-offset:-3px}.road-drop-status{position:absolute;left:16px;right:16px;bottom:54px;z-index:4;display:flex;align-items:center;justify-content:center;gap:14px;padding:14px;background:#142f47ed;border:1px solid #60a5fa;border-radius:5px;color:#dbeafe;pointer-events:none}.road-drop-status button{pointer-events:auto}.road-library-toggle{width:100%;text-align:left}.road-library{margin:5px 0 10px;border:1px solid #334155;border-radius:4px;overflow:hidden}.viewport-drop-zone :deep(.scene-viewport .toolbar){top:10px;right:10px}.viewport-drop-zone :deep(.scene-viewport .status){bottom:10px;left:12px;right:12px;max-width:none;transform:none;font-size:10px}
+.operations{position:absolute;top:var(--header-height);left:var(--objects-width);right:var(--inspector-width);z-index:20;box-sizing:border-box;height:var(--operations-height);padding:5px 10px;display:flex;align-items:center;gap:5px;background:#0b1120}.operations button{white-space:nowrap;font-size:11px;padding:6px 8px}.operations .command-menu{left:0;right:auto}.operations .command-menu button{padding:9px 10px;text-align:left}.separator{border-left:1px solid #334155;height:18px;margin:0 4px}.capability-note{margin-left:auto;font-size:10px;color:#94a3b8;white-space:nowrap}
+.objects{position:absolute;top:var(--header-height);left:0;bottom:calc(var(--timeline-height) + var(--footer-height));width:var(--objects-width);z-index:10;display:flex;flex-direction:column;padding:12px;box-sizing:border-box;border-radius:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#475569 #111827}.objects.collapsed{bottom:calc(var(--timeline-height) + var(--footer-height))}.objects-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}.objects-head>button{background:transparent;padding:3px 0;font-size:12px}.objects-head>button>span{margin-left:8px;color:#7facc4}.objects-head>span{font-size:10px;color:#94a3b8}.template-list{padding-bottom:12px;border-bottom:1px solid #334155}.template-list h3,.template-picker>span{display:block;color:#94a3b8;font-size:11px;margin:14px 0 7px}.template-picker select{width:100%;padding:8px;border:1px solid #334155;border-radius:4px;background:#1e293b;color:#e2e8f0;font-size:11px}.template-list button{font-size:11px;margin:0 5px 5px 0}.template-list p{font-size:11px;color:#94a3b8}.template-list a{font-size:11px;color:#60a5fa}.objects>input{width:100%;border:0;border-radius:5px;background:#1c3545;color:#dcecf5;padding:8px 10px;margin:10px 0;font-size:11px}.object-list{min-height:120px;flex:1}.object-row{width:100%;display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;background:transparent;border-radius:4px;border-bottom:1px dashed #334155;padding:10px 8px}.object-row.selected{background:#244c64}.object-row strong{font-weight:500;font-size:12px;overflow-wrap:anywhere}.object-row small{font-size:10px;color:#94a3b8}.unavailable{font-size:10px;color:#d5ad83}.empty{color:#94a3b8;font-size:11px;line-height:1.8;text-align:center;padding:14px 6px}.selected-actions{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #334155;padding-top:10px;margin-top:8px}.selected-actions button{font-size:10px;padding:6px 8px}
+.script-inspector{position:absolute;right:0;top:var(--header-height);bottom:calc(var(--timeline-height) + var(--footer-height));width:var(--inspector-width);z-index:9}.readonly-note{position:absolute;top:calc(var(--header-height) + var(--operations-height) + 12px);right:calc(var(--inspector-width) + 14px);max-width:240px;z-index:10;display:flex;flex-direction:column;gap:8px;padding:12px}.readonly-note b{font-size:12px;color:#d9bb85}.readonly-note span{font-size:10px;color:#94a3b8;line-height:1.8}.readonly-note button{font-size:10px}
+.event-timeline{position:absolute;left:0;right:0;bottom:var(--footer-height);height:var(--timeline-height);background:#111827;border-top:1px solid #334155;z-index:15;padding:0 14px;box-sizing:border-box}.event-timeline>header{display:flex;align-items:center;gap:14px;height:43px;font-size:12px}.event-timeline header span,.event-timeline header small{color:#94a3b8;font-size:10px}.event-timeline header button{font-size:10px;padding:6px 8px}.timeline-toggle{margin-left:auto}.event-track{display:flex;gap:8px;overflow:auto;height:123px}.event-track>p{color:#94a3b8;font-size:12px}.event-track>button{min-width:240px;max-width:310px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:7px;background:#1e293b;border:1px solid #334155;border-radius:4px;padding:9px;line-height:1.3}.event-track button.active{border-color:#3b82f6}.event-track small,.event-track span{font-size:10px;color:#94a3b8}.event-track b{font-size:12px;font-weight:500}
+.status{position:absolute;left:0;right:0;bottom:0;z-index:16;display:flex;align-items:center;gap:12px;height:var(--footer-height);padding:6px 14px;box-sizing:border-box;border-radius:0;font-size:11px;line-height:1.6;color:#b4ccd9}.status>span{overflow:auto;min-width:0;max-height:100%;overflow-wrap:anywhere}.status small{margin-left:auto;white-space:nowrap;color:#94a3b8;font-size:10px}.status>button{padding:0 5px;background:transparent;font-size:17px}
+.scrim{position:fixed;inset:0;z-index:80;background:#07111d88;display:flex;align-items:center;justify-content:center}.small-dialog{width:440px;max-width:calc(100vw - 32px);padding:22px;box-sizing:border-box;max-height:calc(100vh - 48px);overflow:auto}.small-dialog h2{font-size:17px;margin:0 0 12px}.small-dialog p{font-size:12px;line-height:1.9;color:#94a3b8}.small-dialog label{display:flex;flex-direction:column;gap:8px;font-size:11px;color:#94a3b8;margin:14px 0}.small-dialog input{padding:8px;border:1px solid #475569;background:#1b3443;border-radius:5px;color:#edf6fb}.dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}.warning{color:#e1b17f!important}.small-dialog.original{width:850px}.original pre{font-size:10px;color:#94a3b8;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;background:#0c1b25;padding:12px;border-radius:5px}
+@media(max-width:1100px){.capability-note{display:none}.composer{--objects-width:220px;--inspector-width:280px}}
+@media(max-width:900px){.composer{--header-height:108px;--operations-height:70px;--objects-width:200px;--inspector-width:250px}.bar{flex-wrap:wrap;gap:5px 12px;padding:8px 12px}.scene-name{min-width:0}.scene-name>input{font-size:14px}.bar nav{width:100%;justify-content:flex-end;gap:6px}.bar nav>button{font-size:11px}.operations{flex-wrap:wrap;align-content:center;gap:4px;padding:5px 8px}.operations button{font-size:10px;padding:6px}.separator{margin:0 2px}.status small,.event-timeline header small{display:none}.readonly-note{max-width:180px}}
+@media(max-width:650px){.composer{--objects-width:175px;--inspector-width:225px}.objects{padding:9px}.objects-head>span{display:none}.event-timeline{padding:0 9px}.event-timeline>header{gap:8px}.event-timeline header span{font-size:9px}.bar nav>button{padding:7px 8px}.tools-menu{right:-35px}.readonly-note{max-width:150px}}
 </style>

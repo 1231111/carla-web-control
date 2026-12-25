@@ -78,6 +78,8 @@ def _document(request: ExportInput):
         item = exc.errors(include_input=False, include_url=False)[0]
         path = "document." + ".".join(map(str, item["loc"]))
         raise ExportError("invalid_document", "制作文档字段无效：" + item["type"], path) from exc
+    if any(actor.kind == "road-marking" for actor in doc.actors):
+        raise ExportError("road_marking_semantics_not_mapped", "路面标线尚无保真 XOSC 映射，禁止导出为障碍物或静默丢弃", "document.actors")
     if doc.script is not None:
         raise ExportError("script_semantics_not_mapped", "剧本事件、停止线和判定未映射本标准执行器，禁止静默丢弃", "document.script")
     ids = {actor.id for actor in doc.actors}

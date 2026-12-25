@@ -56,6 +56,17 @@ function doc(id = 'fixture-asset', version = 1): any {
     physics: [], license: { name: '仅用于契约夹具', reference: 'fixture/LICENSE' }, source: { fileName: 'fixture.glb', sha256: digest, origin: 'offline-contract-fixture' } }
 }
 function record(id = 'fixture-asset', version = 1, extra = {}) { return { ...validateAssetDocument(doc(id, version)), available: true, status: 'active', versionNumbers: Array.from({ length: version }, (_, i) => i + 1), ...extra } }
+it('preserves an independently typed non-colliding road marking instead of an obstacle', () => {
+  const marking = doc('fixture-crosswalk'); marking.kind = 'road-marking'; marking.blueprintId = null; marking.collision.shape = 'none'
+  const checked = validateAssetDocument(marking)
+  expect(checked.kind).toBe('road-marking'); expect(checked.collision.shape).toBe('none')
+  expect(checked.source.sha256).toBe(digest)
+  for (const kind of ['obstacle', 'traffic-light', 'pedestrian', 'cyclist']) {
+    expect(() => validateAssetDocument({ ...marking, kind })).toThrow('仅路面标线')
+  }
+  expect(() => validateAssetDocument({ ...marking, collision: { ...marking.collision, shape: 'box' } })).toThrow('明确声明无碰撞体')
+  expect(() => validateAssetDocument({ ...marking, collision: { ...marking.collision, meshSha256: 'a'.repeat(64) } })).toThrow('其他形状不能填网格摘要')
+})
 function standardVehicle() {
   const vehicle = doc(); vehicle.kind = 'vehicle'; vehicle.blueprintId = 'vehicle.tesla.model3'
   vehicle.physics = ['wheelWidthM','corneringStiffness','springRate','suspensionDampingRatio'].map(key => ({ key, value: null, unit: 'fixture', source: 'fixture', effect: 'unavailable', reason: '未接入' }))

@@ -29,6 +29,9 @@ GRANT_TTL = 60
 SESSION_PREFIX = "awhil:auth:session:"
 GRANT_PREFIX = "awhil:auth:sso:"
 TOKEN = re.compile(r"[A-Za-z0-9_-]{43,128}")
+# Explicit user passwords follow the existing run-access policy. Generated
+# session tokens and SSO grants retain the independent long-token rule above.
+CREDENTIAL = re.compile(r"[A-Za-z0-9_-]{1,128}")
 USER = re.compile(r"[A-Za-z0-9_.@-]{1,128}")
 CLIENTS = {"scene-editor"}
 CONTRACT = "aw-hil.platform-session/1"
@@ -379,7 +382,7 @@ def create_auth_router(users: Callable[[], dict[str, dict]], authority: AuthSess
             origin = _origin(request)
             body = await _read_body(request, {"userId", "credential"})
             if (not isinstance(body["userId"], str) or not USER.fullmatch(body["userId"])
-                    or not isinstance(body["credential"], str) or not TOKEN.fullmatch(body["credential"])):
+                    or not isinstance(body["credential"], str) or not CREDENTIAL.fullmatch(body["credential"])):
                 raise SessionFailure(400, "request-invalid", "请输入有效的用户编号和管理员签发的运行凭据")
             sessions = service()
             sessions.check_login_rate(request.client.host if request.client else "unknown")
@@ -474,7 +477,7 @@ def create_auth_router(users: Callable[[], dict[str, dict]], authority: AuthSess
         try:
             body = await _read_body(request, {"userId", "credential", "client"})
             if (not isinstance(body["userId"], str) or not USER.fullmatch(body["userId"])
-                    or not isinstance(body["credential"], str) or not TOKEN.fullmatch(body["credential"])
+                    or not isinstance(body["credential"], str) or not CREDENTIAL.fullmatch(body["credential"])
                     or body["client"] not in CLIENTS):
                 raise SessionFailure(400, "request-invalid", "登录请求字段无效")
             sessions = service()

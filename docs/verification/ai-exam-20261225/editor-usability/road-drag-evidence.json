@@ -1,0 +1,40 @@
+{
+  "requirement": "B1139 / tender 2.4",
+  "dimensionDrag": {
+    "beforeM": 120,
+    "afterM": 135.83,
+    "pointerDragCssPixels": {
+      "from": [
+        1060,
+        539
+      ],
+      "to": [
+        1130,
+        565
+      ]
+    },
+    "oldPreviewSaveDisabledObserved": true,
+    "generationValidated": true,
+    "sourceFileReadback": {
+      "sha256": "3dd7e9d24ce36aa3915b4c9d4682232b90686791592f885ef469292ab858075d",
+      "name": "road-3dd7e9d24ce36aa3915b4c9d4682232b90686791592f885ef469292ab858075d.xodr",
+      "bytes": 2104,
+      "source": "platform-api"
+    },
+    "engineVerified": false
+  },
+  "savedRoadLibraryDrop": {
+    "observedInBrowser": true,
+    "pointerDragCssPixels": { "from": [111, 462], "to": [603, 377] },
+    "authorityReadback": true,
+    "boundSha256": "3dd7e9d24ce36aa3915b4c9d4682232b90686791592f885ef469292ab858075d",
+    "renderedLengthM": 135.83,
+    "singleUndoRemovesBinding": true,
+    "redoRestoresBinding": true,
+    "preservesOriginalEnuCoordinates": true,
+    "wholeNetworkTranslationOrSplicing": false,
+    "savedAsScene": false,
+    "reasonNotSavedAsScene": "Scratch scene had no ego; existing save validation retained."
+  },
+  "businessChanges": "One new real road source file; no existing history changed; no engine Run or native actors created. Scratch editor objects were undone."
+}

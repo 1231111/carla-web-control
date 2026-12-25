@@ -36,6 +36,7 @@ function cancel() { viewport?.cancel() }
 function focus(ids: readonly string[] = props.selectedIds) { viewport?.focus(ids) }
 function fit() { viewport?.fit() }
 function diagnostics() { return viewport?.diagnostics() }
+function dropPoint(clientX: number, clientY: number) { return props.readonly ? null : viewport?.dropPoint(clientX, clientY) ?? null }
 function report(message: string) { failure.value = message; emit('error', message) }
 function choose(tool: ViewMode) {
   mode.value = tool
@@ -71,7 +72,7 @@ onMounted(() => {
   }
 })
 onBeforeUnmount(() => { viewport?.dispose(); viewport = undefined })
-defineExpose({ focus, fit, diagnostics, cancel })
+defineExpose({ focus, fit, diagnostics, dropPoint, cancel })
 </script>
 
 <template>

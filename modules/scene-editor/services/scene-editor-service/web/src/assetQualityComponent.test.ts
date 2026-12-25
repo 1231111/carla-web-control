@@ -72,6 +72,21 @@ beforeEach(() => {
 afterEach(() => { apps.splice(0).forEach(app => app.unmount()); vi.unstubAllGlobals() })
 
 describe('人工质量审核实际组件交互', () => {
+  it('已有模型登记表为路面标线提供独立无碰撞选项，普通资产保留原形状', async () => {
+    const view = mount(AssetLibrary); await settle(); await click(view.root, '登记已有模型资料')
+    const selects = () => all(view.root, 'select')
+    const category = selects().find(row => row.props.onChange && row.children.some(child => child.type === 'option' && child.props.value === 'road-marking'))!
+    expect(category).toBeTruthy()
+    category.props['onUpdate:modelValue']('road-marking'); category.props.onChange(); await settle()
+    const shape = selects().find(row => row.children.some(child => child.type === 'option' && child.props.value === 'none'))!
+    expect(shape.options[(shape as Node & { selectedIndex: number }).selectedIndex].props.value).toBe('none')
+    expect(shape.children.filter(row => row.type === 'option' && row.props.value)).toHaveLength(1)
+    expect(text(view.root)).toContain('路面标线（含斑马线）')
+    category.props['onUpdate:modelValue']('obstacle'); category.props.onChange(); await settle()
+    expect(selects().some(row => row.children.some(child => child.type === 'option' && child.props.value === 'none'))).toBe(false)
+    expect(selects().some(row => row.options[(row as Node & { selectedIndex: number }).selectedIndex]?.props.value === 'box')).toBe(true)
+    expect(calls.bytes).not.toHaveBeenCalled()
+  })
   it('未逐项填写或未确认人工核对时不读取原件、不POST，也不产生默认审批', async () => {
     const row = asset(), { fetch } = transport(row), view = mount(AssetQualityReview, { asset: row })
     expect(all(view.root, 'select').filter(n => n.props['aria-label']?.endsWith('审核')).every(n => n.value === undefined)).toBe(true)

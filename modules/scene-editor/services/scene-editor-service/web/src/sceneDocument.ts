@@ -220,7 +220,7 @@ export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
     catch (error) { throw new SceneValidationError([{ field: field + '.dynamicsProfile', message: error instanceof Error ? error.message : '动力学档案无效' }]) }
   }
   const actor: SceneActor = { id: identifier(v.id, field + '.id'), role: choice(v.role, ['ego', 'traffic', 'static'], field + '.role'),
-    kind: choice(v.kind, ['vehicle', 'pedestrian', 'cyclist', 'traffic-light', 'obstacle'], field + '.kind'), name: text(v.name, field + '.name'),
+    kind: choice(v.kind, ['vehicle', 'pedestrian', 'cyclist', 'traffic-light', 'obstacle', 'road-marking'], field + '.kind'), name: text(v.name, field + '.name'),
     assetId: identifier(v.assetId, field + '.assetId'), assetVersion: number(v.assetVersion, field + '.assetVersion', 1, 2 ** 31 - 1),
     ...(v.blueprintId == null ? {} : { blueprintId: identifier(v.blueprintId, field + '.blueprintId') }),
     ...(dynamicsProfile === undefined ? {} : { dynamicsProfile }),
@@ -231,7 +231,7 @@ export function normalizeActor(value: unknown, field = 'actor'): SceneActor {
   check(actor.id !== 'scene' && !actor.id.startsWith('route:'), field + '.id', '对象编号占用平台保留名称')
   check(actor.role !== 'ego' || actor.kind === 'vehicle', field + '.role', '主车必须使用车辆资产')
   check(actor.dynamicsProfile === undefined || actor.kind === 'vehicle', field + '.dynamicsProfile', '只有车辆可绑定动力学档案')
-  check((actor.role === 'static') === ['traffic-light', 'obstacle'].includes(actor.kind), field + '.role', '静态角色仅用于交通灯或障碍物')
+  check((actor.role === 'static') === ['traffic-light', 'obstacle', 'road-marking'].includes(actor.kind), field + '.role', '静态角色仅用于交通灯、障碍物或路面标线')
   check(actor.role !== 'static' || !actor.speedMps && !actor.route.length && !actor.behaviors.length, field, '静态对象不能设置速度、路线或驾驶动作')
   check(actor.route.length !== 1 && !actor.route.some((point, i) => i > 0 && sameSceneValue(point, actor.route[i - 1])), field + '.route', '路线至少两个点且相邻点不能重复')
   const limit = actor.kind === 'pedestrian' ? 3 : actor.kind === 'cyclist' ? 10 : 60

@@ -190,7 +190,7 @@ describe('编排页发布与导出事务', () => {
   async function composer() {
     let state!: ComposerState
     calls.prepare.mockImplementationOnce(async (value: ComposerState) => { state = value; return null })
-    const view = mount(SceneComposer); await settle(); saved(state); await settle(); await click(view.root, '文件与工具')
+    const view = mount(SceneComposer); await settle(); saved(state); await settle(); await click(view.root, '文件')
     return { ...view, state }
   }
   it('已保存草稿显式确认后发布，经原发布client并可手动选择返回版本导出', async () => {
