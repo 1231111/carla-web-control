@@ -1,2 +1,0 @@
-ESMINI_BIN=C:\Users\abc\.codex\scene-authoring-program\tools\esmini-3.13.0-pinned\bin\esmini.exe
-安装完成不代表工具ready，服务仍须实际版本探针和逐场景产物复验。

@@ -70,7 +70,9 @@ vi.mock('three/addons/loaders/GLTFLoader.js', () => ({
 }))
 
 // vi.mock 工厂被提升：api mock 与 viewports.test.ts / simulation.test.ts 同构。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -83,7 +85,9 @@ vi.mock('../../../api', () => ({
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 // jsdom canvas 无 2d 上下文：道路/建筑/斑马线纹理绘制需要，打一个吸收式桩。
 const ctx2dStub = new Proxy(

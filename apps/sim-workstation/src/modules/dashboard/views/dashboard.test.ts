@@ -6,13 +6,17 @@ import ElementPlus from 'element-plus'
 import Dashboard from './DashboardView.vue'
 vi.mock('./BenchViewport.vue', () => ({ default: { props: ['sensors'], template: '<div><slot name="hud" /><slot /><div v-if="sensors" data-testid="bench-sensors" /></div>' } }))
 import { useAppStore } from '../../../app/stores/app'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeProject, fakeScenario, fakeAlgorithm, fakeTestTask, fakeEngineStatus } from '../../../test-helpers'
 const live = vi.hoisted(() => ({ status: null as any, lastError: '', sensorFeed: null, statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), refresh: vi.fn(async () => {}) }))
 vi.mock('../../live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => live }))
-vi.mock('../../../api', () => ({ api: {
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: {
   listProjects: vi.fn(), listScenarios: vi.fn(), listAlgorithms: vi.fn(), listTestTasks: vi.fn(), getEngineStatus: vi.fn(),
-} }))
+} }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 async function show() {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/:path(.*)*', component: { template: '<div />' } }] })
   await router.push('/')

@@ -1,5 +1,7 @@
 import { ref } from 'vue'
-import { api, type EngineStatus, type RunRecord, type RunState, type ScenarioSummary } from '../../../api'
+import { api } from '../api/index'
+import { type EngineStatus, type RunRecord, type RunState } from '../../simulation/contracts/index'
+import { type ScenarioSummary } from '../../scenarios/contracts/index'
 import { getPrecisionReport, type PrecisionReport } from '../services/precision'
 import { singleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 

@@ -23,7 +23,7 @@ import {
   resultLabel, ruleText, verdictLabel, verdictStatus,
 } from '../stores/evaluation'
 import { useDataCenterStore } from '../../data-center/stores/dataCenter'
-import type { ExportFormat } from '../../../api'
+import type { ExportFormat } from '../../data-center/contracts/index'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
 
 const props = defineProps<{ section?: 'results' | 'metrics' | 'rules'; reportMode?: boolean }>()

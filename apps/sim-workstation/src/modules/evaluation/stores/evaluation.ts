@@ -5,12 +5,9 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import type { StatusKind } from '../../../shared/components'
-import type {
-  Evaluation, EvaluationRule, EvaluationVerdict, MetricDefinition,
-  MetricResult, TaskEvaluationSummary,
-} from '../../../api'
+import type { Evaluation, EvaluationRule, EvaluationVerdict, MetricDefinition, MetricResult, TaskEvaluationSummary } from '../contracts/index'
 
 export function verdictLabel(verdict: string): string {
   const labels: Record<string, string> = {

@@ -3,11 +3,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useResourceLibraryStore, resourceCapabilitySummary, resourceTypeLabel } from './resourceLibrary'
 import { fakeManagedResource, fakeResourceDetail } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     listResources: vi.fn(),
     getResource: vi.fn(),
@@ -19,7 +21,9 @@ vi.mock('../../../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('resourceCapabilitySummary', () => {
   it('vehicle：模型名/尺寸/真实模型；bus 明确标程序化模型，无真实 GLB', () => {

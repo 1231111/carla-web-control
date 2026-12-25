@@ -18,8 +18,12 @@ import {
   useTasksStore, canCancelTask, canRetryTask, canSubmitTask, planStatusLabel,
   runResultLabel, taskStatusLabel, executionTargetLabel,
 } from '../stores/tasks'
-import { api } from '../../../api'
-import type { Algorithm, ManagedResource, Project, ScenarioSummary, TestPlan, TaskExecutionConfig, ExecutionTarget } from '../../../api'
+import { api } from '../api/index'
+import type { Algorithm } from '../../algorithms/contracts/index'
+import type { ManagedResource } from '../../resource-library/contracts/index'
+import type { Project } from '../../projects/contracts/index'
+import type { ScenarioSummary } from '../../scenarios/contracts/index'
+import type { TestPlan, TaskExecutionConfig, ExecutionTarget } from '../contracts/index'
 import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
 import {
   dynamicsBindingForVehicle, fleetDynamicsBindings, singleDynamicsBinding,

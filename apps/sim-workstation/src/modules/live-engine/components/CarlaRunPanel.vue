@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
-import { api, type Algorithm, type AlgorithmArchiveMode, type GatewayRunAction, type ManagedResource, type NativeScenarioCapture, type RunRecord } from '../../../api'
+import { api } from '../api/index'
+import { type Algorithm } from '../../algorithms/contracts/index'
+import { type AlgorithmArchiveMode, type RunRecord } from '../../simulation/contracts/index'
+import { type GatewayRunAction } from '../contracts/index'
+import { type ManagedResource } from '../../resource-library/contracts/index'
+import { type NativeScenarioCapture } from '../../scenarios/contracts/index'
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import type { LiveObject } from '../models/merge'
 import { algorithmLoopTiming } from '../models/algorithmLoopTiming'

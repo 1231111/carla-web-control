@@ -1,5 +1,5 @@
 import { validateSnapshot } from '../../simulation/models/scene'
-import type { NativeScenarioCapture, ScenarioDetail, StandardSceneFile } from '../../../api'
+import type { NativeScenarioCapture, ScenarioDetail, StandardSceneFile } from '../../scenarios/contracts/index'
 
 export const NATIVE_SCENE = 'carla-native-bind-existing/1.0'
 const MAX_BYTES = 16 * 1024 * 1024

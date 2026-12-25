@@ -1,15 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fetchEngineGateway } from '../services/engineGateway'
 import CarlaRunPanel from './CarlaRunPanel.vue'
 import CarlaReplayViewer from './CarlaReplayViewer.vue'
 import { nativeDynamicsSettings } from '../../resource-library/nativeMass'
 
-vi.mock('../../../api', () => ({ api: { getReplay: vi.fn(), nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: { getReplay: vi.fn(), nativeCapture: vi.fn(), createGatewayRun: vi.fn(), initializeGatewayRun: vi.fn(),
   reconcileGatewayRun: vi.fn(), advanceGatewayRun: vi.fn(), releaseGatewayRun: vi.fn(), gatewayRunAction: vi.fn(),
   runBaselineLoop: vi.fn(), runSensorAlgorithmLoop: vi.fn(), getGatewayRun: vi.fn(), getGatewayEngineStatus: vi.fn(),
-  listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn(), listResources: vi.fn() } }))
+  listRunAlgorithms: vi.fn(), registerCarlaPidBaseline: vi.fn(), listResources: vi.fn() } }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 vi.mock('../services/engineGateway', async original => ({ ...await original<any>(), fetchEngineGateway: vi.fn() }))
 const source = { worldId: '13359419336507122940', egoId: 34, cameraId: 42 }
 const observation = () => ({ status: 'available', checkedAt: 100, roundTripMs: 2, executionReady: false,

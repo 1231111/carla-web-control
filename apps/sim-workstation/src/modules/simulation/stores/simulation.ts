@@ -7,8 +7,8 @@
  */
 import { computed, ref, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
-import type { RunState, EngineStatus, RunRecord, RunStateName, SimEvent } from '../../../api'
+import { api } from '../api/index'
+import type { RunState, EngineStatus, RunRecord, RunStateName, SimEvent } from '../contracts/index'
 import type { ParticipantEntity } from '../models/scene'
 import { ENVIRONMENT_DRAFT_DEFAULTS } from '../models/scene'
 import type { EnvironmentDraft } from '../models/scene'

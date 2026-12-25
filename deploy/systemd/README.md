@@ -6,7 +6,7 @@ reboot stopped the manually started backend and frontend. This makes both
 services start on boot and restart if they crash.
 
 - `aw-hil-platform-api.service` — FastAPI backend on :8000, runs
-  `services/platform-api/run.sh` (uvicorn, CARLA gateway client).
+  `modules/platform/services/platform-api/run.sh` (uvicorn, CARLA gateway client).
 - `aw-hil-sim-workstation.service` runs Vite preview on port 4173 after
   the platform starts. [vite.platform.config.ts](../../apps/sim-workstation/vite.platform.config.ts)
   forwards `/api`, `/engine-api` and `/engine-ws` to the platform through

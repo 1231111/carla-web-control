@@ -2107,3 +2107,39 @@ master基线a816e2f后完成可选版本化剧本、事件/停止线/判定、�
 
 实际UE第一轮初始化超时；第二轮执行完四个内置原生蓝图/组件/车轮及共享行人骨架目录检查，但因VC++运行库过旧退出1。已用引擎自带有效微软签名安装器升级14.50.35719（报告需重启，未重启）。真实源车准备FBX/四轮/蒙皮复读和云机摘要一致；隔离插件中的真实UE车导入进行中。UE新资产导入读回、Cook、目标1.0挂载、车/人/灯Actor、两个正式Run、评价归档回放和独立部署均未验收，productionAccepted=false。见[阶段4实时证据报告](verification/production-chain-20261224/stage4-content-build-progress.md)。
 
+
+
+## 2026-12-24 · V1.2.79 模块自包含重构
+
+按用户“每个模块自己包含 API、业务代码、契约、测试和部署入口”授权完成源码归属：43份模块清单（16后端/8服务/19前端），前端123请求/94DTO回归模块，后端67实现/67测试及126路由/35请求契约按模块收拢。旧app导入71/71同对象兼容；默认数据路径保持。模块通过公开API/契约协作，宿主只装配；模块部署复用既有进程边界，未新增服务或迁移现场数据。
+
+前端978+2项、类型及隔离构建通过；后端最终定向153项/128子断言，公开API/装配/算法26项/4子断言通过；服务89项及追加14项通过、1既有条件skip；最终发布/模块边界21项/671子断言通过。Compose配置通过，未构建/启动镜像、未切换现场服务。测试组存在交叉，不相加计独立总数。
+
+公共宿主改动触及全部引用，执行过关联全量：832通过/173失败/24 HTTP setup错误。158个唯一非HTTP失败的原入口对照157复现；另1契约时序问题与HTTP共享目录锁均在最终定向关闭。既有失败没有改判据，平台全量门禁仍未过；按纪律报告后停止。CARLA/内容包/正式Run/生产验收不由本次放行。详见[报告与文件/验证映射](technical-design/module-ownership/report.md)。
+
+
+## 2026-12-24 · V1.2.80 一级模块收拢与独立数据存储
+
+按用户纠正，根modules由17平级目录收为platform、simulation、data_storage、algorithm_center、scene-editor及_shared。13个小业务真实移入所属一级包；platform内部9个管理子模块，simulation内部实时引擎/工作站桥接，data_storage内部数据中心/回放。数据存储部署入口显式选择原ingest/replay/replicate/archive或platform-api角色，保留独立服务边界。导入、旧app委托、嵌套测试/部署入口、发行清单、合同发布和递归边界检查同步更新。
+
+最终HTTP43/21子断言、公开API与装配26/4子断言、发布与边界15/689子断言通过；71别名同对象、6默认数据/工具路径保留，155路径及完整OpenAPI与原入口完全一致。存储模块ingest/archive新入口实际打包通过。未改前端，不重复其构建；未重跑原失败全量，未切换现场或迁移数据。完整范围和证据见[收拢报告](technical-design/module-ownership/consolidation.md)。
+
+
+## 2026-12-24 · V1.2.81 按独立部署进程整理源码
+
+用户最新要求以实际独立部署进程作为工程边界。9个后端服务及apps工作站由services/processes.json登记；platform-api自身modules承载8000进程内平台/编排/本地数据与算法登记，scene-editor-service承载完整8010编辑器，simulation-service保持8001世界写者。根modules不再拥有业务源码，只保留本机数据/环境/工具兼容位置。平台71别名/43HTTP/155 OpenAPI/平台包及场景服务边界/128 Web测试证据通过；2个场景旧失败在原源码中复现，未改断言。未启动现场服务或迁移数据。详见[进程归属报告](technical-design/module-ownership/process-ownership.md)。
+
+## 2026-12-24 · V1.2.82 功能模块包含完整服务工程
+
+按用户明确纠正，将根services下完整独立服务包实际迁入所属功能模块：platform/platform-api、simulation/simulation-service、algorithm_center/algorithm-service、cloud_control/cloud-control-service、data_storage四个存储服务、scene-editor/scene-editor-service，统一为`modules/<功能>/services/<服务>/`。九个后端服务与独立工作站登记于`modules/processes.json`；各模块和服务保有API、业务、契约、测试与部署入口，原services只留机器状态。平台迁移569文件、场景迁移1019文件；一级功能清单和检查/打包入口、Windows启动、Docker、发行清单、契约发布与测试引用同步。当前51份模块清单的五类归属路径全部存在。
+
+平台公开API30/13子断言、HTTP43/21子断言、71同对象别名通过，155路径及完整OpenAPI不变；1934个运行数据文件同路径/同SHA-256，六类持久目录保持。六个功能模块检查、八角色实际打包、发布/边界23项及691子断言、Windows72/39子断言通过。运行时七工程编译、112项后端定向及主工作站路径引用修补5项通过（该组117项），不重复无关前端全量或构建。场景边界30/22子断言、Web88、类型/构建、契约发布、源码/双Compose检查和source/runtime仓库外双包入口通过。场景集成24通过/1既有机器路径失败；API29通过/7条件跳过/7既有认证断言失败，原HEAD代码已于仓库外复现，未改判据。各组交叉，不累计总数。
+
+本轮未迁现场数据、凭据或环境，未启动/切换现场服务或CARLA。前轮平台全量失败、场景基线失败和CARLA/内容包/正式Run生产门禁保留，productionAccepted=false。§78.34及其目录描述作为历史记录，由§78.35纠正；当前工程路径以[本轮报告](technical-design/module-ownership/module-contained-services.md)、[模块清单](technical-design/module-ownership/module-inventory.json)与[进程登记](../modules/processes.json)为准。
+
+
+## 2026-12-24 · V1.2.83 平台与仿真持久数据归入模块
+
+用户追加指出platform-api和simulation-service残留数据也应归对应modules。平台data1275文件、app/data654文件和仿真data1文件已实际迁至模块内服务，同一迁移前快照共1930文件逐一校验路径/大小/SHA-256一致；无写进程及8000/8001/8010监听，无数据内容改写。默认目录、Windows启动/恢复/版本检查统一模块内，显式覆盖及平铺发行自身data保持；根services已移除，剩余生成缓存可恢复地归档到忽略的.local-cache。
+
+平台20项/10子断言及71同对象别名、仿真与Windows62项、7服务检查/5入口解析、8角色包仓库外导入和边界15项/674子断言通过；最终模块/离线清单/端口/单写者及1930文件再验通过。未启动现场或CARLA，原生产与既有失败门禁保持。详见[本轮报告](technical-design/module-ownership/module-state-migration.md)。

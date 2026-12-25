@@ -3,15 +3,19 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useMonitoringStore, gpuLabel } from './monitoring'
 import { fakeMonitoring } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: { getMonitoring: vi.fn() },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('gpuLabel', () => {
   it('GPU 不可用时明确显示本机无 GPU（nvidia-smi 不可用），不编造数值', () => {

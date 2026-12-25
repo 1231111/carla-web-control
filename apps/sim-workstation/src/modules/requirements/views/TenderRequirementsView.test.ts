@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import ElementPlus from 'element-plus'
 import TenderRequirementsView from './TenderRequirementsView.vue'
 import { TENDER_SOURCE } from '../models/catalog'

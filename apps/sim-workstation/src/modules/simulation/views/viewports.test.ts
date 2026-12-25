@@ -7,7 +7,9 @@ import DriverViewport from './DriverViewport.vue'
 import LidarViewport from './LidarViewport.vue'
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -20,7 +22,9 @@ vi.mock('../../../api', () => ({
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('DriverViewport / LidarViewport（无 WebGL 环境）', () => {
   it('WebGL 不可用时构造抛错被接住、写 webglError，组件不崩、控制条仍在', () => {

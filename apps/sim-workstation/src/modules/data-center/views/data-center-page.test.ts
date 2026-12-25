@@ -3,7 +3,7 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import {
   fakeArchiveRecord, fakeCatalogEntry, fakeDataCenterOverview, fakeExportJob, fakeLineage,
 } from '../../../test-helpers'
@@ -11,13 +11,17 @@ import { AwInput } from '../../../shared/components'
 import { useDataCenterStore } from '../stores/dataCenter'
 import DataCenterView from './DataCenterView.vue'
 
-vi.mock('../../../api', () => ({ api: {
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: {
   getDataCenterOverview: vi.fn(), listCatalog: vi.fn(), getLineage: vi.fn(),
   listArchivePolicies: vi.fn(), createArchivePolicy: vi.fn(), deleteArchivePolicy: vi.fn(),
   listArchives: vi.fn(), archiveRun: vi.fn(), deleteArchive: vi.fn(),
   listExports: vi.fn(), createExport: vi.fn(), downloadExport: vi.fn(), deleteExport: vi.fn(),
   cleanupDataCenter: vi.fn(),
-} }))
+} }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 beforeEach(() => {
   vi.clearAllMocks()

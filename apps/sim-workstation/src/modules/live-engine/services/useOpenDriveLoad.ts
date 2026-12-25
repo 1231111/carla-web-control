@@ -1,5 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, type Ref } from 'vue'
-import { api, ApiResponseError, type OpenDriveLoadReceipt, type StandardSceneFile } from '../../../api'
+import { api } from '../api/index'
+import { ApiResponseError } from '../../../shared/http/index'
+import { type OpenDriveLoadReceipt, type StandardSceneFile } from '../../scenarios/contracts/index'
 import { confirmDialog } from '../../../shared/components'
 import { fetchEngineGateway } from './engineGateway'
 

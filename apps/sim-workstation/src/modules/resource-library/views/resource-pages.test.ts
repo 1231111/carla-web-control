@@ -3,16 +3,20 @@ import { createPinia, setActivePinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeManagedResource, fakeResourceDetail } from '../../../test-helpers'
 import { AwDialog, AwInput, AwSelect, AwTable } from '../../../shared/components'
 import { useResourceLibraryStore } from '../stores/resourceLibrary'
 import ResourceLibraryView from './ResourceLibraryView.vue'
 
-vi.mock('../../../api', () => ({ api: {
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: {
   listResources: vi.fn(), getResource: vi.fn(), createResource: vi.fn(),
   updateResource: vi.fn(), deleteResource: vi.fn(), exportResource: vi.fn(), importResource: vi.fn(),
-} }))
+} }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 const vehicle = fakeManagedResource({ id: 'vehicle-a', name: '车辆A' })
 const sensor = fakeManagedResource({ id: 'sensor-b', name: '传感器B', type: 'sensor', config: { sensorType: 'camera' } })

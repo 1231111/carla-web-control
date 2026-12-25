@@ -6,12 +6,9 @@
  */
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { checkPreflight, type FleetSnapshot } from '../../cloud-control/models/fleet'
-import type {
-  TestPlan, TestPlanCreateInput, TestPlanUpdateInput,
-  TestTask, TestTaskCreateInput, TestTaskRunEntry, TestTaskStatus, TestTaskUpdateInput, ExecutionPreflight,
-} from '../../../api'
+import type { TestPlan, TestPlanCreateInput, TestPlanUpdateInput, TestTask, TestTaskCreateInput, TestTaskRunEntry, TestTaskStatus, TestTaskUpdateInput, ExecutionPreflight } from '../contracts/index'
 
 export const TASK_TERMINAL_STATUSES: readonly TestTaskStatus[] = ['completed', 'failed', 'cancelled', 'incomplete']
 

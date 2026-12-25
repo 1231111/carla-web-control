@@ -1,4 +1,4 @@
 # Local Windows launcher: simulation gateway runs in-process with the I1
 # perception worker, so it needs onnxruntime beyond the S1 service deps.
--r ../../services/simulation-service/requirements.txt
+-r ../../modules/simulation/services/simulation-service/requirements.txt
 onnxruntime==1.23.2

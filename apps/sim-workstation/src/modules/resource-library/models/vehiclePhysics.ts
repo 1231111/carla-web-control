@@ -1,4 +1,4 @@
-import type { ManagedResource } from '../../../api'
+import type { ManagedResource } from '../contracts/index'
 
 type Fields = Record<string, unknown>
 const positions = ['FL', 'FR', 'RL', 'RR'] as const

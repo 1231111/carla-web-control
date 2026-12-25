@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import {
   useDataCenterStore, bytesText, categoryLabel, completenessLabel,
   completenessStatus, exportStatus, exportStatusLabel, formatLabel,
@@ -15,7 +15,9 @@ import {
   fakeCleanupResult, fakeDataCenterOverview, fakeExportJob, fakeLineage,
 } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getDataCenterOverview: vi.fn(),
     listCatalog: vi.fn(),
@@ -34,7 +36,9 @@ vi.mock('../../../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 const mockedApi = vi.mocked(api)
 

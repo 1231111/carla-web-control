@@ -2,7 +2,8 @@
 import { mount, flushPromises } from '@vue/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import BrakeTrial from './BrakeTrial.vue'
-import { api, type EngineStatus, type RunRecord } from '../../../api'
+import { api } from '../api/index'
+import { type EngineStatus, type RunRecord } from '../../simulation/contracts/index'
 
 vi.mock('vue-router', () => ({ useRoute: () => ({ query: {} }) }))
 

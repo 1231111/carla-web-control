@@ -63,6 +63,10 @@ CARLA 负责场景、道路、交通、传感器和仿真运行；Project Chrono
 - 管理模块（P02/P16）：projects、scenarios、vehicles、sensors、algorithms、tasks、evaluation、data-center、reports、resources、system（按总规格 §3）。
 此划分细化了总规格 §3 的建议目录（总规格把视口/场景/运行时放在 `modules/workstation/` 内；用户决定仿真独立成模块，与工作站外壳平级）。模块拆分在 P03/P04 落地，不得擅自重构已验收模块。
 
+### 模块自包含（用户本轮授权，2026-12-24）
+
+按用户明确纠正，独立服务包也必须实际移入所属功能模块。源码根为 `modules/<功能>/services/<service>/`：platform含platform-api；simulation含simulation-service；algorithm_center含algorithm-service；cloud_control含cloud-control-service；data_storage含采集/回放/复制/归档四服务；scene-editor含scene-editor-service。各模块及内部服务含API、业务、契约、测试和独立部署入口；模块清单不得是空壳或复制第二份实现。独立部署边界保持，登记在 `modules/processes.json`。用户追加要求平台和仿真持久数据也实际迁至模块内服务，默认路径及启动器不得回退根 `services/`；迁移前确认无写进程，逐文件核对摘要。前端保持 `apps/sim-workstation/`，凭据、外部工具、场景模块自身环境不扩移，不切现场；原权限、API、状态机和生产门禁保持。总规格V1.2.83 §78.36补全数据归属，§78.35纠正§78.34目录解释，该最新用户授权无需重复确认。
+
 ## 5. 真实性分级（总规格 §1）
 
 真实功能、演示模拟功能、未接入功能、待验证能力。

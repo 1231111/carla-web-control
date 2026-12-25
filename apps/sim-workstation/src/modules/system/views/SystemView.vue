@@ -8,7 +8,7 @@ import {
   confirmDialog, toast,
 } from '../../../shared/components'
 import { useSystemStore, userRoleLabel } from '../stores/system'
-import type { UserRole } from '../../../api'
+import type { UserRole } from '../contracts/index'
 import type { TableColumnItem } from '../../../shared/components'
 
 const store = useSystemStore()

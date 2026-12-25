@@ -11,10 +11,14 @@ import Dashboard from './DashboardView.vue'
 vi.mock('../../live-engine/services/liveEngine', async original => ({ ...await original<any>(),
   liveEngineApi: { createEgoIfEmpty: vi.fn(), manualControl: vi.fn(), setAutopilot: vi.fn() },
 }))
-vi.mock('../../../api', () => ({ api: {
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: {
   listProjects: async () => ({ projects: [] }), listScenarios: async () => ({ scenarios: [] }),
   listAlgorithms: async () => ({ algorithms: [] }), listTestTasks: async () => ({ testTasks: [] }),
-} }))
+} }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 const world = '18446744073709551615'
 const empty = () => ({ connected: true, connected_at: 2, connection_health: { world_id: world },

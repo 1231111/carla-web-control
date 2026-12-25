@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { webcrypto } from 'node:crypto'
-import { api, ApiResponseError } from '../../../api'
+import { api } from '../api/index'
+import { ApiResponseError } from '../../../shared/http/index'
 import { brakingAlgorithmInput, brakingContract, defaultBraking, parsePidBaselineParameters } from '../models/pidBraking'
 import BrakeAlgorithmPanel from './BrakeAlgorithmPanel.vue'
 import { makeBrakeTrialInput, runBrakeWasm } from '../services/brakeWasm'
 
-vi.mock('../../../api', async original => ({ ...await original<any>(), api: { listRunAlgorithms: vi.fn(), getAlgorithm: vi.fn(), createAlgorithm: vi.fn(), updateAlgorithm: vi.fn() } }))
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (async original => ({ ...await original<any>(), api: { listRunAlgorithms: vi.fn(), getAlgorithm: vi.fn(), createAlgorithm: vi.fn(), updateAlgorithm: vi.fn() } }))((async <T = unknown>() => ({ ...transport, api: transport.composeModuleApi() }) as T))
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 vi.mock('../services/brakeWasm', () => ({ makeBrakeTrialInput: vi.fn(() => ({ schemaVersion: 'aw-hil.braking/1.0', requestId: 'example' })), runBrakeWasm: vi.fn() }))
 const params = () => ({ runtime: 'carla-pid-baseline/v1' as const, targetSpeedKmh: 5, lookaheadM: 4, maxSteps: 40, braking: defaultBraking() })
 const algorithm = (version = 1) => ({ id: 'braking', version, name: '制动基准', type: 'control', protocol: 'none', params: params() })

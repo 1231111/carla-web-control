@@ -495,3 +495,33 @@
 - **A280 — 构建与原生派生门禁补强（2026-12-24）。** 官方1.0内容包只接受目标版本1.0/Win64与原生1.0.0/Windows的精确别名；平台构建包要求唯一蓝图ID，空blueprintId候选只有在真实Cook与唯一qualification之后才能形成engineAssetBinding，资产原文和场景版本字节不变。原生行人资格增加站/走/跑/骨骼/停止回读；交通灯仍要求CARLA原生可控Actor的set_state/get_state，不把BlueprintParameters静态网格目录当作灯。CARLA工程的Carla和CarlaTools各四个生成.def链接只按精确目标复制。构建工具、平台资产、simulation-service内容包与资格测试均通过；云机隔离复制正在进行，仍未形成UE/Cook/挂载成功证据，productionAccepted=false。
 
 - **A281 — 云机隔离工程与工具链准入实证（2026-12-24，更正）。** 云机已完成CARLA Unreal工程隔离复制：573494文件、59605701286字节、逐文件摘要与受控进程清理通过。真实工具链probe全部通过（官方pack工具、UE5.8.4 Editor/UAT、同一1.0 metadata双registry、Blender摘要、Win64/Shipping、目标运行观测），但probe仅为可执行文件/配置准入。三类真实包仅本机独立读回全部通过，云机车/灯完整、行人未传完；仅交通灯缺profile的实际计划BLOCKED已取证，撤回此前三个计划均通过的表述。后续UE已实际执行蓝图检查，但整体因VC++版本过旧失败；微软签名引擎自带运行库已升级，尚待新进程验证。源车FBX实际准备/云机摘要一致，真实UE导入进行中。车/人/灯Cook/挂载/Actor回读与正式Run仍未验，productionAccepted=false。见阶段4报告与原始回执。
+
+
+## V1.2.79 · 模块自包含边界（2026-12-24 用户授权）
+
+用户明确授权各模块包含API、业务代码、契约、测试与部署入口，覆盖本轮已验收代码目录迁移，无须重复询问重构许可。前端保持apps/sim-workstation宿主，平台业务保持既有FastAPI宿主，跨主机服务维持S1/I1/C1/L1；“模块自包含”不增加页面服务、第二写端或数据库。模块发布可显式携带自己的公共依赖。模块清单/测试入口在源码中完整，运行包按原生产发布规则排除测试、测试支持与现场数据。
+
+旧导入作为同对象委托、根api.ts作为兼容聚合，不再新增业务实现。默认数据位置与原权限/契约保持。场景制作模块拥有合同并发布独立平台/运行时快照，不能靠源码耦合取代版本发布。目录重构不放行CARLA/UE/Cook/正式Run和生产验收。已复现原入口失败保留，整体验收仍阻断；详见[交付边界](technical-design/module-ownership/report.md)。
+
+
+## V1.2.80 · 用户纠正根模块粒度并保留数据存储（2026-12-24）
+
+用户明确要求实际收拢，随后指出数据存储模块需要保留。按一级功能收为platform/simulation/data_storage/algorithm_center/scene-editor，_shared仅技术支持；原小业务在内部modules目录保留。此为源码层级纠正，不删合并产品功能，不改变现有services部署边界。data_storage用明确角色关联现有C1/L1服务，不能默认只发布平台管理包或新增合并进程。默认目录、协议、单写者与生产门禁保持，见[范围与验证](technical-design/module-ownership/consolidation.md)。
+
+
+## V1.2.81 · 独立部署进程作为源码边界（2026-12-24）
+
+用户决定按实际独立部署进程整理，而不是按业务目录平铺。平台8000内模块归services/platform-api；CARLA8001归simulation-service；算法推理、云控、采集、回放、复制、长期归档和8010场景编辑器各自保持独立工程。算法登记不等于已接入18110独立生产服务。根modules保留本机数据/环境/工具兼容位置，不复制业务源码。数据、凭据、锁、协议和现场进程不因整理迁移。
+
+## V1.2.82 · 功能模块拥有实际独立服务包（2026-12-24 用户纠正）
+
+用户明确要求“把service下的包也要移动到模块中”。总规格§78.35纠正§78.34的目录解释：完整独立工程实际位于`modules/<功能>/services/<service>/`；platform、simulation、algorithm_center、cloud_control、data_storage、scene-editor六个一级功能分别拥有现有服务。data_storage包含采集、回放、复制、归档四个独立部署工程，不合并它们的进程。模块清单和检查/打包入口必须定位真实源码，不能用外壳、别名或第二份实现代替物理迁移。现有九个后端服务及独立前端站点登记迁至`modules/processes.json`。
+
+8000内部业务与编排仍归平台服务；算法登记和18101推理边界保持，18110试验入口不宣称生产接入。根services只保留原机器状态；平台1934文件已核对同路径/同摘要，场景候选、工具配置与环境原位保留，受控源码工具随工程迁移。明确checkout兼容原位置，独立发行包只加载自身且排除源码标记/机器数据/依赖环境。原权限、API、状态机、单写者和生产门禁保持；本轮未切换现场服务。源码归属和定向检查完成不代表全量或CARLA生产验收，旧失败继续保留。详见[范围及验证](technical-design/module-ownership/module-contained-services.md)。
+
+
+## V1.2.83 · 模块内服务拥有本机持久数据（2026-12-24 用户追加纠正）
+
+用户要求平台和仿真数据也实际迁至对应modules，§78.36结束§78.35原数据路径兼容策略。默认状态归modules/platform/services/platform-api/{data,app/data}与modules/simulation/services/simulation-service/data，不再回退根services；显式环境变量和独立包本地数据规则保持。本轮迁移前无相关写进程或监听，1930文件逐个SHA一致，未修改业务数据。根services移除，其缓存/重复产物改为可恢复归档于忽略的.local-cache，运行不引用。凭据、外部工具及场景模块自身环境不扩移，算法库继续原模块内位置。
+
+目录迁移与定向验证不放行原CARLA/UE/Cook/正式Run及生产门禁，productionAccepted=false。原因、范围、证据及回归见[数据迁移报告](technical-design/module-ownership/module-state-migration.md)。

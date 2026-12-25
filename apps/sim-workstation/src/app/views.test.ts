@@ -39,7 +39,9 @@ import {
 vi.mock('../modules/live-engine/stores/liveEngine', () => ({ useLiveEngineStore: () => ({ status: null, sensorFeed: null, lastError: '', statusReceivedAtMs: 0, acquire: vi.fn(() => vi.fn()), release: vi.fn(), refresh: vi.fn(async () => {}) }) }))
 
 // 管理页面使用隔离的业务响应。
-vi.mock('../api', () => ({
+vi.mock('../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     listProjects: vi.fn(),
@@ -109,7 +111,9 @@ vi.mock('../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 beforeEach(() => {
   setPlatformToken('T'.repeat(43))

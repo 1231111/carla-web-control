@@ -9,8 +9,8 @@ import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, AwStatusTag, AwTable, toast,
 } from '../../../shared/components'
 import { useScenariosStore, scenarioStatusLabel } from '../stores/scenarios'
-import { api } from '../../../api'
-import type { Project } from '../../../api'
+import { api } from '../api/index'
+import type { Project } from '../../projects/contracts/index'
 import type { OptionItem, TableColumnItem } from '../../../shared/components'
 
 const store = useScenariosStore()

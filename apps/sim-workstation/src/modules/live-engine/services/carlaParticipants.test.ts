@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setApiActor } from '../../../api'
+import { setApiActor } from '../../../shared/http/index'
 import { carlaParticipantsApi, parseParticipantObservation, ParticipantNotSubmitted, validateParticipantPlan,
   type ParticipantPlan } from './carlaParticipants'
 const gatewayId = 'b3ee9f33-e440-454c-9e4a-630d2c04c15b', requestId = '7db8a3ce-af09-4569-bc77-9259d1635290'

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { assertSameLiveSource, hasPendingSpawn, liveEngineApi, liveRequest, liveSourceKey, reconcileEgoSpawn, type EgoBlueprint } from './liveEngine'
-import { setApiActor } from '../../../api'
+import { setApiActor } from '../../../shared/http/index'
 const status = { connected: true, connected_at: 90, ego: { id: 34 }, camera_geometry: { camera_id: 42 } }
 const response = (value: any, code = 200) => new Response(JSON.stringify(value), { status: code, headers: { 'Content-Type': 'application/json' } })
 afterEach(() => { sessionStorage.clear(); vi.unstubAllGlobals(); vi.useRealTimers() })

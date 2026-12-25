@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "services/simulation-service"))
+sys.path.insert(0, str(ROOT / "modules/simulation/services/simulation-service"))
 from infrastructure.carla.existing_session import resolve_existing_session, save_manifest
 from shared.config import (CARLA_VERSIONS, RENDER_PROFILES, load_render_profile, require_carla_version,
                            resolve_carla_executable, resolve_carla_root, selected_carla_version)
@@ -89,6 +89,12 @@ def gateway_ready(session):
             and session["capabilities"].get("synchronousStep") is True)
 
 
+def gateway_data_dir(project_root):
+    """Use the configured state root or the simulation service's own data."""
+    return Path(os.environ.get("AISTAR_DATA_DIR") or
+                project_root / "modules/simulation/services/simulation-service/data").resolve()
+
+
 def legacy_recoverable(session, status, project_root, gateway_pid, management_pid):
     if not gateway_is_ours(session) or session.get("connected") is not True or not isinstance(status, dict):
         return False
@@ -100,9 +106,7 @@ def legacy_recoverable(session, status, project_root, gateway_pid, management_pi
     platform = status.get("platform") or {}
     data_file = platform.get("data_file")
     if (not isinstance(data_file, str)
-            or Path(data_file).resolve() not in {
-                (project_root / "services/simulation-service/data/platform_state.json").resolve(),
-                (project_root / "backend/data/platform_state.json").resolve()}):  # pre-retirement identity
+            or Path(data_file).resolve() != gateway_data_dir(project_root) / "platform_state.json"):
         return False
     queue = status.get("operation_queue") or {}
     def idle(op):
@@ -162,7 +166,7 @@ def choose_manifest(project_root, runtime_dir, session=None, *, version=None, wo
     destination = runtime_dir / "session-resume.json"
     explicit = os.environ.get("AISTAR_RESUME_SESSION_FILE")
     paths = [Path(explicit)] if explicit else [destination, project_root / "docs/technical-design/2026-12-04/r01-session-resume.json"]
-    state_path = Path(os.environ.get("AISTAR_DATA_DIR") or project_root / "services/simulation-service/data") / "platform_state.json"
+    state_path = gateway_data_dir(project_root) / "platform_state.json"
     recorded = json.loads(state_path.read_text(encoding="utf-8-sig")) if state_path.exists() else {}
     candidates = []
     for path in paths:

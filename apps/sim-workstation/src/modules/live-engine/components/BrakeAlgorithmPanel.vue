@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from 'vue'
-import { api, ApiResponseError, type Algorithm } from '../../../api'
+import { api } from '../api/index'
+import { ApiResponseError } from '../../../shared/http/index'
+import { type Algorithm } from '../../algorithms/contracts/index'
 import { AwButton, AwInput, AwPanel, AwSelect } from '../../../shared/components'
 import { BRAKING_LIMITS, BRAKE_WASM_MAX_BYTES, brakingAlgorithmInput, defaultBraking, makeWasmBrakePlugin,
   parsePidBaselineParameters, PID_RUNTIME, verifyWasmBrakePlugin, type WasmBrakePlugin } from '../models/pidBraking'

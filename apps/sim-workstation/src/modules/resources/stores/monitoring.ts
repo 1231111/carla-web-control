@@ -5,8 +5,8 @@
  */
 import { ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
-import type { Monitoring } from '../../../api'
+import { api } from '../api/index'
+import type { Monitoring } from '../contracts/index'
 
 export function gpuLabel(monitoring: Monitoring | null): string {
   if (!monitoring) return '未加载'

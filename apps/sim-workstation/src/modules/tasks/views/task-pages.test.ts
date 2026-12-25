@@ -3,20 +3,24 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeManagedResource, fakeProject, fakeTestPlan, fakeTestTask } from '../../../test-helpers'
 import { nativeDynamicsSettings } from '../../resource-library/nativeMass'
 import { AwDialog, AwInput, AwSelect } from '../../../shared/components'
 import { useTasksStore } from '../stores/tasks'
 import TasksView from './TasksView.vue'
 
-vi.mock('../../../api', () => ({ api: {
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: {
   listProjects: vi.fn(), listScenarios: vi.fn(), listAlgorithms: vi.fn(),
   listTestPlans: vi.fn(), listTestTasks: vi.fn(), listScenarioVersions: vi.fn(),
   createTestPlan: vi.fn(), updateTestPlan: vi.fn(), deleteTestPlan: vi.fn(), createTestTask: vi.fn(), updateTestTask: vi.fn(), listResources: vi.fn(), generateTasksFromPlan: vi.fn(),
   getTestTask: vi.fn(), submitTestTask: vi.fn(), cancelTestTask: vi.fn(), retryTestTask: vi.fn(),
   getTestTaskPreflight: vi.fn(),
-} }))
+} }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listProjects).mockResolvedValue({ projects: [fakeProject()] })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useAppStore } from '../../../app/stores/app'
 import { AwButton } from '../../../shared/components'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'

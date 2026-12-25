@@ -3,11 +3,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useProjectsStore, projectStatusLabel } from './projects'
 import { fakeProject, fakeProjectDetail } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     listProjects: vi.fn(),
     getProject: vi.fn(),
@@ -18,7 +20,9 @@ vi.mock('../../../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('projectStatusLabel', () => {
   it('active→进行中，archived→已归档', () => {

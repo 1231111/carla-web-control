@@ -32,11 +32,13 @@ road_check.json
 
 # 本地工作记忆（个人数据，不入库）
 .workbuddy/
+.local-cache/
 
 # 平台运行时数据（评审/审计/回放/用户，本机产生，不入库）
-services/platform-api/app/data/
-services/platform-api/data/
-services/simulation-service/data/raw-sensor-archives/
+modules/platform/services/platform-api/app/data/
+modules/platform/services/platform-api/data/
+modules/algorithm_center/data/
+modules/simulation/services/simulation-service/data/
 
 # 本地招标文本与启动脚本（不入库）
 _tender_doc_readable*.txt

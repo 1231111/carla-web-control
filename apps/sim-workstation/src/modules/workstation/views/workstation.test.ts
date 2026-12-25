@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useWorkstationStore } from '../stores/workstation'
 import { useSimulationStore } from '../../simulation/stores/simulation'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
 import Workstation from './Workstation.vue'
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -25,7 +27,9 @@ vi.mock('../../../api', () => ({
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 /** 只排空微任务（不依赖 setImmediate/setTimeout，与假时钟共存）。
  * 路由导航 + 对话框关闭的 promise 链需要几十跳，20 轮不够，取 100 轮。 */

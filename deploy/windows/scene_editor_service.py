@@ -21,8 +21,8 @@ CONTRACT = "aw-hil.scene-editor/1"
 
 
 def scene_editor_spec(root: Path):
-    module = (root / "modules/scene-editor").resolve()
-    return ([str(module / ".venv/Scripts/python.exe"), "-I", "-B", "-m", "uvicorn",
+    module = (root / "modules/scene-editor/services/scene-editor-service").resolve()
+    return ([str(_interpreter(module)), "-I", "-B", "-m", "uvicorn",
              "app.site:app", "--app-dir", ".", "--host", "127.0.0.1", "--port", "8010",
              "--workers", "1"], module / "api", {
                  "PLATFORM_API_URL": platform.MANAGEMENT,
@@ -30,8 +30,20 @@ def scene_editor_spec(root: Path):
              })
 
 
+def _interpreter(module: Path):
+    """Do not relocate a virtualenv; reuse only the fixed source-checkout one."""
+    own = module / ".venv/Scripts/python.exe"
+    if own.is_file():
+        return own
+    if (module / ".source-checkout").is_file() and module.parent.name == "services" and module.parent.parent.name == "scene-editor":
+        old = module.parent.parent / ".venv/Scripts/python.exe"
+        if old.is_file():
+            return old
+    return own
+
+
 def _dependencies_ready(module: Path):
-    python = module / ".venv/Scripts/python.exe"
+    python = _interpreter(module)
     node = shutil.which("node.exe") or shutil.which("node")
     if not python.is_file() or not node:
         return False
@@ -69,7 +81,7 @@ def _fingerprints(module: Path):
 
 def prepare(root: Path, python: Path, state_dir: Path, rebuild=False):
     """Return whether a build ran; preserve the previous static release for rollback."""
-    expected_module = root.resolve() / "modules/scene-editor"
+    expected_module = root.resolve() / "modules/scene-editor/services/scene-editor-service"
     module = expected_module.resolve(strict=True)
     if module != expected_module:
         raise RuntimeError("Scene editor module must stay inside this workspace")
@@ -185,7 +197,7 @@ def ready(origin=SCENE_EDITOR, *, root=None):
     if root is not None:
         try:
             expected = _Entries()
-            expected.feed((root / "modules/scene-editor/web/dist/index.html").read_text(encoding="utf-8"))
+            expected.feed((root / "modules/scene-editor/services/scene-editor-service/web/dist/index.html").read_text(encoding="utf-8"))
         except (OSError, UnicodeError):
             return False
         if (sorted(entries.scripts), sorted(entries.styles)) != (sorted(expected.scripts), sorted(expected.styles)):

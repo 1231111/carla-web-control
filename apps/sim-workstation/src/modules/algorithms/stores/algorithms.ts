@@ -5,8 +5,8 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
-import type { Algorithm, AlgorithmCreateInput, AlgorithmHealth, AlgorithmUpdateInput } from '../../../api'
+import { api } from '../api/index'
+import type { Algorithm, AlgorithmCreateInput, AlgorithmHealth, AlgorithmUpdateInput } from '../contracts/index'
 
 export function algorithmHealthLabel(health: AlgorithmHealth | string): string {
   if (health === 'unverified') return '未验证'

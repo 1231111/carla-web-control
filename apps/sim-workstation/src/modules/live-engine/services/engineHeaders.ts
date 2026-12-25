@@ -1,4 +1,4 @@
-import { getApiActor } from '../../../api'
+import { getApiActor } from '../../../shared/http/index'
 
 /** Keep the authority of a proxied engine write identical to the selected management account. */
 export function engineHeaders(init: RequestInit) {

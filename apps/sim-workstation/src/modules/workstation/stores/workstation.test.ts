@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useWorkstationStore } from './workstation'
 import { useSimulationStore } from '../../simulation/stores/simulation'
 import { buildObjectTree, findTreeNode } from '../models/objectTree'
@@ -13,7 +13,9 @@ vi.mock('../../../shared/components/confirm', () => ({
 }))
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -31,7 +33,9 @@ vi.mock('../../../api', () => ({
     importScenario: vi.fn(),
     exportScenario: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 const npcNode = { id: 'npc-npc-1', label: 'sedan npc-1', kind: 'npc' as const, entityId: 'npc-1' }
 

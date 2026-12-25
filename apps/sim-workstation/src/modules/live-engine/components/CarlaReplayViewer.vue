@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, shallowRef, watch } from 'vue'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { AwButton } from '../../../shared/components'
 import { isCarlaRunReplay, type CarlaRunReplayPage } from '../../simulation/models/replay'
 import BodyVelocityReadout from './BodyVelocityReadout.vue'

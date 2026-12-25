@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { api, type CarlaVersionFamily, type CarlaVersionStatus } from '../../../api'
+import { api } from '../api/index'
+import { type CarlaVersionFamily, type CarlaVersionStatus } from '../contracts/index'
 import { AwButton } from '../../../shared/components'
 
 const props = defineProps<{ active: boolean; runLocked: boolean; controlBusy: boolean }>()

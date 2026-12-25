@@ -1,4 +1,4 @@
-import { getApiActor, type Envelope } from '../../../api'
+import { getApiActor, type Envelope } from '../../../shared/http/index'
 
 export interface TimingSummary {
   count?: number

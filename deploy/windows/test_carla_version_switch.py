@@ -1,4 +1,5 @@
 import unittest
+import os
 from contextlib import ExitStack
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -11,6 +12,7 @@ class SwitchOwnershipTests(unittest.TestCase):
     def setUp(self):
         self.root = Path.cwd().resolve()
         self.home = self.root / ".test-state"
+        self.enterContext(patch.dict(os.environ, {"AISTAR_DATA_DIR": ""}))
 
     def perform(self):
         switch.stop_previous("1.0", self.home, self.root)
@@ -74,7 +76,7 @@ class SwitchOwnershipTests(unittest.TestCase):
         stop.assert_not_called()
 
     def test_verified_switch_rechecks_gate_engine_and_ports_before_each_stop(self):
-        for active in ("lease", "queued", "owner_changed", None):
+        for active in ("lease", "queued", "owner_changed", "old_data", "external_data", None):
             with self.subTest(active=active), TemporaryDirectory() as folder, ExitStack() as stack:
                 root = Path(folder)
                 state = root / "state"
@@ -87,7 +89,7 @@ class SwitchOwnershipTests(unittest.TestCase):
                 owner = "version-switch/reservation"
                 prefix = "http://127.0.0.1:8001/api/"
                 data = {
-                    "status": {"platform": {"data_file": str(root / "services/simulation-service/data/platform_state.json"), "tasks": []},
+                    "status": {"platform": {"data_file": str(root / "modules/simulation/services/simulation-service/data/platform_state.json"), "tasks": []},
                                "operation_queue": {"pending_count": 1 if active == "queued" else 0}},
                     "runtime/status": {"carla_root": str(root / "0.9"), "host": "127.0.0.1", "port": 2000},
                     "engine/session": {"gatewayId": "expected"},
@@ -98,6 +100,12 @@ class SwitchOwnershipTests(unittest.TestCase):
                 }
                 def mock(obj, name, **kwargs):
                     return stack.enter_context(patch.object(obj, name, **kwargs))
+                if active == "old_data":
+                    data["status"]["platform"]["data_file"] = str(root / "services/simulation-service/data/platform_state.json")
+                elif active == "external_data":
+                    external = root / "explicit-data"
+                    stack.enter_context(patch.dict(os.environ, {"AISTAR_DATA_DIR": str(external)}))
+                    data["status"]["platform"]["data_file"] = str(external / "platform_state.json")
                 mock(switch.runtime, "port_owners", side_effect=lambda p: ports[p])
                 mock(switch, "discover_carla_installations", return_value={"0.9": root / "0.9"})
                 mock(switch, "_engine_identity", return_value=("0.9", engine))
@@ -113,7 +121,7 @@ class SwitchOwnershipTests(unittest.TestCase):
                     stopped.append(identity.pid)
                     ports[8001 if identity == gateway else 2000] = set()
                 mock(switch.runtime, "stop_gateway", side_effect=stop)
-                if active:
+                if active and active != "external_data":
                     with self.assertRaises(RuntimeError):
                         switch.stop_previous("1.0", state, root)
                     self.assertEqual(stopped, [])

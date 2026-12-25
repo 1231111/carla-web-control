@@ -2,7 +2,7 @@
  * src/modules/simulation/models/types.ts — P03 仿真模块：类型。
  * 场景编辑态（保存流程用；完整 SceneSnapshot 是 P05 的事）。
  */
-import type { RunState } from '../../../api'
+import type { RunState } from '../contracts/index'
 
 export type { RunState }
 

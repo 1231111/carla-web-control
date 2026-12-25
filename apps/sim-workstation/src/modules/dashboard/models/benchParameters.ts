@@ -1,4 +1,4 @@
-import type { ManagedResource } from '../../../api'
+import type { ManagedResource } from '../../resource-library/contracts/index'
 import { readMass } from '../../resource-library/nativeMass'
 import { DYNAMICS_DEFAULTS, DYNAMICS_RANGES, ENVIRONMENT_DRAFT_DEFAULTS, SENSOR_TYPES, createDraftSensor,
   sensorSceneParams, type ScenarioVersion, type SensorEntity } from '../../simulation/models/scene'

@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { api, type Evaluation, type ManagedResource, type Project, type RunRecord } from '../../../api'
+import { api } from '../api/index'
+import { type Evaluation } from '../../evaluation/contracts/index'
+import { type ManagedResource } from '../../resource-library/contracts/index'
+import { type Project } from '../../projects/contracts/index'
+import { type RunRecord } from '../../simulation/contracts/index'
 import BrakePad from './BrakePad.vue'
 import BrakeReport from './BrakeReport.vue'
 import { prepareTrial } from '../models/brakeTrial'

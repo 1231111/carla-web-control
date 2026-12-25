@@ -1,5 +1,5 @@
 # 自动驾驶 AI 在环测试平台 Vibe Coding 开发总规格书
-版本：V1.2.78（内容包目标身份、隔离工具与原生派生绑定） | 用途：Cursor、Claude Code、Codex 等开发工具的统一约束依据
+版本：V1.2.83（模块内服务同时拥有本机持久数据） | 用途：Cursor、Claude Code、Codex 等开发工具的统一约束依据
 
 > 原始招标DOCX已于2026-12-03按用户最新授权读取，第五章技术条款及段落定位见 `docs/tender/2026-12-03/`。旧阶段完成记录仅表示对应软件验证，不代表招标全项验收。用户原文件SHA256为 `699af97455ca7164903bb181cdd26e5231c29b341f01f39b400ef906847ecc9a`。
 
@@ -38,11 +38,14 @@
 建议后端模块化单体业务服务与独立仿真进程：Java/Spring Boot业务服务、MySQL、Redis、WebSocket、MinIO/兼容对象存储；Python可用于引擎适配或数据处理。CARLA负责场景、道路、交通、传感器和仿真运行；Project Chrono作为动力学方向，接入需验证。
 业务服务与引擎进程隔离，避免引擎故障导致管理平台不可用。
 
+目录基线（用户纠正：独立服务工程也必须放进所属功能模块）：源码根为 `modules/<功能模块>/`，每个模块包含自己的 API、业务、契约、测试与部署入口，以及 `services/<service>/` 中实际独立部署的完整服务工程。平台、仿真、算法中心、云控、数据存储、场景编辑分别为一级模块；采集/回放/复制/归档工程归数据存储模块。独立部署是模块内部的进程边界，不是把模块源码反向移回根 `services/`。`modules/processes.json` 登记全部部署单元；按§78.36，平台和仿真的本机持久数据也归模块内服务，消除根 `services/` 数据路径依赖。前端独立站点保持 `apps/sim-workstation/`。§78.35 纠正 §78.34 的目录解释。
+
 建议目录：
 ```text
 src/
   app/ (App、router、layout)
   modules/
+    <module>/ (api、application/domain、contracts、tests、deploy、module.json)
     workstation/ (components、panels、viewport、scene、objects、runtime、timeline、stores、services、models)
     projects/ scenarios/ vehicles/ sensors/ algorithms/ tasks/
     evaluation/ data-center/ reports/ resources/ system/
@@ -1150,3 +1153,52 @@ UE导入与新进程复读在隔离工程执行；内容包不写入基础uproje
 已发布候选blueprintId可空。平台只允许精确构建包的唯一真实蓝图作为同一资产版本的原生派生绑定，人工质量审核和唯一runtime原始功能回执均通过后才可登记；不改候选config、不改已发布场景。离线构建读回可以保留空blueprintId并维持engineVerified=false。正式任务仍须冻结并验证实际解析的原生绑定；尚未接通时阻断，禁止静默补写场景或借用蓝图。原生资格字段沿用ActorAsset的pedestrian种类；官方通用蓝图目录ID为blueprint.<小写名称>，灯的set/get_state仍须实际原生Actor验证。
 
 CARLA官方内容包声明版本1.0/Win64，原生SDK可报告1.0.0/Windows；仅这两个精确版本写法和该平台别名可对齐，不接受1.0.1、dev或custom为兼容版本。所有构建/原生证据先持久化同一canonical字节再登记，重复请求只读回同一证据，不覆盖已登记资格。以上均是门禁实现；完整阶段4–6未通过前productionAccepted=false。
+
+
+### 78.32 模块自包含重构（2026-12-24 用户授权）
+
+按用户“每个模块自己包含 API、业务代码、契约、测试和部署入口，按照这个来重构”的明确授权，整理现有业务模块及既有跨主机服务。每个模块声明自己的 module.json，五个面向均有实际代码或可执行入口；模块不是只有空目录和文档。前端契约/请求方法归各业务模块，共享层只保存通用 HTTP、身份和兼容对象。平台后端路由/用例/领域规则/契约/存储与测试归所属模块，宿主提供上下文、共享身份和唯一存储装配；兼容导入映射到同一实现对象，不维护两份逻辑。
+
+本次授权允许迁移已验收代码的源码归属，保持已有产品模块、页面布局、HTTP/WS 地址、请求响应字段、权限、状态机、真实性标签、单写者与数据目录。独立场景模块继续拥有制作契约，平台/运行时仍消费明确发布的快照，不能以源码相对引用替代版本发布。原 S1/I1/C1/L1 独立服务边界与签名协议不变，不引入新服务、数据库或框架。UI 模块和平台业务模块按既有宿主部署；其部署入口必须明确宿主边界，不宣称每个页面都有独立进程。
+
+影响范围：modules/*、services/platform-api 的兼容与宿主入口、既有 services/* 发布入口、apps/sim-workstation 模块请求和契约、发布清单/打包器/Docker 上下文、模块契约发布器和验证文档。迁移回归覆盖实际受影响模块；公共请求和后端装配变化须覆盖全部引用它们的关联测试、类型检查、隔离构建、仓库外解压导入、旧入口同对象和默认数据路径。既有失败单列，不改判据。
+
+重构的源码/软件验证不代表 CARLA 内容包、真实 Actor、正式 Run 或生产验收完成。现场进程、数据、凭据和 CARLA 世界不因目录整理自动切换。原因、归属清单、验证结果与风险见 docs/technical-design/module-ownership/。
+
+
+### 78.33 根模块按一级功能收拢（2026-12-24 用户纠正并授权）
+
+用户指出根modules过多，明确要求实际收拢。本次将§78.32的平铺业务目录改为一级功能包，保留子模块自己的API、业务、契约、测试和部署入口：根modules仅保留_shared、platform、simulation、data_storage、algorithm_center和scene-editor。platform/modules内包含business_loop、evaluation、projects、requirements、resource_library、resources、scenarios、system、tasks；simulation/modules内包含live_engine、workstation，现有simulation运行时留在一级包内。用户追加指出数据存储须有独立模块，因此data_storage/modules内收拢data_center和replay，并由部署目标明确关联现有ingest/replay/replicate/archive进程。公共技术支持仍归_shared。此为源码目录层级纠正，不增加、删除或合并产品业务功能。
+
+一级模块提供明确的模块清单、API装配、契约索引、测试和部署入口，内部子模块保留可定位边界。已有services进程、前端应用路由与页面目录、HTTP/WS地址、请求响应Schema、权限、状态机、唯一写者、数据目录和生产门禁保持。旧app路径继续委托同一实现对象，根模块不再保留各旧小业务的平级兼容文件夹。
+
+影响：根modules Python源码/导入与测试路径、平台宿主兼容绑定、平台moduleBundles清单、模块检查/打包工具、场景契约发布目标和文档。修正目录深度不能改变默认数据/工具目录；仓库外发布包必须包含完整嵌套源码，仍排除测试/数据和未声明文件。按实际引用执行编译、定向测试、契约与仓库外导入验证；旧失败单列，不改断言和验收标准。现场进程与CARLA世界不因目录迁移重启。详见docs/technical-design/module-ownership/consolidation.md。
+
+
+### 78.34 按独立部署进程整理工程（2026-12-24 用户最新授权）
+
+用户明确要求“现在要整理按照独立部署进程来拆分”，更新§78.33的功能目录组织方式。实际部署边界为九个后端工程：platform-api、simulation-service、algorithm-service、cloud-control-service、ingestion-service、replay-service、replication-service、archive-service、scene-editor-service；前端apps/sim-workstation为独立站点。每个进程工程包含自己的API、业务、契约、测试、依赖/配置和部署入口，业务子模块在其进程工程内部维护，不因功能名称另建第二套根源码。
+
+platform、simulation控制编排、data_storage管理/本地回放和algorithm_center登记当前均由8000进程加载，源码移入services/platform-api/modules；8001仍由simulation-service独立掌管CARLA世界。不能把8000的引擎编排按目录名字移到8001。算法推理18101与平台内算法登记分别保持现有边界；旧18110可选ASGI入口没有现场接线，不将其新增为已用生产服务。场景编辑8010完整源码、Web、工具、契约、测试和部署归services/scene-editor-service，旧空工程由真实源码替代。
+
+根modules不再包含业务源码。已有真实算法库、建模候选、工具下载、工具配置和虚拟环境不随源码迁移，源码checkout通过受控原固定位置兼容，发行包只从自身加载且不查任意祖先目录。网络协议、HTTP/WS、字段、状态机、权限、单写者、数据目录及既有生产门禁保持；不启动/切换现场进程、不迁移数据、不新增框架/服务/数据库。CARLA、Redis为外部依赖，服务内推理子进程不各建部署工程。
+
+服务源码只依赖自身及显式可打包公共协议库，不引用另一服务私有实现。独立场景合同仍经版本/摘要发布到平台和运行时，禁止通过相对源码依赖替代发布。部署清单、Docker上下文、发布清单、启动器路径、测试与只读边界工具必须与实际目录一致；用仓库外解压导入、默认目录/同对象兼容、API与定向回归验证，不改旧失败判据。完整过程与结果见docs/technical-design/module-ownership/process-ownership.md。
+
+
+### 78.35 功能模块包含独立服务工程（2026-12-24 用户明确纠正）
+
+用户明确指出上一轮把源码移回根services不符合要求：“让你拆分单独模块，把service下的包也要移动到模块中”。本节纠正§78.34的目录解释，保持独立部署能力，但完整服务源码实际位于所属功能模块：modules/platform/services/platform-api；modules/simulation/services/simulation-service；modules/algorithm_center/services/algorithm-service；modules/cloud_control/services/cloud-control-service；modules/data_storage/services/{ingestion-service,replay-service,replication-service,archive-service}；modules/scene-editor/services/scene-editor-service。不能只加外层README、别名或空目录，不能留下两套业务实现。
+
+每个功能模块以module.json声明实际API、业务、契约、测试、部署路径及服务列表。每个内部服务保留自己的入口、依赖/配置、测试、契约和发布清单。独立进程/主机、端口和既有网络协议不变，模块不是把多进程强合一。部署登记迁至modules/processes.json，根services不再拥有业务源码，仅保留原数据/环境兼容位置。平台8000内部编排仍在其服务包内，不误移到8001；算法登记与独立算法推理保持已有运行边界。前端本轮不扩移。
+
+源码迁移不搬动现场数据/凭据/虚拟环境，不重启进程或CARLA。源checkout显式保留原默认数据位置，受控源码工具随服务工程迁移；发行包仅加载自身源码，禁止借用任意祖先。启动器、打包器、Docker、合同发布器、边界校验、测试及文档同时改到模块路径。原有权限、状态机、API、单写者、字段、真实性与生产验收门禁保持，测试按受影响引用选取，旧失败单列不改断言。完成报告见docs/technical-design/module-ownership/module-contained-services.md。
+
+
+### 78.36 平台与仿真持久数据随服务归入模块（2026-12-24 用户追加纠正）
+
+用户进一步要求platform-api和simulation-service残留数据也迁入对应modules，纠正§78.35仅迁源码、保留根services数据的临时策略。本轮将services/platform-api/data、services/platform-api/app/data分别实际迁至modules/platform/services/platform-api下的同名相对目录；services/simulation-service/data实际迁至modules/simulation/services/simulation-service/data。默认数据路径、Windows启动/网关/版本切换状态定位及有关验证统一使用模块内路径；显式环境变量覆盖及仓库外独立包的本地数据规则保持。不得以复制第二份数据、符号链接或继续回退根services代替迁移。
+
+迁移前确认相关写进程和监听未运行，逐文件记录相对路径、大小及SHA-256；确认目的目录无冲突后在同一工作区移动，再逐文件复核。不修改业务数据内容、ID、版本、契约、状态机和权限，不启动CARLA或生产服务。根services中无使用方的空目录、缓存和重复生成产物可在审查后清理；scene-editor自身.modeling/.venv和算法库仍保持当前模块内位置，不扩大迁移凭据或外部工具。
+
+影响范围为两服务数据位置解析、实际数据目录、Windows关联入口、受影响持久化/路径测试、忽略规则与当前文档。数据不纳入源码运行发行包。按受影响引用执行路径覆盖、存储读写/重开、Windows定向回归及仓库外发行导入，原失败继续单列。迁移结果及摘要证据记录于docs/technical-design/module-ownership/module-state-migration.md，不代表CARLA/UE/Cook或生产验收。

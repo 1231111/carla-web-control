@@ -5,8 +5,8 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
-import type { Project, ProjectCreateInput, ProjectDetail, ProjectUpdateInput } from '../../../api'
+import { api } from '../api/index'
+import type { Project, ProjectCreateInput, ProjectDetail, ProjectUpdateInput } from '../contracts/index'
 
 export function projectStatusLabel(status: string): string {
   if (status === 'archived') return '已归档'

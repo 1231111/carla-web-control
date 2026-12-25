@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { ElDialog } from 'element-plus'
-import { api, type EvaluationRule, type ManagedResource, type ResourceType } from '../../../api'
+import { api } from '../api/index'
+import { type EvaluationRule } from '../../evaluation/contracts/index'
+import { type ManagedResource, type ResourceType } from '../../resource-library/contracts/index'
 import { useCatalogue } from '../../../app/stores/catalogue'
 import { type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { resourceCapabilitySummary } from '../../resource-library/stores/resourceLibrary'

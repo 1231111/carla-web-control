@@ -4,8 +4,9 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api, getApiActor, setApiActor } from '../../../api'
-import type { AppUser, AuditLogEntry, UserCreateInput, UserRole, UserUpdateInput } from '../../../api'
+import { api } from '../api/index'
+import { getApiActor, setApiActor } from '../../../shared/http/index'
+import type { AppUser, AuditLogEntry, UserCreateInput, UserRole, UserUpdateInput } from '../contracts/index'
 
 export function userRoleLabel(role: string): string {
   if (role === 'admin') return '管理员'

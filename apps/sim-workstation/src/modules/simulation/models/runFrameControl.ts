@@ -1,4 +1,4 @@
-import type { RunTimelinePage } from '../../../api'
+import type { RunTimelinePage } from '../contracts/index'
 import { commands, vehicles, type FleetFrame, type Vut } from '../../cloud-control/models/fleet'
 import type { CarlaRecordedFrame } from './replay'
 

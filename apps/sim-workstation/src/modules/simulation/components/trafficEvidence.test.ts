@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { api, type RunTimelinePage } from '../../../api'
+import { api } from '../api/index'
+import { type RunTimelinePage } from '../contracts/index'
 import { trafficTemplate, type TrafficCoverage, type TrafficFrame, type TrafficPreparation, type TrafficCleanup } from '../models/trafficPlan'
 import TrafficEvidence from './TrafficEvidence.vue'
 import RunTimeline from './RunTimeline.vue'

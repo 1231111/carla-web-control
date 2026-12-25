@@ -77,10 +77,19 @@ if "bootstrap" in sys.modules:
 
     def test_service_boundaries_and_gateway_runtime_resources(self):
         for role, (_, project) in package.PROJECTS.items():
-            source = package.ROOT / "services" / project
+            source = package.ROOT / project
             for name, path in package.release_inputs(role).items():
                 with self.subTest(role=role, file=name):
-                    self.assertEqual(path, (package.ROOT if name.startswith("cluster_runtime/") else source) / name)
+                    shared_source = name.startswith("cluster_runtime/")
+                    hosted_module = role == "platform-api" and name.startswith("modules/")
+                    if hosted_module:
+                        manifest = json.loads((source / "release.json").read_text(encoding="utf8"))
+                        if name == "modules/__init__.py":
+                            self.assertEqual(manifest["modulePackage"], name)
+                        else:
+                            _, owner, relative = name.split("/", 2)
+                            self.assertIn(relative, manifest["moduleBundles"][owner])
+                    self.assertEqual(path, (package.ROOT if shared_source else source) / name)
             if role in {"replay", "replicate"}:
                 self.assertNotIn("cluster_runtime/packet_files.py", package.release_inputs(role))
             if role not in {"ingest", "archive", "gateway"}:
@@ -102,7 +111,7 @@ if "bootstrap" in sys.modules:
 
     def test_manifest_cannot_package_private_files_or_sibling_code(self):
         role = "replay"
-        project = "services/replay-service"
+        project = "modules/data_storage/services/replay-service"
         directory = self.tmp / project
         original = json.loads((package.ROOT / project / "release.json").read_text(encoding="utf8"))
         shutil.copytree(package.ROOT / project, directory)
@@ -114,18 +123,94 @@ if "bootstrap" in sys.modules:
 
     def test_stale_cluster_runtime_stamp_is_refused(self):
         for role in package.PROJECTS:
-            spec = json.loads((package.ROOT / "services" / package.PROJECTS[role][1]
+            spec = json.loads((package.ROOT / package.PROJECTS[role][1]
                                / "release.json").read_text(encoding="utf8"))
             self.assertEqual(spec["clusterRuntime"],
                              package.cluster_runtime_stamp(spec["shared"]), role)
-        directory = self.tmp / "services/replay-service"
-        shutil.copytree(package.ROOT / "services/replay-service", directory)
+        directory = self.tmp / "modules/data_storage/services/replay-service"
+        shutil.copytree(package.ROOT / "modules/data_storage/services/replay-service", directory)
         shutil.copytree(package.ROOT / "cluster_runtime", self.tmp / "cluster_runtime")
         spec = json.loads((directory / "release.json").read_text(encoding="utf8"))
         spec["clusterRuntime"]["sha256"]["transport"] = "0" * 64
         (directory / "release.json").write_text(json.dumps(spec))
         with self.assertRaisesRegex(ValueError, "Stale clusterRuntime stamp"):
             package.release_inputs("replay", root=self.tmp)
+
+    def test_platform_module_manifest_rejects_private_payloads_and_parent_paths(self):
+        project = self.tmp / "modules/platform/services/platform-api"
+        project.mkdir(parents=True)
+        files = ["README.md", "config/service.env.example", "main.py", "requirements.txt"]
+        for name in files:
+            target = project / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("fixture", encoding="utf8")
+        spec = {"service": "platform-api", "host": "S1", "entry": "main.py",
+                "files": files, "shared": [],
+                "clusterRuntime": {"version": None, "sha256": {}}}
+        for name in ("../foreign.py", "tests/secret.py", "data/live.py", ".env", "/absolute.py"):
+            (project / "release.json").write_text(json.dumps({
+                **spec, "moduleBundles": {"scenarios": [name]}}), encoding="utf8")
+            with self.subTest(name=name), self.assertRaisesRegex(ValueError, "Invalid module release input"):
+                package.release_inputs("platform-api", root=self.tmp)
+        (project / "release.json").write_text(json.dumps({
+            **spec, "moduleBundles": {"../foreign": ["api.py"]}}), encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "Invalid module bundle identity"):
+            package.release_inputs("platform-api", root=self.tmp)
+
+    def test_nested_module_manifests_are_explicit_and_private_paths_remain_refused(self):
+        project = self.tmp / "modules/platform/services/platform-api"
+        project.mkdir(parents=True)
+        files = ["README.md", "config/service.env.example", "main.py", "requirements.txt"]
+        for name in files:
+            target = project / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("fixture", encoding="utf8")
+        child = project / "modules/data_storage/modules/data_center/module.json"
+        child.parent.mkdir(parents=True)
+        child.write_text("{}", encoding="utf8")
+        spec = {"service": "platform-api", "host": "S1", "entry": "main.py", "files": files,
+                "shared": [], "clusterRuntime": {"version": None, "sha256": {}},
+                "moduleBundles": {"data_storage": ["modules/data_center/module.json"]}}
+        manifest = project / "release.json"
+        manifest.write_text(json.dumps(spec), encoding="utf8")
+        self.assertEqual(package.release_inputs("platform-api", root=self.tmp)[
+            "modules/data_storage/modules/data_center/module.json"], child)
+        for private in ("modules/data_center/tests/private.py", "modules/data_center/data/live.py",
+                        "modules/../foreign.py", "modules/data_center/secrets.json"):
+            manifest.write_text(json.dumps({**spec, "moduleBundles": {"data_storage": [private]}}), encoding="utf8")
+            with self.subTest(private=private), self.assertRaisesRegex(ValueError, "Invalid module release input"):
+                package.release_inputs("platform-api", root=self.tmp)
+
+    def test_platform_never_loads_module_release_inputs_from_repository_root(self):
+        project = self.tmp / "modules/platform/services/platform-api"
+        project.mkdir(parents=True)
+        files = ["README.md", "config/service.env.example", "main.py", "requirements.txt"]
+        for name in files:
+            target = project / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("fixture", encoding="utf8")
+        foreign = self.tmp / "modules/platform/api.py"
+        foreign.parent.mkdir(parents=True, exist_ok=True)
+        foreign.write_text("raise AssertionError('foreign root source')", encoding="utf8")
+        spec = {"service": "platform-api", "host": "S1", "entry": "main.py", "files": files,
+                "shared": [], "clusterRuntime": {"version": None, "sha256": {}},
+                "moduleBundles": {"platform": ["api.py"]}}
+        (project / "release.json").write_text(json.dumps(spec), encoding="utf8")
+        with self.assertRaisesRegex(ValueError, "Missing or redirected release input"):
+            package.release_inputs("platform-api", root=self.tmp)
+        own = project / "modules/platform/api.py"
+        own.parent.mkdir(parents=True)
+        own.write_text("VALUE = 'owned'", encoding="utf8")
+        self.assertEqual(package.release_inputs("platform-api", root=self.tmp)["modules/platform/api.py"], own)
+
+    def test_platform_algorithm_example_carries_its_explicit_manifest(self):
+        inputs = package.release_inputs("platform-api")
+        prefix = "modules/algorithm_center/examples/example_algorithm/"
+        self.assertIn(prefix + "algorithm.py", inputs)
+        self.assertIn(prefix + "manifest.json", inputs)
+        spec = json.loads(inputs[prefix + "manifest.json"].read_text(encoding="utf8"))
+        self.assertEqual(spec["runtime"], "aw-hil.algorithm-process/1")
+        self.assertEqual(spec["entry"], "algorithm.py")
 
     def test_reproducible_zip_and_interrupted_replace_preserves_previous_release(self):
         path = self.tmp / "service.zip"

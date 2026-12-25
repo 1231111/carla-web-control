@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import type { ManagedResource } from '../../../api'
+import type { ManagedResource } from '../contracts/index'
 import { AwSelect, AwTable } from '../../../shared/components'
 import { physicsSummary, physicsVersions } from '../models/vehiclePhysics'
 

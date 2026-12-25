@@ -3,7 +3,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeMonitoring } from '../../../test-helpers'
 import ResourcesView from './ResourcesView.vue'
 

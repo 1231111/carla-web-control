@@ -1,5 +1,0 @@
-AW-HIL original engineering design, authored in this project on 2026-12-23.
-No third-party mesh, logo or texture is included.
-Use and redistribution follow this project's source/asset license. No separate permissive license is invented here.
-Dimensions and materials are author-selected design parameters, not measurements or certification of a real traffic signal.
-Not imported into CARLA; no signal control or physical behavior has been verified.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { capabilityLabels, type CapabilityRegistry } from '../models/capabilityRegistry'
 import CapabilityEvidence from './CapabilityEvidence.vue'
 import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'

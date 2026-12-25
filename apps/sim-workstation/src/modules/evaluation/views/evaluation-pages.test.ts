@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia } from 'pinia'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeEvaluation, fakeEvaluationRule, fakeExportJob, fakeMetricDefinition } from '../../../test-helpers'
 import { AwDialog, AwInput, AwSelect } from '../../../shared/components'
 import { useEvaluationStore } from '../stores/evaluation'
@@ -10,11 +10,15 @@ import EvaluationView from './EvaluationView.vue'
 import ReportsView from '../../reports/views/ReportsView.vue'
 import { createMemoryHistory, createRouter, routeLocationKey } from 'vue-router'
 
-vi.mock('../../../api', () => ({ api: {
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: {
   listMetrics: vi.fn(), listEvaluationRules: vi.fn(), listEvaluations: vi.fn(),
   createMetric: vi.fn(), updateMetric: vi.fn(), createEvaluationRule: vi.fn(),
   evaluateRun: vi.fn(), getTaskEvaluation: vi.fn(), createExport: vi.fn(), downloadExport: vi.fn(),
-} }))
+} }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(api.listMetrics).mockResolvedValue({ metrics: [fakeMetricDefinition()] })

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
-import { api, type ManagedResource } from '../../../api'
+import { api } from '../api/index'
+import { type ManagedResource } from '../../resource-library/contracts/index'
 import DynamicsProfileSelect from '../../resource-library/views/DynamicsProfileSelect.vue'
 import { perVehicleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 import { ElDialog } from 'element-plus'

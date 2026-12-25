@@ -23,7 +23,7 @@ class ModelProfile:
         root = Path(__file__).resolve().parents[1]
         # The legacy local runner uses the same pinned I1 artifacts in a checkout.
         if (root / 'deploy/cluster/package_service.py').is_file():
-            root = root / 'services/algorithm-service'
+            root = root / 'modules/algorithm_center/services/algorithm-service'
         return root / 'domain/perception/models' / self.filename
 
     @property

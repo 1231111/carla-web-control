@@ -3,11 +3,14 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api, setApiActor } from '../../../api'
+import { api } from '../api/index'
+import { setApiActor } from '../../../shared/http/index'
 import { useSystemStore, userRoleLabel } from './system'
 import { fakeAppUser, fakeAuditLog } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     listUsers: vi.fn(),
     createUser: vi.fn(),
@@ -17,7 +20,9 @@ vi.mock('../../../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('userRoleLabel', () => {
   it('admin/operator/viewer 文案', () => {

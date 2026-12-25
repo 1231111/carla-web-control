@@ -23,7 +23,7 @@ from package_service import PROJECTS, cluster_runtime_stamp, release_inputs  # n
 def check_release_manifests():
     problems = []
     for service, (host, directory) in PROJECTS.items():
-        spec = json.loads((ROOT / "services" / directory / "release.json").read_text())
+        spec = json.loads((ROOT / directory / "release.json").read_text())
         if spec.get("clusterRuntime") != cluster_runtime_stamp(spec["shared"]):
             problems.append(f"{service}: stale clusterRuntime stamp")
         try:
@@ -36,7 +36,7 @@ def check_release_manifests():
 def check_ports_unique():
     ports = {}
     problems = []
-    for env in sorted(ROOT.glob("services/*/config/service.env.example")):
+    for env in sorted(ROOT.glob("modules/*/services/*/config/service.env.example")):
         for line in env.read_text().splitlines():
             if line.startswith("AW_HIL_BIND_PORT="):
                 port = line.split("=", 1)[1].strip()
@@ -47,7 +47,7 @@ def check_ports_unique():
 
 
 def check_writer_guard():
-    sys.path.insert(0, str(ROOT / "services/platform-api"))
+    sys.path.insert(0, str(ROOT / "modules/platform/services/platform-api"))
     from app.data_plane import DataPlane
 
     problems = []

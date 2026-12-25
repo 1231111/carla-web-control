@@ -2,9 +2,9 @@
 
 ## 分机部署入口
 
-[八个服务源码工程](services/README.md) · [四台设备的通信与安装说明](deploy/cluster/README.md) · [独立制品清单](docs/verification/cluster-service-projects/packages.json)
+[功能模块与九个服务工程](modules/README.md) · [四台设备的通信与安装说明](deploy/cluster/README.md) · [独立制品清单](docs/verification/cluster-service-projects/packages.json)
 
-S1 分别发布管理 API、仿真网关和工作站静态站点。I1 独立发布算法和云控，YOLOX 模型与推理进程随算法包交付。C1 独立发布摄入、回放、复制作业。L1 单独发布归档。每个服务只安装自己的制品。根目录的旧 Windows 启动器仅供已有本机工作流使用；旧 backend 宿主已整删，测试/工具/数据分别位于 services/simulation-service/{tests,tools,data}。
+S1 分别发布管理 API、仿真网关、场景编辑器和工作站静态站点。I1 独立发布算法和云控，YOLOX 模型与推理进程随算法包交付。C1 独立发布摄入、回放、复制作业。L1 单独发布归档。每个服务只安装自己的制品。完整服务工程位于所属 `modules/<功能>/services/<service>/`，平台和仿真持久数据也归各自服务；原根 `services/` 已移除。仿真测试和工具位于 `modules/simulation/services/simulation-service/{tests,tools}`。
 
 
 > 当前依据为根目录 `PRODUCT_SPEC.md`、原始招标需求及技术评分设计。按 CARLA、引擎网关、平台服务、算法插件分阶段交付。
@@ -30,17 +30,17 @@ S1 分别发布管理 API、仿真网关和工作站静态站点。I1 独立发�
 
 Windows 请双击仓库根目录的 `start_all.bat`。下方手工命令供单服务开发使用。
 
-相机检测默认`YOLOX-S/640`、CPU4线程（`AISTAR_CAMERA_MODEL=yolox_s`、`AISTAR_CAMERA_INTRA_THREADS=4`）；可显式选`yolox_nano`基线，缺模型/校验失败不会静默回退。官方权重下载：`.venv312\Scripts\python.exe services\algorithm-service\tools\perception\download_model.py --model yolox_s`。此前用户授权重启后已真实观察到S640检出车前行人；本轮维护停止后的恢复状态需重新核对，不能把历史在线结果当作当前已运行。
+相机检测默认`YOLOX-S/640`、CPU4线程（`AISTAR_CAMERA_MODEL=yolox_s`、`AISTAR_CAMERA_INTRA_THREADS=4`）；可显式选`yolox_nano`基线，缺模型/校验失败不会静默回退。官方权重下载：`.venv312\Scripts\python.exe modules\algorithm_center\services\algorithm-service\tools\perception\download_model.py --model yolox_s`。此前用户授权重启后已真实观察到S640检出车前行人；本轮维护停止后的恢复状态需重新核对，不能把历史在线结果当作当前已运行。
 
-模型对照、实测耗时和运行边界见`docs/verification/model-upgrade-2026-12-04/repair-report.md`。微调尚缺审核数据/训练权重/训练环境；离线数据门禁及模板在`services/algorithm-service/domain/perception/training/`，不使用检测预测冒充训练真值。
+模型对照、实测耗时和运行边界见`docs/verification/model-upgrade-2026-12-04/repair-report.md`。微调尚缺审核数据/训练权重/训练环境；离线数据门禁及模板在`modules/algorithm_center/services/algorithm-service/domain/perception/training/`，不使用检测预测冒充训练真值。
 
 前置：Python 3.12、Node 24 / npm 10。本仓库已在 `~/workspace/aw-hil/.venv` 建好 Python 虚拟环境（含 fastapi 0.165.0、uvicorn、websockets）。
 
 ```bash
 # 1) 后端 — 端口 8000
-cd services/platform-api
+cd modules/platform/services/platform-api
 ./run.sh
-# 或：../../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
+# 或：../../../../.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 # 2) 保持与 CARLA 版本一致的仿真运行时可用
 # 3) 在仓库根目录另开终端，开发服务器 5173 仅代理到平台 8000
@@ -71,7 +71,7 @@ start_all.bat carla-only
 
 ### 画质档位（可配置）
 
-引擎渲染画质不再写死在代码里，档位表在 `services/simulation-service/shared/config.py` 的 `RENDER_PROFILES`，三个启动入口（一键启动器、执行网关、后端自带启动）共用同一份参数。
+引擎渲染画质不再写死在代码里，档位表在 `modules/simulation/services/simulation-service/shared/config.py` 的 `RENDER_PROFILES`，三个启动入口（一键启动器、执行网关、后端自带启动）共用同一份参数。
 
 ```bat
 :: 启动时选档位，覆盖环境变量；改档位会重启引擎
@@ -161,23 +161,18 @@ curl -s http://localhost:8000/api/v1/precision/report
 
 ## 目录结构
 
+服务工程全部归入所属功能模块，进程清单见 [modules/processes.json](modules/processes.json)。
+
 ```text
-aw-hil/
-  apps/sim-workstation/      # Vue 3 + TS + Vite 工作站（/sim-workstation）
-    src/api.ts               # REST + WebSocket 客户端
-    src/views/Workstation.vue
-    src/three/driverView.ts  # 左：Three.js 驾驶视口
-    src/three/lidarView.ts   # 右：Three.js LiDAR BEV 点云
-    src/components/ControlPanel.vue  # 中：Autoware 控制区
-  services/platform-api/     # FastAPI 后端
-    app/main.py              # 管理 API 和 CARLA Run 编排
-    app/engine_gateway.py    # 有界 CARLA 网关客户端
-    app/carla_run_archive.py # 原生 Run 证据发布与恢复
-    app/models.py
-    test_gateway_execution_chain.py # 网关 Run 状态、写入门禁和归档回归
-  docs/                      # PRODUCT_SPEC.md / progress.md / assumptions.md / requirements-matrix.md / architecture-carla.md
-  deploy/docker-compose.yml  # Dockerfiles 已提供（2026-11-28）；`docker compose up` 本机未验证（本机无 Docker），见 docs/progress.md
-  deploy/carla/              # Phase 5: CARLA 服务器 compose + 部署说明（需 GPU 机器）
+modules/
+  platform/services/platform-api/
+  simulation/services/simulation-service/
+  algorithm_center/services/algorithm-service/
+  cloud_control/services/cloud-control-service/
+  data_storage/services/{ingestion-service,replay-service,replication-service,archive-service}/
+  scene-editor/services/scene-editor-service/
+apps/sim-workstation/   # 本轮保持原独立站点
+cluster_runtime/       # 显式版本/摘要锁定的公共协议
 ```
 
 ## 当前验收边界

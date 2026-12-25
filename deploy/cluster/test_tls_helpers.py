@@ -18,11 +18,11 @@ from cluster_runtime.transport import Endpoint
 
 
 _SOURCE_PROJECTS = {
-    "ingest": "ingestion-service",
-    "archive": "archive-service",
-    "replay": "replay-service",
-    "replicate": "replication-service",
-    "algorithm-runtime": "algorithm-service",
+    "ingest": "modules/data_storage/services/ingestion-service",
+    "archive": "modules/data_storage/services/archive-service",
+    "replay": "modules/data_storage/services/replay-service",
+    "replicate": "modules/data_storage/services/replication-service",
+    "algorithm-runtime": "modules/algorithm_center/services/algorithm-service",
 }
 
 
@@ -31,7 +31,7 @@ def service_entry(service: str) -> Path:
     project = _SOURCE_PROJECTS[service]
     release = os.environ.get("AW_TEST_RELEASE_ROOT")
     if release is None:
-        return (ROOT / "services" / project / "main.py").resolve(strict=True)
+        return (ROOT / project / "main.py").resolve(strict=True)
     if not release.strip():
         raise ValueError("AW_TEST_RELEASE_ROOT must name an extracted release directory")
     directory = Path(release).resolve(strict=True) / service

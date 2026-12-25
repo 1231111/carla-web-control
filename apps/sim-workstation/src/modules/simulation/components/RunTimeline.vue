@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { api, type RunTimelinePage } from '../../../api'
+import { api } from '../api/index'
+import { type RunTimelinePage } from '../contracts/index'
 import RunFrameControl from './RunFrameControl.vue'
 
 const props = defineProps<{ runId: string; mode: RunTimelinePage['mode'] }>()

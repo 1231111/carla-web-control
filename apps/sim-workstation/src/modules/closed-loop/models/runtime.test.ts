@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState, fakeScenario } from '../../../test-helpers'
 import { actionBlockedReason, createClosedLoopMonitor, numberText } from './runtime'
 import type { PrecisionReport } from '../services/precision'

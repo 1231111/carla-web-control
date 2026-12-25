@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { api } from '../../../api'
+import { api } from '../api/index'
 afterEach(() => vi.unstubAllGlobals())
 it('任务预检仅调用编码ID的GET端点并透传AbortSignal，不创建或执行Run', async () => {
   const value = { executionTarget: 'carla-gateway', executionReady: false, checkedAt: 100, checks: [], binding: null }

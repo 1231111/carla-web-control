@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useSimulationStore } from './simulation'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
 import type { ReplayFrame, ReplayRecord } from '../models/replay'
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -26,7 +28,9 @@ vi.mock('../../../api', () => ({
     getReplay: vi.fn(),
     deleteReplay: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 function fakeFrame(frameId: number, simTime: number, speed = 5): ReplayFrame {
   return {

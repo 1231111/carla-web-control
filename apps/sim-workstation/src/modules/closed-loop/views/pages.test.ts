@@ -1,18 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
 import ClosedLoopView from './ClosedLoopView.vue'
 import CloudControlView from '../../cloud-control/views/CloudControlView.vue'
 import { getPrecisionReport } from '../services/precision'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: { getEngineStatus: vi.fn(), getRunState: vi.fn(), listScenarios: vi.fn(), getRun: vi.fn(),
     fleetReadiness: vi.fn(), fleetRuns: vi.fn(), fleetAction: vi.fn(),
     createRun: vi.fn(), startRun: vi.fn(), pauseRun: vi.fn(), resumeRun: vi.fn(), stopRun: vi.fn(), retryRun: vi.fn() },
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 vi.mock('../services/precision', () => ({ getPrecisionReport: vi.fn() }))
 const wrappers: VueWrapper[] = []
 const globals = { plugins: [ElementPlus], stubs: { RouterLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } }

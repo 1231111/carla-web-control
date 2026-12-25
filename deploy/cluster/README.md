@@ -78,21 +78,21 @@ flowchart LR
 
 ## 3　独立安装与交付
 
-[源码工程索引](../../services/README.md) 中每个服务独立维护 release.json、配置和依赖。使用 [单服务构建器](package_service.py) 指定一个角色，例如 `python deploy/cluster/package_service.py ingest --output release/ingestion-service.zip`。工作站另传 `--dist` 指向干净的 Vue 平台构建目录。对照 [SHA-256 清单](../../docs/verification/cluster-service-projects/packages.json) 核对制品，分别解压到独立版本目录。公共库已按需装入各包，无需部署代码仓库、共享源码盘或设置 PYTHONPATH。
+[源码工程索引](../../modules/README.md) 中每个服务独立维护 release.json、配置和依赖。使用 [单服务构建器](package_service.py) 指定一个角色，例如 `python deploy/cluster/package_service.py ingest --output release/ingestion-service.zip`。工作站另传 `--dist` 指向干净的 Vue 平台构建目录。对照 [SHA-256 清单](../../docs/verification/cluster-service-projects/packages.json) 核对制品，分别解压到独立版本目录。公共库已按需装入各包，无需部署代码仓库、共享源码盘或设置 PYTHONPATH。
 
 每个后端使用单独的 Python 3.12 虚拟环境，在自己的包根目录执行 `python -m pip install -r requirements.txt`，由该角色的服务管理器注入配置。配置示例只供参考，程序不会自动加载。Windows 现场把示例中的类 Unix 路径改成本机绝对路径。CARLA、匹配的 SDK、驱动、现场 HTTPS 入口及密钥另行提供。下表每行只运行一个角色。
 
 | 设备和制品 | 解压后的入口 | 独立配置 |
 |---|---|---|
 | S1 workstation.zip | HTTPS 站点根目录即解压目录，页面路由回退至 index.html | 保留 Host、Origin。将 /api/、/engine-api/、/engine-ws、/ws/v1/run/ 转到本机 8000，WS 保留升级，禁止外来代理头或执行密钥 |
-| S1 simulation-service.zip | `python main.py` | [配置示例](../../services/simulation-service/config/service.env.example) |
-| S1 platform-api.zip | `python main.py` | [配置示例](../../services/platform-api/config/service.env.example) |
-| I1 algorithm-service.zip | `python main.py` | [配置示例](../../services/algorithm-service/config/service.env.example) |
-| I1 cloud-control-service.zip | `python main.py` | [配置示例](../../services/cloud-control-service/config/service.env.example) |
-| C1 ingestion-service.zip | `python main.py` | [配置示例](../../services/ingestion-service/config/service.env.example) |
-| C1 replay-service.zip | `python main.py` | [配置示例](../../services/replay-service/config/service.env.example) |
-| C1 replication-service.zip | `python main.py --run-id <已确认的 Run UUID>` | [配置示例](../../services/replication-service/config/service.env.example) |
-| L1 archive-service.zip | `python main.py` | [配置示例](../../services/archive-service/config/service.env.example) |
+| S1 simulation-service.zip | `python main.py` | [配置示例](../../modules/simulation/services/simulation-service/config/service.env.example) |
+| S1 platform-api.zip | `python main.py` | [配置示例](../../modules/platform/services/platform-api/config/service.env.example) |
+| I1 algorithm-service.zip | `python main.py` | [配置示例](../../modules/algorithm_center/services/algorithm-service/config/service.env.example) |
+| I1 cloud-control-service.zip | `python main.py` | [配置示例](../../modules/cloud_control/services/cloud-control-service/config/service.env.example) |
+| C1 ingestion-service.zip | `python main.py` | [配置示例](../../modules/data_storage/services/ingestion-service/config/service.env.example) |
+| C1 replay-service.zip | `python main.py` | [配置示例](../../modules/data_storage/services/replay-service/config/service.env.example) |
+| C1 replication-service.zip | `python main.py --run-id <已确认的 Run UUID>` | [配置示例](../../modules/data_storage/services/replication-service/config/service.env.example) |
+| L1 archive-service.zip | `python main.py` | [配置示例](../../modules/data_storage/services/archive-service/config/service.env.example) |
 
 仅下发本角色需要的密钥。模板中的同名令牌代表同一个授权值的独立本机副本，令牌应为 32 至 4096 字节可打印、无空格的 ASCII 随机值，文件仅服务账号可读。客户端和服务端证书分别签发，入站 CA 按允许的调用方约束，拒绝共享私钥。云控依照原契约单独注入管理员及四车密钥。平台与网关共享专用执行密钥，另有独立四车密钥。用户令牌只存身份配置规定的摘要，不转给 I1 或存储服务。禁止在命令行、日志或压缩包中放入真实密钥。
 

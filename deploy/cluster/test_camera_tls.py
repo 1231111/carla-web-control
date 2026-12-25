@@ -31,7 +31,7 @@ def _gateway_probe():
     # In a release the gateway must provide all its own application imports.
     gateway = Path.cwd().resolve()
     sys.path.insert(0, str(gateway))
-    if gateway == (ROOT / "services/simulation-service").resolve():
+    if gateway == (ROOT / "modules/simulation/services/simulation-service").resolve():
         sys.path.insert(1, str(ROOT))
     from PIL import Image
     from cluster_runtime.camera_profiles import get_model_profile
@@ -105,7 +105,7 @@ class CameraNetworkTests(unittest.TestCase):
                 invalid.request("POST", INFER_PATH, b"invalid", headers={"Content-Type": MEDIA_TYPE},
                                 accept=MEDIA_TYPE)
         release = os.environ.get("AW_TEST_RELEASE_ROOT")
-        gateway = Path(release) / "gateway" if release else ROOT / "services/simulation-service"
+        gateway = Path(release) / "gateway" if release else ROOT / "modules/simulation/services/simulation-service"
         env = {k: v for k, v in os.environ.items()
                if not k.upper().startswith(("AW_HIL_", "AISTAR_", "AW_CLOUD_", "CARLA_", "PYTHON", "SSLKEYLOGFILE"))}
         env.update(tls.client_env("AW_HIL_ALGORITHM", url, token))

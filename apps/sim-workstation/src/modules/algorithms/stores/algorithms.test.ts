@@ -3,13 +3,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import {
   useAlgorithmsStore, algorithmHealthLabel, validateContractShape,
 } from './algorithms'
 import { fakeAlgorithm } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     listAlgorithms: vi.fn(),
     createAlgorithm: vi.fn(),
@@ -18,7 +20,9 @@ vi.mock('../../../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 const goodContract = {
   input: { image: { type: 'object' } },

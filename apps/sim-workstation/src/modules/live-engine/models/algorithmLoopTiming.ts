@@ -1,4 +1,4 @@
-import type { AlgorithmWalStatus, RunRecord } from '../../../api'
+import type { AlgorithmWalStatus, RunRecord } from '../../simulation/contracts/index'
 
 const stepBudgetMs = 50
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0

@@ -1,16 +1,16 @@
 {
   "advanceReceipt": {
     "code": null,
-    "commandId": "60707713-1495-4fa1-b4bb-748ce66ff2cf",
+    "commandId": "37703b11-6e49-43d4-b17c-e697d9810b69",
     "completedAfterDeadline": false,
     "leaseConfirmation": {
       "binding": {
         "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
         "algorithmVersionId": "algorithm-fixture@v1",
         "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+        "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+        "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
         "scenarioVersionId": "v-fixture",
         "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
         "sensors": [],
@@ -22,12 +22,12 @@
       },
       "fence": 1,
       "invalidReason": null,
-      "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+      "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
       "phase": "RUNNING",
       "recoveryRequired": false,
-      "remainingMs": 119906.00000000268,
+      "remainingMs": 119875.0,
       "runtimeIdentity": {
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
         "sensors": [],
         "source": {
           "cameraId": null,
@@ -38,7 +38,7 @@
       "sourceHandoffs": [
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -47,7 +47,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -55,20 +55,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
           "stage": "streams-retired"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -77,7 +77,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -85,20 +85,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
           "stage": "world-loaded"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -107,7 +107,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -115,20 +115,20 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
           "stage": "ego-created"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -137,7 +137,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -145,15 +145,15 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
           "stage": "sensors-created"
         }
       ]
@@ -391,10 +391,10 @@
         "frame": 14,
         "schemaVersion": "aw-hil.carla-run-frame/1",
         "simulationTime": 0.7000000000000002,
-        "wallStepMs": 0.07850000110920519
+        "wallStepMs": 0.0833000085549429
       },
       "runtimeIdentity": {
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
         "sensors": [],
         "source": {
           "cameraId": null,
@@ -406,7 +406,7 @@
       "sourceHandoffs": [
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -415,7 +415,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -423,20 +423,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
           "stage": "streams-retired"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -445,7 +445,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -453,20 +453,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
           "stage": "world-loaded"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -475,7 +475,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -483,20 +483,20 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
           "stage": "ego-created"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -505,7 +505,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -513,37 +513,37 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
           "stage": "sensors-created"
         }
       ],
       "state": "RUNNING"
     },
-    "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-    "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+    "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+    "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
     "status": "succeeded"
   },
   "advanceReceipts": [
     {
       "code": null,
-      "commandId": "60707713-1495-4fa1-b4bb-748ce66ff2cf",
+      "commandId": "37703b11-6e49-43d4-b17c-e697d9810b69",
       "completedAfterDeadline": false,
       "leaseConfirmation": {
         "binding": {
           "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
           "algorithmVersionId": "algorithm-fixture@v1",
           "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
           "scenarioVersionId": "v-fixture",
           "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
           "sensors": [],
@@ -555,12 +555,12 @@
         },
         "fence": 1,
         "invalidReason": null,
-        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+        "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
         "phase": "RUNNING",
         "recoveryRequired": false,
-        "remainingMs": 119906.00000000268,
+        "remainingMs": 119875.0,
         "runtimeIdentity": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -571,7 +571,7 @@
         "sourceHandoffs": [
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -580,7 +580,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -588,20 +588,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
             "stage": "streams-retired"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -610,7 +610,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -618,20 +618,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
             "stage": "world-loaded"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -640,7 +640,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -648,20 +648,20 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
             "stage": "ego-created"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -670,7 +670,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -678,15 +678,15 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
             "stage": "sensors-created"
           }
         ]
@@ -924,10 +924,10 @@
           "frame": 14,
           "schemaVersion": "aw-hil.carla-run-frame/1",
           "simulationTime": 0.7000000000000002,
-          "wallStepMs": 0.07850000110920519
+          "wallStepMs": 0.0833000085549429
         },
         "runtimeIdentity": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -939,7 +939,7 @@
         "sourceHandoffs": [
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -948,7 +948,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -956,20 +956,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
             "stage": "streams-retired"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -978,7 +978,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -986,20 +986,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
             "stage": "world-loaded"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1008,7 +1008,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1016,20 +1016,20 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
             "stage": "ego-created"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1038,7 +1038,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1046,36 +1046,36 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
             "stage": "sensors-created"
           }
         ],
         "state": "RUNNING"
       },
-      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+      "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
       "status": "succeeded"
     },
     {
       "code": null,
-      "commandId": "9160d805-dfb6-42ac-8e9d-7c1b8f993abe",
+      "commandId": "2d1d2147-ea18-43de-aa15-7d6279eafa97",
       "completedAfterDeadline": false,
       "leaseConfirmation": {
         "binding": {
           "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
           "algorithmVersionId": "algorithm-fixture@v1",
           "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
           "scenarioVersionId": "v-fixture",
           "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
           "sensors": [],
@@ -1087,12 +1087,12 @@
         },
         "fence": 1,
         "invalidReason": null,
-        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+        "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
         "phase": "RUNNING",
         "recoveryRequired": false,
-        "remainingMs": 119906.00000000268,
+        "remainingMs": 119875.0,
         "runtimeIdentity": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -1103,7 +1103,7 @@
         "sourceHandoffs": [
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1112,7 +1112,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1120,20 +1120,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
             "stage": "streams-retired"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1142,7 +1142,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1150,20 +1150,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
             "stage": "world-loaded"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1172,7 +1172,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1180,20 +1180,20 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
             "stage": "ego-created"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1202,7 +1202,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1210,15 +1210,15 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
             "stage": "sensors-created"
           }
         ]
@@ -1456,10 +1456,10 @@
           "frame": 15,
           "schemaVersion": "aw-hil.carla-run-frame/1",
           "simulationTime": 0.7500000000000002,
-          "wallStepMs": 0.07969999933266081
+          "wallStepMs": 0.07259999983943999
         },
         "runtimeIdentity": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -1471,7 +1471,7 @@
         "sourceHandoffs": [
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1480,7 +1480,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1488,20 +1488,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
             "stage": "streams-retired"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1510,7 +1510,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1518,20 +1518,20 @@
                 "worldId": "1"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
             "stage": "world-loaded"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1540,7 +1540,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1548,20 +1548,20 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
             "stage": "ego-created"
           },
           {
             "after": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1570,7 +1570,7 @@
               }
             },
             "before": {
-              "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+              "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
               "sensors": [],
               "source": {
                 "cameraId": null,
@@ -1578,22 +1578,22 @@
                 "worldId": "2"
               }
             },
-            "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-            "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+            "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+            "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
             "fence": 1,
-            "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-            "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+            "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+            "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
             "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-            "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-            "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-            "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+            "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+            "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+            "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
             "stage": "sensors-created"
           }
         ],
         "state": "RUNNING"
       },
-      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+      "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
       "status": "succeeded"
     }
   ],
@@ -1623,9 +1623,9 @@
       "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
       "algorithmVersionId": "algorithm-fixture@v1",
       "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-      "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+      "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+      "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
       "scenarioVersionId": "v-fixture",
       "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
       "sensors": [],
@@ -1635,11 +1635,11 @@
         "worldId": "1"
       }
     },
-    "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
-    "deadlineAt": 1797931506.403836,
+    "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
+    "deadlineAt": 1798128197.7953553,
     "expectedState": "LEASED",
     "fence": 1,
-    "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+    "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
     "payload": {
       "algorithmSnapshot": {
         "contract": {
@@ -1669,16 +1669,16 @@
   },
   "initializeReceipt": {
     "code": null,
-    "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+    "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
     "completedAfterDeadline": false,
     "leaseConfirmation": {
       "binding": {
         "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
         "algorithmVersionId": "algorithm-fixture@v1",
         "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+        "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+        "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
         "scenarioVersionId": "v-fixture",
         "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
         "sensors": [],
@@ -1690,12 +1690,12 @@
       },
       "fence": 1,
       "invalidReason": null,
-      "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+      "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
       "phase": "READY",
       "recoveryRequired": false,
-      "remainingMs": 119906.00000000268,
+      "remainingMs": 119875.0,
       "runtimeIdentity": {
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
         "sensors": [],
         "source": {
           "cameraId": null,
@@ -1706,7 +1706,7 @@
       "sourceHandoffs": [
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1715,7 +1715,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1723,20 +1723,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
           "stage": "streams-retired"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1745,7 +1745,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1753,20 +1753,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
           "stage": "world-loaded"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1775,7 +1775,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1783,20 +1783,20 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
           "stage": "ego-created"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1805,7 +1805,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -1813,15 +1813,15 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
           "stage": "sensors-created"
         }
       ]
@@ -1929,7 +1929,7 @@
           }
         ],
         "admittedIdentity": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -2201,7 +2201,7 @@
           "requestedMu": 0.4
         },
         "runtimeIdentity": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -2577,7 +2577,7 @@
       "controlPolicy": "external-step",
       "frame": 13,
       "runtimeIdentity": {
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
         "sensors": [],
         "source": {
           "cameraId": null,
@@ -2589,7 +2589,7 @@
       "sourceHandoffs": [
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2598,7 +2598,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2606,20 +2606,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
           "stage": "streams-retired"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2628,7 +2628,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2636,20 +2636,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
           "stage": "world-loaded"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2658,7 +2658,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2666,20 +2666,20 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
           "stage": "ego-created"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2688,7 +2688,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -2696,22 +2696,22 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
           "stage": "sensors-created"
         }
       ],
       "state": "READY"
     },
-    "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-    "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+    "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+    "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
     "status": "succeeded"
   },
   "plan": {
@@ -3170,9 +3170,9 @@
       "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
       "algorithmVersionId": "algorithm-fixture@v1",
       "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-      "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-      "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-      "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+      "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+      "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+      "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
       "scenarioVersionId": "v-fixture",
       "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
       "sensors": [],
@@ -3182,25 +3182,25 @@
         "worldId": "1"
       }
     },
-    "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
-    "deadlineAt": 1797931446.5085783,
+    "commandId": "cfd030ff-e83b-4bae-8455-4fceed951f8c",
+    "deadlineAt": 1798128137.885386,
     "expectedState": "RUNNING",
     "fence": 1,
-    "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+    "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
     "payload": {}
   },
   "stopReceipt": {
     "code": null,
-    "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+    "commandId": "cfd030ff-e83b-4bae-8455-4fceed951f8c",
     "completedAfterDeadline": false,
     "leaseConfirmation": {
       "binding": {
         "algorithmSnapshotHash": "5a031ec66e7bfd3d11a1347c7fd45299ebf45602201a7c453ea9f4ea37f7788d",
         "algorithmVersionId": "algorithm-fixture@v1",
         "authoringPlanHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
-        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
+        "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+        "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
         "scenarioVersionId": "v-fixture",
         "sceneSnapshotHash": "39dee68bd6e0665ffc9902fa963e400eb54df80ad757788567a571bde2de2942",
         "sensors": [],
@@ -3212,7 +3212,7 @@
       },
       "cleanupHandoff": {
         "after": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -3221,7 +3221,7 @@
           }
         },
         "before": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -3229,25 +3229,25 @@
             "worldId": "2"
           }
         },
-        "commandFingerprint": "261f685e1d70d40a50767188d26324389112ba72023bc3488e62bf0fb6b44e36",
-        "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+        "commandFingerprint": "620758f5b05836b6f12747bd93e6226a4c9dae00d32883ff0d79e95737f99b96",
+        "commandId": "cfd030ff-e83b-4bae-8455-4fceed951f8c",
         "fence": 1,
-        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-        "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+        "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+        "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
         "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-        "sha256": "5edc27f44c084dc09081e298639b52941e3fdbd92912226d2be0cfbf9d88891a",
+        "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+        "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+        "sha256": "483382468891ffb7fcb356369c3a408d884fd06cd03ac21d4d5badc80245f352",
         "stage": "actors-cleaned"
       },
       "fence": 1,
       "invalidReason": null,
-      "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
+      "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
       "phase": "STOPPED",
       "recoveryRequired": false,
-      "remainingMs": 119875.0,
+      "remainingMs": 119843.00000000803,
       "runtimeIdentity": {
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
         "sensors": [],
         "source": {
           "cameraId": null,
@@ -3258,7 +3258,7 @@
       "sourceHandoffs": [
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3267,7 +3267,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3275,20 +3275,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
           "stage": "streams-retired"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3297,7 +3297,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3305,20 +3305,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
           "stage": "world-loaded"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3327,7 +3327,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3335,20 +3335,20 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
           "stage": "ego-created"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3357,7 +3357,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3365,15 +3365,15 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
           "stage": "sensors-created"
         }
       ]
@@ -3533,7 +3533,7 @@
       },
       "cleanupHandoff": {
         "after": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -3542,7 +3542,7 @@
           }
         },
         "before": {
-          "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+          "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
           "sensors": [],
           "source": {
             "cameraId": null,
@@ -3550,21 +3550,21 @@
             "worldId": "2"
           }
         },
-        "commandFingerprint": "261f685e1d70d40a50767188d26324389112ba72023bc3488e62bf0fb6b44e36",
-        "commandId": "f3b50bd6-7b63-4bd0-b055-040868f7688d",
+        "commandFingerprint": "620758f5b05836b6f12747bd93e6226a4c9dae00d32883ff0d79e95737f99b96",
+        "commandId": "cfd030ff-e83b-4bae-8455-4fceed951f8c",
         "fence": 1,
-        "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-        "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+        "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+        "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
         "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-        "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-        "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-        "sha256": "5edc27f44c084dc09081e298639b52941e3fdbd92912226d2be0cfbf9d88891a",
+        "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+        "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+        "sha256": "483382468891ffb7fcb356369c3a408d884fd06cd03ac21d4d5badc80245f352",
         "stage": "actors-cleaned"
       },
       "controlPolicy": "external-step",
       "frame": 15,
       "runtimeIdentity": {
-        "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+        "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
         "sensors": [],
         "source": {
           "cameraId": null,
@@ -3576,7 +3576,7 @@
       "sourceHandoffs": [
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3585,7 +3585,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3593,20 +3593,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "b42846512168e268bb659a1751007560f42d4835ff3d0ae60721b9ef6f7ec953",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "fd88aaa3ecd9bee18fdd45b30400c2003ac26fac5952923176e491ed9ada131a",
           "stage": "streams-retired"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3615,7 +3615,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3623,20 +3623,20 @@
               "worldId": "1"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "e43c8109af2e1df33bf3f3f0e69fe21d0c8f5b6c1c7c9dead5150e1ec08637ac",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "3f2b6d54e843731a0a0034435df39d2c11656209a04238228a2d3862e4d7011a",
           "stage": "world-loaded"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3645,7 +3645,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3653,20 +3653,20 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "1c153fb33e5da0bf8503ce4252d312937cc7f7eaee7d2359044d42fe13a138a2",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "d971c0a01229efd79fae53ddff3c7113162b2f0eccb1cf8c724131821abbb14c",
           "stage": "ego-created"
         },
         {
           "after": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3675,7 +3675,7 @@
             }
           },
           "before": {
-            "gatewayId": "e34c655d-88b0-4adc-84ba-1d2494ad3626",
+            "gatewayId": "d2fd687d-9865-4fdd-9e2e-327ea1cd1f56",
             "sensors": [],
             "source": {
               "cameraId": null,
@@ -3683,22 +3683,22 @@
               "worldId": "2"
             }
           },
-          "commandFingerprint": "2974487d06d5f65ae3cebc7dde67b1a748cdf933106e2311734aa46f5d3055a7",
-          "commandId": "63c88409-5661-4fe5-98c2-cacc519c89ba",
+          "commandFingerprint": "ff0b0794457c00fb6a3ee45beb48f968fbb2793f245af62a4245360e3cbc0dbd",
+          "commandId": "dd56ddcf-252c-47eb-b19a-4e79e6741355",
           "fence": 1,
-          "leaseId": "0354cf77-12a6-4809-ae4e-815d7fb0d624",
-          "originBindingHash": "89b3fa47815dd5c95471169f929ae36d47b2da6a04702eb667a20bca8a189b9e",
+          "leaseId": "10221633-fcf9-4a07-84e8-73a5bbc7dd87",
+          "originBindingHash": "927d17652171759e489334ad9e33cde8f144c91bc3ae471d1d0ff4ad094009d1",
           "planHash": "69970aa14c393a9b1c73ab496d9f2c62adf4641a3181c915ac03ef274a1505cd",
-          "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-          "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
-          "sha256": "bcbd86a419fca45007b1b6d97c5f61f1069269e37c2c38e968113b2bb04beb24",
+          "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+          "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
+          "sha256": "1f27ece687318b8febffc9146581cefb4956f95139242604e72a11132c12c450",
           "stage": "sensors-created"
         }
       ],
       "state": "STOPPED"
     },
-    "runId": "53515b13-45f5-4cba-a564-8ef000846f85",
-    "runRecordId": "18e67af9-b5d4-4ba9-8690-29524b69e886",
+    "runId": "6afabf84-43b9-411d-86bb-83f3581563b3",
+    "runRecordId": "32e64037-771d-4159-9325-63983e3bfd02",
     "status": "succeeded"
   }
 }

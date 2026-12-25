@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useWorkstationStore } from '../stores/workstation'
 import { useSimulationStore } from '../../simulation/stores/simulation'
 import { fakeEngineStatus, fakeReplayFrame, fakeReplayRecord, fakeReplaySummary, fakeRunRecord, fakeRunState, fakeScenario, fakeScenarioDetail } from '../../../test-helpers'
@@ -19,7 +19,9 @@ import WsDivider from './WsDivider.vue'
 import CurveChart from './CurveChart.vue'
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -43,7 +45,9 @@ vi.mock('../../../api', () => ({
     getReplay: vi.fn(),
     deleteReplay: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 vi.mock('../../../shared/components/confirm', () => ({
   confirmDialog: vi.fn(async () => true),

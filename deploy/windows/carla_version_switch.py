@@ -104,15 +104,14 @@ def stop_previous(version, state_dir, root, *, stale_gateway=None):
     interpreters = [state_dir / "carla-python" / family / "Scripts/python.exe",
                     root / ".venv312/Scripts/python.exe", root / ".venv/Scripts/python.exe"]
     process = next((identity for python in interpreters if python.is_file()
-                    and (identity := runtime.gateway_process(gateway_pid, (root / "backend", root / "services/simulation-service"), python))), None)
+                    and (identity := runtime.gateway_process(gateway_pid, (root / "backend", root / "modules/simulation/services/simulation-service"), python))), None)
     if not process:
         raise RuntimeError("Could not verify the local gateway process; version switch cancelled.")
     base = "http://127.0.0.1:8001/api/"
     status = runtime.get_json(base + "status")
     runtime_state = runtime.get_json(base + "runtime/status")
-    if (Path(status.get("platform", {}).get("data_file") or "").resolve() not in {
-            (root / "services/simulation-service/data/platform_state.json").resolve(),
-            (root / "backend/data/platform_state.json").resolve()}  # pre-retirement identity
+    if (Path(status.get("platform", {}).get("data_file") or "").resolve()
+            != gateway.gateway_data_dir(root) / "platform_state.json"
             or Path(runtime_state.get("carla_root") or "").resolve() != installations[family]
             or runtime_state.get("host") not in {"localhost", "127.0.0.1", "::1"}
             or runtime_state.get("port") != 2000):

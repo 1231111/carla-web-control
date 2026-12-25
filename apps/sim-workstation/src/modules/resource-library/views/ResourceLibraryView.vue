@@ -17,7 +17,7 @@ import {
   useResourceLibraryStore, resourceCapabilitySummary, resourceTypeLabel,
 } from '../stores/resourceLibrary'
 import { VEHICLE_MODEL_CATALOG, SENSOR_CAPABILITY, CAPABILITY_LEVEL_LABELS, WEATHERS, ROAD_STATES, LIGHTINGS, TIMES_OF_DAY } from '../../simulation/models/scene'
-import type { ResourceType } from '../../../api'
+import type { ResourceType } from '../contracts/index'
 import type { TabItem, TableColumnItem } from '../../../shared/components'
 import VehiclePhysicsDetail from './VehiclePhysicsDetail.vue'
 import AlgorithmsView from '../../algorithms/views/AlgorithmsView.vue'

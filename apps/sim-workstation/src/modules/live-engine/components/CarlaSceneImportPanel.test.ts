@@ -1,15 +1,20 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiResponseError } from '../../../api'
+import { api } from '../api/index'
+import { ApiResponseError } from '../../../shared/http/index'
 import { confirmDialog } from '../../../shared/components'
 import { fakeScenarioDetail } from '../../../test-helpers'
 import { previewSceneFile, NATIVE_SCENE } from '../services/sceneImport'
 import { fetchEngineGateway } from '../services/engineGateway'
 import CarlaSceneImportPanel from './CarlaSceneImportPanel.vue'
 
-vi.mock('../../../api', async original => ({ ...await original<Record<string, unknown>>(),
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (async original => ({ ...await original<Record<string, unknown>>(),
   api: { importScenario: vi.fn(), importStandardSceneFile: vi.fn(), listStandardSceneFiles: vi.fn(), downloadStandardSceneFile: vi.fn(),
-    loadOpenDrive: vi.fn(), getOpenDriveLoad: vi.fn() } }))
+    loadOpenDrive: vi.fn(), getOpenDriveLoad: vi.fn() } }))((async <T = unknown>() => ({ ...transport, api: transport.composeModuleApi() }) as T))
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 vi.mock('../../../shared/components', async original => ({ ...await original<Record<string, unknown>>(), confirmDialog: vi.fn() }))
 vi.mock('../services/engineGateway', () => ({ fetchEngineGateway: vi.fn() }))
 const panel = (props: { worldId?: string; locked?: boolean } = {}) => mount(CarlaSceneImportPanel, { props, global: { stubs: {

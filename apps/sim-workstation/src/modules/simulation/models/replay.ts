@@ -6,7 +6,7 @@
  * 这里把它还原为 RunState 交给 driverView/lidarView 渲染——回放不驱动
  * 实时引擎、不改引擎状态。
  */
-import type { EgoState, NpcState, ParticipantState, RunState } from '../../../api'
+import type { EgoState, NpcState, ParticipantState, RunState } from '../contracts/index'
 import type { CurvePoint } from './types'
 import type { BodyVelocityAngle } from './bodyVelocity'
 import type { TrafficCleanup, TrafficCoverage, TrafficFrame, TrafficPreparation } from './trafficPlan'

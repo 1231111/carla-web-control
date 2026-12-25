@@ -1,5 +1,5 @@
 import type { CapabilityRegistry } from '../../requirements/models/capabilityRegistry'
-import type { TestTask } from '../../../api'
+import type { TestTask } from '../../tasks/contracts/index'
 import {
   dynamicsBindingForVehicle, perVehicleDynamicsBinding, readCanonicalDynamicsBinding,
   readDynamicsBinding, type CanonicalDynamicsBinding, type DynamicsBinding,

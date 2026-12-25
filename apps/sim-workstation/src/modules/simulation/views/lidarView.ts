@@ -1,6 +1,6 @@
 // LiDAR BEV viewport for native XYZI. Coordinates and colours are transformed on the GPU.
 import * as THREE from 'three'
-import type { RunState } from '../../../api'
+import type { RunState } from '../contracts/index'
 import { EntityMap, tagEntity } from '../models/entityMap'
 import { disposeObject3D } from './dispose'
 

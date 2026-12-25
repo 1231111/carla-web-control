@@ -4,7 +4,7 @@
  * （历史版即冻结复现）。未绑定且 required 时中文拦截提示；蓝图不符
  * 的档案禁用并说明，不静默过滤。 */
 import { computed } from 'vue'
-import type { ManagedResource } from '../../../api'
+import type { ManagedResource } from '../contracts/index'
 import {
   dynamicsBindingOf, dynamicsProfileSummary, dynamicsProfileVersions,
   type DynamicsBinding,

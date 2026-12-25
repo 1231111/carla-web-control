@@ -18,14 +18,14 @@ APP = "apps/sim-workstation"
 # Service-local manifests own release inputs. The builder knows only the locator
 # and permitted shared dependencies, never the private modules of another role.
 PROJECTS = {
-    "gateway": ("S1", "simulation-service"),
-    "platform-api": ("S1", "platform-api"),
-    "algorithm-runtime": ("I1", "algorithm-service"),
-    "cloud-control": ("I1", "cloud-control-service"),
-    "ingest": ("C1", "ingestion-service"),
-    "replay": ("C1", "replay-service"),
-    "replicate": ("C1", "replication-service"),
-    "archive": ("L1", "archive-service"),
+    "gateway": ("S1", "modules/simulation/services/simulation-service"),
+    "platform-api": ("S1", "modules/platform/services/platform-api"),
+    "algorithm-runtime": ("I1", "modules/algorithm_center/services/algorithm-service"),
+    "cloud-control": ("I1", "modules/cloud_control/services/cloud-control-service"),
+    "ingest": ("C1", "modules/data_storage/services/ingestion-service"),
+    "replay": ("C1", "modules/data_storage/services/replay-service"),
+    "replicate": ("C1", "modules/data_storage/services/replication-service"),
+    "archive": ("L1", "modules/data_storage/services/archive-service"),
 }
 SERVICES = (*PROJECTS, "workstation")
 _SHARED = {"camera_profiles", "camera_geometry", "camera_ipc", "camera_wire",
@@ -107,7 +107,7 @@ def release_inputs(service, *, dist=None, root=ROOT):
     if service not in PROJECTS:
         raise ValueError(f"Unknown service: {service}")
     host, name = PROJECTS[service]
-    project = root / "services" / name
+    project = root / name
     manifest = _regular(project, "release.json")
     spec = json.loads(manifest.read_text(encoding="utf8"))
     if (spec.get("service"), spec.get("host"), spec.get("entry")) != (service, host, "main.py"):
@@ -126,13 +126,39 @@ def release_inputs(service, *, dist=None, root=ROOT):
         if (not re.fullmatch(r"[a-zA-Z0-9_./-]+", path)
                 or any(not part or part.startswith((".", "test_")) or part in
                        ("tests", "data", "__pycache__", "cluster_runtime") for part in segments)
-                or path not in {"requirements.txt", "README.md", "DEPLOY.md", "config/service.env.example"}
+                or path not in {"requirements.txt", "README.md", "DEPLOY.md", "module.json", "config/service.env.example"}
                 and not path.endswith((".py", ".onnx", ".mjs"))):
             raise ValueError(f"Invalid service input: {path}")
         inputs[path] = _regular(project, path)
     for module in shared:
         path = f"cluster_runtime/{module}.py"
         inputs[path] = _regular(root, path)
+    # Platform-hosted modules own their source manifests. Include only the
+    # explicitly reviewed module files, never fixtures, live data or siblings.
+    bundles = spec.get("moduleBundles", {})
+    if bundles and service != "platform-api":
+        raise ValueError("Only platform-api may assemble platform-hosted modules")
+    if spec.get("modulePackage") is not None:
+        if not bundles or spec["modulePackage"] != "modules/__init__.py":
+            raise ValueError("Invalid root module package marker")
+        inputs["modules/__init__.py"] = _regular(project, "modules/__init__.py")
+    for module, paths in bundles.items():
+        if not re.fullmatch(r"[a-z][a-z0-9_]*|_shared", module):
+            raise ValueError("Invalid module bundle identity")
+        if not isinstance(paths, list) or paths != sorted(set(paths)):
+            raise ValueError("Module bundle files must be sorted and unique")
+        for path in paths:
+            segments = path.split("/")
+            if (not re.fullmatch(r"[a-zA-Z0-9_./-]+", path)
+                    or any(not part or part.startswith((".", "test_")) or part in
+                           ("tests", "data", "__pycache__") for part in segments)
+                    or not (path.endswith(".py") or path == "module.json"
+                            or re.fullmatch(r"modules/[a-z][a-z0-9_]*/module\.json", path)
+                            or module == "algorithm_center"
+                            and re.fullmatch(r"examples/[a-zA-Z0-9_-]+/manifest\.json", path))):
+                raise ValueError(f"Invalid module release input: {module}/{path}")
+            name = f"modules/{module}/{path}"
+            inputs[name] = _regular(project, name)
     return inputs
 
 

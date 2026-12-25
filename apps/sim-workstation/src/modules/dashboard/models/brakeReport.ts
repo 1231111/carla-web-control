@@ -1,5 +1,5 @@
 import type { DynamicsEvidenceInput, DynamicsReport, MassReceipts } from '../../resource-library/nativeMass'
-import type { EvaluationMetricResult, EvaluationVerdict } from '../../../api'
+import type { EvaluationMetricResult, EvaluationVerdict } from '../../evaluation/contracts/index'
 export type BrakeSample = {
   frame: number
   t: number

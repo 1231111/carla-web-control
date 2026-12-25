@@ -1,4 +1,5 @@
-import type { ExecutionPreflight, RunRecord, RunSimulationSnapshot, TestTask, TestTaskCreateInput } from '../../../api'
+import type { ExecutionPreflight, RunSimulationSnapshot, TestTask, TestTaskCreateInput } from '../../tasks/contracts/index'
+import type { RunRecord } from '../../simulation/contracts/index'
 import { sameGatewaySource, type GatewaySource } from '../../live-engine/services/engineGateway'
 import { validatePreflight } from '../../tasks/stores/tasks'
 import { dynamicsBindingForVehicle, readDynamics, readMass } from '../../resource-library/nativeMass'

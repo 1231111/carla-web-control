@@ -6,8 +6,8 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/home/hatch/workspace/aw-hil/services/platform-api
-ExecStart=/home/hatch/workspace/aw-hil/services/platform-api/run.sh
+WorkingDirectory=/home/hatch/workspace/aw-hil/modules/platform/services/platform-api
+ExecStart=/home/hatch/workspace/aw-hil/modules/platform/services/platform-api/run.sh
 Restart=always
 RestartSec=5
 StandardOutput=journal

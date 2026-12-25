@@ -12,7 +12,7 @@
  *
  * 校验结果必须是真实校验，不得写死通过。
  */
-import type { RunState } from '../../../api'
+import type { RunState } from '../contracts/index'
 import type { SceneEditState } from './types'
 import type { DraftPose } from './commands'
 import { SCENE_BOUND_M } from './commands'

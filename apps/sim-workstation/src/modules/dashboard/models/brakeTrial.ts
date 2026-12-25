@@ -1,4 +1,7 @@
-import { api, type TestTask, type RunRecord, type ManagedResource, type ExecutionPreflight } from '../../../api'
+import { api } from '../api/index'
+import { type TestTask, type ExecutionPreflight } from '../../tasks/contracts/index'
+import { type RunRecord } from '../../simulation/contracts/index'
+import { type ManagedResource } from '../../resource-library/contracts/index'
 import { fetchEngineGateway } from '../../live-engine/services/engineGateway'
 import { dynamicsBindingForVehicle, singleDynamicsBinding, type DynamicsBinding } from '../../resource-library/nativeMass'
 

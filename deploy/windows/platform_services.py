@@ -30,7 +30,7 @@ def management_spec(root: Path, python: Path, mode: str, key: str):
     identity = policy_overrides() if os.name == "nt" and os.environ.get("LOCALAPPDATA") else {}
     return ([str(python), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", "8000",
              "--no-proxy-headers", "--workers", "1"],
-            root / "services/platform-api", {
+            root / "modules/platform/services/platform-api", {
                 "AW_HIL_CARLA_GATEWAY_URL": GATEWAY,
                 "AW_HIL_ENABLE_GATEWAY_EXECUTION": "1",
                 "AW_HIL_CARLA_EXECUTION_KEY": key,
@@ -99,7 +99,7 @@ def check_requirements(path: Path):
 
 
 def prepare_management(root: Path, python: Path):
-    directory = root / "services/platform-api"
+    directory = root / "modules/platform/services/platform-api"
     requirements = directory / "requirements.txt"
     check_requirements(requirements)
     # Do not import app.main as a check; it loads persistent state at import time.

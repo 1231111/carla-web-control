@@ -7,8 +7,8 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
-import type { ManagedResource, ResourceCreateInput, ResourceDetail, ResourceType, ResourceUpdateInput } from '../../../api'
+import { api } from '../api/index'
+import type { ManagedResource, ResourceCreateInput, ResourceDetail, ResourceType, ResourceUpdateInput } from '../contracts/index'
 
 export function resourceTypeLabel(type: string): string {
   if (type === 'vehicle') return '车辆'

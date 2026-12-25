@@ -1,5 +1,0 @@
-Traceback (most recent call last):
-  File "C:\Users\abc\.codex\scene-authoring-program\package-merge-20261222T0511\final_source.py", line 30, in <module>
-    assert changes==['web/src/sceneRoadTransfer.test.ts'],changes
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError: ['docs/merge-report.md', 'web/src/sceneRoadTransfer.test.ts']

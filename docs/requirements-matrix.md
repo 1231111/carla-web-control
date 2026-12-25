@@ -489,3 +489,17 @@
 | §78.27–78.28 / 阶段4 | CARLA 1.0目标metadata、UE5.8隔离导入/Cook生命周期、原生内容证据持久化 | 构建器与失败路径修复已通过测试；云机隔离复制首次因受控Definitions.def链接阻断，UE/Cook/挂载未验 | [阶段4进展](verification/production-chain-20261224/stage4-content-build-progress.md)。工具18项、内容接口9项、资产注册37项通过；`engineVerified=false`、`productionAccepted=false`。 |
 
 | §78.31 / 阶段4 | 目标1.0 metadata、隔离UE构建、真实蓝图唯一派生、行人/交通灯原生资格门禁 | 软件门禁与失败路径通过；云机隔离复制进行中，真实UE/Cook/挂载未验 | `stage4-content-build-progress.md`、云机链接/Blender/隔离回执；内容工具18、场景内容10、simulation内容32、资产37通过；`engineVerified=false`、`productionAccepted=false`。 |
+
+
+| §78.32 / V1.2.79 | 各模块自己包含 API、业务代码、契约、测试和部署入口 | 源码归属与定向软件验证完成；平台全量门禁仍阻断 | [交付报告](technical-design/module-ownership/report.md)、[43模块清单](technical-design/module-ownership/module-inventory.json)。前端978+2、后端最终153及26公开API/装配、服务89、发布边界21项各自通过；组间有重叠不累加。157唯一失败可在原入口复现，未修改判据；未切换现场服务，productionAccepted=false。 |
+
+
+| §78.33 / V1.2.80 | 一级功能收拢，数据存储独立，内部子模块仍自包含 | 本轮源码与定向验证完成，既有整体验收门禁保留 | [收拢报告](technical-design/module-ownership/consolidation.md)。根6目录；最终HTTP43/公开API26/发布边界15项通过，71同对象兼容、6默认路径、155 OpenAPI一致，存储ingest/archive显式入口打包通过。未切现场，productionAccepted=false。 |
+
+
+| §78.34 / V1.2.81 | 按独立部署进程拆分源码工程 | 历史记录；源码位置由§78.35纠正，生产验收门禁保留 | [历史进程报告](technical-design/module-ownership/process-ownership.md)。原根services目录组织已被更新，当前[进程登记](../modules/processes.json)位于modules。 |
+
+| §78.35 / V1.2.82 | 独立服务包实际移入所属功能模块，各自拥有API、业务、契约、测试、部署 | 实际迁移及定向软件验证完成；既有失败和生产门禁保留 | [本轮报告](technical-design/module-ownership/module-contained-services.md)、[51份模块清单](technical-design/module-ownership/module-inventory.json)、[进程登记](../modules/processes.json)。六个功能含九个服务；平台71同对象别名/公开API30/HTTP43/155完整OpenAPI、1934文件同路径同摘要；模块检查/八角色打包、发布边界23/691子断言、运行时112+引用修补5、Windows72、场景边界30/Web88/类型构建/双包仓库外验证通过。场景集成1项和API7项旧失败均原入口复现，未改判据。组间有重叠不累计；未启动现场服务，productionAccepted=false。 |
+
+
+| §78.36 / V1.2.83 | 平台与仿真持久数据也归模块内服务，消除根services路径依赖 | 实际数据迁移及定向验证完成；生产门禁保持 | [报告](technical-design/module-ownership/module-state-migration.md)。平台1929+仿真1文件逐一同大小/摘要；默认路径和Windows入口更新；平台20/10子断言及71别名、Windows/仿真62、发行与边界15/674子断言通过，组间不累加；根services移除，生成缓存可恢复归档。不切现场、不连接CARLA，productionAccepted=false。 |

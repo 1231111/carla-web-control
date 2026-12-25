@@ -5,11 +5,9 @@ import AdminPageContainer from '../../../app/layout/AdminPageContainer.vue'
 import {
   AwButton, AwDialog, AwEmpty, AwInput, AwPanel, AwSelect, toast,
 } from '../../../shared/components'
-import {
-  api, type AcceptanceRecord, type DefectRecord, type DefectStatus,
-  type Project, type RequirementRecord, type RequirementStatus,
-  type RequirementTraceability,
-} from '../../../api'
+import { api } from '../api/index'
+import { type AcceptanceRecord, type DefectRecord, type DefectStatus, type RequirementRecord, type RequirementStatus, type RequirementTraceability } from '../contracts/index'
+import { type Project } from '../../projects/contracts/index'
 
 const REQ_LABEL: Record<string, string> = {
   draft: '草稿', approved: '已批准', verified: '已验证', rejected: '已驳回',

@@ -72,6 +72,7 @@ class OneClickTests(unittest.TestCase):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
         self.directory = Path(self.stack.enter_context(tempfile.TemporaryDirectory()))
+        self.stack.enter_context(patch.dict(os.environ, {"AISTAR_DATA_DIR": ""}))
         self.running = {}
         self.launched = []
         self.session = {"gatewayId": "local-gateway", "connected": True,
@@ -130,9 +131,29 @@ class OneClickTests(unittest.TestCase):
         self.assertEqual(envs["management"]["AW_HIL_CARLA_GATEWAY_URL"], app.platform.GATEWAY)
         self.assertEqual(envs["gateway"]["AISTAR_SESSION_CHECKPOINT_FILE"], str(self.directory / "session-resume.json"))
         self.assertEqual(envs["gateway"]["CARLA_TM_PORT"], "8100")
+        self.assertEqual(Path(envs["gateway"]["AISTAR_DATA_DIR"]),
+                         app.ROOT / "modules/simulation/services/simulation-service/data")
         self.assertEqual(Path(envs["gateway"]["PYTHONPATH"].split(os.pathsep)[0]),
                          app.client_site(app.client_python(self.directory, "1.0")))
         self.assertEqual(self.browser.call_args.args, ("http://127.0.0.1:5173/sim-workstation",))
+
+    def test_gateway_uses_module_state_without_copying_old_host_data(self):
+        project = self.directory / "checkout"
+        old = project / "backend/data/platform_state.json"
+        old.parent.mkdir(parents=True)
+        old.write_text('{"source":"old-host-fixture"}', encoding="utf-8")
+        self.mock(app, "ROOT", new=project)
+        self.start()
+        data_dir = project / "modules/simulation/services/simulation-service/data"
+        self.assertEqual(Path(dict(self.launched)["gateway"]["AISTAR_DATA_DIR"]), data_dir)
+        self.assertFalse(data_dir.exists())
+        self.assertEqual(old.read_text(encoding="utf-8"), '{"source":"old-host-fixture"}')
+
+    def test_gateway_preserves_explicit_data_directory(self):
+        external = self.directory / "explicit-state"
+        with patch.dict(os.environ, {"AISTAR_DATA_DIR": str(external)}):
+            self.start()
+        self.assertEqual(Path(dict(self.launched)["gateway"]["AISTAR_DATA_DIR"]), external.resolve())
 
     def test_carla_only_does_not_start_management_or_browser(self):
         self.start("carla-only")

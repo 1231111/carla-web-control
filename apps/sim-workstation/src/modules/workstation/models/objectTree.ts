@@ -9,7 +9,7 @@
  * 树每秒从 RunState 重建，草稿覆盖层每次重建都重新应用，所以编辑
  * 结果在重建后仍然保持（删除的节点不会复活、顺序不会复位）。
  */
-import type { RunState } from '../../../api'
+import type { RunState } from '../../simulation/contracts/index'
 import type { TreeNodeItem } from '../../../shared/components'
 
 export type ObjectTreeNodeKind =

@@ -6,8 +6,8 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
-import type { ScenarioSummary, ScenarioUpdateInput } from '../../../api'
+import { api } from '../api/index'
+import type { ScenarioSummary, ScenarioUpdateInput } from '../contracts/index'
 
 export function scenarioStatusLabel(status: string | undefined): string {
   if (status === 'draft') return '草稿'

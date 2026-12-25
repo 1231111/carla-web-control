@@ -1,5 +1,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue'
-import { api, ApiResponseError, type TestTask } from '../../../api'
+import { api } from '../api/index'
+import { ApiResponseError } from '../../../shared/http/index'
+import { type TestTask } from '../../tasks/contracts/index'
 import {
   checkConfig, checkPreflight, checkReadiness, checkRun, checkTask,
   type FleetConfig, type FleetRun, type FleetSnapshot, type Readiness,

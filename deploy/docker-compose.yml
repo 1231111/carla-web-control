@@ -24,8 +24,8 @@ services:
 
   platform-api:
     build:
-      context: ../services/platform-api
-      dockerfile: Dockerfile
+      context: ..
+      dockerfile: modules/platform/services/platform-api/Dockerfile
     container_name: aw-hil-platform-api
     ports:
       - "8000:8000"

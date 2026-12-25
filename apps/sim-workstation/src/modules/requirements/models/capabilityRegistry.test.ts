@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { parseRegistry } from './capabilityRegistry'
 
 const item = {

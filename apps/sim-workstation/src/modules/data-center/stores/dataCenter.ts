@@ -5,13 +5,9 @@
  */
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import type { StatusKind } from '../../../shared/components'
-import type {
-  ArchivePolicy, ArchiveRecord, CatalogQuery, CleanupResult,
-  DataCatalogCategory, DataCatalogEntry, DataCenterOverview, ExportFormat,
-  ExportJob, ExportScope, Lineage,
-} from '../../../api'
+import type { ArchivePolicy, ArchiveRecord, CatalogQuery, CleanupResult, DataCatalogCategory, DataCatalogEntry, DataCenterOverview, ExportFormat, ExportJob, ExportScope, Lineage } from '../contracts/index'
 
 export const CATALOG_CATEGORIES: DataCatalogCategory[] = [
   'Scene', 'Vehicle', 'Control', 'Trajectory', 'Sensor',

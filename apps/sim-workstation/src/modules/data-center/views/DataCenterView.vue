@@ -14,7 +14,7 @@ import {
   CATALOG_CATEGORIES,
 } from '../stores/dataCenter'
 import type { TableColumnItem } from '../../../shared/components'
-import type { ExportFormat, ExportScope } from '../../../api'
+import type { ExportFormat, ExportScope } from '../contracts/index'
 
 const store = useDataCenterStore()
 const route = inject(routeLocationKey, null)

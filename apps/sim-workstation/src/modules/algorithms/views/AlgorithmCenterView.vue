@@ -11,7 +11,7 @@ import {
 import {
   useAlgorithmsStore, algorithmHealthLabel, algorithmProtocolLabel, validateContractShape,
 } from '../stores/algorithms'
-import type { Algorithm, AlgorithmProtocol, AlgorithmType } from '../../../api'
+import type { Algorithm, AlgorithmProtocol, AlgorithmType } from '../contracts/index'
 
 interface TypeMeta {
   key: string

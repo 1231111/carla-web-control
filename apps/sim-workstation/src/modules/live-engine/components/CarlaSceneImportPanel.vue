@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { api, type NativeScenarioCapture, type StandardSceneFile } from '../../../api'
+import { api } from '../api/index'
+import { type NativeScenarioCapture, type StandardSceneFile } from '../../scenarios/contracts/index'
 import { AwButton, AwPanel } from '../../../shared/components'
 import { isImportedNative, previewSceneFile, type ScenePreview } from '../services/sceneImport'
 import { useOpenDriveLoad } from '../services/useOpenDriveLoad'

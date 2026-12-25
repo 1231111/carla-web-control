@@ -48,7 +48,7 @@ class LauncherGatewayTests(TestCase):
         self.config = {"camera": {"enabled": True}, "lidar": {"enabled": True}}
         self.stream = {"preset": "2k", "width": 2560, "height": 1440, "fps": 20, "fov": 90, "quality": 90}
         self.status = {"connected": True, "ego": {"id": 1}, "camera_geometry": {"camera_id": 3},
-                       "platform": {"data_file": str(self.root / "services/simulation-service/data/platform_state.json")},
+                       "platform": {"data_file": str(self.root / "modules/simulation/services/simulation-service/data/platform_state.json")},
                        "operation": None, "operation_queue": {"current": None, "waiting": [], "pending_count": 0},
                        "ai_loop": {"enabled": False}, "autopilot_enabled": False, "safety": {"emergency_stop": False}}
         self.session = {"engine": "carla", "schemaVersion": "1.0", "gatewayId": "example",
@@ -144,6 +144,9 @@ class LauncherGatewayTests(TestCase):
     def test_observer_requires_exact_project_source_and_no_inflight_controls(self):
         check = lambda st: gateway.legacy_recoverable(self.session, st, self.root, 22, 22)
         self.assertTrue(check(self.status))
+        for old in ("services/simulation-service/data", "backend/data"):
+            self.assertFalse(check({**self.status, "platform": {
+                "data_file": str(self.root / old / "platform_state.json")}}))
         for field, invalid in [("operation", {"status": "running"}), ("platform", {"data_file": "unknown"}),
                                ("ai_loop", {"enabled": True}), ("safety", {"emergency_stop": True}),
                                ("operation_queue", {}), ("autopilot_enabled", True), ("ego", {"id": 44})]:
@@ -153,6 +156,20 @@ class LauncherGatewayTests(TestCase):
         self.session["capabilities"].update(runLifecycle=True, synchronousStep=True)
         self.assertTrue(gateway.gateway_ready(self.session))
         self.assertFalse(check(self.status))
+
+    def test_explicit_data_root_is_used_for_handoff_and_gateway_identity(self):
+        external = self.root / "explicit-state"
+        external.mkdir()
+        source = Path(self.status["platform"]["data_file"])
+        destination = external / "platform_state.json"
+        destination.write_bytes(source.read_bytes())
+        source.unlink()
+        self.status["platform"]["data_file"] = str(destination)
+        self.checkpoint.update(self.state)
+        with patch.dict(os.environ, {"AISTAR_DATA_DIR": str(external)}):
+            self.assertEqual(gateway.gateway_data_dir(self.root), external.resolve())
+            self.assertTrue(gateway.legacy_recoverable(self.session, self.status, self.root, 22, 22))
+            self.assertEqual(gateway.choose_manifest(self.root, self.run, self.session), self.path)
 
     def test_foreign_sync_owner_and_unidentified_collision_sensor_are_preserved(self):
         with self.assertRaisesRegex(RuntimeError, "collision listener"):

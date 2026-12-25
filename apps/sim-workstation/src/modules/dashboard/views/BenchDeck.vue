@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { capabilityLabels, type CapabilityRegistry, type ExecutionMode } from '../../requirements/models/capabilityRegistry'
 import { testModes } from '../models/benchTask'
 import BenchTaskComposer from './BenchTaskComposer.vue'

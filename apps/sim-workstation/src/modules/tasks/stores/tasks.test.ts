@@ -3,13 +3,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import {
   useTasksStore, canCancelTask, canRetryTask, canSubmitTask, runResultLabel, taskStatusLabel, executionTargetLabel,
 } from './tasks'
 import { fakeTestPlan, fakeTestTask } from '../../../test-helpers'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     listTestPlans: vi.fn(),
     createTestPlan: vi.fn(),
@@ -25,7 +27,9 @@ vi.mock('../../../api', () => ({
   },
   setApiActor: vi.fn(),
   getApiActor: vi.fn(() => null),
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('任务按钮门禁（与后端 409 规则一致）', () => {
   it('提交仅 draft/终态；取消仅 submitted/running/paused；重试仅终态', () => {

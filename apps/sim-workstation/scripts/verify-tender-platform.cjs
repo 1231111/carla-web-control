@@ -173,7 +173,7 @@ async function startServices() {
     AW_HIL_ENABLE_FLEET: '0', AW_HIL_WORKSTATION_ORIGINS: front,
     AW_HIL_ENABLE_GATEWAY_EXECUTION: '0', AW_HIL_CARLA_EXECUTION_KEY: '',
     PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8', VITE_BACKEND_URL: back };
-  launch(path.join(workspace, '.venv312/Scripts/python.exe'), ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18080'], path.join(workspace, 'services/platform-api'), {
+  launch(path.join(workspace, '.venv312/Scripts/python.exe'), ['-m', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', '18080'], path.join(workspace, 'modules/platform/services/platform-api'), {
     ...env, AW_HIL_RUN_IDENTITIES: JSON.stringify({ admin: { role: 'operator', sha256: createHash('sha256').update(operatorToken).digest('hex') } }),
   });
   launch(process.execPath, [path.join(appRoot, 'node_modules/vite/bin/vite.js'), '--config', 'vite.platform.config.ts',

@@ -1,4 +1,4 @@
-import type { AlgorithmCreateInput } from '../../../api'
+import type { AlgorithmCreateInput } from '../../algorithms/contracts/index'
 
 export const PID_RUNTIME = 'carla-pid-baseline/v1'
 export const BRAKE_WASM_ABI = 'aw-hil.brake-wasm/1'

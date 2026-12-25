@@ -1,18 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { nextTick } from 'vue'
-import { api } from '../../../api'
-import type { EngineStatus, RunState } from '../../../api'
+import { api } from '../api/index'
+import type { EngineStatus, RunState } from '../contracts/index'
 import { fakeEngineStatus, fakeRunRecord, fakeRunState } from '../../../test-helpers'
 import { useSimulationStore } from './simulation'
 
 const rafCallbacks: Array<(time: number) => void> = []
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(), getRunState: vi.fn(), startRun: vi.fn(),
     createRun: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 function deferred<T>() {
   let resolve!: (value: T) => void

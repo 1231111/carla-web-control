@@ -202,7 +202,7 @@ def migrate_observer(session, python, key, state_dir):
     if management_pids and not collision and not platform.management_identity():
         raise RuntimeError(f"Management port 8000 belongs to another process: {sorted(management_pids)}.")
     identity = next((found for interpreter in dict.fromkeys([python, Path(sys.executable)])
-                     if (found := runtime.gateway_process(pid, (ROOT / "backend", ROOT / "services/simulation-service"), interpreter))), None)
+                     if (found := runtime.gateway_process(pid, (ROOT / "backend", ROOT / "modules/simulation/services/simulation-service"), interpreter))), None)
 
     def idle():
         current = gateway_session()
@@ -420,15 +420,9 @@ def carla_stack(mode, python, key, home, state_dir, logs, version, switch_versio
         ]))
         env["AISTAR_SESSION_CHECKPOINT_FILE"] = str(state_dir / "session-resume.json")
         env["PYTHONNOUSERSITE"] = "1"
-        # Old host retired: data identity lives with the simulation service.
-        # One-time migration of any pre-retirement local data directory.
-        _data_dir = ROOT / "services/simulation-service/data"
-        _legacy_data = ROOT / "backend/data"
-        if _legacy_data.is_dir() and not (_data_dir / "platform_state.json").exists():
-            shutil.copytree(_legacy_data, _data_dir, dirs_exist_ok=True)
-        env.setdefault("AISTAR_DATA_DIR", str(_data_dir))
-        return ([str(isolated), "-u", str(ROOT / "services/simulation-service/main.py")],
-                ROOT / "services/simulation-service", env)
+        env["AISTAR_DATA_DIR"] = str(gateway.gateway_data_dir(ROOT))
+        return ([str(isolated), "-u", str(ROOT / "modules/simulation/services/simulation-service/main.py")],
+                ROOT / "modules/simulation/services/simulation-service", env)
 
     session = ensure_service("gateway", 8001, launch, lambda: authenticated_session(key, native_world_id, manifest),
                              logs, seconds=90)

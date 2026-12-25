@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { AwButton, AwPanel } from '../../../shared/components'
 import TrafficEvidence from '../../simulation/components/TrafficEvidence.vue'
 import RunTimeline from '../../simulation/components/RunTimeline.vue'

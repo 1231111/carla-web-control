@@ -4,8 +4,8 @@
  * 已保存过的场景再次保存走 PUT 更新工作草稿（版本号由后端维护）；
  * 另存为走 POST 新建（新 id、新名称、版本 v1）。
  */
-import { api } from '../../../api'
-import type { ScenarioSummary } from '../../../api'
+import { api } from '../api/index'
+import type { ScenarioSummary } from '../../scenarios/contracts/index'
 import type { SceneEditState } from '../../simulation/models/types'
 import type { SceneSnapshot } from '../../simulation/models/scene'
 

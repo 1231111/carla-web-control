@@ -12,7 +12,8 @@ import {
   useAlgorithmsStore, algorithmHealthLabel, algorithmProtocolLabel, algorithmTypeLabel,
   validateContractShape,
 } from '../stores/algorithms'
-import { api, type AlgorithmProtocol, type AlgorithmType } from '../../../api'
+import { api } from '../api/index'
+import { type AlgorithmProtocol, type AlgorithmType } from '../contracts/index'
 import type { TableColumnItem } from '../../../shared/components'
 
 const props = defineProps<{ embedded?: boolean }>()

@@ -3,7 +3,7 @@
 import sys as _sys
 from pathlib import Path as _Path
 _ROOT = _Path(__file__).resolve().parents[2]
-_sys.path.extend([str(_ROOT / 'services/simulation-service'), str(_ROOT / 'services/simulation-service/tests'), str(_ROOT / 'services/simulation-service/tools')])
+_sys.path.extend([str(_ROOT / 'modules/simulation/services/simulation-service'), str(_ROOT / 'modules/simulation/services/simulation-service/tests'), str(_ROOT / 'modules/simulation/services/simulation-service/tools')])
 from contextlib import closing, contextmanager
 import http.client
 import json
@@ -29,7 +29,7 @@ from application.runtime.cloud_fleet_client import CloudClient, IDS
 def cloud_listener(tls, credentials):
     # Cloud control keeps its signed /health protocol on both release and source paths.
     release = os.environ.get("AW_TEST_RELEASE_ROOT")
-    directory = Path(release) / "cloud-control" if release else ROOT / "services/cloud-control-service"
+    directory = Path(release) / "cloud-control" if release else ROOT / "modules/cloud_control/services/cloud-control-service"
     script = (directory / "main.py").resolve(strict=True)
     env = {k: v for k, v in os.environ.items()
            if not k.upper().startswith(("AW_HIL_", "AW_CLOUD_", "PYTHON", "SSLKEYLOGFILE"))}

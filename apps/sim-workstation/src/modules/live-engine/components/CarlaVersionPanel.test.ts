@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setApiActor, type CarlaVersionStatus } from '../../../api'
+import { setApiActor } from '../../../shared/http/index'
+import { type CarlaVersionStatus } from '../contracts/index'
 import CarlaVersionPanel from './CarlaVersionPanel.vue'
 
 const path = '/api/v1/engine/carla-versions'

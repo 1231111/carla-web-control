@@ -17,7 +17,7 @@
 客户端必须与服务器同版本。
 
 注意：**PyPI 上的 `carla` 包只到 0.9.16**，那些是 UE4 客户端，连不上 1.0
-服务器。因此 `services/platform-api/requirements.txt` 里**不再列出** `carla`，
+服务器。因此 `modules/platform/services/platform-api/requirements.txt` 里**不再列出** `carla`，
 改由 `deploy/windows/start_all.py` 从 CARLA 包内
 `PythonAPI/carla/dist/carla-1.0-cp312-cp312-win_amd64.whl` 安装，版本自动跟随包。
 

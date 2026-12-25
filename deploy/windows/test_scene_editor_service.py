@@ -15,7 +15,7 @@ class PreparationTests(unittest.TestCase):
         self.addCleanup(self.temporary.cleanup)
         self.root = Path(self.temporary.name) / "workspace"
         self.state = Path(self.temporary.name) / "state"
-        self.module = self.root / "modules/scene-editor"
+        self.module = self.root / "modules/scene-editor/services/scene-editor-service"
         for filename in ("web/package.json", "web/package-lock.json", "api/requirements.txt",
                          "api/requirements.lock", "api/requirements-dev.lock", "tools/editor.py",
                          "vendor/foundation.tgz", "web/src/main.ts", "web/public/model.glb",
@@ -44,6 +44,18 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(cwd, self.module / "api")
         self.assertEqual(env, {"PLATFORM_API_URL": editor.platform.MANAGEMENT,
                               "SCENE_EDITOR_STATIC_DIR": str(self.module / "web/dist")})
+
+    def test_only_marked_source_checkout_may_reuse_its_previous_virtualenv(self):
+        legacy = self.root / "modules/scene-editor/.venv/Scripts/python.exe"
+        legacy.parent.mkdir(parents=True)
+        legacy.touch()
+        self.assertEqual(editor._interpreter(self.module), self.module / ".venv/Scripts/python.exe")
+        (self.module / ".source-checkout").touch()
+        self.assertEqual(editor._interpreter(self.module), legacy)
+        own = self.module / ".venv/Scripts/python.exe"
+        own.parent.mkdir(parents=True)
+        own.touch()
+        self.assertEqual(editor._interpreter(self.module), own)
 
     def test_existing_dependencies_build_once_then_reuse_without_install(self):
         with patch.object(editor, "_dependencies_ready", return_value=True), \
@@ -188,7 +200,7 @@ class ReadinessTests(unittest.TestCase):
     def test_running_release_must_match_workspace_entry_resources(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            index = root / "modules/scene-editor/web/dist/index.html"
+            index = root / "modules/scene-editor/services/scene-editor-service/web/dist/index.html"
             index.parent.mkdir(parents=True)
             with patch.object(editor.platform, "_request", side_effect=self.responses):
                 self.assertFalse(editor.ready(root=root))

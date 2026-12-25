@@ -7,7 +7,7 @@
  * 路面 μ 模型层未接入。只改过的参数进 params（与回读/档案基线对比），
  * 档案中本页未开放编辑的字段（扭矩曲线/齿比等）保存时原样保留。 */
 import { computed, reactive, ref, watch } from 'vue'
-import type { ManagedResource } from '../../../api'
+import type { ManagedResource } from '../../resource-library/contracts/index'
 import {
   DYNAMICS_CAPABILITY_MATRIX, dynamicsParamSupport, dynamicsProfileVersions, nativeBlueprint,
   nativeDynamicsSettings, readDynamics, unsupportedDynamicsParams,

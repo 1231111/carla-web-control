@@ -9,7 +9,7 @@
  *   frame 为 null，绝不编造；
  */
 import type { CurvePoint } from './types'
-import type { RunStateTransition, SimEvent } from '../../../api'
+import type { RunStateTransition, SimEvent } from '../contracts/index'
 
 /** 事件时间轴的一条记录：仿真事件或 Run 状态转换。 */
 export interface MonitorEvent {

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
-import { api, type RunTimelinePage } from '../../../api'
+import { api } from '../api/index'
+import { type RunTimelinePage } from '../contracts/index'
 import { frameControl } from '../models/runFrameControl'
 import RunTimeline from './RunTimeline.vue'
 

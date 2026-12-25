@@ -3,11 +3,15 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeAlgorithm } from '../../../test-helpers'
 import AlgorithmsView from './AlgorithmsView.vue'
 
-vi.mock('../../../api', () => ({ api: { listAlgorithms: vi.fn(), healthCheckAlgorithm: vi.fn() } }))
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({ api: { listAlgorithms: vi.fn(), healthCheckAlgorithm: vi.fn() } }))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 it('搜索定位算法仅切换详情，不触发健康检查或重复加载', async () => {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/algorithms', component: AlgorithmsView }] })

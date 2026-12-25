@@ -8,7 +8,7 @@
 //   NPC van/bus: CesiumMilkTruck GLB (Khronos, forward = +Z, cab at +Z end).
 import * as THREE from 'three'
 import { loadGlbScene } from '../../../shared/glbLoader'
-import type { RunState, NpcState, ParticipantState } from '../../../api'
+import type { RunState, NpcState, ParticipantState } from '../contracts/index'
 import { EntityMap, tagEntity } from '../models/entityMap'
 import { createSelectionGizmo, rayToGround, simFromThree, yawDegFromPointer } from './gizmo'
 import type { GizmoAxis, SelectionGizmo } from './gizmo'

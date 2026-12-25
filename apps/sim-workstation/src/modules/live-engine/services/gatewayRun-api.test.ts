@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { api } from '../../../api'
+import { api } from '../api/index'
 
 afterEach(() => vi.unstubAllGlobals())
 it('显式指定实时预写日志时才附带归档模式', async () => {

@@ -51,7 +51,7 @@ import { confirmDialog } from '../../../shared/components/confirm'
 import type { ConfirmOptions } from '../../../shared/components/types'
 import { baseLabelOf, buildObjectTree, canDeleteNode, entityIdOfNode, findTreeNode, snapshotEntityIdOfNode } from '../models/objectTree'
 import type { ObjectTreeDraft, ObjectTreeNode } from '../models/objectTree'
-import { api } from '../../../api'
+import { api } from '../api/index'
 
 export type BottomTab = 'timeline' | 'replay' | 'run' | 'curves' | 'events' | 'logs' | 'sensors' | 'history'
 /** 编辑工具（与 simulation/models/commands.ts 的 EditorTool 同一集合）。 */

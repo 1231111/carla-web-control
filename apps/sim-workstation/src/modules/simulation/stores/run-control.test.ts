@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
-import type { RunRecord } from '../../../api'
+import { api } from '../api/index'
+import type { RunRecord } from '../contracts/index'
 import { useSimulationStore } from './simulation'
 import { fakeRunRecord, fakeRunState } from '../../../test-helpers'
 
 // vi.mock 工厂被提升：工厂内不得引用顶层变量，只能就地构造 mock。
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: {
     getEngineStatus: vi.fn(),
     startRun: vi.fn(),
@@ -22,7 +24,9 @@ vi.mock('../../../api', () => ({
     createScenario: vi.fn(),
     updateScenario: vi.fn(),
   },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 describe('P13 Run 控制（simulation store）', () => {
   beforeEach(() => {

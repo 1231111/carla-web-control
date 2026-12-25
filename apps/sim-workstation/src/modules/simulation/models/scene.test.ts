@@ -4,7 +4,7 @@
  * 快照捕获（有/无实时状态）、深冻结、api.ts 场景方法（fetch 打桩）。
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeRunState } from '../../../test-helpers'
 import type { SceneEditState } from './types'
 import {

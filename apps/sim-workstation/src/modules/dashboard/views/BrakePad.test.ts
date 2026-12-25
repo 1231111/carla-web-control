@@ -2,15 +2,19 @@ import { webcrypto } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { useAppStore } from '../../../app/stores/app'
 import { confirmDialog } from '../../../shared/components'
 import { fetchEngineGateway } from '../../live-engine/services/engineGateway'
 import { useLiveEngineStore } from '../../live-engine/stores/liveEngine'
 import BrakePad from './BrakePad.vue'
 
-vi.mock('../../../api', async original => ({ ...await original<any>(),
-  api: { importStandardSceneFile: vi.fn(), loadOpenDrive: vi.fn(), getOpenDriveLoad: vi.fn() } }))
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (async original => ({ ...await original<any>(),
+  api: { importStandardSceneFile: vi.fn(), loadOpenDrive: vi.fn(), getOpenDriveLoad: vi.fn() } }))((async <T = unknown>() => ({ ...transport, api: transport.composeModuleApi() }) as T))
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 vi.mock('../../../shared/components', () => ({ confirmDialog: vi.fn(),
   AwButton: { props: ['disabled'], template: '<button :disabled="disabled"><slot /></button>' } }))
 vi.mock('../../live-engine/services/engineGateway', () => ({ fetchEngineGateway: vi.fn() }))

@@ -3,13 +3,17 @@ import { createPinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import ElementPlus from 'element-plus'
-import { api } from '../../../api'
+import { api } from '../api/index'
 import { fakeAlgorithm } from '../../../test-helpers'
 import AlgorithmCenterView from './AlgorithmCenterView.vue'
 
-vi.mock('../../../api', () => ({
+vi.mock('../../../shared/http/index', async originalHttp => {
+  const transport = await originalHttp<typeof import('../../../shared/http/index')>()
+  const mocked = await (() => ({
   api: { listAlgorithms: vi.fn(), healthCheckAlgorithm: vi.fn(), createAlgorithm: vi.fn() },
-}))
+}))()
+  return { ...transport, ...mocked, registerModuleApi: () => mocked.api, composeModuleApi: () => mocked.api }
+})
 
 async function mountCenter() {
   const router = createRouter({
